@@ -1,11 +1,11 @@
-"""Strateji kartlari ve bilgi siniflari (G-029)."""
+"""Strateji kartları: her stratejinin kaynağı, hipotezi, kuralları ve parametreleri (G-029)."""
 
 from dataclasses import dataclass
 
 
 @dataclass
 class StrategyCard:
-    """Strateji tanim karti."""
+    """Bir stratejinin tanım kartı."""
     name: str
     title: str
     source: str
@@ -19,8 +19,8 @@ CARDS = {
     "ma_crossover": StrategyCard(
         name="ma_crossover",
         title="Hareketli Ortalama Kesişimi",
-        source="Brock, Lakonishok ve LeBaron (1992), 'Simple Technical Trading Rules and the Stochastic Properties of Stock Returns'",
-        hypothesis="Kısa vadeli hareketli ortalama uzun vadiyi yukarı kestiğinde fiyat momentum kazanır ve yükseliş trendi başlar.",
+        source="Brock, Lakonishok ve LeBaron (1992), Simple Technical Trading Rules and the Stochastic Properties of Stock Returns",
+        hypothesis="Kısa vadeli hareketli ortalama uzun vadeli ortalamayı yukarı kestiğinde fiyat momentum kazanır ve yükseliş trendi başlar.",
         rules=[
             "Kısa SMA, uzun SMA'nın üstündeyse pozisyon 1 (alım).",
             "Kısa SMA, uzun SMA'nın altındaysa veya eşitse pozisyon 0 (nakit).",
@@ -31,7 +31,7 @@ CARDS = {
     "rsi_reversion": StrategyCard(
         name="rsi_reversion",
         title="RSI Ortalamaya Dönüş",
-        source="J. Welles Wilder (1978), 'New Concepts in Technical Trading Systems'",
+        source="J. Welles Wilder (1978), New Concepts in Technical Trading Systems",
         hypothesis="Aşırı satım bölgesine inen fiyatlar ortalamaya döner; aşırı alım bölgesine çıkanlar düşer.",
         rules=[
             "RSI düşük eşiğin altına (30) inince alım yapılır (1).",
@@ -44,8 +44,8 @@ CARDS = {
     "momentum_12_1": StrategyCard(
         name="momentum_12_1",
         title="12-1 Momentum",
-        source="Moskowitz, Ooi ve Pedersen (2012), 'Time Series Momentum'",
-        hypothesis="Geçmişte kazanan varlıklar yakın gelecekte de kazanmaya devam eder.",
+        source="Moskowitz, Ooi ve Pedersen (2012), Time Series Momentum",
+        hypothesis="Bir varlığın son 12 aydaki (son ay hariç) getirisinin yönü, sonraki aylardaki getirisinin yönünü öngörür.",
         rules=[
             "Son bir yılın (252 gün, son 21 gün hariç) getirisi pozitifse alımda kalınır (1).",
             "Getiri negatifse nakte geçilir (0).",
@@ -56,7 +56,7 @@ CARDS = {
     "bollinger_breakout": StrategyCard(
         name="bollinger_breakout",
         title="Bollinger Bant Kırılımı",
-        source="John Bollinger (2001), 'Bollinger on Bollinger Bands'",
+        source="John Bollinger (2001), Bollinger on Bollinger Bands",
         hypothesis="Fiyat üst bandı aşarak volatilite kırılımı yaptığında yukarı yönlü hareket devam eder.",
         rules=[
             "Fiyat üst bandın üstüne çıkınca pozisyon 1 olur.",
