@@ -1,5 +1,7 @@
 '''Streamlit çok sayfalı karşılaştırma sayfası (G-028, G-033, G-034, G-035).'''
 
+import os
+
 import pandas as pd
 import streamlit as st
 
@@ -14,7 +16,9 @@ st.write("Toplu backtest sonuçlarını inceleyin ve al-tut ile karşılaştır�
 
 st.sidebar.header("Filtreler")
 
-db_path = st.sidebar.text_input("Veritabanı Yolu", value="results/sonuclar.sqlite", key="db_path_input")
+db_path = st.sidebar.text_input(
+    "Veritabanı Yolu", value=os.environ.get("STRATLAB_DB", "results/sonuclar.sqlite"), key="db_path_input"
+)
 
 try:
     runs_df = load_runs(db_path)
@@ -68,7 +72,7 @@ else:
         )
     else:
         # G-033/G-035: DSR hesaplamasını ekle
-        frame = add_deflated_sharpe(frame, runs_df)
+        frame = add_deflated_sharpe(frame, runs_df, db_path=db_path)
 
         beaten, total = beat_count(frame)
         st.subheader(f"Al-tut'u Sharpe'ta geçen: {beaten} / {total}")

@@ -102,11 +102,13 @@ def comparison_frame(
     return res_df
 
 
-def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame:
+def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame, db_path: str | None = None) -> pd.DataFrame:
     """Karşılaştırma tablosuna Deflated Sharpe Ratio (DSR) ve Anlamlılık sütunlarını ekler.
 
     G-035: DSR artık fazla getiri (ex_sr_daily, ex_ret_skew, ex_ret_kurt) üzerinden hesaplanır.
     Eski mutlak DSR 'DSR (mutlak)' adıyla korunur.
+    G-039: db_path verilirse deneme sayısına o veritabanındaki aynı dönemli arayüz denemeleri eklenir
+    (N = toplu çalıştırma satırları + count_trials); varyans sadece toplu çalıştırma satırlarından hesaplanır.
     """
     if frame.empty:
         frame["DSR"] = float("nan")
@@ -115,6 +117,7 @@ def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame
         return frame
 
     from stratlab.validation.dsr import expected_max_sharpe, probabilistic_sharpe
+    from stratlab.results.db import count_trials
 
     clean_runs = runs[runs["error"].isna() | (runs["error"].astype(str) == "")].copy()
     if "id" in clean_runs.columns:
@@ -128,13 +131,14 @@ def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame
     abs_stats_map = {}
     for p in frame["Dönem"].unique():
         p_runs = clean_runs[clean_runs["period"] == p]
+        ui_trials = count_trials(db_path, p) if db_path is not None else 0
         
         # Fazla getiri
         if "ex_sr_daily" in p_runs.columns:
             p_ex = p_runs[p_runs["ex_sr_daily"].notna()]
             n_ex = len(p_ex)
             var_ex = p_ex["ex_sr_daily"].var(ddof=1) if n_ex > 1 else 0.0
-            ex_stats_map[p] = (n_ex, var_ex)
+            ex_stats_map[p] = (n_ex + ui_trials, var_ex)
         else:
             ex_stats_map[p] = (0, 0.0)
 
@@ -143,7 +147,7 @@ def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame
             p_abs = p_runs[p_runs["sr_daily"].notna()]
             n_abs = len(p_abs)
             var_abs = p_abs["sr_daily"].var(ddof=1) if n_abs > 1 else 0.0
-            abs_stats_map[p] = (n_abs, var_abs)
+            abs_stats_map[p] = (n_abs + ui_trials, var_abs)
         else:
             abs_stats_map[p] = (0, 0.0)
 

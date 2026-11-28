@@ -131,8 +131,8 @@ def test_ui_macd_chart_runs(tmp_path, monkeypatch):
     import stratlab.ui.logic as logic
 
     def wave_source(ticker, start, end):
-        dates = pd.bdate_range(start, periods=300)
-        close = 100 + 10 * np.sin(np.arange(300) / 8.0)
+        dates = pd.bdate_range(start, periods=800)
+        close = 100 + 10 * np.sin(np.arange(800) / 8.0)
         return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000},
                             index=dates)
 

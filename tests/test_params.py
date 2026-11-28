@@ -91,8 +91,8 @@ def test_ui_parameter_change_changes_result(tmp_path, monkeypatch):
     import stratlab.ui.logic as logic
 
     def wave_source(ticker, start, end):
-        dates = pd.bdate_range(start, periods=400)
-        close = 100 + 10 * np.sin(np.arange(400) / 15.0) + np.arange(400) * 0.02
+        dates = pd.bdate_range(start, periods=900)
+        close = 100 + 10 * np.sin(np.arange(900) / 15.0) + np.arange(900) * 0.02
         return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000},
                             index=dates)
 

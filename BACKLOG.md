@@ -716,7 +716,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `build_strategy("rsi_reversion", {"low": 25})` → `window=14, low=25, high=70` ile RSI stratejisi.
 
-## [ ] G-039: Arayüz denemelerinin kaydı ve geliştirme dönemi
+## [x] G-039: Arayüz denemelerinin kaydı ve geliştirme dönemi
 
 Önce G-030, G-033 ve G-038 bitmeli.
 
