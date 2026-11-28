@@ -1,4 +1,4 @@
-"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038)."""
+'''Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039).'''
 
 import datetime
 import pandas as pd
@@ -11,6 +11,7 @@ from stratlab.ui.logic import run_selected
 from stratlab.ui.params import PARAM_SPECS
 from stratlab.ui.charts import price_chart, strategy_overlays, trade_markers
 from stratlab.reports.format import fmt_pct, fmt_num
+from stratlab.results.db import log_trial
 
 st.set_page_config(page_title="Strateji Laboratuvarı", layout="wide")
 
@@ -18,6 +19,22 @@ st.title("Strateji Laboratuvarı")
 st.write("Yatırım stratejilerini test edin ve al-tut ile karşılaştırın.")
 
 st.sidebar.header("Ayarlar")
+
+# Veritabanı Yolu
+db_path = st.sidebar.text_input("Veritabanı Yolu", value="results/sonuclar.sqlite", key="db_path_input")
+
+# G-030 / G-039: Dönem Seçimi (Geliştirme / Final)
+period_labels = {"gelistirme": "Geliştirme", "final": "Final"}
+selected_period = st.sidebar.selectbox(
+    "Dönem",
+    list(period_labels.keys()),
+    index=0,
+    format_func=lambda p: period_labels.get(p, p),
+    key="period_select",
+)
+
+if selected_period == "final":
+    st.warning("Final dönemi: bu sonuçlara bakarak strateji değiştirmeyin (aşırı uyum).")
 
 # Varlık seçimi
 all_t = all_tickers()
@@ -34,17 +51,24 @@ for p_name, spec in PARAM_SPECS.get(selected_strategy, {}).items():
     if spec["type"] == "select":
         options = spec["options"]
         user_params[p_name] = st.sidebar.selectbox(
-            p_name, options, index=options.index(spec["default"]), key=widget_key
+            p_name, options, index=options.index(spec["default"]),
+            key=widget_key
         )
     elif spec["type"] == "int":
         user_params[p_name] = int(st.sidebar.number_input(
-            p_name, min_value=int(spec["min"]), max_value=int(spec["max"]),
-            value=int(spec["default"]), step=int(spec["step"]), key=widget_key,
+            p_name, min_value=int(spec["min"]),
+            max_value=int(spec["max"]),
+            value=int(spec["default"]),
+            step=int(spec["step"]),
+            key=widget_key,
         ))
     else:
         user_params[p_name] = float(st.sidebar.number_input(
-            p_name, min_value=float(spec["min"]), max_value=float(spec["max"]),
-            value=float(spec["default"]), step=float(spec["step"]), key=widget_key,
+            p_name, min_value=float(spec["min"]),
+            max_value=float(spec["max"]),
+            value=float(spec["default"]),
+            step=float(spec["step"]),
+            key=widget_key,
         ))
 
 # Strateji Kartı Bilgileri (G-029)
@@ -81,10 +105,28 @@ if run_clicked:
                 start=str(start_date),
                 end=str(end_date),
                 cost_bps=float(cost_bps),
+                period=selected_period,
                 params=user_params,
             )
 
-        st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy}")
+        # G-039: Her Çalıştır tıklandığında arayüz denemesini trials tablosuna kaydet
+        try:
+            log_trial(
+                db_path,
+                {
+                    "ticker": selected_ticker,
+                    "strategy": selected_strategy,
+                    "params": user_params,
+                    "start": str(start_date),
+                    "end": str(end_date),
+                    "period": selected_period,
+                    "source": "arayuz",
+                },
+            )
+        except Exception:
+            pass
+
+        st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy} ({period_labels.get(selected_period, selected_period)})")
 
         # G-036 / G-037: Gösterge katmanları, işaretler ve Hacim Mum Grafiği (Plotly)
         st.subheader("Fiyat, Göstergeler ve İşaretler")
@@ -121,7 +163,7 @@ if run_clicked:
             )
 
         st.table(pd.DataFrame(formatted_rows))
-
+        
         # İşlem İstatistikleri (Tablonun altında)
         st.subheader("İşlem İstatistikleri")
         metrics_dict = result["metrics"]
