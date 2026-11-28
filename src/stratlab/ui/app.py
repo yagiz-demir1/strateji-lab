@@ -112,4 +112,4 @@ if run_clicked:
     except Exception as e:
         st.error(f"Hata oluştu: {e}")
 else:
-    st.info("Kenar çubuğundan ayarlar seçip 'Çalıştır' butonuna basın.")
+    st.info("Kenar çubuğundan ayarları seçip 'Çalıştır' butonuna basın.")

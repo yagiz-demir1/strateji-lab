@@ -30,18 +30,24 @@ def trade_markers(positions: pd.Series) -> pd.DataFrame:
     return pd.DataFrame(markers)
 
 
-def strategy_overlays(strategy: str, prices: pd.DataFrame) -> tuple[dict[str, pd.Series], list[dict[str, pd.Series]]]:
-    """Seçilen stratejiye ve parametrelere göre üst grafik çizgilerini ve alt panelleri hesaplar."""
+def strategy_overlays(
+    strategy: str, prices: pd.DataFrame, params: dict | None = None
+) -> tuple[dict[str, pd.Series], list[dict[str, pd.Series]]]:
+    """Seçilen stratejiye ve parametrelere göre üst grafik çizgilerini ve alt panelleri hesaplar.
+
+    params verilmezse STRATEGY_PARAMS'taki varsayılanlar kullanılır; çizgi adları parametreyi gösterir
+    (ör. varsayılanla "SMA 50" ve "SMA 200").
+    """
     close = prices["close"]
-    params = STRATEGY_PARAMS.get(strategy, {})
+    params = {**STRATEGY_PARAMS.get(strategy, {}), **(params or {})}
     overlays = {}
     panels = []
 
     if strategy == "ma_crossover":
         fast_p = params.get("fast", 50)
         slow_p = params.get("slow", 200)
-        overlays["SMA 50"] = sma(close, window=fast_p)
-        overlays["SMA 200"] = sma(close, window=slow_p)
+        overlays[f"SMA {fast_p}"] = sma(close, window=fast_p)
+        overlays[f"SMA {slow_p}"] = sma(close, window=slow_p)
     elif strategy == "bollinger_breakout":
         window = params.get("window", 20)
         k = params.get("k", 2.0)
