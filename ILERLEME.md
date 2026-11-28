@@ -68,3 +68,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-28 · G-038: Arayüzde strateji parametreleri ve SMA/EMA seçimi · Öneri açıldı (ajan: gemini-flash-lite-latest, 7 istek)
 - 2026-11-28 · G-039: Arayüz denemelerinin kaydı ve geliştirme dönemi · Ajan 3 denemede bitiremedi (taslak/G-039); Claude tamamladı ve öneriyi açtı. Neden: geliştirme dönemi varsayılan olunca var olan arayüz testlerinin 300 günlük sahte verisi boş kaldı; ajan dosya izin listesi dışındaki testleri değiştiremiyordu.
 - 2026-11-28 · G-040: Yeni göstergeler: Stokastik, Williams %R, Donchian, OBV · Öneri açıldı (ajan: gemini-flash-lite-latest, 5 istek)
+- 2026-11-28 · G-041: Yeni göstergeler: CCI, Keltner, ADX, Ichimoku · Öneri açıldı (ajan: model kullanılmadı, 0 istek)
