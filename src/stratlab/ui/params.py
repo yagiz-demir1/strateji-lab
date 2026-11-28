@@ -1,4 +1,4 @@
-'''Strateji parametre tanimlari, araliklari, varsayilanlari ve build_strategy fonksiyonu (G-038).'''
+"""Strateji parametre tanımları, aralıkları, varsayılanları ve build_strategy fonksiyonu (G-038)."""
 
 from collections.abc import Callable
 import pandas as pd
@@ -38,10 +38,11 @@ PARAM_SPECS = {
 
 
 def build_strategy(name: str, params: dict | None = None) -> Callable[[pd.Series], pd.Series]:
-    '''Strateji adini ve parametrelerini alarak calistirilabilir fonksiyon dondurur.
+    """Strateji adını ve parametrelerini alarak çalıştırılabilir fonksiyon döndürür.
 
-    Parametreler PARAM_SPECS sinirlari icinde dogrulanir. Disindaysa ValueError firlatir.
-    '''
+    Verilmeyen parametreler PARAM_SPECS varsayılanlarından gelir. Değerler PARAM_SPECS sınırları içinde
+    doğrulanır; dışındaysa ya da stratejiye özel koşul (ör. fast < slow) sağlanmazsa ValueError verir.
+    """
     if name not in STRATEGY_PARAMS:
         raise ValueError(f"Bilinmeyen strateji: {name}")
 
@@ -55,30 +56,30 @@ def build_strategy(name: str, params: dict | None = None) -> Callable[[pd.Series
             if spec["type"] == "int":
                 val = int(p_val)
                 if val < spec["min"] or val > spec["max"]:
-                    raise ValueError(f"{p_name} degeri sinirlar disinda: {val}")
+                    raise ValueError(f"{p_name} değeri sınırlar dışında: {val}")
                 merged_params[p_name] = val
             elif spec["type"] == "float":
                 val = float(p_val)
                 if val < spec["min"] or val > spec["max"]:
-                    raise ValueError(f"{p_name} degeri sinirlar disinda: {val}")
+                    raise ValueError(f"{p_name} değeri sınırlar dışında: {val}")
                 merged_params[p_name] = val
             elif spec["type"] == "select":
                 if p_val not in spec["options"]:
-                    raise ValueError(f"{p_name} degeri gecersiz: {p_val}")
+                    raise ValueError(f"{p_name} değeri geçersiz: {p_val}")
 
-    # Strateji ozel kontrolleri
+    # Stratejiye özel kontroller
     if name == "ma_crossover":
         if merged_params["fast"] >= merged_params["slow"]:
-            raise ValueError("fast periyodu slow periyodundan kucuk olmalidir.")
+            raise ValueError("fast periyodu slow periyodundan küçük olmalıdır.")
     elif name == "rsi_reversion":
         if merged_params["low"] >= merged_params["high"]:
-            raise ValueError("low degeri high degerinden kucuk olmalidir.")
+            raise ValueError("low değeri high değerinden küçük olmalıdır.")
     elif name == "momentum_12_1":
         if merged_params["skip"] >= merged_params["lookback"]:
-            raise ValueError("skip degeri lookback degerinden kucuk olmalidir.")
+            raise ValueError("skip değeri lookback değerinden küçük olmalıdır.")
     elif name == "macd":
         if merged_params["fast"] >= merged_params["slow"]:
-            raise ValueError("fast periyodu slow periyodundan kucuk olmalidir.")
+            raise ValueError("fast periyodu slow periyodundan küçük olmalıdır.")
 
     def strategy_func(close: pd.Series) -> pd.Series:
         if name == "ma_crossover":

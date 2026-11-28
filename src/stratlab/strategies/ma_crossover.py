@@ -1,27 +1,30 @@
-'''Hareketli ortalama kesisimi stratejisi hesaplama fonksiyonlari.'''
+"""Hareketli ortalama kesişimi stratejisi hesaplama fonksiyonları."""
 
 import pandas as pd
-from stratlab.indicators.moving_averages import sma, ema
+from stratlab.indicators.moving_averages import ema, sma
 
 
 def ma_crossover_positions(close: pd.Series, fast: int, slow: int, ma_type: str = "sma") -> pd.Series:
-    '''Kisa ve uzun vadeli hareketli ortalama kesisimine gore pozisyon serisi (0 veya 1) uretir.
+    """Kısa ve uzun vadeli hareketli ortalama kesişimine göre pozisyon serisi (0 veya 1) üretir.
 
-    ma_type "sma" veya "ema" olabilir. Kisa ortalama uzun ortalamanin ustundeyse pozisyon 1, aksi halde 0 olur.
-    '''
+    ma_type "sma" (basit, varsayılan) ya da "ema" (üstel) olabilir (G-038).
+
+    Kısa ortalama (fast) uzun ortalamanın (slow) kesinlikle üstündeyse pozisyon 1, aksi hâllerde
+    (altında, eşit veya ortalamaların henüz hesaplanamadığı ilk günlerde) 0 olur.
+    """
     if fast >= slow:
-        raise ValueError("fast periyodu slow periyodundan kucuk olmalidir.")
+        raise ValueError("fast periyodu slow periyodundan küçük olmalıdır.")
     if fast < 1 or slow < 1:
-        raise ValueError("Periyotlar en az 1 olmalidir.")
+        raise ValueError("Periyotlar en az 1 olmalıdır.")
 
-    if ma_type.lower() == "sma":
+    if ma_type == "sma":
         fast_ma = sma(close, window=fast)
         slow_ma = sma(close, window=slow)
-    elif ma_type.lower() == "ema":
+    elif ma_type == "ema":
         fast_ma = ema(close, window=fast)
         slow_ma = ema(close, window=slow)
     else:
-        raise ValueError(f"Bilinmeyen hareketli ortalama turu: {ma_type}")
+        raise ValueError(f"Bilinmeyen hareketli ortalama türü: {ma_type}")
 
     positions = (fast_ma > slow_ma).astype(int)
     return positions
