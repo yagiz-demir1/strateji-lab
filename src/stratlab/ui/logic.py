@@ -16,7 +16,7 @@ from stratlab.metrics import (
 )
 from stratlab.metrics.trades import trade_count, hit_rate
 from stratlab.reports.comparison import comparison_table
-from stratlab.validation.holdout import split_holdout, holdout_start
+from stratlab.validation.holdout import split_holdout
 
 
 def run_selected(
@@ -36,7 +36,10 @@ def run_selected(
 
     Sermaye eğrilerini, metrikleri, karşılaştırma tablosunu, temizlenmiş fiyatları ("prices") ve
     strateji pozisyonlarını ("positions") döndürür. period parametresi 'gelistirme' veya 'final' ise
-    veriler split_holdout ile o döneme kesilir. cutoff parametresi split_holdout'a iletilir.
+    veriler split_holdout ile o döneme kesilir. params verilirse strateji build_strategy (G-038) ile
+    bu parametrelerle kurulur; verilmezse STRATEGIES'teki varsayılan sürüm kullanılır. rules = (giriş, çıkış)
+    verilirse strateji yerine kural kurucu (G-042) kullanılır; dönem kesmesi aynı biçimde uygulanır.
+    cutoff verilirse dönem sınırı bu tarihtir (G-045); verilmezse kayan 2 yıl (G-030).
     """
     df = load_prices(ticker, start, end, source=source, cache_dir=cache_dir)
     
@@ -53,11 +56,9 @@ def run_selected(
         strat_func = build_strategy(strategy, params) if params is not None else STRATEGIES[strategy]
         positions = strat_func(close)
 
-    # G-030 & G-045: Eğer period belirtilmişse veriyi ve pozisyonları ayrılmış döneme kes
+    # G-030: Eğer period belirtilmişse veriyi ve pozisyonları ayrılmış döneme kes
     if period is not None:
-        if cutoff is None:
-            cutoff = holdout_start()
-        dev_df, hold_df = split_holdout(df, cutoff=cutoff)
+        dev_df, hold_df = split_holdout(df, years=2, cutoff=cutoff)
         if period == "gelistirme":
             target_df = dev_df
         elif period == "final":
@@ -66,7 +67,8 @@ def run_selected(
             raise ValueError(f"Bilinmeyen period: {period}")
         
         if target_df.empty:
-            raise ValueError(f"'{period}' dönemi için veri yok.")
+            # Ayrılmış dönem korunur: geliştirme dönemi boşsa bütün veriye geri dönülmez.
+            raise ValueError(f"'{period}' dönemi için veri yok (veri 2 yıldan uzun olmalı).")
 
         close = target_df["close"]
         positions = positions.loc[target_df.index]
