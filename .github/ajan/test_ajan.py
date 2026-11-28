@@ -629,3 +629,8 @@ def test_decision_title_drops_repeated_date(tmp_path):
     assert "## 2026-11-28 · Toplama yöntemi" in decisions
     assert "2026-11-28 · 2026-11-28" not in decisions
 
+
+def test_model_label_without_requests():
+    """Taslaktan 0 istekle bitirilen işte varsayılan model adı yazılmaz."""
+    usage = ajan.Usage()
+    assert usage.model_label("gemini-flash-latest") == "model kullanılmadı"

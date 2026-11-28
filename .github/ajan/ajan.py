@@ -311,7 +311,10 @@ class Usage:
     models: list[str] = field(default_factory=list)  # yanıt veren modeller, sırayla
 
     def model_label(self, default: str) -> str:
-        return ", ".join(dict.fromkeys(self.models)) or default
+        """Cevap veren modeller; hiç istek yapılmadıysa (taslaktan bitirilen iş) bunu söyler."""
+        if self.models:
+            return ", ".join(dict.fromkeys(self.models))
+        return "model kullanılmadı" if self.requests == 0 else default
 
 
 def classify_quota_error(body: str) -> tuple[bool, float]:
