@@ -9,8 +9,8 @@ def split_holdout(df: pd.DataFrame, years: int = 2) -> tuple[pd.DataFrame, pd.Da
     sınır = son tarih − years yıl (pd.DateOffset(years=years)).
     Final dönemi tarihi sınırdan büyük olan günler, geliştirme dönemi geri kalanıdır.
     Çakışma yoktur; birleşimleri orijinal df'ye eşittir.
-    Eğer veri süresi yıllar aralığından kısa ise (örneğin kısa test verileri), bölünme yapılamaz;
-    bu durumda geliştirme dönemi bütün veriyi alır, final dönemi ise boş döner.
+    Veri `years` yıldan kısaysa geliştirme dönemi boş döner (final dönemi bütün veridir);
+    ayrılmış dönem hiçbir durumda geliştirme dönemine karıştırılmaz.
     """
     if df.empty:
         return df.copy(), df.copy()
@@ -20,10 +20,4 @@ def split_holdout(df: pd.DataFrame, years: int = 2) -> tuple[pd.DataFrame, pd.Da
 
     holdout_df = df[df.index > cutoff_date].copy()
     dev_df = df[df.index <= cutoff_date].copy()
-
-    # Kısa test verileri için (ör. 300 iş günü / ~1 yıl), geliştirme dönemi boş kalırsa
-    # ayrılmış dönem mantığı yerine tüm veri geliştirme dönemine bırakılır.
-    if dev_df.empty and not holdout_df.empty:
-        return holdout_df.copy(), df.iloc[0:0].copy()
-
     return dev_df, holdout_df

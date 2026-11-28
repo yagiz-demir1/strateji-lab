@@ -54,13 +54,9 @@ def run_selected(
             raise ValueError(f"Bilinmeyen period: {period}")
         
         if target_df.empty:
-            # Kısa test verilerinde (ör. < 2 yıl) geliştirme dönemi boş dönebilir;
-            # testler ve kısa süreli çalışmaların hata vermemesi için tüm veri fallback olarak kullanılır.
-            if period == "gelistirme" and not df.empty:
-                target_df = df
-            else:
-                raise ValueError(f"Seçilen '{period}' dönemi için veri bulunamadı.")
-            
+            # Ayrılmış dönem korunur: geliştirme dönemi boşsa bütün veriye geri dönülmez.
+            raise ValueError(f"'{period}' dönemi için veri yok (veri 2 yıldan uzun olmalı).")
+
         close = target_df["close"]
         positions = positions.loc[target_df.index]
 

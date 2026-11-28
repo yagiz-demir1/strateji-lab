@@ -1,7 +1,6 @@
-'''Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030).'''
+"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030)."""
 
 import argparse
-sys_argv = None
 import sys
 from datetime import date
 import pandas as pd
@@ -26,7 +25,9 @@ def run_batch(
 ) -> pd.DataFrame:
     """Seçilen varlık ve stratejilerin tüm kombinasyonları için backtest çalıştırır ve sonuçları SQLite'a kaydeder.
 
-    final=False iken period='gelistirme', final=True iken period='final' kullanılır.
+    Hata durumunda çalışma durmaz, error alanına hata mesajı yazılır.
+    final=False iken sadece geliştirme dönemi (period='gelistirme'), final=True iken sadece
+    ayrılmış son 2 yıl (period='final') kullanılır.
     """
     if tickers == "all":
         t_list = all_tickers()
@@ -80,6 +81,7 @@ def run_batch(
                 notes_list = res.get("notes", [])
                 notes_str = "; ".join(notes_list) if notes_list else None
 
+                # Al-tut metrikleri her zaman al-tut sermaye eğrisinden hesaplanır.
                 bench_eq = res["bench_equity"]
                 bench_total = total_return(bench_eq)
                 bench_sharpe = sharpe(bench_eq)
