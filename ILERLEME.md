@@ -69,3 +69,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-28 · G-039: Arayüz denemelerinin kaydı ve geliştirme dönemi · Ajan 3 denemede bitiremedi (taslak/G-039); Claude tamamladı ve öneriyi açtı. Neden: geliştirme dönemi varsayılan olunca var olan arayüz testlerinin 300 günlük sahte verisi boş kaldı; ajan dosya izin listesi dışındaki testleri değiştiremiyordu.
 - 2026-11-28 · G-040: Yeni göstergeler: Stokastik, Williams %R, Donchian, OBV · Öneri açıldı (ajan: gemini-flash-lite-latest, 5 istek)
 - 2026-11-28 · G-041: Yeni göstergeler: CCI, Keltner, ADX, Ichimoku · Öneri açıldı (ajan: model kullanılmadı, 0 istek)
+- 2026-11-28 · G-042: Kural kurucu (özel strateji) · Ajan 3 denemede bitiremedi (taslak/G-042: dışa aktarılmamış göstergeleri paket kökünden içe aktardı, arayüzde sözdizimi hatası, özel strateji ayrılmış dönemi görüyordu); Claude yeniden yazdı ve öneriyi açtı. Arayüz/gösterge görevleri (G-036 … G-042) tamamlandı · 232 test.
