@@ -676,7 +676,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** 30 günlük OHLCV → mum + hacim, 2 satırlı şekil.
 
-## [ ] G-037: Grafikte göstergeler ve al/sat işaretleri
+## [x] G-037: Grafikte göstergeler ve al/sat işaretleri
 
 Önce G-036 bitmeli.
 
