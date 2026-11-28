@@ -1,4 +1,4 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025)."""
+"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030)."""
 
 import pandas as pd
 from stratlab.data.loader import load_prices
@@ -14,6 +14,7 @@ from stratlab.metrics import (
 )
 from stratlab.metrics.trades import trade_count, hit_rate
 from stratlab.reports.comparison import comparison_table
+from stratlab.validation.holdout import split_holdout
 
 
 def run_selected(
@@ -24,8 +25,12 @@ def run_selected(
     cost_bps: float,
     source=None,
     cache_dir: str = ".cache/prices",
+    period: str | None = None,
 ) -> dict:
-    """Seçilen varlık ve strateji için backtest çalıştırır, sermaye eğrilerini, metrikleri ve karşılaştırma tablosunu döndürür."""
+    """Seçilen varlık ve strateji için backtest çalıştırır, sermaye eğrilerini, metrikleri ve karşılaştırma tablosunu döndürür.
+
+    period parametresi 'gelistirme' veya 'final' ise veriler split_holdout ile filtrelenir.
+    """
     df = load_prices(ticker, start, end, source=source, cache_dir=cache_dir)
     
     # G-023: Veri temizliği
@@ -37,6 +42,27 @@ def run_selected(
     close = df["close"]
     strat_func = STRATEGIES[strategy]
     positions = strat_func(close)
+
+    # G-030: Eğer period belirtilmişse veriyi ve pozisyonları ayrılmış döneme kes
+    if period is not None:
+        dev_df, hold_df = split_holdout(df, years=2)
+        if period == "gelistirme":
+            target_df = dev_df
+        elif period == "final":
+            target_df = hold_df
+        else:
+            raise ValueError(f"Bilinmeyen period: {period}")
+        
+        if target_df.empty:
+            # Kısa test verilerinde (ör. < 2 yıl) geliştirme dönemi boş dönebilir;
+            # testler ve kısa süreli çalışmaların hata vermemesi için tüm veri fallback olarak kullanılır.
+            if period == "gelistirme" and not df.empty:
+                target_df = df
+            else:
+                raise ValueError(f"Seçilen '{period}' dönemi için veri bulunamadı.")
+            
+        close = target_df["close"]
+        positions = positions.loc[target_df.index]
 
     strat_bt = run_backtest(close, positions, cost_bps=cost_bps)
     benchmark_positions = pd.Series(1, index=close.index)

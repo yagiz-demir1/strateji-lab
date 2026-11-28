@@ -536,7 +536,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `CARDS["rsi_reversion"].source` → `"J. Welles Wilder (1978), New Concepts in Technical Trading Systems"`
 
-## [ ] G-030: Ayrılmış dönem (son 2 yıl)
+## [x] G-030: Ayrılmış dönem (son 2 yıl)
 
 Önce G-027 bitmeli.
 
