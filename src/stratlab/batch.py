@@ -88,6 +88,8 @@ def run_batch(
                 bench_mdd = max_drawdown(bench_eq)
 
                 strat_eq = res["strat_equity"]
+                # G-032: deflated Sharpe için günlük getiri istatistikleri (G-031 tanımları).
+                # Hiç işlem yapmayan (getirisi sabit 0) stratejide Sharpe 0, çarpıklık 0, basıklık 3 yazılır.
                 rets = strat_eq.pct_change().dropna()
 
                 sr_daily = float(rets.mean() / rets.std()) if len(rets) > 1 and rets.std() != 0 else 0.0
@@ -146,7 +148,7 @@ def main(argv: list[str] | None = None, source=None) -> int:
     parser.add_argument("--start", required=True, help="Başlangıç tarihi (YYYY-AA-GG)")
     parser.add_argument("--end", default=date.today().strftime("%Y-%m-%d"), help="Bitiş tarihi")
     parser.add_argument("--cost-bps", type=float, default=10.0, help="İşlem maliyeti (baz puan)")
-    parser.add_argument("--db", default="results/sonuclar.sqlite", help="Veritabanı yolu dizesi")
+    parser.add_argument("--db", default="results/sonuclar.sqlite", help="Veritabanı yolu")
     parser.add_argument("--cache-dir", default=".cache/prices", help="Önbellek klasörü")
     parser.add_argument("--final", action="store_true", help="Ayrılmış son 2 yıllık final dönemini çalıştır")
 
@@ -171,7 +173,7 @@ def main(argv: list[str] | None = None, source=None) -> int:
         print(f"Toplu çalıştırma hatası: {e}")
         return 1
 
-    print(f"Toplu çalıştırma tamamlandı. Runs veritabanı: {args.db}")
+    print(f"Toplu çalıştırma tamamlandı. Veritabanı: {args.db}")
     return 0
 
 
