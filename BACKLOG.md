@@ -633,6 +633,27 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** 2 geliştirme + 1 final satırı, `period="final"` → 1 satır.
 
+## [ ] G-035: Al-tut'a göre deflated Sharpe (fazla getiri)
+
+Önce G-033 bitmeli.
+
+**Hedef:** "Anlamlı" işaretinin "Sharpe sıfırdan büyük" değil, "al-tut'u şanstan fazla geçiyor" anlamına gelmesi. (G-033'teki DSR stratejinin kendi getirisiyle hesaplanıyor; gerçek veride tek anlamlı sonuç NVDA ma_crossover çıktı: 3 işlem, neredeyse al-tut ile aynı, al-tut Sharpe'ı zaten 1,41.)
+
+**Bitme şartı (test):**
+- `run_batch` her başarılı satır için günlük fazla getiriyi `ex = strat_ret − bench_ret` (`strat_ret = strat_equity.pct_change().dropna()`, `bench_ret` aynı şekilde `bench_equity`'den, aynı tarihlerde) hesaplar ve `ex_sr_daily = ex.mean() / ex.std()`, `ex_skew = ex.skew()`, `ex_kurt = ex.kurt() + 3` olarak kaydeder. `ex.std()` 0 ise (strateji hep al-tut ile aynı) `ex_sr_daily = 0`, `ex_skew = 0`, `ex_kurt = 3`.
+- `runs` tablosuna bu üç sütun G-032'deki gibi eklenir (eski veritabanında `ALTER TABLE`).
+- `add_deflated_sharpe` `DSR` ve `Anlamlı` sütunlarını fazla getiri istatistikleriyle hesaplar (deneme sayısı ve varyans `ex_sr_daily` üzerinden); eski hesap `DSR (mutlak)` adıyla kalır. Sayfadaki özet satırı "Al-tut'u anlamlı geçen (deflated Sharpe ≥ 0,95): X / N" olur.
+- Test: strateji eğrisi al-tut ile aynı olan satırda `ex_sr_daily == 0` ve `DSR < 0.95`.
+- Test: sahte kaynakla `run_batch` sonrası `ex_sr_daily`, aynı veriyle `run_selected(..., period="gelistirme")` eğrilerinden elle hesaplanan değere eşit (±1e-12).
+- Test: elle hazırlanmış 3 satırda `DSR`, `ex_sr_daily` değerleriyle G-031 fonksiyonlarından elle hesaplanan değere eşit (±1e-9).
+- Mevcut testler değiştirilmeden geçer; G-033 testlerinde `DSR` yerine `DSR (mutlak)` bekleyen satırlar varsa sadece sütun adı değiştirilir.
+
+**Dokunulacak dosyalar:** `src/stratlab/results/db.py`, `src/stratlab/batch.py`, `src/stratlab/ui/compare.py`, `src/stratlab/ui/pages/1_Karsilastirma.py`, `tests/test_excess_dsr.py`, `tests/test_compare_dsr.py`
+
+**Kapsam dışı:** Döviz çevirimi, parametre taraması.
+
+**Örnek girdi → çıktı:** strateji günlük getirileri `[0.02, 0.00, 0.01]`, al-tut `[0.01, 0.01, 0.00]` → fazla getiri `[0.01, -0.01, 0.01]`, `ex_sr_daily ≈ 0.2887`.
+
 ## Faz 2 – Sonraki görevler (taslak, ajan bunları almaz; şablona çevrilecek)
 
 - Kayan pencere değerlendirmesi: sabit parametreyle yıllara göre sonuç tablosu.
