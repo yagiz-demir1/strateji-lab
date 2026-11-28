@@ -1,207 +1,237 @@
-"""TradingView Lightweight Charts (v4.2.3) tabanlı fiyat grafiği ve veri payload hazırlama modülü (G-043)."""
+"""TradingView tarzı fiyat grafiği: Lightweight Charts 4.2.3 ile (G-043).
+
+İki saf fonksiyon:
+- chart_payload: fiyat, gösterge, panel ve al/sat işaretlerini grafiğin beklediği JSON biçimine çevirir.
+- chart_html: bu veriyi kullanan tek bir HTML sayfası üretir (Streamlit'te components.html ile gösterilir).
+
+Kütüphane tarayıcıda CDN'den yüklenir (internet gerekir; yoksa arayüzde Plotly seçeneği kullanılır).
+Lisans gereği TradingView logosu (attributionLogo) kapatılmaz.
+"""
 
 import json
+
 import pandas as pd
-from stratlab.reports.format import fmt_num
+
+LWC_URL = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"
+UP_COLOR = "#26a69a"
+DOWN_COLOR = "#ef5350"
+LINE_COLORS = ["#2962ff", "#ff6d00", "#9c27b0", "#00897b", "#e91e63", "#795548"]
 
 
-def chart_payload(prices: pd.DataFrame, overlays: dict | None = None, panels: dict | None = None, markers: list | None = None) -> dict:
-    """Streamlit / JS arayüzü için OHLCV, göstergeler, paneller ve al/sat işaretlerini hazır eder."""
-    candles = []
-    volume = []
-    
-    for idx, row in prices.iterrows():
-        time_str = idx.strftime("%Y-%m-%d")
-        o, h, l, c = float(row["open"]), float(row["high"]), float(row["low"]), float(row["close"])
-        vol = float(row.get("volume", 0.0))
-        
-        candles.append({"time": time_str, "open": o, "high": h, "low": l, "close": c})
-        
-        # Hacim rengi: yeşil (#26a69a80) eğer kapanış >= açılış, aksi halde kırmızı (#ef535080)
-        v_color = "#26a69a80" if c >= o else "#ef535080"
-        volume.append({"time": time_str, "value": vol, "color": v_color})
-        
-    formatted_overlays = {}
-    if overlays:
-        for name, series in overlays.items():
-            pts = []
-            if isinstance(series, pd.Series):
-                s_clean = series.dropna()
-                for t_idx, val in s_clean.items():
-                    pts.append({"time": t_idx.strftime("%Y-%m-%d"), "value": float(val)})
-            formatted_overlays[name] = pts
-            
-    formatted_panels = {}
-    if panels:
-        for name, series_dict in panels.items():
-            panel_lines = {}
-            for line_name, series in series_dict.items():
-                if isinstance(series, pd.Series):
-                    s_clean = series.dropna()
-                    pts = []
-                    for t_idx, val in s_clean.items():
-                        pts.append({"time": t_idx.strftime("%Y-%m-%d"), "value": float(val)})
-                    panel_lines[line_name] = pts
-            formatted_panels[name] = panel_lines
-            
-    formatted_markers = []
-    if markers:
-        for m in markers:
-            if isinstance(m, dict):
-                formatted_markers.append(m)
-            elif isinstance(m, (tuple, list)) and len(m) >= 2:
-                t_str = pd.to_datetime(m[0]).strftime("%Y-%m-%d")
-                side = m[1]
-                if side in [1, "buy", "AL", "al"]:
-                    formatted_markers.append({
-                        "time": t_str,
-                        "position": "belowBar",
-                        "shape": "arrowUp",
-                        "color": "#26a69a",
-                        "text": "AL"
-                    })
-                else:
-                    formatted_markers.append({
-                        "time": t_str,
-                        "position": "aboveBar",
-                        "shape": "arrowDown",
-                        "color": "#ef5350",
-                        "text": "SAT"
-                    })
-                    
+def _day(value) -> str:
+    """Tarihi grafiğin beklediği "YYYY-AA-GG" metnine çevirir."""
+    return pd.Timestamp(value).strftime("%Y-%m-%d")
+
+
+def _points(series: pd.Series) -> list[dict]:
+    """Seriyi [{time, value}] listesine çevirir; NaN günler atılır."""
+    return [{"time": _day(t), "value": float(v)} for t, v in series.dropna().items()]
+
+
+def _panel_payload(panel: dict) -> dict:
+    """G-037'deki panel sözlüğünü (series/lines ya da traces/histogram) grafik biçimine çevirir."""
+    lines, levels, histogram = [], [], []
+    if "series" in panel:
+        lines.append({"name": panel.get("name", "Panel"), "color": LINE_COLORS[0], "data": _points(panel["series"])})
+        for label, value, color in panel.get("lines", []):
+            levels.append({"label": label, "value": float(value), "color": color})
+    for i, trace in enumerate(panel.get("traces", [])):
+        color = trace.get("color") or LINE_COLORS[i % len(LINE_COLORS)]
+        lines.append({"name": trace["name"], "color": color, "data": _points(trace["series"])})
+    if panel.get("histogram") is not None:
+        histogram = [{"time": p["time"], "value": p["value"], "color": UP_COLOR if p["value"] >= 0 else DOWN_COLOR}
+                     for p in _points(panel["histogram"])]
+    return {"name": panel.get("name", "Panel"), "lines": lines, "levels": levels, "histogram": histogram}
+
+
+def chart_payload(prices: pd.DataFrame, overlays: dict | None = None, panels: list | None = None,
+                  markers: pd.DataFrame | None = None) -> dict:
+    """Fiyat (OHLCV), üst göstergeler, alt paneller ve al/sat işaretlerini grafik verisine çevirir.
+
+    overlays: ad → Series (G-037 strategy_overlays); panels: G-037 panel listesi;
+    markers: G-037 trade_markers tablosu (date, side).
+    """
+    candles, volume = [], []
+    for t, row in prices.iterrows():
+        day = _day(t)
+        o, h, l, c = (float(row[k]) for k in ("open", "high", "low", "close"))
+        candles.append({"time": day, "open": o, "high": h, "low": l, "close": c})
+        vol = float(row["volume"]) if "volume" in row and pd.notna(row["volume"]) else 0.0
+        volume.append({"time": day, "value": vol, "color": UP_COLOR + "80" if c >= o else DOWN_COLOR + "80"})
+
+    overlay_list = [{"name": name, "color": LINE_COLORS[i % len(LINE_COLORS)], "data": _points(series)}
+                    for i, (name, series) in enumerate((overlays or {}).items())]
+
+    marker_list = []
+    if markers is not None and len(markers) > 0:
+        for _, m in markers.iterrows():
+            buy = m["side"] == "al"
+            marker_list.append({
+                "time": _day(m["date"]),
+                "position": "belowBar" if buy else "aboveBar",
+                "shape": "arrowUp" if buy else "arrowDown",
+                "color": UP_COLOR if buy else DOWN_COLOR,
+                "text": "AL" if buy else "SAT",
+            })
+
     return {
         "candles": candles,
         "volume": volume,
-        "overlays": formatted_overlays,
-        "panels": formatted_panels,
-        "markers": formatted_markers
+        "overlays": overlay_list,
+        "panels": [_panel_payload(p) for p in (panels or [])],
+        "markers": marker_list,
     }
 
 
-def chart_html(payload: dict, height: int = 560) -> str:
-    """TradingView Lightweight Charts v4 kullanan ve çoklu panelleri senkronize eden HTML string üretir."""
-    payload_json = json.dumps(payload)
-    has_panels = len(payload.get("panels", {})) > 0
-    main_height = int(height * 0.7) if has_panels else height
-    panel_height = int(height * 0.3) if has_panels else 0
-    
-    html = f"""
-<!DOCTYPE html>
+_TEMPLATE = """<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
-<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="__LWC_URL__"></script>
 <style>
-  body {{ margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #ffffff; }}
-  #chart-container {{ position: relative; width: 100%; height: {height}px; }}
-  #main-chart {{ width: 100%; height: {main_height}px; }}
-  #sub-chart {{ width: 100%; height: {panel_height}px; }}
-  #legend {{ position: absolute; top: 8px; left: 8px; z-index: 10; font-size: 12px; background: rgba(255,255,255,0.85); padding: 4px 8px; border-radius: 4px; pointer-events: none; border: 1px solid #e1e3eb; }}
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: #ffffff; }
+  #wrap { position: relative; width: 100%; }
+  .pane { width: 100%; border-top: 1px solid #e0e3eb; }
+  #legend { position: absolute; top: 6px; right: 70px; z-index: 10; font-size: 12px; line-height: 1.45;
+            background: rgba(255, 255, 255, 0.9); padding: 4px 8px; border: 1px solid #e0e3eb; border-radius: 4px;
+            pointer-events: none; text-align: right; color: #131722; }
+  #legend .up { color: __UP__; } #legend .down { color: __DOWN__; }
 </style>
 </head>
 <body>
-<div id="chart-container">
-  <div id="legend">Yükleniyor...</div>
-  <div id="main-chart"></div>
-  {('<div id="sub-chart"></div>' if has_panels else '')}
+<div id="wrap">
+  <div id="legend"></div>
+  <div id="main" class="pane" style="height: __MAIN_H__px;"></div>
+  <div id="panels"></div>
 </div>
 <script>
-  const payload = {payload_json};
-  
-  const container = document.getElementById('main-chart');
-  const chart = LightweightCharts.createChart(container, {{
-    width: container.clientWidth,
-    height: container.clientHeight,
-    layout: {{ background: {{ type: 'solid', color: '#ffffff' }}, textColor: '#191919' }},
-    grid: {{ vertLines: {{ color: '#f0f3fa' }}, horzLines: {{ color: '#f0f3fa' }} }},
-    crosshair: {{ mode: LightweightCharts.CrosshairMode.Normal }},
-    handleScale: {{ axisPressedMouseMove: {{ time: true, price: true }}, mouseWheel: true, pinch: true }},
-    timeScale: {{ borderColor: '#dfe1e6' }},
-  }});
-  
-  const candleSeries = chart.addCandlestickSeries({{
-    upColor: '#26a69a', downColor: '#ef5350',
-    wickUpColor: '#26a69a', wickDownColor: '#ef5350',
-    borderVisible: false,
-  }});
-  candleSeries.setData(payload.candles);
-  
-  if (payload.markers && payload.markers.length > 0) {{
-    candleSeries.setMarkers(payload.markers);
-  }}
-  
-  const volumeSeries = chart.addHistogramSeries({{
-    priceFormat: {{ type: 'volume' }},
-    priceScaleId: '',
-  }});
-  volumeSeries.priceScale().applyOptions({{
-    scaleMargins: {{ top: 0.8, bottom: 0 }},
-  }});
-  volumeSeries.setData(payload.volume);
-  
-  if (payload.overlays) {{
-    for (const [name, pts] of Object.entries(payload.overlays)) {{
-      const s = chart.addLineSeries({{ color: '#2962ff', lineWidth: 2 }});
-      s.setData(pts);
-    }}
-  }}
-  
-  let subChart = null;
-  const panelsKeys = Object.keys(payload.panels || {{}});
-  if (panelsKeys.length > 0) {{
-    const subContainer = document.getElementById('sub-chart');
-    subChart = LightweightCharts.createChart(subContainer, {{
-      width: subContainer.clientWidth,
-      height: subContainer.clientHeight,
-      layout: {{ background: {{ type: 'solid', color: '#ffffff' }}, textColor: '#191919' }},
-      grid: {{ vertLines: {{ color: '#f0f3fa' }}, horzLines: {{ color: '#f0f3fa' }} }},
-      crosshair: {{ mode: LightweightCharts.CrosshairMode.Normal }},
-      handleScale: {{ axisPressedMouseMove: {{ time: true, price: true }}, mouseWheel: true, pinch: true }},
-      timeScale: {{ borderColor: '#dfe1e6' }},
-    }});
-    
-    const firstPanelName = panelsKeys[0];
-    const lines = payload.panels[firstPanelName];
-    for (const [lineName, pts] of Object.entries(lines)) {{
-      const s = subChart.addLineSeries({{ color: '#ff6d00', lineWidth: 1.5 }});
-      s.setData(pts);
-    }}
-    
-    chart.timeScale().subscribeVisibleLogicalRangeChange(range => {{
-      if (range) subChart.timeScale().setVisibleLogicalRange(range);
-    }});
-    subChart.timeScale().subscribeVisibleLogicalRangeChange(range => {{
-      if (range) chart.timeScale().setVisibleLogicalRange(range);
-    }});
-  }}
-  
-  const legend = document.getElementById('legend');
-  const candles = payload.candles;
-  
-  function updateLegend(param) {{
-    let data = candles[candles.length - 1];
-    if (param && param.time) {{
-      const found = candles.find(c => c.time === param.time);
-      if (found) data = found;
-    }}
-    if (!data) return;
-    const prevClose = candles.find(c => c.time < data.time) || data;
-    const chg = ((data.close - prevClose.close) / prevClose.close) * 100;
-    legend.innerHTML = `<b>${{data.time}}</b> | Açılış: ${{data.close}} | Yüksek: ${{data.high}} | Düşük: ${{data.low}} | Kapanış: ${{data.close}} | Değişim: ${{chg.toFixed(2)}}%`;
-  }}
-  
-  updateLegend(null);
-  chart.subscribeCrosshairMove(updateLegend);
-  
-  window.addEventListener('resize', () => {{
-    chart.resize(container.clientWidth, container.clientHeight);
-    if (subChart) {{
-      subContainer.style.width = container.clientWidth + 'px';
-      subChart.resize(container.clientWidth, subContainer.clientHeight);
-    }}
-  }});
+const payload = __PAYLOAD__;
+const PANEL_H = __PANEL_H__;
+const common = {
+  autoSize: true,
+  localization: {
+    locale: "tr-TR",
+    dateFormat: "dd.MM.yyyy",
+    priceFormatter: v => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  },
+  layout: { background: { type: "solid", color: "#ffffff" }, textColor: "#131722" },
+  grid: { vertLines: { color: "#e6e9f0", visible: true }, horzLines: { color: "#e6e9f0", visible: true } },
+  crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+  handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true },
+  handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+  rightPriceScale: { borderColor: "#d1d4dc" },
+  timeScale: { borderColor: "#d1d4dc", rightOffset: 5 },
+};
+
+// Ana grafik: mumlar, hacim, göstergeler, al/sat işaretleri
+const chart = LightweightCharts.createChart(document.getElementById("main"), common);
+const candles = chart.addCandlestickSeries({
+  upColor: "__UP__", downColor: "__DOWN__", wickUpColor: "__UP__", wickDownColor: "__DOWN__", borderVisible: false,
+});
+candles.setData(payload.candles);
+if (payload.markers.length) candles.setMarkers(payload.markers);
+const vol = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "" });
+vol.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+vol.setData(payload.volume);
+const overlayValues = [];
+for (const o of payload.overlays) {
+  const s = chart.addLineSeries({ color: o.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+  s.setData(o.data);
+  overlayValues.push({ name: o.name, color: o.color, byTime: new Map(o.data.map(p => [p.time, p.value])) });
+}
+const charts = [chart];
+
+// Alt paneller (RSI, MACD): ayrı grafikler, zaman eksenleri bağlı
+for (const p of payload.panels) {
+  const div = document.createElement("div");
+  div.className = "pane";
+  div.style.height = PANEL_H + "px";
+  document.getElementById("panels").appendChild(div);
+  const pc = LightweightCharts.createChart(div, common);
+  // Boş (whitespace) seri: panelde de her mum gününün bir çubuğu olur; böylece zaman eksenleri çubuk çubuk hizalanır
+  // (göstergenin ilk NaN günleri atıldığı için aksi hâlde panel kayardı).
+  pc.addLineSeries({ visible: false }).setData(payload.candles.map(c => ({ time: c.time })));
+  let first = null;
+  if (p.histogram.length) {
+    const h = pc.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+    h.setData(p.histogram);
+  }
+  for (const line of p.lines) {
+    const s = pc.addLineSeries({ color: line.color, lineWidth: 1.5, priceLineVisible: false, title: line.name });
+    s.setData(line.data);
+    if (!first) first = s;
+  }
+  for (const lv of p.levels) {
+    if (first) first.createPriceLine({ price: lv.value, color: lv.color, lineWidth: 1, lineStyle: 2, title: lv.label });
+  }
+  charts.push(pc);
+}
+let syncing = false;
+for (const c of charts) {
+  c.timeScale().subscribeVisibleLogicalRangeChange(range => {
+    if (syncing || !range) return;
+    syncing = true;
+    for (const other of charts) if (other !== c) other.timeScale().setVisibleLogicalRange(range);
+    syncing = false;
+  });
+}
+
+// Sağ üstte ayrıntılar (Türkçe sayı biçimi: 1.234,56)
+const byTime = new Map(payload.candles.map((c, i) => [c.time, i]));
+const volByTime = new Map(payload.volume.map(v => [v.time, v.value]));
+const num = v => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = v => (v < 0 ? "-%" : "%") + num(Math.abs(v));
+function timeKey(t) {
+  if (typeof t === "string") return t;
+  if (t && t.year) return t.year + "-" + String(t.month).padStart(2, "0") + "-" + String(t.day).padStart(2, "0");
+  return null;
+}
+function updateLegend(param) {
+  const key = param && param.time ? timeKey(param.time) : null;
+  let i = key !== null && byTime.has(key) ? byTime.get(key) : payload.candles.length - 1;
+  const c = payload.candles[i];
+  if (!c) return;
+  const prev = i > 0 ? payload.candles[i - 1].close : c.open;
+  const chg = (c.close - prev) / prev * 100;
+  let html = "<b>" + c.time + "</b><br>"
+    + "A " + num(c.open) + " &nbsp; Y " + num(c.high) + " &nbsp; D " + num(c.low) + " &nbsp; K " + num(c.close)
+    + " &nbsp; <span class='" + (chg >= 0 ? "up" : "down") + "'>" + pct(chg) + "</span>"
+    + "<br>Hacim " + Math.round(volByTime.get(c.time) || 0).toLocaleString("tr-TR");
+  for (const o of overlayValues) {
+    const v = o.byTime.get(c.time);
+    if (v !== undefined) html += "<br><span style='color:" + o.color + "'>" + o.name + " " + num(v) + "</span>";
+  }
+  document.getElementById("legend").innerHTML = html;
+}
+updateLegend(null);
+for (const c of charts) c.subscribeCrosshairMove(updateLegend);
+chart.timeScale().fitContent();
 </script>
 </body>
 </html>
 """
-    return html
+
+
+def chart_html(payload: dict, height: int = 560) -> str:
+    """Grafik verisini kullanan HTML sayfasını üretir.
+
+    Ayarlar: ızgara görünür; fiyat ve tarih ekseni tutulup sürüklenince ölçek büyür/küçülür
+    (handleScale.axisPressedMouseMove); fare tekerleği yakınlaştırır; alt paneller ana grafiğin zaman
+    eksenine bağlıdır; imlecin olduğu günün ayrıntıları sağ üstte yazar.
+    """
+    panel_count = len(payload.get("panels", []))
+    panel_h = 150
+    main_h = max(height - panel_count * panel_h, 300)
+    data = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")  # metin içinde </script> olamaz
+    return (_TEMPLATE.replace("__LWC_URL__", LWC_URL)
+            .replace("__PAYLOAD__", data)
+            .replace("__MAIN_H__", str(main_h))
+            .replace("__PANEL_H__", str(panel_h))
+            .replace("__UP__", UP_COLOR)
+            .replace("__DOWN__", DOWN_COLOR))
+
+
+def chart_height(payload: dict, height: int = 560) -> int:
+    """Sayfadaki toplam yükseklik (ana grafik + paneller), components.html için."""
+    panel_count = len(payload.get("panels", []))
+    return max(height - panel_count * 150, 300) + panel_count * 150 + 10
