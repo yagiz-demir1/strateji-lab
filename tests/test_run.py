@@ -136,7 +136,7 @@ def test_main_uses_given_cache_dir(tmp_path, sample_data):
     args = ["--ticker", "THYAO.IS", "--strategy", "macd", "--start", "2024-01-01", "--end", "2024-03-01",
             "--reports-dir", str(tmp_path / "reports"), "--cache-dir", str(cache_dir)]
     assert main(args, source=create_fake_source(sample_data)) == 0
-    assert (cache_dir / "THYAO.IS_2024-01-01_2024-03-01.csv").exists()
+    assert (cache_dir / "THYAO.IS.csv").exists()
 
 
 def test_module_entry_point_calls_main():

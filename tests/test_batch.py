@@ -59,7 +59,7 @@ def test_run_batch_saves_results_and_handles_errors(tmp_path):
         tickers=tickers,
         strategies=strategies,
         start="2024-01-01",
-        end="2024-03-01",
+        end="2028-12-31",
         cost_bps=10.0,
         db_path=db_path,
         source=mock_source,
@@ -95,7 +95,7 @@ def test_run_batch_writes_rows_to_database(tmp_path):
     from stratlab.results.db import load_runs
 
     db_path = str(tmp_path / "results" / "sonuclar.sqlite")
-    common = dict(strategies=["ma_crossover", "macd"], start="2023-01-01", end="2024-03-01",
+    common = dict(strategies=["ma_crossover", "macd"], start="2023-01-01", end="2028-12-31",
                   cost_bps=10.0, db_path=db_path, source=_wave_source, cache_dir=str(tmp_path / "cache"))
     run_batch(tickers=["THYAO.IS", "AAPL"], **common)
     assert len(load_runs(db_path)) == 4
@@ -112,11 +112,11 @@ def test_run_batch_benchmark_metrics_come_from_benchmark_equity(tmp_path):
     from stratlab.metrics import max_drawdown, sharpe, total_return
     from stratlab.ui.logic import run_selected
 
-    rows = run_batch(tickers=["AAPL"], strategies=["macd"], start="2023-01-01", end="2024-03-01",
+    rows = run_batch(tickers=["AAPL"], strategies=["macd"], start="2023-01-01", end="2028-12-31",
                      cost_bps=10.0, db_path=str(tmp_path / "r.sqlite"), source=_wave_source,
                      cache_dir=str(tmp_path / "cache"))
     row = rows.iloc[0]
-    res = run_selected("AAPL", "macd", "2023-01-01", "2024-03-01", 10.0,
+    res = run_selected("AAPL", "macd", "2023-01-01", "2028-12-31", 10.0,
                        source=_wave_source, cache_dir=str(tmp_path / "cache"), period="gelistirme")
     assert row["bench_total_return"] == pytest.approx(total_return(res["bench_equity"]))
     assert row["bench_sharpe"] == pytest.approx(sharpe(res["bench_equity"]))
@@ -132,7 +132,7 @@ def test_batch_cli_with_all_strategies(tmp_path):
     from stratlab.results.db import load_runs
 
     db_path = str(tmp_path / "results" / "sonuclar.sqlite")
-    code = main(["--tickers", "AAPL", "--strategies", "all", "--start", "2023-01-01", "--end", "2024-03-01",
+    code = main(["--tickers", "AAPL", "--strategies", "all", "--start", "2023-01-01", "--end", "2028-12-31",
                  "--db", db_path, "--cache-dir", str(tmp_path / "cache")], source=_wave_source)
     assert code == 0
     rows = load_runs(db_path)

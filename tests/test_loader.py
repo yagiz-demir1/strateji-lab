@@ -30,7 +30,7 @@ def test_load_prices_returns_dataframe_with_expected_columns_and_date_index(tmp_
     df = load_prices(
         ticker="TEST",
         start="2024-01-01",
-        end="2024-01-05",
+        end="2024-01-06",
         source=fake_source,
         cache_dir=str(tmp_path),
     )
@@ -51,7 +51,7 @@ def test_load_prices_caching_avoids_second_source_call(tmp_path):
     df1 = load_prices(
         ticker="THYAO.IS",
         start="2024-01-01",
-        end="2024-01-05",
+        end="2024-01-06",
         source=fake_source,
         cache_dir=str(tmp_path),
     )
@@ -62,7 +62,7 @@ def test_load_prices_caching_avoids_second_source_call(tmp_path):
     df2 = load_prices(
         ticker="THYAO.IS",
         start="2024-01-01",
-        end="2024-01-05",
+        end="2024-01-06",
         source=fake_source,
         cache_dir=str(tmp_path),
     )
@@ -79,7 +79,7 @@ def test_load_prices_raises_value_error_on_empty_data(tmp_path):
         load_prices(
             ticker="EMPTY.IS",
             start="2024-01-01",
-            end="2024-01-05",
+            end="2024-01-06",
             source=fake_source,
             cache_dir=str(tmp_path),
         )
@@ -93,7 +93,7 @@ def test_load_prices_uses_yfinance_when_source_is_none(monkeypatch, tmp_path):
     df = load_prices(
         ticker="MSFT",
         start="2024-01-01",
-        end="2024-01-05",
+        end="2024-01-06",
         source=None,
         cache_dir=str(tmp_path),
     )
