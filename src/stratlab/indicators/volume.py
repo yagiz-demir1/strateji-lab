@@ -10,7 +10,7 @@ def obv(close: pd.Series, volume: pd.Series) -> pd.Series:
     İlk gün 0'dan başlar. Kapanış yükselirse hacim eklenir, düşerse çıkarılır, aynıysa değişmez.
     """
     if len(close) != len(volume):
-        raise ValueError("close and volume series must have the same length.")
+        raise ValueError("close ve volume serileri aynı uzunlukta olmalıdır.")
 
     if close.empty:
         return pd.Series(dtype=float)

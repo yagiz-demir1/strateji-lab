@@ -11,7 +11,7 @@ def donchian(high: pd.Series, low: pd.Series, window: int = 20) -> pd.DataFrame:
     mid = (upper + lower) / 2
     """
     if window < 1:
-        raise ValueError("window cannot be less than 1.")
+        raise ValueError("window en az 1 olmalıdır.")
 
     upper = high.rolling(window=window).max()
     lower = low.rolling(window=window).min()

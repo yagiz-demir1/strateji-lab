@@ -12,7 +12,7 @@ def stochastic(high: pd.Series, low: pd.Series, close: pd.Series, k: int = 14, d
     En yüksek ile en düşük fiyat eşitse sıfıra bölme hatasını önlemek için değer NaN bırakılır.
     """
     if k < 1 or d < 1:
-        raise ValueError("k and d periods cannot be less than 1.")
+        raise ValueError("k ve d en az 1 olmalıdır.")
 
     highest_high = high.rolling(window=k).max()
     lowest_low = low.rolling(window=k).min()
@@ -37,7 +37,7 @@ def williams_r(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 
     Williams %R = (en yüksek - C) / (en yüksek - en düşük) * -100
     """
     if window < 1:
-        raise ValueError("window cannot be less than 1.")
+        raise ValueError("window en az 1 olmalıdır.")
 
     highest_high = high.rolling(window=window).max()
     lowest_low = low.rolling(window=window).min()
