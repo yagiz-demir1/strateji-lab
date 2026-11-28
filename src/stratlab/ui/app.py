@@ -1,6 +1,7 @@
-"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038)."""
+"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039)."""
 
 import datetime
+import os
 import pandas as pd
 import streamlit as st
 
@@ -11,6 +12,7 @@ from stratlab.ui.logic import run_selected
 from stratlab.ui.params import PARAM_SPECS
 from stratlab.ui.charts import price_chart, strategy_overlays, trade_markers
 from stratlab.reports.format import fmt_pct, fmt_num
+from stratlab.results.db import log_trial
 
 st.set_page_config(page_title="Strateji Laboratuvarı", layout="wide")
 
@@ -18,6 +20,19 @@ st.title("Strateji Laboratuvarı")
 st.write("Yatırım stratejilerini test edin ve al-tut ile karşılaştırın.")
 
 st.sidebar.header("Ayarlar")
+
+# G-039: denemelerin kaydedileceği veritabanı (testlerde STRATLAB_DB ile geçici dosya verilir)
+db_path = st.sidebar.text_input(
+    "Veritabanı Yolu", value=os.environ.get("STRATLAB_DB", "results/sonuclar.sqlite"), key="db_path_input"
+)
+
+# G-039: Dönem seçimi; elle denemeler varsayılan olarak ayrılmış son 2 yılı görmez (G-030)
+period_labels = {"gelistirme": "Geliştirme", "final": "Final"}
+selected_period = st.sidebar.selectbox(
+    "Dönem", list(period_labels), index=0, format_func=lambda p: period_labels[p], key="period_select"
+)
+if selected_period == "final":
+    st.warning("Final dönemi: bu sonuçlara bakarak strateji değiştirmeyin (aşırı uyum).")
 
 # Varlık seçimi
 all_t = all_tickers()
@@ -60,7 +75,7 @@ if card:
     st.sidebar.markdown(f"**Parametreler:** `{card.params}`")
 
 # Tarih aralığı
-def_start = datetime.date(2023, 1, 1)
+def_start = datetime.date(2015, 1, 1)  # geliştirme dönemi son 2 yıl hariç olduğu için uzun veri
 def_end = datetime.date.today()
 
 start_date = st.sidebar.date_input("Başlangıç Tarihi", def_start, key="start_date")
@@ -81,10 +96,20 @@ if run_clicked:
                 start=str(start_date),
                 end=str(end_date),
                 cost_bps=float(cost_bps),
+                period=selected_period,
                 params=user_params,
             )
 
-        st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy}")
+        # G-039: her çalıştırma bir deneme olarak kaydedilir (deflated Sharpe'ın deneme sayısına girer)
+        try:
+            log_trial(db_path, {
+                "ticker": selected_ticker, "strategy": selected_strategy, "params": user_params,
+                "start": str(start_date), "end": str(end_date), "period": selected_period, "source": "arayuz",
+            })
+        except Exception as log_err:  # kayıt başarısızsa gizlenmez: deneme sayısı eksik kalır
+            st.warning(f"Deneme kaydedilemedi ({log_err}); deflated Sharpe'ın deneme sayısı eksik kalabilir.")
+
+        st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy} ({period_labels[selected_period]})")
 
         # G-036 / G-037: Gösterge katmanları, işaretler ve Hacim Mum Grafiği (Plotly)
         st.subheader("Fiyat, Göstergeler ve İşaretler")

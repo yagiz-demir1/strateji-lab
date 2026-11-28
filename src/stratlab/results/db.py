@@ -1,4 +1,4 @@
-"""SQLite veritabanı üzerinde backtest sonuçlarını saklama ve okuma işlemleri (G-026, G-032, G-035)."""
+"""SQLite veritabanı üzerinde backtest sonuçlarını ve arayüz denemelerini saklama ve okuma işlemleri (G-026, G-032, G-035, G-039)."""
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -11,7 +11,7 @@ import pandas as pd
 
 
 def _get_connection(db_path: str) -> sqlite3.Connection:
-    """SQLite bağlantısı açar ve gerekirse runs tablosunu oluşturur veya eksik sütunları ekler."""
+    """SQLite bağlantısı açar ve gerekirse runs ve trials tablolarını oluşturur veya eksik sütunları ekler."""
     conn = sqlite3.connect(db_path)
     conn.execute(
         """
@@ -45,6 +45,21 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
             ex_sr_daily REAL,
             ex_ret_skew REAL,
             ex_ret_kurt REAL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS trials (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TEXT,
+            ticker TEXT,
+            strategy TEXT,
+            params TEXT,
+            start TEXT,
+            end TEXT,
+            period TEXT,
+            source TEXT
         )
         """
     )
@@ -180,3 +195,55 @@ def load_runs(db_path: str) -> pd.DataFrame:
         raise FileNotFoundError(f"Sonuç veritabanı bulunamadı: {db_path}")
     with closing(_get_connection(db_path)) as conn:
         return pd.read_sql_query("SELECT * FROM runs", conn)
+
+
+def log_trial(db_path: str, trial: dict) -> int:
+    """Arayüzde yapılan bir denemeyi trials tablosuna kaydeder ve ID döndürür (G-039)."""
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+
+    created_at = trial.get("created_at")
+    if not created_at:
+        created_at = datetime.now(timezone.utc).isoformat()
+
+    params = trial.get("params", {})
+    if isinstance(params, dict):
+        params_str = json.dumps(params, ensure_ascii=False)
+    else:
+        params_str = str(params)
+
+    columns = ["created_at", "ticker", "strategy", "params", "start", "end", "period", "source"]
+    values = [
+        created_at,
+        trial.get("ticker"),
+        trial.get("strategy"),
+        params_str,
+        trial.get("start"),
+        trial.get("end"),
+        trial.get("period", "gelistirme"),
+        trial.get("source", "arayuz"),
+    ]
+
+    placeholders = ", ".join(["?"] * len(columns))
+    cols_str = ", ".join(columns)
+    values = [_to_sql_value(v) for v in values]
+
+    with closing(_get_connection(db_path)) as conn:
+        cursor = conn.execute(
+            f"INSERT INTO trials ({cols_str}) VALUES ({placeholders})",
+            values,
+        )
+        conn.commit()
+        return cursor.lastrowid
+
+
+def count_trials(db_path: str, period: str) -> int:
+    """Belirtilen dönem için trials tablosundaki arayüz denemesi sayısını döndürür (G-039)."""
+    if not Path(db_path).exists():
+        return 0
+    with closing(_get_connection(db_path)) as conn:
+        cursor = conn.execute(
+            "SELECT COUNT(*) FROM trials WHERE period = ?",
+            (period,),
+        )
+        row = cursor.fetchone()
+        return int(row[0]) if row else 0
