@@ -172,3 +172,8 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 - **Neden:** Streamlit'te yerleşik (`st.plotly_chart`), mum grafiği, alt paneller ve yakınlaştırma var; şekil nesnesi testte incelenebilir (iz sayısı, değerler).
 - **Değerlendirilen alternatif:** TradingView'in açık kaynaklı Lightweight Charts kütüphanesi: görünüşü en yakın, ama Streamlit sarmalayıcıları üçüncü taraf ve daha az bakımlı, testte incelemesi zor, atıf şartı var. Gerekirse grafik modülü (`ui/charts.py`) tek yerde olduğu için sonradan değiştirilebilir.
+
+## 2026-11-28 · Gösterge kütüphanesi G-041'den sonra genişletilmez (gerekçeli istisna hariç)
+
+- **Karar:** G-040 ve G-041 ile 4 aile (trend, momentum, volatilite/kanal, hacim) kapsanır. Bundan sonra yeni gösterge sadece belirli bir fikir ya da çalışma gerektirdiğinde, kaynağı ve hipoteziyle bir strateji kartı üzerinden eklenir.
+- **Neden:** göstergelerin çoğu aynı kapanış serisinden türer ve birbirine çok benzer (ör. RSI, Stokastik, Williams %R, CCI); yeni bilgi az katar. Her gösterge ve parametre deneme sayısını artırır; deflated Sharpe eşiği yükselir ve şans eseri "kazanan" sayısı artar (gerçek veride 105 denemede Sharpe'ta 16 kazanan, düzeltmeden sonra 1). Sullivan, Timmermann ve White (1999) da teknik kuralların görünen kazancının veri madenciliği düzeltmesinden sonra büyük ölçüde kaybolduğunu buldu. Asıl ek bilgi farklı veride (faiz, kur, emtia, temel veriler; Faz 4).
