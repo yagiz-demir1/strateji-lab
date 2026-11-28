@@ -1,9 +1,10 @@
-"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039, G-042)."""
+"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039, G-042, G-043)."""
 
 import datetime
 import os
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from stratlab.data.universe import all_tickers
 from stratlab.strategies import STRATEGIES
@@ -12,6 +13,7 @@ from stratlab.strategies.rules import INDICATOR_NAMES, OPERATORS, Rule, rule_to_
 from stratlab.ui.logic import run_selected
 from stratlab.ui.params import PARAM_SPECS
 from stratlab.ui.charts import price_chart, strategy_overlays, trade_markers
+from stratlab.ui.tv_chart import chart_payload, chart_html
 from stratlab.reports.format import fmt_pct, fmt_num
 from stratlab.results.db import log_trial
 
@@ -34,6 +36,11 @@ selected_period = st.sidebar.selectbox(
 )
 if selected_period == "final":
     st.warning("Final dönemi: bu sonuçlara bakarak strateji değiştirmeyin (aşırı uyum).")
+
+# Grafik motoru seçimi (G-043)
+chart_engine = st.sidebar.selectbox(
+    "Grafik", ["Basit (Plotly)", "TradingView tarzı"], index=0, key="chart_engine_select"
+)
 
 # Varlık seçimi
 all_t = all_tickers()
@@ -70,7 +77,6 @@ def rule_inputs(title: str, prefix: str, default_value: float) -> Rule:
 user_params = {}
 custom_rules = None
 if selected_strategy == CUSTOM:
-    # G-042: özel strateji; varsayılan örnek RSI < 30 giriş, RSI > 70 çıkış
     st.sidebar.subheader("Kural kurucu")
     custom_rules = (rule_inputs("Giriş", "entry", 30.0), rule_inputs("Çıkış", "exit", 70.0))
 else:
@@ -106,7 +112,7 @@ if card:
     st.sidebar.markdown(f"**Parametreler:** `{card.params}`")
 
 # Tarih aralığı
-def_start = datetime.date(2015, 1, 1)  # geliştirme dönemi son 2 yıl hariç olduğu için uzun veri
+def_start = datetime.date(2015, 1, 1)
 def_end = datetime.date.today()
 
 start_date = st.sidebar.date_input("Başlangıç Tarihi", def_start, key="start_date")
@@ -132,7 +138,6 @@ if run_clicked:
                 rules=custom_rules,
             )
 
-        # G-039: her çalıştırma bir deneme olarak kaydedilir (deflated Sharpe'ın deneme sayısına girer)
         try:
             log_trial(db_path, {
                 "ticker": selected_ticker, "strategy": selected_strategy,
@@ -140,18 +145,24 @@ if run_clicked:
                                                                    "cikis": rule_to_dict(custom_rules[1])},
                 "start": str(start_date), "end": str(end_date), "period": selected_period, "source": "arayuz",
             })
-        except Exception as log_err:  # kayıt başarısızsa gizlenmez: deneme sayısı eksik kalır
+        except Exception as log_err:
             st.warning(f"Deneme kaydedilemedi ({log_err}); deflated Sharpe'ın deneme sayısı eksik kalabilir.")
 
         st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy} ({period_labels[selected_period]})")
 
-        # G-036 / G-037: Gösterge katmanları, işaretler ve Hacim Mum Grafiği (Plotly)
+        # Grafik gösterimi (G-043)
         st.subheader("Fiyat, Göstergeler ve İşaretler")
         overlays, panels = (({}, []) if custom_rules is not None
                             else strategy_overlays(selected_strategy, result["prices"], params=user_params))
         markers = trade_markers(result["positions"])
-        fig = price_chart(result["prices"], overlays=overlays, panels=panels, markers=markers)
-        st.plotly_chart(fig, use_container_width=True)
+
+        if chart_engine == "TradingView tarzı":
+            payload = chart_payload(result["prices"], overlays=overlays, panels=panels, markers=markers)
+            html_code = chart_html(payload, height=560)
+            components.html(html_code, height=580)
+        else:
+            fig = price_chart(result["prices"], overlays=overlays, panels=panels, markers=markers)
+            st.plotly_chart(fig, use_container_width=True)
 
         # Sermaye Eğrisi Grafiği
         st.subheader("Sermaye Eğrisi")
@@ -167,7 +178,6 @@ if run_clicked:
         st.subheader("Performans Karşılaştırması")
         comp_df = result["comparison"]
 
-        # Tabloyu Türkçe formatta göster
         formatted_rows = []
         for idx, row in comp_df.iterrows():
             formatter = fmt_num if idx == "Sharpe Oranı" else fmt_pct
@@ -182,7 +192,7 @@ if run_clicked:
 
         st.table(pd.DataFrame(formatted_rows))
 
-        # İşlem İstatistikleri (Tablonun altında)
+        # İşlem İstatistikleri
         st.subheader("İşlem İstatistikleri")
         metrics_dict = result["metrics"]
         t_count = metrics_dict.get("İşlem Sayısı", 0)
