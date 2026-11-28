@@ -30,16 +30,18 @@ if runs_df.empty:
     )
 else:
     # G-034: Dönem seçimi (Sadece veritabanında mevcut olan dönemler listelenir)
-    available_periods = sorted(runs_df["period"].dropna().unique().tolist())
+    period_labels = {"gelistirme": "Geliştirme", "final": "Final"}
+    present = set(runs_df["period"].dropna().unique().tolist())
+    # Geliştirme önce gelir ve varsayılandır; veritabanında olmayan dönem listelenmez.
+    available_periods = [p for p in period_labels if p in present] + sorted(present - set(period_labels))
     if not available_periods:
         available_periods = ["gelistirme"]
 
-    # Geliştirme varsayılan olsun, yoksa ilk available
-    default_period = "gelistirme" if "gelistirme" in available_periods else available_periods[0]
     selected_period = st.sidebar.selectbox(
         "Dönem",
         available_periods,
-        index=available_periods.index(default_period),
+        index=0,
+        format_func=lambda p: period_labels.get(p, p),
         key="period_select",
     )
 
