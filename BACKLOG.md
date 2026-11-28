@@ -756,7 +756,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** yukarıdaki veri → OBV `[0, 200, 50, 350, 100, 500]`.
 
-## [ ] G-041: Yeni göstergeler: CCI, Keltner, ADX, Ichimoku
+## [x] G-041: Yeni göstergeler: CCI, Keltner, ADX, Ichimoku
 
 Önce G-040 bitmeli.
 
