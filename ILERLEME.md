@@ -63,3 +63,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
   - #33–#35 G-032 … G-034: küçük temizlikler; G-034'te eksik sayfa testi ve Türkçe dönem etiketleri.
 - 2026-11-28 · G-035: Al-tut'a göre deflated Sharpe (fazla getiri) · Öneri açıldı (ajan: model kullanılmadı, 0 istek). G-035: Al-tut'a göre Deflated Sharpe (fazla getiri) hesaplamaları ve veritabanı alanları eklendi.
 - 2026-11-28 · G-036: Mum grafiği ve hacim (Plotly) · Öneri açıldı (ajan: gemini-flash-lite-latest, 4 istek)
+- 2026-11-28 · G-037: Grafikte göstergeler ve al/sat işaretleri · Öneri açıldı (ajan: gemini-flash-lite-latest, 6 istek). G-037: Fiyat grafiği üstüne gösterge çizgileri (SMA, Bollinger vb.), alt paneller (RSI, MACD) ve al/sat üçgen işaretleri eklendi.

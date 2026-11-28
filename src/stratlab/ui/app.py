@@ -1,4 +1,4 @@
-"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036)."""
+"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037)."""
 
 import datetime
 import pandas as pd
@@ -8,7 +8,7 @@ from stratlab.data.universe import all_tickers
 from stratlab.strategies import STRATEGIES
 from stratlab.strategies.cards import CARDS
 from stratlab.ui.logic import run_selected
-from stratlab.ui.charts import price_chart
+from stratlab.ui.charts import price_chart, strategy_overlays, trade_markers
 from stratlab.reports.format import fmt_pct, fmt_num
 
 st.set_page_config(page_title="Strateji Laboratuvarı", layout="wide")
@@ -63,9 +63,11 @@ if run_clicked:
 
         st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy}")
 
-        # G-036: Fiyat ve Hacim Mum Grafiği (Plotly)
-        st.subheader("Fiyat ve Hacim")
-        fig = price_chart(result["prices"])
+        # G-036 / G-037: Gösterge katmanları, işaretler ve Hacim Mum Grafiği (Plotly)
+        st.subheader("Fiyat, Göstergeler ve İşaretler")
+        overlays, panels = strategy_overlays(selected_strategy, result["prices"])
+        markers = trade_markers(result["positions"])
+        fig = price_chart(result["prices"], overlays=overlays, panels=panels, markers=markers)
         st.plotly_chart(fig, use_container_width=True)
 
         # Sermaye Eğrisi Grafiği
@@ -110,4 +112,4 @@ if run_clicked:
     except Exception as e:
         st.error(f"Hata oluştu: {e}")
 else:
-    st.info("Kenar çubuğundan ayarları seçip 'Çalıştır' butonuna basın.")
+    st.info("Kenar çubuğundan ayarlar seçip 'Çalıştır' butonuna basın.")
