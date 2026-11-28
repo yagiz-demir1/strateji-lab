@@ -574,11 +574,69 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `expected_max_sharpe(10, 0.01)` → `0.15746`
 
+## [ ] G-032: Getiri istatistiklerinin veritabanına yazılması
+
+Önce G-027 ve G-031 bitmeli.
+
+**Hedef:** Deflated Sharpe'ın sonradan hesaplanabilmesi için her çalıştırmanın günlük Sharpe, çarpıklık ve basıklık değerlerinin saklanması.
+
+**Bitme şartı (test):**
+- `runs` tablosuna `sr_daily`, `ret_skew`, `ret_kurt` (REAL) sütunları eklenir. Eski veritabanı (bu sütunlar olmadan oluşturulmuş) açılınca eksik sütunlar `ALTER TABLE ... ADD COLUMN` ile eklenir; eski satırlar korunur ve bu alanları boş (NULL) olur.
+- `run_batch` her başarılı satır için stratejinin günlük getirilerinden (`strat_equity.pct_change().dropna()`) `sr_daily = mean / std`, `ret_skew = skew()`, `ret_kurt = kurt() + 3` hesaplayıp kaydeder (G-031'deki tanımlarla aynı).
+- Test: sahte kaynakla `run_batch` sonrası `load_runs` satırındaki `sr_daily`, aynı veriyle `run_selected(..., period="gelistirme")` sonucundan elle hesaplanan değere eşit (±1e-12); `ret_kurt` ve `ret_skew` de aynı şekilde.
+- Test: G-026 şemasıyla (yeni sütunlar olmadan, `sqlite3` ile elle) oluşturulmuş bir veritabanına `save_run` yeni bir satır yazabilir; `load_runs` iki satır döndürür, eski satırda `sr_daily` boş.
+- Mevcut testler değiştirilmeden geçer.
+
+**Dokunulacak dosyalar:** `src/stratlab/results/db.py`, `src/stratlab/batch.py`, `tests/test_return_stats.py`
+
+**Kapsam dışı:** Deflated Sharpe'ın sayfada gösterilmesi (G-033).
+
+**Örnek girdi → çıktı:** günlük getiriler `[0.01, -0.01, 0.02]` → `sr_daily` = ortalama `0.006667` / standart sapma `0.015275` ≈ `0.4364`
+
+## [ ] G-033: Karşılaştırma sayfasında deflated Sharpe
+
+Önce G-032 bitmeli.
+
+**Hedef:** Karşılaştırma sayfasındaki her sonucun, yapılan deneme sayısı hesaba katılarak şanstan ayrılıp ayrılmadığının görülmesi.
+
+**Bitme şartı (test):**
+- `src/stratlab/ui/compare.py` içinde `add_deflated_sharpe(frame, runs) -> pd.DataFrame`: `comparison_frame` çıktısına `DSR` ve `Anlamlı` sütunlarını ekler.
+  - Deneme sayısı `N` = `runs` içinde aynı `period` değerine sahip, hatasız ve `sr_daily` dolu satır sayısı (tekrar eden kayıtlar `comparison_frame`'deki gibi bir kez sayılır).
+  - `var_sr` = bu satırların `sr_daily` değerlerinin varyansı (`ddof=1`).
+  - `DSR` = `probabilistic_sharpe(sr_daily, expected_max_sharpe(N, var_sr), n_days, ret_skew, ret_kurt)` (G-031).
+  - `Anlamlı` = `DSR ≥ 0.95`. `sr_daily` boşsa `DSR` NaN, `Anlamlı` `False`.
+- `comparison_frame` sonucuna `period` bilgisinin kaybolmaması için `Dönem` sütunu eklenir.
+- Test (elle hazırlanmış 3 satır, aynı dönem): `N = 3`; `var_sr` ve bir satırın `DSR`'si G-031 fonksiyonlarıyla elle hesaplanan değere eşit (±1e-9); `sr_daily` boş bir dördüncü satırda `DSR` NaN.
+- Sayfada tabloya `DSR` (G-024 `fmt_num`) ve `Anlamlı` sütunları eklenir; özet satırının altında "Deflated Sharpe ≥ 0,95: X / N" yazar. AppTest: geçici veritabanıyla sayfa hatasız açılır ve bu satır görünür.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/compare.py`, `src/stratlab/ui/pages/1_Karsilastirma.py`, `tests/test_compare_dsr.py`
+
+**Kapsam dışı:** Dönem filtresi (G-034).
+
+**Örnek girdi → çıktı:** 3 denemede `sr_daily` `[0.05, 0.02, -0.01]` → `N = 3`, `var_sr = 0.0009`.
+
+## [ ] G-034: Karşılaştırma sayfasında dönem seçimi
+
+Önce G-030 ve G-033 bitmeli.
+
+**Hedef:** Geliştirme ve final (ayrılmış son 2 yıl) sonuçlarının karıştırılmadan ayrı ayrı görülmesi.
+
+**Bitme şartı (test):**
+- `comparison_frame`'e `period=None` parametresi eklenir; verilirse sadece o dönemin satırları kalır. `None` iken davranış eskisiyle aynıdır (mevcut testler değişmeden geçer).
+- Sayfanın kenar çubuğunda "Dönem" seçimi: `Geliştirme` (varsayılan) ve `Final`; veritabanında olmayan dönem listede görünmez. Final seçiliyken sayfanın üstünde "Final dönemi: bu sonuçlara bakarak strateji değiştirmeyin (aşırı uyum)." uyarısı gösterilir.
+- Test: iki dönemden satır içeren `runs` ile `comparison_frame(runs, period="final")` sadece final satırlarını döndürür.
+- AppTest (geçici veritabanı, iki dönem): varsayılan seçimde tablo sadece geliştirme satırlarını gösterir; `Final` seçilince sadece final satırları ve uyarı görünür.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/compare.py`, `src/stratlab/ui/pages/1_Karsilastirma.py`, `tests/test_compare_period.py`
+
+**Kapsam dışı:** Grafikler.
+
+**Örnek girdi → çıktı:** 2 geliştirme + 1 final satırı, `period="final"` → 1 satır.
+
 ## Faz 2 – Sonraki görevler (taslak, ajan bunları almaz; şablona çevrilecek)
 
-- Deflated Sharpe'ı toplu çalıştırma ve karşılaştırma sayfasına bağlamak (deneme sayısı = veritabanındaki geliştirme dönemi kombinasyonları).
 - Kayan pencere değerlendirmesi: sabit parametreyle yıllara göre sonuç tablosu.
 - Parametre taraması: strateji başına ızgara, sonuçlar veritabanına, deneme sayısı kaydı.
 - Optimizasyonlu kayan pencere testi: her eğitim penceresinde en iyi parametre, sonraki pencerede test.
 - Döviz çevirimi: varlık para birimi haritası (BIST TRY, DAX EUR, diğerleri USD), `TRY=X` ve `EURUSD=X` ile USD bazında sonuç.
-- Karşılaştırma sayfasına dönem (geliştirme/final) filtresi ve grafikler.
+- Karşılaştırma sayfasına grafikler (Sharpe farkı ısı haritası, sermaye eğrileri).
