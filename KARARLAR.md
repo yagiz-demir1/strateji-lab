@@ -177,3 +177,19 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 - **Karar:** G-040 ve G-041 ile 4 aile (trend, momentum, volatilite/kanal, hacim) kapsanır. Bundan sonra yeni gösterge sadece belirli bir fikir ya da çalışma gerektirdiğinde, kaynağı ve hipoteziyle bir strateji kartı üzerinden eklenir.
 - **Neden:** göstergelerin çoğu aynı kapanış serisinden türer ve birbirine çok benzer (ör. RSI, Stokastik, Williams %R, CCI); yeni bilgi az katar. Her gösterge ve parametre deneme sayısını artırır; deflated Sharpe eşiği yükselir ve şans eseri "kazanan" sayısı artar (gerçek veride 105 denemede Sharpe'ta 16 kazanan, düzeltmeden sonra 1). Sullivan, Timmermann ve White (1999) da teknik kuralların görünen kazancının veri madenciliği düzeltmesinden sonra büyük ölçüde kaybolduğunu buldu. Asıl ek bilgi farklı veride (faiz, kur, emtia, temel veriler; Faz 4).
+
+## 2026-11-28 · Fiyat grafiği: TradingView Lightweight Charts (Plotly yedek)
+
+- **Karar:** tek varlık sayfasındaki fiyat grafiği TradingView'in açık kaynaklı Lightweight Charts kütüphanesiyle (sürüm 4.2.3, tarayıcıda CDN'den) çizilir (G-043); Plotly grafiği "Basit" seçenek olarak kalır.
+- **Neden:** kullanıcının istediği davranışlar (fiyat ve tarih ekseni sürüklenince ölçeğin büyüyüp küçülmesi, imleçteki günün ayrıntıları, TradingView mumları) bu kütüphanede yerleşik; Plotly'de ekseni sürüklemek ölçeklemek yerine kaydırıyor. Önceki "Plotly" kararı bu yüzden değişti.
+- **Bedel:** grafik için internet bağlantısı gerekir (CDN); yoksa Plotly seçeneği kullanılır. Lisans gereği TradingView logosu grafikte kalır.
+
+## 2026-11-28 · Çekirdek mimari: tek pozisyon arayüzü, eklentiler, JSON deneyler, eğit/test
+
+- **Karar:** `YOL_HARITASI.md`'deki 8 ilke. Özet: pozisyon üreten her şey aynı arayüzü kullanır (−1 ile 1 arası pozisyon), stratejiler kayıt sistemiyle eklenti olarak eklenir, deneyler JSON tanımdır ve kod sürümü + veri özetiyle kaydedilir, ayarlanan her şey eğit/test (kayan pencere) ile değerlendirilir.
+- **Neden:** kullanıcının hedefi kombinasyonları deneyen bir araştırma ajanı ve sonra nedensellik robotu. Bunların ikisi de motoru kod yazmadan, tekrar üretilebilir ve sayılan denemelerle kullanabilmeli; ileride eklenecek veri kaynakları ve modeller çekirdeği değiştirmeden takılabilmeli.
+
+## 2026-11-28 · Ayrılmış dönem sınırı sabitlenir: 2024-11-29
+
+- **Karar:** final dönemi 2024-11-29 ve sonrasıdır (G-045). Sınır sadece bir final testi yapıldıktan sonra, bu dosyaya yazılan bir kararla ileri alınır.
+- **Neden:** "son 2 yıl" her gün bugüne göre hesaplandığı için sınır her gün kayıyor ve final verisi zamanla geliştirme dönemine geçiyordu. Sabit sınırda yeni gelen veri final dönemine eklenir; geliştirme verisi değişmez.

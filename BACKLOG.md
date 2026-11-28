@@ -791,6 +791,158 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `Rule(IndicatorSpec("rsi", {"window": 14}), "<", 30)` → RSI 30'un altındaki günlerde `True`.
 
+## Arayüz ve çekirdek – kombinasyon ve deney motoru (2026-11-28; sıra ve gerekçe: `YOL_HARITASI.md`)
+
+## [ ] G-043: TradingView tarzı fiyat grafiği (Lightweight Charts)
+
+Önce G-037 bitmeli.
+
+**Hedef:** Fiyat grafiğinin TradingView gibi çalışması: ızgara (kareler), fiyat ekseni tutulup sürüklenince dikey ölçek büyüyüp küçülür, tarih ekseni tutulup sürüklenince yatay ölçek büyüyüp küçülür, imlecin olduğu günün ayrıntıları sağ üstte yazar, TradingView'deki gibi mumlar.
+
+**Bitme şartı (test):**
+- Kütüphane: TradingView'in açık kaynaklı Lightweight Charts'ı, sürüm tam olarak `4.2.3`, tarayıcıda `https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js` adresinden yüklenir (Python paketi eklenmez). Sürüm 4 API'si kullanılır: `createChart`, `addCandlestickSeries`, `addHistogramSeries`, `addLineSeries`, `series.setMarkers`, `chart.subscribeCrosshairMove`, `timeScale().subscribeVisibleLogicalRangeChange`. TradingView logosu (attributionLogo) kapatılmaz (lisans şartı).
+- `src/stratlab/ui/tv_chart.py` içinde saf fonksiyonlar:
+  - `chart_payload(prices, overlays=None, panels=None, markers=None) -> dict`: `candles` (`time` "YYYY-AA-GG", `open`, `high`, `low`, `close`), `volume` (`time`, `value`, `color`: kapanış ≥ açılış ise `#26a69a80`, değilse `#ef535080`), `overlays` (ad → `[{time, value}]`, NaN günler atılır), `panels` (G-037'deki paneller: ad → çizgiler, NaN atılır), `markers` (G-037 `trade_markers` → al: `belowBar`, `arrowUp`, `#26a69a`, metin `AL`; sat: `aboveBar`, `arrowDown`, `#ef5350`, metin `SAT`).
+  - `chart_html(payload, height=560) -> str`: tek HTML; veri `json.dumps` ile gömülür. Grafik ayarları: `grid.vertLines` ve `grid.horzLines` görünür; `handleScale: {axisPressedMouseMove: {time: true, price: true}, mouseWheel: true, pinch: true}`; `crosshair.mode` Normal; mumlar `upColor #26a69a`, `downColor #ef5350`, `wickUpColor #26a69a`, `wickDownColor #ef5350`, `borderVisible false`; hacim histogramı aynı grafikte ayrı ölçekte (`priceScaleId: ""`, `scaleMargins {top: 0.8, bottom: 0}`); her gösterge bir çizgi serisi; her alt panel (RSI, MACD) altta ayrı bir grafik ve zaman eksenleri birbirine bağlı (biri kaydırılınca diğeri de kayar).
+  - Sağ üstte ayrıntı kutusu: imlecin olduğu gün için Tarih, Açılış, En yüksek, En düşük, Kapanış, Değişim % (önceki kapanışa göre), Hacim ve gösterge değerleri; imleç grafikte değilken son gün gösterilir. Sayılar G-024 biçiminde (ondalık virgül).
+- Test (saf fonksiyonlar): 30 günlük veride `candles` 30 satır ve değerler girdiyle aynı; NaN içeren gösterge çizgisinde NaN günler yok; `trade_markers` çıktısındaki al/sat doğru eşleniyor; düşüş gününün hacim rengi kırmızı; `chart_html` çıktısında sürümlü adres, `axisPressedMouseMove`, `subscribeCrosshairMove` ve `subscribeVisibleLogicalRangeChange` geçiyor; RSI paneli verilince HTML'de 2 `createChart` çağrısı var.
+- Arayüz: tek varlık sayfasında "Grafik" seçimi: `TradingView tarzı` (varsayılan, `streamlit.components.v1.html` ile) ve `Basit (Plotly)` (G-036/G-037 grafiği, internet yoksa yedek). AppTest (sahte kaynak): iki seçenekte de düğmeye basınca hata yok.
+- Mevcut testler değiştirilmeden geçer.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/tv_chart.py`, `src/stratlab/ui/app.py`, `tests/test_tv_chart.py`
+
+**Kapsam dışı:** Çizim araçları (trend çizgisi vb.), gün içi veri.
+
+**Örnek girdi → çıktı:** `chart_payload(30 günlük veri)["candles"][0]` → `{"time": "2025-01-01", "open": ..., "high": ..., "low": ..., "close": ...}`
+
+## [ ] G-044: Motorun genelleştirilmesi: kesirli ve açığa satış pozisyonları
+
+Önce G-017 bitmeli.
+
+**Hedef:** Kombinasyon stratejileri ve ileride portföy/nedensellik sinyalleri için pozisyonun 0/1 dışında da (−1 ile 1 arası) doğru hesaplanması.
+
+**Bitme şartı (test):**
+- `run_backtest`: pozisyonlar −1 ile 1 arasında herhangi bir sayı olabilir; dışında ya da NaN ise `ValueError`. Maliyet, işlem gören miktarla orantılı: her gün sermaye `1 − cost_bps / 10000 · |pozisyon değişimi|` ile çarpılır (0. gün `|pozisyon|`). 0/1 pozisyonlarda sonuç eskisiyle aynı (mevcut testler değişmeden geçer).
+- Test: 0 → 0.5 geçişinde maliyet 0 → 1 geçişinin yarısı; −1 → 1 geçişinde iki katı; açığa satışta (−1) fiyat %10 düşünce sermaye yaklaşık %10 artar.
+- `trade_count`: bir işlem, aynı işaretli (pozitif ya da negatif) kesintisiz pozisyon dizisidir; işaret değişimi yeni işlemdir; büyüklük değişimi (0.5 → 1) yeni işlem değildir. `hit_rate`: her işlemin getirisi o dizideki günlük getirilerin bileşiği (Π(1 + pozisyon · getiri) − 1). 0/1 pozisyonlarda ikisi de eskisiyle aynı.
+- Test: `[0, 1, 1, 0, -1, -1, 0.5, 0.5, 0]` → 3 işlem; fiyat düşerken yapılan açığa satış işlemi kârlı sayılır.
+
+**Dokunulacak dosyalar:** `src/stratlab/engine/backtest.py`, `src/stratlab/metrics/trades.py`, `tests/test_engine_general.py`
+
+**Kapsam dışı:** Açığa satış ödünç maliyeti, kaldıraç (> 1).
+
+**Örnek girdi → çıktı:** `run_backtest([100, 100], [0.5, 0.5], cost_bps=10)` → son sermaye `1 − 0.0005` = `0.9995`
+
+## [ ] G-045: Sabit ayrılmış dönem başlangıcı ve final erişim kaydı
+
+Önce G-030 ve G-039 bitmeli.
+
+**Hedef:** Ayrılmış dönemin her gün kaymaması (şu an "son 2 yıl" her gün bir gün ileri kayıyor ve final verisi zamanla geliştirme dönemine geçiyor) ve final döneminin kaç kez görüldüğünün bilinmesi.
+
+**Bitme şartı (test):**
+- `src/stratlab/config.py`: `HOLDOUT_START = "2024-11-29"` (final dönemi bu tarih ve sonrası; değiştirilmesi `KARARLAR.md` kararı gerektirir, açıklamada yazılır).
+- `split_holdout(df, years=2, cutoff=None)`: `cutoff` verilirse final = tarihi `cutoff` ve sonrası olan günler; verilmezse eski davranış (son tarihten geriye `years` yıl). Test: 2020–2026 iş günü verisinde `cutoff="2024-11-29"` → final 2024-11-29 ile başlar, geliştirme 2024-11-28'de biter.
+- `run_selected` ve `run_batch` `cutoff` parametresi alır ve `split_holdout`'a geçirir (varsayılan `None`: eski davranış, mevcut testler değişmeden geçer). Arayüz (`app.py`) ve toplu çalıştırma komut satırı `cutoff` olarak `holdout_start()` değerini verir: `STRATLAB_HOLDOUT_START` ortam değişkeni varsa o (boş metin = `None`, kayan 2 yıl), yoksa `config.HOLDOUT_START`. `tests/conftest.py`'ye `STRATLAB_HOLDOUT_START=""` eklenir (testlerdeki kısa sahte veride kayan 2 yıl kullanılır); bu satır dışında conftest değişmez.
+- Tek varlık sayfasında Final seçiliyken "Final dönemi bu veritabanında X kez çalıştırıldı" yazar (`count_trials(db, "final")`).
+- Test: `holdout_start()` ortam değişkeni yokken `"2024-11-29"`, `""` iken `None`; arayüz testinde (ortam değişkeni geçici olarak `"2016-06-01"`) Final seçilip çalıştırılınca `run_selected`'e giden `cutoff` `"2016-06-01"` ve sayfada "1 kez" yazar.
+
+**Dokunulacak dosyalar:** `src/stratlab/config.py`, `src/stratlab/validation/holdout.py`, `src/stratlab/ui/logic.py`, `src/stratlab/batch.py`, `src/stratlab/ui/app.py`, `tests/conftest.py`, `tests/test_holdout_cutoff.py`
+
+**Kapsam dışı:** Final dönemini kilitleyen parola/onay.
+
+**Örnek girdi → çıktı:** `split_holdout(df_2020_2026, cutoff="2024-11-29")[1].index[0]` → `2024-11-29`
+
+## [ ] G-046: Varlık başına artımlı fiyat önbelleği
+
+Önce G-010 bitmeli.
+
+**Hedef:** Aynı varlığın fiyatının her gün baştan indirilmemesi (şu an önbellek dosyası adı bitiş tarihini içeriyor; her gün yeni dosya ve tam indirme).
+
+**Bitme şartı (test):**
+- `load_prices` önbelleği varlık başına tek dosyada tutar (`{cache_dir}/{ticker}.csv`). İstenen aralık önbellekte varsa kaynak çağrılmaz; önbellekteki son tarihten sonrası istenirse sadece eksik kısım indirilip birleştirilir (tekrar eden tarihlerde yeni veri geçerli); öncesi istenirse sadece eksik baş kısım indirilir. Dönen veri her zaman istenen `[start, end)` aralığıdır (yfinance'taki gibi bitiş hariç).
+- Test (sayaçlı sahte kaynak): 1. çağrı 2024-01-01 – 2024-03-01 (1 kaynak çağrısı); aynı aralık tekrar (0 çağrı); 2024-01-01 – 2024-04-01 (1 çağrı, sadece 2024-03-01 sonrası istenir); 2024-02-01 – 2024-03-01 (0 çağrı). Dönen verilerin satırları beklenen tarihlerle aynı.
+- `tests/test_run.py`'deki `test_main_uses_given_cache_dir` testinde sadece beklenen dosya adı `THYAO.IS.csv` olarak değişir; başka test değişmez.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/loader.py`, `tests/test_loader_cache.py`, `tests/test_run.py`
+
+**Kapsam dışı:** Önbellekteki eski verinin (düzeltilmiş fiyat değişimi) yenilenmesi.
+
+**Örnek girdi → çıktı:** aynı aralık ikinci kez → kaynak çağrısı 0
+
+## [ ] G-047: Strateji kayıt sistemi (eklentiler)
+
+Önce G-038 ve G-042 bitmeli.
+
+**Hedef:** Her stratejinin tek bir arayüzle (fiyat tablosu + parametreler → pozisyon) kayıtlı olması; yeni stratejilerin başka dosyaya dokunmadan eklenti olarak eklenebilmesi (kombinasyonlar ve deney motoru buna dayanır).
+
+**Bitme şartı (test):**
+- `src/stratlab/strategies/registry.py`: `StrategyDef` (dataclass: `name`, `func(prices: DataFrame, **params) -> Series`, `param_specs` (G-038 biçimi), `card` (G-029, yoksa `None`)), `register(defn)`, `get(name)`, `names()`. Aynı ad iki kez kaydedilirse `ValueError`.
+- Mevcut 5 strateji ve kural kurucu (`"kural"`, parametreleri `entry`/`exit` sözlükleri, G-042) kayıtlıdır; `PARAM_SPECS` (G-038) bilgisi kayıttan gelir; `STRATEGIES`, `STRATEGY_PARAMS` ve `build_strategy` aynı sonuçları vermeye devam eder (mevcut testler değişmeden geçer).
+- `src/stratlab/strategies/plugins/` klasöründeki her modül `load_plugins()` ile içe aktarılır ve kendini `register` ile kaydeder. Test: geçici bir eklenti modülü (tmp_path + `sys.path`) yüklenince `names()` içinde görünür ve `get(ad).func` çalışır.
+- Test: her kayıtlı stratejinin `func`'ı test verisinde `len(prices)` uzunlukta, −1 ile 1 arasında pozisyon döndürür; parametresiz çağrı `STRATEGIES[ad](close)` ile aynı.
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/registry.py`, `src/stratlab/strategies/plugins/__init__.py`, `src/stratlab/strategies/__init__.py`, `src/stratlab/ui/params.py`, `tests/test_registry.py`
+
+**Kapsam dışı:** Arayüzde eklenti yönetimi.
+
+**Örnek girdi → çıktı:** `get("macd").func(prices, fast=12, slow=26, signal=9)` → pozisyon serisi
+
+## [ ] G-048: Strateji kombinasyonları
+
+Önce G-044 ve G-047 bitmeli.
+
+**Hedef:** Birden çok stratejinin sinyallerinin birleştirilmesi (ortalama, oylama, hepsi, herhangi biri, ağırlıklı, filtre); kombinasyonun kendisinin de kayıtlı bir strateji olması (iç içe kurulabilir).
+
+**Bitme şartı (test):**
+- `src/stratlab/strategies/combine.py`: `combine_positions(positions: list[Series], method, weights=None) -> Series`:
+  - `"average"`: ortalama; `"weighted"`: ağırlıklı ortalama (ağırlıklar toplamı 1'e ölçeklenir; negatif ağırlık `ValueError`); `"vote"`: üyelerin yarısından fazlası > 0 ise 1, yarısından fazlası < 0 ise −1, değilse 0; `"all"`: hepsi > 0 ise 1, hepsi < 0 ise −1, değilse 0; `"any"`: herhangi biri > 0 ise 1, değilse 0.
+  - `filter_positions(base, gate)`: `gate > 0` olan günlerde `base`, diğer günlerde 0 (ör. "MACD al, ama sadece 200 günlük ortalamanın üstündeyken").
+- Kayıtlı strateji `"kombinasyon"`: parametreler `method`, `members` (`[{"name": ..., "params": {...}}, ...]`, iç içe `"kombinasyon"` olabilir), isteğe bağlı `weights` ve `gate` (bir üye tanımı).
+- Test (elle hazırlanmış pozisyonlar): `[1,1,0,0]`, `[1,0,1,0]`, `[1,0,0,0]` → average `[1, 1/3, 1/3, 0]`, vote `[1, 0, 0, 0]`, all `[1, 0, 0, 0]`, any `[1, 1, 1, 0]`; weights `[2, 1, 1]` → `[1, 0.5, 0.25, 0]`; filtre örneği; iç içe kombinasyonun kayıt sistemiyle çalışması; `run_backtest` ile kesirli pozisyonun maliyeti G-044 kuralına uyar.
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/combine.py`, `tests/test_combine.py`
+
+**Kapsam dışı:** Ağırlıkların optimizasyonu (kayan pencereyle, sonraki görevler).
+
+**Örnek girdi → çıktı:** `combine_positions([[1,1,0,0],[1,0,1,0],[1,0,0,0]], "vote")` → `[1, 0, 0, 0]`
+
+## [ ] G-049: Deney tanımı ve deney motoru
+
+Önce G-045 ve G-048 bitmeli.
+
+**Hedef:** Bir insanın ya da ileride araştırma ajanının stratejileri ve kombinasyonları JSON bir "deney tanımı" ile deneyebilmesi; her deneyin tekrar üretilebilir biçimde kaydedilmesi ve deneme sayısına girmesi.
+
+**Bitme şartı (test):**
+- `src/stratlab/experiments/spec.py`: deney tanımı sözlüğü: `asset`, `strategy` (`{"name": ..., "params": {...}}`, kayıt sistemindeki herhangi bir strateji; kombinasyon ve kural dahil), `start`, `end`, `cost_bps`, `period` (`"gelistirme"` varsayılan ya da `"final"`). `validate_spec(spec) -> dict` (eksik alanlara varsayılan; bilinmeyen strateji, alan ya da dönem `ValueError`), `spec_hash(spec) -> str` (anahtarları sıralı JSON'un SHA-256'sı; aynı tanım her zaman aynı özet).
+- `src/stratlab/experiments/runner.py`: `run_experiment(spec, db_path, source=None, cache_dir=".cache/prices", allow_final=False) -> dict`: G-019'daki hesapları (`run_selected`, G-045 `cutoff`) kullanır; döner: metrikler, al-tut metrikleri, fazla getiri istatistikleri (G-035), `trial_id`. `experiments` tablosuna kaydeder: `created_at, spec (JSON), spec_hash, code_version` (`git rev-parse HEAD`, yoksa `"bilinmiyor"`), `data_hash` (kapanış serisinin SHA-256'sı), `period`, metrikler. Her deney G-039'daki deneme sayısına da girer (`source = "deney"`). `period="final"` ve `allow_final=False` → `ValueError`.
+- Komut satırı: `python -m stratlab.experiments.run --spec deney.json --db results/sonuclar.sqlite` sonucu JSON olarak yazar.
+- Test (sahte kaynak, geçici veritabanı): aynı tanım iki kez → aynı `spec_hash`, aynı metrikler, 2 kayıt; anahtar sırası farklı aynı tanım → aynı özet; kombinasyon tanımı çalışır; izinsiz final `ValueError`; komut satırı çıktısı geçerli JSON.
+
+**Dokunulacak dosyalar:** `src/stratlab/experiments/__init__.py`, `src/stratlab/experiments/spec.py`, `src/stratlab/experiments/runner.py`, `src/stratlab/experiments/run.py`, `tests/test_experiments.py`
+
+**Kapsam dışı:** Deneyleri öneren ajan (Faz 3), çok varlıklı deney.
+
+**Örnek girdi → çıktı:** `spec_hash({"asset": "AAPL", "strategy": {"name": "macd"}})` → 64 karakterlik onaltılık metin
+
+## [ ] G-050: Kayan pencere değerlendirmesi ve eğit/test arayüzü
+
+Önce G-049 bitmeli.
+
+**Hedef:** Stratejilerin yıllara bölünmüş pencerelerde, eğitim penceresinde ayarlanıp sonraki pencerede test edilebilmesi (parametre seçimi ve ileride öğrenen/nedensel modeller için geleceğe bakmadan değerlendirmenin tek yolu).
+
+**Bitme şartı (test):**
+- `src/stratlab/validation/walkforward.py`:
+  - `walk_forward_splits(index, train_years=3, test_years=1, step_years=1) -> list[tuple[DatetimeIndex, DatetimeIndex]]`: eğitim ve test pencereleri çakışmaz, test pencereleri art arda gelir; test penceresi eğitimden hemen sonra başlar. Test: 2015-01-01 – 2022-12-31 iş günü verisinde 5 pencere; ilk test 2018 yılı.
+  - `Model` arayüzü: `fit(train_prices) -> dict` (seçilen parametreler) ve `positions(prices, params) -> Series`. `FixedModel(strategy_name, params)`: `fit` parametreleri aynen döndürür.
+  - `walk_forward(prices, model, splits, cost_bps) -> dict`: her pencerede `fit` sadece eğitim verisini görür; pozisyon eğitim + test verisiyle hesaplanır (göstergeler geçmişi kullanabilsin) ama sadece test günleri backtest'e girer; döner: pencere başına metrikler (tablo) ve test pencerelerinin birleşik sermaye eğrisi.
+- Test: `fit`'e verilen verinin son tarihi her pencerede test başlangıcından önce (geleceğe bakma yok; sahte model `fit`'e gelen tarihleri kaydeder); `FixedModel` ile birleşik eğrinin uzunluğu test günleri toplamına eşit; pencere tablosunda her satırda al-tut getirisi de var.
+
+**Dokunulacak dosyalar:** `src/stratlab/validation/walkforward.py`, `tests/test_walkforward.py`
+
+**Kapsam dışı:** Parametre optimizasyonu yapan model (sonraki görev), arayüz.
+
+**Örnek girdi → çıktı:** 2015–2022 verisi, 3/1/1 → 5 pencere
+
 ## Faz 2 – Sonraki görevler (taslak, ajan bunları almaz; şablona çevrilecek)
 
 - Kayan pencere değerlendirmesi: sabit parametreyle yıllara göre sonuç tablosu.
