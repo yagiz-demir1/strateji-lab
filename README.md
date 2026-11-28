@@ -24,6 +24,21 @@ Sistemi kurmak için:
 bash setup.sh
 ```
 
+## Windows'ta tek tıkla açma
+
+Komut yazmadan açmak için:
+
+1. **Bir kez:** `masaustu_kisayolu_olustur.bat` dosyasına çift tıklayın. Masaüstünde iki kısayol oluşur:
+   - **Strateji Laboratuvarı:** arayüzü açar.
+   - **Strateji Laboratuvarı - Sonuçları güncelle:** karşılaştırma sonuçlarını gerçek fiyatlarla yeniden hesaplar (birkaç dakika).
+2. **Her seferinde:** "Strateji Laboratuvarı" kısayoluna çift tıklayın. Başlatıcı (`baslat.bat` → `araclar/baslat.ps1`):
+   - çalışan bir Python bulur (önce 3.12 / 3.13),
+   - depo Git ile indirildiyse kodu günceller (`git pull`),
+   - paket listesi değiştiyse paketleri kurar (ilk çalışmada birkaç dakika),
+   - sonuç veritabanı yoksa toplu çalıştırmayı yapar,
+   - arayüzü Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
+3. **Kapatmak:** görev çubuğundaki "Strateji Laboratuvarı" komut penceresini kapatın.
+
 ## Testler
 
 Bütün testleri çalıştırmak için:
