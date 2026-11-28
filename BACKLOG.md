@@ -555,7 +555,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** 2015–2024 verisi → final 2023-01-02'de başlar.
 
-## [ ] G-031: Olasılıksal ve deflated Sharpe
+## [x] G-031: Olasılıksal ve deflated Sharpe
 
 **Hedef:** Çok sayıda deneme yapıldığında Sharpe'ın şansla yüksek çıkma ihtimalini hesaba katan ölçü (Bailey ve López de Prado, "The Deflated Sharpe Ratio", 2014).
 
