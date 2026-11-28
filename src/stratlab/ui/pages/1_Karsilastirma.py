@@ -1,4 +1,4 @@
-'''Streamlit çok sayfalı karşılaştırma sayfası (G-028, G-033).'''
+'''Streamlit çok sayfalı karşılaştırma sayfası (G-028, G-033, G-034).'''
 
 import pandas as pd
 import streamlit as st
@@ -29,13 +29,36 @@ if runs_df.empty:
         f"Önce toplu çalıştırma yapın: python -m stratlab.batch --db {db_path} ..."
     )
 else:
+    # G-034: Dönem seçimi (Sadece veritabanında mevcut olan dönemler listelenir)
+    available_periods = sorted(runs_df["period"].dropna().unique().tolist())
+    if not available_periods:
+        available_periods = ["gelistirme"]
+
+    # Geliştirme varsayılan olsun, yoksa ilk available
+    default_period = "gelistirme" if "gelistirme" in available_periods else available_periods[0]
+    selected_period = st.sidebar.selectbox(
+        "Dönem",
+        available_periods,
+        index=available_periods.index(default_period),
+        key="period_select",
+    )
+
+    # Final dönemi seçiliyse uyarı göster
+    if selected_period == "final":
+        st.warning("Final dönemi: bu sonuçlara bakarak strateji değiştirmeyin (aşırı uyum).")
+
     available_groups = sorted(runs_df["grp"].dropna().unique().tolist())
     selected_groups = st.sidebar.multiselect("Gruplar", available_groups, default=available_groups, key="groups_ms")
 
     available_strategies = sorted(runs_df["strategy"].dropna().unique().tolist())
     selected_strategies = st.sidebar.multiselect("Stratejiler", available_strategies, default=available_strategies, key="strats_ms")
 
-    frame = comparison_frame(runs_df, groups=selected_groups, strategies=selected_strategies)
+    frame = comparison_frame(
+        runs_df,
+        groups=selected_groups,
+        strategies=selected_strategies,
+        period=selected_period,
+    )
 
     if frame.empty:
         st.info(
