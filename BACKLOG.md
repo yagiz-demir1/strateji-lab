@@ -654,6 +654,143 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** strateji günlük getirileri `[0.02, 0.00, 0.01]`, al-tut `[0.01, 0.01, 0.00]` → fazla getiri `[0.01, -0.01, 0.01]`, `ex_sr_daily ≈ 0.2887`.
 
+## Arayüz – grafik ve gösterge seçimi (kullanıcı isteği, 2026-11-28)
+
+## [ ] G-036: Mum grafiği ve hacim (Plotly)
+
+Önce G-025 bitmeli.
+
+**Hedef:** Tek varlık sayfasında fiyatın TradingView benzeri mum grafiği ve hacimle, yakınlaştırılabilir biçimde görülmesi.
+
+**Bitme şartı (test):**
+- `requirements.txt`'e `plotly>=5.20` eklenir (yeni kütüphane: Streamlit'te `st.plotly_chart` ile yerleşik çalışır; şekil nesnesi testte incelenebilir).
+- `run_selected` sonucuna `"prices"` (temizlenmiş OHLCV verisi, backtest'te kullanılan tarihlerle) ve `"positions"` (stratejinin pozisyon serisi) anahtarları eklenir.
+- `src/stratlab/ui/charts.py` içinde `price_chart(prices) -> plotly.graph_objects.Figure`: iki satırlı, x ekseni ortak şekil; üstte `Candlestick` (açılış, en yüksek, en düşük, kapanış), altta hacim çubukları (`Bar`); alt kaydırma çubuğu (rangeslider) kapalı; eksen başlıkları Türkçe ("Fiyat", "Hacim").
+- Test: 30 günlük sahte veride şekilde 1 `Candlestick` ve 1 `Bar` izi var; mum izinin `open/high/low/close` değerleri girdiyle aynı ve uzunluğu 30.
+- Arayüzde "Çalıştır"dan sonra mum grafiği sermaye eğrisinin üstünde gösterilir. AppTest (sahte kaynakla, G-025'teki gibi ağa çıkmadan): düğmeye basınca hata yok ve sayfada 1 Plotly grafiği var.
+- Mevcut testler değiştirilmeden geçer.
+
+**Dokunulacak dosyalar:** `requirements.txt`, `src/stratlab/ui/charts.py`, `src/stratlab/ui/logic.py`, `src/stratlab/ui/app.py`, `tests/test_charts.py`
+
+**Kapsam dışı:** Göstergeler ve al/sat işaretleri (G-037).
+
+**Örnek girdi → çıktı:** 30 günlük OHLCV → mum + hacim, 2 satırlı şekil.
+
+## [ ] G-037: Grafikte göstergeler ve al/sat işaretleri
+
+Önce G-036 bitmeli.
+
+**Hedef:** Stratejinin kullandığı göstergelerin ve al/sat noktalarının fiyat grafiği üstünde görülmesi.
+
+**Bitme şartı (test):**
+- `charts.py` içinde `trade_markers(positions) -> pd.DataFrame` (sütunlar `date`, `side`): pozisyon 0'dan 1'e geçtiği gün `"al"`, 1'den 0'a geçtiği gün `"sat"`. Test: pozisyonlar `[0, 1, 1, 0, 1, 1]` → 1. günde al, 3. günde sat, 4. günde al (3 satır).
+- `strategy_overlays(strategy, prices) -> tuple[dict[str, pd.Series], list[dict[str, pd.Series]]]`: fiyatın üstüne çizilecek çizgiler ve alt paneller, G-002, G-011, G-012 ve G-022'deki göstergelerle ve `STRATEGY_PARAMS` (G-027) parametreleriyle:
+  - `ma_crossover` → üstte `SMA 50` ve `SMA 200`; `bollinger_breakout` → üstte üst, orta ve alt bant; `rsi_reversion` → altta `RSI` paneli ve 30/70 eşik çizgileri; `macd` → altta `MACD` ve `Sinyal`; `momentum_12_1` → üstte ve altta hiçbir şey.
+- `price_chart(prices, overlays=None, panels=None, markers=None)`: alt panel sayısı kadar ek satır (mum + hacim + paneller); al işaretleri yukarı, sat işaretleri aşağı üçgen (`Scatter`, `marker.symbol` `triangle-up` / `triangle-down`).
+- Test: `rsi_reversion` için şekil 3 satırlı ve RSI izi var; `ma_crossover` için mum izine ek 2 çizgi izi var; 3 işaretli pozisyonda işaret izlerindeki nokta sayısı toplamı 3.
+- Arayüz, seçilen stratejinin göstergelerini ve işaretlerini çizer. AppTest (sahte kaynak): `macd` seçilip çalıştırılınca hata yok.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/charts.py`, `src/stratlab/ui/app.py`, `tests/test_chart_overlays.py`
+
+**Kapsam dışı:** Parametre seçimi (G-038).
+
+**Örnek girdi → çıktı:** `trade_markers([0, 1, 1, 0, 1, 1])` → `al`, `sat`, `al`.
+
+## [ ] G-038: Arayüzde strateji parametreleri ve SMA/EMA seçimi
+
+Önce G-037 bitmeli.
+
+**Hedef:** Stratejilerin parametrelerinin ve hareketli ortalama türünün arayüzden değiştirilebilmesi.
+
+**Bitme şartı (test):**
+- `ma_crossover_positions`'a `ma_type="sma"` parametresi eklenir (`"sma"` ya da `"ema"`, G-002'deki `ema` ile); varsayılanla sonuç eskisiyle aynı; bilinmeyen tür `ValueError`.
+- `src/stratlab/ui/params.py` içinde `PARAM_SPECS`: her strateji için her parametrenin türü, en küçük ve en büyük değeri, adımı ve varsayılanı (varsayılanlar `STRATEGY_PARAMS` ile aynı; `ma_crossover`'a ek olarak `ma_type`, varsayılan `"sma"`). `STRATEGY_PARAMS` değişmez.
+- `build_strategy(name, params) -> Callable[[pd.Series], pd.Series]`: verilmeyen parametreler varsayılandan gelir; aralık dışı değer `ValueError`.
+- `run_selected`'e `params: dict | None = None` eklenir; verilirse strateji `build_strategy` ile kurulur. `None` iken sonuç eskisiyle aynı.
+- Test: `build_strategy("ma_crossover", {"fast": 10, "slow": 30, "ma_type": "ema"})(close)` → `ma_crossover_positions(close, 10, 30, ma_type="ema")` ile aynı; `{"fast": 50, "slow": 20}` → `ValueError`; her strateji için `PARAM_SPECS` varsayılanları `STRATEGY_PARAMS` ile aynı.
+- Arayüz: strateji seçiminin altında parametre kutuları (sayılar için `number_input`, `ma_type` için seçim kutusu). AppTest (sahte kaynak): `fast` 10 yapılıp çalıştırılınca hata yok ve sonuç varsayılan parametreli sonuçtan farklı.
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/ma_crossover.py`, `src/stratlab/ui/params.py`, `src/stratlab/ui/logic.py`, `src/stratlab/ui/app.py`, `tests/test_params.py`
+
+**Kapsam dışı:** Yeni göstergeler (G-040, G-041), kural kurucu (G-042).
+
+**Örnek girdi → çıktı:** `build_strategy("rsi_reversion", {"low": 25})` → `window=14, low=25, high=70` ile RSI stratejisi.
+
+## [ ] G-039: Arayüz denemelerinin kaydı ve geliştirme dönemi
+
+Önce G-030, G-033 ve G-038 bitmeli.
+
+**Hedef:** Arayüzde elle yapılan her denemenin sayılması (deflated Sharpe'ın deneme sayısına girmesi) ve elle denemelerin ayrılmış son 2 yılı görmemesi.
+
+**Bitme şartı (test):**
+- `results/db.py` içinde `log_trial(db_path, trial: dict) -> int` ve `count_trials(db_path, period) -> int`; `trials` tablosu: `id, created_at, ticker, strategy, params (JSON), start, end, period, source` (`source` = `"arayuz"`).
+- Tek varlık sayfasında "Dönem" seçimi: `Geliştirme` (varsayılan) ve `Final`; `run_selected`'e `period` olarak geçer (G-030). `Final` seçiliyken G-034'teki uyarı gösterilir. Her "Çalıştır" bir deneme kaydeder (veritabanı yolu kenar çubuğunda, varsayılan `results/sonuclar.sqlite`).
+- `add_deflated_sharpe` (G-033) deneme sayısına aynı dönemdeki arayüz denemelerini ekler: `N = toplu çalıştırma satırları + count_trials(period)`. Varyans sadece toplu çalıştırma satırlarından hesaplanır.
+- Test: 3 deneme kaydedilince `count_trials(..., "gelistirme")` 3; elle hazırlanmış 3 satırlık `runs` ve 2 arayüz denemesiyle `DSR`, `N = 5` ile G-031 fonksiyonlarından elle hesaplanan değere eşit (±1e-9).
+- AppTest (sahte kaynak, geçici veritabanı): iki kez "Çalıştır" → `trials` tablosunda 2 satır; varsayılan dönemde `n_days` geliştirme dönemi gün sayısına eşit.
+
+**Dokunulacak dosyalar:** `src/stratlab/results/db.py`, `src/stratlab/ui/compare.py`, `src/stratlab/ui/app.py`, `tests/test_trials.py`
+
+**Kapsam dışı:** Toplu çalıştırmanın deneme kaydı (zaten `runs` tablosunda).
+
+**Örnek girdi → çıktı:** 2 elle deneme + 3 toplu satır → deneme sayısı 5.
+
+## [ ] G-040: Yeni göstergeler: Stokastik, Williams %R, Donchian, OBV
+
+**Hedef:** Gösterge kütüphanesinin genişletilmesi (sonucu elle hesaplanabilen örneklerle).
+
+**Bitme şartı (test):**
+- `src/stratlab/indicators/oscillators.py`: `stochastic(high, low, close, k=14, d=3) -> pd.DataFrame` (`k`, `d` sütunları; %K = (C − en düşük) / (en yüksek − en düşük) · 100, %D = %K'nin `d` günlük basit ortalaması) ve `williams_r(high, low, close, window=14)` = (en yüksek − C) / (en yüksek − en düşük) · −100.
+- `src/stratlab/indicators/channels.py`: `donchian(high, low, window=20) -> pd.DataFrame` (`upper` = en yüksek, `lower` = en düşük, `mid` = ortalaması).
+- `src/stratlab/indicators/volume.py`: `obv(close, volume)`: ilk gün 0; kapanış yükselirse hacim eklenir, düşerse çıkarılır, aynıysa değişmez.
+- Test verisi: high `[10, 12, 11, 14, 13, 15]`, low `[8, 9, 9, 11, 10, 12]`, close `[9, 11, 10, 13, 11, 14]`, volume `[100, 200, 150, 300, 250, 400]`, pencere 3:
+  - Stokastik %K → `[NaN, NaN, 50, 80, 40, 80]`; %D (`d=3`) → `[NaN, NaN, NaN, NaN, 56.6667, 66.6667]`.
+  - Williams %R → `[NaN, NaN, -50, -20, -60, -20]`.
+  - Donchian `upper` → `[NaN, NaN, 12, 14, 14, 15]`, `lower` → `[NaN, NaN, 8, 9, 9, 10]`, `mid` → `[NaN, NaN, 10, 11.5, 11.5, 12.5]`.
+  - OBV → `[0, 200, 50, 350, 100, 500]`.
+- En yüksek = en düşük olan pencerede %K ve %R NaN (sıfıra bölme yok).
+
+**Dokunulacak dosyalar:** `src/stratlab/indicators/oscillators.py`, `src/stratlab/indicators/channels.py`, `src/stratlab/indicators/volume.py`, `tests/test_new_indicators.py`
+
+**Kapsam dışı:** Bu göstergelerle strateji (G-042).
+
+**Örnek girdi → çıktı:** yukarıdaki veri → OBV `[0, 200, 50, 350, 100, 500]`.
+
+## [ ] G-041: Yeni göstergeler: CCI, Keltner, ADX, Ichimoku
+
+Önce G-040 bitmeli.
+
+**Hedef:** Gösterge kütüphanesine trend ve kanal göstergelerinin eklenmesi.
+
+**Bitme şartı (test):**
+- `oscillators.py`: `cci(high, low, close, window=20)` = (TP − TP'nin ortalaması) / (0.015 · ortalama mutlak sapma), TP = (H + L + C) / 3. G-040'taki veride pencere 3 ile → `[NaN, NaN, 12.5, 100, 0, 90.9091]` (±1e-4).
+- `channels.py`: `keltner(high, low, close, window=20, atr_window=10, mult=2.0) -> pd.DataFrame`: `mid` = kapanışın EMA'sı (G-002), `upper/lower` = `mid ± mult · ATR` (G-011). Test: `upper − mid` = `mult · atr(...)` (±1e-12) ve `mid` = `ema(close, window)`.
+- `src/stratlab/indicators/trend.py`: `adx(high, low, close, window=14) -> pd.DataFrame` (`plus_di`, `minus_di`, `adx`; Wilder yumuşatması, G-022'deki gibi ilk değer basit ortalama). Test: her gün 1 artan düzgün yükselişte (60 gün) son günün `adx` değeri > 25 ve `plus_di > minus_di`; bütün değerler 0–100 arasında.
+- `trend.py`: `ichimoku(high, low, close) -> pd.DataFrame` (`tenkan` 9, `kijun` 26, `senkou_a` = (tenkan + kijun) / 2, `senkou_b` 52 günlük orta nokta). Bulut ileriye kaydırılmaz ve `chikou` hesaplanmaz (geleceğe bakmamak için); bu docstring'de yazılır. Test: `tenkan` = 9 günlük (en yüksek + en düşük) / 2 elle hesaplananla aynı.
+
+**Dokunulacak dosyalar:** `src/stratlab/indicators/oscillators.py`, `src/stratlab/indicators/channels.py`, `src/stratlab/indicators/trend.py`, `tests/test_trend_indicators.py`
+
+**Kapsam dışı:** Grafikte gösterim.
+
+**Örnek girdi → çıktı:** G-040 verisi, `cci(..., window=3)` → 4. gün `100`.
+
+## [ ] G-042: Kural kurucu (özel strateji)
+
+Önce G-039 ve G-041 bitmeli.
+
+**Hedef:** Arayüzden "gösterge A, gösterge B'yi ya da bir eşiği yukarı/aşağı keser / büyüktür / küçüktür" biçiminde giriş ve çıkış kuralı kurulup test edilebilmesi.
+
+**Bitme şartı (test):**
+- `src/stratlab/strategies/rules.py`: `IndicatorSpec(name, params, column=None)` (`name`: `close`, `sma`, `ema`, `rsi`, `macd`, `stochastic`, `williams_r`, `cci`, `adx`), `Rule(left, op, right)` (`op`: `">"`, `"<"`, `"crosses_above"`, `"crosses_below"`; `right` bir `IndicatorSpec` ya da sayı) ve `rule_positions(prices, entry, exit) -> pd.Series`: giriş kuralı doğru olunca 1, çıkış kuralı doğru olunca 0, arada önceki pozisyon korunur (G-013'teki `threshold_positions` mantığı).
+- Test: `close crosses_above sma(3)` girişi ve `close crosses_below sma(3)` çıkışı, elle hesaplanan 10 günlük örnekte beklenen pozisyon serisini verir; `rsi(14) < 30` giriş / `rsi(14) > 70` çıkış, `rsi_reversion_positions(close, 14, 30, 70)` ile aynı sonucu verir.
+- Arayüz: strateji listesinde "Özel strateji" seçeneği; seçilince giriş ve çıkış kuralı için gösterge, işlem ve karşı taraf seçimleri. Her çalıştırma G-039'daki gibi deneme olarak kaydedilir. AppTest (sahte kaynak): özel strateji kurulup çalıştırılınca hata yok.
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/rules.py`, `src/stratlab/ui/app.py`, `tests/test_rules.py`
+
+**Kapsam dışı:** Kurulan stratejinin kart olarak kaydedilmesi (Faz 3).
+
+**Örnek girdi → çıktı:** `Rule(IndicatorSpec("rsi", {"window": 14}), "<", 30)` → RSI 30'un altındaki günlerde `True`.
+
 ## Faz 2 – Sonraki görevler (taslak, ajan bunları almaz; şablona çevrilecek)
 
 - Kayan pencere değerlendirmesi: sabit parametreyle yıllara göre sonuç tablosu.
@@ -668,13 +805,13 @@ Not: `HEDEF.md` Faz 2'de yukarıdaki kayan pencere, parametre taraması ve dövi
 
 Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut karşılaştırma sayfası şimdilik bir başlangıç; bu maddelerle geliştirilecek.
 
-**1. TradingView benzeri grafik**
+**1. TradingView benzeri grafik** → G-036, G-037 olarak göreve çevrildi (Plotly seçildi, bkz. KARARLAR).
 - Mum grafiği (açılış, en yüksek, en düşük, kapanış) ve altında hacim; yakınlaştırma ve kaydırma.
 - Fiyatın üstünde göstergeler (SMA/EMA, Bollinger); altta ayrı panellerde RSI ve MACD.
 - Stratejinin al/sat noktaları grafikte işaretli; altta strateji ve al-tut sermaye eğrisi.
 - Kütüphane kararı açık: Plotly (Streamlit'te yerleşik, test etmesi kolay) ya da TradingView'in açık kaynaklı Lightweight Charts kütüphanesi (görünüşü en yakın; Streamlit sarmalayıcıları daha az bakımlı, atıf şartı var). Karar `KARARLAR.md`'ye yazılacak.
 
-**2. Göstergelerin ve parametrelerin değiştirilebilmesi**
+**2. Göstergelerin ve parametrelerin değiştirilebilmesi** → G-038 … G-042 olarak göreve çevrildi.
 - Arayüzde her stratejinin parametreleri seçilebilir (ör. hızlı/yavaş ortalama uzunluğu, RSI eşikleri); ortalama türü SMA ya da EMA.
 - Yeni göstergeler: Stokastik, ADX, CCI, Williams %R, Donchian ve Keltner kanalları, OBV, Ichimoku.
 - Basit kural kurucu: "gösterge A [büyüktür / küçüktür / yukarı keser / aşağı keser] gösterge B ya da eşik" → giriş ve çıkış kuralı; kurulan strateji kart olarak kaydedilir (Faz 3: arayüzden strateji kartı girişi).

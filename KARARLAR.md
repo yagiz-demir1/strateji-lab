@@ -161,3 +161,14 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-11-28 · Karşılaştırma Tablosuna Deflated Sharpe Desteği
 
 - **Neden:** Çok sayıda strateji denendiğinde birinin tamamen şans eseri yüksek Sharpe vermesi (p-hacking) riskini yönetmek için, yapılan toplam deneme sayısını ve getirilerin istatistiksel dağılımını hesaba katan DSR metriği karşılaştırma sayfasına çekirdek bir özellik olarak eklendi.
+
+## 2026-11-28 · Grafik ve gösterge seçimi, Faz 2'nin kalanından önce
+
+- **Karar:** G-035'ten sonra sıra: TradingView benzeri grafik (G-036, G-037), parametre ve SMA/EMA seçimi (G-038), arayüz denemelerinin kaydı (G-039), yeni göstergeler (G-040, G-041), kural kurucu (G-042). Sonra Faz 2'nin kalanı (kayan pencere, parametre taraması, döviz çevirimi, tam endeks bileşenleri), sonra Faz 3–5.
+- **Neden:** kullanıcı isteği. Nedensellik (Faz 4) bu arayüz işlerine bağlı değil ama Faz 2'nin kalan korumalarına (kayan pencere) ve döviz/makro verisine bağlı; bu yüzden nedensellik Faz 2 bitmeden başlamaz.
+- **Koruma:** arayüzde parametre değiştirmek aşırı uyum riskini artırır. Bu yüzden G-039'da her elle deneme kaydedilir, deflated Sharpe'ın deneme sayısına girer ve elle denemeler varsayılan olarak ayrılmış son 2 yılı görmez.
+
+## 2026-11-28 · Grafik kütüphanesi: Plotly
+
+- **Neden:** Streamlit'te yerleşik (`st.plotly_chart`), mum grafiği, alt paneller ve yakınlaştırma var; şekil nesnesi testte incelenebilir (iz sayısı, değerler).
+- **Değerlendirilen alternatif:** TradingView'in açık kaynaklı Lightweight Charts kütüphanesi: görünüşü en yakın, ama Streamlit sarmalayıcıları üçüncü taraf ve daha az bakımlı, testte incelemesi zor, atıf şartı var. Gerekirse grafik modülü (`ui/charts.py`) tek yerde olduğu için sonradan değiştirilebilir.
