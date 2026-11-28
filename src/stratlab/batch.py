@@ -1,15 +1,15 @@
-"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030)."""
+"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032)."""
 
 import argparse
-import sys
 from datetime import date
+import sys
 import pandas as pd
 
 from stratlab.data.universe import all_tickers, group_of
 from stratlab.metrics import max_drawdown, sharpe, total_return
+from stratlab.results.db import save_run
 from stratlab.strategies import STRATEGIES, STRATEGY_PARAMS
 from stratlab.ui.logic import run_selected
-from stratlab.results.db import save_run
 
 
 def run_batch(
@@ -88,6 +88,13 @@ def run_batch(
                 bench_mdd = max_drawdown(bench_eq)
 
                 strat_eq = res["strat_equity"]
+                # G-032: deflated Sharpe için günlük getiri istatistikleri (G-031 tanımları).
+                # Hiç işlem yapmayan (getirisi sabit 0) stratejide Sharpe 0, çarpıklık 0, basıklık 3 yazılır.
+                rets = strat_eq.pct_change().dropna()
+
+                sr_daily = float(rets.mean() / rets.std()) if len(rets) > 1 and rets.std() != 0 else 0.0
+                ret_skew = float(rets.skew()) if len(rets) > 2 else 0.0
+                ret_kurt = float(rets.kurt() + 3.0) if len(rets) > 3 else 3.0
 
                 run_dict.update({
                     "total_return": metrics.get("Toplam Getiri"),
@@ -102,6 +109,9 @@ def run_batch(
                     "bench_max_drawdown": bench_mdd,
                     "n_days": len(strat_eq),
                     "notes": notes_str,
+                    "sr_daily": sr_daily,
+                    "ret_skew": ret_skew,
+                    "ret_kurt": ret_kurt,
                 })
             except Exception as e:
                 run_dict.update({
@@ -117,6 +127,9 @@ def run_batch(
                     "bench_max_drawdown": None,
                     "n_days": None,
                     "notes": None,
+                    "sr_daily": None,
+                    "ret_skew": None,
+                    "ret_kurt": None,
                     "error": str(e),
                 })
 
