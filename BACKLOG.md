@@ -887,7 +887,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `get("macd").func(prices, fast=12, slow=26, signal=9)` → pozisyon serisi
 
-## [ ] G-048: Strateji kombinasyonları
+## [x] G-048: Strateji kombinasyonları
 
 Önce G-044 ve G-047 bitmeli.
 

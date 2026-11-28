@@ -53,6 +53,8 @@ STRATEGIES = {
 
 # G-047: yerleşik stratejileri kayıt sistemine ekler (STRATEGIES ve STRATEGY_PARAMS aynen kalır).
 from stratlab.strategies import builtin as _builtin  # noqa: E402,F401
+# G-048: kombinasyon stratejisi de kayıt sistemine eklenir.
+from stratlab.strategies import combine as _combine  # noqa: E402,F401
 
 __all__ = [
     "ma_crossover_positions",
