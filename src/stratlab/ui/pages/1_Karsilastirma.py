@@ -20,7 +20,7 @@ try:
     runs_df = load_runs(db_path)
 except FileNotFoundError:
     runs_df = pd.DataFrame()
-except Exception as err: 
+except Exception as err:  # bozuk dosya gibi beklenmeyen hatalar gizlenmez
     st.error(f"Veritabanı okunamadı: {err}")
     st.stop()
 
