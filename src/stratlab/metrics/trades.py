@@ -1,62 +1,89 @@
-"""İşlem sayısı ve isabet oranı metrikleri (G-017)."""
+"""İşlem sayısı ve isabet oranı metrikleri (G-017, G-044)."""
 
 import numpy as np
 import pandas as pd
 
 
 def trade_count(positions: pd.Series) -> int:
-    """Stratejinin yaptığı toplam işlem sayısını (0'dan 1'e geçişleri) hesaplar.
+    """Stratejinin yaptığı toplam işlem sayısını hesaplar.
 
-    Başlangıçta pozisyon 1 ise bu da bir işlem olarak sayılır.
+    Aynı işaretli (pozitif veya negatif) kesintisiz pozisyon dizisi tek bir işlemdir.
+    İşaret değişimi (örn. -1'den 0.5'e) eski işlemin bitip yenisinin başladığını gösterir.
+    Büyüklük değişimi (0.5 -> 1) yeni işlem sayılmaz.
     """
     if positions.empty:
         return 0
 
-    changes = positions.diff().fillna(0)
-    # 0'dan 1'e geçişler
-    counts = int((changes == 1).sum())
+    count = 0
+    in_trade = False
+    active_sign = 0
 
-    # İlk gün pozisyon 1 ise bu da bir giriştir
-    if positions.iloc[0] == 1:
-        counts += 1
+    for pos in positions:
+        if pos == 0:
+            in_trade = False
+            active_sign = 0
+            continue
 
-    return counts
+        current_sign = 1 if pos > 0 else -1
+        if not in_trade:
+            count += 1
+            in_trade = True
+            active_sign = current_sign
+        elif current_sign != active_sign:
+            count += 1
+            active_sign = current_sign
+
+    return count
 
 
 def hit_rate(close: pd.Series, positions: pd.Series) -> float:
     """Kârlı işlemlerin toplam işlem sayısına oranını hesaplar.
 
-    Her işlem için giriş fiyatı (pozisyonun 1 olduğu ilk gün) ve
-    çıkış fiyatı (pozisyonun 0'a düştüğü gün veya veri sonu) kullanılarak
-    getiri hesaplanır. Getirisi 0'dan büyük olanlar kârlı sayılır.
+    Her işlem dizisi için günlük getiriler bileşik olarak hesaplanır: Π(1 + pozisyon * getiri) - 1.
+    Açığa satış işlemleri (negatif pozisyon) fiyat düşerken kâr yazar.
     """
     if len(close) != len(positions):
         raise ValueError("close ve positions uzunlukları aynı olmalıdır.")
 
-    trades_returns = []
-    in_trade = False
-    entry_price = 0.0
-
-    for i in range(len(positions)):
-        pos = positions.iloc[i]
-
-        if not in_trade and pos == 1:
-            # İşleme giriş
-            in_trade = True
-            entry_price = close.iloc[i]
-        elif in_trade and pos == 0:
-            # İşlemden çıkış
-            in_trade = False
-            exit_price = close.iloc[i]
-            trades_returns.append(exit_price / entry_price - 1.0)
-
-    # Seri bittiğinde hala işlemdeyse son fiyatla kapat
-    if in_trade:
-        exit_price = close.iloc[-1]
-        trades_returns.append(exit_price / entry_price - 1.0)
-
-    if not trades_returns:
+    if positions.empty:
         return np.nan
 
-    profitable_trades = sum(1 for ret in trades_returns if ret > 0)
-    return float(profitable_trades / len(trades_returns))
+    trade_returns = []
+    current_trade_compound = 1.0
+    in_trade = False
+    active_sign = 0
+
+    for i in range(len(positions) - 1):
+        pos = positions.iloc[i]
+
+        if pos == 0:
+            if in_trade:
+                trade_returns.append(current_trade_compound - 1.0)
+                in_trade = False
+                active_sign = 0
+            continue
+
+        current_sign = 1 if pos > 0 else -1
+        if not in_trade:
+            in_trade = True
+            active_sign = current_sign
+            current_trade_compound = 1.0
+        elif current_sign != active_sign:
+            # İşaret değişti: eskiyi kaydet, yeniye başla
+            trade_returns.append(current_trade_compound - 1.0)
+            active_sign = current_sign
+            current_trade_compound = 1.0
+
+        # Günlük getiriyi uygula (i. gündeki pozisyon, i+1. gündeki fiyat hareketini yakalar)
+        p_ret = (close.iloc[i + 1] / close.iloc[i]) - 1.0
+        current_trade_compound *= (1.0 + pos * p_ret)
+
+    # Seri sonunda işlemdeysek sonlandır
+    if in_trade:
+        trade_returns.append(current_trade_compound - 1.0)
+
+    if not trade_returns:
+        return np.nan
+
+    profitable_trades = sum(1 for ret in trade_returns if ret > 0)
+    return float(profitable_trades / len(trade_returns))
