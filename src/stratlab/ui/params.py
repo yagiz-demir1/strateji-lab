@@ -1,4 +1,4 @@
-"""Strateji parametre tanımları, aralıkları, varsayılanları ve build_strategy fonksiyonu (G-038)."""
+"""Strateji parametre tanımları ve build_strategy fonksiyonu (G-038; tanımlar G-047 ile strategies/specs.py'de)."""
 
 from collections.abc import Callable
 import pandas as pd
@@ -10,31 +10,7 @@ from stratlab.strategies.momentum import momentum_positions
 from stratlab.strategies.bollinger_breakout import bollinger_breakout_positions
 from stratlab.strategies.macd_strategy import macd_positions
 
-PARAM_SPECS = {
-    "ma_crossover": {
-        "fast": {"type": "int", "min": 1, "max": 500, "step": 1, "default": 50},
-        "slow": {"type": "int", "min": 1, "max": 1000, "step": 1, "default": 200},
-        "ma_type": {"type": "select", "options": ["sma", "ema"], "default": "sma"},
-    },
-    "rsi_reversion": {
-        "window": {"type": "int", "min": 2, "max": 200, "step": 1, "default": 14},
-        "low": {"type": "float", "min": 0.0, "max": 100.0, "step": 1.0, "default": 30.0},
-        "high": {"type": "float", "min": 0.0, "max": 100.0, "step": 1.0, "default": 70.0},
-    },
-    "momentum_12_1": {
-        "lookback": {"type": "int", "min": 10, "max": 1000, "step": 1, "default": 252},
-        "skip": {"type": "int", "min": 1, "max": 200, "step": 1, "default": 21},
-    },
-    "bollinger_breakout": {
-        "window": {"type": "int", "min": 2, "max": 200, "step": 1, "default": 20},
-        "k": {"type": "float", "min": 0.1, "max": 5.0, "step": 0.1, "default": 2.0},
-    },
-    "macd": {
-        "fast": {"type": "int", "min": 1, "max": 200, "step": 1, "default": 12},
-        "slow": {"type": "int", "min": 1, "max": 500, "step": 1, "default": 26},
-        "signal": {"type": "int", "min": 1, "max": 200, "step": 1, "default": 9},
-    },
-}
+from stratlab.strategies.specs import PARAM_SPECS  # G-047: tanımlar strategies/specs.py'de
 
 
 def build_strategy(name: str, params: dict | None = None) -> Callable[[pd.Series], pd.Series]:
