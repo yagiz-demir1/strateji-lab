@@ -1,4 +1,4 @@
-"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029)."""
+"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036)."""
 
 import datetime
 import pandas as pd
@@ -8,6 +8,7 @@ from stratlab.data.universe import all_tickers
 from stratlab.strategies import STRATEGIES
 from stratlab.strategies.cards import CARDS
 from stratlab.ui.logic import run_selected
+from stratlab.ui.charts import price_chart
 from stratlab.reports.format import fmt_pct, fmt_num
 
 st.set_page_config(page_title="Strateji Laboratuvarı", layout="wide")
@@ -62,7 +63,13 @@ if run_clicked:
 
         st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy}")
 
+        # G-036: Fiyat ve Hacim Mum Grafiği (Plotly)
+        st.subheader("Fiyat ve Hacim")
+        fig = price_chart(result["prices"])
+        st.plotly_chart(fig, use_container_width=True)
+
         # Sermaye Eğrisi Grafiği
+        st.subheader("Sermaye Eğrisi")
         chart_df = pd.DataFrame(
             {
                 "Strateji": result["strat_equity"],
@@ -73,7 +80,9 @@ if run_clicked:
 
         # Karşılaştırma Tablosu (G-025)
         st.subheader("Performans Karşılaştırması")
-        comp_df = result["comparison"]
+        comp_df = result[
+            "comparison"
+        ]
 
         # Tabloyu Türkçe formatta göster
         formatted_rows = []

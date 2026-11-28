@@ -1,4 +1,4 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030)."""
+"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036)."""
 
 import pandas as pd
 from stratlab.data.loader import load_prices
@@ -27,9 +27,9 @@ def run_selected(
     cache_dir: str = ".cache/prices",
     period: str | None = None,
 ) -> dict:
-    """Seçilen varlık ve strateji için backtest çalıştırır, sermaye eğrilerini, metrikleri ve karşılaştırma tablosunu döndürür.
+    """Seçilen varlık ve strateji için backtest çalıştırır; sermaye eğrilerini, metrikleri,
 
-    period parametresi 'gelistirme' veya 'final' ise veriler split_holdout ile filtrelenir.
+    karşılaştırma tablosunu, temizlenmiş fiyatları ("prices") ve strateji pozisyonlarını ("positions") döndürür.
     """
     df = load_prices(ticker, start, end, source=source, cache_dir=cache_dir)
     
@@ -54,11 +54,11 @@ def run_selected(
             raise ValueError(f"Bilinmeyen period: {period}")
         
         if target_df.empty:
-            # Ayrılmış dönem korunur: geliştirme dönemi boşsa bütün veriye geri dönülmez.
             raise ValueError(f"'{period}' dönemi için veri yok (veri 2 yıldan uzun olmalı).")
 
         close = target_df["close"]
         positions = positions.loc[target_df.index]
+        df = df.loc[target_df.index]
 
     strat_bt = run_backtest(close, positions, cost_bps=cost_bps)
     benchmark_positions = pd.Series(1, index=close.index)
@@ -86,4 +86,6 @@ def run_selected(
         "metrics": metrics,
         "comparison": comp_df,
         "notes": notes,
+        "prices": df,
+        "positions": positions,
     }
