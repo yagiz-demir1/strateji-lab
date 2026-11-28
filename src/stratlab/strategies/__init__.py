@@ -51,6 +51,9 @@ STRATEGIES = {
     "macd": _wrapped_macd,
 }
 
+# G-047: yerleşik stratejileri kayıt sistemine ekler (STRATEGIES ve STRATEGY_PARAMS aynen kalır).
+from stratlab.strategies import builtin as _builtin  # noqa: E402,F401
+
 __all__ = [
     "ma_crossover_positions",
     "threshold_positions",

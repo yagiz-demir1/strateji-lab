@@ -869,7 +869,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** aynı aralık ikinci kez → kaynak çağrısı 0
 
-## [ ] G-047: Strateji kayıt sistemi (eklentiler)
+## [x] G-047: Strateji kayıt sistemi (eklentiler)
 
 Önce G-038 ve G-042 bitmeli.
 
