@@ -615,7 +615,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** 3 denemede `sr_daily` `[0.05, 0.02, -0.01]` → `N = 3`, `var_sr = 0.0009`.
 
-## [ ] G-034: Karşılaştırma sayfasında dönem seçimi
+## [x] G-034: Karşılaştırma sayfasında dönem seçimi
 
 Önce G-030 ve G-033 bitmeli.
 

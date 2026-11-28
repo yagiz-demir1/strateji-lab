@@ -1,4 +1,4 @@
-'''Karşılaştırma sayfası için arka plan veri işleme ve özet fonksiyonları (G-028, G-033).'''
+'''Karşılaştırma sayfası için arka plan veri işleme ve özet fonksiyonları (G-028, G-033, G-034).'''
 
 import pandas as pd
 
@@ -9,6 +9,7 @@ def comparison_frame(
     runs: pd.DataFrame,
     groups: list[str] | None = None,
     strategies: list[str] | None = None,
+    period: str | None = None,
 ) -> pd.DataFrame:
     """Veritabanından gelen runs DataFrame'ini filtreler ve karşılaştırma tablosuna dönüştürür."""
     if runs.empty:
@@ -46,6 +47,8 @@ def comparison_frame(
         df = df[df["grp"].isin(groups)]
     if strategies:
         df = df[df["strategy"].isin(strategies)]
+    if period is not None:
+        df = df[df["period"] == period]
 
     if df.empty:
         return pd.DataFrame()
