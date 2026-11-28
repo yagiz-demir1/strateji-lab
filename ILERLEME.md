@@ -45,3 +45,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-28 · G-032: Getiri istatistiklerinin veritabanına yazılması · Öneri açıldı (ajan: gemini-flash-lite-latest, 4 istek). G-032: Getiri istatistikleri testleri eklendi.
 - 2026-11-28 · G-033: Karşılaştırma sayfasında deflated Sharpe · Öneri açıldı (ajan: gemini-flash-latest, gemini-3-flash-preview, gemini-flash-lite-latest, 5 istek). G-033: Karşılaştırma sayfasına Deflated Sharpe (DSR) metriği ve anlamlılık göstergesi eklendi.
 - 2026-11-28 · G-034: Karşılaştırma sayfasında dönem seçimi · Öneri açıldı (ajan: gemini-flash-lite-latest, 4 istek). G-034: Dönem seçimi için otomatik testler eklendi.
+- 2026-11-28 · Faz 2 görevleri tamamlandı (G-023 … G-034, ajan + Claude incelemesi) · 188 test. Karşılaştırma sayfası: al-tut yan yana, işlem sayısı yeterliliği, deflated Sharpe, geliştirme/final dönem seçimi.
