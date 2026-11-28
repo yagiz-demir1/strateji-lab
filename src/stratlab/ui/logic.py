@@ -1,9 +1,10 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036)."""
+"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038)."""
 
 import pandas as pd
 from stratlab.data.loader import load_prices
 from stratlab.data.cleaning import clean_prices
 from stratlab.strategies import STRATEGIES
+from stratlab.ui.params import build_strategy
 from stratlab.engine.backtest import run_backtest
 from stratlab.metrics import (
     total_return,
@@ -26,12 +27,14 @@ def run_selected(
     source=None,
     cache_dir: str = ".cache/prices",
     period: str | None = None,
+    params: dict | None = None,
 ) -> dict:
     """Seçilen varlık ve strateji için backtest çalıştırır.
 
     Sermaye eğrilerini, metrikleri, karşılaştırma tablosunu, temizlenmiş fiyatları ("prices") ve
     strateji pozisyonlarını ("positions") döndürür. period parametresi 'gelistirme' veya 'final' ise
-    veriler split_holdout ile o döneme kesilir.
+    veriler split_holdout ile o döneme kesilir. params verilirse strateji build_strategy (G-038) ile
+    bu parametrelerle kurulur; verilmezse STRATEGIES'teki varsayılan sürüm kullanılır.
     """
     df = load_prices(ticker, start, end, source=source, cache_dir=cache_dir)
     
@@ -42,7 +45,7 @@ def run_selected(
         raise ValueError("Temizlik sonrası veri boş kaldı.")
 
     close = df["close"]
-    strat_func = STRATEGIES[strategy]
+    strat_func = build_strategy(strategy, params) if params is not None else STRATEGIES[strategy]
     positions = strat_func(close)
 
     # G-030: Eğer period belirtilmişse veriyi ve pozisyonları ayrılmış döneme kes

@@ -696,7 +696,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `trade_markers([0, 1, 1, 0, 1, 1])` → `al`, `sat`, `al`.
 
-## [ ] G-038: Arayüzde strateji parametreleri ve SMA/EMA seçimi
+## [x] G-038: Arayüzde strateji parametreleri ve SMA/EMA seçimi
 
 Önce G-037 bitmeli.
 
