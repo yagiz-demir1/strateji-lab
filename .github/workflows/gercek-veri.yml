@@ -32,6 +32,9 @@ jobs:
       - name: Toplu çalıştırma (sonuç veritabanı)
         if: always()
         run: python -m stratlab.batch --tickers all --strategies all --start "${{ inputs.start || '2015-01-01' }}" --cost-bps 10 --db results/sonuclar.sqlite
+      - name: Karşılaştırma özeti
+        if: always()
+        run: python .github/kontrol/karsilastirma_ozeti.py results/sonuclar.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
