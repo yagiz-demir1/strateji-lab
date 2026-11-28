@@ -1,4 +1,4 @@
-'''Karşılaştırma sayfası için arka plan veri işleme ve özet fonksiyonları (G-028).'''
+'''Karşılaştırma sayfası için arka plan veri işleme ve özet fonksiyonları (G-028, G-033).'''
 
 import pandas as pd
 
@@ -17,6 +17,7 @@ def comparison_frame(
                 "Grup",
                 "Varlık",
                 "Strateji",
+                "Dönem",
                 "Strateji getirisi",
                 "Al-tut getirisi",
                 "Getiri farkı",
@@ -30,7 +31,7 @@ def comparison_frame(
         )
 
     # Hatalı satırları ele
-    df = runs[runs["error"].isna() | (runs["error"] == "")].copy()
+    df = runs[runs["error"].isna() | (runs["error"].astype(str) == "")].copy()
 
     # Toplu çalıştırma aynı veritabanına tekrar yapılırsa aynı kombinasyon birden çok kez bulunur;
     # her (varlık, strateji, dönem) için en son kayıt (en büyük id) kullanılır.
@@ -70,6 +71,7 @@ def comparison_frame(
             "Grup": row.get("grp"),
             "Varlık": row.get("ticker"),
             "Strateji": row.get("strategy"),
+            "Dönem": row.get("period"),
             "Strateji getirisi": t_ret,
             "Al-tut getirisi": b_ret,
             "Getiri farkı": ret_diff,
@@ -79,6 +81,10 @@ def comparison_frame(
             "En büyük düşüş": row.get("max_drawdown", 0.0),
             "İşlem": trades,
             "Yeterli işlem": sufficient,
+            "_sr_daily": row.get("sr_daily"),
+            "_ret_skew": row.get("ret_skew"),
+            "_ret_kurt": row.get("ret_kurt"),
+            "_n_days": row.get("n_days"),
         })
 
     res_df = pd.DataFrame(records)
@@ -88,6 +94,61 @@ def comparison_frame(
         res_df = res_df.sort_values(by="Sharpe farkı", ascending=False).reset_index(drop=True)
 
     return res_df
+
+
+def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame:
+    """Karşılaştırma tablosuna Deflated Sharpe Ratio (DSR) ve Anlamlılık sütunlarını ekler."""
+    if frame.empty:
+        frame["DSR"] = float("nan")
+        frame["Anlamlı"] = False
+        return frame
+
+    from stratlab.validation.dsr import expected_max_sharpe, probabilistic_sharpe
+
+    # runs içinden deduplicated (tekil) hatasız kayıtları al
+    clean_runs = runs[runs["error"].isna() | (runs["error"].astype(str) == "")].copy()
+    if "id" in clean_runs.columns:
+        clean_runs = clean_runs.sort_values("id")
+    key = ["ticker", "strategy", "period"]
+    clean_runs = clean_runs.drop_duplicates(subset=key, keep="last")
+
+    # Her dönem için deneme sayısı N ve sr_daily varyansını hesapla
+    stats_map = {}
+    for p in frame["Dönem"].unique():
+        p_runs = clean_runs[(clean_runs["period"] == p) & (clean_runs["sr_daily"].notna())]
+        n = len(p_runs)
+        var_sr = p_runs["sr_daily"].var(ddof=1) if n > 1 else 0.0
+        stats_map[p] = (n, var_sr)
+
+    dsr_list = []
+    sig_list = []
+
+    for _, row in frame.iterrows():
+        period = row["Dönem"]
+        n_trials, var_sr = stats_map.get(period, (0, 0.0))
+        
+        sr_daily = row.get("_sr_daily")
+        n_days = row.get("_n_days")
+        skew = row.get("_ret_skew")
+        kurt = row.get("_ret_kurt")
+
+        if pd.isna(sr_daily) or n_trials == 0 or pd.isna(n_days):
+            dsr_list.append(float("nan"))
+            sig_list.append(False)
+            continue
+
+        sr_star = expected_max_sharpe(n_trials, var_sr)
+        dsr_val = probabilistic_sharpe(sr_daily, sr_star, int(n_days), skew, kurt)
+        
+        dsr_list.append(dsr_val)
+        sig_list.append(bool(dsr_val >= 0.95))
+
+    frame["DSR"] = dsr_list
+    frame["Anlamlı"] = sig_list
+
+    # Yardımcı sütunları temizle
+    internal_cols = [c for c in frame.columns if c.startswith("_")]
+    return frame.drop(columns=internal_cols)
 
 
 def beat_count(frame: pd.DataFrame) -> tuple[int, int]:

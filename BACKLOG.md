@@ -593,7 +593,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** günlük getiriler `[0.01, -0.01, 0.02]` → `sr_daily` = ortalama `0.006667` / standart sapma `0.015275` ≈ `0.4364`
 
-## [ ] G-033: Karşılaştırma sayfasında deflated Sharpe
+## [x] G-033: Karşılaştırma sayfasında deflated Sharpe
 
 Önce G-032 bitmeli.
 

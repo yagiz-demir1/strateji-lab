@@ -157,3 +157,7 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-11-28 · Türkçe Sayı Biçimlendirme Modülü
 
 - **Neden:** Raporların yerel kullanıcıya hitap etmesi için ondalık virgül ve binlik nokta kullanımı zorunluydu. Standart locale ayarları yerine platform bağımsızlığı ve kesin kontrol için özel formatlama fonksiyonları (format.py) tercih edildi.
+
+## 2026-11-28 · Karşılaştırma Tablosuna Deflated Sharpe Desteği
+
+- **Neden:** Çok sayıda strateji denendiğinde birinin tamamen şans eseri yüksek Sharpe vermesi (p-hacking) riskini yönetmek için, yapılan toplam deneme sayısını ve getirilerin istatistiksel dağılımını hesaba katan DSR metriği karşılaştırma sayfasına çekirdek bir özellik olarak eklendi.

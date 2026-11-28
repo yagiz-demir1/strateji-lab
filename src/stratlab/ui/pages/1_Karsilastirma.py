@@ -1,13 +1,11 @@
-'''Streamlit çok sayfalı karşılaştırma sayfası (G-028).'''
+'''Streamlit çok sayfalı karşılaştırma sayfası (G-028, G-033).'''
 
 import pandas as pd
 import streamlit as st
 
 from stratlab.results.db import load_runs
-from stratlab.ui.compare import comparison_frame, beat_count, sharpe_diff_pivot
+from stratlab.ui.compare import comparison_frame, beat_count, sharpe_diff_pivot, add_deflated_sharpe
 from stratlab.reports.format import fmt_pct, fmt_num
-from stratlab.strategies import STRATEGIES
-from stratlab.data.universe import UNIVERSE
 
 st.set_page_config(page_title="Strateji Karşılaştırması", layout="wide")
 
@@ -22,7 +20,7 @@ try:
     runs_df = load_runs(db_path)
 except FileNotFoundError:
     runs_df = pd.DataFrame()
-except Exception as err:  # bozuk dosya gibi beklenmeyen hatalar gizlenmez
+except Exception as err: 
     st.error(f"Veritabanı okunamadı: {err}")
     st.stop()
 
@@ -31,7 +29,6 @@ if runs_df.empty:
         f"Önce toplu çalıştırma yapın: python -m stratlab.batch --db {db_path} ..."
     )
 else:
-    # Grup and Strateji çoklu seçim filtreleri
     available_groups = sorted(runs_df["grp"].dropna().unique().tolist())
     selected_groups = st.sidebar.multiselect("Gruplar", available_groups, default=available_groups, key="groups_ms")
 
@@ -45,9 +42,15 @@ else:
             "Seçilen filtrelerde gösterilecek sonuç bulunamadı. Lütfen filtreleri kontrol edin veya yeni bir toplu çalıştırma yapın."
         )
     else:
-        # Özet satırı
+        # G-033: DSR hesaplamasını ekle
+        frame = add_deflated_sharpe(frame, runs_df)
+
+        # Özet satırları
         beaten, total = beat_count(frame)
         st.subheader(f"Al-tut'u Sharpe'ta geçen: {beaten} / {total}")
+        
+        sig_count = int(frame["Anlamlı"].sum())
+        st.subheader(f"Deflated Sharpe ≥ 0,95: {sig_count} / {total}")
 
         # Karşılaştırma Tablosu Gösterimi
         st.subheader("Detaylı Karşılaştırma Tablosu")
@@ -60,6 +63,7 @@ else:
         display_df["Al-tut Sharpe"] = display_df["Al-tut Sharpe"].apply(fmt_num)
         display_df["Sharpe farkı"]  = display_df["Sharpe farkı"].apply(fmt_num)
         display_df["En büyük düşüş"] = display_df["En büyük düşüş"].apply(fmt_pct)
+        display_df["DSR"] = display_df["DSR"].apply(fmt_num)
 
         st.dataframe(display_df, use_container_width=True)
 
