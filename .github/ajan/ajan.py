@@ -66,6 +66,8 @@ SYSTEM_PROMPT = """Sen Strateji Laboratuvarı deposunun kodlama ajanısın. Depo
 Kod kuralları:
 - Kod içindeki bütün isimler (test fonksiyonlarının adları dahil) İngilizce; açıklamalar ve docstring'ler Türkçe. Her modülün (test dosyaları dahil) başında ne yaptığını anlatan kısa bir açıklama olsun.
 - Kod basit, açık ve okunur olsun. Python'u temel seviyede bilen biri inceleyecek.
+- Türkçe metinlerde (açıklamalar, yorumlar, arayüz metinleri, hata mesajları) Türkçe karakterler kullanılır: ç, ğ, ı, İ, ö, ş, ü. Var olan metinleri ASCII'ye çevirme (ör. "Laboratuvarı" → "Laboratuvari" yanlış); sözlük anahtarları gibi metinler değişirse kod bozulur.
+- Var olan dosyalarda sadece görevin gerektirdiği yerleri değiştir: görevle ilgisi olmayan yorumları silme, satırları bölme, açıklama tırnaklarının türünü (üç çift tırnak / üç tek tırnak) ya da metinleri değiştirme.
 - Testler internete çıkmaz.
 - Gerçek parayla işlem yapan ya da aracı kuruma emir gönderen kod yazma. API anahtarı, şifre ya da token yazma.
 - Testleri geçirmek için testleri silme ya da zayıflatma.
@@ -500,6 +502,18 @@ def repair_docstring_quotes(text: str) -> str:
     return "\n".join(lines)
 
 
+TURKISH_CHARS = set("çğıöşüÇĞİÖŞÜ")
+
+
+def lost_turkish_chars(original: str | None, new: str) -> bool:
+    """Var olan bir dosyadaki Türkçe karakterlerin yarısından fazlası kaybolduysa True (ASCII'ye çevrilmiş metin)."""
+    if not original:
+        return False
+    before = sum(ch in TURKISH_CHARS for ch in original)
+    after = sum(ch in TURKISH_CHARS for ch in new)
+    return before >= 10 and after < before / 2
+
+
 class FileWriter:
     """Sadece izin verilen dosyaları yazar; gerekirse hepsini eski hâline döndürür."""
 
@@ -756,6 +770,11 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
 
     if writer.rejected:
         warnings.append("İzin listesinde olmadığı için yazılmayan dosyalar: " + ", ".join(f"`{p}`" for p in writer.rejected))
+    ascii_files = [rel for rel, text in writer.originals.items()
+                   if (root / rel).is_file() and lost_turkish_chars(text, (root / rel).read_text(encoding="utf-8"))]
+    if ascii_files:
+        warnings.append("Türkçe karakterlerin yarısından fazlası kaybolan (ASCII'ye çevrilmiş olabilecek) dosyalar: "
+                        + ", ".join(f"`{p}`" for p in sorted(ascii_files)) + ". Metinleri ve sözlük anahtarlarını kontrol et.")
     if writer.repaired:
         warnings.append("Açıklama tırnakları (\"\"\") otomatik onarılan dosyalar: "
                         + ", ".join(f"`{p}`" for p in sorted(set(writer.repaired))))

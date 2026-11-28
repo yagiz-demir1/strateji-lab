@@ -634,3 +634,12 @@ def test_model_label_without_requests():
     """Taslaktan 0 istekle bitirilen işte varsayılan model adı yazılmaz."""
     usage = ajan.Usage()
     assert usage.model_label("gemini-flash-latest") == "model kullanılmadı"
+
+
+def test_lost_turkish_chars_detects_ascii_conversion():
+    """Türkçe karakterleri ASCII'ye çevrilmiş dosya yakalanır; küçük değişiklik ve yeni dosya yakalanmaz."""
+    original = 'st.title("Strateji Laboratuvarı")\n# Varlık seçimi, işlem sayısı, çalıştır, göster\n'
+    ascii_version = 'st.title("Strateji Laboratuvari")\n# Varlik secimi, islem sayisi, calistir, goster\n'
+    assert ajan.lost_turkish_chars(original, ascii_version) is True
+    assert ajan.lost_turkish_chars(original, original + "x = 1\n") is False
+    assert ajan.lost_turkish_chars(None, ascii_version) is False
