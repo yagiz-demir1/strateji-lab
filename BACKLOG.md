@@ -798,6 +798,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 - Optimizasyonlu kayan pencere testi: her eğitim penceresinde en iyi parametre, sonraki pencerede test.
 - Döviz çevirimi: varlık para birimi haritası (BIST TRY, DAX EUR, diğerleri USD), `TRY=X` ve `EURUSD=X` ile USD bazında sonuç.
 - Karşılaştırma sayfasına grafikler (Sharpe farkı ısı haritası, sermaye eğrileri).
+- Risk ayarlı üstünlük testi: G-035'teki DSR getiri farkını ölçer; riski yarıya indirip biraz az kazanan bir strateji bu testte kaybeder. Sharpe farkının anlamlılığı ayrıca test edilmeli (Ledoit ve Wolf 2008, 'Robust performance hypothesis testing with the Sharpe ratio'; önyükleme ile).
 
 Not: `HEDEF.md` Faz 2'de yukarıdaki kayan pencere, parametre taraması ve döviz çevirimine ek olarak tam endeks bileşenleri (BIST 30, DAX 40, NASDAQ-100) de var. Faz 2 bunlar bitince biter.
 
