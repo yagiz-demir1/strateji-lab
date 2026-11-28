@@ -656,7 +656,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 ## Arayüz – grafik ve gösterge seçimi (kullanıcı isteği, 2026-11-28)
 
-## [ ] G-036: Mum grafiği ve hacim (Plotly)
+## [x] G-036: Mum grafiği ve hacim (Plotly)
 
 Önce G-025 bitmeli.
 
