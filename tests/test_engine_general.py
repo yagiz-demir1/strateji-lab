@@ -80,3 +80,22 @@ def test_run_backtest_example():
     pos = pd.Series([0.5, 0.5])
     res = run_backtest(close, pos, cost_bps=10)
     assert pytest.approx(res["equity"].iloc[1]) == 0.9995
+
+
+def test_trade_starting_on_last_day_is_counted_consistently():
+    """Son gün açılan işlem trade_count'ta da hit_rate'te de sayılır (getirisi 0, kârsız)."""
+    close = pd.Series([100.0, 101.0, 102.0, 103.0])
+    assert trade_count(pd.Series([0, 0, 0, 1])) == 1
+    assert hit_rate(close, pd.Series([0, 0, 0, 1])) == 0.0
+    # Son gün işaret değişimi: önceki kârlı alım + son gün açılan açığa satış → 2 işlem, 1 kârlı
+    assert trade_count(pd.Series([1, 1, 1, -1])) == 2
+    assert hit_rate(close, pd.Series([1, 1, 1, -1])) == 0.5
+
+
+def test_binary_hit_rate_matches_entry_exit_prices():
+    """0/1 pozisyonda isabet oranı eski tanımla (giriş ve çıkış kapanışları) aynı sonucu verir."""
+    close = pd.Series([100.0, 104.0, 102.0, 99.0, 101.0, 105.0, 103.0])
+    positions = pd.Series([1, 1, 0, 1, 1, 0, 1])
+    # İşlemler: 100 → 102 (kârlı), 99 → 105 (kârlı), son gün açılan 103 → 103 (kârsız)
+    assert hit_rate(close, positions) == pytest.approx(2 / 3)
+    assert trade_count(positions) == 3

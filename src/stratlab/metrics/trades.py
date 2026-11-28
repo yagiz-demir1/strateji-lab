@@ -78,9 +78,17 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
         p_ret = (close.iloc[i + 1] / close.iloc[i]) - 1.0
         current_trade_compound *= (1.0 + pos * p_ret)
 
-    # Seri sonunda işlemdeysek sonlandır
+    # Son gün: döngü son günü işlemez (getirisi yok). trade_count ile aynı işlemleri saymak için
+    # son gün başlayan işlem getirisi 0 olan (kârsız) bir işlem olarak eklenir.
+    last = positions.iloc[-1]
+    last_sign = 0 if last == 0 else (1 if last > 0 else -1)
+    if in_trade and last_sign != active_sign:
+        trade_returns.append(current_trade_compound - 1.0)
+        in_trade = False
     if in_trade:
         trade_returns.append(current_trade_compound - 1.0)
+    elif last_sign != 0:
+        trade_returns.append(0.0)
 
     if not trade_returns:
         return np.nan
