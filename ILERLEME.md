@@ -65,3 +65,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-28 · G-036: Mum grafiği ve hacim (Plotly) · Öneri açıldı (ajan: gemini-flash-lite-latest, 4 istek)
 - 2026-11-28 · Gerçek veri (G-035 sonrası, geliştirme dönemi): al-tut'u Sharpe'ta geçen 16 / 105; al-tut'u anlamlı geçen (fazla getiri, deflated Sharpe ≥ 0,95) 0 / 105. En yüksek fazla getiri DSR'si 0,02 (BZ=F rsi_reversion, 12 işlem).
 - 2026-11-28 · G-037: Grafikte göstergeler ve al/sat işaretleri · Öneri açıldı (ajan: gemini-flash-lite-latest, 6 istek). G-037: Fiyat grafiği üstüne gösterge çizgileri (SMA, Bollinger vb.), alt paneller (RSI, MACD) ve al/sat üçgen işaretleri eklendi.
+- 2026-11-28 · G-038: Arayüzde strateji parametreleri ve SMA/EMA seçimi · Öneri açıldı (ajan: gemini-flash-lite-latest, 7 istek)

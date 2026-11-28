@@ -1,9 +1,10 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036)."""
+'''Streamlit arayuzu icin arka plan hesaplama mantigi (G-019, G-025, G-030, G-036, G-038).'''
 
 import pandas as pd
 from stratlab.data.loader import load_prices
 from stratlab.data.cleaning import clean_prices
 from stratlab.strategies import STRATEGIES
+from stratlab.ui.params import build_strategy
 from stratlab.engine.backtest import run_backtest
 from stratlab.metrics import (
     total_return,
@@ -26,26 +27,32 @@ def run_selected(
     source=None,
     cache_dir: str = ".cache/prices",
     period: str | None = None,
+    params: dict | None = None,
 ) -> dict:
-    """Seçilen varlık ve strateji için backtest çalıştırır.
+    '''Secilen varlik ve strateji icin backtest calistirir.
 
-    Sermaye eğrilerini, metrikleri, karşılaştırma tablosunu, temizlenmiş fiyatları ("prices") ve
-    strateji pozisyonlarını ("positions") döndürür. period parametresi 'gelistirme' veya 'final' ise
-    veriler split_holdout ile o döneme kesilir.
-    """
+    Sermaye egrilerini, metrikleri, karsilastirma tablosunu, temizlenmis fiyatlari ("prices") ve
+    strateji pozisyonlarini ("positions") dondurur. period parametresi 'gelistirme' veya 'final' ise
+    veriler split_holdout ile o doneme kesilir. params verilirse build_strategy ile kullanilir.
+    '''
     df = load_prices(ticker, start, end, source=source, cache_dir=cache_dir)
     
-    # G-023: Veri temizliği
+    # G-023: Veri temizligi
     df, notes = clean_prices(df)
     
     if df.empty:
-        raise ValueError("Temizlik sonrası veri boş kaldı.")
+        raise ValueError("Temizlik sonrasi veri bos kaldi.")
 
     close = df["close"]
-    strat_func = STRATEGIES[strategy]
+    
+    if params is not None:
+        strat_func = build_strategy(strategy, params)
+    else:
+        strat_func = STRATEGIES[strategy]
+        
     positions = strat_func(close)
 
-    # G-030: Eğer period belirtilmişse veriyi ve pozisyonları ayrılmış döneme kes
+    # G-030: Eger period belirtilmisse veriyi ve pozisyonlari ayrilmis doneme kes
     if period is not None:
         dev_df, hold_df = split_holdout(df, years=2)
         if period == "gelistirme":
@@ -56,8 +63,7 @@ def run_selected(
             raise ValueError(f"Bilinmeyen period: {period}")
         
         if target_df.empty:
-            # Ayrılmış dönem korunur: geliştirme dönemi boşsa bütün veriye geri dönülmez.
-            raise ValueError(f"'{period}' dönemi için veri yok (veri 2 yıldan uzun olmalı).")
+            raise ValueError(f"'{period}' donemi icin veri yok (veri 2 yildan uzun olmali).")
 
         close = target_df["close"]
         positions = positions.loc[target_df.index]
