@@ -27,9 +27,11 @@ def run_selected(
     cache_dir: str = ".cache/prices",
     period: str | None = None,
 ) -> dict:
-    """Seçilen varlık ve strateji için backtest çalıştırır; sermaye eğrilerini, metrikleri,
+    """Seçilen varlık ve strateji için backtest çalıştırır.
 
-    karşılaştırma tablosunu, temizlenmiş fiyatları ("prices") ve strateji pozisyonlarını ("positions") döndürür.
+    Sermaye eğrilerini, metrikleri, karşılaştırma tablosunu, temizlenmiş fiyatları ("prices") ve
+    strateji pozisyonlarını ("positions") döndürür. period parametresi 'gelistirme' veya 'final' ise
+    veriler split_holdout ile o döneme kesilir.
     """
     df = load_prices(ticker, start, end, source=source, cache_dir=cache_dir)
     
@@ -54,6 +56,7 @@ def run_selected(
             raise ValueError(f"Bilinmeyen period: {period}")
         
         if target_df.empty:
+            # Ayrılmış dönem korunur: geliştirme dönemi boşsa bütün veriye geri dönülmez.
             raise ValueError(f"'{period}' dönemi için veri yok (veri 2 yıldan uzun olmalı).")
 
         close = target_df["close"]

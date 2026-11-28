@@ -80,9 +80,7 @@ if run_clicked:
 
         # Karşılaştırma Tablosu (G-025)
         st.subheader("Performans Karşılaştırması")
-        comp_df = result[
-            "comparison"
-        ]
+        comp_df = result["comparison"]
 
         # Tabloyu Türkçe formatta göster
         formatted_rows = []
