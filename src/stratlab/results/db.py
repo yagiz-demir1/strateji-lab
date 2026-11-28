@@ -1,4 +1,4 @@
-"""SQLite veritabanı üzerinde backtest sonuçlarını saklama ve okuma işlemleri (G-026)."""
+"""SQLite veritabanı üzerinde backtest sonuçlarını saklama ve okuma işlemleri (G-026, G-032)."""
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -11,7 +11,7 @@ import pandas as pd
 
 
 def _get_connection(db_path: str) -> sqlite3.Connection:
-    """SQLite bağlantısı açar ve gerekirse runs tablosunu oluşturur."""
+    """SQLite bağlantısı açar ve gerekirse runs tablosunu oluşturur veya eksik sütunları ekler."""
     conn = sqlite3.connect(db_path)
     conn.execute(
         """
@@ -38,10 +38,26 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
             bench_max_drawdown REAL,
             n_days INTEGER,
             notes TEXT,
-            error TEXT
+            error TEXT,
+            sr_daily REAL,
+            ret_skew REAL,
+            ret_kurt REAL
         )
         """
     )
+    # Eski veritabanlarında yeni sütunlar yoksa ekle (Migration)
+    cursor = conn.cursor()
+    cursor.execute("PRAGMA table_info(runs)")
+    columns = [row[1] for row in cursor.fetchall()]
+    
+    for col_name, col_type in [
+        ("sr_daily", "REAL"),
+        ("ret_skew", "REAL"),
+        ("ret_kurt", "REAL"),
+    ]:
+        if col_name not in columns:
+            conn.execute(f"ALTER TABLE runs ADD COLUMN {col_name} {col_type}")
+
     conn.commit()
     return conn
 
@@ -96,6 +112,9 @@ def save_run(db_path: str, run: dict) -> int:
         "n_days",
         "notes",
         "error",
+        "sr_daily",
+        "ret_skew",
+        "ret_kurt",
     ]
 
     values = [
@@ -121,6 +140,9 @@ def save_run(db_path: str, run: dict) -> int:
         run.get("n_days"),
         run.get("notes"),
         run.get("error"),
+        run.get("sr_daily"),
+        run.get("ret_skew"),
+        run.get("ret_kurt"),
     ]
 
     placeholders = ", ".join(["?"] * len(columns))

@@ -42,3 +42,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-28 · G-030: Ayrılmış dönem (son 2 yıl) · Öneri açıldı (ajan: gemini-flash-lite-latest, 6 istek). G-030 ayrılmış dönem testi eklendi.
 - 2026-11-28 · G-031: Olasılıksal ve deflated Sharpe · Öneri açıldı (ajan: gemini-flash-lite-latest, 6 istek)
 - 2026-11-28 · Faz 2'nin ilk 9 görevi bitti (G-023 … G-031); deflated Sharpe'ı sayfaya bağlayan ve dönem seçimi ekleyen G-032 … G-034 yazıldı (Claude).
+- 2026-11-28 · G-032: Getiri istatistiklerinin veritabanına yazılması · Öneri açıldı (ajan: gemini-flash-lite-latest, 4 istek). G-032: Getiri istatistikleri testleri eklendi.

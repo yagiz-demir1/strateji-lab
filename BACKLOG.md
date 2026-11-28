@@ -574,7 +574,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `expected_max_sharpe(10, 0.01)` → `0.15746`
 
-## [ ] G-032: Getiri istatistiklerinin veritabanına yazılması
+## [x] G-032: Getiri istatistiklerinin veritabanına yazılması
 
 Önce G-027 ve G-031 bitmeli.
 
