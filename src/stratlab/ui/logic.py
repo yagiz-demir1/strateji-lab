@@ -1,4 +1,4 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042)."""
+"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045)."""
 
 import pandas as pd
 from stratlab.data.loader import load_prices
@@ -30,6 +30,7 @@ def run_selected(
     period: str | None = None,
     params: dict | None = None,
     rules: tuple | None = None,
+    cutoff: str | None = None,
 ) -> dict:
     """Seçilen varlık ve strateji için backtest çalıştırır.
 
@@ -38,6 +39,7 @@ def run_selected(
     veriler split_holdout ile o döneme kesilir. params verilirse strateji build_strategy (G-038) ile
     bu parametrelerle kurulur; verilmezse STRATEGIES'teki varsayılan sürüm kullanılır. rules = (giriş, çıkış)
     verilirse strateji yerine kural kurucu (G-042) kullanılır; dönem kesmesi aynı biçimde uygulanır.
+    cutoff verilirse dönem sınırı bu tarihtir (G-045); verilmezse kayan 2 yıl (G-030).
     """
     df = load_prices(ticker, start, end, source=source, cache_dir=cache_dir)
     
@@ -56,7 +58,7 @@ def run_selected(
 
     # G-030: Eğer period belirtilmişse veriyi ve pozisyonları ayrılmış döneme kes
     if period is not None:
-        dev_df, hold_df = split_holdout(df, years=2)
+        dev_df, hold_df = split_holdout(df, years=2, cutoff=cutoff)
         if period == "gelistirme":
             target_df = dev_df
         elif period == "final":

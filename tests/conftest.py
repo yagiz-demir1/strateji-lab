@@ -15,4 +15,6 @@ def temporary_results_db(tmp_path, monkeypatch):
     # G-043: arayüzün varsayılan grafiği TradingView tarzı; G-036/G-037 testleri Plotly grafiğini ölçtüğü için
     # testlerde varsayılan Plotly'dir. TradingView yolu tests/test_tv_chart.py'de açıkça seçilerek test edilir.
     monkeypatch.setenv("STRATLAB_GRAFIK", "plotly")
+    # G-045: testlerdeki kısa sahte veride sabit final sınırı (2024-11-29) yerine kayan 2 yıl kullanılır.
+    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "")
     return db_path

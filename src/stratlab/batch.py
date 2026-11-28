@@ -1,4 +1,4 @@
-"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035)."""
+"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035, G-045)."""
 
 import argparse
 from datetime import date
@@ -10,6 +10,7 @@ from stratlab.metrics import max_drawdown, sharpe, total_return
 from stratlab.results.db import save_run
 from stratlab.strategies import STRATEGIES, STRATEGY_PARAMS
 from stratlab.ui.logic import run_selected
+from stratlab.validation.holdout import holdout_start
 
 
 def return_stats(returns: pd.Series) -> tuple[float, float, float]:
@@ -44,12 +45,13 @@ def run_batch(
     source=None,
     cache_dir: str = ".cache/prices",
     final: bool = False,
+    cutoff: str | None = None,
 ) -> pd.DataFrame:
     """Seçilen varlık ve stratejilerin tüm kombinasyonları için backtest çalıştırır ve sonuçları SQLite'a kaydeder.
 
     Hata durumunda çalışma durmaz, error alanına hata mesajı yazılır.
     final=False iken sadece geliştirme dönemi (period='gelistirme'), final=True iken sadece
-    ayrılmış son 2 yıl (period='final') kullanılır.
+    ayrılmış son 2 yıl (period='final') kullanılır. cutoff verilirse dönem sınırı bu tarihtir (G-045).
     """
     if tickers == "all":
         t_list = all_tickers()
@@ -98,6 +100,7 @@ def run_batch(
                     source=source,
                     cache_dir=cache_dir,
                     period=period_val,
+                    cutoff=cutoff,
                 )
                 metrics = res["metrics"]
                 notes_list = res.get("notes", [])
@@ -194,6 +197,7 @@ def main(argv: list[str] | None = None, source=None) -> int:
             source=source,
             cache_dir=args.cache_dir,
             final=args.final,
+            cutoff=holdout_start(),
         )
     except Exception as e:
         print(f"Toplu çalıştırma hatası: {e}")

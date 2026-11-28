@@ -1,4 +1,4 @@
-"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039, G-042, G-043)."""
+"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039, G-042, G-043, G-045)."""
 
 import datetime
 import os
@@ -15,7 +15,8 @@ from stratlab.ui.params import PARAM_SPECS
 from stratlab.ui.charts import price_chart, strategy_overlays, trade_markers
 from stratlab.ui.tv_chart import chart_height, chart_html, chart_payload
 from stratlab.reports.format import fmt_pct, fmt_num
-from stratlab.results.db import log_trial
+from stratlab.results.db import count_trials, log_trial
+from stratlab.validation.holdout import holdout_start
 
 st.set_page_config(page_title="Strateji Laboratuvarı", layout="wide")
 
@@ -140,6 +141,7 @@ if run_clicked:
                 period=selected_period,
                 params=user_params if custom_rules is None else None,
                 rules=custom_rules,
+                cutoff=holdout_start(),  # G-045: sabit final sınırı
             )
 
         # G-039: her çalıştırma bir deneme olarak kaydedilir (deflated Sharpe'ın deneme sayısına girer)
@@ -154,6 +156,9 @@ if run_clicked:
             st.warning(f"Deneme kaydedilemedi ({log_err}); deflated Sharpe'ın deneme sayısı eksik kalabilir.")
 
         st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy} ({period_labels[selected_period]})")
+        if selected_period == "final":
+            # G-045: final döneminin kaç kez görüldüğü (bu çalıştırma dahil)
+            st.info(f"Final dönemi bu veritabanında {count_trials(db_path, 'final')} kez çalıştırıldı.")
 
         # G-036 / G-037: Gösterge katmanları, işaretler ve Hacim Mum Grafiği (Plotly)
         st.subheader("Fiyat, Göstergeler ve İşaretler")
