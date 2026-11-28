@@ -76,7 +76,7 @@ def test_run_batch_n_days_equal_period_lengths(tmp_path):
         return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1000}, index=dates)
 
     dev, hold = split_holdout(pd.DataFrame({"close": close}), years=2)
-    common = dict(tickers=["AAPL"], strategies=["macd"], start="2020-01-01", end="2024-12-31",
+    common = dict(tickers=["AAPL"], strategies=["macd"], start="2020-01-01", end="2025-01-01",
                   cost_bps=10.0, source=mock_source, cache_dir=str(tmp_path / "cache"))
     dev_row = run_batch(db_path=str(tmp_path / "a.sqlite"), **common).iloc[0]
     final_row = run_batch(db_path=str(tmp_path / "b.sqlite"), final=True, **common).iloc[0]

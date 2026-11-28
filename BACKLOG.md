@@ -852,7 +852,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `split_holdout(df_2020_2026, cutoff="2024-11-29")[1].index[0]` → `2024-11-29`
 
-## [ ] G-046: Varlık başına artımlı fiyat önbelleği
+## [x] G-046: Varlık başına artımlı fiyat önbelleği
 
 Önce G-010 bitmeli.
 

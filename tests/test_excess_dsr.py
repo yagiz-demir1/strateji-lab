@@ -48,7 +48,7 @@ def test_excess_statistics_match_run_selected(tmp_path):
         tickers=["AAPL"],
         strategies=["macd"],
         start="2023-01-01",
-        end="2024-03-01",
+        end="2028-12-31",
         cost_bps=10.0,
         db_path=db_path,
         source=_wave_source,
@@ -57,7 +57,7 @@ def test_excess_statistics_match_run_selected(tmp_path):
     row = rows.iloc[0]
 
     res = run_selected(
-        "AAPL", "macd", "2023-01-01", "2024-03-01", 10.0,
+        "AAPL", "macd", "2023-01-01", "2028-12-31", 10.0,
         source=_wave_source, cache_dir=str(tmp_path / "cache"), period="gelistirme"
     )
     strat_ret = res["strat_equity"].pct_change().dropna()

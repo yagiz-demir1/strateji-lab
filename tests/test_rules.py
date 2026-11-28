@@ -80,7 +80,7 @@ def test_run_selected_with_rules_respects_period(tmp_path):
     close = pd.Series(100 + 10 * np.sin(np.arange(900) / 15.0), index=dates)
     data = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000})
     rules = (Rule(IndicatorSpec("rsi", {"window": 14}), "<", 30), Rule(IndicatorSpec("rsi", {"window": 14}), ">", 70))
-    res = run_selected("AAPL", "ozel", "2019-01-01", "2022-06-01", 10.0, source=lambda t, s, e: data,
+    res = run_selected("AAPL", "ozel", "2019-01-01", "2022-12-31", 10.0, source=lambda t, s, e: data,
                        cache_dir=str(tmp_path / "cache"), period="gelistirme", rules=rules)
     dev, _ = split_holdout(data, years=2)
     assert len(res["strat_equity"]) == len(dev)
