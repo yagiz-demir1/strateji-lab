@@ -61,3 +61,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
   - #30 G-029: kart metinleri ve arayüz testi.
   - #31 G-030: kısa veride son 2 yıl geliştirme dönemine sızıyordu (ayrılmış dönem bozuluyordu).
   - #33–#35 G-032 … G-034: küçük temizlikler; G-034'te eksik sayfa testi ve Türkçe dönem etiketleri.
+- 2026-11-28 · G-035: Al-tut'a göre deflated Sharpe (fazla getiri) · Öneri açıldı (ajan: model kullanılmadı, 0 istek). G-035: Al-tut'a göre Deflated Sharpe (fazla getiri) hesaplamaları ve veritabanı alanları eklendi.

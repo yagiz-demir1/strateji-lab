@@ -633,7 +633,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** 2 geliştirme + 1 final satırı, `period="final"` → 1 satır.
 
-## [ ] G-035: Al-tut'a göre deflated Sharpe (fazla getiri)
+## [x] G-035: Al-tut'a göre deflated Sharpe (fazla getiri)
 
 Önce G-033 bitmeli.
 

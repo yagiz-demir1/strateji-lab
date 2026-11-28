@@ -1,4 +1,7 @@
-"""Karşılaştırma sayfasında deflated Sharpe ve DSR hesaplamaları için testler (G-033)."""
+"""Karşılaştırma sayfasında deflated Sharpe ve DSR hesaplamaları için testler (G-033).
+
+G-035'ten sonra bu testlerdeki sr_daily tabanlı değerler "DSR (mutlak)" sütunundadır.
+"""
 
 import numpy as np
 import pandas as pd
@@ -130,12 +133,12 @@ def test_add_deflated_sharpe_hand_calculated():
     expected_dsr_1 = probabilistic_sharpe(0.05, sr_star, 500, 0.0, 3.0)
 
     row1 = enriched[enriched["Varlık"] == "TICKER1"].iloc[0]
-    assert pytest.approx(row1["DSR"], abs=1e-9) == expected_dsr_1
+    assert pytest.approx(row1["DSR (mutlak)"], abs=1e-9) == expected_dsr_1
     assert row1["Anlamlı"] == bool(expected_dsr_1 >= 0.95)
 
     # 4. satır (sr_daily boş olan) için DSR NaN ve Anlamlı False olmalı
     row4 = enriched[enriched["Varlık"] == "TICKER4"].iloc[0]
-    assert pd.isna(row4["DSR"])
+    assert pd.isna(row4["DSR (mutlak)"])
     assert row4["Anlamlı"] is False or row4["Anlamlı"] == False
 
 
@@ -187,7 +190,7 @@ def test_add_deflated_sharpe_deduplicates_runs():
     expected_dsr = probabilistic_sharpe(0.05, sr_star, 500, 0.0, 3.0)
 
     row1 = enriched[enriched["Varlık"] == "TICKER1"].iloc[0]
-    assert pytest.approx(row1["DSR"], abs=1e-9) == expected_dsr
+    assert pytest.approx(row1["DSR (mutlak)"], abs=1e-9) == expected_dsr
 
 
 def test_compare_page_renders_dsr_summary_with_apptest(tmp_path):

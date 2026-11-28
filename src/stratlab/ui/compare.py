@@ -1,4 +1,4 @@
-'''Karşılaştırma sayfası için arka plan veri işleme ve özet fonksiyonları (G-028, G-033, G-034).'''
+"""Karşılaştırma sayfası için arka plan veri işleme ve özet fonksiyonları (G-028, G-033, G-034, G-035)."""
 
 import pandas as pd
 
@@ -87,6 +87,9 @@ def comparison_frame(
             "_sr_daily": row.get("sr_daily"),
             "_ret_skew": row.get("ret_skew"),
             "_ret_kurt": row.get("ret_kurt"),
+            "_ex_sr_daily": row.get("ex_sr_daily"),
+            "_ex_ret_skew": row.get("ex_ret_skew"),
+            "_ex_ret_kurt": row.get("ex_ret_kurt"),
             "_n_days": row.get("n_days"),
         })
 
@@ -100,56 +103,90 @@ def comparison_frame(
 
 
 def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame:
-    """Karşılaştırma tablosuna Deflated Sharpe Ratio (DSR) ve Anlamlılık sütunlarını ekler."""
+    """Karşılaştırma tablosuna Deflated Sharpe Ratio (DSR) ve Anlamlılık sütunlarını ekler.
+
+    G-035: DSR artık fazla getiri (ex_sr_daily, ex_ret_skew, ex_ret_kurt) üzerinden hesaplanır.
+    Eski mutlak DSR 'DSR (mutlak)' adıyla korunur.
+    """
     if frame.empty:
         frame["DSR"] = float("nan")
+        frame["DSR (mutlak)"] = float("nan")
         frame["Anlamlı"] = False
         return frame
 
     from stratlab.validation.dsr import expected_max_sharpe, probabilistic_sharpe
 
-    # runs içinden deduplicated (tekil) hatasız kayıtları al
     clean_runs = runs[runs["error"].isna() | (runs["error"].astype(str) == "")].copy()
     if "id" in clean_runs.columns:
         clean_runs = clean_runs.sort_values("id")
-    key = ["ticker", "strategy", "period"]
-    clean_runs = clean_runs.drop_duplicates(subset=key, keep="last")
+    key = [col for col in ("ticker", "strategy", "period") if col in clean_runs.columns]
+    if key:
+        clean_runs = clean_runs.drop_duplicates(subset=key, keep="last")
 
-    # Her dönem için deneme sayısı N ve sr_daily varyansını hesapla
-    stats_map = {}
+    # Fazla getiri ve mutlak Sharpe varyans haritaları
+    ex_stats_map = {}
+    abs_stats_map = {}
     for p in frame["Dönem"].unique():
-        p_runs = clean_runs[(clean_runs["period"] == p) & (clean_runs["sr_daily"].notna())]
-        n = len(p_runs)
-        var_sr = p_runs["sr_daily"].var(ddof=1) if n > 1 else 0.0
-        stats_map[p] = (n, var_sr)
+        p_runs = clean_runs[clean_runs["period"] == p]
+        
+        # Fazla getiri
+        if "ex_sr_daily" in p_runs.columns:
+            p_ex = p_runs[p_runs["ex_sr_daily"].notna()]
+            n_ex = len(p_ex)
+            var_ex = p_ex["ex_sr_daily"].var(ddof=1) if n_ex > 1 else 0.0
+            ex_stats_map[p] = (n_ex, var_ex)
+        else:
+            ex_stats_map[p] = (0, 0.0)
+
+        # Mutlak Sharpe
+        if "sr_daily" in p_runs.columns:
+            p_abs = p_runs[p_runs["sr_daily"].notna()]
+            n_abs = len(p_abs)
+            var_abs = p_abs["sr_daily"].var(ddof=1) if n_abs > 1 else 0.0
+            abs_stats_map[p] = (n_abs, var_abs)
+        else:
+            abs_stats_map[p] = (0, 0.0)
 
     dsr_list = []
+    dsr_abs_list = []
     sig_list = []
 
     for _, row in frame.iterrows():
         period = row["Dönem"]
-        n_trials, var_sr = stats_map.get(period, (0, 0.0))
         
-        sr_daily = row.get("_sr_daily")
+        # --- 1. Fazla Getiri Tabanlı DSR (G-035) ---
+        n_trials_ex, var_ex = ex_stats_map.get(period, (0, 0.0))
+        ex_sr = row.get("_ex_sr_daily")
         n_days = row.get("_n_days")
-        skew = row.get("_ret_skew")
-        kurt = row.get("_ret_kurt")
+        ex_skew = row.get("_ex_ret_skew")
+        ex_kurt = row.get("_ex_ret_kurt")
 
-        if pd.isna(sr_daily) or n_trials == 0 or pd.isna(n_days):
+        if pd.isna(ex_sr) or n_trials_ex == 0 or pd.isna(n_days):
             dsr_list.append(float("nan"))
             sig_list.append(False)
-            continue
+        else:
+            sr_star_ex = expected_max_sharpe(n_trials_ex, var_ex)
+            dsr_val = probabilistic_sharpe(ex_sr, sr_star_ex, int(n_days), ex_skew, ex_kurt)
+            dsr_list.append(dsr_val)
+            sig_list.append(bool(dsr_val >= 0.95))
 
-        sr_star = expected_max_sharpe(n_trials, var_sr)
-        dsr_val = probabilistic_sharpe(sr_daily, sr_star, int(n_days), skew, kurt)
-        
-        dsr_list.append(dsr_val)
-        sig_list.append(bool(dsr_val >= 0.95))
+        # --- 2. Mutlak DSR (Eski G-033 uyumluluğu için 'DSR (mutlak)') ---
+        n_trials_abs, var_abs = abs_stats_map.get(period, (0, 0.0))
+        abs_sr = row.get("_sr_daily")
+        abs_skew = row.get("_ret_skew")
+        abs_kurt = row.get("_ret_kurt")
+
+        if pd.isna(abs_sr) or n_trials_abs == 0 or pd.isna(n_days):
+            dsr_abs_list.append(float("nan"))
+        else:
+            sr_star_abs = expected_max_sharpe(n_trials_abs, var_abs)
+            dsr_abs_val = probabilistic_sharpe(abs_sr, sr_star_abs, int(n_days), abs_skew, abs_kurt)
+            dsr_abs_list.append(dsr_abs_val)
 
     frame["DSR"] = dsr_list
+    frame["DSR (mutlak)"] = dsr_abs_list
     frame["Anlamlı"] = sig_list
 
-    # Yardımcı sütunları temizle
     internal_cols = [c for c in frame.columns if c.startswith("_")]
     return frame.drop(columns=internal_cols)
 

@@ -1,4 +1,4 @@
-"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032)."""
+"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035)."""
 
 import argparse
 from datetime import date
@@ -10,6 +10,28 @@ from stratlab.metrics import max_drawdown, sharpe, total_return
 from stratlab.results.db import save_run
 from stratlab.strategies import STRATEGIES, STRATEGY_PARAMS
 from stratlab.ui.logic import run_selected
+
+
+def return_stats(returns: pd.Series) -> tuple[float, float, float]:
+    """Günlük getirilerden (Sharpe, çarpıklık, basıklık) döndürür (G-031 tanımları: mean/std, skew, kurt + 3).
+
+    Standart sapma 0'a çok yakınsa (< 1e-12; ör. hiç işlem yapmayan strateji ya da al-tut ile
+    aynı strateji) sayısal gürültü dev bir Sharpe üretmesin diye (0, 0, 3) döner.
+    """
+    returns = returns.dropna()
+    if len(returns) < 2 or not (returns.std() >= 1e-12):
+        return 0.0, 0.0, 3.0
+    skew = float(returns.skew()) if len(returns) > 2 else 0.0
+    kurt = float(returns.kurt() + 3.0) if len(returns) > 3 else 3.0
+    return float(returns.mean() / returns.std()), skew, kurt
+
+
+def excess_return_stats(strat_equity: pd.Series, bench_equity: pd.Series) -> tuple[float, float, float]:
+    """Stratejinin al-tut'a göre günlük fazla getirisinin (strateji − al-tut) istatistikleri (G-035)."""
+    strat_ret = strat_equity.pct_change().dropna()
+    bench_ret = bench_equity.pct_change().dropna()
+    common = strat_ret.index.intersection(bench_ret.index)
+    return return_stats(strat_ret.loc[common] - bench_ret.loc[common])
 
 
 def run_batch(
@@ -90,11 +112,9 @@ def run_batch(
                 strat_eq = res["strat_equity"]
                 # G-032: deflated Sharpe için günlük getiri istatistikleri (G-031 tanımları).
                 # Hiç işlem yapmayan (getirisi sabit 0) stratejide Sharpe 0, çarpıklık 0, basıklık 3 yazılır.
-                rets = strat_eq.pct_change().dropna()
-
-                sr_daily = float(rets.mean() / rets.std()) if len(rets) > 1 and rets.std() != 0 else 0.0
-                ret_skew = float(rets.skew()) if len(rets) > 2 else 0.0
-                ret_kurt = float(rets.kurt() + 3.0) if len(rets) > 3 else 3.0
+                sr_daily, ret_skew, ret_kurt = return_stats(strat_eq.pct_change())
+                # G-035: al-tut'a göre fazla getiri istatistikleri.
+                ex_sr_daily, ex_ret_skew, ex_ret_kurt = excess_return_stats(strat_eq, bench_eq)
 
                 run_dict.update({
                     "total_return": metrics.get("Toplam Getiri"),
@@ -112,6 +132,9 @@ def run_batch(
                     "sr_daily": sr_daily,
                     "ret_skew": ret_skew,
                     "ret_kurt": ret_kurt,
+                    "ex_sr_daily": ex_sr_daily,
+                    "ex_ret_skew": ex_ret_skew,
+                    "ex_ret_kurt": ex_ret_kurt,
                 })
             except Exception as e:
                 run_dict.update({
@@ -130,6 +153,9 @@ def run_batch(
                     "sr_daily": None,
                     "ret_skew": None,
                     "ret_kurt": None,
+                    "ex_sr_daily": None,
+                    "ex_ret_skew": None,
+                    "ex_ret_kurt": None,
                     "error": str(e),
                 })
 
