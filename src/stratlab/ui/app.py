@@ -1,4 +1,4 @@
-"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039)."""
+"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039, G-042)."""
 
 import datetime
 import os
@@ -8,6 +8,7 @@ import streamlit as st
 from stratlab.data.universe import all_tickers
 from stratlab.strategies import STRATEGIES
 from stratlab.strategies.cards import CARDS
+from stratlab.strategies.rules import INDICATOR_NAMES, OPERATORS, Rule, rule_to_dict, spec_from_period
 from stratlab.ui.logic import run_selected
 from stratlab.ui.params import PARAM_SPECS
 from stratlab.ui.charts import price_chart, strategy_overlays, trade_markers
@@ -39,11 +40,41 @@ all_t = all_tickers()
 selected_ticker = st.sidebar.selectbox("Varlık (Ticker)", all_t, key="ticker_select")
 
 # Strateji seçimi
-selected_strategy = st.sidebar.selectbox("Strateji", list(STRATEGIES.keys()), key="strategy_select")
+CUSTOM = "ozel"
+selected_strategy = st.sidebar.selectbox(
+    "Strateji", list(STRATEGIES.keys()) + [CUSTOM],
+    format_func=lambda s: "Özel strateji (kural kurucu)" if s == CUSTOM else s, key="strategy_select",
+)
+
+
+def rule_inputs(title: str, prefix: str, default_value: float) -> Rule:
+    """Kenar çubuğunda bir kuralın (gösterge, işlem, karşı taraf) seçim kutularını çizer (G-042)."""
+    st.sidebar.markdown(f"**{title}**")
+    name = st.sidebar.selectbox(f"{title}: gösterge", INDICATOR_NAMES, index=INDICATOR_NAMES.index("rsi"),
+                                key=f"{prefix}_ind")
+    period = st.sidebar.number_input(f"{title}: periyot", min_value=1, max_value=500, value=14, key=f"{prefix}_p")
+    op = st.sidebar.selectbox(f"{title}: işlem", OPERATORS, index=1 if prefix == "entry" else 0, key=f"{prefix}_op")
+    side = st.sidebar.selectbox(f"{title}: karşı taraf", ["Sayı", "Gösterge"], key=f"{prefix}_side")
+    if side == "Sayı":
+        right = float(st.sidebar.number_input(f"{title}: değer", value=default_value, key=f"{prefix}_val"))
+    else:
+        r_name = st.sidebar.selectbox(f"{title}: karşı gösterge", INDICATOR_NAMES, index=INDICATOR_NAMES.index("sma"),
+                                      key=f"{prefix}_r_ind")
+        r_period = st.sidebar.number_input(f"{title}: karşı periyot", min_value=1, max_value=500, value=50,
+                                           key=f"{prefix}_r_p")
+        right = spec_from_period(r_name, int(r_period))
+    return Rule(spec_from_period(name, int(period)), op, right)
+
 
 # Strateji parametreleri (G-038): varsayılanlar STRATEGY_PARAMS ile aynı
-st.sidebar.subheader("Parametreler")
 user_params = {}
+custom_rules = None
+if selected_strategy == CUSTOM:
+    # G-042: özel strateji; varsayılan örnek RSI < 30 giriş, RSI > 70 çıkış
+    st.sidebar.subheader("Kural kurucu")
+    custom_rules = (rule_inputs("Giriş", "entry", 30.0), rule_inputs("Çıkış", "exit", 70.0))
+else:
+    st.sidebar.subheader("Parametreler")
 for p_name, spec in PARAM_SPECS.get(selected_strategy, {}).items():
     widget_key = f"param_{selected_strategy}_{p_name}"
     if spec["type"] == "select":
@@ -97,13 +128,16 @@ if run_clicked:
                 end=str(end_date),
                 cost_bps=float(cost_bps),
                 period=selected_period,
-                params=user_params,
+                params=user_params if custom_rules is None else None,
+                rules=custom_rules,
             )
 
         # G-039: her çalıştırma bir deneme olarak kaydedilir (deflated Sharpe'ın deneme sayısına girer)
         try:
             log_trial(db_path, {
-                "ticker": selected_ticker, "strategy": selected_strategy, "params": user_params,
+                "ticker": selected_ticker, "strategy": selected_strategy,
+                "params": user_params if custom_rules is None else {"giris": rule_to_dict(custom_rules[0]),
+                                                                   "cikis": rule_to_dict(custom_rules[1])},
                 "start": str(start_date), "end": str(end_date), "period": selected_period, "source": "arayuz",
             })
         except Exception as log_err:  # kayıt başarısızsa gizlenmez: deneme sayısı eksik kalır
@@ -113,7 +147,8 @@ if run_clicked:
 
         # G-036 / G-037: Gösterge katmanları, işaretler ve Hacim Mum Grafiği (Plotly)
         st.subheader("Fiyat, Göstergeler ve İşaretler")
-        overlays, panels = strategy_overlays(selected_strategy, result["prices"], params=user_params)
+        overlays, panels = (({}, []) if custom_rules is not None
+                            else strategy_overlays(selected_strategy, result["prices"], params=user_params))
         markers = trade_markers(result["positions"])
         fig = price_chart(result["prices"], overlays=overlays, panels=panels, markers=markers)
         st.plotly_chart(fig, use_container_width=True)

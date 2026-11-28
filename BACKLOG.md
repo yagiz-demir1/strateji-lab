@@ -774,7 +774,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** G-040 verisi, `cci(..., window=3)` → 4. gün `100`.
 
-## [ ] G-042: Kural kurucu (özel strateji)
+## [x] G-042: Kural kurucu (özel strateji)
 
 Önce G-039 ve G-041 bitmeli.
 
