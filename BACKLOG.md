@@ -815,7 +815,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `chart_payload(30 günlük veri)["candles"][0]` → `{"time": "2025-01-01", "open": ..., "high": ..., "low": ..., "close": ...}`
 
-## [ ] G-044: Motorun genelleştirilmesi: kesirli ve açığa satış pozisyonları
+## [x] G-044: Motorun genelleştirilmesi: kesirli ve açığa satış pozisyonları
 
 Önce G-017 bitmeli.
 
