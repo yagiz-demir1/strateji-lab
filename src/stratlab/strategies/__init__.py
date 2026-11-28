@@ -8,48 +8,36 @@ from stratlab.strategies.rsi_reversion import (
 from stratlab.strategies.momentum import momentum_positions
 from stratlab.strategies.bollinger_breakout import bollinger_breakout_positions
 from stratlab.strategies.macd_strategy import macd_positions
+from stratlab.strategies.registry import get, names, load_plugins, StrategyDef, register
 
+# G-047: STRATEGY_PARAMS ve STRATEGIES kayıt sisteminden beslenir
 STRATEGY_PARAMS = {
-    "ma_crossover": {"fast": 50, "slow": 200},
-    "rsi_reversion": {"window": 14, "low": 30.0, "high": 70.0},
-    "momentum_12_1": {"lookback": 252, "skip": 21},
-    "bollinger_breakout": {"window": 20, "k": 2.0},
-    "macd": {"fast": 12, "slow": 26, "signal": 9},
+    name: {k: v["default"] for k, v in get(name).param_specs.items()}
+    for name in names()
+    if name != "kural"
 }
-
-
-def _wrapped_ma_crossover(close):
-    """ma_crossover_positions fonksiyonunu varsayılan parametrelerle sarmalar."""
-    return ma_crossover_positions(close, **STRATEGY_PARAMS["ma_crossover"])
-
-
-def _wrapped_rsi_reversion(close):
-    """rsi_reversion_positions fonksiyonunu varsayılan parametrelerle sarmalar."""
-    return rsi_reversion_positions(close, **STRATEGY_PARAMS["rsi_reversion"])
-
-
-def _wrapped_momentum(close):
-    """momentum_positions fonksiyonunu varsayılan parametrelerle sarmalar."""
-    return momentum_positions(close, **STRATEGY_PARAMS["momentum_12_1"])
-
-
-def _wrapped_bollinger(close):
-    """bollinger_breakout_positions fonksiyonunu varsayılan parametrelerle sarmalar."""
-    return bollinger_breakout_positions(close, **STRATEGY_PARAMS["bollinger_breakout"])
-
-
-def _wrapped_macd(close):
-    """macd_positions fonksiyonunu varsayılan parametrelerle sarmalar."""
-    return macd_positions(close, **STRATEGY_PARAMS["macd"])
-
 
 STRATEGIES = {
-    "ma_crossover": _wrapped_ma_crossover,
-    "rsi_reversion": _wrapped_rsi_reversion,
-    "momentum_12_1": _wrapped_momentum,
-    "bollinger_breakout": _wrapped_bollinger,
-    "macd": _wrapped_macd,
+    name: (lambda defn=get(name): lambda close: defn.func(pd.DataFrame({"close": close})))()
+    for name in names()
+    if name != "kural"
 }
+
+# backward compatibility wrappers
+def _wrapped_ma_crossover(close):
+    return STRATEGIES["ma_crossover"](close)
+
+def _wrapped_rsi_reversion(close):
+    return STRATEGIES["rsi_reversion"](close)
+
+def _wrapped_momentum(close):
+    return STRATEGIES["momentum_12_1"](close)
+
+def _wrapped_bollinger(close):
+    return STRATEGIES["bollinger_breakout"](close)
+
+def _wrapped_macd(close):
+    return STRATEGIES["macd"](close)
 
 __all__ = [
     "ma_crossover_positions",
