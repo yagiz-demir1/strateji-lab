@@ -1,4 +1,4 @@
-"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035)."""
+"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035, G-045)."""
 
 import argparse
 from datetime import date
@@ -10,14 +10,11 @@ from stratlab.metrics import max_drawdown, sharpe, total_return
 from stratlab.results.db import save_run
 from stratlab.strategies import STRATEGIES, STRATEGY_PARAMS
 from stratlab.ui.logic import run_selected
+from stratlab.validation.holdout import holdout_start
 
 
 def return_stats(returns: pd.Series) -> tuple[float, float, float]:
-    """Günlük getirilerden (Sharpe, çarpıklık, basıklık) döndürür (G-031 tanımları: mean/std, skew, kurt + 3).
-
-    Standart sapma 0'a çok yakınsa (< 1e-12; ör. hiç işlem yapmayan strateji ya da al-tut ile
-    aynı strateji) sayısal gürültü dev bir Sharpe üretmesin diye (0, 0, 3) döner.
-    """
+    """Günlük getirilerden (Sharpe, çarpıklık, basıklık) döndürür (G-031 tanımları: mean/std, skew, kurt + 3)."""
     returns = returns.dropna()
     if len(returns) < 2 or not (returns.std() >= 1e-12):
         return 0.0, 0.0, 3.0
@@ -27,7 +24,7 @@ def return_stats(returns: pd.Series) -> tuple[float, float, float]:
 
 
 def excess_return_stats(strat_equity: pd.Series, bench_equity: pd.Series) -> tuple[float, float, float]:
-    """Stratejinin al-tut'a göre günlük fazla getirisinin (strateji − al-tut) istatistikleri (G-035)."""
+    """Stratejinin al-tut'a göre günlük fazla getirisinin istatistikleri (G-035)."""
     strat_ret = strat_equity.pct_change().dropna()
     bench_ret = bench_equity.pct_change().dropna()
     common = strat_ret.index.intersection(bench_ret.index)
@@ -44,13 +41,9 @@ def run_batch(
     source=None,
     cache_dir: str = ".cache/prices",
     final: bool = False,
+    cutoff: str | None = None,
 ) -> pd.DataFrame:
-    """Seçilen varlık ve stratejilerin tüm kombinasyonları için backtest çalıştırır ve sonuçları SQLite'a kaydeder.
-
-    Hata durumunda çalışma durmaz, error alanına hata mesajı yazılır.
-    final=False iken sadece geliştirme dönemi (period='gelistirme'), final=True iken sadece
-    ayrılmış son 2 yıl (period='final') kullanılır.
-    """
+    """Seçilen varlık ve stratejilerin tüm kombinasyonları için backtest çalıştırır ve sonuçları SQLite'a kaydeder."""
     if tickers == "all":
         t_list = all_tickers()
     elif isinstance(tickers, str):
@@ -67,6 +60,8 @@ def run_batch(
 
     run_records = []
     period_val = "final" if final else "gelistirme"
+    if cutoff is None:
+        cutoff = holdout_start()
 
     for ticker in t_list:
         try:
@@ -98,22 +93,19 @@ def run_batch(
                     source=source,
                     cache_dir=cache_dir,
                     period=period_val,
+                    cutoff=cutoff,
                 )
                 metrics = res["metrics"]
                 notes_list = res.get("notes", [])
                 notes_str = "; ".join(notes_list) if notes_list else None
 
-                # Al-tut metrikleri her zaman al-tut sermaye eğrisinden hesaplanır.
                 bench_eq = res["bench_equity"]
                 bench_total = total_return(bench_eq)
                 bench_sharpe = sharpe(bench_eq)
                 bench_mdd = max_drawdown(bench_eq)
 
                 strat_eq = res["strat_equity"]
-                # G-032: deflated Sharpe için günlük getiri istatistikleri (G-031 tanımları).
-                # Hiç işlem yapmayan (getirisi sabit 0) stratejide Sharpe 0, çarpıklık 0, basıklık 3 yazılır.
                 sr_daily, ret_skew, ret_kurt = return_stats(strat_eq.pct_change())
-                # G-035: al-tut'a göre fazla getiri istatistikleri.
                 ex_sr_daily, ex_ret_skew, ex_ret_kurt = excess_return_stats(strat_eq, bench_eq)
 
                 run_dict.update({

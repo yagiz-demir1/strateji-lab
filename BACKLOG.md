@@ -833,7 +833,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `run_backtest([100, 100], [0.5, 0.5], cost_bps=10)` → son sermaye `1 − 0.0005` = `0.9995`
 
-## [ ] G-045: Sabit ayrılmış dönem başlangıcı ve final erişim kaydı
+## [x] G-045: Sabit ayrılmış dönem başlangıcı ve final erişim kaydı
 
 Önce G-030 ve G-039 bitmeli.
 
