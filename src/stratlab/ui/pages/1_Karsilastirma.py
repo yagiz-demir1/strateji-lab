@@ -1,4 +1,4 @@
-'''Streamlit çok sayfalı karşılaştırma sayfası (G-028, G-033, G-034).'''
+'''Streamlit çok sayfalı karşılaştırma sayfası (G-028, G-033, G-034, G-035).'''
 
 import pandas as pd
 import streamlit as st
@@ -67,17 +67,15 @@ else:
             "Seçilen filtrelerde gösterilecek sonuç bulunamadı. Lütfen filtreleri kontrol edin veya yeni bir toplu çalıştırma yapın."
         )
     else:
-        # G-033: DSR hesaplamasını ekle
+        # G-033/G-035: DSR hesaplamasını ekle
         frame = add_deflated_sharpe(frame, runs_df)
 
-        # Özet satırları
         beaten, total = beat_count(frame)
         st.subheader(f"Al-tut'u Sharpe'ta geçen: {beaten} / {total}")
         
         sig_count = int(frame["Anlamlı"].sum())
-        st.subheader(f"Deflated Sharpe ≥ 0,95: {sig_count} / {total}")
+        st.subheader(f"Al-tut'u anlamlı geçen · Deflated Sharpe ≥ 0,95: {sig_count} / {total}")
 
-        # Karşılaştırma Tablosu Gösterimi
         st.subheader("Detaylı Karşılaştırma Tablosu")
         
         display_df = frame.copy()
@@ -89,12 +87,12 @@ else:
         display_df["Sharpe farkı"]  = display_df["Sharpe farkı"].apply(fmt_num)
         display_df["En büyük düşüş"] = display_df["En büyük düşüş"].apply(fmt_pct)
         display_df["DSR"] = display_df["DSR"].apply(fmt_num)
+        display_df["DSR (mutlak)"] = display_df["DSR (mutlak)"].apply(fmt_num)
 
-        st.dataframe(display_df, use_container_width=True)
+        st.dataframe(display_df)
 
-        # Sharpe farkı pivot tablosu
         st.subheader("Sharpe Farkı Matrisi (Varlık × Strateji)")
         pivot = sharpe_diff_pivot(frame)
         if not pivot.empty:
             formatted_pivot = pivot.map(fmt_num)
-            st.dataframe(formatted_pivot, use_container_width=True)
+            st.dataframe(formatted_pivot)
