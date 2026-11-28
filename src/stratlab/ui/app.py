@@ -1,9 +1,10 @@
-"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039, G-042)."""
+"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039, G-042, G-043)."""
 
 import datetime
 import os
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from stratlab.data.universe import all_tickers
 from stratlab.strategies import STRATEGIES
@@ -12,6 +13,7 @@ from stratlab.strategies.rules import INDICATOR_NAMES, OPERATORS, Rule, rule_to_
 from stratlab.ui.logic import run_selected
 from stratlab.ui.params import PARAM_SPECS
 from stratlab.ui.charts import price_chart, strategy_overlays, trade_markers
+from stratlab.ui.tv_chart import chart_height, chart_html, chart_payload
 from stratlab.reports.format import fmt_pct, fmt_num
 from stratlab.results.db import log_trial
 
@@ -34,6 +36,14 @@ selected_period = st.sidebar.selectbox(
 )
 if selected_period == "final":
     st.warning("Final dönemi: bu sonuçlara bakarak strateji değiştirmeyin (aşırı uyum).")
+
+# G-043: grafik türü (TradingView tarzı internet gerektirir; yoksa Plotly)
+# Testlerde (conftest) STRATLAB_GRAFIK=plotly ile varsayılan Plotly olur; eski grafik testleri değişmeden çalışır.
+chart_options = ["TradingView tarzı", "Basit (Plotly)"]
+chart_engine = st.sidebar.selectbox(
+    "Grafik", chart_options, index=1 if os.environ.get("STRATLAB_GRAFIK") == "plotly" else 0,
+    key="chart_engine_select",
+)
 
 # Varlık seçimi
 all_t = all_tickers()
@@ -150,8 +160,12 @@ if run_clicked:
         overlays, panels = (({}, []) if custom_rules is not None
                             else strategy_overlays(selected_strategy, result["prices"], params=user_params))
         markers = trade_markers(result["positions"])
-        fig = price_chart(result["prices"], overlays=overlays, panels=panels, markers=markers)
-        st.plotly_chart(fig, use_container_width=True)
+        if chart_engine == "TradingView tarzı":
+            payload = chart_payload(result["prices"], overlays=overlays, panels=panels, markers=markers)
+            components.html(chart_html(payload), height=chart_height(payload))
+        else:
+            fig = price_chart(result["prices"], overlays=overlays, panels=panels, markers=markers)
+            st.plotly_chart(fig, use_container_width=True)
 
         # Sermaye Eğrisi Grafiği
         st.subheader("Sermaye Eğrisi")

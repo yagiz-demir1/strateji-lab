@@ -793,7 +793,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 ## Arayüz ve çekirdek – kombinasyon ve deney motoru (2026-11-28; sıra ve gerekçe: `YOL_HARITASI.md`)
 
-## [ ] G-043: TradingView tarzı fiyat grafiği (Lightweight Charts)
+## [x] G-043: TradingView tarzı fiyat grafiği (Lightweight Charts)
 
 Önce G-037 bitmeli.
 

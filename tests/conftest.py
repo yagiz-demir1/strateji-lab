@@ -12,4 +12,7 @@ def temporary_results_db(tmp_path, monkeypatch):
     """STRATLAB_DB ortam değişkenini testin geçici klasöründeki bir veritabanına ayarlar."""
     db_path = tmp_path / "test_sonuclar.sqlite"
     monkeypatch.setenv("STRATLAB_DB", str(db_path))
+    # G-043: arayüzün varsayılan grafiği TradingView tarzı; G-036/G-037 testleri Plotly grafiğini ölçtüğü için
+    # testlerde varsayılan Plotly'dir. TradingView yolu tests/test_tv_chart.py'de açıkça seçilerek test edilir.
+    monkeypatch.setenv("STRATLAB_GRAFIK", "plotly")
     return db_path
