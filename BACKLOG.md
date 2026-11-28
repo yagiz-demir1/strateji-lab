@@ -735,7 +735,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** 2 elle deneme + 3 toplu satır → deneme sayısı 5.
 
-## [ ] G-040: Yeni göstergeler: Stokastik, Williams %R, Donchian, OBV
+## [x] G-040: Yeni göstergeler: Stokastik, Williams %R, Donchian, OBV
 
 **Hedef:** Gösterge kütüphanesinin genişletilmesi (sonucu elle hesaplanabilen örneklerle).
 
