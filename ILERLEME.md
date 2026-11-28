@@ -46,3 +46,18 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-28 · G-033: Karşılaştırma sayfasında deflated Sharpe · Öneri açıldı (ajan: gemini-flash-latest, gemini-3-flash-preview, gemini-flash-lite-latest, 5 istek). G-033: Karşılaştırma sayfasına Deflated Sharpe (DSR) metriği ve anlamlılık göstergesi eklendi.
 - 2026-11-28 · G-034: Karşılaştırma sayfasında dönem seçimi · Öneri açıldı (ajan: gemini-flash-lite-latest, 4 istek). G-034: Dönem seçimi için otomatik testler eklendi.
 - 2026-11-28 · Faz 2 görevleri tamamlandı (G-023 … G-034, ajan + Claude incelemesi) · 188 test. Karşılaştırma sayfası: al-tut yan yana, işlem sayısı yeterliliği, deflated Sharpe, geliştirme/final dönem seçimi.
+- 2026-11-28 · Başarısız ajan çalışmaları (geriye dönük kayıt, Claude). E-postadaki başlık, çalışmayı tetikleyen birleştirmenin adıdır; asıl hata bir sonraki görevdedir:
+  - Ajan #26 ("G-013" başlıklı) → G-014 testleri geçmedi: model `"""` yerine `""` yazdı (SyntaxError). Çözüm: ajana açıklama tırnağı onarımı eklendi (KARARLAR 2026-11-28); G-014 taslaktan 0 istekle bitti.
+  - Ajan #28 ("G-014" başlıklı) → G-015 testleri geçmedi: aynı neden; aynı çözümle taslaktan 0 istekle bitti.
+  - Ajan #33 ("G-018" başlıklı) → G-019 testleri geçmedi: ajanın arayüz testi AppTest'te olmayan `.exists` özelliğini kullandı. Sonraki çalışmada ajan taslaktan kendisi düzeltti (3 istek).
+  - Ajan #43 ("G-027" başlıklı) → G-028 testleri geçmedi: pandas 3'te kaldırılan `DataFrame.applymap` kullanıldı; 3 denemede çözülemedi. Claude taslakta `map` ile düzeltti; görev 0 istekle bitti.
+- 2026-11-28 · Faz 2 inceleme düzeltmeleri (Claude; ayrıntılar öneri dallarındaki "İnceleme düzeltmesi" commit'lerinde):
+  - #24 G-023: silinen `python -m stratlab.run` giriş bloğu geri eklendi; testler sahte veriyi depodaki önbelleğe yazıyordu.
+  - #25 G-024: sonsuz değerde çökme; isabet oranı biçimi için rapor testi.
+  - #26 G-025: düğmeye basan arayüz testi.
+  - #27 G-026: np.int64 sayılar veritabanına bayt olarak yazılıyordu; olmayan klasör ve olmayan veritabanı.
+  - #28 G-027: al-tut Sharpe ve düşüşü stratejinin değerleriyle yazılıyordu (Sharpe farkı hep 0 çıkardı).
+  - #29 G-028: tekrar eden kayıtlarda pivot hatası; bozuk veritabanı hatası gizleniyordu.
+  - #30 G-029: kart metinleri ve arayüz testi.
+  - #31 G-030: kısa veride son 2 yıl geliştirme dönemine sızıyordu (ayrılmış dönem bozuluyordu).
+  - #33–#35 G-032 … G-034: küçük temizlikler; G-034'te eksik sayfa testi ve Türkçe dönem etiketleri.
