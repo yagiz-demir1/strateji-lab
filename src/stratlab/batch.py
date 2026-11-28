@@ -1,4 +1,4 @@
-"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027)."""
+"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030)."""
 
 import argparse
 import sys
@@ -21,10 +21,13 @@ def run_batch(
     db_path: str,
     source=None,
     cache_dir: str = ".cache/prices",
+    final: bool = False,
 ) -> pd.DataFrame:
     """Seçilen varlık ve stratejilerin tüm kombinasyonları için backtest çalıştırır ve sonuçları SQLite'a kaydeder.
 
     Hata durumunda çalışma durmaz, error alanına hata mesajı yazılır.
+    final=False iken sadece geliştirme dönemi (period='gelistirme'), final=True iken sadece
+    ayrılmış son 2 yıl (period='final') kullanılır.
     """
     if tickers == "all":
         t_list = all_tickers()
@@ -41,6 +44,7 @@ def run_batch(
         s_list = list(strategies)
 
     run_records = []
+    period_val = "final" if final else "gelistirme"
 
     for ticker in t_list:
         try:
@@ -58,7 +62,7 @@ def run_batch(
                 "start": start,
                 "end": end,
                 "cost_bps": cost_bps,
-                "period": "gelistirme",
+                "period": period_val,
                 "error": None,
             }
 
@@ -71,6 +75,7 @@ def run_batch(
                     cost_bps=cost_bps,
                     source=source,
                     cache_dir=cache_dir,
+                    period=period_val,
                 )
                 metrics = res["metrics"]
                 notes_list = res.get("notes", [])
@@ -115,22 +120,24 @@ def run_batch(
                     "error": str(e),
                 })
 
-            save_run(db_path, run_dict)
+            run_id = save_run(db_path, run_dict)
+            run_dict["id"] = run_id
             run_records.append(run_dict)
 
     return pd.DataFrame(run_records)
 
 
 def main(argv: list[str] | None = None, source=None) -> int:
-    """Komut satırından toplu backtest çalıştırır (source testlerde sahte veri kaynağı için)."""
+    """Toplu çalıştırma komut satırı arayüzü."""
     parser = argparse.ArgumentParser(description="Strateji Laboratuvarı Toplu Backtest CLI")
-    parser.add_argument("--tickers", default="all", help="Varlıklar (all veya virgülle ayrılmış)")
-    parser.add_argument("--strategies", default="all", help="Stratejiler (all veya virgülle ayrılmış)")
+    parser.add_argument("--tickers", default="all", help="Varlıklar (virgülle ayrılmış veya 'all')")
+    parser.add_argument("--strategies", default="all", help="Stratejiler (virgülle ayrılmış veya 'all')")
     parser.add_argument("--start", required=True, help="Başlangıç tarihi (YYYY-AA-GG)")
     parser.add_argument("--end", default=date.today().strftime("%Y-%m-%d"), help="Bitiş tarihi")
     parser.add_argument("--cost-bps", type=float, default=10.0, help="İşlem maliyeti (baz puan)")
-    parser.add_argument("--db", default="results/sonuclar.sqlite", help="SQLite veritabanı yolu")
-    parser.add_argument("--cache-dir", default=".cache/prices", help="İndirilen fiyatların saklandığı klasör")
+    parser.add_argument("--db", default="results/sonuclar.sqlite", help="Veritabanı yolu")
+    parser.add_argument("--cache-dir", default=".cache/prices", help="Önbellek klasörü")
+    parser.add_argument("--final", action="store_true", help="Ayrılmış son 2 yıllık final dönemini çalıştır")
 
     try:
         args = parser.parse_args(argv)
@@ -147,12 +154,14 @@ def main(argv: list[str] | None = None, source=None) -> int:
             db_path=args.db,
             source=source,
             cache_dir=args.cache_dir,
+            final=args.final,
         )
-        print(f"Toplu çalıştırma tamamlandı. Sonuçlar: {args.db}")
-        return 0
     except Exception as e:
-        print(f"Hata oluştu: {e}")
+        print(f"Toplu çalıştırma hatası: {e}")
         return 1
+
+    print(f"Toplu çalıştırma tamamlandı. Veritabanı: {args.db}")
+    return 0
 
 
 if __name__ == "__main__":

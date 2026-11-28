@@ -44,14 +44,15 @@ def test_run_batch_saves_results_and_handles_errors(tmp_path):
     def mock_source(ticker, start, end):
         if ticker == "BAD.IS":
             raise ValueError("Veri alınamadı")
-        dates = pd.date_range(start, periods=60)
-        close = pd.Series([100.0 + i for i in range(60)], index=dates)
+        # G-030: toplu çalıştırma varsayılan olarak son 2 yılı ayırır; veri 2 yıldan uzun olmalı.
+        dates = pd.date_range(start, periods=1100)
+        close = pd.Series([100.0 + i for i in range(1100)], index=dates)
         return pd.DataFrame({
             "open": close,
             "high": close,
             "low": close,
             "close": close,
-            "volume": [1000] * 60
+            "volume": [1000] * 1100
         }, index=dates)
 
     df_runs = run_batch(
@@ -74,13 +75,16 @@ def test_run_batch_saves_results_and_handles_errors(tmp_path):
 
 
 def _wave_source(ticker, start, end):
-    """Ağa çıkmayan sahte kaynak: 300 iş günlük dalgalı fiyat; BAD.IS için hata verir."""
+    """Ağa çıkmayan sahte kaynak: 1300 iş günlük (≈5 yıl) dalgalı fiyat; BAD.IS için hata verir.
+
+    G-030'dan sonra toplu çalıştırma son 2 yılı ayırdığı için veri 2 yıldan uzundur.
+    """
     import numpy as np
 
     if ticker == "BAD.IS":
         raise ValueError("Veri alınamadı")
-    dates = pd.bdate_range(start, periods=300)
-    close = 100 + 10 * np.sin(np.arange(300) / 8.0) + np.arange(300) * 0.05
+    dates = pd.bdate_range(start, periods=1300)
+    close = 100 + 10 * np.sin(np.arange(1300) / 8.0) + np.arange(1300) * 0.05
     return pd.DataFrame(
         {"open": close, "high": close, "low": close, "close": close, "volume": 1000}, index=dates
     )
@@ -113,7 +117,7 @@ def test_run_batch_benchmark_metrics_come_from_benchmark_equity(tmp_path):
                      cache_dir=str(tmp_path / "cache"))
     row = rows.iloc[0]
     res = run_selected("AAPL", "macd", "2023-01-01", "2024-03-01", 10.0,
-                       source=_wave_source, cache_dir=str(tmp_path / "cache"))
+                       source=_wave_source, cache_dir=str(tmp_path / "cache"), period="gelistirme")
     assert row["bench_total_return"] == pytest.approx(total_return(res["bench_equity"]))
     assert row["bench_sharpe"] == pytest.approx(sharpe(res["bench_equity"]))
     assert row["bench_max_drawdown"] == pytest.approx(max_drawdown(res["bench_equity"]))
