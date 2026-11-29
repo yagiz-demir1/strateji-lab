@@ -1,4 +1,4 @@
-"""TradingView tarzı fiyat grafiği: Lightweight Charts 4.2.3 ile (G-043).
+"""TradingView tarzı fiyat grafiği: Lightweight Charts 4.2.3 ile (G-043, G-066).
 
 İki saf fonksiyon:
 - chart_payload: fiyat, gösterge, panel ve al/sat işaretlerini grafiğin beklediği JSON biçimine çevirir.
@@ -45,11 +45,12 @@ def _panel_payload(panel: dict) -> dict:
 
 
 def chart_payload(prices: pd.DataFrame, overlays: dict | None = None, panels: list | None = None,
-                  markers: pd.DataFrame | None = None) -> dict:
+                  markers: pd.DataFrame | None = None, log_scale: bool = False) -> dict:
     """Fiyat (OHLCV), üst göstergeler, alt paneller ve al/sat işaretlerini grafik verisine çevirir.
 
     overlays: ad → Series (G-037 strategy_overlays); panels: G-037 panel listesi;
     markers: G-037 trade_markers tablosu (date, side).
+    log_scale: fiyat ekseni logaritmik (G-066; sadece ana grafik, paneller doğrusal kalır).
     """
     candles, volume = [], []
     for t, row in prices.iterrows():
@@ -80,6 +81,7 @@ def chart_payload(prices: pd.DataFrame, overlays: dict | None = None, panels: li
         "overlays": overlay_list,
         "panels": [_panel_payload(p) for p in (panels or [])],
         "markers": marker_list,
+        "log_scale": bool(log_scale),
     }
 
 
@@ -125,6 +127,9 @@ const common = {
 
 // Ana grafik: mumlar, hacim, göstergeler, al/sat işaretleri
 const chart = LightweightCharts.createChart(document.getElementById("main"), common);
+// G-066: logaritmik ölçek sadece fiyat eksenine (MACD gibi negatif değerli paneller doğrusal kalmalı).
+chart.priceScale("right").applyOptions({ mode: payload.log_scale ? LightweightCharts.PriceScaleMode.Logarithmic
+                                                                : LightweightCharts.PriceScaleMode.Normal });
 const candles = chart.addCandlestickSeries({
   upColor: "__UP__", downColor: "__DOWN__", wickUpColor: "__UP__", wickDownColor: "__DOWN__", borderVisible: false,
 });
