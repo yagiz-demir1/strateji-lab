@@ -1,6 +1,6 @@
-# Sürümler sabit aralıkta (KARARLAR.md 2026-11-29): büyük sürüm değışıklıklerı (ör. pandas 3) kodu bozmasın.
-# "~=X.Y.Z" = X.Y.Z ve sonraki düzeltme sürümleri; "~=X.Y" = X.Y ve sonraki ara sürümler (X değışmez).
-# yfinance Yahoo'daki değışıklıklere karşı sık güncelleniyor; bu yüzden sadece ana sürümü sabit.
+# Sürümler sabit aralıkta (KARARLAR.md 2026-11-29): büyük sürüm değişiklikleri (ör. pandas 3) kodu bozmasın.
+# "~=X.Y.Z" = X.Y.Z ve sonraki düzeltme sürümleri; "~=X.Y" = X.Y ve sonraki ara sürümler (X değişmez).
+# yfinance Yahoo'daki değişikliklere karşı sık güncelleniyor; bu yüzden sadece ana sürümü sabit.
 pandas~=3.0.5
 numpy~=2.5.3
 pytest~=9.1

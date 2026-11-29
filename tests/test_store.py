@@ -161,3 +161,22 @@ def test_atomic_write(temp_store, sample_df):
             
     # Dosya değişmemeli
     assert path.stat().st_mtime_ns == mtime_before
+
+
+
+# --- İnceleme eki (Claude, G-063) ---
+
+
+def test_unnamed_index_is_written_as_date_and_queryable(tmp_path):
+    """Gerçek veride indeksin adı boş ya da 'Date' olabilir; depo her zaman 'date' yazar ve sorgu çalışır."""
+    from stratlab.data.store import query, read_prices, write_prices
+
+    idx = pd.bdate_range("2024-01-01", periods=5)
+    for name, symbol in ((None, "AAA"), ("Date", "^BBB")):
+        df = pd.DataFrame({"open": 1.0, "high": 2.0, "low": 0.5, "close": 1.5, "volume": 10.0}, index=idx.copy())
+        df.index.name = name
+        write_prices(symbol, df, root=tmp_path)
+        assert read_prices(symbol, root=tmp_path).index.name == "date"
+    out = query("SELECT symbol, count(*) AS n, min(date) AS ilk FROM fiyatlar GROUP BY 1 ORDER BY 1", root=tmp_path)
+    assert out["symbol"].tolist() == ["AAA", "^BBB"]
+    assert out["n"].tolist() == [5, 5]

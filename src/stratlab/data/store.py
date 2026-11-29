@@ -21,7 +21,7 @@ def _get_root(root: str | Path | None = None) -> Path:
 def write_prices(symbol: str, df: pd.DataFrame, timeframe: str = "1d", root: str | Path | None = None) -> None:
     """OHLCV tablosunu symbol sütunu ve date indeksiyle Parquet olarak yazar.
 
-    Yazma işlemi atomiktir: önce geçici dosyaya yazılır, sonra asıl dosyanın adı değıştirilir.
+    Yazma işlemi atomiktir: önce geçici dosyaya yazılır, sonra asıl dosyanın adı değiştirilir.
     Sembol adı dosya yolunda güvenli hale getirilir.
     """
     base = _get_root(root)
@@ -34,6 +34,9 @@ def write_prices(symbol: str, df: pd.DataFrame, timeframe: str = "1d", root: str
     out_df = df.copy()
     if "symbol" not in out_df.columns:
         out_df["symbol"] = symbol
+    # İndeks adı her zaman "date": adı boş olan indeks Parquet'e "__index_level_0__" diye yazılır ve
+    # DuckDB görünümündeki date sütunu bulunamaz (Claude, G-063 incelemesi).
+    out_df.index.name = "date"
 
     # Atomik yazma işlemi
     fd, temp_path_str = tempfile.mkstemp(dir=str(tf_dir), suffix=".tmp")
@@ -72,7 +75,7 @@ def read_prices(symbol: str, start: str | None = None, end: str | None = None, t
 def resample_prices(df: pd.DataFrame, timeframe: str) -> pd.DataFrame:
     """Günlük veriden haftalık ("1w") veya aylık ("1mo") mumlar üretir.
 
-    Mumun tarihi o dönemin verisi olan son günüdür (takvim sonu değıl).
+    Mumun tarihi o dönemin verisi olan son günüdür (takvim sonu değil).
     """
     if timeframe == "1w":
         rule = "W"
