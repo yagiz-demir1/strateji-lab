@@ -945,7 +945,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 ## Ölçüm düzeltmeleri ve birikim (2026-11-29; sıra ve gerekçe: `YOL_HARITASI.md`, "Sıra değişikliği 2026-11-29")
 
-## [ ] G-051: Nakit getirisi: faiz modülü ve motor
+## [x] G-051: Nakit getirisi: faiz modülü ve motor
 
 Önce G-050 bitmeli.
 

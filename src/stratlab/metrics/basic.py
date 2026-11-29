@@ -1,4 +1,4 @@
-"""Temel performans metrikleri (G-006)."""
+"""Temel performans metrikleri (G-006, G-051)."""
 
 import numpy as np
 import pandas as pd
@@ -31,12 +31,14 @@ def annual_volatility(equity: pd.Series) -> float:
     return float(returns.std() * np.sqrt(252))
 
 
-def sharpe(equity: pd.Series, risk_free: float = 0.0) -> float:
+def sharpe(equity: pd.Series, risk_free: float = 0.0, cash_returns: pd.Series | None = None) -> float:
     """Yıllıklandırılmış Sharpe oranını hesaplar (standart tanım).
 
-    Sharpe = (günlük getirilerin ortalaması - günlük risksiz faiz) / günlük getirilerin
-    standart sapması × √252. `risk_free` yıllık orandır (varsayılan 0).
-    Getiriler hiç değişmiyorsa (standart sapma 0) sonuç NaN'dir.
+    Sharpe = (günlük fazla getirilerin ortalaması) / (günlük getirilerin standart sapması) × √252.
+    cash_returns verilirse fazla getiri = günlük getiri - aynı günün nakit getirisi.
+    Verilmezse fazla getiri = günlük getiri - risk_free / 252 (risk_free yıllık orandır).
+    Payda fazla getirinin değil getirinin standart sapmasıdır: hep nakitte duran bir stratejide fazla
+    getiri yalnızca yuvarlama gürültüsüdür ve onun standart sapmasına bölmek anlamsız büyük sayılar verir.
     """
     returns = equity.pct_change().dropna()
     if len(returns) < 2:
@@ -44,7 +46,16 @@ def sharpe(equity: pd.Series, risk_free: float = 0.0) -> float:
     std = returns.std()
     if std == 0 or np.isnan(std):
         return np.nan
-    excess_mean = returns.mean() - risk_free / 252
+
+    if cash_returns is not None:
+        # equity.pct_change() i. gün için (i-1)'e göre değişim verir; aynı günün nakit getirisiyle hizalanır
+        aligned_cash = cash_returns.reindex(returns.index)
+        if aligned_cash.isna().any():
+            raise ValueError("cash_returns sermaye eğrisinin bütün günlerini kapsamalı ve NaN içermemelidir.")
+        excess_mean = (returns - aligned_cash).mean()
+    else:
+        excess_mean = returns.mean() - risk_free / 252
+
     return float(excess_mean / std * np.sqrt(252))
 
 
