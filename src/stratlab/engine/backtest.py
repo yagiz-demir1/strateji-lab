@@ -22,25 +22,19 @@ def run_backtest(close: pd.Series, positions: pd.Series, cost_bps: float = 0.0) 
         raise ValueError("Pozisyonlar -1 ile 1 arasında olmalı ve NaN içermemelidir.")
 
     n = len(close)
-    equity_values = np.zeros(n)
-    current_equity = 1.0
-
-    # 0. gün maliyeti: nakitten ilk pozisyona geçiş
+    close_v = close.to_numpy(dtype=float)
+    pos_v = positions.to_numpy(dtype=float)
     cost_rate = cost_bps / 10000.0
-    current_equity *= (1.0 - cost_rate * abs(positions.iloc[0]))
-    equity_values[0] = current_equity
 
-    # Gecikmeli getiri (shifted_positions) prensibine göre döngü
-    for i in range(1, n):
-        # 1. Önceki günün pozisyonuyla bugünkü fiyat getirisini kazan
-        price_ret = (close.iloc[i] / close.iloc[i - 1]) - 1.0
-        current_equity *= (1.0 + positions.iloc[i - 1] * price_ret)
-
-        # 2. Bugünkü pozisyon değişiminden kaynaklanan maliyeti düş
-        pos_change = abs(positions.iloc[i] - positions.iloc[i - 1])
-        current_equity *= (1.0 - cost_rate * pos_change)
-
-        equity_values[i] = current_equity
+    # Her gün iki çarpan: (1) önceki günün pozisyonuyla bugünkü fiyat getirisi, (2) bugünkü pozisyon
+    # değişiminin maliyeti. Çarpanlar sırayla dizilip np.cumprod ile soldan sağa çarpılır; bu, eski
+    # gün gün döngüyle aynı işlemleri aynı sırada yapar (sonuç bit bit aynı), ama ~100 kat hızlıdır.
+    factors = np.empty(2 * n - 1)
+    factors[0] = 1.0 - cost_rate * abs(pos_v[0])  # 0. gün: nakitten ilk pozisyona geçiş maliyeti
+    price_ret = close_v[1:] / close_v[:-1] - 1.0
+    factors[1::2] = 1.0 + pos_v[:-1] * price_ret
+    factors[2::2] = 1.0 - cost_rate * np.abs(pos_v[1:] - pos_v[:-1])
+    equity_values = np.cumprod(factors)[0::2]
 
     equity = pd.Series(equity_values, index=close.index)
     # Strateji getirileri (maliyetler dahil gerçek sermaye değişimi)
