@@ -142,6 +142,8 @@ TASK_RE = re.compile(r"^## \[ \] (G-\d+): (.+)$", re.MULTILINE)
 
 
 DEPENDENCY_RE = re.compile(r"^Önce (.+?) bitmeli", re.MULTILINE)
+# "**Yapan:** Claude" yazan görevleri Claude yapar (güncel kaynaktan veri ya da mimari iskelet); ajan almaz.
+CLAUDE_TASK_RE = re.compile(r"^\*\*Yapan:\*\* Claude\b", re.MULTILINE)
 # Her öneri bunlara yazar; iki açık önerideki çakışma birleştirmede çözülür, görev seçimini engellemez.
 SHARED_FILES = {"ILERLEME.md", "KARARLAR.md", "BACKLOG.md"}
 
@@ -171,6 +173,7 @@ def find_task(backlog: str, busy: set[str] | frozenset[str] = frozenset()) -> Ta
     `busy`: açık önerisi olan görevler (iş akışı AJAN_ACIK_GOREVLER ile verir). Bunlar alınmış sayılır.
     Ayrıca şu görevler atlanır: bağımlı olduğu görev henüz bitmemiş (işaretlenmemiş) olanlar ve dosyaları
     açık bir öneriyle çakışanlar (aynı dosyayı iki öneri değiştirirse ikincisi eski koda göre yazılır).
+    "**Yapan:** Claude" satırı olan görevler de atlanır; onları Claude yapar.
     """
     tasks = pending_tasks(backlog)
     pending = {task.task_id for task in tasks}
@@ -180,6 +183,8 @@ def find_task(backlog: str, busy: set[str] | frozenset[str] = frozenset()) -> Ta
             busy_files |= set(allowed_files(task.body)) - SHARED_FILES
     for task in tasks:
         if task.task_id in busy:
+            continue
+        if CLAUDE_TASK_RE.search(task.body):
             continue
         if any(dep in pending for dep in task_dependencies(task.body)):
             continue

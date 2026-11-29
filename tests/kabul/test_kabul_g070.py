@@ -1,23 +1,16 @@
-"""G-070 kabul testi: strateji atölyesi (Claude yazdı, 29.11).
+"""G-070 kabul testi: atölyenin hesapları, işlem listesi ve kartlar (Claude yazdı, 29.11).
 
 Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
 `ui/workshop.py` yazılana kadar bütün dosya atlanır.
+Streamlit sayfası testi 29.11 akşamı çıkarıldı: yeni arayüz web uygulaması (KARARLAR, yeni hedef).
 """
 
 import json
-import sqlite3
-from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
 workshop = pytest.importorskip("stratlab.ui.workshop")
-
-PAGE = Path(__file__).resolve().parents[2] / "src" / "stratlab" / "ui" / "pages" / "4_Atolye.py"
-GIRIS = "crosses_above(close, sma(close, 10))"
-CIKIS = "crosses_below(close, sma(close, 10))"
 
 
 def frame(close, start="2024-01-01"):
@@ -83,36 +76,3 @@ def test_invalid_cards_raise_and_do_not_overwrite(bad, card_dir):
         workshop.save_card(args["name"], args["giris"], args["cikis"], args["yon"], args["hypothesis"])
     assert json.loads((card_dir / "rsi_dip.json").read_text(encoding="utf-8"))["hypothesis"] == "ilk"
     assert sorted(p.name for p in card_dir.iterdir()) == ["rsi_dip.json"]
-
-
-def test_page_runs_logs_trial_and_saves_card(monkeypatch, card_dir):
-    import stratlab.ui.logic as logic
-
-    rng = np.random.default_rng(70)
-    prices = frame(100 * np.exp(np.cumsum(rng.normal(0, 0.015, 600))), start="2020-01-01")
-    monkeypatch.setattr(logic, "load_prices", lambda ticker, start, end, **kwargs: prices)
-
-    at = AppTest.from_file(str(PAGE), default_timeout=30)
-    at.run()
-    assert not at.exception
-    at.text_input(key="atolye_giris").input(GIRIS)
-    at.text_input(key="atolye_cikis").input(CIKIS)
-    at.button(key="atolye_run").click()
-    at.run()
-    assert not at.exception
-    assert not at.error, [e.value for e in at.error]
-    frames = [d.value for d in at.dataframe]
-    assert any("giris_tarihi" in f.columns and len(f) >= 1 for f in frames), "işlem listesi görünmedi"
-    assert len(at.dataframe) + len(at.table) >= 2, "metrik tablosu görünmedi"
-
-    import os
-    with sqlite3.connect(os.environ["STRATLAB_DB"]) as conn:
-        assert conn.execute("SELECT COUNT(*) FROM trials WHERE source = 'atolye'").fetchone()[0] == 1
-
-    at.text_input(key="atolye_kart_adi").input("kesisim")
-    at.text_area(key="atolye_hipotez").input("Kısa ortalama kesişimi trendi yakalar.")
-    at.button(key="atolye_kaydet").click()
-    at.run()
-    assert not at.exception
-    card = json.loads((card_dir / "kesisim.json").read_text(encoding="utf-8"))
-    assert (card["giris"], card["cikis"]) == (GIRIS, CIKIS)

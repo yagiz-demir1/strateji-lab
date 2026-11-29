@@ -358,3 +358,31 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 - **Karar:** Ajanın değiştirdiği var olan bir test dosyasında test fonksiyonu eksilirse, bütün testler geçse bile öneri açılmaz; ajan silinen testlerin adlarıyla düzeltme adımına döner. 3 denemede geri konmazsa iş taslağa kaydedilir. Kontrol sayısı azalan testler sadece uyarı olur (görev yeni davranış istiyorsa bir kontrolün değişmesi meşru olabilir).
 - **Neden:** `AGENTS.md` testleri silmeyi yasaklıyor ama bu sadece incelemede yakalanıyordu (G-057: 3 test, 4 kontrol). Silinen test, kodun bozduğu davranışı gizler; insan incelemesine bırakılmamalı.
+
+## 2026-11-29 · Yeni hedef: TradingView benzeri, Python'la strateji yazılan özel site
+
+- **Karar:** Arayüz Streamlit'ten tarayıcıda çalışan bir web uygulamasına geçer:
+  - Arka uç FastAPI. Python çekirdeği (veri, göstergeler, motor, doğrulama) aynen kalır.
+  - Ön yüz derleme adımı olmadan HTML, CSS ve JavaScript modülleriyle yazılır. Grafik kütüphanesi Lightweight Charts 5 (depoda, Apache 2.0).
+  - Streamlit sayfaları, web uygulaması aynı işleri yapana kadar kalır; sonra kaldırılır. Yeni Streamlit sayfası yazılmaz (G-067 ve G-070'in sayfa kısımları çıkarıldı).
+- **Neden:** Yağız (29.11): şimdiye kadar yapılanların çoğu hayal ettiğine yakın bile değil. Hedef TradingView gibi tek ekran. Onaylanan taslak:
+  - solda çizim araçları (trend çizgisi, Fibonacci oranları, ölçüm…),
+  - ortada mum grafiği, altında Python editörü ve strateji testi,
+  - sağda düzenlenebilir izleme listesi,
+  - ayrı sekmede Finansallar,
+  - siyah-gri tema.
+  Streamlit her tıklamada sayfayı baştan çalıştırır; kalıcı çizimler, sürüklenen ölçekler ve yan yana paneller onunla yapılamaz. Derleme adımı olmadığı için Windows'ta Node kurmadan çalışır ve ajan dosyaları doğrudan yazar.
+- **Karar:** Strateji arayüzde Python koduyla yazılır. Bu, 29.11'deki "arayüze serbest Python kodu yazma alanı konmaz" kararının yerini alır.
+  - Kod ayrı bir süreçte, zaman ve bellek sınırıyla çalışır.
+  - Site arkadaşlara açılmadan önce gerçek yalıtım şarttır: kod ağsız, salt okunur bir konteynerde çalışır.
+- **Neden:** Yağız arayüzde Python kodunu seçti. Kod çalıştırmak, siteye giren herkesin sunucuda kod çalıştırabilmesi demektir. Bu yüzden yalıtım ayrı bir görev ve sitenin açılış şartıdır.
+- **Karar:** Kullanıcılar Yağız ve davet ettiği arkadaşlarıdır; hesapla giriş yaparlar. Herkese açık kayıt ve ödeme yoktur.
+- **Karar:** Zaman dilimlerine 1 saat, 2 saat ve 4 saat eklenir. 1 saatlik veri indirilir, 2 ve 4 saatlik mumlar ondan üretilir.
+  - Ücretsiz kaynakta saatlik veri sadece son ~2 yıl için var. Depoya yazılan veri silinmediği için geçmiş zamanla uzar.
+  - Gün içi strateji sonuçları bu kısa geçmişi not eder.
+- **Karar:** Ana ekranda yapay zeka asistanı yoktur (Yağız, 29.11); yapay zeka araştırma sayfasındadır. Grafikte al/sat düğmesi yoktur. Gerçek emir yoktur (HEDEF ilke 6 aynı).
+- **Karar:** Finansal tablolar (gelir tablosu, bilanço, nakit akışı) gerçek veriyle gelir; bulunamayan kalem "–" olarak gösterilir. Taslaktaki rakamlar sadece örnekti.
+  - Strateji testinde finansal veri kullanılmaz. Neden: kaynak açıklanma tarihini değil dönem sonunu veriyor (geleceğe bakma riski); bunun için ileride nokta-zamanlı kayıt gerekir.
+- **Karar:** Kaynaktan güncel liste gerektiren veri (endeks bileşenleri) ve mimari iskelet Claude tarafından yazılır (görevde "**Yapan:** Claude"). Ajan bu görevleri almaz.
+- **Neden:** Model endeks bileşenlerini ezberinden yazarsa eski ya da yanlış liste çıkar. İskelet sonraki görevlerin örneğidir; ajan onu izleyerek yazar.
+- **Açık:** Barındırma (sunucu) ücretli olabilir. Seçenekler karşılaştırılıp Yağız'a sunulur; hesapları Yağız açar.

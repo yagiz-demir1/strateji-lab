@@ -1147,6 +1147,26 @@ def test_find_task_skips_open_dependent_and_overlapping_tasks():
     assert ajan.find_task(PARALLEL_BACKLOG, {"G-011", "G-014"}) is None
 
 
+CLAUDE_BACKLOG = """# Görevler
+
+## [ ] G-021: Claude'un görevi
+
+**Yapan:** Claude (güncel kaynaktan veri gerekiyor)
+
+**Dokunulacak dosyalar:** `veri/semboller.csv`
+
+## [ ] G-022: Ajanın görevi
+
+**Dokunulacak dosyalar:** `src/pkg/b.py`
+"""
+
+
+def test_find_task_skips_tasks_done_by_claude():
+    # "Yapan: Claude" görevleri Claude yapar (ör. güncel kaynaktan veri); ajan sıradakini alır.
+    assert ajan.find_task(CLAUDE_BACKLOG).task_id == "G-022"
+    assert ajan.find_task(CLAUDE_BACKLOG.replace("## [ ] G-022", "## [x] G-022")) is None
+
+
 def test_run_reports_waiting_when_no_independent_task(tmp_path):
     root = make_repo(tmp_path)
     (root / "BACKLOG.md").write_text(PARALLEL_BACKLOG, encoding="utf-8")
