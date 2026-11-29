@@ -1,10 +1,12 @@
 """Nakit getirili backtest ve Sharpe oranı testleri (G-051)."""
 
-import pandas as pd
 import numpy as np
+import pandas as pd
 import pytest
+
 from stratlab.engine.backtest import run_backtest
 from stratlab.metrics.basic import sharpe
+
 
 def test_run_backtest_with_cash():
     """Nakit getirili backtest hesaplamasını test eder."""
@@ -76,3 +78,64 @@ def test_sharpe_zero_cash_returns():
     s_old = sharpe(equity)
     s_new = sharpe(equity, cash_returns=pd.Series(0.0, index=equity.index))
     assert s_old == s_new
+
+
+# --- İnceleme ekleri (G-051) ---
+
+def _series(values, start="2025-01-01"):
+    return pd.Series(values, index=pd.date_range(start, periods=len(values), freq="D"), dtype=float)
+
+
+def test_zero_cash_returns_bit_identical():
+    """Nakit getirisi 0 iken sonuç cash_returns verilmemiş haliyle bit bit aynı."""
+    rng = np.random.default_rng(7)
+    close = _series(100 * np.cumprod(1 + rng.normal(0, 0.02, 300)))
+    positions = _series(rng.choice([-1.0, -0.5, 0.0, 0.3, 1.0], 300))
+    zero = _series(np.zeros(300))
+    a = run_backtest(close, positions, cost_bps=12.5)
+    b = run_backtest(close, positions, cost_bps=12.5, cash_returns=zero)
+    pd.testing.assert_frame_equal(a, b, check_exact=True)
+
+
+def test_short_position_earns_no_cash():
+    """p = −1 iken nakit payı 1 − |p| = 0 (açığa satış gelirinin faizi kapsam dışı)."""
+    close = _series([100.0, 90.0, 99.0])
+    positions = _series([-1.0, -1.0, -1.0])
+    cash = _series([0.0, 0.05, 0.05])
+    pd.testing.assert_frame_equal(
+        run_backtest(close, positions, cash_returns=cash), run_backtest(close, positions)
+    )
+
+
+def test_cash_returns_with_other_dates_raises():
+    close = _series([100.0, 101.0, 102.0])
+    positions = _series([0.0, 0.0, 0.0])
+    shifted = _series([0.0, 0.01, 0.01], start="2024-01-01")
+    with pytest.raises(ValueError, match="aynı tarihlere"):
+        run_backtest(close, positions, cash_returns=shifted)
+
+
+def test_cash_returns_nan_raises():
+    close = _series([100.0, 101.0, 102.0])
+    positions = _series([0.0, 0.0, 0.0])
+    with pytest.raises(ValueError, match="NaN"):
+        run_backtest(close, positions, cash_returns=_series([0.0, np.nan, 0.01]))
+
+
+def test_sharpe_all_cash_strategy_is_near_zero():
+    """Hep nakitte duran strateji: fazla getiri sadece yuvarlama gürültüsü, Sharpe ≈ 0."""
+    from stratlab.data.rates import daily_cash_returns
+
+    idx = pd.bdate_range("2024-01-01", periods=260)
+    rates = pd.Series([40.0, 30.0], index=pd.to_datetime(["2023-12-01", "2024-06-01"]))
+    cash = daily_cash_returns(idx, rates)
+    close = pd.Series(np.linspace(100, 120, len(idx)), index=idx)
+    bt = run_backtest(close, pd.Series(0.0, index=idx), cash_returns=cash)
+    assert bt["equity"].iloc[-1] > 1.3
+    assert abs(sharpe(bt["equity"], cash_returns=cash)) < 1e-6
+
+
+def test_sharpe_cash_returns_missing_days_raises():
+    equity = _series([1.0, 1.01, 1.02, 1.01])
+    with pytest.raises(ValueError):
+        sharpe(equity, cash_returns=_series([0.0, 0.001]))

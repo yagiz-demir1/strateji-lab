@@ -244,3 +244,21 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karar:** `run_backtest`, `trade_count`, `hit_rate`, `threshold_positions` (RSI stratejisi), `bollinger_breakout_positions` gün gün Python döngüsü yerine NumPy ile hesaplanır; RSI ve ATR'nin Wilder döngüsü `iloc` yerine listeden okur. Eski döngülü hâller `tests/test_vectorized_equivalence.py`'de kopya olarak durur ve yeni kod rastgele girdilerde onlarla bit bit aynı sonucu vermek zorundadır.
 - **Neden:** 105 backtest'lik toplu çalıştırma 70 sn sürüyordu (%66'sı backtest döngüsü). Parametre taraması, kayan pencere ve araştırma ajanı binlerce backtest çalıştıracak. Şimdi 5,2 sn; testler 29 sn'den 18 sn'ye indi.
 - **Yöntem:** backtest'te her günün iki çarpanı (getiri, maliyet) sırayla dizilip `np.cumprod` ile soldan sağa çarpılır; bu, eski döngüyle aynı işlemleri aynı sırada yapar. 105 backtest'in bütün metrikleri eski ve yeni kodla karşılaştırıldı: fark 0.
+
+## 2026-11-29 — Sharpe'ta nakit getirisi: payda getirinin standart sapması
+
+
+
+- **Karar:** `sharpe(..., cash_returns=...)` fazla getirinin ortalamasını getirinin (fazla getirinin değil) standart sapmasına böler.
+
+- **Neden:** Hep nakitte duran stratejide fazla getiri sadece yuvarlama gürültüsüdür; onun standart sapmasına bölmek rastgele büyük Sharpe değerleri verir. Günlük veride iki tanımın farkı ihmal edilebilir.
+
+
+
+## 2026-11-29 — Bozuk faiz dosyası hata verir
+
+
+
+- **Karar:** `load_rates` dosya yoksa boş seri döner, dosya bozuksa `ValueError` verir.
+
+- **Neden:** Bozuk dosyanın sessizce '%0 faiz' sayılması TL stratejilerini fark edilmeden kötü gösterir.
