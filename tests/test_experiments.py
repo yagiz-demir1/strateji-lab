@@ -1,4 +1,4 @@
-"""Deney tanımı, deney motoru ve komut satırı arayüzü testleri (G-049).
+"""Deney tanımı, deney motoru ve komut satırı arayüzü testleri (G-049, G-057).
 
 Testler internete çıkmaz: fiyatlar sahte kaynaktan gelir. conftest.py STRATLAB_HOLDOUT_START'ı boş yapar,
 yani final dönemi kayan son 2 yıldır; sahte veri bu yüzden 2 yıldan uzun (2015–2020).
@@ -90,6 +90,15 @@ def test_spec_hash_changes_when_definition_changes():
     assert spec_hash({**BASE_SPEC, "cost_bps": 20}) != spec_hash(BASE_SPEC)
 
 
+def test_old_spec_hash_unchanged_by_new_default_fields():
+    """G-057 alanları varsayılandayken özete girmez: eski deney kayıtlarının özeti aynı kalır (Claude, inceleme)."""
+    assert spec_hash({"asset": "AAPL", "strategy": {"name": "macd"}}) == (
+        "b2ab4ff668107eb7cd55451e134ccc17123960691f12cafaf54eff8889699e0f")
+    assert spec_hash({**BASE_SPEC, "execution": "close", "borrow_bps": 0}) == spec_hash(BASE_SPEC)
+    assert spec_hash({**BASE_SPEC, "execution": "next_open"}) != spec_hash(BASE_SPEC)
+    assert spec_hash({**BASE_SPEC, "borrow_bps": 25}) != spec_hash(BASE_SPEC)
+
+
 def test_validate_spec_fills_defaults_without_todays_date():
     spec = validate_spec({"asset": "AAPL", "strategy": {"name": "macd"}})
     assert spec == {
@@ -100,6 +109,8 @@ def test_validate_spec_fills_defaults_without_todays_date():
         "cost_bps": 10.0,
         "period": "gelistirme",
         "cash": True,
+        "execution": "close",
+        "borrow_bps": 0.0,
     }
 
 
@@ -115,6 +126,9 @@ def test_validate_spec_fills_defaults_without_todays_date():
         {**BASE_SPEC, "start": "tarih-degil"},
         {**BASE_SPEC, "end": "2014-01-01"},
         {"strategy": {"name": "macd"}},
+        {**BASE_SPEC, "execution": "yarin"},
+        {**BASE_SPEC, "borrow_bps": -1},
+        {**BASE_SPEC, "borrow_bps": "50"},
     ],
 )
 def test_validate_spec_rejects_invalid_definitions(spec):

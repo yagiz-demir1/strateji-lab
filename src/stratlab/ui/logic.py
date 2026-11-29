@@ -1,4 +1,4 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049, G-052, G-056)."""
+"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049, G-052, G-056, G-057)."""
 
 import os
 import pandas as pd
@@ -36,6 +36,7 @@ def run_selected(
     cutoff: str | None = None,
     cash: bool = True,
     execution: str = "close",
+    borrow_bps: float = 0.0,
 ) -> dict:
     """Seçilen varlık ve strateji için backtest çalıştırır.
 
@@ -47,7 +48,7 @@ def run_selected(
     cutoff verilirse dönem sınırı bu tarihtir (G-045); verilmezse kayan 2 yıl (G-030).
     cash=True ise varlığın para birimine göre faiz verisi yüklenir ve nakit getirisi hesaplanır (G-052).
     execution parametresi işlemin kapanışta mı ("close") yoksa ertesi açılışta mı ("next_open")
-    yapılacağını belirler (G-056).
+    yapılacağını belirler (G-056). borrow_bps ise açığa satış ödünç maliyetidir (G-057).
     """
     if cache_dir is None:
         cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
@@ -112,7 +113,8 @@ def run_selected(
         cost_bps=cost_bps, 
         cash_returns=cash_returns, 
         open_prices=open_prices, 
-        execution=execution
+        execution=execution,
+        borrow_bps=borrow_bps
     )
     benchmark_positions = pd.Series(1, index=close.index)
     bench_bt = run_backtest(
@@ -121,7 +123,8 @@ def run_selected(
         cost_bps=cost_bps, 
         cash_returns=cash_returns, 
         open_prices=open_prices, 
-        execution=execution
+        execution=execution,
+        borrow_bps=borrow_bps
     )
 
     t_count = trade_count(positions)
@@ -153,4 +156,5 @@ def run_selected(
         "cash_rates_found": rates_found,
         "cash_returns": cash_returns,
         "execution": execution,
+        "borrow_bps": borrow_bps,
     }
