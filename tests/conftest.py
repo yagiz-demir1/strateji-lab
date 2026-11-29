@@ -17,4 +17,12 @@ def temporary_results_db(tmp_path, monkeypatch):
     monkeypatch.setenv("STRATLAB_GRAFIK", "plotly")
     # G-045: testlerdeki kısa sahte veride sabit final sınırı (2024-11-29) yerine kayan 2 yıl kullanılır.
     monkeypatch.setenv("STRATLAB_HOLDOUT_START", "")
+    # G-052: testler varsayılan olarak boş bir faiz klasörü görür; böylece eski sonuçlar değişmez.
+    rates_dir = tmp_path / "empty_rates"
+    rates_dir.mkdir(exist_ok=True)
+    monkeypatch.setenv("STRATLAB_FAIZ_DIR", str(rates_dir))
+    # G-052: testler için temiz bir fiyat önbelleği klasörü kullanılır; stale veri engellenir.
+    cache_dir = tmp_path / "test_cache"
+    cache_dir.mkdir(exist_ok=True)
+    monkeypatch.setenv("STRATLAB_CACHE_DIR", str(cache_dir))
     return db_path

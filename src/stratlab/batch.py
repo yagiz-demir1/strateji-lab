@@ -1,6 +1,7 @@
-"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035, G-045)."""
+"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035, G-045, G-052)."""
 
 import argparse
+import os
 from datetime import date
 import sys
 import pandas as pd
@@ -43,9 +44,10 @@ def run_batch(
     cost_bps: float,
     db_path: str,
     source=None,
-    cache_dir: str = ".cache/prices",
+    cache_dir: str | None = None,
     final: bool = False,
     cutoff: str | None = None,
+    cash: bool = True,
 ) -> pd.DataFrame:
     """Seçilen varlık ve stratejilerin tüm kombinasyonları için backtest çalıştırır ve sonuçları SQLite'a kaydeder.
 
@@ -53,6 +55,9 @@ def run_batch(
     final=False iken sadece geliştirme dönemi (period='gelistirme'), final=True iken sadece
     ayrılmış son 2 yıl (period='final') kullanılır. cutoff verilirse dönem sınırı bu tarihtir (G-045).
     """
+    if cache_dir is None:
+        cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
+
     if tickers == "all":
         t_list = all_tickers()
     elif isinstance(tickers, str):
@@ -87,6 +92,7 @@ def run_batch(
                 "end": end,
                 "cost_bps": cost_bps,
                 "period": period_val,
+                "cash": int(cash),
                 "error": None,
             }
 
@@ -101,6 +107,7 @@ def run_batch(
                     cache_dir=cache_dir,
                     period=period_val,
                     cutoff=cutoff,
+                    cash=cash,
                 )
                 metrics = res["metrics"]
                 notes_list = res.get("notes", [])
@@ -109,7 +116,7 @@ def run_batch(
                 # Al-tut metrikleri her zaman al-tut sermaye eğrisinden hesaplanır.
                 bench_eq = res["bench_equity"]
                 bench_total = total_return(bench_eq)
-                bench_sharpe = sharpe(bench_eq)
+                bench_sharpe = metrics.get("Al-tut Sharpe Oranı", sharpe(bench_eq))
                 bench_mdd = max_drawdown(bench_eq)
 
                 strat_eq = res["strat_equity"]
@@ -178,8 +185,9 @@ def main(argv: list[str] | None = None, source=None) -> int:
     parser.add_argument("--end", default=date.today().strftime("%Y-%m-%d"), help="Bitiş tarihi")
     parser.add_argument("--cost-bps", type=float, default=10.0, help="İşlem maliyeti (baz puan)")
     parser.add_argument("--db", default="results/sonuclar.sqlite", help="Veritabanı yolu")
-    parser.add_argument("--cache-dir", default=".cache/prices", help="Önbellek klasörü")
+    parser.add_argument("--cache-dir", default=None, help="Önbellek klasörü")
     parser.add_argument("--final", action="store_true", help="Ayrılmış son 2 yıllık final dönemini çalıştır")
+    parser.add_argument("--nakitsiz", action="store_true", help="Nakit getirisini (faiz) hesaplamaya dahil etme")
 
     try:
         args = parser.parse_args(argv)
@@ -198,6 +206,7 @@ def main(argv: list[str] | None = None, source=None) -> int:
             cache_dir=args.cache_dir,
             final=args.final,
             cutoff=holdout_start(),
+            cash=not args.nakitsiz,
         )
     except Exception as e:
         print(f"Toplu çalıştırma hatası: {e}")
