@@ -1,0 +1,101 @@
+# Sanal portföy günlüğü (G-053): her iş günü bütün piyasalar kapandıktan sonra sabit stratejilerin
+# sinyalini o gün bilinen fiyatla kaydeder. Günlük ayrı bir veri dalında (kayit/ileri) tutulur: sadece
+# sona eklenir, ana dala dokunulmaz (her değişiklik öneriyle gelir kuralı), yedek iş akışı bu dalı da kopyalar.
+name: İleri günlük
+
+on:
+  schedule:
+    - cron: "17 22 * * 1-5" # hafta içi 22:17 UTC: BIST, DAX ve ABD piyasaları kapanmış olur
+  workflow_dispatch:
+    inputs:
+      asof:
+        description: "Sinyal günü (YYYY-AA-GG); boşsa bugün (UTC)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ileri-gunluk
+  cancel-in-progress: false
+
+jobs:
+  kaydet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Kurulum
+        run: bash setup.sh
+
+      - name: Önceki günlüğü al
+        run: |
+          mkdir -p veri/ileri
+          if git ls-remote --exit-code --heads origin kayit/ileri > /dev/null; then
+            git fetch -q origin kayit/ileri:refs/remotes/origin/kayit/ileri
+            git show origin/kayit/ileri:gunluk.csv > veri/ileri/gunluk.csv 2>/dev/null || true
+          fi
+          echo "Önceki satır sayısı: $( [ -s veri/ileri/gunluk.csv ] && tail -n +2 veri/ileri/gunluk.csv | wc -l || echo 0)"
+
+      - name: Sinyalleri kaydet
+        id: kayit
+        env:
+          ASOF: ${{ inputs.asof }}
+        run: |
+          asof="${ASOF:-$(date -u +%Y-%m-%d)}"
+          echo "asof=$asof" >> "$GITHUB_OUTPUT"
+          set +e
+          python -m stratlab.forward.run --asof "$asof" --journal veri/ileri/gunluk.csv 2>&1 | tee /tmp/kayit.txt
+          echo "kod=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Günlüğü veri dalına yaz
+        env:
+          ASOF: ${{ steps.kayit.outputs.asof }}
+        run: |
+          set -e
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git rev-parse -q --verify refs/remotes/origin/kayit/ileri > /dev/null; then
+            git worktree add -q -B kayit/ileri /tmp/kayit refs/remotes/origin/kayit/ileri
+          else
+            git worktree add -q --detach /tmp/kayit HEAD
+            git -C /tmp/kayit checkout -q --orphan kayit/ileri
+            git -C /tmp/kayit rm -rqf --ignore-unmatch .
+            printf '%s\n' "# Sanal portföy günlüğü (G-053)" "" "Bu dal sadece \`gunluk.csv\` dosyasını tutar. Dosya her iş günü \`.github/workflows/ileri-gunluk.yml\` ile sona eklenerek büyür; var olan satırlar değiştirilmez. Sütunlar ve hesap: \`src/stratlab/forward/journal.py\`." > /tmp/kayit/README.md
+          fi
+          if [ ! -s veri/ileri/gunluk.csv ]; then
+            echo "Günlükte satır yok; yazılacak bir şey yok." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Sadece sona ekleme: eski günlük yeni dosyanın başıyla bayt bayt aynı olmalı.
+          if [ -s /tmp/kayit/gunluk.csv ]; then
+            eski=$(stat -c %s /tmp/kayit/gunluk.csv)
+            cmp -n "$eski" /tmp/kayit/gunluk.csv veri/ileri/gunluk.csv
+          fi
+          cp veri/ileri/gunluk.csv /tmp/kayit/gunluk.csv
+          cd /tmp/kayit
+          git add gunluk.csv README.md 2>/dev/null || git add gunluk.csv
+          if git diff --cached --quiet; then
+            echo "$ASOF: yeni satır yok (tatil ya da zaten kayıtlı)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          satir=$(tail -n +2 gunluk.csv | wc -l)
+          git commit -q -m "İleri günlük: $ASOF (toplam $satir satır)"
+          git push -q origin kayit/ileri
+          echo "$ASOF kaydedildi; günlükte toplam $satir satır." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hata varsa işi kırmızı göster
+        if: steps.kayit.outputs.kod != '0'
+        run: |
+          echo "Bazı girdiler hata verdi (kaydedilenler yazıldı):" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 60 /tmp/kayit.txt >> "$GITHUB_STEP_SUMMARY"
+          exit 1

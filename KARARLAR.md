@@ -282,3 +282,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karar:** `tests/test_no_lookahead.py` kayıt sistemindeki her stratejiyi (eklentiler dahil), kural kurucudaki her göstergeyi ve bütün gösterge fonksiyonlarını kesilmiş veriyle dener: t gününde kesilen verinin sonucu, bütün verinin ilk t günüyle bit bit aynı olmalı.
 
 - **Neden:** Ajan yeni strateji ve gösterge yazdıkça geleceğe bakan bir hata (shift(-1), center=True, bütün serinin ortalaması) sonuçları sessizce şişirebilir; bu test her yeni stratejiyi otomatik yakalar. Varsayılan parametreyle çalışmayan yeni strateji için teste örnek parametre eklenmelidir.
+
+## 2026-11-29 — İleri günlük ayrı veri dalında
+
+
+
+- **Karar:** G-053 günlüğü ana dalda değil `kayit/ileri` veri dalında tutulur; her iş günü `ileri-gunluk.yml` sona ekler ve yedek iş akışı bu dalı da gizli yedeğe kopyalar.
+
+- **Neden:** Ana dala her değişiklik öneriyle gelir; günlük her gün değişen veri olduğu için her gün öneri açmak gürültü olurdu. Günlük geriye dönük yeniden üretilemez; bu yüzden ayrı dalda, sadece sona eklenerek (var olan satır değişirse iş hata verir) ve yedekli tutulur.
