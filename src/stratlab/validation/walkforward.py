@@ -1,10 +1,10 @@
 """Kayan pencere (walk-forward) değerlendirmesi ve eğit/test arayüzü (G-050)."""
 
-from typing import Any, Protocol
+from typing import Protocol
+
 import pandas as pd
 
 from stratlab.engine.backtest import run_backtest
-from stratlab.metrics import total_return
 
 
 class Model(Protocol):
@@ -83,49 +83,55 @@ def walk_forward(
 ) -> dict:
     """Her pencerede fit ile eğitim yapıp test pencerelerinde backtest çalıştırır ve birleştirir.
 
-    Döner: 'equity' (birleşik sermaye eğrisi) ve 'table' (pencere bazlı metrikler).
+    Her pencerede `fit` sadece eğitim verisini görür; pozisyon eğitim + test verisiyle hesaplanır
+    (göstergeler geçmişi kullanabilsin), ama sadece test günlerinin pozisyonu alınır. Bütün test
+    pencerelerinin pozisyonları birleştirilip tek bir backtest'ten geçirilir: pencere sınırındaki günün
+    getirisi kaybolmaz ve pozisyon değişmiyorsa pencere başında yeniden giriş maliyeti düşülmez
+    (G-050 incelemesi). Test pencereleri arasında boşluk varsa (ör. step_years > test_years) o günlerde
+    nakitte durulur. Test pencereleri çakışırsa ValueError.
+
+    Döner: 'equity' (sadece test günlerinin birleşik sermaye eğrisi) ve 'table' (pencere başına
+    getiri, al-tut getirisi ve seçilen parametreler).
     """
-    table_rows = []
-    all_equity_parts = []
-    cumulative_equity = 1.0
-
-    for i, (train_idx, test_idx) in enumerate(splits):
-        train_prices = prices.loc[train_idx]
-        params = model.fit(train_prices)
-
-        # Pozisyon üretimi için gerekli geçmiş gösterge hesapları adına eğitim + test verisi verilir.
-        # Ancak backtest sadece test döneminde çalıştırılır (geleceğe bakma yok).
+    test_positions = []
+    fitted = []
+    for train_idx, test_idx in splits:
+        params = model.fit(prices.loc[train_idx])
         combined_idx = train_idx.union(test_idx).sort_values()
-        combined_prices = prices.loc[combined_idx]
+        full_pos = model.positions(prices.loc[combined_idx], params)
+        test_positions.append(full_pos.loc[test_idx])
+        fitted.append(params)
 
-        full_pos = model.positions(combined_prices, params)
-        test_pos = full_pos.loc[test_idx]
-        test_close = prices["close"].loc[test_idx]
+    if not test_positions:
+        return {"equity": pd.Series(dtype=float), "table": pd.DataFrame()}
 
-        bt_res = run_backtest(test_close, test_pos, cost_bps=cost_bps)
-        test_equity_raw = bt_res["equity"]
+    positions = pd.concat(test_positions)
+    if positions.index.has_duplicates:
+        raise ValueError("Test pencereleri çakışıyor; her test günü tek bir pencerede olmalı.")
+    positions = positions.sort_index()
 
-        # Sermaye eğrisini önceki pencerelerle birleştir
-        normalized_equity = test_equity_raw * cumulative_equity
-        all_equity_parts.append(normalized_equity)
-        cumulative_equity = normalized_equity.iloc[-1]
+    # Birinci test gününden sonuncusuna kadar bütün işlem günleri; pencere dışı günlerde nakit (0).
+    span = prices.index[(prices.index >= positions.index[0]) & (prices.index <= positions.index[-1])]
+    full_positions = positions.reindex(span).fillna(0)
+    close = prices["close"].loc[span]
+    equity_full = run_backtest(close, full_positions, cost_bps=cost_bps)["equity"]
 
-        strat_ret = total_return(test_equity_raw)
-        # Al-tut getirisi (test döneminin başından sonuna)
-        bench_ret = (test_close.iloc[-1] / test_close.iloc[0]) - 1.0 if len(test_close) > 1 else 0.0
-
+    table_rows = []
+    for i, ((_, test_idx), params) in enumerate(zip(splits, fitted, strict=True)):
+        start_loc = span.get_loc(test_idx[0])
+        end_value = equity_full.loc[test_idx[-1]]
+        start_value = equity_full.iloc[start_loc - 1] if start_loc > 0 else 1.0
+        bench_start = close.iloc[start_loc - 1] if start_loc > 0 else close.loc[test_idx[0]]
         table_rows.append({
             "pencere": i + 1,
             "baslangic": test_idx[0].strftime("%Y-%m-%d"),
             "bitis": test_idx[-1].strftime("%Y-%m-%d"),
-            "getiri": strat_ret,
-            "bench_total_return": bench_ret,
+            "getiri": float(end_value / start_value - 1.0),
+            "bench_total_return": float(close.loc[test_idx[-1]] / bench_start - 1.0),
+            "params": params,
         })
 
-    combined_equity = pd.concat(all_equity_parts) if all_equity_parts else pd.Series(dtype=float)
-    table_df = pd.DataFrame(table_rows)
-
     return {
-        "equity": combined_equity,
-        "table": table_df,
+        "equity": equity_full.loc[positions.index],
+        "table": pd.DataFrame(table_rows),
     }
