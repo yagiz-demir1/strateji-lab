@@ -1040,19 +1040,217 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `run_batch(["AAPL"], ["macd"], ...)` 3 kez → `count_trials(db, "gelistirme", source="toplu")` = 3
 
+## [ ] G-056: Ertesi gün açılışında işlem (motor seçeneği)
+
+**Hedef:** Sinyal kapanışta oluşur, işlem ertesi günün açılışında yapılır seçeneği olsun. Bugün işlemin sinyalin oluştuğu kapanış fiyatından yapıldığı varsayılıyor; gerçekte en erken ertesi sabah işlem yapılabildiği için sonuçlar biraz iyimser.
+
+**Bitme şartı (test):**
+- `run_backtest(close, positions, cost_bps=0.0, cash_returns=None, open_prices=None, execution="close")`:
+  - `execution="close"`: sonuç eskisiyle bit bit aynı (`open_prices` yok sayılır).
+  - `execution="next_open"`: `s_t`, t günü kapanışında üretilen pozisyondur ve t+1 açılışında uygulanır (`s_{-1} = 0`). 0. günün sermayesi 1'dir (0. gün işlem yapılmaz). Gün i ≥ 1 için sermaye şu üç çarpanla büyür:
+    1. Gece: `1 + s_{i-2} · (O_i / C_{i-1} − 1)`
+    2. Açılıştaki işlemin maliyeti: `1 − cost_bps / 10000 · |s_{i-1} − s_{i-2}|`
+    3. Gün içi: `1 + s_{i-1} · (C_i / O_i − 1) + (1 − |s_{i-1}|) · nakit_i` (nakit_i: `cash_returns` verilmezse 0)
+  - `next_open` iken `open_prices` yoksa, tarihleri `close`'tan farklıysa ya da NaN veya ≤ 0 değer içeriyorsa `ValueError`. Bilinmeyen `execution` → `ValueError`.
+- `run_selected(..., execution="close")`: seçenek strateji ve al-tut backtest'ine aynı biçimde geçirilir (`open_prices = df["open"]`, dönem kesmesinden sonra). Sonuca `"execution"` eklenir.
+- Testler:
+  - Rastgele 300 günlük veride `execution="close"` sonucu, parametresiz çağrıyla bit bit aynı.
+  - Örnekteki 3 günlük hesap.
+  - Son gün değişen pozisyon sonucu etkilemez (veri bittikten sonra uygulanır).
+  - `next_open` ile al-tut (hep 1) toplam getirisi = `C_son / O_1 − 1` (maliyet 0).
+  - `run_selected(..., execution="next_open")` sonucu `"close"`dan farklı ve `"execution"` alanı doğru.
+  - Hata durumları.
+
+**Dokunulacak dosyalar:** `src/stratlab/engine/backtest.py`, `src/stratlab/ui/logic.py`, `tests/test_execution.py`
+
+**Kapsam dışı:**
+- Toplu çalıştırma, deney tanımı ve kayan pencereye bağlamak (G-057).
+- Varsayılanı değiştirmek: Claude gerçek veriyle karşılaştırıp `KARARLAR.md`'ye yazacak.
+- Açığa satış ödünç maliyeti (G-057).
+- Gün içi fiyat kayması (slippage).
+
+**Örnek girdi → çıktı:** `run_backtest(pd.Series([100, 110, 121]), pd.Series([1, 1, 1]), open_prices=pd.Series([100, 105, 115]), execution="next_open")["equity"]` → `[1.0, 110/105, 121/105]` (aynı tarih indeksiyle)
+
+## [ ] G-057: Açığa satış ödünç maliyeti; işlem seçeneklerinin hesaplara bağlanması
+
+Önce G-056 bitmeli.
+
+**Hedef:** Açık pozisyon (p < 0) taşındığı her gün ödünç maliyeti ödesin. İşlem zamanı (`execution`) ve ödünç maliyeti toplu çalıştırmada ve deney tanımında seçilebilsin, kaydedilsin.
+
+**Bitme şartı (test):**
+- `run_backtest(..., borrow_bps=0.0)`: `borrow_bps` yıllık baz puandır.
+  - Gün i'de taşınan pozisyon `p` ise (`close`'da `p_{i-1}`, `next_open`'da gün içi `s_{i-1}`) sermaye ayrıca `1 − max(−p, 0) · borrow_bps / 10000 · takvim_günü / 365` ile çarpılır. takvim_günü: gün i ile önceki işlem günü arasındaki takvim günü sayısı.
+  - `borrow_bps=0` → sonuç eskisiyle bit bit aynı. `borrow_bps < 0` → `ValueError`.
+- `run_selected(..., borrow_bps=0.0)` motora geçirir.
+- `run_batch(..., execution="close", borrow_bps=0.0)`:
+  - Komut satırında `--islem kapanis|acilis` (`acilis` = `next_open`) ve `--odunc-bps`.
+  - `runs` tablosuna `execution` (TEXT) ve `borrow_bps` (REAL) sütunları eklenir; eski veritabanlarına sütun eklenir.
+- Deney tanımına `execution` (`"close"` ya da `"next_open"`, varsayılan `"close"`) ve `borrow_bps` (≥ 0, varsayılan `0.0`) alanları eklenir. `validate_spec` denetler; `run_experiment` `run_selected`'e geçirir.
+- `tests/test_experiments.py`'deki varsayılan tanım testine yeni iki alan eklenir (test zayıflatılmaz).
+- Testler:
+  - Düz fiyatta hep −1 pozisyonla 1 yılda (365 takvim günü, iş günleri) sermaye ≈ ∏(1 − b·g/365) ve 1'den küçük.
+  - Uzun pozisyon etkilenmez.
+  - `borrow_bps=0` bit bit aynı.
+  - `--islem acilis --odunc-bps 50` ile kaydedilen çalıştırmada sütunlar `next_open` ve `50.0`.
+  - Deney tanımı varsayılanları ve yanlış değerde `ValueError`.
+
+**Dokunulacak dosyalar:** `src/stratlab/engine/backtest.py`, `src/stratlab/ui/logic.py`, `src/stratlab/batch.py`, `src/stratlab/results/db.py`, `src/stratlab/experiments/spec.py`, `src/stratlab/experiments/runner.py`, `tests/test_borrow_and_options.py`, `tests/test_experiments.py`
+
+**Kapsam dışı:**
+- Arayüz (`ui/app.py`).
+- Kayan pencere.
+- Varlığa göre değişen ödünç oranı.
+- Açığa satış gelirinin faizi.
+
+**Örnek girdi → çıktı:** `python -m stratlab.batch --tickers AAPL --strategies macd --start 2015-01-01 --islem acilis --odunc-bps 50` → kaydedilen satırda `execution = "next_open"`, `borrow_bps = 50.0`
+
+## [ ] G-058: Döviz çevirimi (sonuçları USD bazında ölçmek)
+
+**Hedef:** TL ve EUR varlıkların sonuçları USD bazında da ölçülebilsin. Bugün BIST sonuçları nominal TL'de ve piyasalar birbiriyle karşılaştırılamıyor.
+
+**Bitme şartı (test):**
+- `src/stratlab/data/fx.py`:
+  - `FX_TICKERS = {"TRY": "TRY=X", "EUR": "EURUSD=X"}`. `TRY=X` 1 USD'nin TL fiyatıdır, `EURUSD=X` 1 EUR'nun USD fiyatıdır.
+  - `usd_per_unit(currency, index, start, end, source=None, cache_dir=None) -> pd.Series`: verilen günler için 1 birim yerel paranın USD değeri.
+    - USD → hep 1.0. TRY → `1 / TRY=X kapanışı`. EUR → `EURUSD=X kapanışı`.
+    - Kur, `load_prices` ile yüklenir ve `index`'e o güne kadarki son değerle (geçmişten ileri doldurma, geleceğe bakmadan) hizalanır.
+    - İlk günler için kur yoksa ya da para birimi bilinmiyorsa `ValueError`.
+  - `to_usd(close, currency, start, end, source=None, cache_dir=None) -> pd.Series`: `close × usd_per_unit`.
+- `run_selected(..., base_currency="local")`, `base_currency="USD"` iken:
+  - Pozisyonlar yerel fiyatlarla hesaplanır (strateji yerel varlığı işler).
+  - Backtest ve al-tut USD'ye çevrilmiş kapanışla yapılır. `next_open` seçilmişse açılış da çevrilir.
+  - Nakit getirisi USD faiziyle hesaplanır (`load_rates("USD")`).
+  - Sonuca `"base_currency"` eklenir; `"cash_currency"` USD olur.
+- Testler (sahte kaynak, ticker'a göre ayrı veri):
+  - TL fiyatı sabit 100 ve USD/TRY 10'dan 20'ye çıkıyor → USD bazında al-tut getirisi −%50.
+  - Kurun olmadığı günde (tatil) önceki günün kuru kullanılır.
+  - Kur serisinde gelecekteki bir değeri değiştirmek bugünün USD fiyatını değiştirmez.
+  - USD varlıkta `base_currency="USD"` sonucu `"local"`la bit bit aynı.
+  - Kur başlangıçta yoksa `ValueError`.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/fx.py`, `src/stratlab/ui/logic.py`, `tests/test_fx.py`
+
+**Kapsam dışı:**
+- Toplu çalıştırma ve deney tanımına bağlamak (sonra ayrı görev).
+- Enflasyona göre reel getiri (TÜİK verisi gerekiyor; ayrı görev).
+- Arayüz.
+
+**Örnek girdi → çıktı:** `to_usd(pd.Series([100.0, 100.0]), "TRY", ...)` (USD/TRY 10 → 20) → `[10.0, 5.0]`
+
+## [ ] G-059: Çok varlıklı portföy motoru
+
+**Hedef:** Birden çok varlığa ağırlık veren stratejiler ve eşit ağırlıklı al-tut ölçütü backtest edilebilsin. Literatürde en çok tekrar edilen sistematik bulgular portföy düzeyindedir.
+
+**Bitme şartı (test):**
+- `src/stratlab/engine/portfolio.py`:
+  - `align_closes(frames: dict[str, pd.DataFrame]) -> pd.DataFrame`: varlık başına fiyat tablolarından kapanışları ortak tarih ekseninde (bütün günlerin birleşimi) tek tabloya dizer.
+    - Bir varlığın piyasasının kapalı olduğu günde (tatil) önceki kapanış ileri doldurulur; o gün getiri 0 olur.
+    - Varlığın ilk verisinden önceki günler NaN kalır (geriye doldurma yok).
+  - `run_portfolio(closes, weights, cost_bps=0.0) -> pd.DataFrame` (`returns`, `equity`):
+    - `weights`: aynı tarih ve sütunlarla hedef ağırlıklar. t kapanışında kurulur, t+1 getirisine uygulanır (`run_backtest`'teki gibi).
+    - Gün i getirisi = Σ_j w_{i−1,j} · r_{i,j}. Kalan 1 − Σ|w| nakittir (getirisi 0).
+    - Maliyet: `cost_bps / 10000 · Σ_j |w_{i,j} − w_{i−1,j}|`; 0. gün nakitten ilk ağırlıklara geçiş.
+    - Fiyatı NaN olan varlığa ağırlık verilirse, herhangi bir günde Σ|w| > 1 ise ya da ağırlıklar −1…1 dışındaysa `ValueError`.
+  - `equal_weight(closes) -> pd.DataFrame`: her gün fiyatı olan varlıklar arasında eşit ağırlık (Σ = 1); fiyatı henüz olmayan varlığa 0.
+  - `strategy_weights(frames, strategy, params=None) -> pd.DataFrame`: her varlıkta kayıt sistemindeki stratejinin pozisyonu (yerel fiyat tablosuyla hesaplanır), varlık sayısına bölünür (eşit risk bütçesi değil, eşit sermaye).
+- Testler:
+  - İki varlık, 3 günlük elle hesaplanmış örnek.
+  - Tek varlık ve ağırlık hep 1 → `run_backtest` sonucuyla aynı (göreli fark < 1e-12).
+  - Bir varlığın tatil gününde NaN çıkmaz ve o varlığın getirisi 0.
+  - Geç başlayan varlık başlayana kadar ağırlık almaz.
+  - Aynı iki varlığın eşit ağırlıklı portföyü tek varlığın al-tut'una eşit.
+  - Hata durumları.
+
+**Dokunulacak dosyalar:** `src/stratlab/engine/portfolio.py`, `tests/test_portfolio.py`
+
+**Kapsam dışı:**
+- Para birimi çevirimi: çağıran USD'ye çevrilmiş kapanış verir (G-058 `to_usd`).
+- Nakit getirisi.
+- Fiyat kaymasıyla ağırlıkların kayması (her gün hedef ağırlığa dönüldüğü varsayılır).
+- Arayüz, toplu çalıştırma.
+- Portföy düzeyindeki yeni stratejiler (sonraki görevler).
+
+**Örnek girdi → çıktı:** `run_portfolio(closes={"A": [100, 110], "B": [100, 90]}, weights=[[0.5, 0.5], [0.5, 0.5]])["equity"]` → `[1.0, 1.0]`
+
+## [ ] G-060: Parametre taraması ve optimizasyonlu kayan pencere
+
+Önce G-055 bitmeli.
+
+**Hedef:** Her eğitim penceresinde en iyi parametre seçilsin, sadece sonraki (görülmemiş) pencerede ölçülsün ve denenen her kombinasyon deneme sayısına girsin. Bugün parametreler elle sabit ve aynı veride seçilip ölçülme riski var.
+
+**Bitme şartı (test):**
+- `src/stratlab/validation/sweep.py`:
+  - `DEFAULT_GRIDS`: 5 klasik strateji için küçük ızgaralar:
+    - `ma_crossover`: fast [10, 20, 50], slow [100, 150, 200], ma_type [sma, ema]
+    - `rsi_reversion`: window [7, 14, 21], low [20, 30], high [70, 80]
+    - `momentum_12_1`: lookback [126, 252], skip [5, 21]
+    - `bollinger_breakout`: window [10, 20, 40], k [1.5, 2.0, 2.5]
+    - `macd`: fast [8, 12], slow [21, 26], signal [5, 9]
+  - `param_grid(strategy, grid=None) -> list[dict]`: ızgaranın bütün kombinasyonları, sabit sırada. `fast` ve `slow` birlikte varsa `fast < slow` olmayanlar atlanır. Her kombinasyon stratejinin `param_specs` sınırları içinde olmalı (değilse `ValueError`).
+  - `OptimizedModel(strategy, grid, cost_bps=10.0)` (G-050 `Model` arayüzü):
+    - `fit(train_prices)`: her kombinasyonu sadece eğitim verisinde backtest eder ve Sharpe'ı en yüksek olanı döndürür. Eşitlikte ızgara sırasında ilk; Sharpe NaN olanlar en kötü sayılır.
+    - `positions` kayıt sistemindeki stratejiyi çağırır.
+    - Denenen kombinasyon sayısını `trials` alanında toplar.
+  - `optimized_walk_forward(prices, strategy, splits, grid=None, cost_bps=10.0, db_path=None, ticker=None) -> dict`: `walk_forward` sonucu + `"trials"` (pencere sayısı × kombinasyon sayısı). `db_path` verilirse her (pencere, kombinasyon) için `log_trial(..., source="tarama", period="gelistirme")`.
+- Testler (sahte veri):
+  - Kısa ortalamanın açıkça daha iyi olduğu sentetik veride `fit` beklenen parametreyi seçer.
+  - Test penceresindeki fiyatları değiştirmek o pencerenin seçilen parametresini değiştirmez (sadece eğitimi görür).
+  - `trials` ve veritabanındaki `tarama` denemesi sayısı = pencere × kombinasyon.
+  - `fast >= slow` kombinasyonları atlanır.
+  - Sınır dışı ızgara `ValueError`.
+
+**Dokunulacak dosyalar:** `src/stratlab/validation/sweep.py`, `tests/test_sweep.py`
+
+**Kapsam dışı:**
+- Komut satırı ve arayüz.
+- Paralel çalıştırma.
+- Final dönemi (tarama sadece geliştirme döneminde).
+- Bayesçi optimizasyon.
+
+**Örnek girdi → çıktı:** `len(param_grid("macd"))` → `8`; 5 pencerelik `optimized_walk_forward(..., "macd", ...)["trials"]` → `40`
+
+## [ ] G-061: Sharpe farkının anlamlılık testi
+
+**Hedef:** Bir stratejinin Sharpe oranının al-tut'unkinden yüksek olmasının şans olup olmadığı ölçülsün. G-035'teki deflated Sharpe getiri farkını ölçüyor; riski yarıya indirip biraz az kazanan strateji o testte kaybediyor.
+
+**Bitme şartı (test):**
+- `src/stratlab/validation/sharpe_test.py`: `sharpe_diff_test(ret_a, ret_b, n_boot=2000, block=None, seed=0) -> dict`.
+  - Girdi: aynı tarihli günlük getiri serileri.
+  - Döner:
+    - `diff`: yıllık Sharpe A − B (√252 ile).
+    - `p_value`: iki yönlü.
+    - `ci_low`, `ci_high`: %95 güven aralığı.
+    - `block`: kullanılan blok uzunluğu.
+  - Yöntem: eşleştirilmiş dairesel blok önyükleme (Ledoit ve Wolf 2008'deki gibi iki seriden aynı bloklar). Blok uzunluğu verilmezse `max(1, round(n ** (1/3)))`.
+    - p değeri: merkezlenmiş önyükleme farklarının (Δ*_b − Δ̂) mutlak değeri |Δ̂|'ye eşit ya da büyük olanların oranı.
+    - Güven aralığı: Δ*'ın %2,5 ve %97,5 yüzdelikleri.
+  - Aynı `seed` aynı sonucu verir. Uzunluk ya da tarih farklıysa, 30 günden azsa ya da NaN varsa `ValueError`. Standart sapması 0 olan seri → `diff` NaN, `p_value` 1.0.
+- Testler:
+  - Aynı iki seri → `diff` 0, `p_value` 1.0.
+  - A = B + sabit günlük %0,1 (aynı gürültü, 1000 gün) → `p_value` < 0,01 ve güven aralığı 0'ı içermez.
+  - Aynı dağılımdan 20 bağımsız çift (sabit tohumlar) → `p_value` < 0,05 olan çift sayısı ≤ 3.
+  - Aynı tohum → aynı sonuç.
+  - Hata durumları.
+
+**Dokunulacak dosyalar:** `src/stratlab/validation/sharpe_test.py`, `tests/test_sharpe_test.py`
+
+**Kapsam dışı:** Karşılaştırma sayfasına ve toplu çalıştırmaya eklemek (sonra ayrı görev); çoklu test düzeltmesi.
+
+**Örnek girdi → çıktı:** `sharpe_diff_test(r, r)` → `{"diff": 0.0, "p_value": 1.0, ...}`
+
 ## Faz 2 – Sonraki görevler (taslak, ajan bunları almaz; şablona çevrilecek)
 
-Sıra (2026-11-29): haber başlığı arşivi → döviz çevirimi → çok varlıklı portföy → parametre taraması → araştırma ajanı.
+Sıra (2026-11-29, ikinci güncelleme): G-056 … G-061 göreve çevrildi (ertesi gün açılışında işlem, ödünç maliyeti, döviz çevirimi, portföy motoru, parametre taraması, Sharpe farkı testi). Kalanlar:
 
+- Reel getiri: TÜİK TÜFE (ve ABD CPI) verisi `veri/enflasyon/` altında (Claude ekler); enflasyona göre reel sonuç seçeneği.
+- Döviz çevirimini ve portföy motorunu toplu çalıştırmaya ve deney tanımına bağlamak.
+- Portföy düzeyindeki stratejiler: varlık sınıfları arasında trend takibi, volatilite hedefleme, kesitsel momentum.
+- Tam endeks bileşenleri (BIST 30, DAX 40, NASDAQ-100) ve hayatta kalma yanlılığı notu.
+- Sharpe farkı testini karşılaştırma sayfasına eklemek.
 - Haber başlığı arşivi (RSS): merkez bankası ve şirket duyurularının başlığı, bağlantısı ve yayın zamanı; sadece sona eklenen, zaman damgalı kayıt (G-054 ile aynı ilke). Metnin tamamı saklanmaz.
-- Döviz çevirimi: varlık para birimi haritası (`currency_of`, G-051), `TRY=X` ve `EURUSD=X` ile USD bazında sonuç; USD'de nakit getirisi USD faiziyle.
-- Çok varlıklı portföy: takvim hizalama (piyasaların tatil günleri farklı), varlık başına ağırlık, eşit ağırlıklı al-tut ölçütü; portföy düzeyindeki stratejiler (varlık sınıfları arasında trend takibi, volatilite hedefleme, kesitsel momentum) için gerekli.
-- Arayüze nakit getirisi seçeneği (G-052'nin `ui/app.py` kısmı).
-- Kayan pencere değerlendirmesi: sabit parametreyle yıllara göre sonuç tablosu.
-- Parametre taraması: strateji başına ızgara, sonuçlar veritabanına, deneme sayısı kaydı.
-- Optimizasyonlu kayan pencere testi: her eğitim penceresinde en iyi parametre, sonraki pencerede test.
-- Karşılaştırma sayfasına grafikler (Sharpe farkı ısı haritası, sermaye eğrileri).
-- Risk ayarlı üstünlük testi: G-035'teki DSR getiri farkını ölçer; riski yarıya indirip biraz az kazanan bir strateji bu testte kaybeder. Sharpe farkının anlamlılığı ayrıca test edilmeli (Ledoit ve Wolf 2008, 'Robust performance hypothesis testing with the Sharpe ratio'; önyükleme ile).
+- Arayüze nakit getirisi, işlem zamanı ve para birimi seçenekleri.
+- Deney geçmişi sayfası (tanım, kod sürümü, deneme sayısı, sonuç).
+- Faz 3: strateji ve nedensellik kartı veri modeli ve arayüzden girişi; araştırma ajanı (günlük deney bütçesi, sadece geliştirme dönemi, JSON deney tanımı; final testini insan onaylar).
 
 Not: `HEDEF.md` Faz 2'de yukarıdaki kayan pencere, parametre taraması ve döviz çevirimine ek olarak tam endeks bileşenleri (BIST 30, DAX 40, NASDAQ-100) de var. Faz 2 bunlar bitince biter.
 
