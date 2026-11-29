@@ -4,11 +4,10 @@ import json
 import streamlit as st
 import pandas as pd
 
-from stratlab.data.universe import UNIVERSE, all_tickers
-from stratlab.data.symbols import select_symbols
+from stratlab.data.symbols import load_symbols
 from stratlab.scan.screener import scan
-from stratlab.ui.charts import strategy_overlays, price_chart
-from stratlab.data.store import read_prices
+from stratlab.ui.charts import price_chart
+from stratlab.data.store import read_prices, update_store
 
 st.set_page_config(page_title="Tarayıcı | Strateji Laboratuvarı", layout="wide")
 
@@ -18,38 +17,45 @@ st.markdown("Belirlediğiniz koşula uyan sembolleri bütün piyasada arayın.")
 with st.sidebar:
     st.header("⚙️ Tarama Ayarları")
     
-    universe_type = st.selectbox(
-        "Sembol Grubu",
-        ["Hepsi", "BIST", "DAX", "Nasdaq", "Endeksler", "Emtia", "XU100", "BIST30"]
-    )
-    
+    # Sembol kümeleri G-062 listesinden: hepsi, grup ya da endeks (izleme listeleri G-067'de eklenecek).
+    symbols_df = load_symbols()
+    groups = sorted(symbols_df["group"].dropna().unique())
+    indices = sorted({name for names in symbols_df["indices"] for name in names})
+    choices = ["Hepsi"] + [f"Grup: {g}" for g in groups] + [f"Endeks: {i}" for i in indices]
+    universe_type = st.selectbox("Sembol kümesi", choices, key="universe_select")
     if universe_type == "Hepsi":
-        symbols = all_tickers()
-    elif universe_type == "XU100":
-        symbols = select_symbols(index="XU100")
-    elif universe_type == "BIST30":
-        symbols = select_symbols(index="BIST30")
+        symbols = symbols_df["symbol"].tolist()
+    elif universe_type.startswith("Grup: "):
+        symbols = symbols_df.loc[symbols_df["group"] == universe_type[6:], "symbol"].tolist()
     else:
-        symbols = UNIVERSE.get(universe_type.lower(), [])
+        name = universe_type[8:]
+        symbols = symbols_df.loc[symbols_df["indices"].apply(lambda names: name in names), "symbol"].tolist()
 
     st.info(f"Toplam {len(symbols)} sembol taranacak.")
+    # Tarayıcı depodan okur (G-063); depo boşsa ya da eskiyse önce buradan doldurulur.
+    if st.button("Depodaki veriyi güncelle", key="update_store_button", use_container_width=True):
+        with st.spinner("Fiyatlar indiriliyor..."):
+            report = update_store(symbols, start="2015-01-01", end=(pd.Timestamp.now() + pd.Timedelta(days=1)).strftime("%Y-%m-%d"))
+        st.success(f"{len(report['yazilan'])} sembol güncellendi.")
+        if report["hatalar"]:
+            st.warning("İndirilemeyen: " + ", ".join(report["hatalar"]))
 
     condition = st.text_area(
-        "Arama Koşulu",
+        "Arama Koşulu", key="condition_input",
         value="close > sma(close, 200) and rsi(close, 14) < 30",
         help="Örn: close > sma(close, 200) and rsi(close, 14) < 30"
     )
 
     cols_json = st.text_area(
-        "Ek Sütunlar (JSON)",
+        "Ek Sütunlar (JSON)", key="columns_input",
         value='{"RSI": "rsi(close, 14)", "SMA200": "sma(close, 200)"}',
         help='{"Sütun Adı": "Formül"}'
     )
 
-    asof_date = st.date_input("Tarama Tarihi (Asof)", value=pd.Timestamp.now())
-    timeframe = st.selectbox("Zaman Dilimi", ["1d", "1w", "1mo"])
+    asof_date = st.date_input("Tarama Tarihi (Asof)", value=pd.Timestamp.now(), key="asof_input")
+    timeframe = st.selectbox("Zaman Dilimi", ["1d", "1w", "1mo"], key="timeframe_select")
 
-    scan_button = st.button("🚀 Taramayı Başlat", use_container_width=True)
+    scan_button = st.button("🚀 Taramayı Başlat", use_container_width=True, key="scan_button")
 
 if scan_button:
     try:

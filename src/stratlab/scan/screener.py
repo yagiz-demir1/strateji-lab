@@ -5,6 +5,10 @@ from stratlab.data.store import read_prices
 from stratlab.indicators.formula import evaluate, parse_formula
 
 
+class _NotBoolean(Exception):
+    """Koşul formülü mantıksal sonuç vermedi (bütün taramayı durdurur)."""
+
+
 def scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None) -> pd.DataFrame:
     """Seçilen sembollerde verilen koşulu ve ek sütunları hesaplar.
 
@@ -25,9 +29,9 @@ def scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None)
         if columns:
             for name, form_text in columns.items():
                 parsed_cols[name] = parse_formula(form_text)
-    except Exception as e:
+    except ValueError as e:
         # Ana formüllerden biri bile ayrıştırılamazsa bütün tarama iptal olur.
-        raise ValueError(f"Formül ayrıştırma hatası: {e}")
+        raise ValueError(f"Formül ayrıştırma hatası: {e}") from e
 
     for symbol in sorted(symbols):
         try:
@@ -38,13 +42,10 @@ def scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None)
 
             # Koşulu değerlendir
             cond_series = evaluate(parsed_condition, df)
-            if cond_series.empty:
-                errors[symbol] = "Hesaplama sonucu boş"
-                continue
-
-            # Son değer True (veya 0'dan farklı) ise koşula uyuyor demektir
-            match = cond_series.iloc[-1]
-            if not match:
+            if cond_series.dtype != bool:
+                # Koşul formülü mantıksal olmalı ("close + 1" sembol hatası değil, formül hatası: tarama durur).
+                raise _NotBoolean(f"Koşul mantıksal (doğru/yanlış) olmalı: {condition}")
+            if cond_series.empty or not bool(cond_series.iloc[-1]):
                 continue
 
             # Satır verilerini topla
@@ -68,7 +69,9 @@ def scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None)
 
             results.append(row)
 
-        except Exception as e:
+        except _NotBoolean as e:
+            raise ValueError(str(e)) from None
+        except Exception as e:  # bir sembolün verisi ya da hesabı diğerlerini durdurmasın (görev tanımı)
             errors[symbol] = str(e)
 
     res_df = pd.DataFrame(results)
@@ -77,5 +80,6 @@ def scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None)
         cols = ["symbol", "date", "close"] + list(parsed_cols.keys())
         res_df = pd.DataFrame(columns=cols)
 
-    res_df.attrs["errors"] = errors
-    return res_df.sort_values("symbol")
+    res_df = res_df.sort_values("symbol").reset_index(drop=True)
+    res_df.attrs["errors"] = errors  # sıralamadan sonra: attrs her işlemde korunmayabilir
+    return res_df
