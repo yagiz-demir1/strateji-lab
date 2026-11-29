@@ -903,3 +903,108 @@ def test_run_full_tests_passes_clean_tests(tmp_path):
                                             encoding="utf-8")
     passed, _ = ajan.run_full_tests(tmp_path)
     assert passed
+
+
+# --- OpenRouter yedeği (Claude, 29.11) ---
+
+
+def openrouter_response(content, model="nvidia/nemotron:free"):
+    body = {"model": model, "choices": [{"message": {"role": "assistant", "content": content}}],
+            "usage": {"prompt_tokens": 100, "completion_tokens": 20}}
+    return io.BytesIO(json.dumps(body).encode("utf-8"))
+
+
+def fake_openrouter(monkeypatch, outcomes):
+    seen = []
+
+    def urlopen(request, timeout):
+        seen.append({"url": request.full_url, "headers": dict(request.header_items()),
+                     "body": json.loads(request.data.decode("utf-8"))})
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(ajan.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(ajan.time, "sleep", lambda seconds: None)
+    return seen
+
+
+def test_openrouter_client_parses_fenced_json_and_counts_usage(monkeypatch):
+    reply = '```json\n{"files": [], "notes": "tamam"}\n```'
+    seen = fake_openrouter(monkeypatch, [openrouter_response(reply)])
+    usage = ajan.Usage()
+    client = ajan.OpenRouterClient("or-anahtar", usage)
+    assert client("GÖREV") == {"files": [], "notes": "tamam"}
+    assert seen[0]["url"] == ajan.OPENROUTER_URL
+    assert seen[0]["headers"]["Authorization"] == "Bearer or-anahtar"
+    assert seen[0]["body"]["model"] == "openrouter/free"
+    assert "GÖREV" in seen[0]["body"]["messages"][1]["content"]
+    assert "Yanıt biçimi" in seen[0]["body"]["messages"][1]["content"]
+    assert usage.requests == 1 and usage.prompt_tokens == 100 and usage.output_tokens == 20
+    assert usage.models == ["openrouter:nvidia/nemotron:free"]  # yönlendiricinin seçtiği model
+
+
+def test_openrouter_daily_limit_and_no_credit_are_quota(monkeypatch):
+    fake_openrouter(monkeypatch, [http_error(429, '{"error": {"message": "Rate limit exceeded: free-models-per-day"}}')])
+    with pytest.raises(ajan.QuotaExhausted):
+        ajan.OpenRouterClient("k", ajan.Usage())("x")
+    fake_openrouter(monkeypatch, [http_error(402, '{"error": {"message": "Insufficient credits"}}')])
+    with pytest.raises(ajan.QuotaExhausted):
+        ajan.OpenRouterClient("k", ajan.Usage())("x")
+
+
+def test_openrouter_waits_on_minute_limit_and_retries_bad_json(monkeypatch):
+    outcomes = [http_error(429, '{"error": {"message": "Rate limit exceeded: free-models-per-min"}}'),
+                openrouter_response("bu JSON değil"),
+                openrouter_response('{"files": [], "notes": "ok"}')]
+    seen = fake_openrouter(monkeypatch, outcomes)
+    assert ajan.OpenRouterClient("k", ajan.Usage())("x")["notes"] == "ok"
+    assert len(seen) == 3
+
+
+def test_openrouter_server_errors_raise_service_unavailable(monkeypatch):
+    fake_openrouter(monkeypatch, [http_error(502), http_error(503), TimeoutError("zaman aşımı")])
+    with pytest.raises(ajan.ServiceUnavailable):
+        ajan.OpenRouterClient("k", ajan.Usage())("x")
+
+
+def test_openrouter_bad_key_is_model_error(monkeypatch):
+    fake_openrouter(monkeypatch, [http_error(401, '{"error": {"message": "No auth credentials found"}}')])
+    with pytest.raises(ajan.ModelError) as info:
+        ajan.OpenRouterClient("k", ajan.Usage())("x")
+    assert not isinstance(info.value, (ajan.QuotaExhausted, ajan.ServiceUnavailable))
+
+
+def test_chain_goes_gemini_then_cursor_then_openrouter():
+    def gemini(prompt):
+        raise ajan.QuotaExhausted("gemini bitti")
+
+    def cursor(prompt):
+        raise ajan.QuotaExhausted("cursor bitti")
+
+    chain = ajan.ModelChain(ajan.ModelChain(gemini, cursor, "cursor"), lambda p: {"from": "openrouter"}, "openrouter")
+    assert chain("x") == {"from": "openrouter"}
+    assert chain("y") == {"from": "openrouter"}
+
+
+@pytest.mark.parametrize(
+    ("model", "yedek", "expected"),
+    [("openrouter", "", "OpenRouterClient"), ("", "evet", "ModelChain"), ("", "", "GeminiClient")],
+)
+def test_main_wires_openrouter(monkeypatch, model, yedek, expected):
+    captured = {}
+
+    def fake_run(root, model_call, model_name, today, usage, **kwargs):
+        captured["call"] = model_call
+        return ajan.Result(True, "tamam")
+
+    monkeypatch.setattr(ajan, "run", fake_run)
+    monkeypatch.setattr(ajan, "report", lambda *a, **k: None)
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.delenv("CURSOR_API_KEY", raising=False)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "o")
+    monkeypatch.setenv("GEMINI_MODEL", model)
+    monkeypatch.setenv("AJAN_OPENROUTER_YEDEK", yedek)
+    assert ajan.main() == 0
+    assert type(captured["call"]).__name__ == expected

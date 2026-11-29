@@ -57,6 +57,10 @@ CURSOR_TASK = (
     "Hiçbir dosya yazma ve komut çalıştırma; yanıtın sadece istenen tek JSON nesnesi olsun."
 )
 # Cursor'a geçirilen ortam değişkenleri: GH_TOKEN ve GEMINI_API_KEY bilerek yok.
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+# Ücretsiz modeller arasında yönlendiren model adı: ücretsiz model listesi sık değiştiği için tek bir ada bağlanmaz.
+OPENROUTER_DEFAULT_MODEL = "openrouter/free"
+OPENROUTER_TIMEOUT = 600  # bir OpenRouter isteğinin süre sınırı (saniye)
 CURSOR_ENV_KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "XDG_CONFIG_HOME", "XDG_CACHE_HOME")
 CURSOR_LIMIT_WORDS = ("usage limit", "rate limit", "quota", "limit reached", "out of usage", "credits",
                       "upgrade", "insufficient")
@@ -758,6 +762,101 @@ class CursorClient:
         raise ModelError(f"Cursor iki denemede kullanılabilir yanıt vermedi. {last_problem}")
 
 
+class OpenRouterClient:
+    """OpenRouter'ı (birçok modele tek anahtarla erişim) yedek model olarak çağırır.
+
+    OpenAI uyumlu sohbet arayüzü kullanılır; yanıt metnindeki JSON ayrıştırılır, dosyaları FileWriter yazar.
+    Ücretsiz modellerde sınır istek sayısıdır: dakikada 20; günde 50 (hesaba toplam 10 $ yüklenince 1.000).
+    Günlük sınır ya da kredi bitince QuotaExhausted, dakikalık sınırda bekleyip yeniden dener.
+    """
+
+    def __init__(self, api_key: str, usage: Usage, model: str = OPENROUTER_DEFAULT_MODEL,
+                 max_requests: int = MAX_REQUESTS, timeout: float = OPENROUTER_TIMEOUT):
+        self.api_key = api_key
+        self.usage = usage
+        self.model = (model or OPENROUTER_DEFAULT_MODEL).strip()
+        self.max_requests = max_requests
+        self.timeout = timeout
+
+    @property
+    def label(self) -> str:
+        return f"openrouter:{self.model}"
+
+    def _request(self, prompt: str) -> urllib.request.Request:
+        body = json.dumps({
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": f"{prompt}\n\n{JSON_REPLY_FORMAT}"},
+            ],
+        }).encode("utf-8")
+        return urllib.request.Request(OPENROUTER_URL, data=body, headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
+            "X-Title": "strateji-lab ajan",
+        })
+
+    def __call__(self, prompt: str) -> dict:
+        last_problem = ""
+        server_errors = 0
+        for attempt in range(6):
+            if self.usage.requests >= self.max_requests:
+                raise ModelError(f"Bu çalışmadaki istek sınırına ({self.max_requests}) ulaşıldı. {last_problem}")
+            self.usage.requests += 1
+            try:
+                with urllib.request.urlopen(self._request(prompt), timeout=self.timeout) as response:
+                    data = json.load(response)
+            except urllib.error.HTTPError as err:
+                detail = err.read().decode("utf-8", "replace")
+                if err.code == 402:
+                    raise QuotaExhausted(f"OpenRouter kredisi yetersiz: {detail[:300]}") from None
+                if err.code == 429:
+                    remaining = (err.headers or {}).get("X-RateLimit-Remaining") if err.headers else None
+                    if "per-day" in detail.lower() or "per day" in detail.lower() or remaining == "0":
+                        raise QuotaExhausted(f"OpenRouter günlük ücretsiz istek sınırı doldu: {detail[:300]}") from None
+                    last_problem = "OpenRouter dakikalık sınır; 30 sn beklendi."
+                    print(last_problem, flush=True)
+                    time.sleep(30)
+                    continue
+                if err.code >= 500:
+                    last_problem = f"OpenRouter sunucu hatası {err.code}."
+                else:
+                    raise ModelError(f"OpenRouter HTTP {err.code}: {detail[:500]}") from None
+            except (urllib.error.URLError, TimeoutError, OSError) as err:
+                last_problem = f"OpenRouter bağlantı hatası: {err}"
+            else:
+                if "error" in data and not data.get("choices"):
+                    last_problem = f"OpenRouter hata döndürdü: {json.dumps(data['error'])[:300]}"
+                    print(last_problem, flush=True)
+                    server_errors += 1
+                    if server_errors >= 3:
+                        raise ServiceUnavailable(last_problem)
+                    time.sleep(20)
+                    continue
+                meta = data.get("usage") or {}
+                self.usage.prompt_tokens += int(meta.get("prompt_tokens") or 0)
+                self.usage.output_tokens += int(meta.get("completion_tokens") or 0)
+                choices = data.get("choices") or []
+                text = (choices[0].get("message") or {}).get("content") if choices else ""
+                try:
+                    parsed = parse_json_reply(text or "")
+                except ModelError as err:
+                    last_problem = str(err)
+                    print(f"OpenRouter: {last_problem}", flush=True)
+                    continue
+                answered_by = str(data.get("model") or self.model)
+                self.usage.models.append(f"openrouter:{answered_by}")
+                return parsed
+            server_errors += 1
+            print(last_problem, flush=True)
+            if server_errors >= 3:
+                raise ServiceUnavailable(last_problem)
+            time.sleep(20 * (attempt + 1))
+        if last_problem.startswith(("OpenRouter sunucu", "OpenRouter bağlantı", "OpenRouter dakikalık")):
+            raise ServiceUnavailable(last_problem)
+        raise ModelError(f"OpenRouter birkaç denemede kullanılabilir yanıt vermedi. {last_problem}")
+
+
 class ModelChain:
     """Önce ana istemciyi (Gemini) kullanır; kotası dolar ya da Google cevap vermezse çalışmanın
     geri kalanında yedek istemciye (Cursor) geçer."""
@@ -1243,6 +1342,21 @@ def main() -> int:
         print("CURSOR_API_KEY var ama Cursor komut satırı bulunamadı; Cursor yedeği kapalı.", flush=True)
     if model_name == "cursor" and model_call is client:
         print("Model 'cursor' seçildi ama Cursor kullanılamıyor.", file=sys.stderr)
+        return 1
+    openrouter_key = os.environ.get("OPENROUTER_API_KEY", "")
+    if openrouter_key:
+        openrouter = OpenRouterClient(openrouter_key, client.usage, model=os.environ.get("OPENROUTER_MODEL", ""))
+        if model_name == "openrouter":
+            # Elle çalıştırırken model "openrouter" seçilirse sadece OpenRouter kullanılır (kalite denemesi).
+            model_call = openrouter
+        elif os.environ.get("AJAN_OPENROUTER_YEDEK", "").strip().lower() in ("evet", "1", "true"):
+            model_call = ModelChain(model_call, openrouter, openrouter.label)
+            print(f"OpenRouter yedeği açık ({openrouter.label}).", flush=True)
+        else:
+            print("OpenRouter anahtarı var; kendiliğinden yedek olarak kullanılması kapalı (AJAN_OPENROUTER_YEDEK).",
+                  flush=True)
+    if model_name == "openrouter" and not openrouter_key:
+        print("Model 'openrouter' seçildi ama OPENROUTER_API_KEY yok.", file=sys.stderr)
         return 1
     result = run(Path.cwd(), model_call, model_name, date.today().isoformat(), client.usage)
     report(result, client.usage, model_name)
