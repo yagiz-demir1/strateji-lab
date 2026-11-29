@@ -348,3 +348,8 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-11-29 · Tarayıcı modülü eklendi
 
 - **Neden:** Çok sayıda sembolü hızlıca süzmek ve formül bazlı teknik tarama yapabilmek için DuckDB deposu ve G-065 formül dili birleştirildi. Hatalı sembollerin taranmayı durdurmaması için `attrs['errors']` mekanizması kullanıldı.
+
+## 2026-11-29 · Öncelik: kullanıcının kendi stratejisi (formül + eklenti), sonra diğerleri
+
+- **Karar:** Kuyruk sırası G-069 (formülle strateji) → G-070 (atölye sayfası) → G-072 (kartlar ve eklentiler toplu çalıştırmada ve deneylerde) → G-067 (izleme listeleri) → G-059 … G-061.
+- **Neden:** Yağız (29.11): "sistemin sadece belirli stratejileri denemesini istemiyorum; kendi stratejisini oluşturabilen bir sistem istiyorum." Formül (arayüzde, güvenli) ve Python eklentisi (dosya olarak) birlikte desteklenir; arayüze serbest Python kodu yazma alanı konmaz (sistem ileride herkese açık olursa kod çalıştırma riski).
