@@ -4,6 +4,11 @@ Bu dosya `HEDEF.md`'deki fazların nasıl kodlanacağını anlatır: sıra, çek
 
 Son güncelleme: 2026-11-28 (Claude, kullanıcı isteğiyle).
 
+> **Yeni yön (2026-11-29, Yağız onayı):** TradingView benzeri, Python'la strateji yazılan, davetli arkadaşlara açık özel site.
+> - Arayüz Streamlit'ten web uygulamasına geçiyor (FastAPI + Lightweight Charts).
+> - Görev sırası `BACKLOG.md` "Yeni hedef" bölümünde, gerekçe `KARARLAR.md`'de.
+> - Aşağıdaki çekirdek ilkeler (aynı pozisyon arayüzü, eklentiler, deney tanımı, eğit/test ayrımı, sabit final dönemi) aynen geçerli.
+
 ## Varılacak yer (sırayla)
 
 1. **Grafik:** TradingView tarzı fiyat grafiği (G-043).

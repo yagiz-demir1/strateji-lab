@@ -1339,6 +1339,239 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `scan(["A", "B", "C"], "close > sma(close, 3)", columns={"SMA3": "sma(close, 3)"})` → koşula uyan semboller ve `SMA3` sütunu
 
+## Yeni hedef: TradingView benzeri özel site (2026-11-29, Yağız onayı)
+
+Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araştırması, Finansallar. Kararlar ve gerekçeleri `KARARLAR.md`'de (2026-11-29 · Yeni hedef). Sıra:
+1. Veri ve web iskeleti (G-073 … G-077).
+2. Ekranın parçaları (aşağıdaki taslak).
+3. En son giriş, kod yalıtımı ve yayın.
+
+"**Yapan:** Claude" yazan görevleri ajan almaz (bkz. `KARARLAR.md`).
+
+## [ ] G-073: Sembol evreni: BIST 30, DAX 40 ve NASDAQ-100 bileşenleri, emtialar, dövizler
+
+**Yapan:** Claude (bileşen listeleri güncel kaynaktan alınır; ezberden yazılmaz).
+
+**Hedef:** Sembol listesinde en az 180 sembol olsun: üç endeksin bugünkü bütün bileşenleri, ana endeksler, emtialar ve dövizler.
+
+**Bitme şartı (test):**
+- `veri/semboller.csv`:
+  - `BIST30` etiketli tam 30, `DAX40` etiketli tam 40 sembol. `NASDAQ100` etiketli sembol sayısı kaynaktaki bileşen sayısına eşit (`veri/semboller_kaynak.md`'de yazar; Alphabet'in iki hisse sınıfı yüzünden 100'den fazla olabilir).
+  - BIST hisseleri `.IS` ile biter, `TRY`, `Europe/Istanbul`. DAX hisseleri `.DE` ile biter, `EUR`, `Europe/Berlin`. NASDAQ hisseleri `USD`, `America/New_York`.
+  - En az 8 emtia: altın, gümüş, WTI, Brent, doğalgaz, bakır, buğday, mısır.
+  - En az 5 döviz, yeni varlık sınıfı `doviz` ile: USD/TRY, EUR/TRY, EUR/USD…
+  - Ana endeksler: XU100, XU030, DAX, NASDAQ-100, S&P 500.
+  - Her hissede `name` ve `sector` (Türkçe) dolu.
+- `veri/semboller_kaynak.md`: her listenin kaynağı ve alındığı tarih.
+- `src/stratlab/data/symbols.py`: `doviz` geçerli varlık sınıfıdır.
+- Testler (`tests/test_symbol_universe.py`): yukarıdaki sayılar, sonekler, para birimleri, saat dilimleri, emtia ve döviz sayısı; toplam ≥ 180; sembol tekrarı yok.
+
+**Dokunulacak dosyalar:** `veri/semboller.csv`, `veri/semboller_kaynak.md`, `src/stratlab/data/symbols.py`, `tests/test_symbol_universe.py`
+
+**Kapsam dışı:**
+- Geçmişteki bileşenler (hayatta kalma yanlılığı; `HEDEF.md` bilinen sınırlar).
+- BIST 100'ün tamamı.
+- Verinin indirilmesi (depo ayrı güncellenir).
+
+**Örnek girdi → çıktı:** `select_symbols(index="DAX40")` → 40 sembol; `select_symbols(asset_class="doviz")` → `["USDTRY=X", "EURTRY=X", …]`
+
+## [ ] G-074: Web arka ucu: FastAPI iskeleti, sembol ve mum API'si
+
+**Yapan:** Claude (mimari iskelet; sonraki web görevleri bunu örnek alır).
+
+**Hedef:** Yeni arayüzün veri aldığı yerel bir sunucu olsun. Sunucu sembol listesini ve depodaki mumları JSON olarak verir.
+
+**Bitme şartı (test):**
+- `src/stratlab/web/app.py`, `create_app(source=None, store_root=None) -> FastAPI`:
+  - `GET /api/symbols`: semboller dosya sırasıyla gelir. Alanlar `symbol`, `name`, `group`, `exchange`, `currency`, `asset_class`, `sector`, `indices`.
+  - `GET /api/candles?symbol=THYAO.IS&timeframe=1d`:
+    - Dönen alanlar: `symbol`, `name`, `currency`, `timeframe`, `candles`.
+    - `candles`: `[{time, open, high, low, close, volume}]`, eskiden yeniye. `time` UNIX saniyesidir (UTC).
+    - Zaman dilimleri `1d`, `1w`, `1mo`. Saatlikler (`1h`, `2h`, `4h`) G-076'dan sonra açılır; şimdilik 400 ve Türkçe mesaj döner.
+  - Sembol depoda yoksa veri indirilir ve depoya yazılır (`update_store`, 2000-01-01'den bugüne), sonra depodan okunur.
+  - Hatalar: bilinmeyen sembol → 404, bilinmeyen zaman dilimi → 400, veri kaynağı hatası → 502. Mesajlar Türkçe.
+  - `GET /`: ön yüz (`static/index.html`). `/static/...` altındaki dosyalar da sunulur.
+  - `.js` dosyaları `text/javascript` türüyle sunulur. Neden: Windows kayıt defteri bunu `text/plain` yapabiliyor, o zaman tarayıcı modülleri yüklemiyor.
+- `src/stratlab/web/__main__.py`: `python -m stratlab.web` sunucuyu `127.0.0.1:8000`'de başlatır (sadece bu bilgisayardan erişilir) ve tarayıcıyı açar.
+- `requirements.txt`: fastapi, uvicorn, httpx (testler için).
+- Testler (`tests/test_web_api.py`, sahte kaynak, geçici depo):
+  - Sembol listesi.
+  - Mumlar: sayı, sıra, ilk mumun değerleri, UNIX zamanı. Haftalık mumlar.
+  - Depoda olmayan sembol: kaynak 1 kez çağrılır, ikinci istekte çağrılmaz.
+  - 404, 400 ve 502 durumları.
+  - `.js` türü.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/__init__.py`, `src/stratlab/web/app.py`, `src/stratlab/web/__main__.py`, `requirements.txt`, `tests/test_web_api.py`
+
+**Kapsam dışı:** giriş ve hesaplar, göstergeler (G-078), saatlik veri (G-076), ağdan erişim.
+
+**Örnek girdi → çıktı:** `GET /api/candles?symbol=AAPL&timeframe=1w` → `{"symbol": "AAPL", "timeframe": "1w", "candles": [{"time": 1704412800, "open": …}, …]}`
+
+## [ ] G-075: Web ön yüzü iskeleti: siyah-gri tema, mum grafiği, mum bilgisi, zaman dilimleri, sembol listesi
+
+**Yapan:** Claude (mimari iskelet).
+
+Önce G-074 bitmeli.
+
+**Hedef:** `python -m stratlab.web` açılınca taslaktaki ana ekranın iskeleti görünsün:
+- üstte sembol arama ve zaman dilimleri,
+- ortada hacimli mum grafiği,
+- sol üstte yazıyla mum bilgisi,
+- sağda sembol listesi.
+
+**Bitme şartı (test):**
+- `src/stratlab/web/static/`: `index.html`, `css/app.css`, `js/app.js`, `js/format.js`, `js/timeframes.js`, `vendor/lightweight-charts.standalone.production.js` (Lightweight Charts 5, lisansıyla).
+- `js/format.js`:
+  - `formatPrice(1234.5)` → `"1.234,50"`.
+  - `formatChange(prevClose, close)` → `"+1,20 (+%0,41)"`.
+  - `legendParts(bar, prevClose)`: açılış, yüksek, düşük, kapanış, değişim ve yön.
+- `js/timeframes.js`: 1s, 2s, 4s, 1G, 1H, 1A; hangilerinin hazır olduğu (saatlikler G-076'ya kadar kapalı).
+- Grafik:
+  - Siyah zemin, gri ızgara, yeşil/kırmızı mumlar, altta hacim.
+  - Sağda fiyat ölçeği ve son fiyat etiketi.
+  - İmleç gezdikçe sol üstteki A/Y/D/K ve değişim güncellenir.
+  - Logaritmik ölçek düğmesi.
+- Sağ panel: hazır listeler (BIST 30, DAX 40, NASDAQ 100, Emtia, Döviz, Endeksler) ve semboller. Tıklanan sembol grafiğe gelir.
+- Taslaktaki diğer yerler boş ama yerinde: çizim araçları (solda), alt panel.
+- Testler:
+  - `tests/test_web_frontend.py`: sayfadaki gerekli öğe kimlikleri var. Bağlanan bütün `js` ve `css` dosyaları 200 ile sunuluyor.
+  - `tests/js/*.test.mjs` (`node --test`): `format.js` ve `timeframes.js`. Node kurulu değilse Python testi bunları atlar.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/` altındaki dosyalar, `tests/test_web_frontend.py`, `tests/js/`, `baslat_web.bat`
+
+**Kapsam dışı:** göstergeler (G-078), çizim araçları, izleme listesi düzenleme, Python editörü, Finansallar sekmesi.
+
+**Örnek girdi → çıktı:** `formatChange(292.0, 293.2)` → `"+1,20 (+%0,41)"`
+
+## [ ] G-076: Saatlik veri ve 2 saatlik, 4 saatlik mumlar
+
+**Hedef:** 1 saatlik mumlar indirilip depoya yazılsın, 2 ve 4 saatlik mumlar bunlardan üretilsin. Depodaki eski saatlik veri silinmesin; böylece geçmiş zamanla uzar (ücretsiz kaynak sadece son ~2 yılı veriyor).
+
+**Bitme şartı (test):**
+- `src/stratlab/data/intraday.py`:
+  - `load_hourly(symbol, source=None) -> pd.DataFrame`:
+    - Varsayılan kaynak yfinance: `period="730d"`, `interval="1h"`, `auto_adjust=True`. `source(symbol)` verilirse o çağrılır.
+    - Sütunlar `open`, `high`, `low`, `close`, `volume` (küçük harf).
+    - İndeks saat dilimli ve UTC'dir, eskiden yeniye sıralıdır. Kapanışı boş satırlar atılır.
+    - Kaynak saat dilimsiz zaman verirse `ValueError` (hangi saat olduğu belirsiz).
+  - `resample_hours(df, hours, timezone) -> pd.DataFrame`:
+    - `hours` 1, 2 ya da 4; başka değer → `ValueError`. `hours=1` girdinin kopyasıdır.
+    - Gruplama: sembolün yerel saatinde (`timezone`, ör. `Europe/Istanbul`) her işlem günü ayrı gruplanır. Günler arası birleştirme yok.
+      - Gruplar o günün ilk saatlik mumunun saatinden başlar, `hours` saatlik dilimlerdir.
+      - Saate göre gruplanır, sıraya göre değil: arada eksik mum varsa sonraki dilimler kaymaz.
+      - Günün son dilimi eksik olabilir (ör. ABD'de 9:30–13:30 ve 13:30–16:00).
+    - Mumun değerleri: açılış ilk mumun, yüksek en yüksek, düşük en düşük, kapanış son mumun; hacim toplam.
+    - Mumun zamanı dilimdeki ilk saatlik mumun zamanıdır (UTC).
+  - `update_hourly_store(symbols, source=None, root=None) -> dict`:
+    - Her sembol için yeni veri, depodaki 1 saatlik veriyle birleştirilir. Aynı zaman varsa yeni değer geçerlidir; depoda olup yeni veride olmayan eski satırlar kalır.
+    - `1h`, `2h` ve `4h` depoya yazılır (`store.write_prices`). Saat dilimi sembol listesinden gelir (`get_symbol(...)["timezone"]`).
+    - Bir sembolün hatası diğerlerini durdurmaz. Döner: `{"yazilan": [...], "hatalar": {sembol: mesaj}}` (`update_store` gibi).
+  - `read_hourly(symbol, timeframe="1h", root=None) -> pd.DataFrame`: depodan okur, saat dilimi korunur.
+- Testler (sahte kaynak, geçici depo):
+  - BIST: iki gün, 10:00–17:00 arası 8'er mum → 4 saatlikte 4 mum (değerler elle hesaplanmış), 2 saatlikte 8 mum.
+  - ABD: 9:30–15:30 arası 7 mum → 2 mum (4 + 3), ikincisi 13:30'da başlar.
+  - Eksik mum (11:00 yok) → dilimler kaymaz.
+  - `hours=3` → `ValueError`. Saat dilimsiz kaynak → `ValueError`.
+  - Birleştirme: eski satırlar kalır, çakışan saat güncellenir. 2 ve 4 saatlik mumlar depodan okunur.
+  - Listede olmayan sembol `hatalar`a girer, diğerleri yazılır.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g076.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/intraday.py`, `tests/test_intraday.py`
+
+**Kapsam dışı:**
+- Web API'de saatlik zaman dilimlerini açmak (sonraki görev).
+- Motorda ve metriklerde saatlik getiri (yıllıklandırma 252 gün varsayıyor).
+- 1 saatten kısa mumlar.
+- Zamanlanmış güncelleme.
+
+**Örnek girdi → çıktı:** `resample_hours(bist_1h, 4, "Europe/Istanbul")` (iki gün, 8'er mum) → 4 satır; ilk mumun zamanı 10:00 İstanbul (07:00 UTC)
+
+## [ ] G-077: Finansal tablolar verisi (gelir tablosu, bilanço, nakit akışı, özet oranlar)
+
+**Hedef:** Seçili hissenin finansal tabloları yıllık ve çeyreklik olarak tek biçimde alınsın; bulunamayan kalem boş (`None`) kalsın. Finansallar sekmesi (taslak) bunu gösterecek.
+
+**Bitme şartı (test):**
+- `src/stratlab/data/fundamentals.py`:
+  - `ITEMS`: tablo başına sabit, sıralı kalemler (kod adı → Türkçe başlık).
+    - `income`: `revenue` Hasılat, `gross_profit` Brüt kâr, `ebitda` FAVÖK, `operating_income` Esas faaliyet kârı, `net_income` Net kâr, `eps` Hisse başı kâr.
+    - `balance`: `total_assets` Toplam varlıklar, `total_liabilities` Toplam yükümlülükler, `equity` Özkaynaklar, `cash` Nakit ve benzerleri, `total_debt` Toplam borç.
+    - `cashflow`: `operating_cash_flow` İşletme faaliyetlerinden nakit, `capex` Yatırım harcamaları, `free_cash_flow` Serbest nakit akışı.
+  - Kaynaktaki (Yahoo) satır adları → kod adı:
+    - Gelir tablosu: `Total Revenue`, `Gross Profit`, `EBITDA`, `Operating Income`, `Net Income`, `Diluted EPS`. `Diluted EPS` yoksa `Basic EPS` kullanılır.
+    - Bilanço: `Total Assets`, `Total Liabilities Net Minority Interest`, `Stockholders Equity`, `Cash And Cash Equivalents`, `Total Debt`.
+    - Nakit akışı: `Operating Cash Flow`, `Capital Expenditure`, `Free Cash Flow`.
+  - `get_financials(symbol, period="annual", source=None, cache_dir=None, max_age_days=7) -> dict`:
+    - `period`: `annual` ya da `quarterly`; başka değer → `ValueError`.
+    - Hisse için döner:
+      - `symbol`, `available: True`, `currency` (kaynaktaki `financialCurrency`, yoksa sembolün para birimi), `period`.
+      - `columns`: eskiden yeniye. Yıllıkta `"2024"`, çeyreklikte `"2025 Ç3"` (dönem sonu ayına göre). Yıllıkta en fazla son 5, çeyreklikte son 8 sütun.
+      - `income`, `balance`, `cashflow`: her biri `ITEMS` sırasıyla `[{"key", "title", "values"}]`. `values` sütun sırasıyla sayı ya da `None`; eksik kalem ve NaN → `None`.
+      - `stats`:
+        - Kaynaktan: `market_cap` (`marketCap`), `pe` (`trailingPE`), `pb` (`priceToBook`), `dividend_yield` (`trailingAnnualDividendYield`, kesir).
+        - Son yıllık sütundan hesaplanan: `net_margin` = net kâr / hasılat, `roe` = net kâr / özkaynak, `debt_to_equity` = toplam borç / özkaynak.
+        - Değer yoksa `None`.
+    - Hisse olmayan varlık (endeks, emtia, döviz) için `{"symbol", "available": False, "asset_class", "message"}` döner. Mesaj Türkçedir (ör. "Emtia için finansal tablo yok."). Kaynak çağrılmaz.
+    - Bilinmeyen sembol → `KeyError` (`get_symbol` gibi).
+    - Önbellek: sonuç `cache_dir`'e yazılır (varsayılan `.cache/finansallar/`). `max_age_days`'den yeni önbellek varsa kaynak çağrılmaz. Bozuk önbellek dosyası → yeniden indirilir.
+    - Kaynak hatası yükselir; sessizce boş sonuç dönmez.
+  - Kaynak arayüzü `source(symbol) -> dict`:
+    - Anahtarlar: `income_annual`, `income_quarterly`, `balance_annual`, `balance_quarterly`, `cashflow_annual`, `cashflow_quarterly`. Her biri bir DataFrame: satırlar Yahoo kalem adları, sütunlar dönem sonu tarihleri (Yahoo'daki gibi yeniden eskiye olabilir).
+    - Ayrıca `info` (sözlük).
+    - Varsayılan kaynak yfinance `Ticker`: `income_stmt`, `quarterly_income_stmt`, `balance_sheet`, `quarterly_balance_sheet`, `cashflow`, `quarterly_cashflow`, `info`.
+    - Eksik anahtar ya da boş tablo → o tablonun bütün değerleri `None`.
+- Testler (sahte kaynak, geçici önbellek): sütun sırası ve etiketleri, eksik kalem ve NaN → `None`, `Basic EPS` yedeği, 5/8 sütun sınırı, oranlar, hisse olmayan varlık (kaynak çağrılmaz), önbellek (ikinci çağrıda kaynak çağrılmaz; `max_age_days=0` → çağrılır), bilinmeyen sembol.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g077.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/fundamentals.py`, `tests/test_fundamentals.py`
+
+**Kapsam dışı:**
+- Arayüz (Finansallar sekmesi, taslak).
+- Endeks bileşenleri ve ağırlıkları.
+- Strateji testinde finansal veri. Neden: kaynak açıklanma tarihini vermiyor, geleceğe bakma riski var; nokta-zamanlı kayıt sonra.
+
+**Örnek girdi → çıktı:** `get_financials("THYAO.IS")["income"][0]` → `{"key": "revenue", "title": "Hasılat", "values": [52e9, 88e9, …]}`
+
+## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
+
+Ekranın parçaları:
+- **G-078 Web: göstergeler.**
+  - Kayıtlı göstergelerin listesi ve hesaplanmış seriler API'den gelir.
+  - Ön yüzde "Göstergeler" menüsü, fiyat üstü ya da alt panel (Lightweight Charts 5 panelleri).
+  - Değer etiketleri sağdaki ölçekte. Formülle yazılan göstergeler de eklenebilir.
+- **Web: saatlik zaman dilimleri açılır** (G-076'dan sonra).
+- **Web: izleme listesi paneli** (G-067'den sonra):
+  - Liste seçimi, ekle/çıkar, sürükleyerek sıralama, bölüm başlıkları.
+  - Son fiyat ve günlük değişim.
+- **Çizim araçları 1:**
+  - Çizimlerin veri biçimi ve sembol başına kaydı (API).
+  - İmleç, trend çizgisi, yatay çizgi.
+  - Seçme, taşıma, silme; kilitle, gizle, hepsini sil.
+- **Çizim araçları 2:** Fibonacci düzeltme oranları, ölçüm (fiyat farkı, yüzde, mum sayısı), dikdörtgen, metin, paralel kanal, mıknatıs.
+- **Python strateji arayüzü:**
+  - `@strateji` ile işaretlenen fonksiyon; `f` fiyat alanları, `g` gösterge kısayolları (`g.rsi`, `g.sma`…).
+  - Fonksiyon `giris, cikis` döndürür → pozisyon.
+  - Geleceğe bakma testi her strateji için otomatik.
+- **Kodu ayrı süreçte çalıştırma (yerel):** zaman ve bellek sınırı, izinli içe aktarmalar. Bu bir kaza önleyicidir, güvenlik değildir.
+- **Strateji testi paneli:**
+  - Editör, "Test et" düğmesi.
+  - Metrikler ve al-tut, deflated Sharpe uyarısı; her test deneme olarak sayılır.
+  - İşlem listesi (G-070), sermaye eğrisi.
+  - Al/sat işaretleri açılıp kapanabilir.
+- **Kayıtlı stratejilerim:** kod dosya olarak kaydedilir ve yüklenir. Toplu çalıştırma ve deneylerde kullanılır (G-072 ile).
+- **Finansallar sekmesi** (G-077'den sonra): özet oranlar, grafikler, tablolar; eksik kalem "–".
+- **Tarayıcı sayfası:** formül koşuluyla bütün sembollerde arama (G-068 çekirdeği).
+- **Yapay zeka araştırma sayfası:** aday stratejiler, deflated Sharpe, kayan pencere, final testine bir kez gönderme. Araştırma ajanı Faz 3.
+- **Streamlit arayüzünü kaldırmak:** web uygulaması aynı işleri yapınca.
+
+Giriş ve yayın (en son):
+- **Hesaplar ve giriş:**
+  - Davetli kullanıcılar; parola özeti, oturum çerezi.
+  - Her kullanıcının kendi listeleri, çizimleri ve stratejileri.
+- **Gerçek yalıtım:** kullanıcı kodu ağsız, salt okunur, CPU/bellek/süre sınırlı bir konteynerde çalışır. Site açılmadan önce şart.
+- **Barındırma:** seçenekler ve aylık maliyet karşılaştırılır, Yağız seçer. Hesapları Yağız açar.
+
 ## [ ] G-069: Formülle strateji
 
 Önce G-065 bitmeli.
@@ -1373,11 +1606,9 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `get("formul").func(prices, giris="close > 102", cikis="close < 101")` (kapanış 100, 103, 104, 100, 102, 103) → `[0, 1, 1, 0, 0, 1]`
 
-## [ ] G-070: Strateji atölyesi sayfası
+## [ ] G-070: Atölyenin hesapları: işlem listesi ve strateji kartları
 
-Önce G-066 ve G-069 bitmeli.
-
-**Hedef:** Tek sayfada sembol seçilsin, giriş ve çıkış formülü yazılsın, backtest çalıştırılsın. Sonuçlar, al/sat noktalı grafik ve işlem listesi görülsün; beğenilen strateji kart olarak kaydedilsin.
+**Hedef:** Bir stratejinin işlemleri tek tek listelensin ve formülle yazılan strateji kart olarak kaydedilip yüklensin. (29.11 akşamı daraltıldı: Streamlit sayfası yazılmaz; bu fonksiyonları yeni web arayüzünün strateji testi paneli kullanır. Bkz. KARARLAR, yeni hedef.)
 
 **Bitme şartı (test):**
 - `src/stratlab/ui/workshop.py` (saf fonksiyonlar):
@@ -1392,25 +1623,17 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
     - Aynı ad varsa `ValueError` (üzerine yazılmaz).
     - Formüller kaydetmeden önce doğrulanır.
   - `load_cards(directory=None) -> list[dict]`.
-- `src/stratlab/ui/pages/4_Atolye.py` (bileşen anahtarları testler için sabit: `atolye_symbol`, `atolye_giris`, `atolye_cikis`, `atolye_yon`, `atolye_run`, `atolye_kart_adi`, `atolye_hipotez`, `atolye_kaydet`; formül ve kart adı `text_input`, hipotez `text_area`, yön `selectbox`, ikisi düğme; veritabanı `STRATLAB_DB`, yoksa `results/sonuclar.sqlite`):
-  - Sembol, tarih, maliyet, giriş/çıkış formülü, yön.
-  - "Çalıştır": `run_selected(..., strategy="formul", params=...)` ve her çalıştırma deneme olarak kaydedilir (`log_trial`, kaynak `"atolye"`).
-  - Metrik tablosu ve al-tut karşılaştırması.
-  - Al/sat işaretli grafik (G-066 göstergeleri de seçilebilir).
-  - İşlem listesi.
-  - "Kart olarak kaydet" (ad ve hipotez alanı).
-  - Kayıtlı kartları yükleme.
 - Testler:
   - `trade_list`: elle hesaplanmış 2 işlemli örnek (biri açık kalan).
   - Kart kaydet, yükle; aynı ad hatası; hatalı formülle kayıt hatası.
-  - `AppTest`: sayfa sahte kaynakla açılır, çalıştırınca metrikler ve işlem listesi görünür, veritabanında `atolye` kaynaklı 1 deneme olur.
 
 **Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g070.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
-**Dokunulacak dosyalar:** `src/stratlab/ui/workshop.py`, `src/stratlab/ui/pages/4_Atolye.py`, `tests/test_workshop.py`
+**Dokunulacak dosyalar:** `src/stratlab/ui/workshop.py`, `tests/test_workshop.py`
 
 **Kapsam dışı:**
-- Kartları kayıt sistemine strateji olarak kaydetmek (sonra).
+- Sayfa ya da arayüz (yeni web arayüzünde ayrı görev).
+- Kartları kayıt sistemine strateji olarak kaydetmek (G-072).
 - Parametre optimizasyonu (G-060).
 - Paylaşma.
 
@@ -1450,11 +1673,9 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `veri/stratejiler/rsi_dip.json` (`{"name": "rsi_dip", "giris": "rsi(close, 14) < 30", "cikis": "rsi(close, 14) > 50", "yon": "uzun", "hypothesis": "..."}`) → `load_card_strategies()` → `["kart:rsi_dip"]`; `python -m stratlab.batch --strategies all` çalıştırmasında `kart:rsi_dip` satırları
 
-## [ ] G-067: İzleme listeleri ve çoklu grafik
+## [ ] G-067: İzleme listelerinin kaydı
 
-Önce G-066 bitmeli.
-
-**Hedef:** Kullanıcı sembol listeleri (izleme listesi) kaydetsin ve bir listedeki sembolleri aynı göstergelerle yan yana küçük grafiklerde görsün.
+**Hedef:** Kullanıcının sembol listeleri (izleme listesi) kaydedilsin, düzenlensin ve silinsin. (29.11 akşamı daraltıldı: Streamlit'te çoklu grafik sayfası yazılmaz; listeleri yeni web arayüzünün sağ paneli kullanır. Bkz. KARARLAR, yeni hedef.)
 
 **Bitme şartı (test):**
 - `src/stratlab/ui/watchlists.py`:
@@ -1465,22 +1686,18 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - Kayıt atomiktir (geçici dosya + ad değiştirme).
   - Hazır listeler (dosyada olmasa da görünür, silinemez): `BIST30`, `DAX40`, `NASDAQ100`, `Emtia` (`select_symbols` ile).
   - `grid_layout(n, columns=3) -> list[list[int]]`: n grafiğin satır/sütun yerleşimi.
-- `src/stratlab/ui/pages/2_Grafik.py`:
-  - "Tek grafik / Çoklu grafik" seçimi.
-  - Çoklu grafikte izleme listesi seçilir. Listedeki her sembol, G-066'daki gösterge seçimleriyle küçük bir grafikte çizilir (en fazla 12; fazlası için uyarı).
-  - Liste oluşturma, düzenleme ve silme.
 - Testler:
   - Kaydet–yükle–sil.
   - Bilinmeyen sembol ve boş ad hataları.
   - Hazır listeler silinemez.
   - `grid_layout(7, 3)` → `[[0, 1, 2], [3, 4, 5], [6]]`.
-  - `AppTest`: 4 sembollü listeyle çoklu grafik hatasız açılır ve 4 grafik çizilir.
 
 **Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g067.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
-**Dokunulacak dosyalar:** `src/stratlab/ui/watchlists.py`, `src/stratlab/ui/pages/2_Grafik.py`, `tests/test_watchlists.py`
+**Dokunulacak dosyalar:** `src/stratlab/ui/watchlists.py`, `tests/test_watchlists.py`
 
 **Kapsam dışı:**
+- Sayfa ya da arayüz (yeni web arayüzünde ayrı görev).
 - Grafikler arası imleç senkronizasyonu.
 - Fiyat alarmları.
 - Canlı veri.
