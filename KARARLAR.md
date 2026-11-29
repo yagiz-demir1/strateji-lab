@@ -262,3 +262,23 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karar:** `load_rates` dosya yoksa boş seri döner, dosya bozuksa `ValueError` verir.
 
 - **Neden:** Bozuk dosyanın sessizce '%0 faiz' sayılması TL stratejilerini fark edilmeden kötü gösterir.
+
+## 2026-11-29 — Önbellekte ölçek kontrolü (düzeltilmiş fiyatlar)
+
+
+
+- **Karar:** Önbelleğe eksik kısım eklenirken önbellekteki son (baş kısımda ilk) geçerli gün de yeniden indirilir. O günün kapanışı göreli 1e-6'dan fazla değişmişse eski önbellek atılır ve bütün aralık tek seferde indirilir.
+
+- **Neden:** yfinance `auto_adjust=True` geçmiş fiyatları her yeni temettü ve bölünmede yeniden ölçekler. Eski ölçekteki parça yeni ölçekteki parçayla birleşince birleşme gününde sahte bir getiri oluşuyordu: 2'ye 1 bölünmede −%50, temettüde temettü kadar. BIST'te bedelsiz sermaye artırımları sık olduğu için bu, TL varlıklarda önbellek her güncellendiğinde sonuçları bozabiliyordu.
+
+- **Bedel:** Her artımlı indirme 1 gün fazla veri ister; ölçek değişince bütün aralık yeniden indirilir (temettü başına bir kez).
+
+
+
+## 2026-11-29 — Geleceğe bakma testi
+
+
+
+- **Karar:** `tests/test_no_lookahead.py` kayıt sistemindeki her stratejiyi (eklentiler dahil), kural kurucudaki her göstergeyi ve bütün gösterge fonksiyonlarını kesilmiş veriyle dener: t gününde kesilen verinin sonucu, bütün verinin ilk t günüyle bit bit aynı olmalı.
+
+- **Neden:** Ajan yeni strateji ve gösterge yazdıkça geleceğe bakan bir hata (shift(-1), center=True, bütün serinin ortalaması) sonuçları sessizce şişirebilir; bu test her yeni stratejiyi otomatik yakalar. Varsayılan parametreyle çalışmayan yeni strateji için teste örnek parametre eklenmelidir.

@@ -62,7 +62,14 @@ def cci(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 20) -> 
     tp = (high + low + close) / 3.0
     tp_sma = tp.rolling(window=window).mean()
 
-    mad = tp.rolling(window=window).apply(lambda x: np.mean(np.abs(x - np.mean(x))), raw=True)
+    # Ortalama mutlak sapma: her pencere için mean(|x − mean(x)|). Eskiden rolling.apply(lambda) ile gün gün
+    # Python'da hesaplanıyordu; kayan pencere görünümüyle aynı işlemler tek seferde yapılır (sonuç bit bit aynı).
+    tp_v = tp.to_numpy(dtype=float)
+    mad_v = np.full(len(tp_v), np.nan)
+    if len(tp_v) >= window:
+        windows = np.lib.stride_tricks.sliding_window_view(tp_v, window)
+        mad_v[window - 1:] = np.mean(np.abs(windows - np.mean(windows, axis=1, keepdims=True)), axis=1)
+    mad = pd.Series(mad_v, index=tp.index)
     
     cci_series = pd.Series(np.nan, index=close.index)
     valid_mask = (mad > 0) & tp_sma.notna()

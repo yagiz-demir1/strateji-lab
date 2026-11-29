@@ -105,15 +105,11 @@ def rule_positions(prices: pd.DataFrame, entry: Rule, exit: Rule) -> pd.Series:
     """Giriş kuralı doğru olunca 1, çıkış kuralı doğru olunca 0; arada önceki pozisyon korunur."""
     entry_signal = rule_signal(prices, entry).to_numpy()
     exit_signal = rule_signal(prices, exit).to_numpy()
-    positions = np.zeros(len(prices), dtype=int)
-    current = 0
-    for i in range(len(prices)):
-        if entry_signal[i]:
-            current = 1
-        elif exit_signal[i]:
-            current = 0
-        positions[i] = current
-    return pd.Series(positions, index=prices.index)
+    # Giriş günü 1, (giriş yoksa) çıkış günü 0, diğer günler önceki pozisyon: olayları yazıp ileri doldurmak
+    # eski gün gün döngüyle aynı sonucu verir (giriş öncelikli; başlangıç 0).
+    events = np.where(entry_signal, 1.0, np.where(exit_signal, 0.0, np.nan))
+    positions = pd.Series(events, index=prices.index).ffill().fillna(0.0).astype(int)
+    return positions
 
 
 def rule_to_dict(rule: Rule) -> dict:
