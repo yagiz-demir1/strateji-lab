@@ -208,3 +208,16 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 - **Karar:** önbellek `read_csv(..., float_precision="round_trip")` ile okunur.
 - **Neden:** varsayılan hızlı okuyucu son basamakta sapıyordu; ilk çalıştırma (kaynaktan) ile sonrakiler (önbellekten) farklı metrik ve veri özeti veriyordu. Tekrar üretilebilirlik (ilke 6) için veri bit bit aynı olmalı.
+
+## 2026-11-29 · Cursor, Gemini'den sonra son yedek model
+
+- **Karar:** bütün Gemini modellerinin günlük kotası dolunca ya da Google cevap vermeyince, o çalışmanın geri kalanında Cursor komut satırı (`agent -p`) kullanılır. Sadece `CURSOR_API_KEY` gizli değişkeni eklenmişse açılır; yoksa ajan eskisi gibi sadece Gemini kullanır. Elle çalıştırırken model `cursor` seçilirse sadece Cursor kullanılır (karşılaştırma için). Model `CURSOR_MODEL` depo değişkeniyle seçilir (boşsa Cursor'un varsayılanı); ek bayraklar `CURSOR_EKSTRA` ile verilir.
+- **Neden:** proje sahibi Cursor'u kota dolunca devam etmek için kurdu ve Gemini ile Cursor'dan hangisinin daha iyi olduğuna veriye göre karar verilmesini istedi.
+- **Güvenlik:** Cursor'un yazma modu çalışma klasörüne dosya yazabildiği için her istek boş bir geçici klasörde, salt okunur `--mode ask` ile ve GitHub/Gemini anahtarları olmadan çalışır. Cursor sadece JSON metni döndürür; dosyaları yine `ajan.py` yazar, izin listesi ve testler aynı kalır.
+- **Maliyet:** Cursor'un kullanımı anahtarın bağlı olduğu hesabın planından düşer. Ücretli bir plan ya da ek ödeme gerekirse önce bu dosyaya yazılır (`HEDEF.md`). Sürpriz fatura olmaması için Cursor panelinde ek kullanım (on-demand) kapalı ya da sınırı 0 olmalı.
+- **Karşılaştırma:** birkaç görev boyunca ilk denemede testlerin geçmesi, inceleme düzeltmeleri, görev başına maliyet ve süre (`YOL_HARITASI.md`).
+
+## 2026-11-29 · Ajan, satır sonları "\n" yazısı olarak gelen dosyaları onarır
+
+- **Karar:** derlenemeyen ve neredeyse hiç gerçek satır sonu olmayan `.py` dosyalarında `\n` yazıları satır sonuna çevrilir; onarılmış hâl derlenirse kullanılır (tırnak onarımıyla aynı yöntem).
+- **Neden:** G-049'da `experiments/__init__.py` bu yüzden bozuk gelmişti. Aynı çalışmada test dosyası ise satır sonları tamamen silinmiş ve yarıda kesilmiş geldi; bu onarılamaz, ajan o durumda yine başarısız sayılır.
