@@ -305,3 +305,7 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-11-29 · Ertesi gün açılışında işlem (next_open) için vektörel hesaplama
 
 - **Neden:** Python döngüsü yerine NumPy kullanılarak binlerce testin saniyeler içinde bitmesi sağlandı. Hesaplama gece getirisi, maliyet ve gün içi getiri olarak üç ayrı çarpanın birleşimiyle modülerleştirildi.
+
+## 2026-11-29 · Veri deposu için zaman dilimi bazlı klasör yapısı ve sütunlu Parquet biçimi seçildi.
+
+- **Neden:** Parquet büyük veri taramalarında CSV'ye göre çok daha hızlıdır ve veri tiplerini korur. DuckDB ile tüm depoya tek bir SQL görünümü üzerinden erişim sağlanarak analitik sorgu kapasitesi artırıldı.
