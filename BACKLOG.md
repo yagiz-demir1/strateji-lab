@@ -966,7 +966,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `daily_cash_returns(pd.DatetimeIndex(["2025-01-03", "2025-01-06"]), pd.Series([36.0], index=pd.to_datetime(["2025-01-01"])))` → `[0.0, 1.36 ** (3 / 365) - 1]`
 
-## [ ] G-052: Nakit getirisini hesaplara bağlamak
+## [x] G-052: Nakit getirisini hesaplara bağlamak
 
 Önce G-051 bitmeli.
 

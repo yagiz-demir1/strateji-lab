@@ -99,6 +99,7 @@ def test_validate_spec_fills_defaults_without_todays_date():
         "end": None,
         "cost_bps": 10.0,
         "period": "gelistirme",
+        "cash": True,
     }
 
 

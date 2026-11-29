@@ -1,8 +1,10 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049)."""
+"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049, G-052)."""
 
+import os
 import pandas as pd
 from stratlab.data.loader import load_prices
 from stratlab.data.cleaning import clean_prices
+from stratlab.data.rates import currency_of, load_rates, daily_cash_returns
 from stratlab.strategies import STRATEGIES
 from stratlab.strategies.registry import get as get_strategy
 from stratlab.ui.params import build_strategy
@@ -27,11 +29,12 @@ def run_selected(
     end: str,
     cost_bps: float,
     source=None,
-    cache_dir: str = ".cache/prices",
+    cache_dir: str | None = None,
     period: str | None = None,
     params: dict | None = None,
     rules: tuple | None = None,
     cutoff: str | None = None,
+    cash: bool = True,
 ) -> dict:
     """Seçilen varlık ve strateji için backtest çalıştırır.
 
@@ -41,7 +44,11 @@ def run_selected(
     bu parametrelerle kurulur; verilmezse STRATEGIES'teki varsayılan sürüm kullanılır. rules = (giriş, çıkış)
     verilirse strateji yerine kural kurucu (G-042) kullanılır; dönem kesmesi aynı biçimde uygulanır.
     cutoff verilirse dönem sınırı bu tarihtir (G-045); verilmezse kayan 2 yıl (G-030).
+    cash=True ise varlığın para birimine göre faiz verisi yüklenir ve nakit getirisi hesaplanır (G-052).
     """
+    if cache_dir is None:
+        cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
+
     df = load_prices(ticker, start, end, source=source, cache_dir=cache_dir)
     
     # G-023: Veri temizliği
@@ -58,7 +65,7 @@ def run_selected(
         positions = strat_func(close)
     else:
         # G-049: kayıt sistemindeki diğer stratejiler (kombinasyon, kural, eklentiler) fiyat tablosuyla çalışır;
-        # bilinmeyen ad → ValueError (registry.get).
+        # bilinmeyen ad -> ValueError (registry.get).
         positions = get_strategy(strategy).func(df, **(params or {}))
 
     # G-030: Eğer period belirtilmişse veriyi ve pozisyonları ayrılmış döneme kes
@@ -79,9 +86,17 @@ def run_selected(
         positions = positions.loc[target_df.index]
         df = df.loc[target_df.index]
 
-    strat_bt = run_backtest(close, positions, cost_bps=cost_bps)
+    # G-052: Nakit getirisi hesaplama (split sonrası güncel df.index kullanılmalı)
+    cash_curr = currency_of(ticker)
+    rates = load_rates(cash_curr)
+    rates_found = not rates.empty
+    cash_returns = None
+    if cash:
+        cash_returns = daily_cash_returns(df.index, rates)
+
+    strat_bt = run_backtest(close, positions, cost_bps=cost_bps, cash_returns=cash_returns)
     benchmark_positions = pd.Series(1, index=close.index)
-    bench_bt = run_backtest(close, benchmark_positions, cost_bps=cost_bps)
+    bench_bt = run_backtest(close, benchmark_positions, cost_bps=cost_bps, cash_returns=cash_returns)
 
     t_count = trade_count(positions)
     h_rate = hit_rate(close, positions)
@@ -91,13 +106,14 @@ def run_selected(
         "Al-tut Toplam Getiri": total_return(bench_bt["equity"]),
         "Yıllık Getiri": annual_return(strat_bt["equity"]),
         "Yıllık Volatilite": annual_volatility(strat_bt["equity"]),
-        "Sharpe Oranı": sharpe(strat_bt["equity"]),
+        "Sharpe Oranı": sharpe(strat_bt["equity"], cash_returns=cash_returns),
+        "Al-tut Sharpe Oranı": sharpe(bench_bt["equity"], cash_returns=cash_returns),
         "En Büyük Düşüş": max_drawdown(strat_bt["equity"]),
         "İşlem Sayısı": t_count,
         "İsabet Oranı": h_rate,
     }
 
-    comp_df = comparison_table(strat_bt["equity"], bench_bt["equity"])
+    comp_df = comparison_table(strat_bt["equity"], bench_bt["equity"], cash_returns=cash_returns)
 
     return {
         "strat_equity": strat_bt["equity"],
@@ -107,4 +123,7 @@ def run_selected(
         "notes": notes,
         "prices": df,
         "positions": positions,
+        "cash_currency": cash_curr,
+        "cash_rates_found": rates_found,
+        "cash_returns": cash_returns,
     }

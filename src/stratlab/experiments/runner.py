@@ -1,4 +1,4 @@
-"""Deney motoru: bir deney tanımını çalıştırır ve tekrar üretilebilir biçimde kaydeder (G-049).
+"""Deney motoru: bir deney tanımını çalıştırır ve tekrar üretilebilir biçimde kaydeder (G-049, G-052).
 
 Hesaplar arayüzle aynıdır (run_selected, G-019; sabit final sınırı G-045). Her deney experiments tablosuna
 tanım, özet, kod sürümü (git commit) ve veri özetiyle yazılır ve deneme sayısına (trials, G-039) girer.
@@ -7,6 +7,7 @@ tanım, özet, kod sürümü (git commit) ve veri özetiyle yazılır ve deneme 
 import hashlib
 import json
 import math
+import os
 import subprocess
 from contextlib import closing
 from datetime import date, datetime, timezone
@@ -79,15 +80,18 @@ def run_experiment(
     spec: dict,
     db_path: str,
     source=None,
-    cache_dir: str = ".cache/prices",
+    cache_dir: str | None = None,
     allow_final: bool = False,
 ) -> dict:
     """Deney tanımını çalıştırır, sonucu kaydeder ve döndürür.
 
     Döner: spec (doğrulanmış tanım), spec_hash, code_version, data_hash, period, end_used, metrics,
     bench_metrics (al-tut), excess_stats (al-tut'a göre fazla getiri, G-035), trial_id, experiment_id.
-    period="final" ve allow_final=False → ValueError.
+    period="final" ve allow_final=False -> ValueError.
     """
+    if cache_dir is None:
+        cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
+
     validated = validate_spec(spec)
     period = validated["period"]
     if period == "final" and not allow_final:
@@ -106,6 +110,7 @@ def run_experiment(
         period=period,
         params=strategy["params"],
         cutoff=holdout_start(),
+        cash=validated["cash"],
     )
 
     strat_eq, bench_eq = res["strat_equity"], res["bench_equity"]
@@ -114,7 +119,7 @@ def run_experiment(
         "Toplam Getiri": total_return(bench_eq),
         "Yıllık Getiri": annual_return(bench_eq),
         "Yıllık Volatilite": annual_volatility(bench_eq),
-        "Sharpe Oranı": sharpe(bench_eq),
+        "Sharpe Oranı": metrics.get("Al-tut Sharpe Oranı", sharpe(bench_eq, cash_returns=res.get("cash_returns"))),
         "En Büyük Düşüş": max_drawdown(bench_eq),
     })
     ex_sr_daily, ex_skew, ex_kurt = excess_return_stats(strat_eq, bench_eq)

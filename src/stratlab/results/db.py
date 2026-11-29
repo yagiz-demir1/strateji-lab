@@ -1,4 +1,4 @@
-"""SQLite veritabanı üzerinde backtest sonuçlarını ve arayüz denemelerini saklama ve okuma işlemleri (G-026, G-032, G-035, G-039)."""
+"""SQLite veritabanı üzerinde backtest sonuçlarını ve arayüz denemelerini saklama ve okuma işlemleri (G-026, G-032, G-035, G-039, G-052)."""
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -44,7 +44,8 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
             ret_kurt REAL,
             ex_sr_daily REAL,
             ex_ret_skew REAL,
-            ex_ret_kurt REAL
+            ex_ret_kurt REAL,
+            cash INTEGER
         )
         """
     )
@@ -75,6 +76,7 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
         ("ex_sr_daily", "REAL"),
         ("ex_ret_skew", "REAL"),
         ("ex_ret_kurt", "REAL"),
+        ("cash", "INTEGER"),
     ]:
         if col_name not in columns:
             conn.execute(f"ALTER TABLE runs ADD COLUMN {col_name} {col_type}")
@@ -139,6 +141,7 @@ def save_run(db_path: str, run: dict) -> int:
         "ex_sr_daily",
         "ex_ret_skew",
         "ex_ret_kurt",
+        "cash",
     ]
 
     values = [
@@ -170,6 +173,7 @@ def save_run(db_path: str, run: dict) -> int:
         run.get("ex_sr_daily"),
         run.get("ex_ret_skew"),
         run.get("ex_ret_kurt"),
+        run.get("cash", 1),
     ]
 
     placeholders = ", ".join(["?"] * len(columns))
