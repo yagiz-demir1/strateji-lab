@@ -202,7 +202,7 @@ def load_runs(db_path: str) -> pd.DataFrame:
 
 
 def log_trial(db_path: str, trial: dict) -> int:
-    """Arayüzde yapılan bir denemeyi trials tablosuna kayder ve ID döndürür (G-039)."""
+    """Arayüzde yapılan bir denemeyi trials tablosuna kaydeder ve ID döndürür (G-039)."""
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
     created_at = trial.get("created_at")

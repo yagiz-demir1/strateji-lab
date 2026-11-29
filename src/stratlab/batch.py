@@ -121,7 +121,9 @@ def run_batch(
 
                 strat_eq = res["strat_equity"]
                 # G-032: deflated Sharpe için günlük getiri istatistikleri (G-031 tanımları).
-                # G-052: mutlak Sharpe de nakit getirisine göre fazla getiriden.
+                # Hiç işlem yapmayan (getirisi sabit 0) stratejide Sharpe 0, çarpıklık 0, basıklık 3 yazılır.
+                # G-052: mutlak Sharpe de nakit getirisine göre fazla getiriden ("Sharpe Oranı" ile tutarlı);
+                # yoksa hep nakitte duran strateji TL'de faiz kadar "anlamlı" görünür.
                 strat_ret = strat_eq.pct_change()
                 cash_ret = res.get("cash_returns")
                 if cash_ret is not None:
