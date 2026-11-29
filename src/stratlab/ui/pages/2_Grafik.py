@@ -6,7 +6,6 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from stratlab.data.loader import load_prices
-from stratlab.data.universe import all_tickers
 from stratlab.data.symbols import load_symbols
 from stratlab.data.store import resample_prices
 from stratlab.indicators import registry as indicator_registry
@@ -21,24 +20,22 @@ st.write("Sembolleri, teknik göstergeleri ve formülleri grafik üzerinde incel
 
 st.sidebar.header("Ayarlar")
 
-try:
-    symbols_df = load_symbols()
-    all_syms = symbols_df["symbol"].tolist()
-    groups = ["Tümü"] + sorted(list(symbols_df["group"].dropna().unique()))
-except Exception:
-    symbols_df = None
-    all_syms = all_tickers()
-    groups = ["Tümü"]
+symbols_df = load_symbols()  # G-062 listesi; bozuksa hata görünsün (sessizce eski listeye dönülmez)
+groups = ["Tümü"] + sorted(symbols_df["group"].dropna().unique())
+indices = ["Tümü"] + sorted({name for names in symbols_df["indices"] for name in names})
 
-selected_group = st.sidebar.selectbox("Grup Süzgeci", groups, key="group_filter")
+selected_group = st.sidebar.selectbox("Grup", groups, key="group_filter")
+selected_index = st.sidebar.selectbox("Endeks", indices, key="index_filter")
 
-if symbols_df is not None and selected_group != "Tümü":
-    filtered_syms = symbols_df[symbols_df["group"] == selected_group]["symbol"].tolist()
-else:
-    filtered_syms = all_syms
-
+filtered = symbols_df
+if selected_group != "Tümü":
+    filtered = filtered[filtered["group"] == selected_group]
+if selected_index != "Tümü":
+    filtered = filtered[filtered["indices"].apply(lambda names: selected_index in names)]
+filtered_syms = filtered["symbol"].tolist()
 if not filtered_syms:
-    filtered_syms = all_syms
+    st.sidebar.warning("Bu süzgeçle sembol yok; bütün liste gösteriliyor.")
+    filtered_syms = symbols_df["symbol"].tolist()
 
 selected_symbol = st.sidebar.selectbox("Sembol", filtered_syms, key="symbol_select")
 
@@ -68,11 +65,8 @@ selected_inds = st.sidebar.multiselect("Göstergeler", available_indicators, key
 selections = []
 for ind_name in selected_inds:
     st.sidebar.markdown(f"**{ind_name.upper()} Parametreleri**")
-    try:
-        defn = indicator_registry.get(ind_name)
-        param_specs = defn.param_specs
-    except Exception:
-        param_specs = {}
+    defn = indicator_registry.get(ind_name)
+    param_specs = defn.param_specs
 
     params = {}
     for p_name, spec in param_specs.items():
@@ -105,7 +99,7 @@ for ind_name in selected_inds:
     disp = st.sidebar.selectbox(
         f"{ind_name} Konumu",
         ["fiyat", "panel"],
-        index=0 if ind_name.lower() in ["ema", "sma", "bollinger"] else 1,
+        index=0 if defn.display == "fiyat" else 1,  # varsayılan konum kayıttan (G-064)
         key=f"{ind_name}_disp",
     )
     selections.append({"name": ind_name, "params": params, "display": disp})
@@ -124,7 +118,8 @@ if selected_symbol:
 
         overlays, panels = indicator_layers(df, selections)
 
-        st.subheader(f"{selected_symbol} ({tf_options[timeframe]}) ")
+        st.subheader(f"{selected_symbol} ({tf_options[timeframe]})")
+        st.caption(f"{len(df)} mum")
 
         if chart_engine == "TradingView tarzı":
             payload = chart_payload(df, overlays=overlays, panels=panels, log_scale=log_scale)
