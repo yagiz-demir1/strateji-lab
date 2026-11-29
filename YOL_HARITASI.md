@@ -65,8 +65,8 @@ Son güncelleme: 2026-11-28 (Claude, kullanıcı isteğiyle).
 2. **İşlem sayısı ve isabet oranı sadece 0/1 pozisyonda doğru** → G-044.
 3. **Ayrılmış dönem her gün kayıyor:** "son 2 yıl" bugüne göre hesaplanıyor; final verisi zamanla geliştirme dönemine geçiyor. Arayüzden final dönemine sınırsız bakılabiliyor (sadece uyarı var) → G-045.
 4. **Önbellek her gün yeniden indiriyor:** dosya adı bitiş tarihini içeriyor → G-046.
-5. **Paket sürümleri sabit değil** (`>=`): pandas 3'te `applymap`'in kalkması bir görevi bozdu. Sürüm kilidi gerekiyor (Claude, altyapı).
-6. **Ajanın bağlamı büyüyor:** her istek bütün depo kodunu gönderiyor (~30 bin token, depo büyüdükçe artar). Görevle ilgili dosyaları seçen bağlam gerekiyor (Claude, altyapı).
+5. **Paket sürümleri sabit değil** (`>=`): pandas 3'te `applymap`'in kalkması bir görevi bozdu. Sürüm kilidi gerekiyor (Claude, altyapı). → **Çözüldü (2026-11-29):** uyumlu sürüm aralıkları.
+6. **Ajanın bağlamı büyüyor:** her istek bütün depo kodunu gönderiyor (~30 bin token, depo büyüdükçe artar). Görevle ilgili dosyaları seçen bağlam gerekiyor (Claude, altyapı). → **Çözüldü (2026-11-29):** görev odaklı bağlam ve depo haritası.
 7. **Küçükler:** `infer_freq` gelecekte değişecek (Pandas4Warning); GitHub Actions'taki Node 20 uyarısı; ajan önerilerindeki sıfır işli "Testler" çalışmaları (kırmızı işaret, testler önerideki ikinci commit'te çalışıyor).
 
 ## Kodlama ajanı: Gemini mi, Cursor mu?

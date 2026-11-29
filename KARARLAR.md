@@ -221,3 +221,20 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 - **Karar:** derlenemeyen ve neredeyse hiç gerçek satır sonu olmayan `.py` dosyalarında `\n` yazıları satır sonuna çevrilir; onarılmış hâl derlenirse kullanılır (tırnak onarımıyla aynı yöntem).
 - **Neden:** G-049'da `experiments/__init__.py` bu yüzden bozuk gelmişti. Aynı çalışmada test dosyası ise satır sonları tamamen silinmiş ve yarıda kesilmiş geldi; bu onarılamaz, ajan o durumda yine başarısız sayılır.
+
+## 2026-11-29 · Ajanın bağlamı göreve göre seçilir; depo haritası
+
+- **Karar:** modele giden bağlam sırayla: kurallar, `KARARLAR.md`'nin son 12 kararı (öncekilerin sadece başlığı), görevle ilgili dosyaların tam içeriği, bütün `src/` modüllerinin haritası (fonksiyon ve sınıf imzaları, açıklamaların ilk satırı, sabitler), kalan bütçeyle diğer dosyalar. "Görevle ilgili": görevde adı geçen dosya, modül ve fonksiyonlar; görev dosyalarının ve bunların içe aktardığı modüller (paket `__init__`'lerinin yeniden dışa aktardıkları dahil); `tests/conftest.py` ve `tests/helpers.py`. Bağlam her istekten önce yeniden kurulur; yazılan testlerin içe aktardıkları da girer.
+- **Neden:** 120.000 karakterlik sınır dolmuştu ve dosyalar alfabetik sırayla eklendiği için 76 dosya (kayıt sistemi, stratejiler, doğrulama, veritabanı, `ui/logic.py`) hiç gönderilmiyordu. Son başarısız görevler tam bu dosyalara dokunuyordu (G-048 olmayan bir fonksiyonu kullanmıştı).
+- **Alternatif:** sınırı büyütmek; istek başına token ve süre artar, depo büyüdükçe sorun geri gelir.
+
+## 2026-11-29 · Flash-Lite ile yeni görev başlatılmaz
+
+- **Karar:** `gemini-flash-lite-latest` yedek model zincirinden çıkarıldı. Güçlü modellerin (3.8 Flash, 3 Flash) günlük kotası dolunca ajan Cursor'a geçer (anahtar varsa) ya da çalışmayı kota hatasıyla bitirir; bu başarısız çalışma sayısına girmez. `AJAN_ZAYIF_MODEL_IZIN=evet` depo değişkeniyle eski davranış geri gelir. Elle çalıştırırken model olarak Flash-Lite seçmek hâlâ mümkün.
+- **Neden:** 28.11'deki çalışmalarda cevabı 3 Flash'ın verdiği 7 görevin 7'si bitti; Flash-Lite 22 görevin 12'sini bitirdi, son 5'inde hiçbirini bitiremedi. Her başarısız deneme 7–8 istek harcıyor ve görev çoğu zaman Claude tarafından yeniden yazılıyor.
+- **Bedel:** günde bitebilecek görev sayısı güçlü modellerin kotasıyla sınırlı (yaklaşık 40 istek, görev başına 3–7 istek). Darboğaz zaten inceleme.
+
+## 2026-11-29 · Paket sürümleri sabit aralıkta
+
+- **Karar:** `requirements.txt` uyumlu sürüm aralıklarıyla sabitlendi (`pandas~=3.0.5`, `numpy~=2.5.3`, `pytest~=9.1`, `streamlit~=1.67`, `plotly~=7.2`); `yfinance` sadece ana sürümde (`>=1.8,<2`).
+- **Neden:** `>=` ile her kurulum en yeni sürümü alıyordu; pandas 3'e geçiş bir görevi bozmuştu (`YOL_HARITASI.md` sorun 5). yfinance Yahoo'daki değişikliklere karşı sık düzeltildiği için ara sürümlere açık bırakıldı.
