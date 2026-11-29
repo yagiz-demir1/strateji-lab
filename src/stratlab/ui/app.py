@@ -187,7 +187,7 @@ if run_clicked:
         except Exception as log_err:  # kayıt başarısızsa gizlenmez: deneme sayısı eksik kalır
             st.warning(f"Deneme kaydedilemedi ({log_err}); deflated Sharpe'ın deneme sayısı eksik kalabilir.")
 
-        st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy} ({period_labels[selected_period]}) ")
+        st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy} ({period_labels[selected_period]})")
 
         # G-071: Çalıştırma özeti ve notlar
         st.caption(options_note(opts, result["cash_currency"], result["cash_rates_found"]))

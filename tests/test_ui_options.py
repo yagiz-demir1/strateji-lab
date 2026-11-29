@@ -31,15 +31,25 @@ def test_options_note_scenarios():
     # Normal durum
     note = options_note(opts, "TRY", True)
     assert "Sinyal günü kapanışı" in note
-    assert "0.0 bps" in note
+    assert "0 bps" in note
     assert "TRY faizi" in note
 
     # Faiz verisi yok
     note_no_rates = options_note(opts, "USD", False)
-    assert "USD %0" in note_no_rates
+    assert "USD faiz verisi yok (%0)" in note_no_rates
 
     # Nakit kapalı
     opts_no_cash = opts.copy()
     opts_no_cash["cash"] = False
     note_no_cash = options_note(opts_no_cash, "TRY", True)
     assert "kapalı" in note_no_cash.lower()
+
+
+def test_note_formats_bps_without_decimal_and_rejects_bool_borrow():
+    """İnceleme (Claude, 29.11): "50.0 bps" yerine görev örneğindeki gibi "50 bps"; True ödünç olarak kabul edilmez."""
+    note = options_note(run_options(borrow_bps=50.0), cash_currency="USD", rates_found=True)
+    assert "Ödünç: 50 bps" in note
+    import pytest
+    with pytest.raises(ValueError):
+        run_options(borrow_bps=True)
+
