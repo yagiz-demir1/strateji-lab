@@ -688,6 +688,7 @@ def test_cursor_client_runs_read_only_in_empty_temp_dir_without_secrets(tmp_path
     assert call["cmd"][call["cmd"].index("--mode") + 1] == "ask"
     assert call["cmd"][call["cmd"].index("--workspace") + 1] == call["cwd"]
     assert call["cmd"][call["cmd"].index("--output-format") + 1] == "json"
+    assert "--trust" in call["cmd"]  # CI'da klasör güveni sorusu sorulamaz
     assert not ajan.Path(call["cwd"]).resolve().is_relative_to(tmp_path.resolve())
     assert "GH_TOKEN" not in call["env"] and "GEMINI_API_KEY" not in call["env"]
     assert call["env"]["CURSOR_API_KEY"] == "cursor-anahtar"
@@ -699,12 +700,13 @@ def test_cursor_client_runs_read_only_in_empty_temp_dir_without_secrets(tmp_path
 def test_cursor_client_passes_model_and_extra_args():
     calls = []
     reply = cursor_envelope(json.dumps({"files": [], "notes": ""}))
-    client = ajan.CursorClient("agent", "k", ajan.Usage(), model="composer-2.5", extra_args="--trust",
+    client = ajan.CursorClient("agent", "k", ajan.Usage(), model="composer-2.5", extra_args="--trust --ek",
                                runner=fake_cursor(reply, calls=calls))
     client("x")
     cmd = calls[0]["cmd"]
     assert cmd[cmd.index("--model") + 1] == "composer-2.5"
-    assert cmd[-1] == "--trust"
+    assert cmd.count("--trust") == 1  # CURSOR_EKSTRA'da da yazılmışsa iki kez gönderilmez
+    assert cmd[-1] == "--ek"
 
 
 def test_parse_json_reply_accepts_fenced_or_surrounded_json():

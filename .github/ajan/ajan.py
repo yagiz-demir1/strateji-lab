@@ -700,11 +700,14 @@ class CursorClient:
         return f"cursor:{self.model or 'varsayılan'}"
 
     def command(self, workspace: str) -> list[str]:
+        # --trust: Cursor, klasöre güvenilip güvenilmediğini etkileşimli soruyor; CI'da soru sorulamaz ve istek
+        # çıkış kodu 1 ile biter (29.11 testi). Klasör bizim oluşturduğumuz boş geçici klasör ve --mode ask
+        # salt okunur; bu yüzden güvenmek risksiz.
         cmd = [self.binary, "-p", CURSOR_TASK, "--output-format", "json", "--mode", "ask",
-               "--workspace", workspace]
+               "--workspace", workspace, "--trust"]
         if self.model:
             cmd += ["--model", self.model]
-        return cmd + self.extra_args
+        return cmd + [arg for arg in self.extra_args if arg != "--trust"]
 
     def environment(self) -> dict[str, str]:
         env = {key: os.environ[key] for key in CURSOR_ENV_KEEP if key in os.environ}
