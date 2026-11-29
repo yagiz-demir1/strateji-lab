@@ -193,3 +193,18 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 - **Karar:** final dönemi 2024-11-29 ve sonrasıdır (G-045). Sınır sadece bir final testi yapıldıktan sonra, bu dosyaya yazılan bir kararla ileri alınır.
 - **Neden:** "son 2 yıl" her gün bugüne göre hesaplandığı için sınır her gün kayıyor ve final verisi zamanla geliştirme dönemine geçiyordu. Sabit sınırda yeni gelen veri final dönemine eklenir; geliştirme verisi değişmez.
+
+## 2026-11-29 · Deney tanımı: sabit varsayılanlar, açık uçlu bitiş
+
+- **Karar:** deney tanımında verilmeyen alanlar sabit varsayılan alır: `start` 2015-01-01, `cost_bps` 10, `period` gelistirme. `end` verilmezse `None` kalır ve çalıştırma anında bugüne kadar kullanılır (kullanılan tarih sonuçta `end_used`). Bilinmeyen alanlar reddedilir.
+- **Neden:** varsayılan olarak bugünün tarihi yazılsaydı aynı tanımın özeti her gün değişirdi (`YOL_HARITASI.md` ilke 3). Yeni gelen veri tanımı değil veriyi değiştirir; bu fark deney kaydındaki `data_hash` ile görülür (ilke 6).
+
+## 2026-11-29 · `run_selected` kayıt sistemindeki bütün stratejileri çalıştırır
+
+- **Karar:** 5 klasik strateji eskisi gibi `build_strategy` ile kurulur; diğer kayıtlı stratejiler (kombinasyon, kural, eklentiler) `registry.get(ad).func(fiyatlar, **parametreler)` ile çalışır (G-049).
+- **Neden:** deney motoru ve ileride araştırma ajanı aynı hesap yolunu kullanmalı; kombinasyonlar ancak böyle denenebilir. Klasik stratejilerin yolu değişmediği için arayüz sonuçları aynı kalır.
+
+## 2026-11-29 · Fiyat önbelleği CSV'si tam hassasiyetle okunur
+
+- **Karar:** önbellek `read_csv(..., float_precision="round_trip")` ile okunur.
+- **Neden:** varsayılan hızlı okuyucu son basamakta sapıyordu; ilk çalıştırma (kaynaktan) ile sonrakiler (önbellekten) farklı metrik ve veri özeti veriyordu. Tekrar üretilebilirlik (ilke 6) için veri bit bit aynı olmalı.

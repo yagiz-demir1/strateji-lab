@@ -78,3 +78,18 @@ def test_one_file_per_ticker(tmp_path, sample_df):
     load_prices("TEST", "2024-01-01", "2024-02-01", source=source, cache_dir=str(cache_dir))
     load_prices("TEST", "2024-01-01", "2024-04-01", source=source, cache_dir=str(cache_dir))
     assert sorted(p.name for p in cache_dir.iterdir()) == ["TEST.csv", "TEST.json"]
+
+
+def test_cached_prices_equal_source_prices_exactly(tmp_path):
+    """Önbellekten okunan fiyatlar kaynaktan ilk gelenlerle birebir aynıdır (son basamak dahil, G-049)."""
+    import numpy as np
+
+    dates = pd.bdate_range("2020-01-01", "2020-12-31")
+    close = pd.Series(100 * np.exp(np.cumsum(np.random.default_rng(1).normal(0, 0.01, len(dates)))), index=dates)
+
+    def source(ticker, start, end):
+        return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1000})
+
+    first = load_prices("X", "2020-01-01", "2021-01-01", source=source, cache_dir=str(tmp_path))
+    second = load_prices("X", "2020-01-01", "2021-01-01", source=source, cache_dir=str(tmp_path))
+    assert (first["close"].to_numpy() == second["close"].to_numpy()).all()
