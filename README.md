@@ -38,6 +38,12 @@ Komut yazmadan açmak için:
    - sonuç veritabanı yoksa toplu çalıştırmayı yapar,
    - arayüzü Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
 3. **Kapatmak:** görev çubuğundaki "Strateji Laboratuvarı" komut penceresini kapatın.
+4. **Kaldırmak:** `kaldir.bat` dosyasına çift tıklayın. Önce silinecekler listelenir; onaylamak için `SIL` yazmanız istenir.
+   - Silinenler: masaüstü kısayolları, Python'daki `stratlab` paket kaydı ve **bu klasörün tamamı** (kod, indirilen fiyatlar,
+     sonuç veritabanı, kaydettiğiniz stratejiler ve izleme listeleri). Saklamak istediklerinizi önce başka bir yere kopyalayın.
+   - Kurulan Python paketlerinin (pandas, streamlit ...) de kaldırılması ayrıca sorulur. Varsayılan "hayır": başka
+     programlar kullanıyorsa bozulabilir.
+   - Python'un kendisi kaldırılmaz (Windows Ayarlar → Uygulamalar'dan kaldırılabilir).
 
 ## Testler
 
