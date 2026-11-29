@@ -979,7 +979,9 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 - `tests/conftest.py`: `STRATLAB_FAIZ_DIR` testin geçici klasöründe boş bir klasöre ayarlanır; böylece var olan testler dosya bulamaz, nakit getirisi 0 olur ve sonuçları değişmez.
 - Testler: geçici klasöre yazılan `TRY.csv` (%36) ile, hep nakitte duran bir stratejide (`kural` stratejisi, hiç gerçekleşmeyen giriş koşuluyla) `cash=True` toplam getirisi > 0, `cash=False` = 0; `cash_currency` `THYAO.IS` için `"TRY"`, `AAPL` için `"USD"`; `--nakitsiz` ile kaydedilen çalıştırmada `cash = 0`; deney tanımında `cash` varsayılanı ve özeti.
 
-**Dokunulacak dosyalar:** `src/stratlab/ui/logic.py`, `src/stratlab/batch.py`, `src/stratlab/results/db.py`, `src/stratlab/experiments/spec.py`, `src/stratlab/experiments/runner.py`, `tests/conftest.py`, `tests/test_cash_integration.py`
+**Dokunulacak dosyalar:** `src/stratlab/ui/logic.py`, `src/stratlab/batch.py`, `src/stratlab/results/db.py`, `src/stratlab/experiments/spec.py`, `src/stratlab/experiments/runner.py`, `tests/conftest.py`, `tests/test_cash_integration.py`, `tests/test_experiments.py`
+
+Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_experiments.py::test_validate_spec_fills_defaults_without_todays_date` testinin beklenen varsayılanlarına `"cash": True` eklenmeli (test zayıflatılmaz, sadece yeni alan eklenir). Bu dosya ilk listede unutulmuştu; 1. deneme bu yüzden başarısız oldu.
 
 **Kapsam dışı:** Streamlit arayüzü (`ui/app.py`; ayrı görev), döviz çevirimi, faiz verisi dosyaları.
 

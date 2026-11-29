@@ -53,7 +53,8 @@ jobs:
         id: kontrol
         env:
           ANAHTAR_VAR: ${{ secrets.GEMINI_API_KEY != '' }}
-          CURSOR_VAR: ${{ secrets.CURSOR_API_KEY != '' }}
+          # Gizli değişken CURSOR_API_KEY ya da kısaca CURSOR adıyla eklenebilir.
+          CURSOR_VAR: ${{ (secrets.CURSOR_API_KEY || secrets.CURSOR) != '' }}
           EN_FAZLA_ACIK: ${{ vars.AJAN_EN_FAZLA_ACIK || '1' }}
         run: |
           # Ajanın açık önerisi birleştirilmeden yeni görev alınmaz (bkz. KARARLAR.md).
@@ -70,7 +71,7 @@ jobs:
           else
             echo "calis=true" >> "$GITHUB_OUTPUT"
           fi
-          # Cursor yedeği sadece CURSOR_API_KEY gizli değişkeni eklenmişse kurulur (bkz. KARARLAR.md).
+          # Cursor yedeği sadece CURSOR_API_KEY (ya da CURSOR) gizli değişkeni eklenmişse kurulur (bkz. KARARLAR.md).
           echo "cursor=$CURSOR_VAR" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v5
@@ -94,7 +95,7 @@ jobs:
         if: steps.kontrol.outputs.calis == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY || secrets.CURSOR }}
           CURSOR_MODEL: ${{ vars.CURSOR_MODEL || '' }}
           CURSOR_EKSTRA: ${{ vars.CURSOR_EKSTRA || '' }}
           # Flash-Lite ile yeni görev başlatılmaz; açmak için depo değişkeni AJAN_ZAYIF_MODEL_IZIN=evet (bkz. KARARLAR.md).
