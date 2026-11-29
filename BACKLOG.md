@@ -1306,41 +1306,6 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `indicator_layers(prices, [{"name": "ema", "params": {"window": 20}}, {"name": "rsi", "params": {}}])` → `overlays` içinde `EMA(20)`, `panels` içinde RSI paneli (30/70 çizgileriyle)
 
-## [ ] G-067: İzleme listeleri ve çoklu grafik
-
-Önce G-066 bitmeli.
-
-**Hedef:** Kullanıcı sembol listeleri (izleme listesi) kaydetsin ve bir listedeki sembolleri aynı göstergelerle yan yana küçük grafiklerde görsün.
-
-**Bitme şartı (test):**
-- `src/stratlab/ui/watchlists.py`:
-  - İzleme listeleri `veri/izleme_listeleri.json` dosyasında tutulur (`STRATLAB_IZLEME_DOSYASI` ile değişir): `{ad: [sembol, ...]}`.
-  - Fonksiyonlar: `load_watchlists()`, `save_watchlist(name, symbols)`, `delete_watchlist(name)`.
-  - Sembol listede (G-062) yoksa `ValueError`.
-  - Boş ad → `ValueError`.
-  - Kayıt atomiktir (geçici dosya + ad değiştirme).
-  - Hazır listeler (dosyada olmasa da görünür, silinemez): `BIST30`, `DAX40`, `NASDAQ100`, `Emtia` (`select_symbols` ile).
-  - `grid_layout(n, columns=3) -> list[list[int]]`: n grafiğin satır/sütun yerleşimi.
-- `src/stratlab/ui/pages/2_Grafik.py`:
-  - "Tek grafik / Çoklu grafik" seçimi.
-  - Çoklu grafikte izleme listesi seçilir. Listedeki her sembol, G-066'daki gösterge seçimleriyle küçük bir grafikte çizilir (en fazla 12; fazlası için uyarı).
-  - Liste oluşturma, düzenleme ve silme.
-- Testler:
-  - Kaydet–yükle–sil.
-  - Bilinmeyen sembol ve boş ad hataları.
-  - Hazır listeler silinemez.
-  - `grid_layout(7, 3)` → `[[0, 1, 2], [3, 4, 5], [6]]`.
-  - `AppTest`: 4 sembollü listeyle çoklu grafik hatasız açılır ve 4 grafik çizilir.
-
-**Dokunulacak dosyalar:** `src/stratlab/ui/watchlists.py`, `src/stratlab/ui/pages/2_Grafik.py`, `tests/test_watchlists.py`
-
-**Kapsam dışı:**
-- Grafikler arası imleç senkronizasyonu.
-- Fiyat alarmları.
-- Canlı veri.
-
-**Örnek girdi → çıktı:** `save_watchlist("Bankalar", ["GARAN.IS"])` → `load_watchlists()["Bankalar"] == ["GARAN.IS"]`
-
 ## [x] G-068: Tarayıcı (bütün sembollerde koşul arama)
 
 Önce G-063 ve G-065 bitmeli.
@@ -1397,6 +1362,8 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - `run_selected("AAPL", "formul", ..., params={...})` sahte kaynakla çalışır.
   - Deney motoru kaydı.
 
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g069.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
 **Dokunulacak dosyalar:** `src/stratlab/strategies/formula_strategy.py`, `src/stratlab/strategies/builtin.py`, `tests/test_formula_strategy.py`, `tests/test_no_lookahead.py`
 
 **Kapsam dışı:**
@@ -1441,6 +1408,75 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 - Paylaşma.
 
 **Örnek girdi → çıktı:** `trade_list(prices, positions=[0, 1, 1, 0, 1])` → 2 satır; ikincisinin çıkış tarihi boş
+
+
+## [ ] G-072: Kendi stratejilerin her yerde: kartlar ve eklentiler toplu çalıştırmada ve deneylerde
+
+Önce G-069 ve G-070 bitmeli.
+
+**Hedef:** Atölyede kaydedilen strateji kartları (G-070) ve `strategies/plugins/` klasöründeki Python stratejileri, hazır 5 strateji gibi toplu çalıştırmada ve deneylerde kullanılabilsin. Bugün `--strategies all` sadece 5 sabit stratejiyi çalıştırıyor; kullanıcının kendi stratejileri gerçek veride hiç denenmiyor.
+
+**Bitme şartı (test):**
+- `src/stratlab/strategies/card_strategies.py`:
+  - `load_card_strategies(directory=None) -> list[str]`: kart klasöründeki (G-070: `veri/stratejiler`, `STRATLAB_STRATEJI_DIR`) her kartı `kart:{ad}` adıyla strateji kayıt sistemine ekler ve eklenen adları döndürür.
+    - Stratejinin fonksiyonu `formul` stratejisidir (G-069), kartın `giris`, `cikis` ve `yon` değerleriyle; parametresizdir (`param_specs={}`).
+    - `card`: G-029 `StrategyCard` (başlık = kart adı, hipotez = kartın hipotezi, kurallar = [giriş, çıkış], kaynak = "atölye").
+    - Fonksiyon tekrar çağrılabilir: daha önce yüklenen kart tekrar kaydedilmez, hata vermez.
+    - Kayıttaki başka bir stratejiyle aynı ad ya da hatalı formül → `ValueError`; mesajda dosya adı geçer.
+  - `runnable_strategies() -> list[str]`: parametre verilmeden çalışabilen bütün kayıtlı stratejiler (yerleşik 5 + eklentiler + kartlar), kayıt sırasıyla. Zorunlu parametresi olanlar (`kural`, `kombinasyon`, `formul`) hariç; karar fonksiyonun imzasından verilir (varsayılanı olmayan parametre var mı), elle yazılmış ad listesinden değil.
+- `src/stratlab/batch.py`: `--strategies all` önce eklentileri (`load_plugins`) ve kartları yükler, sonra `runnable_strategies()`'i çalıştırır. `--strategies kart:ad` tek kartı çalıştırır.
+- `src/stratlab/experiments/spec.py`: `validate_spec` kartları da yükler; `{"name": "kart:ad"}` deney tanımı çalışır.
+- Testler (geçici kart klasörü ve sahte kaynak):
+  - Kart kayıtta; pozisyonları `formul` stratejisinin aynı formüllerle verdiği pozisyonla aynı.
+  - `run_batch(..., strategies="all")` kartı ve geçici bir eklenti stratejisini de çalıştırıp `runs` tablosuna yazar; `kural`/`kombinasyon`/`formul` çalıştırılmaz.
+  - `kart:ad` ile deney (`run_experiment`).
+  - Tekrar yükleme hata vermez; hatalı formüllü kart ve ad çakışması `ValueError`.
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/card_strategies.py`, `src/stratlab/batch.py`, `src/stratlab/experiments/spec.py`, `tests/test_card_strategies.py`
+
+**Kapsam dışı:**
+- Gerçek veri kontrolü iş akışı (`.github/kontrol/gercek_veri.py`): ajan `.github/`'a yazamaz; Claude bu görevden sonra `runnable_strategies()`'e bağlar.
+- Karşılaştırma ve atölye sayfalarında kart listesi (atölye kartları zaten yükleyebiliyor).
+- Kart silme ve düzenleme.
+
+**Örnek girdi → çıktı:** `veri/stratejiler/rsi_dip.json` (`{"name": "rsi_dip", "giris": "rsi(close, 14) < 30", "cikis": "rsi(close, 14) > 50", "yon": "uzun", "hypothesis": "..."}`) → `load_card_strategies()` → `["kart:rsi_dip"]`; `python -m stratlab.batch --strategies all` çalıştırmasında `kart:rsi_dip` satırları
+
+## [ ] G-067: İzleme listeleri ve çoklu grafik
+
+Önce G-066 bitmeli.
+
+**Hedef:** Kullanıcı sembol listeleri (izleme listesi) kaydetsin ve bir listedeki sembolleri aynı göstergelerle yan yana küçük grafiklerde görsün.
+
+**Bitme şartı (test):**
+- `src/stratlab/ui/watchlists.py`:
+  - İzleme listeleri `veri/izleme_listeleri.json` dosyasında tutulur (`STRATLAB_IZLEME_DOSYASI` ile değişir): `{ad: [sembol, ...]}`.
+  - Fonksiyonlar: `load_watchlists()`, `save_watchlist(name, symbols)`, `delete_watchlist(name)`.
+  - Sembol listede (G-062) yoksa `ValueError`.
+  - Boş ad → `ValueError`.
+  - Kayıt atomiktir (geçici dosya + ad değiştirme).
+  - Hazır listeler (dosyada olmasa da görünür, silinemez): `BIST30`, `DAX40`, `NASDAQ100`, `Emtia` (`select_symbols` ile).
+  - `grid_layout(n, columns=3) -> list[list[int]]`: n grafiğin satır/sütun yerleşimi.
+- `src/stratlab/ui/pages/2_Grafik.py`:
+  - "Tek grafik / Çoklu grafik" seçimi.
+  - Çoklu grafikte izleme listesi seçilir. Listedeki her sembol, G-066'daki gösterge seçimleriyle küçük bir grafikte çizilir (en fazla 12; fazlası için uyarı).
+  - Liste oluşturma, düzenleme ve silme.
+- Testler:
+  - Kaydet–yükle–sil.
+  - Bilinmeyen sembol ve boş ad hataları.
+  - Hazır listeler silinemez.
+  - `grid_layout(7, 3)` → `[[0, 1, 2], [3, 4, 5], [6]]`.
+  - `AppTest`: 4 sembollü listeyle çoklu grafik hatasız açılır ve 4 grafik çizilir.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g067.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/watchlists.py`, `src/stratlab/ui/pages/2_Grafik.py`, `tests/test_watchlists.py`
+
+**Kapsam dışı:**
+- Grafikler arası imleç senkronizasyonu.
+- Fiyat alarmları.
+- Canlı veri.
+
+**Örnek girdi → çıktı:** `save_watchlist("Bankalar", ["GARAN.IS"])` → `load_watchlists()["Bankalar"] == ["GARAN.IS"]`
 
 ## [x] G-057: Açığa satış ödünç maliyeti; işlem seçeneklerinin hesaplara bağlanması
 
