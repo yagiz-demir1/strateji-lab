@@ -291,6 +291,17 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 - **Neden:** Ana dala her değişiklik öneriyle gelir; günlük her gün değişen veri olduğu için her gün öneri açmak gürültü olurdu. Günlük geriye dönük yeniden üretilemez; bu yüzden ayrı dalda, sadece sona eklenerek (var olan satır değişirse iş hata verir) ve yedekli tutulur.
 
+## 2026-11-29 — Strateji atölyesi mimarisi
+
+
+
+- **Karar (kullanıcı onayı):** Çok sembol ve grafik için dört katman: (1) sembol listesi + Parquet/DuckDB veri deposu, (2) gösterge kayıt sistemi + güvenli formül dili, (3) tarayıcı, (4) arayüz (şimdilik Streamlit + Lightweight Charts). Çekirdek arayüzden bağımsız tutulur.
+
+- **Neden:** Göstergeler sabit listedeydi; yeni gösterge çekirdeğe dokunmayı gerektiriyordu. Çok sembolde önce tarayıcı süzer, sonra grafiğe bakılır. DuckDB çok dosyalı analitik taramada hızlı ve kurulumsuz.
+
+- **Reddedilen:** TradingView Advanced Charts: ücretsiz lisansı sadece herkese açık ve ücretsiz ortamlarda geçerli, kütüphane açık depolarda kullanılamıyor ve Pine Script'i desteklemiyor. Elle grafik incelemek için TradingView kullanılmaya devam eder; bu sistem sistematik test, deneme sayımı ve ileriye dönük kayda odaklanır.
+
+- **Açık soru:** Sistem ileride herkese açık bir siteye dönüşecek mi? (Arayüz seçimini etkiler; çekirdek iki durumda da aynı.)
 ## 2026-11-29 · Ertesi gün açılışında işlem (next_open) için vektörel hesaplama
 
 - **Neden:** Python döngüsü yerine NumPy kullanılarak binlerce testin saniyeler içinde bitmesi sağlandı. Hesaplama gece getirisi, maliyet ve gün içi getiri olarak üç ayrı çarpanın birleşimiyle modülerleştirildi.

@@ -1,0 +1,22 @@
+symbol,name,group,exchange,currency,asset_class,sector,indices,timezone
+THYAO.IS,Türk Hava Yolları,bist,BIST,TRY,hisse,Ulaştırma,BIST30;BIST100,Europe/Istanbul
+ASELS.IS,Aselsan,bist,BIST,TRY,hisse,Savunma,BIST30;BIST100,Europe/Istanbul
+KCHOL.IS,Koç Holding,bist,BIST,TRY,hisse,Holding,BIST30;BIST100,Europe/Istanbul
+GARAN.IS,Garanti BBVA,bist,BIST,TRY,hisse,Banka,BIST30;BIST100,Europe/Istanbul
+BIMAS.IS,BİM Birleşik Mağazalar,bist,BIST,TRY,hisse,Perakende,BIST30;BIST100,Europe/Istanbul
+SAP.DE,SAP,dax,XETRA,EUR,hisse,Yazılım,DAX40,Europe/Berlin
+SIE.DE,Siemens,dax,XETRA,EUR,hisse,Sanayi,DAX40,Europe/Berlin
+ALV.DE,Allianz,dax,XETRA,EUR,hisse,Sigorta,DAX40,Europe/Berlin
+DTE.DE,Deutsche Telekom,dax,XETRA,EUR,hisse,Telekomünikasyon,DAX40,Europe/Berlin
+MBG.DE,Mercedes-Benz Group,dax,XETRA,EUR,hisse,Otomotiv,DAX40,Europe/Berlin
+AAPL,Apple,nasdaq,NASDAQ,USD,hisse,Teknoloji donanım,NASDAQ100,America/New_York
+MSFT,Microsoft,nasdaq,NASDAQ,USD,hisse,Yazılım,NASDAQ100,America/New_York
+NVDA,NVIDIA,nasdaq,NASDAQ,USD,hisse,Yarı iletken,NASDAQ100,America/New_York
+AMZN,Amazon,nasdaq,NASDAQ,USD,hisse,Perakende ve bulut,NASDAQ100,America/New_York
+GOOGL,Alphabet (A),nasdaq,NASDAQ,USD,hisse,İnternet,NASDAQ100,America/New_York
+XU100.IS,BIST 100 endeksi,endeksler,BIST,TRY,endeks,,,Europe/Istanbul
+^GDAXI,DAX endeksi,endeksler,XETRA,EUR,endeks,,,Europe/Berlin
+^NDX,NASDAQ-100 endeksi,endeksler,NASDAQ,USD,endeks,,,America/New_York
+GC=F,Altın (vadeli),emtia,COMEX,USD,emtia,Değerli metal,,America/New_York
+CL=F,WTI ham petrol (vadeli),emtia,NYMEX,USD,emtia,Enerji,,America/New_York
+BZ=F,Brent ham petrol (vadeli),emtia,ICE,USD,emtia,Enerji,,Europe/London
