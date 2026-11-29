@@ -317,3 +317,14 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karar:** Ajan zinciri Gemini → Cursor → OpenRouter. OpenRouter elle `model=openrouter` seçilince kullanılır; kendiliğinden yedek olması `AJAN_OPENROUTER_YEDEK=evet` ile açılır.
 
 - **Neden:** Ücretsiz modellerin kalitesi bilinmiyor. Zayıf model bir görevde 3 başarısız çalışmayı harcayıp ajanı durdurabilir (Flash-Lite dersi). Önce elle bir görevde denenecek; iyi çıkarsa açılacak. Ücretsiz sınır: günde 50 istek, hesaba toplam 10 $ yüklenince 1.000.
+
+## 2026-11-29 · Ajan verimliliği: tek istekte test ve kod, otomatik kontroller, son yedek model
+
+- **Karar:** İlk istek testleri ve kodu birlikte ister. "Önce test" kuralı sırayla korunur: önce sadece testler yazılıp kodsuz çalıştırılır (başarısız olmalı), sonra kod uygulanır.
+- **Neden:** Ücretsiz kotada en kıt şey istek sayısı (Gemini 3.8 Flash günde 20). Her görevde 1 istek tasarruf, günde 1–2 görev daha demek. Kodsuz test çalıştırması aynı kaldığı için testin yeni davranışı ölçtüğü yine görülür.
+- **Karar:** Öneri öncesi model isteği harcamayan kontroller: "i" yerine "ı" bozulması depodaki kelimelere bakılarak düzeltilir (testler bozulursa geri alınır), 3 ve daha fazla yorum satırı silinirse ve ruff bulgusu (kullanılmayan içe aktarma, tanımsız ad) varsa öneriye uyarı yazılır.
+- **Neden:** Son incelemelerde en sık elle düzeltilen şeyler bunlardı (G-063 Türkçe harf, silinen açıklamalar). Uyarı incelemeyi hızlandırır; otomatik düzeltme sadece güvenli olanlarda yapılır.
+- **Karar:** Zincir Gemini → Cursor → gemini-3.6-flash. Kapatmak için depo değişkeni `AJAN_SON_YEDEK=yok`.
+- **Neden:** 3.6 Flash'ın ayrı günlük ücretsiz hakkı var; ölçümde kolay görevi (G-062) 2 istekte bitirdi, orta görevde (G-056) 503 hataları ve istek sınırıyla kaldı. Bu yüzden en sonda: ancak diğerleri bitince denenir.
+- **Karar:** Haftalık ölçüm otomatik (`.github/ajan/olcum.py`, pazar 20:43 UTC); "düzeltmeyle" = ajan dışında birinin kod/test değiştiren commit'i. Küçük düzeltme için yaklaşık ölçü ≤10 satır.
+- **Neden:** Elle sayım hatalıydı (1. hafta 34 değiştirmeden sayılmıştı, commit'lere bakınca 22). Karar kapıları doğru sayıya dayanmalı.

@@ -84,6 +84,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ inputs.model == 'openrouter' && (secrets.OPENROUTER_API_KEY || secrets.OPENROUTER) || '' }}
           OPENROUTER_MODEL: ${{ inputs.openrouter_model }}
           AJAN_OPENROUTER_YEDEK: "hayir"
+          AJAN_SON_YEDEK: "yok"  # ölçülen model başka modele geçmesin
         run: |
           start=$(date +%s)
           set +e

@@ -189,16 +189,32 @@ def test_run_success_updates_backlog_progress_and_writes_pr_files(tmp_path):
     assert (root / "tests" / "test_add.py").is_file()
 
 
-def test_run_test_phase_cannot_write_code(tmp_path):
+def test_run_writes_tests_and_code_in_one_request(tmp_path):
+    """Testler ve kod tek istekte gelir: önce sadece testler uygulanıp kodsuz başarısız oldukları görülür,
+    sonra kod uygulanır (istek tasarrufu, 29.11)."""
     root = make_repo(tmp_path)
     model = FakeModel([
-        {"files": files(("tests/test_add.py", TEST_FILE), ("src/pkg/add.py", GOOD_CODE)), "notes": ""},
-        {"files": files(("src/pkg/add.py", GOOD_CODE)), "notes": "", "summary": "ok"},
+        {"files": files(("tests/test_add.py", TEST_FILE), ("src/pkg/add.py", GOOD_CODE)), "notes": "",
+         "summary": "Toplama eklendi.", "progress_note": "Toplama eklendi"},
     ])
     result = run_agent(root, model)
-    assert result.ok
+    assert result.ok, result.message
+    assert len(model.prompts) == 1
+    assert "Bu adım: testler ve kod" in model.prompts[0]
+    # Testler kod uygulanmadan önce çalıştırıldı ve başarısız oldu; yoksa bu uyarı olurdu.
     assert "Testler kod yazılmadan önce de geçti" not in " ".join(result.details)
-    assert "src/pkg/add.py" in " ".join(result.details)  # ilk adımda reddedildi
+    assert "src/pkg/add.py" not in " ".join(d for d in result.details if "yazılmayan" in d)
+
+
+def test_run_one_request_warns_when_tests_pass_without_code(tmp_path):
+    """Kod zaten varsa testler kodsuz da geçer; ajan bunu uyarı olarak yazar."""
+    root = make_repo(tmp_path)
+    (root / "src" / "pkg" / "add.py").write_text(GOOD_CODE, encoding="utf-8")
+    model = FakeModel([{"files": files(("tests/test_add.py", TEST_FILE), ("src/pkg/add.py", GOOD_CODE)),
+                        "notes": "", "summary": "ok"}])
+    result = run_agent(root, model)
+    assert result.ok
+    assert "Testler kod yazılmadan önce de geçti" in " ".join(result.details)
 
 
 def test_run_fixes_code_after_failure(tmp_path):
@@ -993,6 +1009,7 @@ def test_chain_goes_gemini_then_cursor_then_openrouter():
     [("openrouter", "", "OpenRouterClient"), ("", "evet", "ModelChain"), ("", "", "GeminiClient")],
 )
 def test_main_wires_openrouter(monkeypatch, model, yedek, expected):
+    monkeypatch.setenv("AJAN_SON_YEDEK", "yok")  # son yedek Gemini modeli bu testte kapalı
     captured = {}
 
     def fake_run(root, model_call, model_name, today, usage, **kwargs):
@@ -1008,3 +1025,79 @@ def test_main_wires_openrouter(monkeypatch, model, yedek, expected):
     monkeypatch.setenv("AJAN_OPENROUTER_YEDEK", yedek)
     assert ajan.main() == 0
     assert type(captured["call"]).__name__ == expected
+
+
+
+# --- Verimlilik: otomatik kontroller ve son yedek (Claude, 29.11) ---
+
+
+def test_repair_dotless_i_fixes_only_words_known_with_i():
+    vocab = {"değişiklik", "değil", "kısa", "çalıştır"}
+    text = "Bu değışıklık değıl; kısa ve çalıştır aynı kalır, yeni kelime kıyı da."
+    fixed_text, fixed = ajan.repair_dotless_i(text, vocab)
+    assert fixed_text == "Bu değişiklik değil; kısa ve çalıştır aynı kalır, yeni kelime kıyı da."
+    assert fixed == ["değışıklık → değişiklik", "değıl → değil"]
+    # ASCII hâli bir değişken adı olabilir: gerçek Türkçe kelime ASCII'ye çevrilmez.
+    assert ajan.repair_dotless_i("kayıtlı satır", {"kayitli"}) == ("kayıtlı satır", [])
+
+
+def test_run_repairs_corrupted_turkish_and_reports_it(tmp_path):
+    root = make_repo(tmp_path)
+    (root / "README.md").write_text("Dosyanın adı değiştirilir.\n", encoding="utf-8")
+    corrupted = '"""Toplama; dosyanın adı değıştirilir."""\n\n\ndef add(a, b):\n    return a + b\n'
+    model = FakeModel([{"files": files(("tests/test_add.py", TEST_FILE), ("src/pkg/add.py", corrupted)),
+                        "notes": "", "summary": "ok"}])
+    result = run_agent(root, model)
+    assert result.ok, result.message
+    assert "değiştirilir" in (root / "src" / "pkg" / "add.py").read_text(encoding="utf-8")
+    assert "otomatik düzeltildi" in " ".join(result.details)
+
+
+def test_removed_comments_detects_deleted_comment_lines():
+    original = "# açıklama bir\nx = 1  # satır içi\n# açıklama iki\n# açıklama üç\ny = 2\n"
+    assert ajan.removed_comments(original, "x = 1\ny = 2\n") == ["# açıklama bir", "# açıklama iki", "# açıklama üç"]
+    assert ajan.removed_comments(None, "x = 1\n") == []
+
+
+def test_run_warns_when_many_comments_are_removed(tmp_path):
+    root = make_repo(tmp_path)
+    original = ('"""Toplama."""\n\n# Bu fonksiyon iki sayıyı toplar.\n# Negatif sayılar da olur.\n'
+                '# Ondalıklı sayılar da olur.\n\n\ndef add(a, b):\n    return a - b\n')
+    (root / "src" / "pkg" / "add.py").write_text(original, encoding="utf-8")
+    model = FakeModel([{"files": files(("tests/test_add.py", TEST_FILE), ("src/pkg/add.py", GOOD_CODE)),
+                        "notes": "", "summary": "ok"}])
+    result = run_agent(root, model)
+    assert result.ok, result.message
+    assert "3 yorum satırı silindi" in " ".join(result.details)
+
+
+def test_ruff_findings_uses_runner_and_filters_lines(tmp_path):
+    (tmp_path / "a.py").write_text("import os\n", encoding="utf-8")
+
+    def runner(cmd, cwd, capture_output, text, timeout):
+        assert cmd[:2] == ["ruff", "check"] and "a.py" in cmd
+        return subprocess.CompletedProcess(cmd, 1, stdout="a.py:1:8: F401 `os` imported but unused\nFound 1 error.\n")
+
+    assert ajan.ruff_findings(tmp_path, ["a.py", "README.md"], runner=runner) == ["a.py:1:8: F401 `os` imported but unused"]
+    assert ajan.ruff_findings(tmp_path, ["README.md"], runner=runner) == []
+
+
+def test_main_adds_last_resort_gemini_model_by_default(monkeypatch):
+    captured = {}
+
+    def fake_run(root, model_call, model_name, today, usage, **kwargs):
+        captured["call"] = model_call
+        return ajan.Result(True, "tamam")
+
+    monkeypatch.setattr(ajan, "run", fake_run)
+    monkeypatch.setattr(ajan, "report", lambda *a, **k: None)
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.delenv("CURSOR_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.delenv("AJAN_SON_YEDEK", raising=False)
+    monkeypatch.setenv("GEMINI_MODEL", "")
+    assert ajan.main() == 0
+    chain = captured["call"]
+    assert type(chain).__name__ == "ModelChain"
+    assert chain.fallback.model == "gemini-3.6-flash"
+    assert chain.fallback.usage is chain.primary.usage  # istekler tek sayaçta toplanır

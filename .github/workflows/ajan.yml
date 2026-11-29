@@ -81,7 +81,9 @@ jobs:
 
       - name: Kurulum
         if: steps.kontrol.outputs.calis == 'true'
-        run: bash setup.sh
+        run: |
+          bash setup.sh
+          python -m pip install "ruff~=0.16"  # ajanın öneri öncesi otomatik kontrolü için (sadece iş akışında)
 
       - name: Cursor komut satırını kur (yedek model)
         if: steps.kontrol.outputs.calis == 'true' && steps.kontrol.outputs.cursor == 'true'
@@ -106,6 +108,8 @@ jobs:
           AJAN_OPENROUTER_YEDEK: ${{ vars.AJAN_OPENROUTER_YEDEK || 'hayir' }}
           # Flash-Lite ile yeni görev başlatılmaz; açmak için depo değişkeni AJAN_ZAYIF_MODEL_IZIN=evet (bkz. KARARLAR.md).
           AJAN_ZAYIF_MODEL_IZIN: ${{ vars.AJAN_ZAYIF_MODEL_IZIN || '' }}
+          # Gemini ve Cursor bitince denenen son Gemini modeli (boşsa gemini-3.6-flash; kapatmak için "yok").
+          AJAN_SON_YEDEK: ${{ vars.AJAN_SON_YEDEK || '' }}
         run: python .github/ajan/ajan.py
 
       - name: Yarım kalan işi kaydet
