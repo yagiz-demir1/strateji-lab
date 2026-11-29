@@ -1270,7 +1270,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** "Ertesi gün açılışı", 50 bps, USD, nakit açık → `run_selected(..., execution="next_open", borrow_bps=50.0, base_currency="USD", cash=True)`; başlığın altında "İşlem: Ertesi gün açılışı · Ödünç: 50 bps · Ölçüm: USD · Nakit getirisi: USD faizi"
 
-## [ ] G-066: Grafik sayfası: gösterge seçme, zaman dilimi, logaritmik ölçek
+## [x] G-066: Grafik sayfası: gösterge seçme, zaman dilimi, logaritmik ölçek
 
 Önce G-063, G-064 ve G-065 bitmeli.
 
