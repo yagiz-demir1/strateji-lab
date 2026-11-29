@@ -14,7 +14,7 @@ on:
     # Pasifik saatiyle gece yarısı (Berlin 09:00) sıfırlanır; çalışma hep sıfırlamadan sonra olur.
     - cron: "41 8 * * *"
     # Yedek saat: ilki çalışmazsa ya da yarıda kalırsa (ör. Google'ın sunucuları cevap vermezse)
-    # aynı gün devam edilir. Açık öneri varsa bu çalışma hiçbir şey yapmaz.
+    # aynı gün devam edilir. Açık öneri sınırı doluysa bu çalışma hiçbir şey yapmaz.
     - cron: "41 14 * * *"
   pull_request:
     types: [closed] # ajanın önerisi birleştirilince sıradaki göreve geç
@@ -28,6 +28,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write # öneri açılınca sınır dolmadıysa bağımsız sıradaki görev için kendini yeniden başlatır
   statuses: write # öneriye "Ajan: testler" onay işaretini koymak için
 
 concurrency:
@@ -44,6 +45,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GEMINI_MODEL: ${{ inputs.model || vars.GEMINI_MODEL || 'gemini-flash-latest' }}
+      # Aynı anda en fazla kaç açık ajan önerisi olabilir (bkz. KARARLAR.md, 29.11: 1 → 2).
+      # İkinci öneri sadece birincisine bağlı olmayan ve aynı dosyalara dokunmayan görevden açılır.
+      EN_FAZLA_ACIK: ${{ vars.AJAN_EN_FAZLA_ACIK || '2' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,20 +59,27 @@ jobs:
           ANAHTAR_VAR: ${{ secrets.GEMINI_API_KEY != '' }}
           # Gizli değişken CURSOR_API_KEY ya da kısaca CURSOR adıyla eklenebilir.
           CURSOR_VAR: ${{ (secrets.CURSOR_API_KEY || secrets.CURSOR) != '' }}
-          EN_FAZLA_ACIK: ${{ vars.AJAN_EN_FAZLA_ACIK || '1' }}
         run: |
-          # Ajanın açık önerisi birleştirilmeden yeni görev alınmaz (bkz. KARARLAR.md).
+          # Açık öneri sınırı dolunca yeni görev alınmaz (bkz. KARARLAR.md). Açık önerilerin görevleri
+          # (başlıktaki G-xxx) ajana verilir; ajan onlara bağlı ya da aynı dosyalara dokunan görevleri atlar.
           acik=$(gh pr list --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("ajan/"))] | length')
+          acik_gorevler=$(gh pr list --state open --json headRefName,title \
+            --jq '[.[] | select(.headRefName | startswith("ajan/")) | .title | split(":")[0]] | join(",")')
+          echo "acik_gorevler=$acik_gorevler" >> "$GITHUB_OUTPUT"
           if [ "$acik" -ge "$EN_FAZLA_ACIK" ]; then
             echo "Ajanın $acik açık önerisi var; önce incelenip birleştirilmeli ya da kapatılmalı." >> "$GITHUB_STEP_SUMMARY"
             echo "calis=false" >> "$GITHUB_OUTPUT"
           elif ! grep -q '^## \[ \]' BACKLOG.md; then
             echo "BACKLOG.md'de bekleyen görev yok." >> "$GITHUB_STEP_SUMMARY"
             echo "calis=false" >> "$GITHUB_OUTPUT"
+          elif ! gorev=$(AJAN_ACIK_GOREVLER="$acik_gorevler" python3 .github/ajan/ajan.py --sec); then
+            echo "Açık önerilerle ($acik_gorevler) çakışmayan ve bağımlılığı bitmiş görev yok; birleştirme bekleniyor." >> "$GITHUB_STEP_SUMMARY"
+            echo "calis=false" >> "$GITHUB_OUTPUT"
           elif [ "$ANAHTAR_VAR" != "true" ]; then
             echo "GEMINI_API_KEY gizli değişkeni henüz eklenmemiş; ajan çalışmadı." >> "$GITHUB_STEP_SUMMARY"
             echo "calis=false" >> "$GITHUB_OUTPUT"
           else
+            echo "Sıradaki görev: $gorev" >> "$GITHUB_STEP_SUMMARY"
             echo "calis=true" >> "$GITHUB_OUTPUT"
           fi
           # Cursor yedeği sadece CURSOR_API_KEY (ya da CURSOR) gizli değişkeni eklenmişse kurulur (bkz. KARARLAR.md).
@@ -110,6 +121,7 @@ jobs:
           AJAN_ZAYIF_MODEL_IZIN: ${{ vars.AJAN_ZAYIF_MODEL_IZIN || '' }}
           # Gemini ve Cursor bitince denenen son Gemini modeli (boşsa gemini-3.6-flash; kapatmak için "yok").
           AJAN_SON_YEDEK: ${{ vars.AJAN_SON_YEDEK || '' }}
+          AJAN_ACIK_GOREVLER: ${{ steps.kontrol.outputs.acik_gorevler }}
         run: python .github/ajan/ajan.py
 
       - name: Yarım kalan işi kaydet
@@ -203,3 +215,10 @@ jobs:
           echo "Öneri açıldı: $baslik" >> "$GITHUB_STEP_SUMMARY"
           # Görev bittiği için varsa taslak dalı silinir.
           git push origin --delete "taslak/${baslik%%:*}" 2>/dev/null || true
+          # Sınır dolmadıysa bağımsız sıradaki görev için bir çalışma daha başlat (aynı gruptadır, bunun bitmesini bekler).
+          acik=$(gh pr list --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("ajan/"))] | length')
+          if [ "$acik" -lt "$EN_FAZLA_ACIK" ]; then
+            gh workflow run ajan.yml --ref main ${{ inputs.model && format('-f model={0}', inputs.model) || '' }} \
+              && echo "Sınır dolmadı ($acik/$EN_FAZLA_ACIK); bir çalışma daha başlatıldı." >> "$GITHUB_STEP_SUMMARY" \
+              || echo "Yeni çalışma başlatılamadı; sonraki zamanlanmış çalışma devam edecek." >> "$GITHUB_STEP_SUMMARY"
+          fi

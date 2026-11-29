@@ -1101,3 +1101,65 @@ def test_main_adds_last_resort_gemini_model_by_default(monkeypatch):
     assert type(chain).__name__ == "ModelChain"
     assert chain.fallback.model == "gemini-3.6-flash"
     assert chain.fallback.usage is chain.primary.usage  # istekler tek sayaçta toplanır
+
+
+# --- İki açık öneri: bağımsız görev seçimi (Claude, 29.11) ---
+
+PARALLEL_BACKLOG = textwrap.dedent("""\
+    ## [x] G-010: Bitmiş
+
+    **Dokunulacak dosyalar:** `src/pkg/old.py`, `tests/test_old.py`
+
+    ## [ ] G-011: Açık önerisi olan
+
+    **Dokunulacak dosyalar:** `src/pkg/a.py`, `tests/test_a.py`
+
+    ## [ ] G-012: G-011'e bağlı
+
+    Önce G-010 ve G-011 bitmeli.
+
+    **Dokunulacak dosyalar:** `src/pkg/b.py`, `tests/test_b.py`
+
+    ## [ ] G-013: Aynı dosyaya dokunan
+
+    **Dokunulacak dosyalar:** `src/pkg/a.py`, `tests/test_c.py`
+
+    ## [ ] G-014: Bağımsız
+
+    Önce G-010 bitmeli.
+
+    **Dokunulacak dosyalar:** `src/pkg/d.py`, `tests/test_d.py`, `ILERLEME.md`
+    """)
+
+
+def test_task_dependencies_reads_comma_and_ve():
+    assert ajan.task_dependencies("Önce G-063, G-064 ve G-065 bitmeli.") == ["G-063", "G-064", "G-065"]
+    assert ajan.task_dependencies("Bağımlılık yok.") == []
+
+
+def test_find_task_without_open_prs_takes_top_task():
+    assert ajan.find_task(PARALLEL_BACKLOG).task_id == "G-011"
+
+
+def test_find_task_skips_open_dependent_and_overlapping_tasks():
+    # G-011 açık; G-012 ona bağlı; G-013 aynı kod dosyasına dokunuyor; G-014 bağımsız (ortak not dosyası engel değil).
+    assert ajan.find_task(PARALLEL_BACKLOG, {"G-011"}).task_id == "G-014"
+    assert ajan.find_task(PARALLEL_BACKLOG, {"G-011", "G-014"}) is None
+
+
+def test_run_reports_waiting_when_no_independent_task(tmp_path):
+    root = make_repo(tmp_path)
+    (root / "BACKLOG.md").write_text(PARALLEL_BACKLOG, encoding="utf-8")
+    result = ajan.run(root, FakeModel([]), "test-model", "2026-11-29", ajan.Usage(), draft_loader=lambda _t: None,
+                      busy={"G-011", "G-014"})
+    assert not result.ok
+    assert "birleştirme bekleniyor" in result.message
+
+
+def test_select_only_prints_next_task(tmp_path, monkeypatch, capsys):
+    (tmp_path / "BACKLOG.md").write_text(PARALLEL_BACKLOG, encoding="utf-8")
+    monkeypatch.setenv("AJAN_ACIK_GOREVLER", "G-011")
+    assert ajan.select_only(tmp_path) == 0
+    assert capsys.readouterr().out.strip() == "G-014"
+    monkeypatch.setenv("AJAN_ACIK_GOREVLER", "G-011, G-014")
+    assert ajan.select_only(tmp_path) == 3
