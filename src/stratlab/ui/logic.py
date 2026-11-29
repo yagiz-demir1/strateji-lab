@@ -113,7 +113,7 @@ def run_selected(
         "İsabet Oranı": h_rate,
     }
 
-    comp_df = comparison_table(strat_bt["equity"], bench_bt["equity"])
+    comp_df = comparison_table(strat_bt["equity"], bench_bt["equity"], cash_returns=cash_returns)
 
     return {
         "strat_equity": strat_bt["equity"],
