@@ -52,7 +52,7 @@ def load_symbols(path: str | Path | None = None) -> pd.DataFrame:
         raise ValueError(f"{dup} sembolü birden fazla kez yazılmış.")
 
     valid_currencies = {"TRY", "EUR", "USD"}
-    valid_classes = {"hisse", "endeks", "emtia"}
+    valid_classes = {"hisse", "endeks", "emtia", "doviz"}  # doviz: G-073 (USD/TRY, EUR/USD…)
 
     for _, row in df.iterrows():
         if row["currency"] not in valid_currencies:

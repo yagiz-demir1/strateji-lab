@@ -17,7 +17,7 @@ REAL_SYMBOLS_PATH = REPO_ROOT / "veri" / "semboller.csv"
 def test_load_symbols_real_file():
     """Depodaki gerçek sembol dosyasının okunabildiğini ve beklenen formatta olduğunu doğrular."""
     df = load_symbols()
-    assert len(df) == 21
+    assert len(df) == 190  # G-073: endeks bileşenleri, emtialar, dövizler (veri/semboller_kaynak.md)
     expected_columns = {"symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices", "timezone"}
     assert set(df.columns) == expected_columns
     assert (df.dtypes == object).all()  # Hepsi metin olarak okunmalı
@@ -44,27 +44,27 @@ def test_select_symbols():
     """Sembol süzgeçlerinin doğru çalıştığını doğrular."""
     # Endeks süzgeci (BIST30)
     bist30 = select_symbols(index="BIST30")
-    assert len(bist30) == 5
+    assert len(bist30) == 30
     assert all(s.endswith(".IS") for s in bist30)
 
     # Varlık türü süzgeci (emtia)
     emtia = select_symbols(asset_class="emtia")
-    assert len(emtia) == 3
+    assert len(emtia) == 9
     assert "GC=F" in emtia
 
     # Grup süzgeci
     nasdaq_group = select_symbols(group="nasdaq")
-    assert len(nasdaq_group) == 5
+    assert len(nasdaq_group) == 101
     assert "AAPL" in nasdaq_group
 
-    # Borsa süzgeci (5 DAX hissesi + ^GDAXI endeksi)
+    # Borsa süzgeci (40 DAX hissesi + ^GDAXI endeksi)
     dax_exchange = select_symbols(exchange="XETRA")
-    assert len(dax_exchange) == 6
+    assert len(dax_exchange) == 41
     assert "^GDAXI" in dax_exchange
 
     # Kombine süzgeç
     filtered = select_symbols(asset_class="hisse", group="bist")
-    assert len(filtered) == 5
+    assert len(filtered) == 30
     assert "THYAO.IS" in filtered
 
     # Sonuçlar dosyadaki sırayla mı?

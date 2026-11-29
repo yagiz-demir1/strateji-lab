@@ -1348,7 +1348,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 "**Yapan:** Claude" yazan görevleri ajan almaz (bkz. `KARARLAR.md`).
 
-## [ ] G-073: Sembol evreni: BIST 30, DAX 40 ve NASDAQ-100 bileşenleri, emtialar, dövizler
+## [x] G-073: Sembol evreni: BIST 30, DAX 40 ve NASDAQ-100 bileşenleri, emtialar, dövizler
 
 **Yapan:** Claude (bileşen listeleri güncel kaynaktan alınır; ezberden yazılmaz).
 
