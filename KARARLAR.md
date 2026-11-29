@@ -238,3 +238,9 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 - **Karar:** `requirements.txt` uyumlu sürüm aralıklarıyla sabitlendi (`pandas~=3.0.5`, `numpy~=2.5.3`, `pytest~=9.1`, `streamlit~=1.67`, `plotly~=7.2`); `yfinance` sadece ana sürümde (`>=1.8,<2`).
 - **Neden:** `>=` ile her kurulum en yeni sürümü alıyordu; pandas 3'e geçiş bir görevi bozmuştu (`YOL_HARITASI.md` sorun 5). yfinance Yahoo'daki değişikliklere karşı sık düzeltildiği için ara sürümlere açık bırakıldı.
+
+## 2026-11-29 · Sıcak döngüler vektörel; sonuçlar bit bit aynı
+
+- **Karar:** `run_backtest`, `trade_count`, `hit_rate`, `threshold_positions` (RSI stratejisi), `bollinger_breakout_positions` gün gün Python döngüsü yerine NumPy ile hesaplanır; RSI ve ATR'nin Wilder döngüsü `iloc` yerine listeden okur. Eski döngülü hâller `tests/test_vectorized_equivalence.py`'de kopya olarak durur ve yeni kod rastgele girdilerde onlarla bit bit aynı sonucu vermek zorundadır.
+- **Neden:** 105 backtest'lik toplu çalıştırma 70 sn sürüyordu (%66'sı backtest döngüsü). Parametre taraması, kayan pencere ve araştırma ajanı binlerce backtest çalıştıracak. Şimdi 5,2 sn; testler 29 sn'den 18 sn'ye indi.
+- **Yöntem:** backtest'te her günün iki çarpanı (getiri, maliyet) sırayla dizilip `np.cumprod` ile soldan sağa çarpılır; bu, eski döngüyle aynı işlemleri aynı sırada yapar. 105 backtest'in bütün metrikleri eski ve yeni kodla karşılaştırıldı: fark 0.

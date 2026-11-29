@@ -17,42 +17,30 @@ def rsi(series: pd.Series, window: int = 14) -> pd.Series:
     gain = delta.clip(lower=0.0)
     loss = -delta.clip(upper=0.0)
 
-    # Wilder hesaplaması için dizileri hazırla
     avg_gain = np.full(len(series), np.nan)
     avg_loss = np.full(len(series), np.nan)
-
     if len(series) <= window:
         return pd.Series(avg_gain, index=series.index)
 
-    # İlk window değişimin ortalaması (indeks 1'den window'a kadar olan window adet değişim)
-    # prices[0]...prices[window] arasındaki değişimler window adettir.
-    # Bu değişimlerin ortalaması Wilder'ın ilk RSI değerinin temelidir.
+    # İlk ortalama: fiyat 0…window arasındaki window adet değişimin ortalaması; window. indekse yazılır.
     curr_avg_gain = gain.iloc[1 : window + 1].mean()
     curr_avg_loss = loss.iloc[1 : window + 1].mean()
-
-    # İlk ortalama değerleri window. indekse (fiyat serisindeki window+1. fiyatın olduğu satır) yazılır
     avg_gain[window] = curr_avg_gain
     avg_loss[window] = curr_avg_loss
 
-    # Wilder düzeltmesi (smoothing)
+    # Wilder düzeltmesi; değerler Python listesinden okunur (iloc'tan çok daha hızlı, aynı sonuç).
+    gains = gain.tolist()
+    losses = loss.tolist()
     for i in range(window + 1, len(series)):
-        curr_avg_gain = (curr_avg_gain * (window - 1) + gain.iloc[i]) / window
-        curr_avg_loss = (curr_avg_loss * (window - 1) + loss.iloc[i]) / window
+        curr_avg_gain = (curr_avg_gain * (window - 1) + gains[i]) / window
+        curr_avg_loss = (curr_avg_loss * (window - 1) + losses[i]) / window
         avg_gain[i] = curr_avg_gain
         avg_loss[i] = curr_avg_loss
 
-    # RSI değerlerini hesapla
-    rsi_values = np.full(len(series), np.nan)
-    for i in range(window, len(series)):
-        ag = avg_gain[i]
-        al = avg_loss[i]
-
-        if al == 0:
-            # Eğer kayıp yoksa ve kazanç varsa RSI 100'dür.
-            # Eğer hiç hareket yoksa (ikisi de 0) sonuç NaN kalır.
-            rsi_values[i] = 100.0 if ag > 0 else np.nan
-        else:
-            rs = ag / al
-            rsi_values[i] = 100.0 - (100.0 / (1.0 + rs))
-
+    # Kayıp yoksa ve kazanç varsa RSI 100; hiç hareket yoksa (ikisi de 0) NaN.
+    with np.errstate(divide="ignore", invalid="ignore"):
+        rsi_values = 100.0 - (100.0 / (1.0 + avg_gain / avg_loss))
+    no_loss = avg_loss == 0
+    rsi_values[no_loss] = np.where(avg_gain[no_loss] > 0, 100.0, np.nan)
+    rsi_values[:window] = np.nan
     return pd.Series(rsi_values, index=series.index)

@@ -11,22 +11,13 @@ def threshold_positions(signal: pd.Series, low: float, high: float) -> pd.Series
     Sinyal low altına inince 1, high üstüne çıkınca 0 olur. Arada önceki durum korunur.
     Başlangıç pozisyonu 0'dır. Sinyal NaN ise pozisyon 0 olur.
     """
-    positions = np.zeros(len(signal), dtype=int)
-    current_pos = 0
-
-    for i in range(len(signal)):
-        val = signal.iloc[i]
-
-        if pd.isna(val):
-            current_pos = 0
-        elif val < low:
-            current_pos = 1
-        elif val > high:
-            current_pos = 0
-        # Değilse current_pos değişmez (aradaki bölge)
-
-        positions[i] = current_pos
-
+    values = signal.to_numpy(dtype=float)
+    # Olay günleri: high üstü → 0, low altı → 1 (low öncelikli), NaN → 0; diğer günler önceki durumu korur.
+    events = np.full(len(values), np.nan)
+    events[values > high] = 0
+    events[values < low] = 1
+    events[np.isnan(values)] = 0
+    positions = pd.Series(events).ffill().fillna(0).astype(int).to_numpy()
     return pd.Series(positions, index=signal.index)
 
 
