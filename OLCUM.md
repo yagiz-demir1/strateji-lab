@@ -1,10 +1,10 @@
 # Haftalık ölçüm
 
-Her hafta sonu bir satır eklenir.
+Her pazar akşamı `haftalik-olcum.yml` son 7 günün satırını otomatik hesaplar ve öneri olarak açar (elle yazılmış satırlara dokunmaz). Claude incelemede küçük/büyük düzeltme notunu ekler.
 
-| Hafta | Açılan öneri | Testi geçen | Değiştirmeden birleşen | Küçük düzeltmeyle birleşen | Reddedilen | Not |
+| Hafta | Açılan öneri | Testi geçen | Değiştirmeden birleşen | Düzeltmeyle birleşen (≤10 satırlık) | Reddedilen | Not |
 | --- | --- | --- | --- | --- | --- | --- |
-| 23–29.11.2026 (1. hafta) | 58 | 58 | 34 | 23 | 1 | Öneri sadece testler geçince açılıyor. "Düzeltmeyle" = Claude'un inceleme commit'i olanlar; eskilerde küçük/büyük ayrımı yapılmadı. 29.11'de incelenen 9 öneriden 6'sında mantık hatası düzeltildi (küçük değil: G-050, G-051, G-052, G-053, G-054, G-056); G-055 küçük temizlik; G-062 değiştirmeden. G-049'u (#50) Claude tamamladı. Reddedilen: #1 (G-001'in ilk denemesi). |
+| 23–29.11.2026 (1. hafta) | 59 | 59 | 22 | 36 (≤10 satır: 4) | 1 | **Otomatik sayımla düzeltildi (29.11):** elle sayım 58/34/23 idi; `.github/ajan/olcum.py` her ajan önerisinin commit'lerini saydı (not dosyalarına dokunan commit'ler hariç). Düzeltilen satır: ≤10 satır 4, 11–50 satır 10, >50 satır 22 (medyan 76). Ajan çalışması: 84 (başarılı 62, başarısız 22). Eski not: Öneri sadece testler geçince açılıyor. "Düzeltmeyle" = Claude'un inceleme commit'i olanlar; eskilerde küçük/büyük ayrımı yapılmadı. 29.11'de incelenen 9 öneriden 6'sında mantık hatası düzeltildi (küçük değil: G-050, G-051, G-052, G-053, G-054, G-056); G-055 küçük temizlik; G-062 değiştirmeden. G-049'u (#50) Claude tamamladı. Reddedilen: #1 (G-001'in ilk denemesi). |
 
 ## Karar kapıları
 
@@ -17,4 +17,4 @@ Her hafta sonu bir satır eklenir.
 - **4. hafta sonu:** oran hâlâ yarının altındaysa otomatik çalışmayı durdur ve etkileşimli oturumlara geç.
 - **Birleşme oranı %50'yi geçtiyse:** ikinci günlük çalışma eklenebilir.
 
-"Küçük düzeltme": 5 dakikadan kısa süren, mantığı değiştirmeyen düzeltme.
+"Küçük düzeltme": 5 dakikadan kısa süren, mantığı değiştirmeyen düzeltme. Otomatik sayımda yaklaşık ölçü: ≤10 satırlık düzeltme (not dosyaları hariç).

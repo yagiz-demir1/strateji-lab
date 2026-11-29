@@ -46,6 +46,7 @@ DEFAULT_MODEL = "gemini-flash-latest"
 # Ana model cevap vermezse, kotası dolarsa ya da bulunamazsa sırayla denenen modeller (virgülle).
 # Her model sürümünün kendi günlük kotası vardır.
 DEFAULT_FALLBACK_MODEL = "gemini-3-flash-preview,gemini-flash-lite-latest"
+DEFAULT_LAST_RESORT_MODEL = "gemini-3.6-flash"  # Cursor da bitince denenen son Gemini modeli
 
 # Cursor: bütün Gemini modellerinin kotası dolunca (ya da Google cevap vermeyince) son yedek.
 # CURSOR_API_KEY gizli değişkeni yoksa ya da komut satırı kurulu değilse kapalıdır.
@@ -438,6 +439,28 @@ def prompt_tests(base: str, task: Task, files: str, tests: list[str]) -> str:
 ## Bu adım: sadece testler
 Görevin "Bitme şartı" bölümünü otomatik testlere çevir. Sadece şu test dosyalarını yaz: {", ".join(tests)}.
 Kod henüz yazılmadığı için bu testler şimdilik başarısız olmalı. Diğer dosyaları bir sonraki adımda yazacaksın."""
+
+
+def prompt_tests_and_code(base: str, task: Task, files: str, tests: list[str], code: list[str]) -> str:
+    """Testleri ve kodu tek istekte ister (istek tasarrufu). Ajan önce sadece testleri uygulayıp kodsuz
+    başarısız olduklarını kontrol eder, sonra kodu uygular; "önce test" kuralı bu sırayla korunur."""
+    return f"""{base}
+
+## Görev
+{task.body}
+
+## Görevin dosyalarının şu anki hâli
+{files}
+
+## Bu adım: testler ve kod
+1. Görevin "Bitme şartı" bölümünü otomatik testlere çevir. Test dosyaları: {", ".join(tests)}.
+2. Bu testleri geçirecek kodu yaz. Kod dosyaları: {", ".join(code) or "(yok)"}.
+Önce sadece testlerin uygulanıp çalıştırılacağını (kodsuz başarısız olmaları gerekir), sonra kodun ekleneceğini bil.
+Ayrıca şu alanları doldur:
+- "summary": önerinin açıklaması (Türkçe Markdown): ne yapıldı, hangi testler eklendi, testler nasıl çalıştırılır.
+- "progress_note": ILERLEME.md için tek cümlelik sonuç.
+- "decision": sadece önemli bir tasarım kararı aldıysan (ör. yeni kütüphane, veri biçimi, modül yapısı) KARARLAR.md için; ilk satır kısa başlık, sonraki satırlar "- **Neden:** ..." biçiminde. Çoğu görevde boş kalır.
+- "new_libraries": yeni kütüphane eklediysen adı ve nedeni; yoksa boş bırak."""
 
 
 def prompt_code(base: str, task: Task, files: str, code: list[str], test_output: str) -> str:
@@ -947,6 +970,68 @@ def lost_turkish_chars(original: str | None, new: str) -> bool:
     return before >= 10 and after < before / 2
 
 
+WORD_RE = re.compile(r"[0-9A-Za-zçğıöşüÇĞİÖŞÜ_]+")
+VOCAB_SUFFIXES = {".py", ".md", ".txt", ".csv", ".toml"}
+
+
+def turkish_vocabulary(root: Path) -> set[str]:
+    """Depodaki metin dosyalarında geçen bütün kelimeler (ajan yazmadan önceki hâliyle)."""
+    words: set[str] = set()
+    for rel in list_repo_files(root):
+        if Path(rel).suffix in VOCAB_SUFFIXES:
+            words.update(WORD_RE.findall(read_text(root, rel)))
+    return words
+
+
+def repair_dotless_i(text: str, vocabulary: set[str]) -> tuple[str, list[str]]:
+    """Modelin "i" yerine "ı" yazdığı kelimeleri düzeltir (ör. değişiklik → değışıklık, G-063).
+
+    Sadece şu durumda düzeltilir: kelime depoda hiç geçmiyor, ama "ı"ları "i" yapılmış hâli geçiyor ve o hâl
+    başka Türkçe harf de içeriyor. Böylece gerçek "ı"lı kelimelere (kısa, çalıştır) ve ASCII adlara
+    (kayıtlı → kayitli gibi bir değişken adı) dokunulmaz.
+    """
+    fixed: list[str] = []
+
+    def fix(match: re.Match) -> str:
+        word = match.group(0)
+        if "ı" not in word or word in vocabulary:
+            return word
+        candidate = word.replace("ı", "i")
+        if candidate in vocabulary and any(ch in TURKISH_CHARS for ch in candidate):
+            fixed.append(f"{word} → {candidate}")
+            return candidate
+        return word
+
+    return WORD_RE.sub(fix, text), fixed
+
+
+def removed_comments(original: str | None, new: str) -> list[str]:
+    """Var olan dosyada bulunup yeni hâlinde artık olmayan yorum satırları (# ...)."""
+    if not original:
+        return []
+    def comments(text: str) -> list[str]:
+        return [line.strip() for line in text.splitlines() if line.strip().startswith("#") and len(line.strip()) > 3]
+    remaining = set(comments(new))
+    return [line for line in comments(original) if line not in remaining]
+
+
+RUFF_RULES = "E9,F63,F7,F82,F401,F811,F841"  # sözdizimi, tanımsız ad, kullanılmayan içe aktarma/değişken
+
+
+def ruff_findings(root: Path, paths: list[str],
+                  runner: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> list[str]:
+    """Değişen Python dosyalarında ruff bulgularını döndürür; ruff kurulu değilse boş liste."""
+    py_files = [p for p in paths if p.endswith(".py") and (root / p).is_file()]
+    if not py_files or shutil.which("ruff") is None and runner is subprocess.run:
+        return []
+    try:
+        proc = runner(["ruff", "check", "--select", RUFF_RULES, "--output-format", "concise", "--no-cache", *py_files],
+                      cwd=root, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [line for line in (proc.stdout or "").splitlines() if re.match(r"^\S+\.py:\d+", line)]
+
+
 class FileWriter:
     """Sadece izin verilen dosyaları yazar; gerekirse hepsini eski hâline döndürür."""
 
@@ -1151,6 +1236,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
         return build_context(root, exclude=allowed, task_body=task.body)
 
     writer = FileWriter(root, allowed)
+    vocabulary = turkish_vocabulary(root)  # ajan yazmadan önceki kelimeler (Türkçe harf onarımı için)
     info: dict = {}
     warnings: list[str] = []
     phase = "start"  # start → tests (testler yazıldı) → code (kod yazıldı)
@@ -1177,17 +1263,26 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
     fixes = 0
     before: str | None = None  # testlerin kod yazılmadan önceki çıktısı
     try:
-        # 1. Önce testler; kod olmadan başarısız olmalı.
+        # 1. Testler ve kod tek istekte istenir (istek tasarrufu). Önce sadece testler uygulanır ve kod
+        #    olmadan başarısız oldukları görülür; sonra kod uygulanır. Model kod yazmadıysa 2. adım ayrıca ister.
         if phase == "start":
-            response = model_call(prompt_tests(base_context(), task, current_files(root, allowed), tests))
+            response = model_call(prompt_tests_and_code(base_context(), task, current_files(root, allowed), tests, code))
             merge_info(info, response)
-            written = writer.apply(response.get("files", []), only=set(tests))
+            reply_files = response.get("files", [])
+            reply_files = [item for item in reply_files if isinstance(item, dict)] if isinstance(reply_files, list) else []
+            test_items = [item for item in reply_files if normalize(str(item.get("path", ""))) in set(tests)]
+            other_items = [item for item in reply_files if item not in test_items]
+            written = writer.apply(test_items, only=set(tests))
             if not written:
                 raise StepFailed("Model test dosyası yazmadı.")
             passed, before = run_pytest(root, written)
             if passed:
                 warnings.append("Testler kod yazılmadan önce de geçti; testlerin yeni davranışı gerçekten ölçtüğünü kontrol et.")
             phase = "tests"
+            code_written = writer.apply(other_items, only=set(code))  # izinsiz yollar burada reddedilir
+            if code_written or not code:
+                reinstall_if_needed(root, code_written)
+                phase = "code"
 
         # 2. Kod.
         if phase == "tests":
@@ -1228,6 +1323,39 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
     except Exception:
         writer.restore()
         raise
+
+    # Otomatik kontroller (model isteği harcamaz).
+    # a) "i" yerine "ı" bozulması: düzeltilir; testler bozulursa düzeltme geri alınır ve sadece uyarılır.
+    repairs: dict[str, tuple[str, str, list[str]]] = {}
+    for rel in writer.changed:
+        target = root / rel
+        if target.suffix in VOCAB_SUFFIXES and target.is_file():
+            text = target.read_text(encoding="utf-8")
+            new_text, fixed = repair_dotless_i(text, vocabulary)
+            if fixed:
+                repairs[rel] = (text, new_text, fixed)
+    if repairs:
+        for rel, (_, new_text, _) in repairs.items():
+            (root / rel).write_text(new_text, encoding="utf-8")
+        still_passing, _ = run_pytest(root)
+        details = "; ".join(f"`{rel}`: {', '.join(fixed[:5])}" for rel, (_, _, fixed) in repairs.items())
+        if still_passing:
+            warnings.append(f"Bozulan Türkçe harfler otomatik düzeltildi (i → ı): {details}")
+        else:
+            for rel, (old_text, _, _) in repairs.items():
+                (root / rel).write_text(old_text, encoding="utf-8")
+            warnings.append(f"Bozulmuş olabilecek Türkçe harfler (düzeltme testleri bozduğu için yapılmadı): {details}")
+    # b) Silinen açıklamalar (ajan görevle ilgisiz yorumları silebiliyor).
+    for rel, text in writer.originals.items():
+        if rel.endswith(".py") and (root / rel).is_file():
+            lost = removed_comments(text, (root / rel).read_text(encoding="utf-8"))
+            if len(lost) >= 3:
+                warnings.append(f"`{rel}` dosyasında {len(lost)} yorum satırı silindi (ör. \"{lost[0][:80]}\"). "
+                                "Görevle ilgisizse geri konmalı.")
+    # c) ruff: kullanılmayan içe aktarma, tanımsız ad vb.
+    findings = ruff_findings(root, writer.changed)
+    if findings:
+        warnings.append("ruff bulguları: " + "; ".join(f"`{line}`" for line in findings[:10]))
 
     if writer.rejected:
         warnings.append("İzin listesinde olmadığı için yazılmayan dosyalar: " + ", ".join(f"`{p}`" for p in writer.rejected))
@@ -1343,6 +1471,16 @@ def main() -> int:
     if model_name == "cursor" and model_call is client:
         print("Model 'cursor' seçildi ama Cursor kullanılamıyor.", file=sys.stderr)
         return 1
+    # Gemini → Cursor → son yedek Gemini modeli (ayrı günlük ücretsiz hak; 29.11 ölçümünde kolay görevi 2 istekte
+    # bitirdi, orta görevde zayıf kaldı, bu yüzden en sonda). Boşsa varsayılan; "yok" yazılırsa kapalı.
+    last_model = os.environ.get("AJAN_SON_YEDEK", "").strip() or DEFAULT_LAST_RESORT_MODEL
+    if last_model.lower() in ("yok", "hayir", "hayır", "kapali", "kapalı"):
+        last_model = ""
+    if last_model and model_name not in ("cursor", "openrouter") and last_model != model_name:
+        last_resort = GeminiClient(last_model, api_key, min_gap=float(os.environ.get("AJAN_MIN_GAP", "13")))
+        last_resort.usage = client.usage
+        model_call = ModelChain(model_call, last_resort, last_model)
+        print(f"Son yedek açık ({last_model}).", flush=True)
     openrouter_key = os.environ.get("OPENROUTER_API_KEY", "")
     if openrouter_key:
         openrouter = OpenRouterClient(openrouter_key, client.usage, model=os.environ.get("OPENROUTER_MODEL", ""))
