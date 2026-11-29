@@ -353,3 +353,8 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 - **Karar:** Kuyruk sırası G-069 (formülle strateji) → G-070 (atölye sayfası) → G-072 (kartlar ve eklentiler toplu çalıştırmada ve deneylerde) → G-067 (izleme listeleri) → G-059 … G-061.
 - **Neden:** Yağız (29.11): "sistemin sadece belirli stratejileri denemesini istemiyorum; kendi stratejisini oluşturabilen bir sistem istiyorum." Formül (arayüzde, güvenli) ve Python eklentisi (dosya olarak) birlikte desteklenir; arayüze serbest Python kodu yazma alanı konmaz (sistem ileride herkese açık olursa kod çalıştırma riski).
+
+## 2026-11-29 · Silinen test öneriyi durdurur
+
+- **Karar:** Ajanın değiştirdiği var olan bir test dosyasında test fonksiyonu eksilirse, bütün testler geçse bile öneri açılmaz; ajan silinen testlerin adlarıyla düzeltme adımına döner. 3 denemede geri konmazsa iş taslağa kaydedilir. Kontrol sayısı azalan testler sadece uyarı olur (görev yeni davranış istiyorsa bir kontrolün değişmesi meşru olabilir).
+- **Neden:** `AGENTS.md` testleri silmeyi yasaklıyor ama bu sadece incelemede yakalanıyordu (G-057: 3 test, 4 kontrol). Silinen test, kodun bozduğu davranışı gizler; insan incelemesine bırakılmamalı.

@@ -1069,6 +1069,52 @@ def ruff_findings(root: Path, paths: list[str],
     return [line for line in (proc.stdout or "").splitlines() if re.match(r"^\S+\.py:\d+", line)]
 
 
+def _test_functions(text: str) -> dict[str, int] | None:
+    """Test dosyasındaki test fonksiyonları → içlerindeki kontrol sayısı (assert ve pytest.raises).
+
+    Sınıf içindekiler "Sınıf.test_x" adıyla. Dosya ayrıştırılamazsa None.
+    """
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+
+    def checks(node: ast.AST) -> int:
+        count = 0
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Assert):
+                count += 1
+            elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "raises":
+                count += 1
+        return count
+
+    found: dict[str, int] = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+            found[node.name] = checks(node)
+        elif isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test"):
+                    found[f"{node.name}.{item.name}"] = checks(item)
+    return found
+
+
+def removed_tests(original: str | None, new: str) -> tuple[list[str], list[str]]:
+    """Var olan test dosyasında silinen test fonksiyonları ve kontrol sayısı azalan testler.
+
+    AGENTS.md: testleri silmek ya da zayıflatmak yasak (29.11: G-057'de 3 test ve 4 kontrol silinmişti).
+    """
+    if not original:
+        return [], []
+    before, after = _test_functions(original), _test_functions(new)
+    if before is None or after is None:
+        return [], []
+    removed = [name for name in before if name not in after]
+    weakened = [f"{name} ({before[name]} → {after[name]} kontrol)" for name in before
+                if name in after and after[name] < before[name]]
+    return removed, weakened
+
+
 class FileWriter:
     """Sadece izin verilen dosyaları yazar; gerekirse hepsini eski hâline döndürür."""
 
@@ -1360,7 +1406,19 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
             reinstall_if_needed(root, writer.apply(response.get("files", []), only=set(code)))
             phase = "code"
 
-        passed, output = run_full_tests(root)
+        def check_tests_kept(passed: bool, output: str) -> tuple[bool, str]:
+            """Testler geçse bile var olan bir test silindiyse öneri açılmaz; düzeltme adımına dönülür."""
+            if not passed:
+                return passed, output
+            removed = [f"{rel}: {name}" for rel in tests if rel in writer.originals and (root / rel).is_file()
+                       for name in removed_tests(writer.originals[rel], (root / rel).read_text(encoding="utf-8"))[0]]
+            if not removed:
+                return passed, output
+            return False, ("Testler geçti ama var olan testler silinmiş. AGENTS.md: testleri silmek yasak. "
+                           "Bu testleri eski hâliyle geri koy (yeni davranış için yeni test ekleyebilirsin):\n- "
+                           + "\n- ".join(removed))
+
+        passed, output = check_tests_kept(*run_full_tests(root))
 
         # 3. Gerekirse düzeltme.
         while not passed and fixes < MAX_FIXES:
@@ -1374,7 +1432,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
                 reason = clean_model_text(str(response.get("test_change_reason", "")).strip(),
                                           TEXT_LIMITS["test_change_reason"]) or "(neden yazılmadı)"
                 warnings.append(f"Test dosyası düzeltme sırasında değişti ({', '.join(changed_tests)}). Neden: {reason}")
-            passed, output = run_full_tests(root)
+            passed, output = check_tests_kept(*run_full_tests(root))
         if not passed:
             raise StepFailed(f"Testler {fixes} düzeltme denemesinden sonra da geçmedi.\n\n```\n{tail(output, 3000)}\n```")
     except (QuotaExhausted, ServiceUnavailable) as err:
@@ -1420,6 +1478,13 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
             if len(lost) >= 3:
                 warnings.append(f"`{rel}` dosyasında {len(lost)} yorum satırı silindi (ör. \"{lost[0][:80]}\"). "
                                 "Görevle ilgisizse geri konmalı.")
+    # b2) Kontrol sayısı azalan testler (silinen testler yukarıda öneriyi zaten durdurur).
+    for rel, text in writer.originals.items():
+        if rel in tests and (root / rel).is_file():
+            weakened = removed_tests(text, (root / rel).read_text(encoding="utf-8"))[1]
+            if weakened:
+                warnings.append(f"`{rel}` dosyasında kontrol sayısı azalan testler: {', '.join(weakened)}. "
+                                "Test zayıflatıldı mı, kontrol et.")
     # c) ruff: kullanılmayan içe aktarma, tanımsız ad vb.
     findings = ruff_findings(root, writer.changed)
     if findings:

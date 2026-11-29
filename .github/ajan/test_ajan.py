@@ -1187,3 +1187,59 @@ def test_merge_info_cleans_fields():
     ajan.merge_info(info, {"summary": "Özet. " + "tamam güzel " * 300, "notes": "x" * 5000})
     assert "tekrar ettiği için kesildi" in info["summary"]
     assert len(info["notes"]) < 1600
+
+
+# --- Silinen testler öneriyi durdurur (Claude, 29.11) ---
+
+TWO_TESTS = ("from pkg.add import add\n\n\ndef test_add():\n    assert add(2, 3) == 5\n\n\n"
+             "def test_add_zero():\n    assert add(0, 0) == 0\n    assert add(1, 0) == 1\n")
+
+
+def test_removed_tests_finds_deleted_and_weakened_tests():
+    weaker = "def test_add():\n    assert True\n\n\ndef test_add_zero():\n    assert add(0, 0) == 0\n"
+    removed, weakened = ajan.removed_tests(TWO_TESTS, "def test_add():\n    assert add(2, 3) == 5\n")
+    assert removed == ["test_add_zero"] and weakened == []
+    removed, weakened = ajan.removed_tests(TWO_TESTS, weaker)
+    assert removed == [] and weakened == ["test_add_zero (2 → 1 kontrol)"]
+    assert ajan.removed_tests(None, "x") == ([], [])
+    cls = "class TestA:\n    def test_x(self):\n        with pytest.raises(ValueError):\n            f()\n"
+    assert ajan.removed_tests(cls, "class TestA:\n    pass\n")[0] == ["TestA.test_x"]
+
+
+def test_run_sends_deleted_tests_back_to_fix_step(tmp_path):
+    root = make_repo(tmp_path)
+    (root / "tests" / "test_add.py").write_text(TWO_TESTS, encoding="utf-8")
+    only_one = "from pkg.add import add\n\n\ndef test_add():\n    assert add(2, 3) == 5\n"
+    model = FakeModel([
+        {"files": files(("tests/test_add.py", only_one), ("src/pkg/add.py", GOOD_CODE)), "notes": "", "summary": "ok"},
+        {"files": files(("tests/test_add.py", TWO_TESTS)), "notes": "", "test_change_reason": "geri kondu"},
+    ])
+    result = run_agent(root, model)
+    assert result.ok, result.message
+    assert len(model.prompts) == 2
+    assert "var olan testler silinmiş" in model.prompts[1] and "test_add_zero" in model.prompts[1]
+
+
+def test_run_fails_when_deleted_tests_are_never_restored(tmp_path):
+    root = make_repo(tmp_path)
+    (root / "tests" / "test_add.py").write_text(TWO_TESTS, encoding="utf-8")
+    only_one = "from pkg.add import add\n\n\ndef test_add():\n    assert add(2, 3) == 5\n"
+    first = {"files": files(("tests/test_add.py", only_one), ("src/pkg/add.py", GOOD_CODE)), "notes": "", "summary": "ok"}
+    again = {"files": files(("tests/test_add.py", only_one)), "notes": ""}
+    model = FakeModel([first] + [again] * ajan.MAX_FIXES)
+    result = run_agent(root, model)
+    assert not result.ok
+    assert "silinmiş" in result.message
+
+
+def test_run_warns_when_a_test_loses_checks(tmp_path):
+    root = make_repo(tmp_path)
+    (root / "tests" / "test_add.py").write_text(TWO_TESTS, encoding="utf-8")
+    weaker = ("from pkg.add import add\n\n\ndef test_add():\n    assert add(2, 3) == 5\n\n\n"
+              "def test_add_zero():\n    assert add(0, 0) == 0\n")
+    model = FakeModel([{"files": files(("tests/test_add.py", weaker), ("src/pkg/add.py", GOOD_CODE)),
+                        "notes": "", "summary": "ok"}])
+    result = run_agent(root, model)
+    assert result.ok, result.message
+    assert "kontrol sayısı azalan testler" in " ".join(result.details)
+
