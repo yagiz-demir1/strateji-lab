@@ -47,7 +47,7 @@ jobs:
           if [ -n "$CURSOR_MODEL" ]; then model_arg=(--model "$CURSOR_MODEL"); fi
           set +e
           # shellcheck disable=SC2086
-          timeout 300 "$bin" -p "Sadece TAMAM yaz." --output-format json --mode ask --workspace "$bos" \
+          timeout 300 "$bin" -p "Sadece TAMAM yaz." --output-format json --mode ask --workspace "$bos" --trust \
             "${model_arg[@]}" $CURSOR_EKSTRA > cikti.json 2> hata.txt
           kod=$?
           set -e
