@@ -1,4 +1,4 @@
-"""Kural kurucu: göstergelerden giriş ve çıkış kuralıyla özel strateji (G-042).
+"""Kural kurucu: göstergelerden giriş ve çıkış kuralıyla özel strateji (G-042, G-064).
 
 Bir kural "sol taraf, işlem, sağ taraf" biçimindedir; örnek: "rsi(14) < 30" ya da
 "close crosses_above sma(50)". Giriş kuralı doğru olduğu gün pozisyon 1, çıkış kuralı doğru
@@ -10,13 +10,41 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 import pandas as pd
 
-from stratlab.indicators.macd import macd
-from stratlab.indicators.moving_averages import ema, sma
-from stratlab.indicators.oscillators import cci, stochastic, williams_r
-from stratlab.indicators.rsi import rsi
-from stratlab.indicators.trend import adx
 
-INDICATOR_NAMES = ["close", "sma", "ema", "rsi", "macd", "stochastic", "williams_r", "cci", "adx"]
+class _IndicatorNamesList(list):
+    """Kayıtlı tüm göstergeleri (eklentiler dahil) dinamik sunan liste."""
+
+    def _refresh(self):
+        try:
+            from stratlab.indicators import registry
+
+            names = ["close"]
+            for n in registry.names():
+                if n not in names:
+                    names.append(n)
+            super().clear()
+            super().extend(names)
+        except Exception:
+            pass
+
+    def __getitem__(self, item):
+        self._refresh()
+        return super().__getitem__(item)
+
+    def __iter__(self):
+        self._refresh()
+        return super().__iter__()
+
+    def __len__(self):
+        self._refresh()
+        return super().__len__()
+
+    def __contains__(self, item):
+        self._refresh()
+        return super().__contains__(item)
+
+
+INDICATOR_NAMES = _IndicatorNamesList()
 OPERATORS = [">", "<", "crosses_above", "crosses_below"]
 
 
@@ -49,35 +77,29 @@ def spec_from_period(name: str, period: int) -> IndicatorSpec:
         return IndicatorSpec("macd")
     if name == "stochastic":
         return IndicatorSpec("stochastic", {"k": int(period), "d": 3})
-    return IndicatorSpec(name, {"window": int(period)})
+
+    try:
+        from stratlab.indicators import registry
+
+        defn = registry.get(name)
+        if "window" in defn.param_specs:
+            return IndicatorSpec(name, {"window": int(period)})
+        return IndicatorSpec(name)
+    except Exception:
+        return IndicatorSpec(name, {"window": int(period)})
 
 
 def indicator_series(prices: pd.DataFrame, spec: IndicatorSpec) -> pd.Series:
-    """Tanıma göre fiyat ya da gösterge serisini hesaplar (G-002, G-012, G-022, G-040, G-041)."""
-    close = prices["close"]
-    p = spec.params
+    """Tanıma göre fiyat ya da gösterge serisini hesaplar (G-064)."""
     if spec.name == "close":
-        return close
-    if spec.name == "sma":
-        return sma(close, window=p.get("window", 20))
-    if spec.name == "ema":
-        return ema(close, window=p.get("window", 20))
-    if spec.name == "rsi":
-        return rsi(close, window=p.get("window", 14))
-    if spec.name == "macd":
-        df = macd(close, fast=p.get("fast", 12), slow=p.get("slow", 26), signal=p.get("signal", 9))
-        return df[spec.column or "macd"]
-    if spec.name == "stochastic":
-        df = stochastic(prices["high"], prices["low"], close, k=p.get("k", 14), d=p.get("d", 3))
-        return df[spec.column or "k"]
-    if spec.name == "williams_r":
-        return williams_r(prices["high"], prices["low"], close, window=p.get("window", 14))
-    if spec.name == "cci":
-        return cci(prices["high"], prices["low"], close, window=p.get("window", 20))
-    if spec.name == "adx":
-        df = adx(prices["high"], prices["low"], close, window=p.get("window", 14))
-        return df[spec.column or "adx"]
-    raise ValueError(f"Bilinmeyen gösterge: {spec.name}")
+        return prices["close"]
+
+    from stratlab.indicators import registry
+
+    defn = registry.get(spec.name)
+    df = registry.compute(spec.name, prices, **spec.params)
+    col = spec.column if spec.column is not None else defn.outputs[0]
+    return df[col]
 
 
 def rule_signal(prices: pd.DataFrame, rule: Rule) -> pd.Series:
@@ -105,8 +127,6 @@ def rule_positions(prices: pd.DataFrame, entry: Rule, exit: Rule) -> pd.Series:
     """Giriş kuralı doğru olunca 1, çıkış kuralı doğru olunca 0; arada önceki pozisyon korunur."""
     entry_signal = rule_signal(prices, entry).to_numpy()
     exit_signal = rule_signal(prices, exit).to_numpy()
-    # Giriş günü 1, (giriş yoksa) çıkış günü 0, diğer günler önceki pozisyon: olayları yazıp ileri doldurmak
-    # eski gün gün döngüyle aynı sonucu verir (giriş öncelikli; başlangıç 0).
     events = np.where(entry_signal, 1.0, np.where(exit_signal, 0.0, np.nan))
     positions = pd.Series(events, index=prices.index).ffill().fillna(0.0).astype(int)
     return positions
