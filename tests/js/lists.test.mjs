@@ -5,6 +5,8 @@ import { buildLists, DEFAULT_LIST, resolveSymbol, displayCode } from '../../src/
 
 const SYMBOLS = [
   { symbol: 'THYAO.IS', name: 'Türk Hava Yolları', asset_class: 'hisse', indices: ['BIST30', 'BIST100'] },
+  { symbol: 'ISCTR.IS', name: 'Türkiye İş Bankası (C)', asset_class: 'hisse', indices: ['BIST30', 'BIST100'] },
+  { symbol: 'INTC', name: 'Intel', asset_class: 'hisse', indices: ['NASDAQ100'] },
   { symbol: 'SAP.DE', name: 'SAP', asset_class: 'hisse', indices: ['DAX40'] },
   { symbol: 'AAPL', name: 'Apple', asset_class: 'hisse', indices: ['NASDAQ100'] },
   { symbol: 'GC=F', name: 'Altın (vadeli)', asset_class: 'emtia', indices: [] },
@@ -16,7 +18,7 @@ test('hazır listeler: sıra, adlar ve üyeler', () => {
   const lists = buildLists(SYMBOLS);
   assert.deepEqual(lists.map((l) => l.label), ['BIST 30', 'DAX 40', 'NASDAQ 100', 'Emtia', 'Döviz', 'Endeksler']);
   assert.deepEqual(lists.map((l) => l.symbols.map((s) => s.symbol)),
-    [['THYAO.IS'], ['SAP.DE'], ['AAPL'], ['GC=F'], ['USDTRY=X'], ['XU100.IS']]);
+    [['THYAO.IS', 'ISCTR.IS'], ['SAP.DE'], ['INTC', 'AAPL'], ['GC=F'], ['USDTRY=X'], ['XU100.IS']]);
   assert.equal(DEFAULT_LIST, 'BIST30');
 });
 
@@ -27,6 +29,16 @@ test('resolveSymbol: tam kod, soneksiz kod, büyük-küçük harf, ad', () => {
   assert.equal(resolveSymbol(SYMBOLS, 'apple'), 'AAPL');
   assert.equal(resolveSymbol(SYMBOLS, 'yok böyle'), null);
   assert.equal(resolveSymbol(SYMBOLS, ''), null);
+});
+
+test('resolveSymbol: Türkçe i/İ/ı kodları bozmaz', () => {
+  // tr-TR'de "i" büyüyünce "İ" olur; "intc" ve "isctr" bulunamıyordu (29.11 kontrolü).
+  assert.equal(resolveSymbol(SYMBOLS, 'intc'), 'INTC');
+  assert.equal(resolveSymbol(SYMBOLS, 'isctr'), 'ISCTR.IS');
+  assert.equal(resolveSymbol(SYMBOLS, 'İSCTR'), 'ISCTR.IS');
+  assert.equal(resolveSymbol(SYMBOLS, 'ıntc'), 'INTC');
+  assert.equal(resolveSymbol(SYMBOLS, 'türkiye iş bankası (c)'), 'ISCTR.IS');
+  assert.equal(resolveSymbol(SYMBOLS, 'intel'), 'INTC');
 });
 
 test('displayCode: listede kısa kod', () => {

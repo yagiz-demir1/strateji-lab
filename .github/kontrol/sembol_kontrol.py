@@ -2,7 +2,9 @@
 
 `veri/semboller.csv`'deki her sembol için `/api/candles` 1d, 1w ve 1mo zaman dilimleriyle istenir; veri
 Yahoo Finance'ten indirilir (testlerden ayrı, internete çıkar). Yanlış ya da artık olmayan kodlar, boş
-veri ve sunucu hataları (ör. JSON'a giremeyen NaN) burada görünür. Bir hata bile varsa çıkış kodu 1.
+veri ve sunucu hataları (ör. JSON'a giremeyen NaN) burada görünür. Verisi diğerlerinden 7 günden fazla geride
+kalan sembol de sorun sayılır (ör. kod değişmiş ya da bölünmeden sonra kaynak veri vermiyor). Bir sorun bile
+varsa çıkış kodu 1.
 """
 
 import os
@@ -17,6 +19,7 @@ from stratlab.data.symbols import load_symbols
 from stratlab.web.app import create_app
 
 TIMEFRAMES = ("1d", "1w", "1mo")
+STALE_DAYS = 7
 
 
 def check(client, symbol: str) -> dict:
@@ -41,7 +44,13 @@ def check(client, symbol: str) -> dict:
         first = time.strftime("%Y-%m-%d", time.gmtime(candles[0]["time"]))
         last = time.strftime("%Y-%m-%d", time.gmtime(candles[-1]["time"]))
         row[timeframe] = f"{len(candles)} mum ({first} … {last})"
+        if timeframe == "1d":
+            row["last_time"] = candles[-1]["time"]
     return row
+
+
+def has_problem(row: dict) -> bool:
+    return any(not str(row[tf]).split(" ")[0].isdigit() for tf in TIMEFRAMES) or "eski" in row
 
 
 def main() -> int:
@@ -53,11 +62,18 @@ def main() -> int:
         for symbol in symbols["symbol"]:
             row = check(client, symbol)
             rows.append(row)
-            problem = any(not str(row[tf]).split(" ")[0].isdigit() for tf in TIMEFRAMES)
-            print(("SORUN " if problem else "tamam ") + " | ".join(str(row[k]) for k in ("symbol", *TIMEFRAMES)), flush=True)
+            print(("SORUN " if has_problem(row) else "tamam ") + " | ".join(str(row[k]) for k in ("symbol", *TIMEFRAMES)), flush=True)
             time.sleep(0.3)
 
-    bad = [r for r in rows if any(not str(r[tf]).split(" ")[0].isdigit() for tf in TIMEFRAMES)]
+    # Eski veri: en yeni sembole göre STALE_DAYS günden fazla geride kalanlar.
+    latest = max((r["last_time"] for r in rows if "last_time" in r), default=None)
+    for row in rows:
+        if latest is not None and "last_time" in row and latest - row["last_time"] > STALE_DAYS * 86400:
+            row["eski"] = True
+            row["1d"] = f"ESKİ VERİ: {row['1d']}"
+            print(f"SORUN {row['symbol']} | {row['1d']}", flush=True)
+
+    bad = [r for r in rows if has_problem(r)]
     lines = [f"## Sembol kontrolü: {len(rows) - len(bad)}/{len(rows)} sorunsuz", ""]
     if bad:
         lines += ["| Sembol | 1d | 1w | 1mo |", "|---|---|---|---|"]

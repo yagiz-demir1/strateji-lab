@@ -130,6 +130,7 @@ a:hover { color: #ffffff; }
 .mum-bilgisi .baslik { color: #fff; font-weight: 600; margin-right: 10px; }
 .mum-bilgisi .etiket { color: var(--soluk); margin: 0 3px 0 8px; }
 .mum-bilgisi .ikinci { color: var(--soluk); }
+.mum-bilgisi .uyari { color: #f5d27a; margin-left: 14px; }
 .yukari { color: var(--yukari); }
 .asagi { color: var(--asagi); }
 .durum {

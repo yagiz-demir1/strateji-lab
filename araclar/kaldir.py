@@ -1,7 +1,7 @@
 """Strateji Laboratuvarı'nı bilgisayardan kaldırır (Windows'ta `kaldir.bat` çalıştırır).
 
 Silinenler (önce liste gösterilir, "SIL" yazılmadan hiçbir şey silinmez):
-  1. Çalışıyorsa arayüz sunucusu (8501 portundaki Streamlit) kapatılır.
+  1. Çalışıyorsa arayüz sunucuları kapatılır: 8501'deki Streamlit ve 8000'deki yeni web arayüzü.
   2. Python'daki `stratlab` paket kaydı (`pip uninstall stratlab`).
      İsteğe bağlı: requirements.txt'deki paketler (pandas, streamlit ...). Başka programlar kullanıyorsa bozulur;
      bu yüzden ayrıca sorulur, varsayılan "hayır".
@@ -29,7 +29,8 @@ from pathlib import Path
 from typing import Callable
 
 SHORTCUT_NAMES = ("Strateji Laboratuvarı.lnk", "Strateji Laboratuvarı - Sonuçları güncelle.lnk")
-PORT = 8501
+# Port → komut satırında aranan iz. Başka bir programın sunucusu kapatılmasın diye ikisi birlikte aranır.
+SERVERS = {8501: "streamlit", 8000: "stratlab.web"}
 CONFIRM_WORD = "SIL"
 
 
@@ -95,13 +96,15 @@ def make_plan(root: Path, desktop: Path) -> Plan:
 
 
 def stop_server(runner: Callable = subprocess.run, windows: bool | None = None) -> str | None:
-    """8501 portunu dinleyen Streamlit sürecini kapatır (sadece Windows). Döner: yapılanın kısa açıklaması."""
+    """Arayüz sunucularını (8501 Streamlit, 8000 web) kapatır (sadece Windows). Döner: yapılanın kısa açıklaması."""
     windows = os.name == "nt" if windows is None else windows
     if not windows:
         return None
-    script = (f"$c = Get-NetTCPConnection -LocalPort {PORT} -State Listen -ErrorAction SilentlyContinue; "
-              "foreach ($x in $c) { $p = Get-CimInstance Win32_Process -Filter \"ProcessId=$($x.OwningProcess)\"; "
-              "if ($p.CommandLine -like '*streamlit*') { Stop-Process -Id $x.OwningProcess -Force; 'kapatildi' } }")
+    script = "; ".join(
+        f"$c = Get-NetTCPConnection -LocalPort {port} -State Listen -ErrorAction SilentlyContinue; "
+        "foreach ($x in $c) { $p = Get-CimInstance Win32_Process -Filter \"ProcessId=$($x.OwningProcess)\"; "
+        f"if ($p.CommandLine -like '*{mark}*') {{ Stop-Process -Id $x.OwningProcess -Force; 'kapatildi' }} }}"
+        for port, mark in SERVERS.items())
     try:
         out = runner(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.SubprocessError):

@@ -2,14 +2,17 @@
 
 Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olarak alır:
 - `GET /api/symbols`: sembol listesi (`veri/semboller.csv`).
-- `GET /api/candles?symbol=…&timeframe=…`: depodaki mumlar. Sembol depoda yoksa önce indirilir.
+- `GET /api/candles?symbol=…&timeframe=…`: depodaki mumlar. Sembol depoda yoksa önce indirilir; depodaki
+  veri 6 saatten eskiyse yenilenir (yenileme başarısız olursa eski veri uyarıyla verilir).
 - `GET /`: ön yüz.
 
 Çekirdek (veri, göstergeler, motor) burada tekrar yazılmaz; sadece çağrılır.
 """
 
 import mimetypes
-from datetime import UTC, datetime, timedelta
+import threading
+import time
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -17,7 +20,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from stratlab.data.store import read_prices, update_store
+from stratlab.data.store import read_prices, store_path, update_store
 from stratlab.data.symbols import get_symbol, load_symbols
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -27,6 +30,9 @@ DAILY_TIMEFRAMES = ("1d", "1w", "1mo")
 HOURLY_TIMEFRAMES = ("1h", "2h", "4h")
 # Depoda olmayan bir sembol istendiğinde bu tarihten bugüne kadarki günlük veri indirilir.
 HISTORY_START = "2000-01-01"
+# Depodaki veri bundan eskiyse istenince yenilenir (önbellek sadece eksik günleri indirir).
+# Not: gün içinde açılan mum, o günün ilk indirmesindeki hâliyle kalır; ertesi günkü yenilemede düzelir.
+REFRESH_AFTER = timedelta(hours=6)
 
 SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices")
 
@@ -37,32 +43,37 @@ mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/css", ".css")
 
 
+def today() -> date:
+    """Bugünün tarihi (UTC). Testler değiştirebilsin diye ayrı fonksiyon."""
+    return datetime.now(UTC).date()
+
+
 def candles_to_json(df: pd.DataFrame) -> list[dict]:
     """OHLCV tablosunu grafiğin beklediği listeye çevirir: [{time, open, high, low, close, volume}].
 
     `time` UNIX saniyesidir (UTC). Saat dilimi olmayan tarihler (günlük veri) UTC gece yarısı sayılır.
-    Kapanışı boş satırlar atlanır; boş hacim 0 olur.
+    - Açılış, yüksek, düşük ya da kapanışı boş olan satırlar atlanır. Neden: NaN JSON'a yazılamaz;
+      sunucu hata verirdi.
+    - Boş hacim 0 olur.
+    - Satırlar eskiden yeniye sıralanır; aynı zaman iki kez varsa sonuncusu kalır. Neden: grafik
+      kütüphanesi sırasız ya da tekrar eden zamanda çizmeyi bırakır.
     """
     if df.empty:
         return []
-    index = pd.DatetimeIndex(df.index)
+    prices = ["open", "high", "low", "close"]
+    data = df[prices + ["volume"]].astype(float)
+    index = pd.DatetimeIndex(data.index)
     index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
+    data.index = index
+    data = data[~data.index.duplicated(keep="last")].sort_index()
+    data = data.replace([float("inf"), float("-inf")], float("nan")).dropna(subset=prices)
+    data["volume"] = data["volume"].fillna(0.0)
     # asi8 indeksin birimine bağlı (pandas 3'te ns olmayabilir); farkı saniyeye bölmek her birimde doğru.
-    seconds = (index - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)
-    rows = []
-    for time, (_, row) in zip(seconds, df.iterrows()):
-        if pd.isna(row["close"]):
-            continue
-        volume = row.get("volume", 0.0)
-        rows.append({
-            "time": int(time),
-            "open": float(row["open"]),
-            "high": float(row["high"]),
-            "low": float(row["low"]),
-            "close": float(row["close"]),
-            "volume": 0.0 if pd.isna(volume) else float(volume),
-        })
-    return rows
+    seconds = (data.index - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)
+    return [
+        {"time": int(t), "open": o, "high": h, "low": low, "close": c, "volume": v}
+        for t, o, h, low, c, v in zip(seconds, data["open"], data["high"], data["low"], data["close"], data["volume"])
+    ]
 
 
 def create_app(source=None, store_root=None) -> FastAPI:
@@ -73,16 +84,35 @@ def create_app(source=None, store_root=None) -> FastAPI:
     """
     app = FastAPI(title="strateji-lab", docs_url=None, redoc_url=None, openapi_url=None)
 
-    def read_or_download(symbol: str, timeframe: str) -> pd.DataFrame:
-        try:
-            return read_prices(symbol, timeframe=timeframe, root=store_root)
-        except FileNotFoundError:
-            pass
-        end = (datetime.now(UTC).date() + timedelta(days=1)).isoformat()  # [start, end): bugün dahil
+    # Aynı sembol için aynı anda gelen istekler (ör. iki tıklama) birlikte indirmesin: sembol başına kilit.
+    locks: dict[str, threading.Lock] = {}
+    locks_guard = threading.Lock()
+
+    def symbol_lock(symbol: str) -> threading.Lock:
+        with locks_guard:
+            return locks.setdefault(symbol, threading.Lock())
+
+    def is_fresh(symbol: str) -> bool:
+        path = store_path(symbol, "1d", root=store_root)
+        return path.is_file() and time.time() - path.stat().st_mtime < REFRESH_AFTER.total_seconds()
+
+    def download(symbol: str) -> str | None:
+        """Sembolü indirip depoya yazar. Döner: hata mesajı ya da None."""
+        end = (today() + timedelta(days=1)).isoformat()  # [start, end): bugün dahil
         result = update_store([symbol], HISTORY_START, end, source=source, root=store_root)
-        if symbol in result["hatalar"]:
-            raise HTTPException(502, f"{symbol} için veri alınamadı: {result['hatalar'][symbol]}")
-        return read_prices(symbol, timeframe=timeframe, root=store_root)
+        return result["hatalar"].get(symbol)
+
+    def read_or_download(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
+        """Depodaki mumlar ve varsa uyarı. Depoda yoksa indirir; eskiyse yeniler."""
+        with symbol_lock(symbol):
+            warning = None
+            if not is_fresh(symbol):
+                error = download(symbol)
+                if error is not None:
+                    if not store_path(symbol, "1d", root=store_root).is_file():
+                        raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
+                    warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
+            return read_prices(symbol, timeframe=timeframe, root=store_root), warning
 
     @app.get("/api/symbols")
     def symbols() -> list[dict]:
@@ -99,13 +129,14 @@ def create_app(source=None, store_root=None) -> FastAPI:
             raise HTTPException(400, "Saatlik mumlar (1s, 2s, 4s) henüz yok; saatlik veri görevi (G-076) bekleniyor.")
         if timeframe not in DAILY_TIMEFRAMES:
             raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(DAILY_TIMEFRAMES)}")
-        df = read_or_download(symbol, timeframe)
+        df, warning = read_or_download(symbol, timeframe)
         return {
             "symbol": symbol,
             "name": info["name"],
             "currency": info["currency"],
             "timeframe": timeframe,
             "candles": candles_to_json(df),
+            "warning": warning,
         }
 
     if STATIC_DIR.is_dir():

@@ -1554,6 +1554,7 @@ Ekranın parçaları:
   - Fonksiyon `giris, cikis` döndürür → pozisyon.
   - Geleceğe bakma testi her strateji için otomatik.
 - **Kodu ayrı süreçte çalıştırma (yerel):** zaman ve bellek sınırı, izinli içe aktarmalar. Bu bir kaza önleyicidir, güvenlik değildir.
+  - Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir (`Origin`/`Host` kontrolü, KARARLAR 29.11).
 - **Strateji testi paneli:**
   - Editör, "Test et" düğmesi.
   - Metrikler ve al-tut, deflated Sharpe uyarısı; her test deneme olarak sayılır.

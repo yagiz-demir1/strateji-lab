@@ -123,3 +123,108 @@ def test_javascript_is_served_as_javascript():
     create_app()
     assert mimetypes.guess_type("app.js")[0] == "text/javascript"
     assert mimetypes.guess_type("lib.mjs")[0] == "text/javascript"
+
+
+# --- Kontrol (29.11 akşamı): gerçek veride bozulabilecek yerler -------------------------------------
+
+
+def test_rows_with_missing_prices_are_skipped_and_json_is_valid(tmp_path):
+    data = fake_prices()
+    data.iloc[3, data.columns.get_loc("open")] = float("nan")  # Yahoo bazen tek hücreyi boş verir
+    data.iloc[5] = float("nan")  # bütün satır boş (ör. tatil)
+    client = TestClient(create_app(source=CountingSource(data), store_root=tmp_path / "depo"))
+    response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
+    assert response.status_code == 200
+    closes = [c["close"] for c in response.json()["candles"]]
+    assert closes == [100.0, 101.0, 102.0, 104.0, 106.0, 107.0, 108.0, 109.0]
+
+
+def test_candles_are_sorted_and_unique():
+    from stratlab.web.app import candles_to_json
+
+    data = fake_prices().iloc[[2, 0, 1, 1]]  # karışık sıra ve tekrar eden gün
+    data.iloc[3, data.columns.get_loc("close")] = 999.0  # tekrarın sonuncusu geçerli
+    times = [c["time"] for c in candles_to_json(data)]
+    assert times == sorted(set(times)) and len(times) == 3
+    assert candles_to_json(data)[1]["close"] == 999.0
+
+
+def make_store_old(store_root, symbol="AAPL", hours=7):
+    import os
+    import time
+    import urllib.parse
+
+    path = store_root / "1d" / f"{urllib.parse.quote(symbol, safe='')}.parquet"
+    old = time.time() - hours * 3600
+    os.utime(path, (old, old))
+
+
+def test_old_store_data_is_refreshed(tmp_path, monkeypatch):
+    import stratlab.web.app as web_app
+
+    longer = pd.concat([fake_prices(), fake_prices().iloc[[-1]].set_axis([pd.Timestamp("2024-01-15")])])
+    longer.iloc[-1, longer.columns.get_loc("close")] = 120.0
+    source = CountingSource(fake_prices())
+    store = tmp_path / "depo"
+    client = TestClient(create_app(source=source, store_root=store))
+    monkeypatch.setattr(web_app, "today", lambda: pd.Timestamp("2024-01-12").date())
+    assert len(client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).json()["candles"]) == 10
+
+    # Depo yeni (6 saatten genç): ertesi gün de olsa tekrar indirilmez.
+    monkeypatch.setattr(web_app, "today", lambda: pd.Timestamp("2024-01-15").date())
+    client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
+    assert source.calls == 1
+
+    # Depo eski: yeni günler indirilir ve grafiğe gelir.
+    make_store_old(store)
+    source.data = longer
+    candles = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).json()["candles"]
+    assert source.calls == 2
+    assert len(candles) == 11 and candles[-1]["close"] == 120.0
+
+
+def test_failed_refresh_serves_stored_data_with_warning(tmp_path, monkeypatch):
+    import stratlab.web.app as web_app
+
+    source = CountingSource()
+    store = tmp_path / "depo"
+    client = TestClient(create_app(source=source, store_root=store))
+    monkeypatch.setattr(web_app, "today", lambda: pd.Timestamp("2024-01-12").date())
+    client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
+    make_store_old(store)
+    monkeypatch.setattr(web_app, "today", lambda: pd.Timestamp("2024-01-20").date())
+    source.error = ConnectionError("bağlantı yok")
+    response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["candles"]) == 10
+    assert "güncellenemedi" in data["warning"]
+
+
+def test_fresh_response_has_no_warning(client):
+    assert client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).json()["warning"] is None
+
+
+def test_simultaneous_first_requests_download_once(tmp_path):
+    import threading
+    import time
+
+    class SlowSource(CountingSource):
+        def __call__(self, ticker, start, end):
+            time.sleep(0.3)
+            return super().__call__(ticker, start, end)
+
+    source = SlowSource()
+    client = TestClient(create_app(source=source, store_root=tmp_path / "depo"))
+    statuses = []
+
+    def request():
+        statuses.append(client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).status_code)
+
+    threads = [threading.Thread(target=request) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert statuses == [200, 200, 200]
+    assert source.calls == 1

@@ -18,6 +18,11 @@ def _get_root(root: str | Path | None = None) -> Path:
     return Path(os.environ.get("STRATLAB_DEPO_DIR", ".cache/depo"))
 
 
+def store_path(symbol: str, timeframe: str = "1d", root: str | Path | None = None) -> Path:
+    """Sembolün depodaki dosyasının yolu (dosya olmayabilir). Web arka ucu verinin yaşına buradan bakar."""
+    return _get_root(root) / timeframe / f"{urllib.parse.quote(symbol, safe='')}.parquet"
+
+
 def write_prices(symbol: str, df: pd.DataFrame, timeframe: str = "1d", root: str | Path | None = None) -> None:
     """OHLCV tablosunu symbol sütunu ve date indeksiyle Parquet olarak yazar.
 
