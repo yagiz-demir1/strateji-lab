@@ -268,3 +268,142 @@ def test_rsi_flat_prices_and_short_series():
     assert np.array_equal(rsi(short, 14).to_numpy(), _ref_rsi(short, 14).to_numpy(), equal_nan=True)
     assert np.array_equal(atr(short, short, short, 14).to_numpy(),
                           _ref_atr(short, short, short, 14).to_numpy(), equal_nan=True)
+
+
+# --- İkinci tur (2026-11-29): CCI, ADX, kural pozisyonları -----------------------
+
+from stratlab.indicators.oscillators import cci  # noqa: E402
+from stratlab.indicators.trend import adx  # noqa: E402
+from stratlab.strategies.rules import IndicatorSpec, Rule, rule_positions, rule_signal  # noqa: E402
+
+
+def _ref_adx(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 14) -> pd.DataFrame:
+    if window < 1:
+        raise ValueError("window en az 1 olmalıdır.")
+
+    n = len(close)
+    h, l, c = high.to_numpy(float), low.to_numpy(float), close.to_numpy(float)
+    plus_di = np.full(n, np.nan)
+    minus_di = np.full(n, np.nan)
+    adx_values = np.full(n, np.nan)
+
+    if n > window:
+        up = h[1:] - h[:-1]
+        down = l[:-1] - l[1:]
+        plus_dm = np.where((up > down) & (up > 0), up, 0.0)
+        minus_dm = np.where((down > up) & (down > 0), down, 0.0)
+        tr = np.maximum.reduce([h[1:] - l[1:], np.abs(h[1:] - c[:-1]), np.abs(l[1:] - c[:-1])])
+
+        s_tr, s_plus, s_minus = tr[:window].mean(), plus_dm[:window].mean(), minus_dm[:window].mean()
+        dx = np.full(n, np.nan)
+        for i in range(window, n):  # i = veri indeksi; dizilerde i − 1
+            if i > window:
+                s_tr = (s_tr * (window - 1) + tr[i - 1]) / window
+                s_plus = (s_plus * (window - 1) + plus_dm[i - 1]) / window
+                s_minus = (s_minus * (window - 1) + minus_dm[i - 1]) / window
+            plus_di[i] = 100.0 * s_plus / s_tr if s_tr > 0 else 0.0
+            minus_di[i] = 100.0 * s_minus / s_tr if s_tr > 0 else 0.0
+            total = plus_di[i] + minus_di[i]
+            dx[i] = 100.0 * abs(plus_di[i] - minus_di[i]) / total if total > 0 else 0.0
+
+        first_adx = 2 * window - 1
+        if n > first_adx:
+            current = dx[window:first_adx + 1].mean()
+            adx_values[first_adx] = current
+            for i in range(first_adx + 1, n):
+                current = (current * (window - 1) + dx[i]) / window
+                adx_values[i] = current
+
+    return pd.DataFrame({"plus_di": plus_di, "minus_di": minus_di, "adx": adx_values}, index=close.index)
+
+
+def _ref_cci(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 20) -> pd.Series:
+    if window < 1:
+        raise ValueError("window en az 1 olmalıdır.")
+
+    tp = (high + low + close) / 3.0
+    tp_sma = tp.rolling(window=window).mean()
+
+    mad = tp.rolling(window=window).apply(lambda x: np.mean(np.abs(x - np.mean(x))), raw=True)
+    
+    cci_series = pd.Series(np.nan, index=close.index)
+    valid_mask = (mad > 0) & tp_sma.notna()
+    cci_series[valid_mask] = (tp[valid_mask] - tp_sma[valid_mask]) / (0.015 * mad[valid_mask])
+
+    return cci_series
+
+
+def _ref_rule_positions(prices, entry, exit):
+    entry_signal = rule_signal(prices, entry).to_numpy()
+    exit_signal = rule_signal(prices, exit).to_numpy()
+    positions = np.zeros(len(prices), dtype=int)
+    current = 0
+    for i in range(len(prices)):
+        if entry_signal[i]:
+            current = 1
+        elif exit_signal[i]:
+            current = 0
+        positions[i] = current
+    return pd.Series(positions, index=prices.index)
+
+
+SEEDS_FAST = range(6)  # tam döngü testleri yavaş; 6 rastgele seri + uç durumlar yeterli
+
+
+def _hlc(seed, n=600, with_nan=False, flat=False):
+    rng = np.random.default_rng(seed)
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, n)))
+    if flat:
+        close[50:120] = close[50]
+    spread = np.abs(rng.normal(0, 0.01, n)) * close
+    high, low = close + spread, close - spread
+    idx = pd.bdate_range("2018-01-01", periods=n)
+    h, l, c = (pd.Series(v, index=idx) for v in (high, low, close))
+    if with_nan:
+        for s in (h, l, c):
+            s.iloc[[10, 200, 201]] = np.nan
+    return h, l, c
+
+
+@pytest.mark.parametrize("seed", SEEDS_FAST)
+@pytest.mark.parametrize("window", [1, 2, 14, 20, 50])
+@pytest.mark.parametrize("variant", ["normal", "nan", "flat"])
+def test_cci_and_adx_are_bit_identical(seed, window, variant):
+    h, l, c = _hlc(seed, with_nan=variant == "nan", flat=variant == "flat")
+    pd.testing.assert_series_equal(cci(h, l, c, window), _ref_cci(h, l, c, window), check_exact=True)
+    pd.testing.assert_frame_equal(adx(h, l, c, window), _ref_adx(h, l, c, window), check_exact=True)
+
+
+@pytest.mark.parametrize("n", [0, 1, 5, 14, 15, 27, 28, 29])
+def test_cci_and_adx_short_series(n):
+    h, l, c = (s.iloc[:n] for s in _hlc(3, n=40))
+    pd.testing.assert_series_equal(cci(h, l, c, 14), _ref_cci(h, l, c, 14), check_exact=True)
+    pd.testing.assert_frame_equal(adx(h, l, c, 14), _ref_adx(h, l, c, 14), check_exact=True)
+
+
+RULE_PAIRS = [
+    (Rule(IndicatorSpec("rsi", {"window": 14}), "<", 35.0), Rule(IndicatorSpec("rsi", {"window": 14}), ">", 65.0)),
+    (Rule(IndicatorSpec("close"), "crosses_above", IndicatorSpec("sma", {"window": 20})),
+     Rule(IndicatorSpec("close"), "crosses_below", IndicatorSpec("sma", {"window": 20}))),
+    # Giriş ve çıkış aynı gün doğru olabilir: giriş öncelikli olmalı.
+    (Rule(IndicatorSpec("close"), ">", IndicatorSpec("ema", {"window": 10})),
+     Rule(IndicatorSpec("cci", {"window": 20}), ">", 0.0)),
+    (Rule(IndicatorSpec("adx", {"window": 14}), ">", 25.0), Rule(IndicatorSpec("stochastic", {"k": 14, "d": 3}), ">", 80.0)),
+]
+
+
+@pytest.mark.parametrize("seed", SEEDS_FAST)
+@pytest.mark.parametrize("pair", range(len(RULE_PAIRS)))
+def test_rule_positions_match(seed, pair):
+    h, l, c = _hlc(seed)
+    prices = pd.DataFrame({"high": h, "low": l, "close": c})
+    entry, exit_ = RULE_PAIRS[pair]
+    pd.testing.assert_series_equal(rule_positions(prices, entry, exit_), _ref_rule_positions(prices, entry, exit_),
+                                   check_exact=True)
+
+
+def test_rule_positions_empty_prices():
+    prices = pd.DataFrame({"high": [], "low": [], "close": []}, index=pd.DatetimeIndex([]), dtype=float)
+    entry, exit_ = RULE_PAIRS[0]
+    pd.testing.assert_series_equal(rule_positions(prices, entry, exit_), _ref_rule_positions(prices, entry, exit_),
+                                   check_exact=True)

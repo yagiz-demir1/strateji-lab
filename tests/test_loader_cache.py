@@ -44,7 +44,8 @@ def test_incremental_cache_behavior(tmp_path, sample_df):
     assert len(source.calls) == 1
 
     res3 = load_prices("TEST", "2024-01-01", "2024-04-01", source=source, cache_dir=cache_dir)
-    assert source.calls[1] == ("2024-03-01", "2024-04-01")
+    # Eksik son kısım + ölçek kontrolü için önbellekteki son gün (29 Şubat) yeniden indirilir.
+    assert source.calls[1] == ("2024-02-29", "2024-04-01")
     assert list(res3["close"]) == list(_expected(sample_df, "2024-01-01", "2024-04-01")["close"])
 
     res4 = load_prices("TEST", "2024-02-01", "2024-03-01", source=source, cache_dir=cache_dir)
@@ -58,7 +59,8 @@ def test_earlier_start_downloads_only_missing_head(tmp_path, sample_df):
     source = CallCounterSource(sample_df)
     load_prices("TEST", "2024-02-01", "2024-03-01", source=source, cache_dir=cache_dir)
     res = load_prices("TEST", "2024-01-01", "2024-03-01", source=source, cache_dir=cache_dir)
-    assert source.calls[1] == ("2024-01-01", "2024-02-01")
+    # Eksik baş kısım + ölçek kontrolü için önbellekteki ilk gün (1 Şubat; bitiş hariç → 2 Şubat).
+    assert source.calls[1] == ("2024-01-01", "2024-02-02")
     assert list(res["close"]) == list(_expected(sample_df, "2024-01-01", "2024-03-01")["close"])
 
 
@@ -124,3 +126,65 @@ def test_cache_file_is_read_once_per_process_and_reread_after_change(tmp_path, m
     again = load_prices("Y", "2020-01-01", "2021-07-01", source=source, cache_dir=str(tmp_path))
     assert len(reads) == 2  # büyütme çağrısı bellekteki eski hâli kullandı; büyüyen dosya bir kez yeniden okundu
     assert again.index.max() == extended.index.max() >= pd.Timestamp("2021-06-30")
+
+
+# --- Düzeltilmiş fiyatlarda dikiş hatası (Claude, 2026-11-29) ---
+# yfinance auto_adjust=True geçmiş fiyatları her yeni temettü ve bölünmede yeniden ölçekler. Önbellekteki
+# eski parça eski ölçekte, yeni indirilen parça yeni ölçekte kalırsa birleşme gününde sahte bir fiyat
+# sıçraması oluşur (2'ye 1 bölünmede −%50). Yükleyici bu durumda bütün aralığı yeniden indirmelidir.
+
+
+class SwitchableSource(CallCounterSource):
+    """İlk indirmeden sonra veri sağlayıcının geçmişi yeniden ölçeklediği (temettü/bölünme) sahte kaynak."""
+
+    def rescale_before(self, day: str, factor: float):
+        df = self.df.copy()
+        mask = df.index < pd.Timestamp(day)
+        for col in ("open", "high", "low", "close"):
+            df.loc[mask, col] = df.loc[mask, col] * factor
+        self.df = df
+
+
+def test_split_after_cache_triggers_full_redownload(tmp_path, sample_df):
+    """Önbellekten sonra 2'ye 1 bölünme: sonuç kaynağın yeni (tutarlı) serisiyle aynı, dikişte sıçrama yok."""
+    cache_dir = str(tmp_path / "cache")
+    source = SwitchableSource(sample_df)
+    load_prices("TEST", "2024-01-01", "2024-03-01", source=source, cache_dir=cache_dir)
+
+    source.rescale_before("2024-03-15", 0.5)  # bölünme yeni dönemde; geçmiş yarıya iner
+    res = load_prices("TEST", "2024-01-01", "2024-04-01", source=source, cache_dir=cache_dir)
+
+    expected = _expected(source.df, "2024-01-01", "2024-04-01")
+    assert list(res["close"]) == list(expected["close"])
+    seam = res["close"].loc["2024-03-01"] / res["close"].loc["2024-02-29"] - 1
+    assert abs(seam) < 0.02  # birleşme gününde sahte −%50 yok
+    assert source.calls[-1] == ("2024-01-01", "2024-04-01")  # bütün aralık yeniden indirildi
+
+    # Sonraki istekler yeni (tutarlı) önbellekten gelir.
+    again = load_prices("TEST", "2024-01-01", "2024-04-01", source=source, cache_dir=cache_dir)
+    assert list(again["close"]) == list(expected["close"])
+
+
+def test_dividend_before_head_fetch_triggers_full_redownload(tmp_path, sample_df):
+    """Önbellekten önceki tarih istendiğinde de ölçek değiştiyse bütün aralık yeniden indirilir."""
+    cache_dir = str(tmp_path / "cache")
+    source = SwitchableSource(sample_df)
+    load_prices("TEST", "2024-02-01", "2024-03-01", source=source, cache_dir=cache_dir)
+
+    source.rescale_before("2024-04-10", 0.98)  # temettü: önceki bütün fiyatlar %2 düşer
+    res = load_prices("TEST", "2024-01-01", "2024-03-01", source=source, cache_dir=cache_dir)
+
+    expected = _expected(source.df, "2024-01-01", "2024-03-01")
+    assert list(res["close"]) == list(expected["close"])
+    assert source.calls[-1] == ("2024-01-01", "2024-03-01")
+
+
+def test_unchanged_history_does_not_redownload_everything(tmp_path, sample_df):
+    """Ölçek değişmediyse sadece eksik kısım (ve doğrulama için önbellekteki son gün) indirilir."""
+    cache_dir = str(tmp_path / "cache")
+    source = SwitchableSource(sample_df)
+    load_prices("TEST", "2024-01-01", "2024-03-01", source=source, cache_dir=cache_dir)
+    load_prices("TEST", "2024-01-01", "2024-04-01", source=source, cache_dir=cache_dir)
+    assert len(source.calls) == 2
+    assert source.calls[1][1] == "2024-04-01"
+    assert pd.Timestamp(source.calls[1][0]) >= pd.Timestamp("2024-02-20")

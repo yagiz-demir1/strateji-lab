@@ -1,8 +1,10 @@
 """Fiyat verisi indirme ve yerel önbellek katmanı (G-010, G-046)."""
 
-from collections.abc import Callable
 import json
+import math
+from collections.abc import Callable
 from pathlib import Path
+
 import pandas as pd
 
 
@@ -66,6 +68,25 @@ def _read_cache_csv(cache_path: Path) -> pd.DataFrame:
     return frame.copy()
 
 
+_SCALE_RTOL = 1e-6
+
+
+def _valid_days(cached: pd.DataFrame) -> pd.DatetimeIndex:
+    """Önbellekte kapanışı geçerli (boş değil, > 0) günler; ölçek karşılaştırması bunlarla yapılır."""
+    if cached.empty:
+        return pd.DatetimeIndex([])
+    close = pd.to_numeric(cached["close"], errors="coerce")
+    return cached.index[(close > 0).to_numpy()]
+
+
+def _same_scale(cached: pd.DataFrame, fresh: pd.DataFrame, day: pd.Timestamp) -> bool:
+    """Önbellekteki gün ile yeni indirilen aynı gün aynı ölçekte mi (kapanışların göreli farkı ≤ 1e-6)?"""
+    if day not in fresh.index:
+        return False
+    old, new = float(cached.at[day, "close"]), float(fresh.at[day, "close"])
+    return math.isclose(old, new, rel_tol=_SCALE_RTOL, abs_tol=0.0)
+
+
 def load_prices(
     ticker: str,
     start: str,
@@ -81,6 +102,12 @@ def load_prices(
     Dönen veri [start, end) aralığıdır (yfinance gibi bitiş günü hariç); aynı istek önbelleğin
     geçmişinden bağımsız olarak hep aynı veriyi verir.
     Not: aralığın kaydı tatil ve hafta sonları yüzünden gereksiz indirme yapılmasını önler.
+
+    Düzeltilmiş fiyatlar (auto_adjust): veri sağlayıcı her yeni temettü ve bölünmede geçmiş fiyatları
+    yeniden ölçekler. Eski ölçekteki önbellek parçası yeni ölçekteki parçayla birleşirse birleşme gününde
+    sahte bir sıçrama oluşur (2'ye 1 bölünmede −%50). Bu yüzden eksik kısım indirilirken önbellekteki
+    son (baş kısımda ilk) geçerli gün de yeniden indirilir; o günün kapanışı değişmişse bütün aralık
+    yeniden indirilir ve önbellek baştan yazılır.
     """
     fetch = source if source is not None else _fetch_yfinance
     req_start, req_end = pd.Timestamp(start), pd.Timestamp(end)
@@ -91,23 +118,37 @@ def load_prices(
     coverage = _read_coverage(meta_path, cached)
 
     parts = [cached]
+    rescaled = False
     if coverage is None:
         parts.append(_normalize(fetch(ticker, start, end)))
         new_start, new_end = req_start, req_end
     else:
         cov_start, cov_end = coverage
+        valid = _valid_days(cached)
         if req_start < cov_start:
-            parts.insert(0, _normalize(fetch(ticker, start, cov_start.strftime("%Y-%m-%d"))))
-        if req_end > cov_end:
-            parts.append(_normalize(fetch(ticker, cov_end.strftime("%Y-%m-%d"), end)))
+            # Önbellekteki ilk geçerli gün de indirilir (bitiş hariç olduğu için +1 gün): ölçek kontrolü.
+            head_end = valid[0] + pd.Timedelta(days=1) if len(valid) else cov_start
+            head = _normalize(fetch(ticker, start, head_end.strftime("%Y-%m-%d")))
+            rescaled = len(valid) > 0 and not head.empty and not _same_scale(cached, head, valid[0])
+            parts.insert(0, head)
+        if req_end > cov_end and not rescaled:
+            # Önbellekteki son geçerli günden başlanır: o gün ölçek kontrolü için tekrar indirilir.
+            tail_start = valid[-1] if len(valid) else cov_end
+            tail = _normalize(fetch(ticker, tail_start.strftime("%Y-%m-%d"), end))
+            rescaled = len(valid) > 0 and not tail.empty and not _same_scale(cached, tail, valid[-1])
+            parts.append(tail)
         new_start, new_end = min(req_start, cov_start), max(req_end, cov_end)
+
+    if rescaled:
+        # Geçmiş yeniden ölçeklenmiş: eski önbellek atılır, bütün aralık tek seferde (tek ölçekte) indirilir.
+        parts = [_normalize(fetch(ticker, new_start.strftime("%Y-%m-%d"), new_end.strftime("%Y-%m-%d")))]
 
     non_empty = [p for p in parts if not p.empty]
     merged = pd.concat(non_empty) if non_empty else _normalize(None)
     merged = merged[~merged.index.duplicated(keep="last")].sort_index()
 
     Path(cache_dir).mkdir(parents=True, exist_ok=True)
-    if len(parts) > 1 or not meta_path.exists():
+    if len(parts) > 1 or rescaled or not meta_path.exists():
         merged.to_csv(cache_path)
         meta_path.write_text(json.dumps({"start": new_start.strftime("%Y-%m-%d"),
                                          "end": new_end.strftime("%Y-%m-%d")}), encoding="utf-8")
