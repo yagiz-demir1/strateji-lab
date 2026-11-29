@@ -27,11 +27,18 @@ export function displayCode(symbol) {
  * Sıra: tam kod, kısa kod ("thyao"), adın tamamı ("apple"). Büyük-küçük harf fark etmez.
  */
 export function resolveSymbol(symbols, text) {
-  const query = (text ?? '').trim().toLocaleUpperCase('tr-TR');
+  const query = normalize(text ?? '');
   if (!query) return null;
-  const upper = (value) => value.toLocaleUpperCase('tr-TR');
-  const byCode = symbols.find((s) => upper(s.symbol) === query)
-    ?? symbols.find((s) => upper(displayCode(s.symbol)) === query)
-    ?? symbols.find((s) => upper(s.name) === query);
-  return byCode ? byCode.symbol : null;
+  const found = symbols.find((s) => normalize(s.symbol) === query)
+    ?? symbols.find((s) => normalize(displayCode(s.symbol)) === query)
+    ?? symbols.find((s) => normalize(s.name) === query);
+  return found ? found.symbol : null;
+}
+
+/**
+ * Karşılaştırma için büyük harf. Türkçede "i" büyüyünce "İ", "ı" büyüyünce "I" olur; kodlar ASCII
+ * olduğu için ikisi de "I" sayılır ("intc" → INTC, "isctr" → ISCTR). Aynı kural iki tarafa uygulanır.
+ */
+function normalize(value) {
+  return value.trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
 }

@@ -399,3 +399,17 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   - Sayfa: gerekli öğe kimlikleri, bağlanan dosyaların türü, modül içe aktarmalarının gerçekten var olan dosyaları göstermesi.
 - **Neden:** Olmayan bir modül yolu ya da yanlış dosya türü sayfayı hata vermeden tamamen boş bırakır; testler bunu yakalar. Görsel kontrol (ekran görüntüsü) bu görevde Claude tarafından elle yapıldı, otomatik testin parçası değil.
 - **Karar:** Sunucu sadece `127.0.0.1`'i dinler. Giriş ve kod yalıtımı gelmeden ağa açılmaz.
+
+## 2026-11-29 · Kontrol: verinin yenilenmesi, gerçek veri kontrolü, yerel sunucunun güvenliği
+
+- **Karar:** Web arka ucu depodaki veriyi 6 saatten eskiyse yeniler; önbellek sadece eksik günleri indirir.
+  - Yenileme başarısız olursa son kaydedilen veri gösterilir; grafikte sarı uyarı çıkar.
+  - Aynı sembole aynı anda gelen istekler tek indirme yapar.
+- **Neden:** 29.11 kontrolünde bulundu. Sembol bir kez indirildikten sonra veri hiç güncellenmiyordu; iki tıklama aynı dosyaya aynı anda yazabiliyordu.
+- **Bilinen sınır:** gün içinde açılan mum, o günün ilk indirmesindeki hâliyle kalır; ertesi günkü yenilemede düzelir. Canlıya yakın fiyat sonraki iş.
+- **Karar:** `Sembol kontrolü (gerçek veri)` iş akışı her sembolü API'den 1d/1w/1mo ile gerçek Yahoo verisiyle açar.
+  - Sembol listesi, veri katmanı ya da web arka ucu değişen önerilerde kendiliğinden çalışır.
+  - Hata, boş veri ve 7 günden eski veri sorun sayılır.
+- **Neden:** Sahte veriyle geçen testler, yanlış hisse kodunu ve kaynağın gerçek davranışını göremez. 29.11'de 190 sembolün hepsi açıldı; SNDK'nın verisi 8'e 1 bölünmenin başladığı 20.11'den beri gelmiyor (kaynak tarafı).
+- **Kural (kod çalıştıran görevler için):** yerel sunucuda veri değiştiren ya da kod çalıştıran her istek sadece kendi sayfamızdan kabul edilir: `Origin` ve `Host` kontrolü.
+  - **Neden:** Bilgisayardaki tarayıcıda açılan başka bir site de `127.0.0.1:8000`'e istek gönderebilir. Okuma tehlikesiz, kod çalıştırma değil.

@@ -118,6 +118,8 @@ def test_stop_server_only_on_windows():
     assert kaldir.stop_server(runner, windows=False) is None and runner.commands == []
     kaldir.stop_server(runner, windows=True)
     assert runner.commands[0][0] == "powershell" and "8501" in runner.commands[0][-1]
+    # Yeni web arayüzü (8000, stratlab.web) de kapatılır; açık kalan süreç klasörün silinmesini engeller.
+    assert "8000" in runner.commands[0][-1] and "stratlab.web" in runner.commands[0][-1]
 
 
 def test_bat_file_runs_the_uninstaller_from_outside_the_folder():

@@ -1,0 +1,32 @@
+name: Sembol kontrolü (gerçek veri)
+
+# Sembol listesindeki her sembol yeni arayüzün API'sinden gerçek Yahoo verisiyle açılıyor mu?
+# İnternete çıktığı için testlerden ayrıdır. Sembol listesi ya da web arka ucu değişen önerilerde
+# kendiliğinden, ayrıca elle çalışır.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "veri/semboller.csv"
+      - "src/stratlab/web/**"
+      - "src/stratlab/data/**"
+      - ".github/kontrol/sembol_kontrol.py"
+      - ".github/workflows/sembol-kontrol.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Kurulum
+        run: bash setup.sh
+      - name: Her sembol 1d, 1w, 1mo
+        run: python -u .github/kontrol/sembol_kontrol.py

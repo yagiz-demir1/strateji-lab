@@ -142,3 +142,12 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
   - Ön yüz: siyah-gri tema; mum grafiği ve hacim (Lightweight Charts 5.3.0); sol üstte A/Y/D/K ve değişim (imleçle güncellenir); 1G/1H/1A (saatlikler kapalı); log ölçek; sağda 6 hazır liste; arama; adres çubuğunda sembol ve zaman dilimi.
   - Başlatma: `baslat_web.bat` ya da `python -m stratlab.web`.
   - Testler: Python 18, JavaScript 11 (`node --test`). Sayfa sahte veriyle başsız Chrome'da açılıp tıklandı; JavaScript hatası yok.
+- 2026-11-29 (Claude, kontrol): Bugün yapılanlar Yağız'ın isteğiyle kontrol edildi.
+  - Bulunup düzeltilenler:
+    1. Depodaki veri hiç yenilenmiyordu; artık 6 saatten eskiyse yenileniyor, yenileme başarısız olursa eski veri uyarıyla gösteriliyor.
+    2. Açılış/yüksek/düşük hücresi boş olan satır API'yi çökertirdi (NaN JSON'a giremez).
+    3. Sırasız ve tekrar eden tarihler artık düzeltiliyor.
+    4. Aynı anda gelen iki istek iki kez indiriyordu.
+    5. Aramada "intc" ve "isctr" bulunmuyordu (Türkçe büyük İ).
+    6. Kaldırıcı 8000'deki web sunucusunu kapatmıyordu.
+  - Yeni iş akışı `Sembol kontrolü (gerçek veri)`: 190/190 sembol gerçek veriyle açıldı. SNDK'da 20.11'deki bölünmeden beri kaynak veri vermiyor.

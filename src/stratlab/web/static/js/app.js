@@ -26,6 +26,7 @@ const state = {
   indexByTime: new Map(),
   decimals: 2,
   logScale: false,
+  warning: null,
   request: 0, // eski isteklerin geç gelen cevabı yeni grafiği bozmasın
 };
 
@@ -99,6 +100,7 @@ function renderLegend(bar) {
     first.append(span(`${tone} degisim`, ` ${parts.change}`));
     const second = document.createElement('div');
     second.append(span('ikinci', `Hacim ${parts.volume}`));
+    if (state.warning) second.append(span('uyari', state.warning));
     box.append(first, second);
   } else {
     box.append(first);
@@ -127,6 +129,7 @@ async function loadChart() {
   try {
     const data = await fetchCandles(state.symbol, state.timeframe);
     if (request !== state.request) return;
+    state.warning = data.warning; // ör. veri güncellenemedi, eski veri gösteriliyor
     state.bars = data.candles;
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     candleSeries.setData(state.bars);
@@ -145,6 +148,7 @@ async function loadChart() {
     renderLegend(state.bars.at(-1));
   } catch (error) {
     if (request !== state.request) return;
+    state.warning = null;
     candleSeries.setData([]);
     volumeSeries.setData([]);
     state.bars = [];
