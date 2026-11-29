@@ -878,3 +878,28 @@ def test_strong_fallbacks_drop_weak_models_unless_allowed():
     chain = "gemini-3-flash-preview,gemini-flash-lite-latest"
     assert ajan.strong_fallbacks(chain, allow_weak=False) == "gemini-3-flash-preview"
     assert ajan.strong_fallbacks(chain, allow_weak=True) == chain
+
+
+# --- Testler iki kez üst üste geçmeli (Claude, 29.11) ---
+
+
+def test_run_full_tests_catches_state_dependent_test(tmp_path):
+    """İlk çalışmada iz bırakıp ikinci çalışmada bozulan test yakalanır ve neden açıklanır."""
+    (tmp_path / "test_iz.py").write_text(
+        "from pathlib import Path\n"
+        "def test_iz():\n"
+        "    iz = Path(__file__).parent / 'iz.txt'\n"
+        "    assert not iz.exists()\n"
+        "    iz.write_text('x')\n",
+        encoding="utf-8",
+    )
+    passed, output = ajan.run_full_tests(tmp_path)
+    assert not passed
+    assert "ikinci kez" in output and "tmp_path" in output
+
+
+def test_run_full_tests_passes_clean_tests(tmp_path):
+    (tmp_path / "test_temiz.py").write_text("def test_temiz(tmp_path):\n    (tmp_path / 'a').write_text('x')\n",
+                                            encoding="utf-8")
+    passed, _ = ajan.run_full_tests(tmp_path)
+    assert passed

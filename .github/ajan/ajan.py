@@ -916,6 +916,25 @@ def run_pytest(root: Path, paths: list[str] | None = None) -> tuple[bool, str]:
     return proc.returncode == 0, tail(proc.stdout + proc.stderr, OUTPUT_LIMIT)
 
 
+def run_full_tests(root: Path) -> tuple[bool, str]:
+    """Bütün testleri iki kez üst üste çalıştırır; ikisi de geçmeli.
+
+    İş akışı, ajandan sonra testleri aynı klasörde bir kez daha çalıştırır. Bir test önceki çalışmadan kalan
+    dosyalara bağlıysa (ör. depodaki .cache/prices önbelleği) ilk çalışma geçer, ikincisi başarısız olur ve
+    yapılan iş kaybolurdu (G-053, 29.11). İkinci çalışma ajanın içinde yapılınca model hatayı düzeltme
+    adımında görür.
+    """
+    passed, output = run_pytest(root)
+    if not passed:
+        return passed, output
+    passed, output = run_pytest(root)
+    if passed:
+        return True, output
+    return False, ("Testler ilk çalışmada geçti, aynı klasörde ikinci kez çalıştırılınca başarısız oldu: bir test "
+                   "önceki çalışmadan kalan dosyalara bağlı (ör. depodaki .cache/prices önbelleği ya da veri/ "
+                   "altına yazılan dosyalar). Testler sadece geçici klasör (tmp_path) kullanmalı.\n\n" + output)
+
+
 def reinstall_if_needed(root: Path, changed: list[str]) -> None:
     if "requirements.txt" in changed and (root / "setup.sh").is_file():
         subprocess.run(["bash", "setup.sh"], cwd=root, check=False)
@@ -1080,7 +1099,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
             reinstall_if_needed(root, writer.apply(response.get("files", []), only=set(code)))
             phase = "code"
 
-        passed, output = run_pytest(root)
+        passed, output = run_full_tests(root)
 
         # 3. Gerekirse düzeltme.
         while not passed and fixes < MAX_FIXES:
@@ -1093,7 +1112,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
             if changed_tests:
                 reason = str(response.get("test_change_reason", "")).strip() or "(neden yazılmadı)"
                 warnings.append(f"Test dosyası düzeltme sırasında değişti ({', '.join(changed_tests)}). Neden: {reason}")
-            passed, output = run_pytest(root)
+            passed, output = run_full_tests(root)
         if not passed:
             raise StepFailed(f"Testler {fixes} düzeltme denemesinden sonra da geçmedi.\n\n```\n{tail(output, 3000)}\n```")
     except (QuotaExhausted, ServiceUnavailable) as err:
