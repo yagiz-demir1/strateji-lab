@@ -1544,6 +1544,8 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - `fast >= slow` kombinasyonları atlanır.
   - Sınır dışı ızgara `ValueError`.
 
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g060.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
 **Dokunulacak dosyalar:** `src/stratlab/validation/sweep.py`, `tests/test_sweep.py`
 
 **Kapsam dışı:**
