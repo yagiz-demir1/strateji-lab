@@ -19,6 +19,8 @@ Güvenlik:
 - Model yanıtı ve depodaki metinler veri olarak işlenir.
 - Başarısız çalışmada yazılan dosyalar eski hâline döndürülür.
 - Bu betik .github/ altında durur; ajan kendi kodunu değiştiremez.
+- Cursor (yedek model) sadece metin döndürür: boş bir geçici klasörde, salt okunur modda ve
+  GitHub/Gemini anahtarları olmadan çalışır; dosyaları yine bu betik yazar.
 """
 
 from __future__ import annotations
@@ -26,8 +28,10 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -41,6 +45,20 @@ DEFAULT_MODEL = "gemini-flash-latest"
 # Ana model cevap vermezse, kotası dolarsa ya da bulunamazsa sırayla denenen modeller (virgülle).
 # Her model sürümünün kendi günlük kotası vardır.
 DEFAULT_FALLBACK_MODEL = "gemini-3-flash-preview,gemini-flash-lite-latest"
+
+# Cursor: bütün Gemini modellerinin kotası dolunca (ya da Google cevap vermeyince) son yedek.
+# CURSOR_API_KEY gizli değişkeni yoksa ya da komut satırı kurulu değilse kapalıdır.
+CURSOR_BINARIES = ("agent", "cursor-agent")  # Cursor komut satırının olası adları
+CURSOR_TIMEOUT = 900  # bir Cursor isteğinin süre sınırı (saniye)
+CURSOR_PROMPT_FILE = "talimat.md"
+CURSOR_TASK = (
+    f"Bu klasördeki {CURSOR_PROMPT_FILE} dosyasını oku ve içindeki talimatı uygula. "
+    "Hiçbir dosya yazma ve komut çalıştırma; yanıtın sadece istenen tek JSON nesnesi olsun."
+)
+# Cursor'a geçirilen ortam değişkenleri: GH_TOKEN ve GEMINI_API_KEY bilerek yok.
+CURSOR_ENV_KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "XDG_CONFIG_HOME", "XDG_CACHE_HOME")
+CURSOR_LIMIT_WORDS = ("usage limit", "rate limit", "quota", "limit reached", "out of usage", "credits",
+                      "upgrade", "insufficient")
 
 # Modelin hiçbir zaman yazamayacağı dosyalar. BACKLOG, ILERLEME ve KARARLAR'ı betik günceller.
 PROTECTED_FILES = ("HEDEF.md", "AGENTS.md", "DERSLER.md", "BACKLOG.md", "ILERLEME.md", "KARARLAR.md")
@@ -455,6 +473,139 @@ class GeminiClient:
         raise ModelError(f"Model birkaç denemede kullanılabilir yanıt vermedi. {last_problem}")
 
 
+JSON_REPLY_FORMAT = f"""## Yanıt biçimi
+Yanıtın sadece tek bir JSON nesnesi olsun; öncesinde ya da sonrasında metin olmasın. Şema:
+{json.dumps(RESPONSE_SCHEMA, ensure_ascii=False)}
+"files" içindeki her öğe bir dosyanın yolu ("path") ve TAM içeriğidir ("content")."""
+
+
+def parse_json_reply(text: str) -> dict:
+    """Metin yanıttaki JSON nesnesini çıkarır (```json bloğu ya da çevresinde metin olsa da)."""
+    cleaned = text.strip()
+    fenced = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, re.DOTALL)
+    candidates = [fenced.group(1)] if fenced else []
+    candidates.append(cleaned)
+    if "{" in cleaned and "}" in cleaned:
+        candidates.append(cleaned[cleaned.index("{"):cleaned.rindex("}") + 1])
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    raise ModelError("Yanıt geçerli JSON değildi.")
+
+
+def find_cursor_cli(path: str | None = None) -> str | None:
+    """Cursor komut satırının yolunu bulur; yoksa None."""
+    for name in CURSOR_BINARIES:
+        found = shutil.which(name, path=path)
+        if found:
+            return found
+    return None
+
+
+class CursorClient:
+    """Cursor komut satırını (agent -p) yedek model olarak çağırır; sadece metin (JSON) yanıtı alır.
+
+    Güvenlik: Cursor'un yazma modu varsayılan olarak çalışma klasörüne dosya yazabildiği için
+    her istek boş bir geçici klasörde, salt okunur "ask" modunda ve GitHub/Gemini anahtarları
+    olmadan çalışır. Depo dosyalarını yine FileWriter yazar; izin listesi ve testler aynı kalır.
+    """
+
+    def __init__(self, binary: str, api_key: str, usage: Usage, model: str = "", extra_args: str = "",
+                 timeout: float = CURSOR_TIMEOUT, max_requests: int = MAX_REQUESTS,
+                 runner: Callable[..., subprocess.CompletedProcess] = subprocess.run):
+        self.binary = binary
+        self.api_key = api_key
+        self.usage = usage
+        self.model = model.strip()
+        self.extra_args = extra_args.split()
+        self.timeout = timeout
+        self.max_requests = max_requests
+        self.runner = runner
+
+    @property
+    def label(self) -> str:
+        return f"cursor:{self.model or 'varsayılan'}"
+
+    def command(self, workspace: str) -> list[str]:
+        cmd = [self.binary, "-p", CURSOR_TASK, "--output-format", "json", "--mode", "ask",
+               "--workspace", workspace]
+        if self.model:
+            cmd += ["--model", self.model]
+        return cmd + self.extra_args
+
+    def environment(self) -> dict[str, str]:
+        env = {key: os.environ[key] for key in CURSOR_ENV_KEEP if key in os.environ}
+        env["CURSOR_API_KEY"] = self.api_key
+        return env
+
+    def __call__(self, prompt: str) -> dict:
+        last_problem = ""
+        for _ in range(2):  # geçersiz JSON'da bir kez daha denenir
+            if self.usage.requests >= self.max_requests:
+                raise ModelError(f"Bu çalışmadaki istek sınırına ({self.max_requests}) ulaşıldı. {last_problem}")
+            self.usage.requests += 1
+            with tempfile.TemporaryDirectory(prefix="ajan-cursor-") as workspace:
+                Path(workspace, CURSOR_PROMPT_FILE).write_text(
+                    f"{SYSTEM_PROMPT}\n\n{prompt}\n\n{JSON_REPLY_FORMAT}\n", encoding="utf-8")
+                try:
+                    proc = self.runner(self.command(workspace), cwd=workspace, env=self.environment(),
+                                       capture_output=True, text=True, timeout=self.timeout)
+                except subprocess.TimeoutExpired:
+                    raise ServiceUnavailable(f"Cursor {self.timeout:.0f} sn içinde cevap vermedi.") from None
+                except OSError as err:
+                    raise ModelError(f"Cursor komut satırı çalıştırılamadı: {err}") from None
+            output = (proc.stdout or "").strip()
+            if proc.returncode != 0:
+                detail = ((proc.stderr or "") + "\n" + output).strip()[-500:]
+                if any(word in detail.lower() for word in CURSOR_LIMIT_WORDS):
+                    raise QuotaExhausted(f"Cursor kullanım sınırı doldu ya da plan izin vermiyor: {detail}")
+                raise ModelError(f"Cursor hata verdi (çıkış kodu {proc.returncode}): {detail}")
+            try:
+                envelope = json.loads(output.splitlines()[-1] if output else "")
+            except json.JSONDecodeError:
+                envelope = {"result": output}
+            if not isinstance(envelope, dict):
+                envelope = {"result": output}
+            if envelope.get("is_error"):
+                raise ModelError(f"Cursor hata döndürdü: {str(envelope.get('result', ''))[:500]}")
+            meta = envelope.get("usage") or {}
+            self.usage.prompt_tokens += int(meta.get("input_tokens") or meta.get("inputTokens") or 0)
+            self.usage.output_tokens += int(meta.get("output_tokens") or meta.get("outputTokens") or 0)
+            try:
+                parsed = parse_json_reply(str(envelope.get("result", "")))
+            except ModelError as err:
+                last_problem = str(err)
+                print(f"Cursor: {last_problem}", flush=True)
+                continue
+            self.usage.models.append(self.label)
+            return parsed
+        raise ModelError(f"Cursor iki denemede kullanılabilir yanıt vermedi. {last_problem}")
+
+
+class ModelChain:
+    """Önce ana istemciyi (Gemini) kullanır; kotası dolar ya da Google cevap vermezse çalışmanın
+    geri kalanında yedek istemciye (Cursor) geçer."""
+
+    def __init__(self, primary: Callable[[str], dict], fallback: Callable[[str], dict], fallback_label: str):
+        self.primary = primary
+        self.fallback = fallback
+        self.fallback_label = fallback_label
+        self.switched = False
+
+    def __call__(self, prompt: str) -> dict:
+        if not self.switched:
+            try:
+                return self.primary(prompt)
+            except (QuotaExhausted, ServiceUnavailable) as err:
+                print(f"{err} Yedek modele geçiliyor: {self.fallback_label}", flush=True)
+                self.switched = True
+        return self.fallback(prompt)
+
+
 # ---------------------------------------------------------------------------
 # Dosya yazma ve testler
 # ---------------------------------------------------------------------------
@@ -502,6 +653,17 @@ def repair_docstring_quotes(text: str) -> str:
     return "\n".join(lines)
 
 
+def repair_escaped_newlines(text: str) -> str:
+    """Satır sonları gerçek satır sonu yerine "\\n" yazısı olarak gelmiş içeriği onarır (G-049'da görüldü).
+
+    Sadece derlenemeyen ve neredeyse hiç gerçek satır sonu olmayan dosyalarda kullanılır; onarılmış
+    hâl de derlenmiyorsa çağıran dosyayı olduğu gibi bırakır.
+    """
+    if text.count("\n") > 2 or "\\n" not in text:
+        return text
+    return text.replace("\\r\\n", "\n").replace("\\n", "\n")
+
+
 TURKISH_CHARS = set("çğıöşüÇĞİÖŞÜ")
 
 
@@ -544,10 +706,15 @@ class FileWriter:
             if not content.endswith("\n"):
                 content += "\n"
             if rel.endswith(".py") and not compiles(content):
-                repaired = repair_docstring_quotes(content)
-                if compiles(repaired):
-                    content = repaired
-                    self.repaired.append(rel)
+                for repair in (repair_docstring_quotes, repair_escaped_newlines,
+                               lambda text: repair_docstring_quotes(repair_escaped_newlines(text))):
+                    repaired = repair(content)
+                    if not repaired.endswith("\n"):
+                        repaired += "\n"
+                    if compiles(repaired):
+                        content = repaired
+                        self.repaired.append(rel)
+                        break
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
             changed.append(rel)
@@ -854,7 +1021,21 @@ def main() -> int:
         min_gap=float(os.environ.get("AJAN_MIN_GAP", "13")),
         fallback_model=os.environ.get("AJAN_YEDEK_MODEL", DEFAULT_FALLBACK_MODEL),
     )
-    result = run(Path.cwd(), client, model_name, date.today().isoformat(), client.usage)
+    model_call: Callable[[str], dict] = client
+    cursor_key = os.environ.get("CURSOR_API_KEY", "")
+    cursor_binary = find_cursor_cli() if cursor_key else None
+    if cursor_key and cursor_binary:
+        cursor = CursorClient(cursor_binary, cursor_key, client.usage, model=os.environ.get("CURSOR_MODEL", ""),
+                              extra_args=os.environ.get("CURSOR_EKSTRA", ""))
+        # Elle çalıştırırken model "cursor" seçilirse sadece Cursor kullanılır (karşılaştırma için).
+        model_call = cursor if model_name == "cursor" else ModelChain(client, cursor, cursor.label)
+        print(f"Cursor yedeği açık ({cursor.label}).", flush=True)
+    elif cursor_key:
+        print("CURSOR_API_KEY var ama Cursor komut satırı bulunamadı; Cursor yedeği kapalı.", flush=True)
+    if model_name == "cursor" and model_call is client:
+        print("Model 'cursor' seçildi ama Cursor kullanılamıyor.", file=sys.stderr)
+        return 1
+    result = run(Path.cwd(), model_call, model_name, date.today().isoformat(), client.usage)
     report(result, client.usage, model_name)
     return 0 if result.ok else 1
 

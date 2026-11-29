@@ -643,3 +643,147 @@ def test_lost_turkish_chars_detects_ascii_conversion():
     assert ajan.lost_turkish_chars(original, ascii_version) is True
     assert ajan.lost_turkish_chars(original, original + "x = 1\n") is False
     assert ajan.lost_turkish_chars(None, ascii_version) is False
+
+
+# ---------------------------------------------------------------------------
+# Cursor yedeği ve satır sonu onarımı (2026-11-29)
+# ---------------------------------------------------------------------------
+
+import subprocess
+
+import pytest
+
+
+def fake_cursor(stdout="", returncode=0, stderr="", calls=None):
+    """Cursor komut satırının yerine geçen sahte çalıştırıcı; çağrıları ve talimat dosyasını kaydeder."""
+
+    def runner(cmd, cwd, env, capture_output, text, timeout):
+        if calls is not None:
+            calls.append({
+                "cmd": cmd, "cwd": cwd, "env": env,
+                "prompt": (ajan.Path(cwd) / ajan.CURSOR_PROMPT_FILE).read_text(encoding="utf-8"),
+            })
+        out = stdout(len(calls or [])) if callable(stdout) else stdout
+        return subprocess.CompletedProcess(cmd, returncode, stdout=out, stderr=stderr)
+
+    return runner
+
+
+def cursor_envelope(result_text):
+    return json.dumps({"type": "result", "is_error": False, "result": result_text}) + "\n"
+
+
+def test_cursor_client_runs_read_only_in_empty_temp_dir_without_secrets(tmp_path, monkeypatch):
+    monkeypatch.setenv("GH_TOKEN", "gizli-github")
+    monkeypatch.setenv("GEMINI_API_KEY", "gizli-gemini")
+    monkeypatch.chdir(tmp_path)
+    calls = []
+    reply = json.dumps({"files": [{"path": "src/pkg/add.py", "content": GOOD_CODE}], "notes": ""})
+    usage = ajan.Usage()
+    client = ajan.CursorClient("/bin/agent", "cursor-anahtar", usage, runner=fake_cursor(cursor_envelope(reply), calls=calls))
+    parsed = client("GÖREV METNİ")
+    assert parsed["files"][0]["path"] == "src/pkg/add.py"
+    call = calls[0]
+    assert call["cmd"][:2] == ["/bin/agent", "-p"]
+    assert call["cmd"][call["cmd"].index("--mode") + 1] == "ask"
+    assert call["cmd"][call["cmd"].index("--workspace") + 1] == call["cwd"]
+    assert call["cmd"][call["cmd"].index("--output-format") + 1] == "json"
+    assert not ajan.Path(call["cwd"]).resolve().is_relative_to(tmp_path.resolve())
+    assert "GH_TOKEN" not in call["env"] and "GEMINI_API_KEY" not in call["env"]
+    assert call["env"]["CURSOR_API_KEY"] == "cursor-anahtar"
+    assert "GÖREV METNİ" in call["prompt"] and "Yanıt biçimi" in call["prompt"]
+    assert not ajan.Path(call["cwd"]).exists()  # geçici klasör silindi
+    assert usage.requests == 1 and usage.model_label("x") == "cursor:varsayılan"
+
+
+def test_cursor_client_passes_model_and_extra_args():
+    calls = []
+    reply = cursor_envelope(json.dumps({"files": [], "notes": ""}))
+    client = ajan.CursorClient("agent", "k", ajan.Usage(), model="composer-2.5", extra_args="--trust",
+                               runner=fake_cursor(reply, calls=calls))
+    client("x")
+    cmd = calls[0]["cmd"]
+    assert cmd[cmd.index("--model") + 1] == "composer-2.5"
+    assert cmd[-1] == "--trust"
+
+
+def test_parse_json_reply_accepts_fenced_or_surrounded_json():
+    assert ajan.parse_json_reply('```json\n{"files": [], "notes": "a"}\n```')["notes"] == "a"
+    assert ajan.parse_json_reply('İşte yanıt: {"files": [], "notes": "b"} bitti')["notes"] == "b"
+    with pytest.raises(ajan.ModelError):
+        ajan.parse_json_reply("JSON yok")
+
+
+def test_cursor_client_retries_once_on_invalid_json_then_fails():
+    calls = []
+    client = ajan.CursorClient("agent", "k", ajan.Usage(), runner=fake_cursor(cursor_envelope("düz metin"), calls=calls))
+    with pytest.raises(ajan.ModelError):
+        client("x")
+    assert len(calls) == 2
+
+
+def test_cursor_usage_limit_is_quota_exhausted():
+    client = ajan.CursorClient("agent", "k", ajan.Usage(),
+                               runner=fake_cursor(returncode=1, stderr="Error: You've hit your usage limit"))
+    with pytest.raises(ajan.QuotaExhausted):
+        client("x")
+
+
+def test_cursor_other_error_is_model_error():
+    client = ajan.CursorClient("agent", "k", ajan.Usage(), runner=fake_cursor(returncode=1, stderr="Invalid API key"))
+    with pytest.raises(ajan.ModelError) as info:
+        client("x")
+    assert not isinstance(info.value, ajan.QuotaExhausted)
+
+
+def test_cursor_timeout_is_service_unavailable():
+    def runner(cmd, **kwargs):
+        raise subprocess.TimeoutExpired(cmd, 1)
+
+    with pytest.raises(ajan.ServiceUnavailable):
+        ajan.CursorClient("agent", "k", ajan.Usage(), runner=runner)("x")
+
+
+def test_model_chain_switches_to_cursor_after_gemini_quota():
+    seen = []
+
+    def gemini(prompt):
+        seen.append("gemini")
+        raise ajan.QuotaExhausted("Günlük istek kotası doldu.")
+
+    def cursor(prompt):
+        seen.append("cursor")
+        return {"files": [], "notes": ""}
+
+    chain = ajan.ModelChain(gemini, cursor, "cursor:varsayılan")
+    chain("1")
+    chain("2")
+    assert seen == ["gemini", "cursor", "cursor"]
+
+
+def test_model_chain_keeps_gemini_when_it_answers():
+    chain = ajan.ModelChain(lambda p: {"from": "gemini"}, lambda p: {"from": "cursor"}, "cursor")
+    assert chain("x") == {"from": "gemini"}
+
+
+def test_find_cursor_cli_uses_known_names(tmp_path):
+    binary = tmp_path / "cursor-agent"
+    binary.write_text("#!/bin/sh\n", encoding="utf-8")
+    binary.chmod(0o755)
+    assert ajan.find_cursor_cli(path=str(tmp_path)) == str(binary)
+    assert ajan.find_cursor_cli(path=str(tmp_path / "yok")) is None
+
+
+def test_file_writer_repairs_escaped_newlines(tmp_path):
+    broken = '"""Deney modülü."""\\n\\nfrom os import path\\n\\n__all__ = ["path"]\\n'
+    writer = ajan.FileWriter(tmp_path, ["src/pkg/mod.py"])
+    writer.apply([{"path": "src/pkg/mod.py", "content": broken}])
+    written = (tmp_path / "src/pkg/mod.py").read_text(encoding="utf-8")
+    assert ajan.compiles(written)
+    assert written.startswith('"""Deney modülü."""\n\nfrom os import path')
+    assert writer.repaired == ["src/pkg/mod.py"]
+
+
+def test_escaped_newline_repair_leaves_normal_files_alone():
+    normal = 'x = "a\\nb"\nprint(x)\nprint(1)\n'
+    assert ajan.repair_escaped_newlines(normal) == normal
