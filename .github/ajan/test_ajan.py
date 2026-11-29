@@ -787,3 +787,92 @@ def test_file_writer_repairs_escaped_newlines(tmp_path):
 def test_escaped_newline_repair_leaves_normal_files_alone():
     normal = 'x = "a\\nb"\nprint(x)\nprint(1)\n'
     assert ajan.repair_escaped_newlines(normal) == normal
+
+
+# ---------------------------------------------------------------------------
+# Görev odaklı bağlam ve zayıf model kuralı (2026-11-29)
+# ---------------------------------------------------------------------------
+
+
+def make_context_repo(tmp_path):
+    """Küçük bir stratlab benzeri depo: içe aktarma zinciri ve yeniden dışa aktaran bir paket."""
+    files_ = {
+        "AGENTS.md": "# Ajan\n",
+        "HEDEF.md": "# Hedef\n",
+        "DERSLER.md": "# Dersler\n",
+        "KARARLAR.md": "# Kararlar\n\n" + "".join(f"## Karar {i}\n\n- metin {i}\n\n" for i in range(1, 16)),
+        "ILERLEME.md": "# İlerleme\n",
+        "src/stratlab/__init__.py": "",
+        "src/stratlab/engine/__init__.py": "",
+        "src/stratlab/engine/backtest.py": '"""Motor."""\n\n\ndef run_backtest(close, positions, cost_bps=0.0):\n    """Backtest yapar."""\n    return close\n',
+        "src/stratlab/metrics/__init__.py": '"""Metrikler."""\n\nfrom stratlab.metrics.basic import sharpe\n',
+        "src/stratlab/metrics/basic.py": '"""Temel metrikler."""\n\nTRADING_DAYS = 252\n\n\ndef sharpe(equity):\n    """Sharpe oranı."""\n    return 0.0\n',
+        "src/stratlab/ui/__init__.py": "",
+        "src/stratlab/ui/logic.py": '"""Arayüz mantığı."""\n\n\ndef run_selected(ticker, strategy):\n    """Seçileni çalıştırır."""\n    return {}\n',
+        "src/stratlab/big.py": '"""Büyük modül."""\n\n' + "# uzun açıklama\n" * 400 + '\nclass Engine:\n    """Motor sınıfı."""\n\n    def run(self, x: int) -> int:\n        return x\n',
+        "src/stratlab/new.py": "from stratlab.engine.backtest import run_backtest\nfrom stratlab.metrics import sharpe\n",
+        "tests/conftest.py": "# ortak test ayarları\n",
+        "tests/helpers.py": "# yardımcılar\n",
+        "tests/test_new.py": "from stratlab.new import run_backtest\n",
+    }
+    for rel, text in files_.items():
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_recent_decisions_keeps_last_full_and_older_titles():
+    text = "# Kararlar\n\n" + "".join(f"## Karar {i}\n\n- metin {i}\n\n" for i in range(1, 16))
+    short = ajan.recent_decisions(text, keep=3)
+    assert "- metin 15" in short and "- metin 13" in short
+    assert "- metin 12" not in short
+    assert "## Karar 1\n" in short  # eski kararın başlığı kalır
+
+
+def test_imported_files_resolves_modules_and_packages(tmp_path):
+    root = make_context_repo(tmp_path)
+    files_ = set(ajan.list_repo_files(root))
+    found = ajan.imported_files((root / "src/stratlab/new.py").read_text(encoding="utf-8"), files_)
+    assert found == ["src/stratlab/engine/backtest.py", "src/stratlab/metrics/__init__.py"]
+
+
+def test_module_summary_lists_signatures_docs_and_constants():
+    text = '"""Temel metrikler."""\n\nTRADING_DAYS = 252\n\n\ndef sharpe(equity, risk_free: float = 0.0) -> float:\n    """Sharpe oranı."""\n'
+    summary, names = ajan.module_summary("src/m.py", text)
+    assert "src/m.py:  # Temel metrikler." in summary
+    assert "def sharpe(equity, risk_free: float=0.0) -> float  # Sharpe oranı." in summary
+    assert "TRADING_DAYS = 252" in summary
+    assert names == ["TRADING_DAYS", "sharpe"]
+
+
+def test_related_files_follow_mentions_imports_and_reexports(tmp_path):
+    root = make_context_repo(tmp_path)
+    all_files = ajan.list_repo_files(root)
+    symbols = {"run_selected": ["src/stratlab/ui/logic.py"]}
+    body = "`run_selected` kullanılır; ayrıca `stratlab.big` modülüne bak."
+    related = ajan.related_files(root, body, ["src/stratlab/new.py", "tests/test_new.py"], all_files, symbols)
+    assert "src/stratlab/ui/logic.py" in related  # fonksiyon adıyla
+    assert "src/stratlab/big.py" in related  # modül adıyla
+    assert "src/stratlab/engine/backtest.py" in related  # görev dosyasının içe aktardığı
+    assert "src/stratlab/metrics/basic.py" in related  # paket __init__'inin yeniden dışa aktardığı
+    assert "tests/conftest.py" in related and "tests/helpers.py" in related
+    assert "src/stratlab/new.py" not in related  # görev dosyaları ayrıca gönderilir
+
+
+def test_context_puts_related_files_first_and_maps_the_rest(tmp_path, monkeypatch):
+    root = make_context_repo(tmp_path)
+    monkeypatch.setattr(ajan, "CONTEXT_LIMIT", 4000)  # ilgili dosyalar ve harita sığar, büyük modül sığmaz
+    context = ajan.build_context(root, exclude=["src/stratlab/new.py", "tests/test_new.py"], task_body="")
+    related_part = context.split("## Depo haritası")[0]
+    assert "<<<DOSYA: src/stratlab/engine/backtest.py>>>" in related_part
+    assert "## Depo haritası" in context
+    assert "class Engine  # Motor sınıfı." in context and "def run(self, x: int) -> int" in context
+    assert "<<<DOSYA: src/stratlab/big.py>>>" not in context  # yer yok; imzası haritada
+    assert "- metin 15" in context and "- metin 1\n" not in context  # KARARLAR kısaltıldı
+
+
+def test_strong_fallbacks_drop_weak_models_unless_allowed():
+    chain = "gemini-3-flash-preview,gemini-flash-lite-latest"
+    assert ajan.strong_fallbacks(chain, allow_weak=False) == "gemini-3-flash-preview"
+    assert ajan.strong_fallbacks(chain, allow_weak=True) == chain

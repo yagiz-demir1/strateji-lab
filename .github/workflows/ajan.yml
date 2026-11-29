@@ -97,6 +97,8 @@ jobs:
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           CURSOR_MODEL: ${{ vars.CURSOR_MODEL || '' }}
           CURSOR_EKSTRA: ${{ vars.CURSOR_EKSTRA || '' }}
+          # Flash-Lite ile yeni görev başlatılmaz; açmak için depo değişkeni AJAN_ZAYIF_MODEL_IZIN=evet (bkz. KARARLAR.md).
+          AJAN_ZAYIF_MODEL_IZIN: ${{ vars.AJAN_ZAYIF_MODEL_IZIN || '' }}
         run: python .github/ajan/ajan.py
 
       - name: Yarım kalan işi kaydet

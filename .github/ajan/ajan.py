@@ -25,6 +25,7 @@ Güvenlik:
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -75,6 +76,11 @@ CONTEXT_SUFFIXES = {".py", ".csv", ".toml", ".txt", ".md", ".json", ".sh", ".cfg
 CONTEXT_FILE_MAX = 30_000  # bundan büyük dosyalar bağlama konmaz
 SKIP_DIRS = {".git", ".github", ".ajan", ".venv", "__pycache__", ".pytest_cache", "node_modules"}
 SKIP_TOP_DIRS = {"reports"}  # sadece depo kökündeki çıktı klasörü; src/stratlab/reports paketi gösterilir
+CONTEXT_DECISIONS = 12  # KARARLAR.md'den tam metniyle gönderilen son karar sayısı (öncekilerin sadece başlığı)
+ALWAYS_RELATED = ("tests/conftest.py", "tests/helpers.py")  # her görevde tam gönderilen test yardımcıları
+# Zayıf modeller: kotası dolan güçlü modellerin yerine yeni görev başlatmak için kullanılmaz
+# (28.11: Flash-Lite 22 görevde 12 başarı, son 5 görevde 0). AJAN_ZAYIF_MODEL_IZIN=evet ile açılır.
+WEAK_MODELS = ("gemini-flash-lite-latest",)
 
 SYSTEM_PROMPT = """Sen Strateji Laboratuvarı deposunun kodlama ajanısın. Depodaki AGENTS.md, HEDEF.md ve DERSLER.md kuralları bağlayıcıdır. Bu çalışmada şu farklar geçerli:
 - Dosyaları sen değil, seni çalıştıran betik yazar. Sen her dosyanın TAM ve SON içeriğini JSON yanıtında döndürürsün.
@@ -208,26 +214,188 @@ def list_repo_files(root: Path) -> list[str]:
     return files
 
 
-def build_context(root: Path, exclude: list[str]) -> str:
-    """Kurallar, dosya listesi ve mevcut kod. `exclude` dosyaları ayrıca gönderilir."""
+def recent_decisions(text: str, keep: int = CONTEXT_DECISIONS) -> str:
+    """KARARLAR.md'nin kısaltılmış hâli: son `keep` kararın tam metni, öncekilerin sadece başlığı."""
+    parts = re.split(r"(?m)^(?=## )", text)
+    head, sections = parts[0], parts[1:]
+    if len(sections) <= keep:
+        return text
+    titles = "\n".join(section.splitlines()[0] for section in sections[:-keep])
+    return (f"{head}Önceki kararların sadece başlıkları (tam metin KARARLAR.md'de):\n{titles}\n\n"
+            + "".join(sections[-keep:]))
+
+
+def module_to_path(module: str, files: set[str]) -> str | None:
+    """`stratlab.ui.logic` → `src/stratlab/ui/logic.py` (ya da paketin `__init__.py`'si); yoksa None."""
+    base = "src/" + module.replace(".", "/")
+    for candidate in (base + ".py", base + "/__init__.py"):
+        if candidate in files:
+            return candidate
+    return None
+
+
+def imported_files(text: str, files: set[str]) -> list[str]:
+    """Python kaynağının içe aktardığı depo modülleri (sadece src/ altındakiler)."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            names = [node.module] + [f"{node.module}.{alias.name}" for alias in node.names]
+        else:
+            continue
+        for name in names:
+            path = module_to_path(name, files)
+            if path and path not in found:
+                found.append(path)
+    return found
+
+
+def _signature(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+    returns = f" -> {ast.unparse(node.returns)}" if node.returns else ""
+    return f"def {node.name}({ast.unparse(node.args)}){returns}"
+
+
+def _doc_line(node) -> str:
+    doc = ast.get_docstring(node) or ""
+    first = doc.strip().splitlines()[0] if doc.strip() else ""
+    return f"  # {first[:150]}" if first else ""
+
+
+def module_summary(rel: str, text: str) -> tuple[str, list[str]]:
+    """Modülün kısa haritası (açıklama, fonksiyon/sınıf imzaları, sabitler) ve tanımladığı adlar."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return f"{rel}: (derlenemiyor)", []
+    lines = [f"{rel}:{_doc_line(tree)}"]
+    names: list[str] = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            lines.append(f"  {_signature(node)}{_doc_line(node)}")
+            names.append(node.name)
+        elif isinstance(node, ast.ClassDef):
+            bases = f"({', '.join(ast.unparse(b) for b in node.bases)})" if node.bases else ""
+            lines.append(f"  class {node.name}{bases}{_doc_line(node)}")
+            names.append(node.name)
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+                        not item.name.startswith("_") or item.name == "__init__"):
+                    lines.append(f"    {_signature(item)}")
+                elif isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                    lines.append(f"    {ast.unparse(item)[:120]}")
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name) and target.id.isupper():
+                    lines.append(f"  {ast.unparse(node)[:120]}")
+                    names.append(target.id)
+    return "\n".join(lines), names
+
+
+PATH_MENTION = re.compile(r"[\w./-]+\.py\b")
+DOTTED_MENTION = re.compile(r"\bstratlab(?:\.\w+)+")
+NAME_MENTION = re.compile(r"`([A-Za-z_]\w*)")
+
+
+def related_files(root: Path, task_body: str, task_files: list[str], files: list[str],
+                  symbols: dict[str, list[str]]) -> list[str]:
+    """Görevle ilgili dosyalar: görevde adı geçen dosya, modül ve fonksiyonlar, görev dosyalarının ve
+    bunların içe aktardığı modüller (paket __init__'lerinin yeniden dışa aktardıkları dahil) ve test yardımcıları."""
+    file_set = set(files)
+    found: list[str] = []
+
+    def add(path: str | None) -> None:
+        if path and path in file_set and path not in found and path not in task_files:
+            found.append(path)
+
+    for mention in PATH_MENTION.findall(task_body):
+        mention = mention.lstrip("./")
+        for path in files:
+            if path == mention or path.endswith("/" + mention):
+                add(path)
+    for mention in DOTTED_MENTION.findall(task_body):
+        add(module_to_path(mention, file_set))
+    for name in NAME_MENTION.findall(task_body):
+        if len(symbols.get(name, [])) == 1:
+            add(symbols[name][0])
+    for path in ALWAYS_RELATED:
+        add(path)
+
+    sources = [p for p in task_files if p.endswith(".py")] + list(found)
+    for path in sources:
+        for imported in imported_files(read_text(root, path), file_set):
+            add(imported)
+    for path in list(found):  # paket __init__'leri adları başka modüllerden alır
+        if path.endswith("__init__.py"):
+            for imported in imported_files(read_text(root, path), file_set):
+                add(imported)
+    return found
+
+
+def build_context(root: Path, exclude: list[str], task_body: str = "") -> str:
+    """Kurallar, dosya listesi, görevle ilgili dosyaların tam içeriği, depo haritası ve kalan kod.
+
+    `exclude` (görevin dosyaları) ayrıca gönderilir. Sıra: görevle ilgili dosyalar tam; sonra bütün
+    src/ modüllerinin haritası (imzalar ve açıklamalar, böylece model görmediği modüllerin ne
+    sunduğunu da bilir); kalan bütçeyle diğer dosyalar tam.
+    """
     sections = []
-    for name in ("AGENTS.md", "HEDEF.md", "DERSLER.md", "KARARLAR.md"):
+    for name in ("AGENTS.md", "HEDEF.md", "DERSLER.md"):
         sections.append(file_block(name, read_text(root, name)))
+    sections.append(file_block("KARARLAR.md", recent_decisions(read_text(root, "KARARLAR.md"))))
     last_progress = "\n".join(read_text(root, "ILERLEME.md").splitlines()[-20:])
     sections.append(file_block("ILERLEME.md (son 20 satır)", last_progress))
     all_files = list_repo_files(root)
     sections.append("## Depodaki dosyalar\n" + "\n".join(all_files))
 
-    budget = CONTEXT_LIMIT - sum(len(s) for s in sections)
-    skipped = []
-    for rel in all_files:
+    def eligible(rel: str) -> bool:
         if rel in exclude or rel in PROTECTED_FILES or rel in ("CLAUDE.md",):
-            continue
+            return False
         if not (rel.startswith(("src/", "tests/")) or "/" not in rel):
-            continue
+            return False
         path = root / rel
-        if path.suffix not in CONTEXT_SUFFIXES or path.stat().st_size > CONTEXT_FILE_MAX:
+        return path.suffix in CONTEXT_SUFFIXES and path.stat().st_size <= CONTEXT_FILE_MAX
+
+    summaries, symbols = {}, {}
+    for rel in all_files:
+        if rel.startswith("src/") and rel.endswith(".py"):
+            summary, names = module_summary(rel, read_text(root, rel))
+            summaries[rel] = summary
+            for name in names:
+                symbols.setdefault(name, []).append(rel)
+
+    budget = CONTEXT_LIMIT - sum(len(s) for s in sections)
+    included: set[str] = set()
+    skipped: list[str] = []
+
+    related = [rel for rel in related_files(root, task_body, list(exclude), all_files, symbols) if eligible(rel)]
+    if related:
+        sections.append("## Görevle ilgili dosyalar (tam içerik)")
+    for rel in related:
+        block = file_block(rel, read_text(root, rel))
+        if len(block) > budget * 0.6:  # haritaya ve diğer dosyalara yer kalsın
+            skipped.append(rel)
             continue
+        sections.append(block)
+        budget -= len(block)
+        included.add(rel)
+
+    map_lines = [summaries[rel] for rel in summaries if rel not in included and rel not in exclude]
+    if map_lines:
+        block = ("## Depo haritası (tam içeriği aşağıda olmayan modüllerin imzaları; bu adları kullanabilirsin,"
+                 " başka ad uydurma)\n" + "\n".join(map_lines))
+        if len(block) <= budget:
+            sections.append(block)
+            budget -= len(block)
+
+    rest = [rel for rel in all_files if eligible(rel) and rel not in included]
+    rest.sort(key=lambda rel: (not rel.startswith("src/"), rel))  # önce kaynak kod, sonra testler
+    for rel in rest:
         block = file_block(rel, read_text(root, rel))
         if len(block) > budget:
             skipped.append(rel)
@@ -235,7 +403,8 @@ def build_context(root: Path, exclude: list[str]) -> str:
         sections.append(block)
         budget -= len(block)
     if skipped:
-        sections.append("Yer kalmadığı için içeriği gösterilmeyen dosyalar: " + ", ".join(skipped))
+        sections.append("Yer kalmadığı için tam içeriği gösterilmeyen dosyalar (src/ olanların imzaları depo"
+                        " haritasında): " + ", ".join(skipped))
     return "\n\n".join(sections)
 
 
@@ -855,7 +1024,11 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
     if not tests:
         return Result(False, f"{task.task_id}: 'Dokunulacak dosyalar' bölümünde test dosyası yok; görev şablona uymuyor. İnsan düzenlemeli.")
 
-    base = build_context(root, exclude=allowed)
+    def base_context() -> str:
+        # Her istekten önce yeniden kurulur: yazılan testlerin ve kodun içe aktardığı modüller de
+        # "görevle ilgili dosyalar"a girer (taslaktan devam edilirken taslak dosyaları dahil).
+        return build_context(root, exclude=allowed, task_body=task.body)
+
     writer = FileWriter(root, allowed)
     info: dict = {}
     warnings: list[str] = []
@@ -885,7 +1058,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
     try:
         # 1. Önce testler; kod olmadan başarısız olmalı.
         if phase == "start":
-            response = model_call(prompt_tests(base, task, current_files(root, allowed), tests))
+            response = model_call(prompt_tests(base_context(), task, current_files(root, allowed), tests))
             merge_info(info, response)
             written = writer.apply(response.get("files", []), only=set(tests))
             if not written:
@@ -899,7 +1072,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
         if phase == "tests":
             if before is None:  # taslaktan devam ediliyor
                 _, before = run_pytest(root, [p for p in tests if (root / p).is_file()])
-            response = model_call(prompt_code(base, task, current_files(root, allowed), code, before))
+            response = model_call(prompt_code(base_context(), task, current_files(root, allowed), code, before))
             merge_info(info, response)
             reinstall_if_needed(root, writer.apply(response.get("files", []), only=set(code)))
             phase = "code"
@@ -909,7 +1082,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
         # 3. Gerekirse düzeltme.
         while not passed and fixes < MAX_FIXES:
             fixes += 1
-            response = model_call(prompt_fix(base, task, current_files(root, allowed), allowed, output, fixes))
+            response = model_call(prompt_fix(base_context(), task, current_files(root, allowed), allowed, output, fixes))
             merge_info(info, response, fix_step=fixes)
             changed = writer.apply(response.get("files", []))
             reinstall_if_needed(root, changed)
@@ -995,6 +1168,14 @@ def finish(root: Path, task: Task, info: dict, changed: list[str], warnings: lis
     (out_dir / "pr_aciklama.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def strong_fallbacks(fallback: str, allow_weak: bool) -> str:
+    """Yedek model listesinden zayıf modelleri çıkarır (izin verilmediyse)."""
+    models = [m.strip() for m in fallback.split(",") if m.strip()]
+    if not allow_weak:
+        models = [m for m in models if m not in WEAK_MODELS]
+    return ",".join(models)
+
+
 def report(result: Result, usage: Usage, model_name: str) -> None:
     text = "\n".join([
         f"**Ajan:** {result.message}",
@@ -1015,11 +1196,17 @@ def main() -> int:
         print("GEMINI_API_KEY yok.", file=sys.stderr)
         return 1
     model_name = os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
+    fallback = os.environ.get("AJAN_YEDEK_MODEL", DEFAULT_FALLBACK_MODEL)
+    allow_weak = os.environ.get("AJAN_ZAYIF_MODEL_IZIN", "").strip().lower() in ("evet", "1", "true")
+    fallback = strong_fallbacks(fallback, allow_weak)
+    if not allow_weak:
+        print(f"Zayıf modeller ({', '.join(WEAK_MODELS)}) yeni görev için kullanılmaz; güçlü modellerin kotası"
+              " dolarsa Cursor (varsa) ya da bir sonraki çalışma beklenir.", flush=True)
     client = GeminiClient(
         model_name,
         api_key,
         min_gap=float(os.environ.get("AJAN_MIN_GAP", "13")),
-        fallback_model=os.environ.get("AJAN_YEDEK_MODEL", DEFAULT_FALLBACK_MODEL),
+        fallback_model=fallback,
     )
     model_call: Callable[[str], dict] = client
     cursor_key = os.environ.get("CURSOR_API_KEY", "")
