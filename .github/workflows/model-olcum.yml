@@ -25,7 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: model-olcum
+  # Farklı model ve görev ölçümleri aynı anda çalışabilir; aynısı sıraya girer.
+  group: model-olcum-${{ inputs.model }}-${{ inputs.openrouter_model }}-${{ inputs.gorev }}
   cancel-in-progress: false
 
 jobs:
