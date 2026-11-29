@@ -1,4 +1,4 @@
-"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039, G-042, G-043, G-045)."""
+"""Strateji Laboratuvarı Streamlit web arayüzü (G-019, G-025, G-029, G-036, G-037, G-038, G-039, G-042, G-043, G-045, G-071)."""
 
 import datetime
 import os
@@ -17,6 +17,7 @@ from stratlab.ui.tv_chart import chart_height, chart_html, chart_payload
 from stratlab.reports.format import fmt_pct, fmt_num
 from stratlab.results.db import count_trials, log_trial
 from stratlab.validation.holdout import holdout_start
+from stratlab.ui.options import run_options, options_note, EXECUTION_LABELS, CURRENCY_LABELS
 
 st.set_page_config(page_title="Strateji Laboratuvarı", layout="wide")
 
@@ -127,10 +128,40 @@ cost_bps = st.sidebar.number_input(
     "İşlem Maliyeti (baz puan)", min_value=0.0, value=10.0, step=1.0, key="cost_bps"
 )
 
+# G-071: İşlem seçenekleri
+execution = st.sidebar.selectbox(
+    "İşlem zamanı",
+    list(EXECUTION_LABELS.keys()),
+    format_func=lambda x: EXECUTION_LABELS[x],
+    key="execution_select",
+)
+borrow_bps = st.sidebar.number_input(
+    "Ödünç maliyeti (yıllık baz puan)",
+    min_value=0.0,
+    value=0.0,
+    step=5.0,
+    key="borrow_bps_input",
+)
+base_currency = st.sidebar.selectbox(
+    "Ölçüm para birimi",
+    list(CURRENCY_LABELS.keys()),
+    format_func=lambda x: CURRENCY_LABELS[x],
+    key="currency_select",
+)
+cash_enabled = st.sidebar.checkbox("Nakit getirisi (faiz)", value=True, key="cash_checkbox")
+
 run_clicked = st.sidebar.button("Çalıştır", key="run_button")
 
 if run_clicked:
     try:
+        # Seçenekleri doğrula
+        opts = run_options(
+            execution=execution,
+            borrow_bps=borrow_bps,
+            base_currency=base_currency,
+            cash=cash_enabled,
+        )
+
         with st.spinner("Backtest çalıştırılıyor..."):
             result = run_selected(
                 ticker=selected_ticker,
@@ -142,6 +173,7 @@ if run_clicked:
                 params=user_params if custom_rules is None else None,
                 rules=custom_rules,
                 cutoff=holdout_start(),  # G-045: sabit final sınırı
+                **opts,
             )
 
         # G-039: her çalıştırma bir deneme olarak kaydedilir (deflated Sharpe'ın deneme sayısına girer)
@@ -155,7 +187,14 @@ if run_clicked:
         except Exception as log_err:  # kayıt başarısızsa gizlenmez: deneme sayısı eksik kalır
             st.warning(f"Deneme kaydedilemedi ({log_err}); deflated Sharpe'ın deneme sayısı eksik kalabilir.")
 
-        st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy} ({period_labels[selected_period]})")
+        st.subheader(f"Sonuçlar: {selected_ticker} – {selected_strategy} ({period_labels[selected_period]}) ")
+
+        # G-071: Çalıştırma özeti ve notlar
+        st.caption(options_note(opts, result["cash_currency"], result["cash_rates_found"]))
+        if result.get("notes"):
+            for note in result["notes"]:
+                st.caption(f"Not: {note}")
+
         if selected_period == "final":
             # G-045: final döneminin kaç kez görüldüğü (bu çalıştırma dahil)
             st.info(f"Final dönemi bu veritabanında {count_trials(db_path, 'final')} kez çalıştırıldı.")

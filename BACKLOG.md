@@ -1238,7 +1238,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `evaluate("rsi(close, 14) < 30", prices)` → `bool` seri; `parse_formula("shift(close, -1)")` → `ValueError`
 
-## [ ] G-071: İşlem seçenekleri arayüzde (işlem zamanı, ödünç maliyeti, USD, nakit getirisi)
+## [x] G-071: İşlem seçenekleri arayüzde (işlem zamanı, ödünç maliyeti, USD, nakit getirisi)
 
 **Hedef:** G-052, G-056, G-057 ve G-058'de motora eklenen seçenekler arayüzden seçilebilsin ve sonuçta hangi ayarla çalışıldığı görünsün. Bugün arayüz hep varsayılanla çalışıyor (kapanışta işlem, ödünç yok, yerel para, nakit açık) ve kullanıcı bunu göremiyor.
 
