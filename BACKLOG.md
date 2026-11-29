@@ -1071,7 +1071,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `run_backtest(pd.Series([100, 110, 121]), pd.Series([1, 1, 1]), open_prices=pd.Series([100, 105, 115]), execution="next_open")["equity"]` → `[1.0, 110/105, 121/105]` (aynı tarih indeksiyle)
 
-## [ ] G-062: Sembol listesi
+## [x] G-062: Sembol listesi
 
 **Hedef:** Her sembolün adı, borsası, para birimi, varlık türü, sektörü ve endeks üyeliği tek bir dosyadan okunsun. Sembol sayısı arttıkça tarayıcı, grafik ve portföy aynı listeyi kullansın.
 

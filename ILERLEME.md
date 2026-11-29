@@ -105,3 +105,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-29 (Claude, kullanıcı onayı): strateji atölyesi görevleri G-062 … G-070 yazıldı (G-056'dan sonra, G-057'den önce); `veri/semboller.csv` (21 sembol: ad, borsa, para birimi, tür, sektör, endeks, saat dilimi) eklendi.
 - 2026-11-29 · G-056: Ertesi gün açılışında işlem (motor seçeneği) · Öneri açıldı (ajan: gemini-3-flash-preview, 5 istek). G-056: Ertesi gün açılışında işlem (execution='next_open') seçeneği backtest motoruna ve arayüz mantığına eklendi.
 - 2026-11-29 (Claude, inceleme G-056): hata mesajına karışan hata ayıklama metni silindi; gerçek veride açılış fiyatı boş ya da 0 olan günlerde önceki kapanış kullanılıyor ve not düşülüyor (önceden next_open bütün çalıştırmayı durduruyordu); ajanın sildiği açıklama yorumları geri kondu.
+- 2026-11-29 · G-062: Sembol listesi · Öneri açıldı (ajan: gemini-3-flash-preview, cursor:varsayılan, 7 istek)
