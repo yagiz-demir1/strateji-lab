@@ -943,12 +943,112 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** 2015–2022 verisi, 3/1/1 → 5 pencere
 
+## Ölçüm düzeltmeleri ve birikim (2026-11-29; sıra ve gerekçe: `YOL_HARITASI.md`, "Sıra değişikliği 2026-11-29")
+
+## [ ] G-051: Nakit getirisi: faiz modülü ve motor
+
+Önce G-050 bitmeli.
+
+**Hedef:** Pozisyonun kullanılmayan kısmı (nakit) varlığın para birimindeki kısa vadeli faizi kazanabilsin ve Sharpe oranı risksiz getiriyle hesaplanabilsin. Bugün nakit %0 sayılıyor; TL'de bu, piyasa dışında kalan stratejileri sistematik olarak kötü gösteriyor.
+
+**Bitme şartı (test):**
+- `src/stratlab/data/rates.py`:
+  - `currency_of(ticker) -> str`: `.IS` ile biten → `"TRY"`; `.DE` ile biten ya da `^GDAXI` → `"EUR"`; diğerleri → `"USD"`.
+  - `load_rates(currency, rates_dir=None) -> pd.Series`: `{rates_dir}/{currency}.csv` dosyasını okur (sütunlar: `date`, `annual_pct`; her satır o tarihten itibaren geçerli yıllık faiz, yüzde). Dönen seri tarih sıralı, değerler yüzde. `rates_dir` verilmezse `STRATLAB_FAIZ_DIR` ortam değişkeni, o da yoksa depo kökündeki `veri/faiz`. Dosya yoksa boş seri döner (hata vermez).
+  - `daily_cash_returns(index, rates) -> pd.Series`: verilen işlem günleri için nakdin günlük getirisi. Gün i'nin getirisi = (1 + r/100) ^ (takvim günü farkı / 365) − 1; r, bir önceki işlem gününde geçerli olan oran (o güne kadarki son değişiklik). İlk gün ve ilk orandan önceki günler 0. Boş `rates` → hepsi 0.
+- `run_backtest(close, positions, cost_bps=0.0, cash_returns=None)`: `cash_returns` verilirse her gün sermaye `(1 + p·fiyat_getirisi + (1 − |p|)·nakit_getirisi)` ile büyür (p: önceki günün pozisyonu). Verilmezse sonuç eskisiyle birebir aynı. Uzunluk `close`'tan farklıysa `ValueError`.
+- `sharpe(equity, risk_free=0.0, cash_returns=None)`: `cash_returns` verilirse günlük fazla getiri = günlük getiri − aynı günün nakit getirisi; verilmezse eskisi gibi.
+- Testler (internete çıkmaz; oranlar geçici klasördeki CSV'lerden): para birimi eşlemesi; CSV okuma ve eksik dosya → boş seri; yıllık %36 sabit oranla 365 takvim günü sonunda nakit sermayesi 1,36 (yaklaşık, 6 basamak); hafta sonu (3 takvim günü) getirisi 1 günlükten büyük; tamamen nakit (p = 0) sermaye = nakit getirilerinin bileşiği; p = 1 iken sonuç `cash_returns` olmadan aynı; p = 0,5 iken fiyat ve nakit getirisinin yarısı; `cash_returns` = 0 iken Sharpe eskisiyle aynı.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/rates.py`, `src/stratlab/engine/backtest.py`, `src/stratlab/metrics/basic.py`, `tests/test_rates.py`, `tests/test_backtest_cash.py`
+
+**Kapsam dışı:** `run_selected`, toplu çalıştırma, arayüz ve deney motoruna bağlamak (G-052); gerçek faiz verisi dosyaları (`veri/faiz/*.csv`, Claude ekler); açığa satış gelirinin faizi (nakit payı 1 − |p| kabul edilir); döviz çevirimi.
+
+**Örnek girdi → çıktı:** `daily_cash_returns(pd.DatetimeIndex(["2025-01-03", "2025-01-06"]), pd.Series([36.0], index=pd.to_datetime(["2025-01-01"])))` → `[0.0, 1.36 ** (3 / 365) - 1]`
+
+## [ ] G-052: Nakit getirisini hesaplara bağlamak
+
+Önce G-051 bitmeli.
+
+**Hedef:** Arayüz dışındaki bütün hesaplar (tek çalıştırma, toplu çalıştırma, deney motoru) varsayılan olarak nakit getirisini ve risksiz getirili Sharpe'ı kullansın.
+
+**Bitme şartı (test):**
+- `run_selected(..., cash=True)`: `cash=True` iken varlığın para birimi `currency_of` ile bulunur, `load_rates` ve `daily_cash_returns` ile strateji backtest'ine `cash_returns` verilir; stratejinin ve al-tut'un "Sharpe Oranı" aynı nakit getirisiyle hesaplanır (al-tut hep tam yatırımdadır, sermayesi değişmez). Sonuca `"cash_currency"` (ör. `"TRY"`) ve `"cash_rates_found"` (faiz dosyası bulundu mu) eklenir. `cash=False` → eski sonuçlarla birebir aynı.
+- `run_batch(..., cash=True)` ve komut satırında `--nakitsiz` (nakit getirisini kapatır); kaydedilen her çalıştırmaya `cash` alanı (0/1) yazılır.
+- Deney tanımına `cash` alanı (varsayılan `true`) eklenir; `run_experiment` bunu `run_selected`'e geçirir.
+- `tests/conftest.py`: `STRATLAB_FAIZ_DIR` testin geçici klasöründe boş bir klasöre ayarlanır; böylece var olan testler dosya bulamaz, nakit getirisi 0 olur ve sonuçları değişmez.
+- Testler: geçici klasöre yazılan `TRY.csv` (%36) ile, hep nakitte duran bir stratejide (`kural` stratejisi, hiç gerçekleşmeyen giriş koşuluyla) `cash=True` toplam getirisi > 0, `cash=False` = 0; `cash_currency` `THYAO.IS` için `"TRY"`, `AAPL` için `"USD"`; `--nakitsiz` ile kaydedilen çalıştırmada `cash = 0`; deney tanımında `cash` varsayılanı ve özeti.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/logic.py`, `src/stratlab/batch.py`, `src/stratlab/results/db.py`, `src/stratlab/experiments/spec.py`, `src/stratlab/experiments/runner.py`, `tests/conftest.py`, `tests/test_cash_integration.py`
+
+**Kapsam dışı:** Streamlit arayüzü (`ui/app.py`; ayrı görev), döviz çevirimi, faiz verisi dosyaları.
+
+**Örnek girdi → çıktı:** `run_selected("THYAO.IS", "macd", ..., cash=True)["cash_currency"]` → `"TRY"`
+
+## [ ] G-053: Sanal portföy günlüğü (ileriye dönük test)
+
+**Hedef:** Seçilen sabit stratejilerin her iş günü kapanıştaki sinyali, o gün bilinen fiyatla ve kod sürümüyle bir günlüğe yazılsın; bu kayıt sonradan değiştirilmeyen gerçek örneklem dışı sonuç olur (`HEDEF.md` Faz 6, ilke 8).
+
+**Bitme şartı (test):**
+- `src/stratlab/forward/journal.py`:
+  - `FORWARD_SET`: günlüğe alınan (varlık, strateji, parametreler) listesi; başlangıç: evrendeki 21 varlık × 5 klasik strateji, varsayılan parametreler.
+  - `record_signals(asof, journal_path, source=None, cache_dir=".cache/prices", entries=None) -> int`: her girdi için `asof` gününe kadarki fiyatlarla pozisyonu hesaplar ve günlüğe bir satır ekler: `asof, ticker, strategy, params (JSON), position, close, code_version, recorded_at`. `asof` günü için verisi olmayan (tatil) varlık atlanır. Aynı (`asof`, `ticker`, `strategy`, `params`) satırı varsa yeniden yazılmaz. Döner: eklenen satır sayısı.
+  - Günlük CSV dosyasıdır (`journal_path`, varsayılan `veri/ileri/gunluk.csv`); dosya sadece sona eklenerek büyür, var olan satırlar değiştirilmez.
+  - `forward_equity(journal_path) -> pd.DataFrame`: her (ticker, strategy) için ardışık iki kayıttan gerçekleşen getiri = önceki pozisyon × (kapanış / önceki kapanış − 1); sermaye eğrisi ve al-tut eğrisi.
+- Komut satırı: `python -m stratlab.forward.run --asof 2026-12-01 --journal veri/ileri/gunluk.csv` (varsayılan `asof` bugün).
+- Testler (sahte kaynak, geçici dosya): ilk çağrı N satır ekler; aynı gün ikinci çağrı 0 ekler ve dosya bayt bayt aynı kalır; ertesi gün eklenen satırlar eskileri değiştirmez; tatil günü verisi olmayan varlık atlanır; `forward_equity` iki günlük örnekte elle hesaplanan getiriyi verir; sinyal sadece `asof`'a kadarki veriyle hesaplanır (`asof`'tan sonraki fiyatları değiştirmek o günün pozisyonunu değiştirmez).
+
+**Dokunulacak dosyalar:** `src/stratlab/forward/__init__.py`, `src/stratlab/forward/journal.py`, `src/stratlab/forward/run.py`, `tests/test_forward.py`
+
+**Kapsam dışı:** Her gün çalıştıran zamanlanmış iş akışı ve günlüğün depoya yazılması (Claude, `.github/`); arayüz sayfası; gerçek emir (yasak).
+
+**Örnek girdi → çıktı:** `record_signals("2026-12-01", path, source=sahte)` → `105`; aynı çağrı tekrar → `0`
+
+## [ ] G-054: Zaman damgalı piyasa verisi arşivi
+
+**Hedef:** Nedensellik testleri (Faz 4) için kur, faiz ve emtia serileri her gün "o gün bilinen hâliyle" saklansın; sonradan düzeltilen değerler geçmişe sızmasın (`YOL_HARITASI.md` ilke 7).
+
+**Bitme şartı (test):**
+- `src/stratlab/archive/snapshot.py`:
+  - `ARCHIVE_SERIES`: ad → ticker sözlüğü; başlangıç: `usdtry: TRY=X`, `eurusd: EURUSD=X`, `eurtry: EURTRY=X`, `brent: BZ=F`, `altin: GC=F`, `abd10y: ^TNX`, `vix: ^VIX`.
+  - `take_snapshot(asof, archive_dir, source=None, lookback_days=30) -> list[str]`: her seri için son `lookback_days` günün verisini kaynaktan indirir (önbellek kullanmadan) ve `{archive_dir}/{asof}/{ad}.csv` olarak yazar; dosyanın ilk satırı `# alindi: <UTC ISO zaman>` yorum satırıdır. O gün için dosya zaten varsa üzerine yazılmaz. Döner: yazılan dosya yolları. Bir serinin indirilmesi hata verirse diğerleri yazılır, hata `{archive_dir}/{asof}/hatalar.txt`'e eklenir.
+  - `as_known_on(name, day, archive_dir) -> pd.DataFrame`: `day` ve öncesindeki en son anlık görüntüden o serinin verisi (o gün bilinen hâli); hiç yoksa `ValueError`.
+- Komut satırı: `python -m stratlab.archive.run --asof 2026-12-01 --dir veri/arsiv`.
+- Testler (sahte kaynak, geçici klasör): dosyalar ve zaman satırı yazılır; aynı gün ikinci çağrı dosyaları değiştirmez; bir seri hata verince diğerleri yazılır ve hata kaydedilir; iki farklı günün görüntüsünde aynı tarihin değeri farklıysa (sonradan düzeltilmiş veri) `as_known_on` her gün için o günün görüntüsündeki değeri verir.
+
+**Dokunulacak dosyalar:** `src/stratlab/archive/__init__.py`, `src/stratlab/archive/snapshot.py`, `src/stratlab/archive/run.py`, `tests/test_archive.py`
+
+**Kapsam dışı:** Haber başlıkları (ayrı görev); her gün çalıştıran iş akışı (Claude, `.github/`); makro veri (enflasyon vb.) kaynakları.
+
+**Örnek girdi → çıktı:** `take_snapshot("2026-12-01", d, source=sahte)` → 7 dosya yolu; tekrar → `[]`
+
+## [ ] G-055: Toplu çalıştırmaların deneme sayısına girmesi
+
+**Hedef:** Deflated Sharpe'ın deneme sayısı, aynı varlık ve strateji için tekrarlanan toplu çalıştırmaları da saysın; bugün sadece sonuncusu sayılıyor ve bu zamanla anlamlılık eşiğini düşürüyor.
+
+**Bitme şartı (test):**
+- `run_batch` hatasız biten her çalıştırma için `log_trial(..., source="toplu")` çağırır.
+- `count_trials(db_path, period, source=None)`: `source` verilirse sadece o kaynağın denemeleri sayılır; verilmezse eskisi gibi hepsi.
+- Karşılaştırma sayfasının deneme sayısı (her dönem için): `max(tekilleştirilmiş çalıştırma sayısı, toplu denemeler) + diğer kaynakların denemeleri`. Böylece toplu denemeleri olmayan eski veritabanlarında sonuç bugünküyle aynı kalır.
+- Testler (sahte kaynak, geçici veritabanı): aynı toplu çalıştırma 3 kez → `count_trials(..., source="toplu")` 3 katı; deneme sayısı 1 kez çalıştırmaya göre büyür ve DSR düşer; toplu denemesi olmayan veritabanında sayı eskisiyle aynı; arayüz ve deney denemeleri ayrıca eklenir.
+
+**Dokunulacak dosyalar:** `src/stratlab/batch.py`, `src/stratlab/results/db.py`, `src/stratlab/ui/compare.py`, `tests/test_trial_counting.py`
+
+**Kapsam dışı:** DSR formülünün kendisi; eski veritabanlarına geriye dönük deneme eklemek.
+
+**Örnek girdi → çıktı:** `run_batch(["AAPL"], ["macd"], ...)` 3 kez → `count_trials(db, "gelistirme", source="toplu")` = 3
+
 ## Faz 2 – Sonraki görevler (taslak, ajan bunları almaz; şablona çevrilecek)
 
+Sıra (2026-11-29): haber başlığı arşivi → döviz çevirimi → çok varlıklı portföy → parametre taraması → araştırma ajanı.
+
+- Haber başlığı arşivi (RSS): merkez bankası ve şirket duyurularının başlığı, bağlantısı ve yayın zamanı; sadece sona eklenen, zaman damgalı kayıt (G-054 ile aynı ilke). Metnin tamamı saklanmaz.
+- Döviz çevirimi: varlık para birimi haritası (`currency_of`, G-051), `TRY=X` ve `EURUSD=X` ile USD bazında sonuç; USD'de nakit getirisi USD faiziyle.
+- Çok varlıklı portföy: takvim hizalama (piyasaların tatil günleri farklı), varlık başına ağırlık, eşit ağırlıklı al-tut ölçütü; portföy düzeyindeki stratejiler (varlık sınıfları arasında trend takibi, volatilite hedefleme, kesitsel momentum) için gerekli.
+- Arayüze nakit getirisi seçeneği (G-052'nin `ui/app.py` kısmı).
 - Kayan pencere değerlendirmesi: sabit parametreyle yıllara göre sonuç tablosu.
 - Parametre taraması: strateji başına ızgara, sonuçlar veritabanına, deneme sayısı kaydı.
 - Optimizasyonlu kayan pencere testi: her eğitim penceresinde en iyi parametre, sonraki pencerede test.
-- Döviz çevirimi: varlık para birimi haritası (BIST TRY, DAX EUR, diğerleri USD), `TRY=X` ve `EURUSD=X` ile USD bazında sonuç.
 - Karşılaştırma sayfasına grafikler (Sharpe farkı ısı haritası, sermaye eğrileri).
 - Risk ayarlı üstünlük testi: G-035'teki DSR getiri farkını ölçer; riski yarıya indirip biraz az kazanan bir strateji bu testte kaybeder. Sharpe farkının anlamlılığı ayrıca test edilmeli (Ledoit ve Wolf 2008, 'Robust performance hypothesis testing with the Sharpe ratio'; önyükleme ile).
 

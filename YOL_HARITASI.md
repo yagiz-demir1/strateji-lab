@@ -41,7 +41,13 @@ Son güncelleme: 2026-11-28 (Claude, kullanıcı isteğiyle).
 
 **Hazır görevler (`BACKLOG.md`):** G-043 grafik → G-044 motor → G-045 sabit final sınırı → G-046 önbellek → G-047 kayıt sistemi → G-048 kombinasyonlar → G-049 deney motoru → G-050 kayan pencere.
 
-**Sonra yazılacaklar (taslak):**
+**Sıra değişikliği 2026-11-29 (kullanıcı onayı):** inceleme sonucunda önce ölçüm düzeltildi, zamanla birikmesi gereken kayıtlar öne alındı. Yeni hazır görevler: G-051 nakit getirisi (faiz modülü ve motor) → G-052 nakit getirisini hesaplara bağlamak → G-053 sanal portföy günlüğü → G-054 zaman damgalı piyasa verisi arşivi → G-055 toplu çalıştırmaların deneme sayımı. Ardından (taslak, `BACKLOG.md`): haber başlığı arşivi → döviz çevirimi → çok varlıklı portföy → parametre taraması → araştırma ajanı. Gerekçe:
+- Nakit %0 sayıldığı için TL varlıklarda piyasa dışında kalan stratejiler sistematik olarak kötü görünüyordu; parametre taraması ve araştırma ajanı yanlış ölçütü en iyilerdi.
+- Sanal portföy ve zaman damgalı veri takvim süresiyle birikir; kodla kısaltılamaz ve geriye dönük dürüstçe doldurulamaz.
+- Tek varlıkta günlük teknik kurallar 105 denemede 0 anlamlı sonuç verdi; literatürde en çok tekrar edilen sistematik bulgular portföy düzeyinde olduğu için çok varlık, tam endeks bileşenlerinden önce gelir.
+- Aşağıdaki eski taslak numaraları (G-051 … G-055) artık geçersiz; yeni numaralar `BACKLOG.md`'de.
+
+**Sonra yazılacaklar (eski taslak, 2026-11-28):**
 - G-051 Parametre taraması ve optimizasyonlu kayan pencere (eğitimde en iyi parametre, testte ölçüm; her deneme sayılır).
 - G-052 Döviz çevirimi (varlık para birimi haritası, `TRY=X`, `EURUSD=X`; USD bazında sonuç; BIST için reel getiri seçeneği).
 - G-053 Çok varlık: takvim hizalama (piyasaların tatil günleri farklı) ve portföy backtest (varlık başına ağırlık); portföy al-tut ölçütü (eşit ağırlıklı).
