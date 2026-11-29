@@ -1533,6 +1533,66 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** `get_financials("THYAO.IS")["income"][0]` → `{"key": "revenue", "title": "Hasılat", "values": [52e9, 88e9, …]}`
 
+## [ ] G-079: Ajanın ekranı görmesi: tarayıcı testleri ve ekran görüntüsü kontrolü
+
+**Yapan:** Claude (ajan altyapısı ve iş akışları; ajan `.github/`'a yazamaz).
+
+**Hedef:** Ekran görevlerinde ajan, yaptığı sayfayı gerçek bir tarayıcıda açıp test etsin ve ekran görüntüsünü onaylı taslakla karşılaştırsın. Böylece ekran görevleri de ajana verilebilir (Yağız, 29.11: "ajan görsün").
+
+**Bitme şartı (test):**
+- **Tarayıcı testleri** (`tests/tarayici/`, Playwright + Chromium):
+  - Sahte veriyle çalışan yerel sunucu bir test aracıyla (fixture) başlatılır.
+  - Ana ekran açılır; konsolda hata, 4xx/5xx cevap ve yakalanmamış JavaScript hatası olmaz.
+  - Mum bilgisi dolar. Zaman dilimi, liste, arama ve log ölçek tıklanınca beklenen değişiklik olur.
+  - Playwright ya da Chromium kurulu değilse testler atlanır (Windows'ta Yağız'ın bilgisayarı). CI'da ve ajanın iş akışında kurulu, atlanmaz.
+- **Ajan:** görev `src/stratlab/web/static/` altına dokunuyorsa, testler geçtikten sonra:
+  - Sayfanın ekran görüntüsü alınır (1440×900, sahte veri).
+  - Görüntü; görev metni ve onaylı taslağın görüntüsüyle (`tests/tarayici/referans/`) birlikte modele gönderilir. Model, göreve göre eksik ya da bozuk görünen yerleri kısa liste olarak yazar.
+  - Liste ve ekran görüntüsü öneri açıklamasına eklenir.
+  - Model göreve ait bir sorun bulursa bir düzeltme turu yapılır.
+  - Bu adım 1 model isteği harcar; günlük istek kalmadıysa atlanır ve öneride yazar.
+- Testler: ekran adımı sadece arayüz görevlerinde çalışır; sonuç öneri açıklamasına girer; istek kalmayınca atlanır. Model sahte olarak verilir (`test_ajan.py`).
+
+**Dokunulacak dosyalar:** `tests/tarayici/`, `.github/ajan/ajan.py`, `.github/ajan/test_ajan.py`, `.github/workflows/ajan.yml`, `.github/workflows/test.yml`, `requirements.txt`
+
+**Kapsam dışı:**
+- Piksel piksel görsel karşılaştırma.
+- Telefon görünümü.
+- Görünüşün son onayı (Yağız ya da Claude'da kalır).
+
+**Örnek girdi → çıktı:** G-078 (göstergeler) önerisinin açıklamasında "Görsel kontrol: RSI paneli var, sağ ölçekte değer etiketi yok (görevde isteniyor)" ve ekran görüntüsü
+
+## [ ] G-080: Endeks listelerinin kendiliğinden güncellenmesi
+
+**Yapan:** Claude (iş akışı ve kaynak seçimi).
+
+**Hedef:** BIST 30, DAX 40 ya da NASDAQ-100 bileşenleri değişince `veri/semboller.csv` için kendiliğinden bir öneri açılsın (Yağız, 29.11: "olmalı").
+
+**Bitme şartı (test):**
+- `.github/kontrol/endeks_guncelle.py`:
+  - Üç listeyi kaynaklardan okur (önce resmi kaynak: Borsa İstanbul, STOXX/Deutsche Börse, Nasdaq; olmazsa güvenilir ikinci kaynak). Kaynaklar `veri/semboller_kaynak.md`'ye yazılır.
+  - `semboller.csv` ile karşılaştırır.
+    - Giren şirkete satır eklenir ya da var olan satıra endeks etiketi eklenir.
+    - Çıkan şirketin etiketi silinir; başka etiketi kalmayan hisse satırı silinir.
+    - `semboller_kaynak.md`'deki tarih güncellenir.
+  - **Akıl kontrolü:** BIST 30 = 30, DAX 40 = 40, NASDAQ-100 100–110 kıymet olmalı. Tutmazsa dosya değişmez, iş akışı kırmızı olur (kaynak bozulmuş olabilir).
+  - Yeni şirketin Türkçe sektörü kaynaktaki sektörden bir eşleme tablosuyla bulunur. Bulunamazsa "Diğer" yazılır ve öneride belirtilir.
+- `.github/workflows/endeks-guncelle.yml`: haftada bir (pazartesi) ve elle çalışır. Fark varsa `altyapi/endeks-…` dalında öneri açar; kendiliğinden birleştirmez. Öneriyi `Sembol kontrolü (gerçek veri)` iş akışı da sınar.
+- Testler (`.github/kontrol/test_endeks_guncelle.py`, internetsiz, kaydedilmiş örnek sayfalarla):
+  - giren, çıkan ve etiket değişen şirket,
+  - akıl kontrolü,
+  - sektör eşlemesi,
+  - değişiklik yoksa dosya aynen kalır.
+
+**Dokunulacak dosyalar:** `.github/kontrol/endeks_guncelle.py`, `.github/kontrol/test_endeks_guncelle.py`, `.github/workflows/endeks-guncelle.yml`, `veri/semboller_kaynak.md`
+
+**Kapsam dışı:**
+- Kendiliğinden birleştirme.
+- BIST 100.
+- Geçmiş bileşen listeleri.
+
+**Örnek girdi → çıktı:** NASDAQ'ta X girdi, Y çıktı → "Endeks listeleri güncellendi (NASDAQ-100: +X, −Y)" önerisi
+
 ## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
 
 Ekranın parçaları:
@@ -1559,7 +1619,7 @@ Ekranın parçaları:
   - Editör, "Test et" düğmesi.
   - Metrikler ve al-tut, deflated Sharpe uyarısı; her test deneme olarak sayılır.
   - İşlem listesi (G-070), sermaye eğrisi.
-  - Al/sat işaretleri açılıp kapanabilir.
+  - Grafikte al/sat işareti yok (Yağız, 29.11); işlemler "İşlem listesi" sekmesinde.
 - **Kayıtlı stratejilerim:** kod dosya olarak kaydedilir ve yüklenir. Toplu çalıştırma ve deneylerde kullanılır (G-072 ile).
 - **Finansallar sekmesi** (G-077'den sonra): özet oranlar, grafikler, tablolar; eksik kalem "–".
 - **Tarayıcı sayfası:** formül koşuluyla bütün sembollerde arama (G-068 çekirdeği).

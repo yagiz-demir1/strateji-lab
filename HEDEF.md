@@ -64,7 +64,7 @@ TradingView benzeri tek ekran. Yağız taslağı onayladı; ayrıntılar `KARARL
 - **İzleme listesi:** sağda, düzenlenebilir.
 - **Strateji:** grafiğin altında Python editörü ve strateji testi.
 - **Diğer sayfalar:** göstergeler, tarayıcı, Finansallar sekmesi (gerçek finansal tablolar, eksik kalem "–"), yapay zeka araştırma sayfası.
-- **Kapsam dışı:** al/sat düğmesi, ana ekranda yapay zeka asistanı.
+- **Kapsam dışı:** al/sat düğmesi ve grafikte al/sat işaretleri, ana ekranda yapay zeka asistanı.
 - **Tema:** siyah ve gri.
 - **Erişim:** hesapla giriş yapılan özel site.
 
