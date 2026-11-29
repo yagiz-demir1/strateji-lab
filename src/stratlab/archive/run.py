@@ -17,13 +17,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dir", required=True, help="Arşiv klasörü")
     args = parser.parse_args(argv)
 
+    errors: list[tuple[str, str]] = []
     try:
-        written = take_snapshot(args.asof, args.dir)
+        written = take_snapshot(args.asof, args.dir, errors=errors)
     except Exception as exc:
         print(f"Hata oluştu: {exc}", file=sys.stderr)
         return 1
 
     print(f"Anlık görüntü tamamlandı. Yazılan dosya sayısı: {len(written)}")
+    if errors:
+        print(f"{len(errors)} seri alınamadı:", file=sys.stderr)
+        for name, message in errors:
+            print(f"- {name}: {message}", file=sys.stderr)
+        return 1
     return 0
 
 

@@ -178,7 +178,7 @@ def test_cli_asof_and_dir_arguments(tmp_path, monkeypatch):
 
     calls: list[dict] = []
 
-    def fake_take_snapshot(asof, archive_dir, source=None, lookback_days=30):
+    def fake_take_snapshot(asof, archive_dir, source=None, lookback_days=30, **kwargs):
         calls.append(
             {
                 "asof": asof,
@@ -196,3 +196,39 @@ def test_cli_asof_and_dir_arguments(tmp_path, monkeypatch):
     assert len(calls) == 1
     assert calls[0]["asof"] == "2026-12-01"
     assert Path(calls[0]["archive_dir"]) == out_dir
+
+
+
+# --- İnceleme ekleri (Claude, G-054) ---
+
+
+def test_empty_download_is_an_error_and_retried_later(tmp_path):
+    """Boş veri dosyaya yazılmaz, hata kaydedilir; aynı gün tekrar çalıştırınca indirme yeniden denenir."""
+    archive_dir = tmp_path / "arsiv"
+    errors = []
+    empty_vix = lambda ticker, start, end: pd.DataFrame() if ticker == "^VIX" else _ohlcv(["2026-12-01"], 10.0)
+    written = take_snapshot("2026-12-01", archive_dir, source=empty_vix, errors=errors)
+    assert len(written) == len(EXPECTED_SERIES) - 1
+    assert not (archive_dir / "2026-12-01" / "vix.csv").exists()
+    assert errors and errors[0][0] == "vix"
+    assert "boş" in (archive_dir / "2026-12-01" / "hatalar.txt").read_text(encoding="utf-8")
+
+    again = take_snapshot("2026-12-01", archive_dir, source=lambda t, s, e: _ohlcv(["2026-12-01"], 20.0))
+    assert again == [str(archive_dir / "2026-12-01" / "vix.csv")]
+
+
+def test_timestamp_asof_uses_date_folder(tmp_path):
+    written = take_snapshot(pd.Timestamp("2026-12-01"), tmp_path, source=lambda t, s, e: _ohlcv(["2026-12-01"], 1.0))
+    assert written and all("/2026-12-01/" in path.replace("\\", "/") for path in written)
+
+
+def test_cli_returns_1_when_a_series_fails(tmp_path, monkeypatch, capsys):
+    from stratlab.archive import run as archive_run
+
+    def failing(asof, archive_dir, errors=None, **kwargs):
+        errors.append(("vix", "ValueError: kaynak boş veri döndürdü"))
+        return []
+
+    monkeypatch.setattr(archive_run, "take_snapshot", failing)
+    assert archive_run.main(["--asof", "2026-12-01", "--dir", str(tmp_path)]) == 1
+    assert "vix" in capsys.readouterr().err

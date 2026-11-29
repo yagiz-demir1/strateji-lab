@@ -59,11 +59,13 @@ def take_snapshot(
     archive_dir: str | Path,
     source: Callable[..., pd.DataFrame] | None = None,
     lookback_days: int = 30,
+    errors: list[tuple[str, str]] | None = None,
 ) -> list[str]:
     """Her arşiv serisi için son `lookback_days` günü indirir ve anlık görüntüye yazar.
 
-    Dosya zaten varsa üzerine yazılmaz. Bir seri hata verirse diğerleri yazılır;
-    hata `{archive_dir}/{asof}/hatalar.txt` dosyasına eklenir.
+    Dosya zaten varsa üzerine yazılmaz. Bir seri hata verirse ya da boş dönerse diğerleri yazılır;
+    hata `{archive_dir}/{asof}/hatalar.txt` dosyasına eklenir (errors listesi verilmişse oraya da).
+    Boş veri dosyaya yazılmaz: yazılsaydı o günün görüntüsü bir daha indirilmeden boş kalırdı.
     Döner: yeni yazılan dosya yolları.
     """
     if lookback_days < 1:
@@ -75,7 +77,7 @@ def take_snapshot(
     # yfinance gibi bitiş hariç: asof günü dahil olsun diye bir gün ileri.
     end = (asof_ts + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
 
-    day_dir = Path(archive_dir) / str(asof)
+    day_dir = Path(archive_dir) / asof_ts.strftime("%Y-%m-%d")  # Timestamp verilse de klasör adı tarih
     day_dir.mkdir(parents=True, exist_ok=True)
 
     written: list[str] = []
@@ -85,12 +87,17 @@ def take_snapshot(
             continue
         try:
             frame = _normalize(fetch(ticker, start, end))
+            if frame.empty or "close" not in frame.columns or frame["close"].dropna().empty:
+                # yfinance hata vermeden boş tablo dönebilir; bu bir hatadır, boş görüntü değil.
+                raise ValueError("kaynak boş veri döndürdü")
             _write_csv_with_stamp(out_path, frame)
             written.append(str(out_path))
         except Exception as exc:
             err_path = day_dir / "hatalar.txt"
             with err_path.open("a", encoding="utf-8") as fh:
                 fh.write(f"{name} ({ticker}): {exc}\n")
+            if errors is not None:
+                errors.append((name, f"{type(exc).__name__}: {exc}"))
     return written
 
 
