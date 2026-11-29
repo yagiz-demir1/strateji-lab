@@ -1,4 +1,4 @@
-"""Deney motoru: bir deney tanımını çalıştırır ve tekrar üretilebilir biçimde kaydeder (G-049, G-052).
+"""Deney motoru: bir deney tanımını çalıştırır ve tekrar üretilebilir biçimde kaydeder (G-049, G-052, G-057).
 
 Hesaplar arayüzle aynıdır (run_selected, G-019; sabit final sınırı G-045). Her deney experiments tablosuna
 tanım, özet, kod sürümü (git commit) ve veri özetiyle yazılır ve deneme sayısına (trials, G-039) girer.
@@ -111,6 +111,8 @@ def run_experiment(
         params=strategy["params"],
         cutoff=holdout_start(),
         cash=validated["cash"],
+        execution=validated["execution"],
+        borrow_bps=validated["borrow_bps"],
     )
 
     strat_eq, bench_eq = res["strat_equity"], res["bench_equity"]

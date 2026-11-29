@@ -1410,7 +1410,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `trade_list(prices, positions=[0, 1, 1, 0, 1])` → 2 satır; ikincisinin çıkış tarihi boş
 
-## [ ] G-057: Açığa satış ödünç maliyeti; işlem seçeneklerinin hesaplara bağlanması
+## [x] G-057: Açığa satış ödünç maliyeti; işlem seçeneklerinin hesaplara bağlanması
 
 Önce G-056 bitmeli.
 

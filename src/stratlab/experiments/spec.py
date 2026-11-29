@@ -1,6 +1,7 @@
-"""Deney tanımının doğrulanması ve özeti (hash) (G-049, G-052).
+"""Deney tanımının doğrulanması ve özeti (hash) (G-049, G-052, G-057).
 
-Deney tanımı alanları: asset, strategy ({"name": ..., "params": {...}}), start, end, cost_bps, period, cash.
+Deney tanımı alanları: asset, strategy ({"name": ..., "params": {...}}), start, end, cost_bps, period, cash,
+execution, borrow_bps.
 validate_spec eksik alanlara sabit varsayılanları yazar ve tanımı tek biçime getirir; spec_hash bu biçimin
 anahtarları sıralı JSON'unun SHA-256 özetidir. Varsayılanlar bugünün tarihine bağlı değildir: "end" verilmezse
 None kalır (çalıştırma anında bugüne kadar). Böylece aynı tanımın özeti her gün aynı kalır; değişen veri
@@ -15,10 +16,14 @@ import pandas as pd
 from stratlab.strategies.registry import get as get_strategy
 from stratlab.strategies.registry import load_plugins
 
-ALLOWED_FIELDS = ("asset", "strategy", "start", "end", "cost_bps", "period", "cash")
+ALLOWED_FIELDS = ("asset", "strategy", "start", "end", "cost_bps", "period", "cash", "execution", "borrow_bps")
 STRATEGY_FIELDS = ("name", "params")
 PERIODS = ("gelistirme", "final")
-DEFAULTS = {"start": "2015-01-01", "end": None, "cost_bps": 10.0, "period": "gelistirme", "cash": True}
+DEFAULTS = {"start": "2015-01-01", "end": None, "cost_bps": 10.0, "period": "gelistirme", "cash": True,
+            "execution": "close", "borrow_bps": 0.0}
+EXECUTIONS = ("close", "next_open")
+# G-057'de eklenen alanlar: varsayılan değerdeyken özete katılmaz, böylece eski deneylerin özeti değişmez.
+HASH_OPTIONAL_DEFAULTS = {"execution": "close", "borrow_bps": 0.0}
 
 
 def _check_date(field: str, value) -> str:
@@ -102,6 +107,13 @@ def validate_spec(spec: dict) -> dict:
     if not isinstance(cash, bool):
         raise ValueError("'cash' bir boolean (True/False) olmalı.")
 
+    execution = spec.get("execution", DEFAULTS["execution"])
+    if execution not in EXECUTIONS:
+        raise ValueError(f"'execution' {', '.join(EXECUTIONS)} olmalı: {execution!r}")
+    borrow = spec.get("borrow_bps", DEFAULTS["borrow_bps"])
+    if isinstance(borrow, bool) or not isinstance(borrow, (int, float)) or not borrow >= 0:
+        raise ValueError(f"'borrow_bps' 0 ya da pozitif bir sayı olmalı: {borrow!r}")
+
     return {
         "asset": asset.strip(),
         "strategy": strategy,
@@ -110,10 +122,16 @@ def validate_spec(spec: dict) -> dict:
         "cost_bps": float(cost),
         "period": period,
         "cash": cash,
+        "execution": execution,
+        "borrow_bps": float(borrow),
     }
 
 
 def spec_hash(spec: dict) -> str:
     """Doğrulanmış tanımın anahtarları sıralı JSON'unun SHA-256 özeti (64 karakterlik onaltılık metin)."""
-    canonical = json.dumps(validate_spec(spec), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    validated = validate_spec(spec)
+    for key, default in HASH_OPTIONAL_DEFAULTS.items():
+        if validated[key] == default:
+            del validated[key]
+    canonical = json.dumps(validated, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

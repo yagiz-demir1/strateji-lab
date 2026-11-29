@@ -1,4 +1,4 @@
-"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035, G-045, G-052, G-055)."""
+"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035, G-045, G-052, G-055, G-057)."""
 
 import argparse
 import os
@@ -48,6 +48,8 @@ def run_batch(
     final: bool = False,
     cutoff: str | None = None,
     cash: bool = True,
+    execution: str = "close",
+    borrow_bps: float = 0.0,
 ) -> pd.DataFrame:
     """Seçilen varlık ve stratejilerin tüm kombinasyonları için backtest çalıştırır ve sonuçları SQLite'a kaydeder.
 
@@ -93,6 +95,8 @@ def run_batch(
                 "cost_bps": cost_bps,
                 "period": period_val,
                 "cash": int(cash),
+                "execution": execution,
+                "borrow_bps": float(borrow_bps),
                 "error": None,
             }
 
@@ -108,6 +112,8 @@ def run_batch(
                     period=period_val,
                     cutoff=cutoff,
                     cash=cash,
+                    execution=execution,
+                    borrow_bps=borrow_bps,
                 )
                 metrics = res["metrics"]
                 notes_list = res.get("notes", [])
@@ -206,6 +212,9 @@ def main(argv: list[str] | None = None, source=None) -> int:
     parser.add_argument("--cache-dir", default=None, help="Önbellek klasörü")
     parser.add_argument("--final", action="store_true", help="Ayrılmış son 2 yıllık final dönemini çalıştır")
     parser.add_argument("--nakitsiz", action="store_true", help="Nakit getirisini (faiz) hesaplamaya dahil etme")
+    parser.add_argument("--islem", choices=["kapanis", "acilis"], default="kapanis",
+                        help="İşlem zamanı: kapanis (sinyal günü kapanışı) ya da acilis (ertesi gün açılışı)")
+    parser.add_argument("--odunc-bps", type=float, default=0.0, help="Açığa satış ödünç maliyeti (yıllık baz puan)")
 
     try:
         args = parser.parse_args(argv)
@@ -225,6 +234,8 @@ def main(argv: list[str] | None = None, source=None) -> int:
             final=args.final,
             cutoff=holdout_start(),
             cash=not args.nakitsiz,
+            execution="next_open" if args.islem == "acilis" else "close",
+            borrow_bps=args.odunc_bps,
         )
     except Exception as e:
         print(f"Toplu çalıştırma hatası: {e}")

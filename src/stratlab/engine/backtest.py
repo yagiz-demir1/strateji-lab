@@ -1,4 +1,4 @@
-"""Tek varlık backtest motoru hesaplama fonksiyonları (G-044, G-051, G-056)."""
+"""Tek varlık backtest motoru hesaplama fonksiyonları (G-044, G-051, G-056, G-057)."""
 
 import numpy as np
 import pandas as pd
@@ -11,12 +11,16 @@ def run_backtest(
     cash_returns: pd.Series | None = None,
     open_prices: pd.Series | None = None,
     execution: str = "close",
+    borrow_bps: float = 0.0,
 ) -> pd.DataFrame:
     """Tek varlık için komisyon, spread ve nakit getirili günlük backtest hesaplar.
 
     Pozisyonlar -1 (açığa satış) ile 1 (tam alım) arasında olabilir. Pozisyonun kullanılmayan
     kısmı (1 - |p|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır.
     Maliyet = cost_bps / 10000 * |pozisyon_degisimi|.
+    Ödünç maliyeti (G-057): gün i'de taşınan açık pozisyon p < 0 ise sermaye ayrıca
+    1 − max(−p, 0) · borrow_bps / 10000 · takvim_günü / 365 ile çarpılır (takvim_günü: gün i ile önceki
+    işlem günü arası). "close"da taşınan pozisyon p_{i-1}, "next_open"da gün içi s_{i-1}.
 
     Yöntemler (execution):
     - "close" (varsayılan): Sinyal ve işlem aynı günün kapanış fiyatından yapılır.
@@ -27,6 +31,8 @@ def run_backtest(
     """
     if cost_bps < 0:
         raise ValueError("cost_bps değeri 0'dan küçük olamaz.")
+    if borrow_bps < 0:
+        raise ValueError("borrow_bps değeri 0'dan küçük olamaz.")
 
     if len(close) != len(positions) or (cash_returns is not None and len(cash_returns) != len(close)):
         raise ValueError("close, positions ve cash_returns uzunlukları aynı olmalıdır.")
@@ -40,6 +46,10 @@ def run_backtest(
 
     if not positions.between(-1, 1).all() or positions.isna().any():
         raise ValueError("Pozisyonlar -1 ile 1 arasında olmalı ve NaN içermemelidir.")
+
+    # G-057: gün i ile önceki işlem günü arasındaki takvim günü (ödünç maliyeti için).
+    calendar_days = np.diff(close.index.to_numpy().astype("datetime64[D]")).astype(float)
+    borrow_rate = borrow_bps / 10000.0 / 365.0
 
     if execution == "close":
         n = len(close)
@@ -58,6 +68,8 @@ def run_backtest(
         else:
             cash_v = cash_returns.to_numpy(dtype=float)[1:]
             factors[1::2] = 1.0 + pos_v[:-1] * price_ret + (1.0 - np.abs(pos_v[:-1])) * cash_v
+        if borrow_bps > 0:  # 0'da çarpan eklenmez: sonuç eskisiyle bit bit aynı kalır
+            factors[1::2] *= 1.0 - np.maximum(-pos_v[:-1], 0.0) * borrow_rate * calendar_days
         factors[2::2] = 1.0 - cost_rate * np.abs(pos_v[1:] - pos_v[:-1])
         equity_values = np.cumprod(factors)[0::2]
     
@@ -93,6 +105,8 @@ def run_backtest(
             intraday = 1.0 + prev_pos[1:] * id_ret + (1.0 - np.abs(prev_pos[1:])) * nakit_v[1:]
             
             day_factors[1:] = overnight * cost * intraday
+            if borrow_bps > 0:  # gün içi taşınan pozisyon s_{i-1}
+                day_factors[1:] *= 1.0 - np.maximum(-prev_pos[1:], 0.0) * borrow_rate * calendar_days
             
         equity_values = np.cumprod(day_factors)
     
