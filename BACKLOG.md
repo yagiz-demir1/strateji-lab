@@ -1071,6 +1071,341 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `run_backtest(pd.Series([100, 110, 121]), pd.Series([1, 1, 1]), open_prices=pd.Series([100, 105, 115]), execution="next_open")["equity"]` → `[1.0, 110/105, 121/105]` (aynı tarih indeksiyle)
 
+## [ ] G-062: Sembol listesi
+
+**Hedef:** Her sembolün adı, borsası, para birimi, varlık türü, sektörü ve endeks üyeliği tek bir dosyadan okunsun. Sembol sayısı arttıkça tarayıcı, grafik ve portföy aynı listeyi kullansın.
+
+**Bitme şartı (test):**
+- `src/stratlab/data/symbols.py`:
+  - `load_symbols(path=None) -> pd.DataFrame`:
+    - `veri/semboller.csv` dosyasını okur (Claude ekledi). Sütunlar: `symbol, name, group, exchange, currency, asset_class, sector, indices, timezone`. `indices` `;` ile ayrılmış liste.
+    - `path` verilmezse `STRATLAB_SEMBOL_DOSYASI` ortam değişkeni, o da yoksa depo kökündeki dosya kullanılır (`data/rates.py`'deki gibi).
+    - Boş hücreler boş metin olarak okunur (NaN değil).
+  - Doğrulama (`ValueError`):
+    - Aynı sembol iki kez.
+    - Eksik sütun.
+    - `currency` TRY, EUR, USD dışında.
+    - `asset_class` hisse, endeks, emtia dışında.
+  - `get_symbol(symbol, path=None) -> dict`: bilinmeyen sembol → `KeyError`.
+  - `select_symbols(index=None, exchange=None, asset_class=None, group=None, path=None) -> list[str]`: verilen bütün süzgeçlere uyan semboller, dosyadaki sırayla.
+- Testler:
+  - Depodaki dosya okunur: 21 sembol.
+  - Evrendeki (`universe.all_tickers()`) her sembol listede ve aynı sırada; `group`, `group_of` ile aynı.
+  - Hisse ve endekslerde `currency`, `rates.currency_of` ile aynı.
+  - `select_symbols(index="BIST30")` → 5 BIST hissesi; `select_symbols(asset_class="emtia")` → 3 sembol; süzgeçler birlikte çalışır.
+  - Geçici dosyayla her doğrulama hatası.
+  - Ortam değişkeni başka dosyayı seçer.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/symbols.py`, `tests/test_symbols.py`
+
+**Kapsam dışı:**
+- Sembol dosyasının içeriğini değiştirmek ya da yeni sembol eklemek (Claude).
+- `universe.py`'yi bu dosyaya bağlamak (sonra).
+- Arayüz.
+
+**Örnek girdi → çıktı:** `select_symbols(index="DAX40")` → `["SAP.DE", "SIE.DE", "ALV.DE", "DTE.DE", "MBG.DE"]`
+
+## [ ] G-063: Parquet + DuckDB veri deposu ve zaman dilimleri
+
+Önce G-062 bitmeli.
+
+**Hedef:** Çok sayıda sembolün fiyatları sütunlu dosyalarda (Parquet) saklansın ve hepsi birden tek sorguyla (DuckDB) taranabilsin. Haftalık ve aylık mumlar günlük veriden üretilsin.
+
+**Bitme şartı (test):**
+- `requirements.txt`'e `duckdb~=2.0` ve `pyarrow~=26.0` eklenir (Parquet okuma/yazma ve sorgu için; Claude sürümleri denedi).
+- `src/stratlab/data/store.py`:
+  - Depo klasörü `STRATLAB_DEPO_DIR` ortam değişkeni, yoksa `.cache/depo`. Dosya yolu: `{depo}/{zaman_dilimi}/{sembol}.parquet`. Sembol, dosya adında `urllib.parse.quote(sembol, safe="")` ile yazılır (`^GDAXI`, `GC=F` gibi adlar için).
+  - `write_prices(symbol, df, timeframe="1d", root=None)`:
+    - OHLCV tablosunu `symbol` sütunu ve `date` indeksiyle yazar; dosyanın tamamı yenilenir.
+    - Önce geçici dosyaya yazıp sonra adını değiştirir: yarıda kesilen yazma eski dosyayı bozmaz.
+  - `read_prices(symbol, start=None, end=None, timeframe="1d", root=None) -> pd.DataFrame`: `[start, end)` aralığı (bitiş hariç, `load_prices` gibi). Dosya yoksa `FileNotFoundError`.
+  - `update_store(symbols, start, end, source=None, cache_dir=None, root=None) -> dict`:
+    - Her sembolü `load_prices` ile yükler (artımlı önbellek ve ölçek kontrolü orada) ve `1d`, `1w`, `1mo` dosyalarını yazar.
+    - Hata veren sembol atlanır. Döner: `{"yazilan": [...], "hatalar": {sembol: mesaj}}`.
+  - `resample_prices(df, timeframe) -> pd.DataFrame` (`"1w"`: hafta, `"1mo"`: ay):
+    - Açılış ilk gün, en yüksek en büyük, en düşük en küçük, kapanış son gün, hacim toplam.
+    - Mumun tarihi o dönemin **verisi olan son günüdür**, takvim sonu değil (henüz gelmemiş bir tarih yazılmaz).
+    - Bilinmeyen zaman dilimi → `ValueError`.
+  - `query(sql, root=None) -> pd.DataFrame`: DuckDB'de `fiyatlar` adlı görünüm (`symbol, timeframe, date, open, high, low, close, volume`) depodaki bütün dosyalardan kurulur ve sorgu çalıştırılır.
+- Testler (sahte kaynak, geçici klasör):
+  - Yaz–oku bit bit aynı (`^GDAXI` ve `GC=F` adlarıyla da).
+  - `[start, end)` süzgeci.
+  - Elle hesaplanmış 2 haftalık örnekte haftalık mum; ay ortasında biten veride son aylık mumun tarihi son veri günü.
+  - `update_store` iki sembol için 3'er dosya yazar; hata veren sembol `hatalar`da.
+  - `query("SELECT symbol, count(*) FROM fiyatlar WHERE timeframe = '1d' GROUP BY 1")` iki sembolün gün sayısını verir.
+  - Geçici dosyaya yazarken hata olursa eski dosya aynen kalır.
+
+**Dokunulacak dosyalar:** `requirements.txt`, `src/stratlab/data/store.py`, `tests/test_store.py`
+
+**Kapsam dışı:**
+- Gün içi (dakika, saat) veri.
+- `load_prices` önbelleğinin biçimini değiştirmek.
+- Arayüz.
+- Depoyu her gün güncelleyen iş akışı (Claude).
+
+**Örnek girdi → çıktı:** `resample_prices(günlük_10_gün, "1w")` → 2 satır; ilk satırın tarihi ilk haftanın son işlem günü
+
+## [ ] G-064: Gösterge kayıt sistemi
+
+**Hedef:** Bütün göstergeler tek bir kayıt sisteminde tanımlansın: adı, parametreleri, çıktı sütunları ve nerede çizileceği. Kayda eklenen her gösterge (eklenti dosyaları dahil) kendiliğinden grafikte, kural kurucuda ve formüllerde kullanılabilsin.
+
+**Bitme şartı (test):**
+- `src/stratlab/indicators/registry.py`:
+  - `IndicatorDef(name, func, param_specs, outputs, display, levels=(), title="")`:
+    - `func(prices: DataFrame, **params) -> DataFrame` (sütunları `outputs`).
+    - `param_specs` G-038 biçiminde.
+    - `display`: `"fiyat"` (fiyatın üstüne) ya da `"panel"` (ayrı panel).
+    - `levels`: panelde yatay çizgiler (ör. RSI 30/70).
+  - `register`, `get` (bilinmeyen → `ValueError`), `names()`.
+  - `compute(name, prices, **params) -> DataFrame`:
+    - Eksik parametreler varsayılanla doldurulur.
+    - Bilinmeyen parametre, `min`/`max` dışı değer ya da seçenek dışı değer → `ValueError`.
+  - `load_plugins(package="stratlab.indicators.plugins")`: `strategies/registry.py`'deki gibi.
+- `src/stratlab/indicators/builtin.py`: var olan 14 gösterge kaydedilir: sma, ema, rsi, macd, bollinger, atr, donchian, keltner, stochastic, williams_r, cci, adx, ichimoku, obv.
+  - Parametre adları bugünkü fonksiyonlarla aynı.
+  - `display` ve `levels`: rsi panel 30/70; stochastic panel 20/80; williams_r panel −20/−80; cci panel −100/100; adx panel 25; macd, atr, obv panel; diğerleri fiyat.
+- `src/stratlab/indicators/plugins/__init__.py`: boş eklenti paketi.
+- `GOSTERGE_YAZMA.md`: eklenti dosyasıyla gösterge yazmanın kısa anlatımı ve örnek dosya.
+- `strategies/rules.py`:
+  - `INDICATOR_NAMES` = `["close"]` + kayıttaki adlar.
+  - `indicator_series` kayıt sistemini kullanır: `column` verilmezse ilk çıktı.
+  - Var olan kural kurucu testleri değiştirilmeden geçer.
+- `tests/test_no_lookahead.py`: elle yazılmış `INDICATORS` sözlüğü yerine kayıttaki bütün göstergeler (varsayılan parametrelerle, bütün çıktı sütunları) test edilir.
+- Testler:
+  - 14 gösterge kayıtlı.
+  - `compute` sonucu doğrudan fonksiyonla bit bit aynı.
+  - Parametre hataları.
+  - Geçici bir eklenti paketiyle (`tmp_path` + `sys.path`) kaydedilen gösterge kayıtta, kural kurucuda ve geleceğe bakma testinde görünür.
+
+**Dokunulacak dosyalar:** `src/stratlab/indicators/registry.py`, `src/stratlab/indicators/builtin.py`, `src/stratlab/indicators/plugins/__init__.py`, `src/stratlab/strategies/rules.py`, `GOSTERGE_YAZMA.md`, `tests/test_indicator_registry.py`, `tests/test_no_lookahead.py`
+
+**Kapsam dışı:**
+- Yeni gösterge eklemek (`KARARLAR.md`: gerekçesiz yeni gösterge yok).
+- Grafik ve arayüz (G-066).
+- Formüller (G-065).
+
+**Örnek girdi → çıktı:** `compute("rsi", prices)` → tek sütunlu (`rsi`) tablo, `rsi(prices["close"], 14)` ile aynı; `get("rsi").levels` → `(30, 70)`
+
+## [ ] G-065: Formül dili (gösterge ve koşul yazma)
+
+Önce G-064 bitmeli.
+
+**Hedef:** Kullanıcı kod yazmadan, güvenli bir formülle yeni gösterge ve koşul yazabilsin (ör. `(ema(close, 12) - ema(close, 26)) / atr(14)`, `rsi(close, 14) < 30 and close > sma(close, 200)`). Formüller geleceğe bakamaz.
+
+**Bitme şartı (test):**
+- `src/stratlab/indicators/formula.py`:
+  - `parse_formula(text) -> Formula`: Python `ast` ile `mode="eval"` ayrıştırılır ve sadece izinli parçalar kabul edilir. Başka her şey `ValueError` verir; mesajda formülün ilgili kısmı geçer. Örnekler: öznitelik erişimi, köşeli parantez, lambda, metin sabiti (tek istisna: `column="..."` değeri), bilinmeyen ad, `__` içeren ad.
+  - İzinli parçalar:
+    - Sayılar.
+    - Fiyat adları: `open, high, low, close, volume`.
+    - Aritmetik: `+ - * / **` ve tekli `-`.
+    - Karşılaştırma: `< <= > >=`.
+    - Mantık: `and`, `or`, `not`.
+    - İzinli fonksiyon çağrıları (aşağıda).
+  - Seri fonksiyonları (ilk argüman bir ifade):
+    - `sma(x, n)`, `ema(x, n)`, `rsi(x, n)`: bugünkü fonksiyonlarla aynı.
+    - `stdev(x, n)`, `highest(x, n)`, `lowest(x, n)`: kayan pencere.
+    - `shift(x, n)`: sadece n ≥ 0; negatif → `ValueError` (geleceğe bakma).
+    - `change(x, n=1)`, `abs(x)`, `log(x)`.
+    - `crosses_above(a, b)`, `crosses_below(a, b)`: kural kurucudaki tanım.
+  - Kayıttaki diğer göstergeler (fiyat tablosuyla çalışanlar) adıyla çağrılır. `sma`, `ema` ve `rsi` adları yukarıdaki seri fonksiyonlarıdır (öncelik onlarda):
+    - Sayı argümanları `param_specs` sırasıyla eşlenir; anahtar kelimeyle de verilebilir.
+    - İsteğe bağlı `column="..."` çıktı sütununu seçer. Örnekler: `atr(14)`, `macd(12, 26, 9, column="signal")`.
+  - `evaluate(formula_or_text, prices) -> pd.Series`: sayısal ya da mantıksal seri. Mantıksal sonuçta NaN olan günler `False` olur.
+- Kayıtlı formül göstergeleri:
+  - `load_formula_indicators(directory=None) -> list[str]`: `{klasör}/*.json` dosyalarını okur (`{"name", "formula", "display", "levels"}`) ve her birini `IndicatorDef` olarak kaydeder (çıktı `["deger"]`, parametresiz).
+  - Klasör `STRATLAB_GOSTERGE_DIR`, yoksa depo kökündeki `veri/gostergeler`.
+  - Kayıttaki bir adla çakışan ad → `ValueError`.
+- Testler:
+  - `ema(close, 12) - ema(close, 26)` sonucu `macd(...)["macd"]` ile bit bit aynı.
+  - `sma(close, 20)` = `sma(close, 20)` fonksiyonu.
+  - Karşılaştırma ve `and`.
+  - Güvenlik: `shift(close, -1)`, `__import__("os")`, `close.__class__`, `close[0]`, `(lambda: 1)()`, `"a"` → `ValueError`.
+  - `atr(14) / close` çalışır.
+  - Kaydedilen JSON gösterge kayıtta ve kural kurucuda görünür.
+  - Geleceğe bakma: formül sonucu kesilmiş veride bit bit aynı.
+
+**Dokunulacak dosyalar:** `src/stratlab/indicators/formula.py`, `tests/test_formula.py`
+
+**Kapsam dışı:**
+- Arayüzde formül yazma alanı (G-066, G-070).
+- Formülle strateji (G-069).
+- Döngü, değişken atama, kullanıcı tanımlı fonksiyon.
+
+**Örnek girdi → çıktı:** `evaluate("rsi(close, 14) < 30", prices)` → `bool` seri; `parse_formula("shift(close, -1)")` → `ValueError`
+
+## [ ] G-066: Grafik sayfası: gösterge seçme, zaman dilimi, logaritmik ölçek
+
+Önce G-063, G-064 ve G-065 bitmeli.
+
+**Hedef:** Stratejiden bağımsız bir grafik sayfasında herhangi bir sembol açılsın, kayıttaki göstergelerden ve formüllerden istenenler parametreleriyle çizilsin.
+
+**Bitme şartı (test):**
+- `src/stratlab/ui/layers.py`: `indicator_layers(prices, selections) -> (overlays, panels)`.
+  - `selections`: `[{"name": ..., "params": {...}}]` ya da `[{"formula": "...", "display": "panel"}]`.
+  - `display` `"fiyat"` olanlar üst grafiğe çizilir; `"panel"` olanlar her gösterge için ayrı panele, `levels` yatay çizgi olarak.
+  - Etiketler parametreli yazılır (ör. `EMA(20)`, `MACD(12, 26, 9) signal`).
+  - Çıktı G-036/G-043 grafiklerinin beklediği biçimdedir (`price_chart` ve `chart_payload` değiştirilmeden kullanılır).
+- `src/stratlab/ui/tv_chart.py`: `chart_payload(..., log_scale=False)` ve `chart_html` logaritmik fiyat ekseni seçeneği (Lightweight Charts `priceScale.mode = 1`).
+- `src/stratlab/ui/pages/2_Grafik.py`:
+  - Sembol seçimi: G-062 listesi, grup ya da endekse göre süzülebilir.
+  - Tarih aralığı.
+  - Zaman dilimi (günlük, haftalık, aylık; `resample_prices`).
+  - Gösterge çoklu seçimi ve seçilen her göstergenin parametreleri (`param_specs`'ten).
+  - Formül kutusu ve "fiyat/panel" seçimi.
+  - Logaritmik ölçek kutusu.
+  - Grafik motoru seçimi (TradingView tarzı / Plotly).
+  - Fiyatlar `load_prices` ile yüklenir.
+- Testler:
+  - `indicator_layers`: fiyat ve panel ayrımı, etiketler, `levels`, formül katmanı.
+  - `chart_payload(..., log_scale=True)` çıktısında ölçek modu.
+  - `AppTest` ile sayfa: sahte kaynakla açılır, iki gösterge ve bir formül seçilince hata vermeden grafik çizer; haftalık seçilince veri satır sayısı azalır.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/layers.py`, `src/stratlab/ui/tv_chart.py`, `src/stratlab/ui/pages/2_Grafik.py`, `tests/test_chart_page.py`
+
+**Kapsam dışı:**
+- İzleme listesi ve çoklu grafik (G-067).
+- Çizim araçları (trend çizgisi vb.).
+- Ana sayfanın (`app.py`) değişmesi.
+
+**Örnek girdi → çıktı:** `indicator_layers(prices, [{"name": "ema", "params": {"window": 20}}, {"name": "rsi", "params": {}}])` → `overlays` içinde `EMA(20)`, `panels` içinde RSI paneli (30/70 çizgileriyle)
+
+## [ ] G-067: İzleme listeleri ve çoklu grafik
+
+Önce G-066 bitmeli.
+
+**Hedef:** Kullanıcı sembol listeleri (izleme listesi) kaydetsin ve bir listedeki sembolleri aynı göstergelerle yan yana küçük grafiklerde görsün.
+
+**Bitme şartı (test):**
+- `src/stratlab/ui/watchlists.py`:
+  - İzleme listeleri `veri/izleme_listeleri.json` dosyasında tutulur (`STRATLAB_IZLEME_DOSYASI` ile değişir): `{ad: [sembol, ...]}`.
+  - Fonksiyonlar: `load_watchlists()`, `save_watchlist(name, symbols)`, `delete_watchlist(name)`.
+  - Sembol listede (G-062) yoksa `ValueError`.
+  - Boş ad → `ValueError`.
+  - Kayıt atomiktir (geçici dosya + ad değiştirme).
+  - Hazır listeler (dosyada olmasa da görünür, silinemez): `BIST30`, `DAX40`, `NASDAQ100`, `Emtia` (`select_symbols` ile).
+  - `grid_layout(n, columns=3) -> list[list[int]]`: n grafiğin satır/sütun yerleşimi.
+- `src/stratlab/ui/pages/2_Grafik.py`:
+  - "Tek grafik / Çoklu grafik" seçimi.
+  - Çoklu grafikte izleme listesi seçilir. Listedeki her sembol, G-066'daki gösterge seçimleriyle küçük bir grafikte çizilir (en fazla 12; fazlası için uyarı).
+  - Liste oluşturma, düzenleme ve silme.
+- Testler:
+  - Kaydet–yükle–sil.
+  - Bilinmeyen sembol ve boş ad hataları.
+  - Hazır listeler silinemez.
+  - `grid_layout(7, 3)` → `[[0, 1, 2], [3, 4, 5], [6]]`.
+  - `AppTest`: 4 sembollü listeyle çoklu grafik hatasız açılır ve 4 grafik çizilir.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/watchlists.py`, `src/stratlab/ui/pages/2_Grafik.py`, `tests/test_watchlists.py`
+
+**Kapsam dışı:**
+- Grafikler arası imleç senkronizasyonu.
+- Fiyat alarmları.
+- Canlı veri.
+
+**Örnek girdi → çıktı:** `save_watchlist("Bankalar", ["GARAN.IS"])` → `load_watchlists()["Bankalar"] == ["GARAN.IS"]`
+
+## [ ] G-068: Tarayıcı (bütün sembollerde koşul arama)
+
+Önce G-063 ve G-065 bitmeli.
+
+**Hedef:** "Bütün BIST'te RSI 30'un altında ve fiyat 200 günlük ortalamanın üstünde olanlar" gibi bir koşul, seçilen bütün sembollerde tek seferde aransın. Sonuç tablo olarak gelsin; tıklanan sembol grafikte açılabilsin.
+
+**Bitme şartı (test):**
+- `src/stratlab/scan/__init__.py` ve `src/stratlab/scan/screener.py`:
+  - `scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None) -> pd.DataFrame`:
+    - Her sembolün verisi depodan (`read_prices`) `asof` gününe kadar (dahil) okunur.
+    - `condition` (G-065 mantıksal formül) son mumda doğru olanlar döner.
+    - Sonuç sütunları: `symbol`, `date` (son mum günü), `close` ve `columns` ile verilen her formülün son değeri (ör. `{"RSI": "rsi(close, 14)"}`).
+    - Depoda verisi olmayan ya da formülü hata veren sembol sonuç tablosuna girmez; `{sembol: hata metni}` olarak tablonun `attrs["errors"]` alanına yazılır.
+    - Sonuç `symbol` sırasına göre.
+  - Geleceğe bakmaz: `asof`'tan sonraki veriyi değiştirmek sonucu değiştirmez.
+- `src/stratlab/ui/pages/3_Tarayici.py`:
+  - Sembol kümesi (izleme listesi, endeks ya da hepsi), koşul formülü, ek sütun formülleri, tarih.
+  - "Tara" düğmesi, sonuç tablosu ve "grafikte aç" (sembol seçilince Grafik sayfasına bağlantı ya da aynı sayfada grafik).
+- Testler (geçici depo):
+  - 3 sembolden koşula uyan 2'si döner, ek sütun değerleri elle hesaplananla aynı.
+  - Verisi olmayan sembol `attrs["errors"]`'da.
+  - `asof` ile geçmiş bir günde tarama o günün sonucunu verir; sonraki veriyi değiştirmek sonucu değiştirmez.
+  - `AppTest`: sayfa açılır, tarama sonucu tabloyu gösterir.
+
+**Dokunulacak dosyalar:** `src/stratlab/scan/__init__.py`, `src/stratlab/scan/screener.py`, `src/stratlab/ui/pages/3_Tarayici.py`, `tests/test_screener.py`
+
+**Kapsam dışı:**
+- Gün içi tarama.
+- Alarm ve bildirim.
+- Temel analiz verileri (F/K vb.).
+
+**Örnek girdi → çıktı:** `scan(["A", "B", "C"], "close > sma(close, 3)", columns={"SMA3": "sma(close, 3)"})` → koşula uyan semboller ve `SMA3` sütunu
+
+## [ ] G-069: Formülle strateji
+
+Önce G-065 bitmeli.
+
+**Hedef:** Giriş ve çıkış koşulu formülle yazılan bir strateji backtest edilebilsin, deney tanımında kullanılabilsin ve geleceğe bakma testinden geçsin.
+
+**Bitme şartı (test):**
+- `src/stratlab/strategies/formula_strategy.py`:
+  - Kayıt sistemine `"formul"` adlı strateji eklenir: `func(prices, giris, cikis, yon="uzun")`.
+    - `giris` doğru olan gün pozisyon `1` (`yon="kisa"` ise `−1`).
+    - `giris` yanlış ve `cikis` doğru olan gün `0`; arada önceki pozisyon korunur (kural kurucuyla aynı; giriş öncelikli).
+  - Formül hatası `ValueError` olarak yükselir. Mantıksal olmayan sonuç (ör. `close + 1`) → `ValueError`.
+- `strategies/__init__.py` ya da `builtin.py` bu modülü içe aktarır; `kayıt sistemi.names()` `"formul"`ü içerir.
+- `tests/test_no_lookahead.py` içindeki `EXAMPLE_ARGS`'a `"formul"` için örnek eklenir. Örnek giriş: `crosses_above(close, sma(close, 20)) and rsi(close, 14) < 70`; çıkış: `close < sma(close, 20)`.
+- Deney tanımında `{"name": "formul", "params": {"giris": "...", "cikis": "..."}}` çalışır (`run_experiment`). Deneme kaydında formüller `params` içinde görünür.
+- Testler:
+  - Elle hesaplanmış 6 günlük örnek (giriş ve çıkış günleri).
+  - `yon="kisa"`.
+  - Giriş ve çıkış aynı gün → giriş.
+  - Mantıksal olmayan formül ve hatalı formül → `ValueError`.
+  - `run_selected("AAPL", "formul", ..., params={...})` sahte kaynakla çalışır.
+  - Deney motoru kaydı.
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/formula_strategy.py`, `src/stratlab/strategies/builtin.py`, `tests/test_formula_strategy.py`, `tests/test_no_lookahead.py`
+
+**Kapsam dışı:**
+- Pozisyon büyüklüğü formülü (sonra).
+- Arayüz (G-070).
+- Çok varlıklı formül.
+
+**Örnek girdi → çıktı:** `get("formul").func(prices, giris="close > 102", cikis="close < 101")` (kapanış 100, 103, 104, 100, 102, 103) → `[0, 1, 1, 0, 0, 1]`
+
+## [ ] G-070: Strateji atölyesi sayfası
+
+Önce G-066 ve G-069 bitmeli.
+
+**Hedef:** Tek sayfada sembol seçilsin, giriş ve çıkış formülü yazılsın, backtest çalıştırılsın. Sonuçlar, al/sat noktalı grafik ve işlem listesi görülsün; beğenilen strateji kart olarak kaydedilsin.
+
+**Bitme şartı (test):**
+- `src/stratlab/ui/workshop.py` (saf fonksiyonlar):
+  - `trade_list(prices, positions) -> pd.DataFrame`: her işlem için giriş tarihi, giriş fiyatı, çıkış tarihi, çıkış fiyatı, yön, getiri, gün sayısı. Açık kalan işlemde çıkış boş, getiri son kapanışla.
+  - `save_card(name, giris, cikis, yon, hypothesis, directory=None) -> Path`:
+    - Kart `veri/stratejiler/{ad}.json` dosyasına yazılır (`STRATLAB_STRATEJI_DIR` ile değişir).
+    - Aynı ad varsa `ValueError` (üzerine yazılmaz).
+    - Formüller kaydetmeden önce doğrulanır.
+  - `load_cards(directory=None) -> list[dict]`.
+- `src/stratlab/ui/pages/4_Atolye.py`:
+  - Sembol, tarih, maliyet, giriş/çıkış formülü, yön.
+  - "Çalıştır": `run_selected(..., strategy="formul", params=...)` ve her çalıştırma deneme olarak kaydedilir (`log_trial`, kaynak `"atolye"`).
+  - Metrik tablosu ve al-tut karşılaştırması.
+  - Al/sat işaretli grafik (G-066 göstergeleri de seçilebilir).
+  - İşlem listesi.
+  - "Kart olarak kaydet" (ad ve hipotez alanı).
+  - Kayıtlı kartları yükleme.
+- Testler:
+  - `trade_list`: elle hesaplanmış 2 işlemli örnek (biri açık kalan).
+  - Kart kaydet, yükle; aynı ad hatası; hatalı formülle kayıt hatası.
+  - `AppTest`: sayfa sahte kaynakla açılır, çalıştırınca metrikler ve işlem listesi görünür, veritabanında `atolye` kaynaklı 1 deneme olur.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/workshop.py`, `src/stratlab/ui/pages/4_Atolye.py`, `tests/test_workshop.py`
+
+**Kapsam dışı:**
+- Kartları kayıt sistemine strateji olarak kaydetmek (sonra).
+- Parametre optimizasyonu (G-060).
+- Paylaşma.
+
+**Örnek girdi → çıktı:** `trade_list(prices, positions=[0, 1, 1, 0, 1])` → 2 satır; ikincisinin çıkış tarihi boş
+
 ## [ ] G-057: Açığa satış ödünç maliyeti; işlem seçeneklerinin hesaplara bağlanması
 
 Önce G-056 bitmeli.
