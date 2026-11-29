@@ -130,3 +130,24 @@ def test_run_selected_execution_option(monkeypatch):
     
     # Sonuçlar farklı olmalı
     assert not res_close["strat_equity"].equals(res_open["strat_equity"])
+
+
+
+# --- İnceleme eki (Claude, G-056) ---
+
+
+def test_run_selected_next_open_fills_missing_open(monkeypatch):
+    """Gerçek veride açılışı boş ya da 0 olan gün: önceki kapanış kullanılır, not düşülür, hata verilmez."""
+    from stratlab.ui.logic import run_selected
+
+    idx = pd.bdate_range("2020-01-01", periods=60)
+    close = pd.Series(np.linspace(100, 130, 60), index=idx)
+    open_ = close.shift(1).fillna(100.0)
+    open_.iloc[10] = np.nan
+    open_.iloc[20] = 0.0
+    df = pd.DataFrame({"open": open_, "high": close + 1, "low": close - 1, "close": close, "volume": 1000.0})
+    res = run_selected("AAPL", "macd", "2020-01-01", "2020-04-01", 10.0, source=lambda *a, **k: df,
+                       execution="next_open")
+    assert res["execution"] == "next_open"
+    assert any("açılış" in note for note in res["notes"])
+    assert np.isfinite(res["strat_equity"]).all()

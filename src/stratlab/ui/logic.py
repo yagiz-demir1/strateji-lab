@@ -83,7 +83,7 @@ def run_selected(
         
         if target_df.empty:
             # Ayrılmış dönem korunur: geliştirme dönemi boşsa bütün veriye geri dönülmez.
-            raise ValueError(f"'{period}' dönemi için veri yok (veri 2 yıldan uzun olmalı). Balance: {len(df)}")
+            raise ValueError(f"'{period}' dönemi için veri yok (veri 2 yıldan uzun olmalı).")
 
         close = target_df["close"]
         positions = positions.loc[target_df.index]
@@ -97,8 +97,14 @@ def run_selected(
     if cash:
         cash_returns = daily_cash_returns(df.index, rates)
 
-    # G-056: open_prices her zaman veriden alınır; execution moduna göre motor kullanır
+    # G-056: açılış fiyatı sadece next_open'da kullanılır. Gerçek veride ara sıra açılış boş ya da 0 olur
+    # (özellikle eski BIST verisi); o günlerde önceki kapanış (yoksa aynı günün kapanışı) kullanılır ve not düşülür.
     open_prices = df["open"]
+    if execution == "next_open":
+        bad_open = ~(open_prices > 0)
+        if bad_open.any():
+            open_prices = open_prices.where(~bad_open).fillna(df["close"].shift(1)).fillna(df["close"])
+            notes = [*notes, f"{int(bad_open.sum())} günde açılış fiyatı yoktu; önceki kapanış kullanıldı"]
 
     strat_bt = run_backtest(
         close, 
