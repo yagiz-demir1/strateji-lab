@@ -8,17 +8,24 @@
 #   5. Sonuç veritabanı yoksa (ya da -SonuclariGuncelle verildiyse) toplu çalıştırmayı yapar.
 #   6. Arayüzü başlatır ve Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
 # Pencere kapatılınca arayüz de kapanır.
+# -Web: eski Streamlit arayüzü yerine yeni web arayüzünü açar (python -m stratlab.web, G-075).
 
 param(
     [switch]$SonuclariGuncelle,
-    [switch]$SadecePencere
+    [switch]$SadecePencere,
+    [switch]$Web
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
-$Url = "http://localhost:8501"
-$Health = "$Url/_stcore/health"
+if ($Web) {
+    $Url = "http://127.0.0.1:8000"
+    $Health = "$Url/api/symbols"
+} else {
+    $Url = "http://localhost:8501"
+    $Health = "$Url/_stcore/health"
+}
 
 function Test-Arayuz {
     try { Invoke-WebRequest -UseBasicParsing $Health -TimeoutSec 2 | Out-Null; return $true } catch { return $false }
@@ -91,8 +98,8 @@ if ($eski.Trim() -ne $parmakIzi) {
     Set-Content -Path $damga -Value $parmakIzi -Encoding ascii
 }
 
-# 5. Karşılaştırma sayfası için sonuç veritabanı
-if ($SonuclariGuncelle -or -not (Test-Path "results\sonuclar.sqlite")) {
+# 5. Karşılaştırma sayfası için sonuç veritabanı (yeni web arayüzü bunu henüz kullanmıyor)
+if (-not $Web -and ($SonuclariGuncelle -or -not (Test-Path "results\sonuclar.sqlite"))) {
     Write-Host "Karşılaştırma sonuçları hesaplanıyor (fiyatlar indirilir; birkaç dakika sürebilir)..."
     & $PyExe @PyArgs -m stratlab.batch --start 2015-01-01
     if ($SonuclariGuncelle) { Write-Host "Sonuçlar güncellendi."; Read-Host "Kapatmak için Enter"; exit 0 }
@@ -102,7 +109,11 @@ if ($SonuclariGuncelle -or -not (Test-Path "results\sonuclar.sqlite")) {
 Write-Host ""
 Write-Host "Strateji Laboratuvarı açılıyor: $Url" -ForegroundColor Green
 Write-Host "Kapatmak için bu pencereyi kapatın."
-Start-Process powershell -WindowStyle Hidden -ArgumentList @(
-    "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"", "-SadecePencere"
-)
-& $PyExe @PyArgs -m streamlit run src\stratlab\ui\app.py --server.headless true --server.port 8501 --browser.gatherUsageStats false
+$pencere = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"", "-SadecePencere")
+if ($Web) { $pencere += "-Web" }
+Start-Process powershell -WindowStyle Hidden -ArgumentList $pencere
+if ($Web) {
+    & $PyExe @PyArgs -m stratlab.web --tarayici-acma
+} else {
+    & $PyExe @PyArgs -m streamlit run src\stratlab\ui\app.py --server.headless true --server.port 8501 --browser.gatherUsageStats false
+}

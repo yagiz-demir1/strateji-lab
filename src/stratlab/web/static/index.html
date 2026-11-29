@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>strateji-lab</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/css/app.css">
+<script type="module" src="/static/js/app.js"></script>
+</head>
+<body>
+<header class="ust">
+  <strong class="marka">strateji-lab</strong>
+  <label class="arama">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+    <input id="sembol-ara" list="sembol-secenekleri" placeholder="Sembol ara" autocomplete="off" spellcheck="false" aria-label="Sembol ara">
+  </label>
+  <datalist id="sembol-secenekleri"></datalist>
+  <nav class="sekmeler" aria-label="Sembol sekmeleri">
+    <a href="#" class="sekme secili" aria-current="page">Grafik</a>
+    <span class="sekme kapali" title="Yakında: Finansallar sekmesi">Finansallar</span>
+  </nav>
+  <div id="zaman-dilimleri" class="dugme-grubu" role="group" aria-label="Zaman dilimi"></div>
+  <button type="button" class="dugme" disabled title="Yakında: göstergeler">ƒx Göstergeler</button>
+  <button type="button" id="log-olcek" class="dugme" aria-pressed="false">Log ölçek</button>
+  <button type="button" class="dugme" disabled title="Yakında: tarayıcı">Tarayıcı</button>
+  <button type="button" class="dugme" disabled title="Yakında: yapay zeka araştırması">Yapay zeka araştırması</button>
+  <span class="bosluk"></span>
+  <span class="kullanici">özel çalışma alanı</span>
+</header>
+
+<div class="govde">
+  <nav id="cizim-araclari" class="araclar" aria-label="Çizim araçları">
+    <button type="button" class="arac secili" aria-pressed="true" aria-label="İmleç" title="İmleç"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"></path></svg></button>
+    <button type="button" class="arac" disabled aria-label="Trend çizgisi" title="Trend çizgisi (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5L17.5 6.5M3 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0"></path></svg></button>
+    <button type="button" class="arac" disabled aria-label="Yatay çizgi" title="Yatay çizgi (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h7M14 12h7M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0"></path></svg></button>
+    <button type="button" class="arac" disabled aria-label="Paralel kanal" title="Paralel kanal (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15L20 5M4 20L20 10"></path></svg></button>
+    <button type="button" class="arac" disabled aria-label="Fibonacci düzeltme oranları" title="Fibonacci düzeltme oranları (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 10h18M3 14h18M3 19h18M6 19L18 5"></path></svg></button>
+    <button type="button" class="arac" disabled aria-label="Ölçüm" title="Ölçüm: fiyat farkı, yüzde, mum sayısı (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2"></path></svg></button>
+    <button type="button" class="arac" disabled aria-label="Dikdörtgen" title="Dikdörtgen (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"></path></svg></button>
+    <button type="button" class="arac" disabled aria-label="Metin" title="Metin (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14"></path></svg></button>
+  </nav>
+
+  <main class="orta">
+    <section class="grafik-alani" aria-label="Grafik">
+      <div id="mum-bilgisi" class="mum-bilgisi"></div>
+      <div id="grafik" class="grafik"></div>
+      <div id="durum" class="durum" role="status"></div>
+    </section>
+    <section id="alt-panel" class="alt-panel" aria-label="Strateji">
+      <div class="alt-sekmeler" role="tablist">
+        <button type="button" role="tab" aria-selected="true" class="alt-sekme secili">Python kodu</button>
+        <button type="button" role="tab" aria-selected="false" class="alt-sekme" disabled>Strateji testi</button>
+        <button type="button" role="tab" aria-selected="false" class="alt-sekme" disabled>İşlem listesi</button>
+        <button type="button" role="tab" aria-selected="false" class="alt-sekme" disabled>Kayıtlı stratejilerim</button>
+      </div>
+      <p class="yakinda">Python editörü ve strateji testi sonraki görevlerde buraya gelecek.</p>
+    </section>
+  </main>
+
+  <aside class="izleme" aria-label="Sembol listesi">
+    <div id="liste-secimi" class="liste-secimi" role="group" aria-label="Hazır listeler"></div>
+    <div class="liste-baslik"><span>Sembol</span><span>Ad</span></div>
+    <ul id="sembol-listesi" class="sembol-listesi"></ul>
+  </aside>
+</div>
+
+<footer class="atif">Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. · Veriler: Yahoo Finance (gecikmeli, kişisel kullanım)</footer>
+</body>
+</html>

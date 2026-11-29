@@ -1375,7 +1375,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** `select_symbols(index="DAX40")` → 40 sembol; `select_symbols(asset_class="doviz")` → `["USDTRY=X", "EURTRY=X", …]`
 
-## [ ] G-074: Web arka ucu: FastAPI iskeleti, sembol ve mum API'si
+## [x] G-074: Web arka ucu: FastAPI iskeleti, sembol ve mum API'si
 
 **Yapan:** Claude (mimari iskelet; sonraki web görevleri bunu örnek alır).
 
@@ -1407,7 +1407,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** `GET /api/candles?symbol=AAPL&timeframe=1w` → `{"symbol": "AAPL", "timeframe": "1w", "candles": [{"time": 1704412800, "open": …}, …]}`
 
-## [ ] G-075: Web ön yüzü iskeleti: siyah-gri tema, mum grafiği, mum bilgisi, zaman dilimleri, sembol listesi
+## [x] G-075: Web ön yüzü iskeleti: siyah-gri tema, mum grafiği, mum bilgisi, zaman dilimleri, sembol listesi
 
 **Yapan:** Claude (mimari iskelet).
 

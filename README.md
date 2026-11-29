@@ -38,6 +38,9 @@ Komut yazmadan açmak için:
    - sonuç veritabanı yoksa toplu çalıştırmayı yapar,
    - arayüzü Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
 3. **Kapatmak:** görev çubuğundaki "Strateji Laboratuvarı" komut penceresini kapatın.
+   - **Yeni web arayüzü (yapım aşamasında):** `baslat_web.bat`'a çift tıklayın. Aynı başlatıcı paketleri kurar ve
+     TradingView benzeri yeni ekranı `http://127.0.0.1:8000` adresinde açar (sadece bu bilgisayardan erişilir).
+     Komut satırından: `python -m stratlab.web`.
 4. **Kaldırmak:** `kaldir.bat` dosyasına çift tıklayın. Önce silinecekler listelenir; onaylamak için `SIL` yazmanız istenir.
    - Silinenler: masaüstü kısayolları, Python'daki `stratlab` paket kaydı ve **bu klasörün tamamı** (kod, indirilen fiyatlar,
      sonuç veritabanı, kaydettiğiniz stratejiler ve izleme listeleri). Saklamak istediklerinizi önce başka bir yere kopyalayın.

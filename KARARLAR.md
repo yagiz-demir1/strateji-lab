@@ -386,3 +386,16 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karar:** Kaynaktan güncel liste gerektiren veri (endeks bileşenleri) ve mimari iskelet Claude tarafından yazılır (görevde "**Yapan:** Claude"). Ajan bu görevleri almaz.
 - **Neden:** Model endeks bileşenlerini ezberinden yazarsa eski ya da yanlış liste çıkar. İskelet sonraki görevlerin örneğidir; ajan onu izleyerek yazar.
 - **Açık:** Barındırma (sunucu) ücretli olabilir. Seçenekler karşılaştırılıp Yağız'a sunulur; hesapları Yağız açar.
+
+## 2026-11-29 · Web ön yüzünün yapısı ve testleri
+
+- **Karar:**
+  - Ön yüz `src/stratlab/web/static/` altında, derleme adımı yok.
+  - `index.html` → `js/app.js` sadece parçaları bağlar. Hesap ve biçim işleri ayrı modüllerdedir (`format.js`, `timeframes.js`, `lists.js`, `api.js`); yeni özellik kendi modülünde yazılır.
+  - Lightweight Charts 5.3.0 depoya konur (`vendor/`), CDN'den yüklenmez.
+- **Neden:** Kod internet olmadan da çalışır, sürüm değişince sayfa kendiliğinden bozulmaz. Lisans TradingView'e atıf istiyor: sayfanın altında yazılı, grafikte logo var.
+- **Karar:** Ön yüz testleri iki katmanlıdır.
+  - Saf JavaScript fonksiyonları: `tests/js/*.test.mjs`, `node --test`. Python testi (`tests/test_web_frontend.py`) bunları çalıştırır; Node yoksa atlar.
+  - Sayfa: gerekli öğe kimlikleri, bağlanan dosyaların türü, modül içe aktarmalarının gerçekten var olan dosyaları göstermesi.
+- **Neden:** Olmayan bir modül yolu ya da yanlış dosya türü sayfayı hata vermeden tamamen boş bırakır; testler bunu yakalar. Görsel kontrol (ekran görüntüsü) bu görevde Claude tarafından elle yapıldı, otomatik testin parçası değil.
+- **Karar:** Sunucu sadece `127.0.0.1`'i dinler. Giriş ve kod yalıtımı gelmeden ağa açılmaz.
