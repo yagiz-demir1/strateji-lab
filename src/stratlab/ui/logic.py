@@ -1,9 +1,10 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045)."""
+"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049)."""
 
 import pandas as pd
 from stratlab.data.loader import load_prices
 from stratlab.data.cleaning import clean_prices
 from stratlab.strategies import STRATEGIES
+from stratlab.strategies.registry import get as get_strategy
 from stratlab.ui.params import build_strategy
 from stratlab.strategies.rules import rule_positions
 from stratlab.engine.backtest import run_backtest
@@ -52,9 +53,13 @@ def run_selected(
     close = df["close"]
     if rules is not None:
         positions = rule_positions(df, rules[0], rules[1])
-    else:
+    elif strategy in STRATEGIES:
         strat_func = build_strategy(strategy, params) if params is not None else STRATEGIES[strategy]
         positions = strat_func(close)
+    else:
+        # G-049: kayıt sistemindeki diğer stratejiler (kombinasyon, kural, eklentiler) fiyat tablosuyla çalışır;
+        # bilinmeyen ad → ValueError (registry.get).
+        positions = get_strategy(strategy).func(df, **(params or {}))
 
     # G-030: Eğer period belirtilmişse veriyi ve pozisyonları ayrılmış döneme kes
     if period is not None:

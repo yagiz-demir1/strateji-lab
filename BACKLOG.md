@@ -906,7 +906,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `combine_positions([[1,1,0,0],[1,0,1,0],[1,0,0,0]], "vote")` → `[1, 0, 0, 0]`
 
-## [ ] G-049: Deney tanımı ve deney motoru
+## [x] G-049: Deney tanımı ve deney motoru
 
 Önce G-045 ve G-048 bitmeli.
 
