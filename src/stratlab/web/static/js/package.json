@@ -1,0 +1,4 @@
+{
+  "//": "Node bu klasördeki .js dosyalarını ES modülü olarak okusun (tests/js). Tarayıcı bu dosyayı kullanmaz.",
+  "type": "module"
+}

@@ -9,3 +9,7 @@ streamlit~=1.67
 plotly~=7.2
 duckdb~=2.0
 pyarrow~=26.0
+# Web arayüzü (G-074): sunucu ve testleri. 0.x sürümlerde ara sürüm de kırıcı olabilir; ara sürüm sabit.
+fastapi~=0.165.0
+uvicorn~=0.54.0
+httpx~=0.29.0
