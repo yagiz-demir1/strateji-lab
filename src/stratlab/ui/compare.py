@@ -1,4 +1,4 @@
-"""Karşılaştırma sayfası için arka plan veri işleme ve özet fonksiyonları (G-028, G-033, G-034, G-035)."""
+"""Karşılaştırma sayfası için arka plan veri işleme ve özet fonksiyonları (G-028, G-033, G-034, G-035, G-055)."""
 
 import pandas as pd
 
@@ -42,6 +42,12 @@ def comparison_frame(
     df = df.drop_duplicates(subset=key, keep="last")
     if df.empty:
         return pd.DataFrame()
+
+    # G-055: ensure internal columns exist for add_deflated_sharpe and robust processing
+    internal_cols_req = ["sr_daily", "ret_skew", "ret_kurt", "ex_sr_daily", "ex_ret_skew", "ex_ret_kurt", "n_days"]
+    for col in internal_cols_req:
+        if col not in df.columns:
+            df[col] = float("nan")
 
     if groups:
         df = df[df["grp"].isin(groups)]
@@ -106,9 +112,7 @@ def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame, db_path: str | 
     """Karşılaştırma tablosuna Deflated Sharpe Ratio (DSR) ve Anlamlılık sütunlarını ekler.
 
     G-035: DSR artık fazla getiri (ex_sr_daily, ex_ret_skew, ex_ret_kurt) üzerinden hesaplanır.
-    Eski mutlak DSR 'DSR (mutlak)' adıyla korunur.
-    G-039: db_path verilirse deneme sayısına o veritabanındaki aynı dönemli arayüz denemeleri eklenir
-    (N = toplu çalıştırma satırları + count_trials); varyans sadece toplu çalıştırma satırlarından hesaplanır.
+    G-055: Deneme sayısı N = max(tekil runs kaydı sayısı, toplu trials kaydı sayısı) + diğer kaynakların denemeleri.
     """
     if frame.empty:
         frame["DSR"] = float("nan")
@@ -126,30 +130,35 @@ def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame, db_path: str | 
     if key:
         clean_runs = clean_runs.drop_duplicates(subset=key, keep="last")
 
+    # G-055: ensure columns exist in clean_runs for robustness against manual dataframes or old schemas
+    for col in ["ex_sr_daily", "sr_daily"]:
+        if col not in clean_runs.columns:
+            clean_runs[col] = float("nan")
+
     # Fazla getiri ve mutlak Sharpe varyans haritaları
     ex_stats_map = {}
     abs_stats_map = {}
     for p in frame["Dönem"].unique():
         p_runs = clean_runs[clean_runs["period"] == p]
-        ui_trials = count_trials(db_path, p) if db_path is not None else 0
+        
+        # G-055: Deneme sayısı hesaplama
+        all_t = count_trials(db_path, p) if db_path is not None else 0
+        batch_t = count_trials(db_path, p, source="toplu") if db_path is not None else 0
+        other_t = max(0, all_t - batch_t)
         
         # Fazla getiri
-        if "ex_sr_daily" in p_runs.columns:
-            p_ex = p_runs[p_runs["ex_sr_daily"].notna()]
-            n_ex = len(p_ex)
-            var_ex = p_ex["ex_sr_daily"].var(ddof=1) if n_ex > 1 else 0.0
-            ex_stats_map[p] = (n_ex + ui_trials, var_ex)
-        else:
-            ex_stats_map[p] = (0, 0.0)
+        p_ex = p_runs[p_runs["ex_sr_daily"].notna()]
+        n_ex_unique = len(p_ex)
+        var_ex = p_ex["ex_sr_daily"].var(ddof=1) if n_ex_unique > 1 else 0.0
+        n_trials_ex = max(n_ex_unique, batch_t) + other_t
+        ex_stats_map[p] = (n_trials_ex, var_ex)
 
         # Mutlak Sharpe
-        if "sr_daily" in p_runs.columns:
-            p_abs = p_runs[p_runs["sr_daily"].notna()]
-            n_abs = len(p_abs)
-            var_abs = p_abs["sr_daily"].var(ddof=1) if n_abs > 1 else 0.0
-            abs_stats_map[p] = (n_abs + ui_trials, var_abs)
-        else:
-            abs_stats_map[p] = (0, 0.0)
+        p_abs = p_runs[p_runs["sr_daily"].notna()]
+        n_abs_unique = len(p_abs)
+        var_abs = p_abs["sr_daily"].var(ddof=1) if n_abs_unique > 1 else 0.0
+        n_trials_abs = max(n_abs_unique, batch_t) + other_t
+        abs_stats_map[p] = (n_trials_abs, var_abs)
 
     dsr_list = []
     dsr_abs_list = []
@@ -163,7 +172,9 @@ def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame, db_path: str | 
         ex_sr = row.get("_ex_sr_daily")
         n_days = row.get("_n_days")
         ex_skew = row.get("_ex_ret_skew")
+        if pd.isna(ex_skew): ex_skew = 0.0
         ex_kurt = row.get("_ex_ret_kurt")
+        if pd.isna(ex_kurt): ex_kurt = 3.0
 
         if pd.isna(ex_sr) or n_trials_ex == 0 or pd.isna(n_days):
             dsr_list.append(float("nan"))
@@ -178,7 +189,9 @@ def add_deflated_sharpe(frame: pd.DataFrame, runs: pd.DataFrame, db_path: str | 
         n_trials_abs, var_abs = abs_stats_map.get(period, (0, 0.0))
         abs_sr = row.get("_sr_daily")
         abs_skew = row.get("_ret_skew")
+        if pd.isna(abs_skew): abs_skew = 0.0
         abs_kurt = row.get("_ret_kurt")
+        if pd.isna(abs_kurt): abs_kurt = 3.0
 
         if pd.isna(abs_sr) or n_trials_abs == 0 or pd.isna(n_days):
             dsr_abs_list.append(float("nan"))

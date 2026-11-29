@@ -1024,7 +1024,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `take_snapshot("2026-12-01", d, source=sahte)` → 7 dosya yolu; tekrar → `[]`
 
-## [ ] G-055: Toplu çalıştırmaların deneme sayısına girmesi
+## [x] G-055: Toplu çalıştırmaların deneme sayısına girmesi
 
 **Hedef:** Deflated Sharpe'ın deneme sayısı, aynı varlık ve strateji için tekrarlanan toplu çalıştırmaları da saysın; bugün sadece sonuncusu sayılıyor ve bu zamanla anlamlılık eşiğini düşürüyor.
 

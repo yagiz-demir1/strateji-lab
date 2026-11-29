@@ -99,3 +99,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-29 (Claude): `ileri-gunluk.yml` eklendi: hafta içi 22:17 UTC'de G-053 günlüğüne sinyaller yazılır; günlük ayrı veri dalında (`kayit/ileri`), sadece sona eklenir (geçmiş değişirse iş durur). `yedek.yml` artık `kayit/` dallarını da yedekliyor.
 - 2026-11-29 · G-054: Zaman damgalı piyasa verisi arşivi · Öneri açıldı (ajan: cursor:varsayılan, 2 istek)
 - 2026-11-29 (Claude, inceleme G-054, ilk Cursor görevi: 2 istek, ilk denemede geçti): boş indirme artık hata (önceden boş dosya yazılıp o gün bir daha indirilmiyordu); Timestamp verilse de klasör adı tarih; alınamayan seriler komut satırında listelenir ve 1 döner.
+- 2026-11-29 · G-055: Toplu çalıştırmaların deneme sayısına girmesi · Öneri açıldı (ajan: gemini-3-flash-preview, 5 istek). Toplu çalıştırmaların her biri artık deneme sayısına giriyor ve DSR'yi doğru etkiliyor.

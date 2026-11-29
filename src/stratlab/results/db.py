@@ -1,4 +1,4 @@
-"""SQLite veritabanı üzerinde backtest sonuçlarını ve arayüz denemelerini saklama ve okuma işlemleri (G-026, G-032, G-035, G-039, G-052)."""
+"""SQLite veritabanı üzerinde backtest sonuçlarını ve arayüz denemelerini saklama ve okuma işlemleri (G-026, G-032, G-035, G-039, G-052, G-055)."""
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -202,7 +202,7 @@ def load_runs(db_path: str) -> pd.DataFrame:
 
 
 def log_trial(db_path: str, trial: dict) -> int:
-    """Arayüzde yapılan bir denemeyi trials tablosuna kaydeder ve ID döndürür (G-039)."""
+    """Arayüzde yapılan bir denemeyi trials tablosuna kayder ve ID döndürür (G-039)."""
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
     created_at = trial.get("created_at")
@@ -240,14 +240,23 @@ def log_trial(db_path: str, trial: dict) -> int:
         return cursor.lastrowid
 
 
-def count_trials(db_path: str, period: str) -> int:
-    """Belirtilen dönem için trials tablosundaki arayüz denemesi sayısını döndürür (G-039)."""
+def count_trials(db_path: str, period: str, source: str | None = None) -> int:
+    """Belirtilen dönem için trials tablosundaki deneme sayısını döndürür (G-039, G-055).
+
+    source verilirse sadece o kaynağın denemeleri sayılır; verilmezse hepsi.
+    """
     if not Path(db_path).exists():
         return 0
     with closing(_get_connection(db_path)) as conn:
-        cursor = conn.execute(
-            "SELECT COUNT(*) FROM trials WHERE period = ?",
-            (period,),
-        )
+        if source:
+            cursor = conn.execute(
+                "SELECT COUNT(*) FROM trials WHERE period = ? AND source = ?",
+                (period, source),
+            )
+        else:
+            cursor = conn.execute(
+                "SELECT COUNT(*) FROM trials WHERE period = ?",
+                (period,),
+            )
         row = cursor.fetchone()
         return int(row[0]) if row else 0
