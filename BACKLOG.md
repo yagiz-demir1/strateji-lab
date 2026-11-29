@@ -924,7 +924,7 @@ Görevler yukarıdan aşağıya yapılır. Her görev `GOREV_SABLONU.md`'ye uyar
 
 **Örnek girdi → çıktı:** `spec_hash({"asset": "AAPL", "strategy": {"name": "macd"}})` → 64 karakterlik onaltılık metin
 
-## [ ] G-050: Kayan pencere değerlendirmesi ve eğit/test arayüzü
+## [x] G-050: Kayan pencere değerlendirmesi ve eğit/test arayüzü
 
 Önce G-049 bitmeli.
 
