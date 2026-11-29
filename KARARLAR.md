@@ -290,3 +290,7 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karar:** G-053 günlüğü ana dalda değil `kayit/ileri` veri dalında tutulur; her iş günü `ileri-gunluk.yml` sona ekler ve yedek iş akışı bu dalı da gizli yedeğe kopyalar.
 
 - **Neden:** Ana dala her değişiklik öneriyle gelir; günlük her gün değişen veri olduğu için her gün öneri açmak gürültü olurdu. Günlük geriye dönük yeniden üretilemez; bu yüzden ayrı dalda, sadece sona eklenerek (var olan satır değişirse iş hata verir) ve yedekli tutulur.
+
+## 2026-11-29 · Ertesi gün açılışında işlem (next_open) için vektörel hesaplama
+
+- **Neden:** Python döngüsü yerine NumPy kullanılarak binlerce testin saniyeler içinde bitmesi sağlandı. Hesaplama gece getirisi, maliyet ve gün içi getiri olarak üç ayrı çarpanın birleşimiyle modülerleştirildi.

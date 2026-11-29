@@ -1040,7 +1040,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `run_batch(["AAPL"], ["macd"], ...)` 3 kez → `count_trials(db, "gelistirme", source="toplu")` = 3
 
-## [ ] G-056: Ertesi gün açılışında işlem (motor seçeneği)
+## [x] G-056: Ertesi gün açılışında işlem (motor seçeneği)
 
 **Hedef:** Sinyal kapanışta oluşur, işlem ertesi günün açılışında yapılır seçeneği olsun. Bugün işlemin sinyalin oluştuğu kapanış fiyatından yapıldığı varsayılıyor; gerçekte en erken ertesi sabah işlem yapılabildiği için sonuçlar biraz iyimser.
 
