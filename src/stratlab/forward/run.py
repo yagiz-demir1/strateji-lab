@@ -2,7 +2,8 @@
 import argparse
 import sys
 from datetime import date
-from stratlab.forward.journal import record_signals
+
+from stratlab.forward import journal
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -15,13 +16,20 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
 
+    errors: list[tuple[str, str, str]] = []
     try:
-        count = record_signals(args.asof, args.journal)
-        print(f"Kayıt tamamlandı. Eklenen sinyal sayısı: {count}")
-        return 0
+        # journal.record_signals modül üzerinden çağrılır (testler bu adı değiştirebilsin).
+        count = journal.record_signals(args.asof, args.journal, errors=errors)
     except Exception as e:
         print(f"Hata oluştu: {e}", file=sys.stderr)
         return 1
+    print(f"Kayıt tamamlandı. Eklenen sinyal sayısı: {count}")
+    if errors:
+        print(f"{len(errors)} girdi hata verdi ve atlandı:", file=sys.stderr)
+        for ticker, strategy, message in errors[:50]:
+            print(f"- {ticker} / {strategy}: {message}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

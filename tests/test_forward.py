@@ -1,13 +1,12 @@
 """Sanal portföy günlüğü (forward journal) modülü testleri (G-053)."""
 
-import json
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
-import pytest
 
 from stratlab.forward import FORWARD_SET
-from stratlab.forward.journal import record_signals, forward_equity
+from stratlab.forward.journal import forward_equity, record_signals
 from stratlab.forward.run import main as forward_run_main
 
 
@@ -191,8 +190,11 @@ def test_forward_run_main(tmp_path, monkeypatch):
 
     import stratlab.forward.journal as journal_mod
 
+    calls = []
+
     def mock_record(asof, journal_path, **kwargs):
         assert asof == today
+        calls.append(asof)
         Path(journal_path).write_text("dummy")
         return 42
 
@@ -200,3 +202,62 @@ def test_forward_run_main(tmp_path, monkeypatch):
 
     ret = forward_run_main(["--journal", str(journal_path)])
     assert ret == 0
+    assert calls == [today]  # sahte fonksiyon gerçekten çağrıldı (internete çıkılmadı)
+
+
+
+# --- İnceleme ekleri (Claude, G-053) ---
+
+
+def test_split_between_days_does_not_create_fake_loss(tmp_path):
+    """İki kayıt arasında 2'ye 1 bölünme: geçmiş yarıya ölçeklenir, getiri aynı indirmeden hesaplanır."""
+    journal_path = tmp_path / "journal.csv"
+    entries = [{"ticker": "T1", "strategy": "ma_crossover", "params": {"fast": 1, "slow": 2}}]
+    day1 = _create_dummy_df(["2023-01-02", "2023-01-03"])  # kapanış 100, 101.5
+    record_signals("2023-01-03", journal_path, source=lambda *a, **k: day1, entries=entries,
+                   cache_dir=str(tmp_path / "c1"))
+    # Ertesi gün bölünme: sağlayıcı geçmişi yarıya indirir (101.5 → 50.75); bugünkü kapanış 51.0
+    day2 = pd.DataFrame({"open": [50.0, 50.75, 51.0], "high": [50.0, 50.75, 51.0], "low": [50.0, 50.75, 51.0],
+                         "close": [50.0, 50.75, 51.0], "volume": 1000.0},
+                        index=pd.DatetimeIndex(["2023-01-02", "2023-01-03", "2023-01-04"]))
+    record_signals("2023-01-04", journal_path, source=lambda *a, **k: day2, entries=entries,
+                   cache_dir=str(tmp_path / "c2"))
+    eq = forward_equity(journal_path).sort_values("asof")
+    np.testing.assert_allclose(eq["bench_equity"].to_numpy(), [1.0, 51.0 / 50.75])  # +%0,5, −%50 değil
+
+
+def test_gap_in_journal_falls_back_to_previous_close(tmp_path):
+    """Arada kayıt yoksa (iş çalışmadı) getiri önceki kaydın kapanışından hesaplanır."""
+    journal_path = tmp_path / "journal.csv"
+    rows = [
+        {"asof": "2023-01-02", "ticker": "T", "strategy": "S", "params": "{}", "position": 1.0, "close": 100.0,
+         "prev_date": "", "prev_close": float("nan"), "code_version": "v", "recorded_at": "x"},
+        {"asof": "2023-01-04", "ticker": "T", "strategy": "S", "params": "{}", "position": 1.0, "close": 110.0,
+         "prev_date": "2023-01-03", "prev_close": 105.0, "code_version": "v", "recorded_at": "x"},
+    ]
+    pd.DataFrame(rows).to_csv(journal_path, index=False)
+    eq = forward_equity(journal_path).sort_values("asof")
+    np.testing.assert_allclose(eq["strat_equity"].to_numpy(), [1.0, 1.1])
+
+
+def test_errors_are_collected_and_cli_reports_them(tmp_path, monkeypatch, capsys):
+    """Kaynak hata verirse girdi atlanır ama hata listesine yazılır; komut satırı 1 döner."""
+    def broken(*args, **kwargs):
+        raise ConnectionError("ağ yok")
+
+    errors = []
+    added = record_signals("2023-01-03", tmp_path / "j.csv", source=broken,
+                           entries=[{"ticker": "T1", "strategy": "macd", "params": {}}], errors=errors,
+                           cache_dir=str(tmp_path / "c"))
+    assert added == 0
+    assert errors and errors[0][0] == "T1" and "ağ yok" in errors[0][2]
+
+    import stratlab.forward.journal as journal_mod
+
+    def failing_record(asof, journal_path, errors=None, **kwargs):
+        errors.append(("AAPL", "macd", "ConnectionError: ağ yok"))
+        return 0
+
+    monkeypatch.setattr(journal_mod, "record_signals", failing_record)
+    assert forward_run_main(["--asof", "2023-01-03", "--journal", str(tmp_path / "j.csv")]) == 1
+    assert "AAPL / macd" in capsys.readouterr().err

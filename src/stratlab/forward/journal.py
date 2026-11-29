@@ -1,7 +1,7 @@
 """Sanal portföy günlüğü (forward journal) ve ileriye dönük test (G-053)."""
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -30,13 +30,18 @@ FORWARD_SET = [
 
 
 def record_signals(
-    asof, journal_path="veri/ileri/gunluk.csv", source=None, cache_dir=None, entries=None
-) -> int:    
+    asof, journal_path="veri/ileri/gunluk.csv", source=None, cache_dir=None, entries=None, errors=None
+) -> int:
     """Her girdi için asof günündeki sinyali hesaplar ve günlüğe ekler.
 
     Aynı (asof, ticker, strategy, params) kaydı varsa atlar (idempotency).
     Tatil günlerinde veri yoksa o varlığı atlar. cache_dir verilmezse environment
     değişkenine (STRATLAB_CACHE_DIR), o da yoksa .cache/prices klasörüne bakar.
+
+    Her satıra aynı indirmeden önceki işlem gününün tarihi ve kapanışı da (prev_date, prev_close) yazılır:
+    düzeltilmiş fiyatlar temettü ve bölünmede geriye doğru yeniden ölçeklendiği için ardışık iki günün
+    getirisi aynı indirmedeki iki kapanıştan hesaplanmalıdır (bkz. forward_equity).
+    Bir girdi hata verirse atlanır; errors listesi verilmişse (ticker, strateji, hata metni) eklenir.
     """
     if entries is None:
         entries = FORWARD_SET
@@ -50,16 +55,14 @@ def record_signals(
 
     existing = set()
     if jp.exists() and jp.stat().st_size > 0:
-        try:
-            df_old = pd.read_csv(jp, dtype=str)
-            if not df_old.empty and all(c in df_old.columns for c in ["asof", "ticker", "strategy", "params"]):
-                existing = set(zip(df_old["asof"], df_old["ticker"], df_old["strategy"], df_old["params"]))
-        except Exception:
-            pass
+        # Okunamayan günlük hata verir: sessizce boş sayılırsa aynı satırlar tekrar eklenirdi.
+        df_old = pd.read_csv(jp, dtype=str)
+        if not df_old.empty and all(c in df_old.columns for c in ["asof", "ticker", "strategy", "params"]):
+            existing = set(zip(df_old["asof"], df_old["ticker"], df_old["strategy"], df_old["params"]))
 
     new_rows = []
     version = code_version()
-    recorded_at = datetime.now(timezone.utc).isoformat()
+    recorded_at = datetime.now(UTC).isoformat()
 
     for entry in entries:
         ticker = entry["ticker"]
@@ -84,6 +87,9 @@ def record_signals(
                 continue
 
             close_price = float(prices.at[curr_asof, "close"])
+            earlier = prices.index[prices.index < curr_asof]
+            prev_date = earlier[-1].strftime("%Y-%m-%d") if len(earlier) else ""
+            prev_close = float(prices.at[earlier[-1], "close"]) if len(earlier) else float("nan")
             strat_func = build_strategy(strat_name, params)
 
             # Geleceğe bakmamak için sadece asof'a kadarki seriyi göndeririz
@@ -99,10 +105,14 @@ def record_signals(
                 "params": params_json,
                 "position": last_pos,
                 "close": close_price,
+                "prev_date": prev_date,
+                "prev_close": prev_close,
                 "code_version": version,
                 "recorded_at": recorded_at,
             })
-        except Exception:
+        except Exception as exc:  # bir varlığın hatası diğerlerini durdurmaz, ama sessizce de kaybolmaz
+            if errors is not None:
+                errors.append((ticker, strat_name, f"{type(exc).__name__}: {exc}"))
             continue
 
     if new_rows:
@@ -147,9 +157,19 @@ def forward_equity(journal_path) -> pd.DataFrame:
         closes = group["close"].to_numpy(dtype=float)
         positions = group["position"].to_numpy(dtype=float)
 
-        # Getiri: önceki günün pozisyonu ile bugünkü değişim
-        rets = positions[:-1] * (closes[1:] / closes[:-1] - 1.0)
-        bench_rets = 1.0 * (closes[1:] / closes[:-1] - 1.0)
+        # Getirinin tabanı: bugünkü satırdaki prev_close, önceki kaydın günüyle aynı günse (arada eksik gün
+        # yoksa) aynı indirmeden geldiği için temettü/bölünme ölçeği tutarlıdır; yoksa önceki kaydın kapanışı.
+        base = closes[:-1].copy()
+        if "prev_date" in group.columns and "prev_close" in group.columns:
+            prev_dates = pd.to_datetime(group["prev_date"], errors="coerce").to_numpy()[1:]
+            prev_closes = pd.to_numeric(group["prev_close"], errors="coerce").to_numpy(dtype=float)[1:]
+            same_day = (prev_dates == group["asof"].to_numpy()[:-1]) & np.isfinite(prev_closes) & (prev_closes > 0)
+            base = np.where(same_day, prev_closes, base)
+        price_rets = closes[1:] / base - 1.0
+
+        # Getiri: önceki kaydın pozisyonu ile bugünkü değişim
+        rets = positions[:-1] * price_rets
+        bench_rets = price_rets
 
         strat_eq = np.insert(np.cumprod(1.0 + rets), 0, 1.0)
         bench_eq = np.insert(np.cumprod(1.0 + bench_rets), 0, 1.0)
