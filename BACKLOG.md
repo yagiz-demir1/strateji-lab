@@ -1006,7 +1006,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `record_signals("2026-12-01", path, source=sahte)` → `105`; aynı çağrı tekrar → `0`
 
-## [ ] G-054: Zaman damgalı piyasa verisi arşivi
+## [x] G-054: Zaman damgalı piyasa verisi arşivi
 
 **Hedef:** Nedensellik testleri (Faz 4) için kur, faiz ve emtia serileri her gün "o gün bilinen hâliyle" saklansın; sonradan düzeltilen değerler geçmişe sızmasın (`YOL_HARITASI.md` ilke 7).
 
