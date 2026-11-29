@@ -344,3 +344,7 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-11-29 · Açığa satış ödünç maliyeti hesaplaması
 
 - **Neden:** Açığa satış gerçek dünyada ücretsiz değildir. Yıllık baz puan (borrow_bps) cinsinden verilen maliyet, pozisyonun açık kaldığı her gün için (takvim günü bazında) sermayeden düşülür. Bu, özellikle uzun süreli düşüş bekleyen stratejilerin maliyetlerini gerçeğe yaklaştırır.
+
+## 2026-11-29 · Tarayıcı modülü eklendi
+
+- **Neden:** Çok sayıda sembolü hızlıca süzmek ve formül bazlı teknik tarama yapabilmek için DuckDB deposu ve G-065 formül dili birleştirildi. Hatalı sembollerin taranmayı durdurmaması için `attrs['errors']` mekanizması kullanıldı.

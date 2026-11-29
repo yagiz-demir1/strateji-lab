@@ -1341,7 +1341,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `save_watchlist("Bankalar", ["GARAN.IS"])` → `load_watchlists()["Bankalar"] == ["GARAN.IS"]`
 
-## [ ] G-068: Tarayıcı (bütün sembollerde koşul arama)
+## [x] G-068: Tarayıcı (bütün sembollerde koşul arama)
 
 Önce G-063 ve G-065 bitmeli.
 
