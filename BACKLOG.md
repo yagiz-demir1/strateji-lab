@@ -1105,7 +1105,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `select_symbols(index="DAX40")` → `["SAP.DE", "SIE.DE", "ALV.DE", "DTE.DE", "MBG.DE"]`
 
-## [ ] G-063: Parquet + DuckDB veri deposu ve zaman dilimleri
+## [x] G-063: Parquet + DuckDB veri deposu ve zaman dilimleri
 
 Önce G-062 bitmeli.
 
