@@ -1,4 +1,4 @@
-"""TradingView tarzı fiyat grafiği: Lightweight Charts 4.2.3 ile (G-043).
+"""TradingView tarzı fiyat grafiği: Lightweight Charts 4.2.3 ile (G-043, G-066).
 
 İki saf fonksiyon:
 - chart_payload: fiyat, gösterge, panel ve al/sat işaretlerini grafiğin beklediği JSON biçimine çevirir.
@@ -32,12 +32,12 @@ def _panel_payload(panel: dict) -> dict:
     """G-037'deki panel sözlüğünü (series/lines ya da traces/histogram) grafik biçimine çevirir."""
     lines, levels, histogram = [], [], []
     if "series" in panel:
-        lines.append({"name": panel.get("name", "Panel"), "color": LINE_COLORS[0], "data": _points(panel["series"])})
+        lines.append({"name": panel.get("name", "Panel"), "color": LINE_COLORS[0], "data": _points(panel["series"])});
         for label, value, color in panel.get("lines", []):
             levels.append({"label": label, "value": float(value), "color": color})
     for i, trace in enumerate(panel.get("traces", [])):
         color = trace.get("color") or LINE_COLORS[i % len(LINE_COLORS)]
-        lines.append({"name": trace["name"], "color": color, "data": _points(trace["series"])})
+        lines.append({"name": trace["name"], "color": color, "data": _points(trace["series"])});
     if panel.get("histogram") is not None:
         histogram = [{"time": p["time"], "value": p["value"], "color": UP_COLOR if p["value"] >= 0 else DOWN_COLOR}
                      for p in _points(panel["histogram"])]
@@ -45,11 +45,11 @@ def _panel_payload(panel: dict) -> dict:
 
 
 def chart_payload(prices: pd.DataFrame, overlays: dict | None = None, panels: list | None = None,
-                  markers: pd.DataFrame | None = None) -> dict:
+                  markers: pd.DataFrame | None = None, log_scale: bool = False) -> dict:
     """Fiyat (OHLCV), üst göstergeler, alt paneller ve al/sat işaretlerini grafik verisine çevirir.
 
     overlays: ad → Series (G-037 strategy_overlays); panels: G-037 panel listesi;
-    markers: G-037 trade_markers tablosu (date, side).
+    markers: G-037 trade_markers tablosu (date, side); log_scale: logaritmik ölçek seçeneği.
     """
     candles, volume = [], []
     for t, row in prices.iterrows():
@@ -80,6 +80,8 @@ def chart_payload(prices: pd.DataFrame, overlays: dict | None = None, panels: li
         "overlays": overlay_list,
         "panels": [_panel_payload(p) for p in (panels or [])],
         "markers": marker_list,
+        "log_scale": log_scale,
+        "logScale": log_scale,
     }
 
 
@@ -119,7 +121,7 @@ const common = {
   crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
   handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true },
   handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-  rightPriceScale: { borderColor: "#d1d4dc" },
+  rightPriceScale: { borderColor: "#d1d4dc", mode: payload.logScale ? 1 : 0 },
   timeScale: { borderColor: "#d1d4dc", rightOffset: 5 },
 };
 
@@ -148,8 +150,6 @@ for (const p of payload.panels) {
   div.style.height = PANEL_H + "px";
   document.getElementById("panels").appendChild(div);
   const pc = LightweightCharts.createChart(div, common);
-  // Boş (whitespace) seri: panelde de her mum gününün bir çubuğu olur; böylece zaman eksenleri çubuk çubuk hizalanır
-  // (göstergenin ilk NaN günleri atıldığı için aksi hâlde panel kayardı).
   pc.addLineSeries({ visible: false }).setData(payload.candles.map(c => ({ time: c.time })));
   let first = null;
   if (p.histogram.length) {
@@ -222,7 +222,7 @@ def chart_html(payload: dict, height: int = 560) -> str:
     panel_count = len(payload.get("panels", []))
     panel_h = 150
     main_h = max(height - panel_count * panel_h, 300)
-    data = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")  # metin içinde </script> olamaz
+    data = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
     return (_TEMPLATE.replace("__LWC_URL__", LWC_URL)
             .replace("__PAYLOAD__", data)
             .replace("__MAIN_H__", str(main_h))

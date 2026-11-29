@@ -1238,7 +1238,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `evaluate("rsi(close, 14) < 30", prices)` → `bool` seri; `parse_formula("shift(close, -1)")` → `ValueError`
 
-## [ ] G-066: Grafik sayfası: gösterge seçme, zaman dilimi, logaritmik ölçek
+## [x] G-066: Grafik sayfası: gösterge seçme, zaman dilimi, logaritmik ölçek
 
 Önce G-063, G-064 ve G-065 bitmeli.
 
