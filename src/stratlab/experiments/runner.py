@@ -1,8 +1,4 @@
-"""Deney motoru: bir deney tanımını çalıştırır ve tekrar üretilebilir biçimde kaydeder (G-049, G-052).
-
-Hesaplar arayüzle aynıdır (run_selected, G-019; sabit final sınırı G-045). Her deney experiments tablosuna
-tanım, özet, kod sürümü (git commit) ve veri özetiyle yazılır ve deneme sayısına (trials, G-039) girer.
-"""
+"""Deney motoru: bir deney tanımını çalıştırır ve tekrar üretilebilir biçimde kaydeder (G-049, G-052, G-057)."""
 
 import hashlib
 import json
@@ -40,10 +36,7 @@ CREATE TABLE IF NOT EXISTS experiments (
 
 
 def code_version() -> str:
-    """Kodun git commit'i; çalışma klasöründe kaydedilmemiş değişiklik varsa sonuna '+degisiklik' eklenir.
-
-    Git yoksa ya da klasör bir git deposu değilse "bilinmiyor".
-    """
+    """Kodun git commit'i."""
     try:
         head = subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
@@ -58,13 +51,13 @@ def code_version() -> str:
 
 
 def data_hash(close) -> str:
-    """Kapanış serisinin (tarih ve değer) SHA-256 özeti."""
+    """Kapanış serisinin SHA-256 özeti."""
     text = "\n".join(f"{index.strftime('%Y-%m-%d')},{float(value)!r}" for index, value in close.items())
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _clean(value):
-    """JSON için numpy sayılarını Python sayısına, NaN ve sonsuzu None'a çevirir."""
+    """JSON için değerleri temizler."""
     if isinstance(value, dict):
         return {key: _clean(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
@@ -83,12 +76,7 @@ def run_experiment(
     cache_dir: str | None = None,
     allow_final: bool = False,
 ) -> dict:
-    """Deney tanımını çalıştırır, sonucu kaydeder ve döndürür.
-
-    Döner: spec (doğrulanmış tanım), spec_hash, code_version, data_hash, period, end_used, metrics,
-    bench_metrics (al-tut), excess_stats (al-tut'a göre fazla getiri, G-035), trial_id, experiment_id.
-    period="final" ve allow_final=False -> ValueError.
-    """
+    """Deney tanımını çalıştırır, sonucu kaydeder ve döndürür."""
     if cache_dir is None:
         cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
 
@@ -111,6 +99,8 @@ def run_experiment(
         params=strategy["params"],
         cutoff=holdout_start(),
         cash=validated["cash"],
+        execution=validated["execution"],
+        borrow_bps=validated["borrow_bps"],
     )
 
     strat_eq, bench_eq = res["strat_equity"], res["bench_equity"]

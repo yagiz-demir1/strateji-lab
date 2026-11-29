@@ -1,11 +1,4 @@
-"""Deney tanımının doğrulanması ve özeti (hash) (G-049, G-052).
-
-Deney tanımı alanları: asset, strategy ({"name": ..., "params": {...}}), start, end, cost_bps, period, cash.
-validate_spec eksik alanlara sabit varsayılanları yazar ve tanımı tek biçime getirir; spec_hash bu biçimin
-anahtarları sıralı JSON'unun SHA-256 özetidir. Varsayılanlar bugünün tarihine bağlı değildir: "end" verilmezse
-None kalır (çalıştırma anında bugüne kadar). Böylece aynı tanımın özeti her gün aynı kalır; değişen veri
-deney kaydındaki data_hash ile ayırt edilir.
-"""
+"""Deney tanımının doğrulanması ve özeti (hash) (G-049, G-052, G-057)."""
 
 import hashlib
 import json
@@ -15,10 +8,18 @@ import pandas as pd
 from stratlab.strategies.registry import get as get_strategy
 from stratlab.strategies.registry import load_plugins
 
-ALLOWED_FIELDS = ("asset", "strategy", "start", "end", "cost_bps", "period", "cash")
+ALLOWED_FIELDS = ("asset", "strategy", "start", "end", "cost_bps", "period", "cash", "execution", "borrow_bps")
 STRATEGY_FIELDS = ("name", "params")
 PERIODS = ("gelistirme", "final")
-DEFAULTS = {"start": "2015-01-01", "end": None, "cost_bps": 10.0, "period": "gelistirme", "cash": True}
+DEFAULTS = {
+    "start": "2015-01-01",
+    "end": None,
+    "cost_bps": 10.0,
+    "period": "gelistirme",
+    "cash": True,
+    "execution": "close",
+    "borrow_bps": 0.0,
+}
 
 
 def _check_date(field: str, value) -> str:
@@ -45,14 +46,14 @@ def _check_params(name: str, params: dict) -> None:
 
 
 def _normalize_strategy(node, path: str = "strategy") -> dict:
-    """Strateji düğümünü doğrular; kombinasyonun üyeleri ve filtresi de aynı şekilde denetlenir."""
+    """Strateji düğümünü doğrular."""
     if not isinstance(node, dict) or "name" not in node:
         raise ValueError(f"'{path}' {{'name': ..., 'params': {{...}}}} biçiminde olmalı.")
     unknown = set(node) - set(STRATEGY_FIELDS)
     if unknown:
         raise ValueError(f"'{path}' içinde bilinmeyen alan: {', '.join(sorted(unknown))}")
     name = node["name"]
-    get_strategy(name)  # bilinmeyen ad -> ValueError (registry.get)
+    get_strategy(name)
     params = node.get("params", {})
     if not isinstance(params, dict):
         raise ValueError(f"'{path}.params' sözlük olmalı.")
@@ -66,10 +67,7 @@ def _normalize_strategy(node, path: str = "strategy") -> dict:
 
 
 def validate_spec(spec: dict) -> dict:
-    """Deney tanımını doğrular, eksik alanlara varsayılan yazar ve tek biçimli yeni bir sözlük döndürür.
-
-    Bilinmeyen alan, bilinmeyen strateji (kombinasyon üyeleri dahil), geçersiz tarih ya da dönem -> ValueError.
-    """
+    """Deney tanımını doğrular ve eksik alanlara varsayılan yazar."""
     if not isinstance(spec, dict):
         raise ValueError("Deney tanımı bir sözlük (JSON nesnesi) olmalı.")
     unknown = set(spec) - set(ALLOWED_FIELDS)
@@ -80,7 +78,7 @@ def validate_spec(spec: dict) -> dict:
     if not isinstance(asset, str) or not asset.strip():
         raise ValueError("Deney tanımında 'asset' (varlık kodu) zorunlu.")
 
-    load_plugins()  # plugins/ klasöründeki stratejiler de tanınsın (G-047)
+    load_plugins()
     strategy = _normalize_strategy(spec.get("strategy"))
 
     start = _check_date("start", spec.get("start", DEFAULTS["start"]))
@@ -102,6 +100,14 @@ def validate_spec(spec: dict) -> dict:
     if not isinstance(cash, bool):
         raise ValueError("'cash' bir boolean (True/False) olmalı.")
 
+    execution = spec.get("execution", DEFAULTS["execution"])
+    if execution not in ("close", "next_open"):
+        raise ValueError(f"Bilinmeyen execution: {execution}. Seçenekler: close, next_open")
+
+    borrow = spec.get("borrow_bps", DEFAULTS["borrow_bps"])
+    if isinstance(borrow, bool) or not isinstance(borrow, (int, float)) or borrow < 0:
+        raise ValueError(f"'borrow_bps' 0 ya da pozitif bir sayı olmalı: {borrow!r}")
+
     return {
         "asset": asset.strip(),
         "strategy": strategy,
@@ -110,10 +116,12 @@ def validate_spec(spec: dict) -> dict:
         "cost_bps": float(cost),
         "period": period,
         "cash": cash,
+        "execution": execution,
+        "borrow_bps": float(borrow),
     }
 
 
 def spec_hash(spec: dict) -> str:
-    """Doğrulanmış tanımın anahtarları sıralı JSON'unun SHA-256 özeti (64 karakterlik onaltılık metin)."""
+    """Doğrulanmış tanımın SHA-256 özeti."""
     canonical = json.dumps(validate_spec(spec), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

@@ -1,4 +1,4 @@
-"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035, G-045, G-052, G-055)."""
+"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035, G-045, G-052, G-055, G-057)."""
 
 import argparse
 import os
@@ -15,11 +15,7 @@ from stratlab.validation.holdout import holdout_start
 
 
 def return_stats(returns: pd.Series) -> tuple[float, float, float]:
-    """Günlük getirilerden (Sharpe, çarpıklık, basıklık) döndürür (G-031 tanımları: mean/std, skew, kurt + 3).
-
-    Standart sapma 0'a çok yakınsa (< 1e-12; ör. hiç işlem yapmayan strateji ya da al-tut ile
-    aynı strateji) sayısal gürültü dev bir Sharpe üretmesin diye (0, 0, 3) döner.
-    """
+    """Günlük getirilerden (Sharpe, çarpıklık, basıklık) döndürür (G-031 tanımları: mean/std, skew, kurt + 3)."""
     returns = returns.dropna()
     if len(returns) < 2 or not (returns.std() >= 1e-12):
         return 0.0, 0.0, 3.0
@@ -48,12 +44,14 @@ def run_batch(
     final: bool = False,
     cutoff: str | None = None,
     cash: bool = True,
+    execution: str = "close",
+    borrow_bps: float = 0.0,
 ) -> pd.DataFrame:
     """Seçilen varlık ve stratejilerin tüm kombinasyonları için backtest çalıştırır ve sonuçları SQLite'a kaydeder.
 
     Hata durumunda çalışma durmaz, error alanına hata mesajı yazılır. Her başarılı çalışma trials tablosuna kaydedilir (G-055).
     final=False iken sadece geliştirme dönemi (period='gelistirme'), final=True iken sadece
-    ayrılmış son 2 yıl (period='final') kullanılır. cutoff verilirse dönem sınırı bu tarihtir (G-045).
+    ayrılmış son 2 yıl (period='final') kullanılır.
     """
     if cache_dir is None:
         cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
@@ -93,6 +91,8 @@ def run_batch(
                 "cost_bps": cost_bps,
                 "period": period_val,
                 "cash": int(cash),
+                "execution": execution,
+                "borrow_bps": borrow_bps,
                 "error": None,
             }
 
@@ -108,28 +108,24 @@ def run_batch(
                     period=period_val,
                     cutoff=cutoff,
                     cash=cash,
+                    execution=execution,
+                    borrow_bps=borrow_bps,
                 )
                 metrics = res["metrics"]
                 notes_list = res.get("notes", [])
                 notes_str = "; ".join(notes_list) if notes_list else None
 
-                # Al-tut metrikleri her zaman al-tut sermaye eğrisinden hesaplanır.
                 bench_eq = res["bench_equity"]
                 bench_total = total_return(bench_eq)
                 bench_sharpe = metrics.get("Al-tut Sharpe Oranı", sharpe(bench_eq))
                 bench_mdd = max_drawdown(bench_eq)
 
                 strat_eq = res["strat_equity"]
-                # G-032: deflated Sharpe için günlük getiri istatistikleri (G-031 tanımları).
-                # Hiç işlem yapmayan (getirisi sabit 0) stratejide Sharpe 0, çarpıklık 0, basıklık 3 yazılır.
-                # G-052: mutlak Sharpe de nakit getirisine göre fazla getiriden ("Sharpe Oranı" ile tutarlı);
-                # yoksa hep nakitte duran strateji TL'de faiz kadar "anlamlı" görünür.
                 strat_ret = strat_eq.pct_change()
                 cash_ret = res.get("cash_returns")
                 if cash_ret is not None:
                     strat_ret = strat_ret - cash_ret.reindex(strat_ret.index)
                 sr_daily, ret_skew, ret_kurt = return_stats(strat_ret)
-                # G-035: al-tut'a göre fazla getiri istatistikleri.
                 ex_sr_daily, ex_ret_skew, ex_ret_kurt = excess_return_stats(strat_eq, bench_eq)
 
                 run_dict.update({
@@ -153,7 +149,6 @@ def run_batch(
                     "ex_ret_kurt": ex_ret_kurt,
                 })
 
-                # G-055: Başarılı çalışmayı trials tablosuna kaydet
                 log_trial(db_path, {
                     "ticker": ticker,
                     "strategy": strategy,
@@ -206,11 +201,15 @@ def main(argv: list[str] | None = None, source=None) -> int:
     parser.add_argument("--cache-dir", default=None, help="Önbellek klasörü")
     parser.add_argument("--final", action="store_true", help="Ayrılmış son 2 yıllık final dönemini çalıştır")
     parser.add_argument("--nakitsiz", action="store_true", help="Nakit getirisini (faiz) hesaplamaya dahil etme")
+    parser.add_argument("--islem", choices=["kapanis", "acilis"], default="kapanis", help="İşlem zamanı (kapanis=close, acilis=next_open)")
+    parser.add_argument("--odunc-bps", type=float, default=0.0, help="Açığa satış ödünç maliyeti (yıllık baz puan)")
 
     try:
         args = parser.parse_args(argv)
     except SystemExit:
         return 2
+
+    execution = "next_open" if args.islem == "acilis" else "close"
 
     try:
         run_batch(
@@ -225,6 +224,8 @@ def main(argv: list[str] | None = None, source=None) -> int:
             final=args.final,
             cutoff=holdout_start(),
             cash=not args.nakitsiz,
+            execution=execution,
+            borrow_bps=args.odunc_bps,
         )
     except Exception as e:
         print(f"Toplu çalıştırma hatası: {e}")

@@ -1,4 +1,4 @@
-"""SQLite veritabanı üzerinde backtest sonuçlarını ve arayüz denemelerini saklama ve okuma işlemleri (G-026, G-032, G-035, G-039, G-052, G-055)."""
+"""SQLite veritabanı üzerinde backtest sonuçlarını ve arayüz denemelerini saklama ve okuma işlemleri (G-026, G-032, G-035, G-039, G-052, G-055, G-057)."""
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -45,7 +45,9 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
             ex_sr_daily REAL,
             ex_ret_skew REAL,
             ex_ret_kurt REAL,
-            cash INTEGER
+            cash INTEGER,
+            execution TEXT,
+            borrow_bps REAL
         )
         """
     )
@@ -64,7 +66,6 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
         )
         """
     )
-    # Eski veritabanlarında yeni sütunlar yoksa ekle (Migration)
     cursor = conn.cursor()
     cursor.execute("PRAGMA table_info(runs)")
     columns = [row[1] for row in cursor.fetchall()]
@@ -77,6 +78,8 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
         ("ex_ret_skew", "REAL"),
         ("ex_ret_kurt", "REAL"),
         ("cash", "INTEGER"),
+        ("execution", "TEXT"),
+        ("borrow_bps", "REAL"),
     ]:
         if col_name not in columns:
             conn.execute(f"ALTER TABLE runs ADD COLUMN {col_name} {col_type}")
@@ -86,20 +89,14 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
 
 
 def _to_sql_value(value):
-    """NumPy sayılarını Python sayısına çevirir.
-
-    sqlite3, np.int64 gibi değerleri sayı yerine ham bayt (BLOB) olarak yazar; bu yüzden önce çevrilir.
-    """
+    """NumPy sayılarını Python sayısına çevirir."""
     if isinstance(value, np.generic):
         return value.item()
     return value
 
 
 def save_run(db_path: str, run: dict) -> int:
-    """Backtest sonuç sözlüğünü SQLite veritabanına kaydeder ve yeni kaydın id'sini döndürür.
-
-    Veritabanının klasörü yoksa oluşturulur.
-    """
+    """Backtest sonuç sözlüğünü SQLite veritabanına kaydeder ve yeni kaydın id'sini döndürür."""
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
     created_at = run.get("created_at")
@@ -113,88 +110,34 @@ def save_run(db_path: str, run: dict) -> int:
         params_str = str(params)
 
     columns = [
-        "created_at",
-        "ticker",
-        "grp",
-        "strategy",
-        "params",
-        "start",
-        "end",
-        "cost_bps",
-        "period",
-        "total_return",
-        "annual_return",
-        "annual_volatility",
-        "sharpe",
-        "max_drawdown",
-        "trades",
-        "hit_rate",
-        "bench_total_return",
-        "bench_sharpe",
-        "bench_max_drawdown",
-        "n_days",
-        "notes",
-        "error",
-        "sr_daily",
-        "ret_skew",
-        "ret_kurt",
-        "ex_sr_daily",
-        "ex_ret_skew",
-        "ex_ret_kurt",
-        "cash",
+        "created_at", "ticker", "grp", "strategy", "params", "start", "end", "cost_bps", "period",
+        "total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown", "trades",
+        "hit_rate", "bench_total_return", "bench_sharpe", "bench_max_drawdown", "n_days", "notes", "error",
+        "sr_daily", "ret_skew", "ret_kurt", "ex_sr_daily", "ex_ret_skew", "ex_ret_kurt", "cash", "execution", "borrow_bps",
     ]
 
     values = [
-        created_at,
-        run.get("ticker"),
-        run.get("grp"),
-        run.get("strategy"),
-        params_str,
-        run.get("start"),
-        run.get("end"),
-        run.get("cost_bps"),
-        run.get("period"),
-        run.get("total_return"),
-        run.get("annual_return"),
-        run.get("annual_volatility"),
-        run.get("sharpe"),
-        run.get("max_drawdown"),
-        run.get("trades"),
-        run.get("hit_rate"),
-        run.get("bench_total_return"),
-        run.get("bench_sharpe"),
-        run.get("bench_max_drawdown"),
-        run.get("n_days"),
-        run.get("notes"),
-        run.get("error"),
-        run.get("sr_daily"),
-        run.get("ret_skew"),
-        run.get("ret_kurt"),
-        run.get("ex_sr_daily"),
-        run.get("ex_ret_skew"),
-        run.get("ex_ret_kurt"),
-        run.get("cash", 1),
+        created_at, run.get("ticker"), run.get("grp"), run.get("strategy"), params_str, run.get("start"),
+        run.get("end"), run.get("cost_bps"), run.get("period"), run.get("total_return"), run.get("annual_return"),
+        run.get("annual_volatility"), run.get("sharpe"), run.get("max_drawdown"), run.get("trades"),
+        run.get("hit_rate"), run.get("bench_total_return"), run.get("bench_sharpe"), run.get("bench_max_drawdown"),
+        run.get("n_days"), run.get("notes"), run.get("error"), run.get("sr_daily"), run.get("ret_skew"),
+        run.get("ret_kurt"), run.get("ex_sr_daily"), run.get("ex_ret_skew"), run.get("ex_ret_kurt"),
+        run.get("cash", 1), run.get("execution", "close"), run.get("borrow_bps", 0.0),
     ]
 
     placeholders = ", ".join(["?"] * len(columns))
     cols_str = ", ".join(columns)
-
     values = [_to_sql_value(v) for v in values]
 
     with closing(_get_connection(db_path)) as conn:
-        cursor = conn.execute(
-            f"INSERT INTO runs ({cols_str}) VALUES ({placeholders})",
-            values,
-        )
+        cursor = conn.execute(f"INSERT INTO runs ({cols_str}) VALUES ({placeholders})", values)
         conn.commit()
         return cursor.lastrowid
 
 
 def load_runs(db_path: str) -> pd.DataFrame:
-    """Veritabanındaki bütün runs kayıtlarını pandas DataFrame olarak döndürür.
-
-    Dosya yoksa boş bir veritabanı oluşturmak yerine FileNotFoundError verir.
-    """
+    """Veritabanındaki bütün runs kayıtlarını pandas DataFrame olarak döndürür."""
     if not Path(db_path).exists():
         raise FileNotFoundError(f"Sonuç veritabanı bulunamadı: {db_path}")
     with closing(_get_connection(db_path)) as conn:
@@ -202,7 +145,7 @@ def load_runs(db_path: str) -> pd.DataFrame:
 
 
 def log_trial(db_path: str, trial: dict) -> int:
-    """Arayüzde yapılan bir denemeyi trials tablosuna kaydeder ve ID döndürür (G-039)."""
+    """Arayüzde yapılan bir denemeyi trials tablosuna kaydeder ve ID döndürür."""
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
     created_at = trial.get("created_at")
@@ -217,14 +160,8 @@ def log_trial(db_path: str, trial: dict) -> int:
 
     columns = ["created_at", "ticker", "strategy", "params", "start", "end", "period", "source"]
     values = [
-        created_at,
-        trial.get("ticker"),
-        trial.get("strategy"),
-        params_str,
-        trial.get("start"),
-        trial.get("end"),
-        trial.get("period", "gelistirme"),
-        trial.get("source", "arayuz"),
+        created_at, trial.get("ticker"), trial.get("strategy"), params_str, trial.get("start"),
+        trial.get("end"), trial.get("period", "gelistirme"), trial.get("source", "arayuz"),
     ]
 
     placeholders = ", ".join(["?"] * len(columns))
@@ -232,31 +169,19 @@ def log_trial(db_path: str, trial: dict) -> int:
     values = [_to_sql_value(v) for v in values]
 
     with closing(_get_connection(db_path)) as conn:
-        cursor = conn.execute(
-            f"INSERT INTO trials ({cols_str}) VALUES ({placeholders})",
-            values,
-        )
+        cursor = conn.execute(f"INSERT INTO trials ({cols_str}) VALUES ({placeholders})", values)
         conn.commit()
         return cursor.lastrowid
 
 
 def count_trials(db_path: str, period: str, source: str | None = None) -> int:
-    """Belirtilen dönem için trials tablosundaki deneme sayısını döndürür (G-039, G-055).
-
-    source verilirse sadece o kaynağın denemeleri sayılır; verilmezse hepsi.
-    """
+    """Belirtilen dönem için trials tablosundaki deneme sayısını döndürür."""
     if not Path(db_path).exists():
         return 0
     with closing(_get_connection(db_path)) as conn:
         if source:
-            cursor = conn.execute(
-                "SELECT COUNT(*) FROM trials WHERE period = ? AND source = ?",
-                (period, source),
-            )
+            cursor = conn.execute("SELECT COUNT(*) FROM trials WHERE period = ? AND source = ?", (period, source))
         else:
-            cursor = conn.execute(
-                "SELECT COUNT(*) FROM trials WHERE period = ?",
-                (period,),
-            )
+            cursor = conn.execute("SELECT COUNT(*) FROM trials WHERE period = ?", (period,))
         row = cursor.fetchone()
         return int(row[0]) if row else 0
