@@ -1231,6 +1231,33 @@ class Result:
     details: list[str] = field(default_factory=list)
 
 
+TEXT_LIMITS = {"summary": 4000, "progress_note": 400, "decision": 1500, "new_libraries": 400, "notes": 1500,
+               "test_change_reason": 800}
+REPEAT_WINDOW = 40  # bu kadar kelimelik pencerede ...
+REPEAT_MIN_UNIQUE = 8  # ... bundan az farklı kelime varsa model tekrar döngüsüne girmiştir
+
+
+def clean_model_text(text: str, limit: int) -> str:
+    """Modelin açıklama metnini kısaltır; tekrar döngüsüne girdiği yerden keser.
+
+    Zayıf modeller bazen aynı birkaç kelimeyi binlerce kez yazar (G-064, 29.11: "properly cleanly ..."):
+    öneri açıklaması okunmaz hâle gelir ve PR gövdesi sınırı aşılabilir.
+    """
+    words = list(re.finditer(r"\S+", text))
+    for i in range(0, max(0, len(words) - REPEAT_WINDOW) + 1):
+        window = [w.group(0).strip(".,;:!?").lower() for w in words[i:i + REPEAT_WINDOW]]
+        if len(window) == REPEAT_WINDOW and len(set(window)) < REPEAT_MIN_UNIQUE:
+            repeated = {w for w in window if window.count(w) >= 3}
+            start = i
+            while words[start].group(0).strip(".,;:!?").lower() not in repeated:
+                start += 1  # pencere normal metnin sonundan başlamış olabilir; tekrarın ilk kelimesine kadar ilerle
+            text = text[:words[start].start()].rstrip() + " … (model metni tekrar ettiği için kesildi)"
+            break
+    if len(text) > limit:
+        text = text[:limit].rstrip() + " … (kısaltıldı)"
+    return text
+
+
 def merge_info(info: dict, response: dict, fix_step: int = 0) -> None:
     """Yanıttaki açıklama alanlarını toplar.
 
@@ -1241,7 +1268,7 @@ def merge_info(info: dict, response: dict, fix_step: int = 0) -> None:
         value = response.get(key)
         if not (isinstance(value, str) and value.strip()):
             continue
-        value = value.strip()
+        value = clean_model_text(value.strip(), TEXT_LIMITS[key])
         if fix_step and key in info:
             if key in ("summary", "notes"):
                 info.setdefault("fix_notes", []).append(f"Düzeltme {fix_step}: {value}")
@@ -1344,7 +1371,8 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
             reinstall_if_needed(root, changed)
             changed_tests = [p for p in changed if p in tests]
             if changed_tests:
-                reason = str(response.get("test_change_reason", "")).strip() or "(neden yazılmadı)"
+                reason = clean_model_text(str(response.get("test_change_reason", "")).strip(),
+                                          TEXT_LIMITS["test_change_reason"]) or "(neden yazılmadı)"
                 warnings.append(f"Test dosyası düzeltme sırasında değişti ({', '.join(changed_tests)}). Neden: {reason}")
             passed, output = run_full_tests(root)
         if not passed:

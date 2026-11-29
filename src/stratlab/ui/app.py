@@ -9,7 +9,7 @@ import streamlit.components.v1 as components
 from stratlab.data.universe import all_tickers
 from stratlab.strategies import STRATEGIES
 from stratlab.strategies.cards import CARDS
-from stratlab.strategies.rules import INDICATOR_NAMES, OPERATORS, Rule, rule_to_dict, spec_from_period
+from stratlab.strategies.rules import OPERATORS, Rule, indicator_names, rule_to_dict, spec_from_period
 from stratlab.ui.logic import run_selected
 from stratlab.ui.params import PARAM_SPECS
 from stratlab.ui.charts import price_chart, strategy_overlays, trade_markers
@@ -61,7 +61,7 @@ selected_strategy = st.sidebar.selectbox(
 def rule_inputs(title: str, prefix: str, default_value: float) -> Rule:
     """Kenar çubuğunda bir kuralın (gösterge, işlem, karşı taraf) seçim kutularını çizer (G-042)."""
     st.sidebar.markdown(f"**{title}**")
-    name = st.sidebar.selectbox(f"{title}: gösterge", INDICATOR_NAMES, index=INDICATOR_NAMES.index("rsi"),
+    name = st.sidebar.selectbox(f"{title}: gösterge", indicator_names(), index=indicator_names().index("rsi"),
                                 key=f"{prefix}_ind")
     period = st.sidebar.number_input(f"{title}: periyot", min_value=1, max_value=500, value=14, key=f"{prefix}_p")
     op = st.sidebar.selectbox(f"{title}: işlem", OPERATORS, index=1 if prefix == "entry" else 0, key=f"{prefix}_op")
@@ -69,7 +69,7 @@ def rule_inputs(title: str, prefix: str, default_value: float) -> Rule:
     if side == "Sayı":
         right = float(st.sidebar.number_input(f"{title}: değer", value=default_value, key=f"{prefix}_val"))
     else:
-        r_name = st.sidebar.selectbox(f"{title}: karşı gösterge", INDICATOR_NAMES, index=INDICATOR_NAMES.index("sma"),
+        r_name = st.sidebar.selectbox(f"{title}: karşı gösterge", indicator_names(), index=indicator_names().index("sma"),
                                       key=f"{prefix}_r_ind")
         r_period = st.sidebar.number_input(f"{title}: karşı periyot", min_value=1, max_value=500, value=50,
                                            key=f"{prefix}_r_p")

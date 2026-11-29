@@ -1169,3 +1169,21 @@ def test_acceptance_tests_are_never_writable():
     """tests/kabul/ altındaki kabul testlerini ajan değiştiremez (görev listesinde yazsa bile)."""
     body = "**Dokunulacak dosyalar:** `src/pkg/a.py`, `tests/test_a.py`, `tests/kabul/test_kabul_g001.py`"
     assert ajan.allowed_files(body) == ["src/pkg/a.py", "tests/test_a.py"]
+
+
+def test_clean_model_text_cuts_repetition_loops_and_long_text():
+    """G-064 (29.11): 3.6 Flash test_change_reason alanına binlerce kez "properly cleanly" yazdı."""
+    normal = "Testte seri adı eklendi ve parametresiz göstergeler için pencere eklenmesi engellendi."
+    assert ajan.clean_model_text(normal, 800) == normal
+    looped = normal + " Test zayıflatılmadı. " + "properly cleanly " * 500
+    cleaned = ajan.clean_model_text(looped, 800)
+    assert cleaned.startswith(normal) and "tekrar ettiği için kesildi" in cleaned
+    assert cleaned.count("properly") < 10
+    assert ajan.clean_model_text("a" * 1000, 100).endswith("(kısaltıldı)")
+
+
+def test_merge_info_cleans_fields():
+    info = {}
+    ajan.merge_info(info, {"summary": "Özet. " + "tamam güzel " * 300, "notes": "x" * 5000})
+    assert "tekrar ettiği için kesildi" in info["summary"]
+    assert len(info["notes"]) < 1600

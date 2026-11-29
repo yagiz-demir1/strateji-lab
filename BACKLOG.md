@@ -1145,7 +1145,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `resample_prices(günlük_10_gün, "1w")` → 2 satır; ilk satırın tarihi ilk haftanın son işlem günü
 
-## [ ] G-064: Gösterge kayıt sistemi
+## [x] G-064: Gösterge kayıt sistemi
 
 **Hedef:** Bütün göstergeler tek bir kayıt sisteminde tanımlansın: adı, parametreleri, çıktı sütunları ve nerede çizileceği. Kayda eklenen her gösterge (eklenti dosyaları dahil) kendiliğinden grafikte, kural kurucuda ve formüllerde kullanılabilsin.
 
