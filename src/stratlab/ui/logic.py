@@ -53,6 +53,8 @@ def run_selected(
     yapılacağını belirler (G-056). borrow_bps ise açığa satış ödünç maliyetidir (G-057).
     base_currency="USD" seçildiğinde backtest ve nakit getirileri USD bazında hesaplanır (G-058).
     """
+    if base_currency not in ("local", "USD"):
+        raise ValueError(f"base_currency 'local' ya da 'USD' olmalı: {base_currency!r}")
     if cache_dir is None:
         cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
 
@@ -143,7 +145,8 @@ def run_selected(
     )
 
     t_count = trade_count(positions)
-    h_rate = hit_rate(close, positions)
+    # İsabet oranı da ölçüm para biriminde: TL'de kârlı bir işlem USD'de zararlı olabilir (G-058 incelemesi).
+    h_rate = hit_rate(close_for_bt, positions)
 
     metrics = {
         "Toplam Getiri": total_return(strat_bt["equity"]),

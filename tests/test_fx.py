@@ -82,3 +82,24 @@ def test_run_selected_base_currency_usd(tmp_path):
     assert result["base_currency"] == "USD"
     assert result["cash_currency"] == "USD"
     assert result["bench_equity"].iloc[-1] / result["bench_equity"].iloc[0] == pytest.approx(0.5, rel=1e-9)
+
+
+def test_unknown_base_currency_raises(tmp_path):
+    """İnceleme (Claude, 29.11): yanlış yazılmış para birimi sessizce yerel sayılıyordu."""
+    source = make_source({"DENEME": ohlcv(np.linspace(100, 110, len(DAYS)))})
+    with pytest.raises(ValueError):
+        run_selected("DENEME", "macd", START, END, 0.0, source=source, cache_dir=str(tmp_path), base_currency="usd")
+
+
+def test_hit_rate_is_measured_in_usd(tmp_path):
+    """TL'de yükselen ama kur daha hızlı yükseldiği için USD'de düşen varlıkta uzun işlemler USD'de kaybettirir."""
+    from stratlab.metrics.trades import hit_rate
+
+    local = np.linspace(100, 120, len(DAYS))          # TL'de +%20
+    usdtry = np.linspace(10, 15, len(DAYS))           # kur +%50 → USD'de düşüş
+    data = {"DENEME.IS": ohlcv(local), "TRY=X": ohlcv(usdtry)}
+    result = run_selected("DENEME.IS", "macd", START, END, 0.0, source=make_source(data), cache_dir=str(tmp_path),
+                          base_currency="USD")
+    usd_close = pd.Series(local / usdtry, index=DAYS)
+    assert result["metrics"]["İsabet Oranı"] == hit_rate(usd_close, result["positions"])
+
