@@ -7,7 +7,6 @@ import pandas as pd
 import pytest
 
 from stratlab.indicators import formula, registry
-from stratlab.indicators.macd import macd
 from stratlab.indicators.moving_averages import sma
 
 
@@ -70,7 +69,7 @@ def test_eval_additional_series_functions(prices):
     pd.testing.assert_series_equal(res_log, np.log(close))
 
 
-def test_json_formula_indicators(tmp_path):
+def test_json_formula_indicators(tmp_path, monkeypatch):
     indicator_json = {
         "name": "test_fark_ind",
         "formula": "ema(close, 12) - ema(close, 26)",
@@ -80,6 +79,38 @@ def test_json_formula_indicators(tmp_path):
     file_path = tmp_path / "test_fark_ind.json"
     file_path.write_text(json.dumps(indicator_json), encoding="utf-8")
 
+    monkeypatch.setattr(registry, "_REGISTRY", dict(registry._REGISTRY))  # kayıt bu testten sonra eski hâline döner
     loaded = formula.load_formula_indicators(tmp_path)
     assert "test_fark_ind" in loaded
     assert "test_fark_ind" in registry.names()
+
+
+@pytest.mark.parametrize("text", [
+    "sma + 1",                  # fonksiyon adı çağrısız
+    "sma(close)",               # eksik argüman
+    "sma(close, 20, 3)",        # fazla argüman
+    "sma(close, close)",        # periyot sayı değil
+    "sma(close, n=20)",         # seri fonksiyonunda anahtar kelime yok
+    "sma(close, 0)",
+    "atr(close)",               # gösterge argümanı sayı olmalı
+    "atr(14, 2)",               # fazla argüman
+    'macd(column=1)',
+    "close == open",            # izinli karşılaştırmalar: < <= > >=
+    "+close",
+])
+def test_invalid_calls_raise_value_error_at_parse(text):
+    """İnceleme (Claude, 29.11): bu formüller ayrıştırmada değil hesaplamada IndexError/TypeError veriyordu."""
+    with pytest.raises(ValueError):
+        formula.parse_formula(text)
+
+
+def test_unknown_column_raises_value_error(prices):
+    with pytest.raises(ValueError, match="sütun"):
+        formula.evaluate('macd(column="yok")', prices)
+
+
+def test_default_formula_dir_is_repo_root(monkeypatch, tmp_path):
+    monkeypatch.delenv("STRATLAB_GOSTERGE_DIR", raising=False)
+    monkeypatch.chdir(tmp_path)  # çalışma klasörü depo dışında olsa da depo kökündeki klasöre bakılır
+    assert formula._REPO_ROOT.joinpath("pyproject.toml").is_file()
+

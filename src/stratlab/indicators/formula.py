@@ -14,27 +14,37 @@ import numpy as np
 import pandas as pd
 
 from stratlab.indicators import registry
-from stratlab.indicators.atr import atr as atr_fn
-from stratlab.indicators.macd import macd as macd_fn
 from stratlab.indicators.moving_averages import ema as ema_fn, sma as sma_fn
 from stratlab.indicators.rsi import rsi as rsi_fn
 
 
 PRICE_COLUMNS = {"open", "high", "low", "close", "volume"}
+# Seri fonksiyonu → (en az, en çok) argüman sayısı ve sayı sabiti olması gereken argümanların sırası.
 SERIES_FUNCTIONS = {
-    "sma",
-    "ema",
-    "rsi",
-    "stdev",
-    "highest",
-    "lowest",
-    "shift",
-    "change",
-    "abs",
-    "log",
-    "crosses_above",
-    "crosses_below",
+    "sma": (2, 2, (1,)),
+    "ema": (2, 2, (1,)),
+    "rsi": (2, 2, (1,)),
+    "stdev": (2, 2, (1,)),
+    "highest": (2, 2, (1,)),
+    "lowest": (2, 2, (1,)),
+    "shift": (2, 2, (1,)),
+    "change": (1, 2, (1,)),
+    "abs": (1, 1, ()),
+    "log": (1, 1, ()),
+    "crosses_above": (2, 2, ()),
+    "crosses_below": (2, 2, ()),
 }
+_REPO_ROOT = Path(__file__).resolve().parents[3]  # src/stratlab/indicators/formula.py → depo kökü
+
+
+def _number(node: ast.AST) -> float | None:
+    """Sayı sabiti (−5 gibi tekli eksi dahil) ise değeri, değilse None."""
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        inner = _number(node.operand)
+        return None if inner is None else -inner
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+        return node.value
+    return None
 
 
 class Formula:
@@ -63,10 +73,10 @@ def _validate_node(node: ast.AST, is_column_kw: bool = False) -> None:
     elif isinstance(node, ast.Name):
         if node.id.startswith("__") or "__" in node.id:
             raise ValueError(f"Geçersiz ad: {node.id}")
-        if node.id not in PRICE_COLUMNS and node.id not in SERIES_FUNCTIONS and node.id not in registry.names():
+        if node.id not in PRICE_COLUMNS:  # fonksiyon adları sadece çağrı olarak geçebilir
             raise ValueError(f"Bilinmeyen ad: {node.id}")
     elif isinstance(node, ast.UnaryOp):
-        if not isinstance(node.op, (ast.UAdd, ast.USub, ast.Not)):
+        if not isinstance(node.op, (ast.USub, ast.Not)):
             raise ValueError(f"İzin verilmeyen tekli işlem: {type(node.op).__name__}")
         _validate_node(node.operand)
     elif isinstance(node, ast.BinOp):
@@ -81,7 +91,7 @@ def _validate_node(node: ast.AST, is_column_kw: bool = False) -> None:
             _validate_node(value)
     elif isinstance(node, ast.Compare):
         for op in node.ops:
-            if not isinstance(op, (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq)):
+            if not isinstance(op, (ast.Lt, ast.LtE, ast.Gt, ast.GtE)):
                 raise ValueError(f"İzin verilmeyen karşılaştırma işlemi: {type(op).__name__}")
         _validate_node(node.left)
         for comp in node.comparators:
@@ -96,20 +106,33 @@ def _validate_node(node: ast.AST, is_column_kw: bool = False) -> None:
         if func_name not in SERIES_FUNCTIONS and func_name not in registry.names():
             raise ValueError(f"Bilinmeyen fonksiyon: {func_name}")
 
-        if func_name == "shift" and len(node.args) >= 2:
-            arg2 = node.args[1]
-            if isinstance(arg2, ast.UnaryOp) and isinstance(arg2.op, ast.USub):
-                raise ValueError("shift için negatif periyot izin verilmiyor (geleceğe bakma).")
-            if isinstance(arg2, ast.Constant) and isinstance(arg2.value, (int, float)) and arg2.value < 0:
-                raise ValueError("shift için negatif periyot izin verilmiyor (geleceğe bakma).")
-
-        for arg in node.args:
-            _validate_node(arg)
-        for kw in node.keywords:
-            if kw.arg == "column":
-                _validate_node(kw.value, is_column_kw=True)
-            else:
-                _validate_node(kw.value)
+        if func_name in SERIES_FUNCTIONS:
+            low, high, numeric = SERIES_FUNCTIONS[func_name]
+            if node.keywords or not low <= len(node.args) <= high:
+                raise ValueError(f"{func_name} {low}–{high} argüman alır, anahtar kelime almaz: {ast.unparse(node)}")
+            for idx, arg in enumerate(node.args):
+                if idx in numeric:
+                    value = _number(arg)
+                    if value is None:
+                        raise ValueError(f"{func_name}: periyot bir sayı olmalı: {ast.unparse(node)}")
+                    if value < 0 or (func_name != "shift" and value < 1):
+                        raise ValueError(f"{func_name}: periyot negatif olamaz (geleceğe bakma): {ast.unparse(node)}")
+                else:
+                    _validate_node(arg)
+        else:
+            # Kayıttaki gösterge: sayılar param_specs sırasıyla; anahtar kelimeler sayı, column metin.
+            n_params = len(registry.get(func_name).param_specs)
+            if len(node.args) > n_params:
+                raise ValueError(f"{func_name} en fazla {n_params} sayı alır: {ast.unparse(node)}")
+            for arg in node.args:
+                if _number(arg) is None:
+                    raise ValueError(f"{func_name}: argümanlar sayı olmalı: {ast.unparse(node)}")
+            for kw in node.keywords:
+                if kw.arg == "column":
+                    if not (isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str)):
+                        raise ValueError(f"{func_name}: column metin olmalı: {ast.unparse(node)}")
+                elif kw.arg is None or _number(kw.value) is None:
+                    raise ValueError(f"{func_name}: parametreler sayı olmalı: {ast.unparse(node)}")
     else:
         node_str = ast.unparse(node) if hasattr(ast, "unparse") else type(node).__name__
         raise ValueError(f"İzin verilmeyen yapı: {node_str}")
@@ -250,6 +273,8 @@ def _eval_node(node: ast.AST, prices: pd.DataFrame) -> Any:
                     kwargs[param_keys[idx]] = val
             res_df = registry.compute(func_name, prices, **kwargs)
             if column is not None:
+                if column not in res_df.columns:
+                    raise ValueError(f"{func_name} için bilinmeyen sütun: {column}. Sütunlar: {', '.join(res_df.columns)}")
                 return res_df[column]
             if isinstance(res_df, pd.DataFrame):
                 return res_df[defn.outputs[0]]
@@ -275,11 +300,9 @@ def evaluate(formula_or_text: str | Formula, prices: pd.DataFrame) -> pd.Series:
 def load_formula_indicators(directory: str | Path | None = None) -> list[str]:
     """JSON dosyalarından formül göstergelerini yükler ve kaydeder."""
     if directory is None:
-        directory = os.environ.get("STRATLAB_GOSTERGE_DIR")
-    if directory is None:
-        directory = Path("veri/gostergeler")
-    else:
-        directory = Path(directory)
+        # STRATLAB_GOSTERGE_DIR, yoksa depo kökündeki veri/gostergeler (çalışma klasöründen bağımsız).
+        directory = os.environ.get("STRATLAB_GOSTERGE_DIR") or _REPO_ROOT / "veri" / "gostergeler"
+    directory = Path(directory)
 
     if not directory.exists() or not directory.is_dir():
         return []
