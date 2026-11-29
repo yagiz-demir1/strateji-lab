@@ -151,3 +151,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
     5. Aramada "intc" ve "isctr" bulunmuyordu (Türkçe büyük İ).
     6. Kaldırıcı 8000'deki web sunucusunu kapatmıyordu.
   - Yeni iş akışı `Sembol kontrolü (gerçek veri)`: 190/190 sembol gerçek veriyle açıldı. SNDK'da 20.11'deki bölünmeden beri kaynak veri vermiyor.
+- 2026-11-29 (Claude): Yağız'ın kararları görevlere yazıldı: G-079 ajanın ekranı görmesi (tarayıcı testleri ve ekran görüntüsü kontrolü) ve G-080 endeks listelerinin haftalık kendiliğinden güncellenmesi. İkisi de Claude'un. Grafikte al/sat işareti olmayacak.

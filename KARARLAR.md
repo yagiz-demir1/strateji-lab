@@ -413,3 +413,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Neden:** Sahte veriyle geçen testler, yanlış hisse kodunu ve kaynağın gerçek davranışını göremez. 29.11'de 190 sembolün hepsi açıldı; SNDK'nın verisi 8'e 1 bölünmenin başladığı 20.11'den beri gelmiyor (kaynak tarafı).
 - **Kural (kod çalıştıran görevler için):** yerel sunucuda veri değiştiren ya da kod çalıştıran her istek sadece kendi sayfamızdan kabul edilir: `Origin` ve `Host` kontrolü.
   - **Neden:** Bilgisayardaki tarayıcıda açılan başka bir site de `127.0.0.1:8000`'e istek gönderebilir. Okuma tehlikesiz, kod çalıştırma değil.
+
+## 2026-11-29 · Ajan ekranı görecek, endeks listeleri kendiliğinden güncellenecek, al/sat işareti yok
+
+- **Karar (Yağız):** Ajan ekran görevlerinde sayfayı gerçek tarayıcıda test eder ve ekran görüntüsünü taslakla karşılaştırır (G-079). Bu bitince ekran görevleri ajana verilir; Claude inceler.
+- **Neden:** Ajan görsel sonucu göremediği için ekran görevleri Claude'a kalıyordu; Yağız Claude kotasının ajan işine harcanmasını istemiyor. Tarayıcı testi güvenilir. Ekran görüntüsü yorumu daha az güvenilir, bu yüzden görünüşün son onayı insanda kalır.
+- **Karar (Yağız):** Endeks listeleri haftalık kontrol edilir; değişiklik varsa öneri kendiliğinden açılır, kendiliğinden birleşmez (G-080).
+- **Neden:** BIST 30, DAX 40 ve NASDAQ-100 her çeyrek değişiyor (NASDAQ 2026'dan beri ara değişikliklerle). Ücretsiz kaynaklar bazen geç güncelleniyor; sayı kontrolü ve inceleme bu yüzden şart.
+- **Karar (Yağız):** Grafikte al/sat düğmesi de, al/sat işareti de yoktur. Strateji testinin işlemleri "İşlem listesi" sekmesinde görünür.
