@@ -21,7 +21,7 @@ on:
   workflow_dispatch: # Actions sekmesinden elle çalıştırmak için
     inputs:
       model:
-        description: "Model adı (boş bırakılırsa varsayılan; 'cursor' sadece Cursor'u kullanır)"
+        description: "Model adı (boş bırakılırsa varsayılan; 'cursor' sadece Cursor'u, 'openrouter' sadece OpenRouter'ı kullanır)"
         required: false
         default: ""
 
@@ -99,6 +99,11 @@ jobs:
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY || secrets.CURSOR }}
           CURSOR_MODEL: ${{ vars.CURSOR_MODEL || '' }}
           CURSOR_EKSTRA: ${{ vars.CURSOR_EKSTRA || '' }}
+          # OpenRouter (gizli değişken OPENROUTER_API_KEY ya da OPENROUTER): elle model 'openrouter' seçilince kullanılır;
+          # kendiliğinden yedek olması için AJAN_OPENROUTER_YEDEK=evet (kalite denendikten sonra açılacak).
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || '' }}
+          AJAN_OPENROUTER_YEDEK: ${{ vars.AJAN_OPENROUTER_YEDEK || 'hayir' }}
           # Flash-Lite ile yeni görev başlatılmaz; açmak için depo değişkeni AJAN_ZAYIF_MODEL_IZIN=evet (bkz. KARARLAR.md).
           AJAN_ZAYIF_MODEL_IZIN: ${{ vars.AJAN_ZAYIF_MODEL_IZIN || '' }}
         run: python .github/ajan/ajan.py

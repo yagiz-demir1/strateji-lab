@@ -309,3 +309,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-11-29 · Veri deposu için zaman dilimi bazlı klasör yapısı ve sütunlu Parquet biçimi seçildi.
 
 - **Neden:** Parquet büyük veri taramalarında CSV'ye göre çok daha hızlıdır ve veri tiplerini korur. DuckDB ile tüm depoya tek bir SQL görünümü üzerinden erişim sağlanarak analitik sorgu kapasitesi artırıldı.
+
+## 2026-11-29 — OpenRouter üçüncü yedek (kapalı başlar)
+
+
+
+- **Karar:** Ajan zinciri Gemini → Cursor → OpenRouter. OpenRouter elle `model=openrouter` seçilince kullanılır; kendiliğinden yedek olması `AJAN_OPENROUTER_YEDEK=evet` ile açılır.
+
+- **Neden:** Ücretsiz modellerin kalitesi bilinmiyor. Zayıf model bir görevde 3 başarısız çalışmayı harcayıp ajanı durdurabilir (Flash-Lite dersi). Önce elle bir görevde denenecek; iyi çıkarsa açılacak. Ücretsiz sınır: günde 50 istek, hesaba toplam 10 $ yüklenince 1.000.
