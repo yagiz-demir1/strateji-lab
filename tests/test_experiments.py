@@ -1,4 +1,8 @@
-"""Deney tanımı, deney motoru ve komut satırı arayüzü testleri (G-049, G-057)."""
+"""Deney tanımı, deney motoru ve komut satırı arayüzü testleri (G-049, G-057).
+
+Testler internete çıkmaz: fiyatlar sahte kaynaktan gelir. conftest.py STRATLAB_HOLDOUT_START'ı boş yapar,
+yani final dönemi kayan son 2 yıldır; sahte veri bu yüzden 2 yıldan uzun (2015–2020).
+"""
 
 import json
 import sqlite3
@@ -14,7 +18,7 @@ from stratlab.results.db import count_trials
 
 
 def fake_source(ticker, start, end):
-    """Belirlenimci (tohumlu) rastgele yürüyüş."""
+    """Belirlenimci (tohumlu) rastgele yürüyüş; aynı varlık her zaman aynı fiyatları verir."""
     dates = pd.bdate_range("2015-01-01", "2020-12-31")
     dates = dates[(dates >= pd.Timestamp(start)) & (dates < pd.Timestamp(end))]
     seed = sum(ord(ch) for ch in ticker)
@@ -58,6 +62,9 @@ def run(tmp_path):
     return _run
 
 
+# --- Deney tanımı ve özet ---------------------------------------------------
+
+
 def test_spec_hash_example_is_64_hex_characters():
     value = spec_hash({"asset": "AAPL", "strategy": {"name": "macd"}})
     assert len(value) == 64
@@ -81,6 +88,15 @@ def test_spec_hash_same_with_explicit_defaults():
 
 def test_spec_hash_changes_when_definition_changes():
     assert spec_hash({**BASE_SPEC, "cost_bps": 20}) != spec_hash(BASE_SPEC)
+
+
+def test_old_spec_hash_unchanged_by_new_default_fields():
+    """G-057 alanları varsayılandayken özete girmez: eski deney kayıtlarının özeti aynı kalır (Claude, inceleme)."""
+    assert spec_hash({"asset": "AAPL", "strategy": {"name": "macd"}}) == (
+        "b2ab4ff668107eb7cd55451e134ccc17123960691f12cafaf54eff8889699e0f")
+    assert spec_hash({**BASE_SPEC, "execution": "close", "borrow_bps": 0}) == spec_hash(BASE_SPEC)
+    assert spec_hash({**BASE_SPEC, "execution": "next_open"}) != spec_hash(BASE_SPEC)
+    assert spec_hash({**BASE_SPEC, "borrow_bps": 25}) != spec_hash(BASE_SPEC)
 
 
 def test_validate_spec_fills_defaults_without_todays_date():
@@ -110,13 +126,17 @@ def test_validate_spec_fills_defaults_without_todays_date():
         {**BASE_SPEC, "start": "tarih-degil"},
         {**BASE_SPEC, "end": "2014-01-01"},
         {"strategy": {"name": "macd"}},
+        {**BASE_SPEC, "execution": "yarin"},
         {**BASE_SPEC, "borrow_bps": -1},
-        {**BASE_SPEC, "execution": "invalid"},
+        {**BASE_SPEC, "borrow_bps": "50"},
     ],
 )
 def test_validate_spec_rejects_invalid_definitions(spec):
     with pytest.raises(ValueError):
         validate_spec(spec)
+
+
+# --- Deney motoru -----------------------------------------------------------
 
 
 def test_same_spec_twice_gives_same_hash_metrics_and_two_records(run):
@@ -167,6 +187,8 @@ def test_data_hash_depends_on_prices_not_strategy(run):
 def test_combination_spec_runs(run):
     result = run(COMBINATION_SPEC)
     assert result["spec"]["strategy"]["name"] == "kombinasyon"
+    assert result["metrics"]["İşlem Sayısı"] >= 0
+    assert result["metrics"]["Sharpe Oranı"] is None or isinstance(result["metrics"]["Sharpe Oranı"], float)
 
 
 def test_rule_spec_runs(run):
@@ -196,3 +218,42 @@ def test_each_experiment_counts_as_trial(run):
     run(BASE_SPEC)
     run(COMBINATION_SPEC)
     assert count_trials(run.db_path, "gelistirme") == 2
+    with sqlite3.connect(run.db_path) as conn:
+        sources = conn.execute("SELECT source FROM trials").fetchall()
+    assert sources == [("deney",), ("deney",)]
+
+
+def test_open_end_uses_today_but_keeps_hash(run):
+    result = run({"asset": "TEST", "strategy": {"name": "macd"}})
+    assert result["spec"]["end"] is None
+    assert result["end_used"] == pd.Timestamp.today().strftime("%Y-%m-%d")
+    assert result["spec_hash"] == spec_hash({"asset": "TEST", "strategy": {"name": "macd"}})
+
+
+# --- Komut satırı -----------------------------------------------------------
+
+
+def test_cli_prints_valid_json(tmp_path, capsys):
+    spec_file = tmp_path / "deney.json"
+    spec_file.write_text(json.dumps(COMBINATION_SPEC), encoding="utf-8")
+    db_path = tmp_path / "sonuclar.sqlite"
+    code = experiment_main(
+        ["--spec", str(spec_file), "--db", str(db_path), "--cache-dir", str(tmp_path / "cache")],
+        source=fake_source,
+    )
+    assert code == 0
+
+    def reject_constant(name):
+        raise ValueError(f"Geçersiz JSON sabiti: {name}")
+
+    output = json.loads(capsys.readouterr().out, parse_constant=reject_constant)
+    assert output["spec_hash"] == spec_hash(COMBINATION_SPEC)
+    assert output["trial_id"] >= 1
+
+
+def test_cli_reports_error_as_json(tmp_path, capsys):
+    spec_file = tmp_path / "deney.json"
+    spec_file.write_text(json.dumps({**BASE_SPEC, "period": "final"}), encoding="utf-8")
+    code = experiment_main(["--spec", str(spec_file), "--db", str(tmp_path / "s.sqlite")], source=fake_source)
+    assert code == 1
+    assert "hata" in json.loads(capsys.readouterr().err)
