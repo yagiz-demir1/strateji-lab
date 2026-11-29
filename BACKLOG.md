@@ -1428,9 +1428,9 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - `load_card_strategies(directory=None) -> list[str]`: kart klasöründeki (G-070: `veri/stratejiler`, `STRATLAB_STRATEJI_DIR`) her kartı `kart:{ad}` adıyla strateji kayıt sistemine ekler ve eklenen adları döndürür.
     - Stratejinin fonksiyonu `formul` stratejisidir (G-069), kartın `giris`, `cikis` ve `yon` değerleriyle; parametresizdir (`param_specs={}`).
     - `card`: G-029 `StrategyCard` (başlık = kart adı, hipotez = kartın hipotezi, kurallar = [giriş, çıkış], kaynak = "atölye").
-    - Fonksiyon tekrar çağrılabilir: daha önce yüklenen kart tekrar kaydedilmez, hata vermez.
-    - Kayıttaki başka bir stratejiyle aynı ad ya da hatalı formül → `ValueError`; mesajda dosya adı geçer.
-  - `runnable_strategies() -> list[str]`: parametre verilmeden çalışabilen bütün kayıtlı stratejiler (yerleşik 5 + eklentiler + kartlar), kayıt sırasıyla. Zorunlu parametresi olanlar (`kural`, `kombinasyon`, `formul`) hariç; karar fonksiyonun imzasından verilir (varsayılanı olmayan parametre var mı), elle yazılmış ad listesinden değil.
+    - Fonksiyon tekrar çağrılabilir: `kart:{ad}` kayıtta zaten varsa ve aynı karttan geliyorsa (aynı formüller ve yön) atlanır, hata vermez. Karar kayda bakılarak verilir, modülde ayrı bir "yüklendi" listesi tutulmaz (testler kaydı geri alabilir).
+    - Aynı adla farklı bir kart (ör. iki dosyada aynı `name`), hatalı formül ya da `yon` `uzun`/`kisa` dışında → `ValueError`; mesajda dosya adı geçer.
+  - `runnable_strategies() -> list[str]`: parametre verilmeden çalışabilen bütün kayıtlı stratejiler (yerleşik 5 + eklentiler + kartlar), kayıt sırasıyla. Karar elle yazılmış ad listesinden değil, denemeyle verilir: strateji parametresiz olarak 300 iş günlük sahte bir fiyat tablosunda çağrılır, hata verirse dışarıda kalır. (`kural`, `formul` zorunlu parametre istediği; `kombinasyon` boş üye listesiyle hata verdiği için düşer. İmzaya bakmak yetmez: `kombinasyon`'un bütün parametrelerinin varsayılanı var.)
 - `src/stratlab/batch.py`: `--strategies all` önce eklentileri (`load_plugins`) ve kartları yükler, sonra `runnable_strategies()`'i çalıştırır. `--strategies kart:ad` tek kartı çalıştırır.
 - `src/stratlab/experiments/spec.py`: `validate_spec` kartları da yükler; `{"name": "kart:ad"}` deney tanımı çalışır.
 - Testler (geçici kart klasörü ve sahte kaynak):
@@ -1438,6 +1438,8 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - `run_batch(..., strategies="all")` kartı ve geçici bir eklenti stratejisini de çalıştırıp `runs` tablosuna yazar; `kural`/`kombinasyon`/`formul` çalıştırılmaz.
   - `kart:ad` ile deney (`run_experiment`).
   - Tekrar yükleme hata vermez; hatalı formüllü kart ve ad çakışması `ValueError`.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g072.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
 **Dokunulacak dosyalar:** `src/stratlab/strategies/card_strategies.py`, `src/stratlab/batch.py`, `src/stratlab/experiments/spec.py`, `tests/test_card_strategies.py`
 
