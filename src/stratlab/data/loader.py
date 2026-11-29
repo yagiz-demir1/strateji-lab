@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -92,7 +93,7 @@ def load_prices(
     start: str,
     end: str,
     source: Callable[..., pd.DataFrame] | None = None,
-    cache_dir: str = ".cache/prices",
+    cache_dir: str | None = None,
 ) -> pd.DataFrame:
     """Tarih indeksli OHLCV fiyat verisini varlık başına artımlı önbellekle yükler (G-010, G-046).
 
@@ -109,6 +110,9 @@ def load_prices(
     son (baş kısımda ilk) geçerli gün de yeniden indirilir; o günün kapanışı değişmişse bütün aralık
     yeniden indirilir ve önbellek baştan yazılır.
     """
+    if cache_dir is None:
+        # Klasör verilmezse STRATLAB_CACHE_DIR (testler geçici klasöre ayarlar), yoksa .cache/prices.
+        cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
     fetch = source if source is not None else _fetch_yfinance
     req_start, req_end = pd.Timestamp(start), pd.Timestamp(end)
     cache_path = Path(cache_dir) / f"{ticker}.csv"
