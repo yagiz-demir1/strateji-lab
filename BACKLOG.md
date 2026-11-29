@@ -987,7 +987,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `run_selected("THYAO.IS", "macd", ..., cash=True)["cash_currency"]` → `"TRY"`
 
-## [ ] G-053: Sanal portföy günlüğü (ileriye dönük test)
+## [x] G-053: Sanal portföy günlüğü (ileriye dönük test)
 
 **Hedef:** Seçilen sabit stratejilerin her iş günü kapanıştaki sinyali, o gün bilinen fiyatla ve kod sürümüyle bir günlüğe yazılsın; bu kayıt sonradan değiştirilmeyen gerçek örneklem dışı sonuç olur (`HEDEF.md` Faz 6, ilke 8).
 

@@ -26,3 +26,24 @@ def temporary_results_db(tmp_path, monkeypatch):
     cache_dir.mkdir(exist_ok=True)
     monkeypatch.setenv("STRATLAB_CACHE_DIR", str(cache_dir))
     return db_path
+
+
+def _no_internet(*args, **kwargs):
+    raise RuntimeError(
+        "Testler internete çıkmaz: sahte bir kaynak (source=...) verin ya da indirme fonksiyonunu monkeypatch ile değiştirin."
+    )
+
+
+@pytest.fixture(autouse=True)
+def block_internet_downloads(monkeypatch):
+    """Testlerde gerçek fiyat indirmesi yapılamaz (Claude, 2026-11-29).
+
+    G-053'ün bir testi farkında olmadan yfinance'e gidiyordu: yavaş, ağ durumuna bağlı ve sonucu belirsiz.
+    Gerçek indirme yolunu test eden test, fonksiyonu kendi içinde monkeypatch ile yeniden değiştirebilir.
+    """
+    monkeypatch.setattr("stratlab.data.loader._fetch_yfinance", _no_internet)
+    try:
+        import yfinance
+    except ImportError:
+        return
+    monkeypatch.setattr(yfinance, "download", _no_internet)
