@@ -1469,6 +1469,8 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - USD varlıkta `base_currency="USD"` sonucu `"local"`la bit bit aynı.
   - Kur başlangıçta yoksa `ValueError`.
 
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g058.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
 **Dokunulacak dosyalar:** `src/stratlab/data/fx.py`, `src/stratlab/ui/logic.py`, `tests/test_fx.py`
 
 **Kapsam dışı:**
@@ -1501,6 +1503,8 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - Geç başlayan varlık başlayana kadar ağırlık almaz.
   - Aynı iki varlığın eşit ağırlıklı portföyü tek varlığın al-tut'una eşit.
   - Hata durumları.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g059.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
 **Dokunulacak dosyalar:** `src/stratlab/engine/portfolio.py`, `tests/test_portfolio.py`
 
@@ -1572,6 +1576,8 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - Aynı dağılımdan 20 bağımsız çift (sabit tohumlar) → `p_value` < 0,05 olan çift sayısı ≤ 3.
   - Aynı tohum → aynı sonuç.
   - Hata durumları.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g061.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
 **Dokunulacak dosyalar:** `src/stratlab/validation/sharpe_test.py`, `tests/test_sharpe_test.py`
 
