@@ -1381,13 +1381,18 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Bitme şartı (test):**
 - `src/stratlab/ui/workshop.py` (saf fonksiyonlar):
-  - `trade_list(prices, positions) -> pd.DataFrame`: her işlem için giriş tarihi, giriş fiyatı, çıkış tarihi, çıkış fiyatı, yön, getiri, gün sayısı. Açık kalan işlemde çıkış boş, getiri son kapanışla.
+  - `trade_list(prices, positions) -> pd.DataFrame`: her işlem bir satır; sütunlar `giris_tarihi`, `giris_fiyati`, `cikis_tarihi`, `cikis_fiyati`, `yon` (`uzun`/`kisa`), `getiri`, `gun`.
+    - İşlem, pozisyonun 0'dan çıktığı günün kapanışında açılır; 0'a döndüğü ya da yön değiştirdiği günün kapanışında kapanır (yön değişiminde aynı gün yeni işlem açılır).
+    - `getiri`: uzunda `çıkış / giriş − 1`, kısada `1 − çıkış / giriş`. `gun`: giriş ile çıkış arasındaki işlem günü sayısı.
+    - Açık kalan işlemde `cikis_tarihi` ve `cikis_fiyati` boş (NaT/NaN); `getiri` ve `gun` son kapanışla.
   - `save_card(name, giris, cikis, yon, hypothesis, directory=None) -> Path`:
     - Kart `veri/stratejiler/{ad}.json` dosyasına yazılır (`STRATLAB_STRATEJI_DIR` ile değişir).
+    - Kart içeriği: `{"name", "giris", "cikis", "yon", "hypothesis"}` (G-072 bu biçimi okur).
+    - Ad boş ya da dosya adı olamayacak karakter içeriyorsa (`/`, `\`, `..`) `ValueError`. `yon` `uzun` ya da `kisa`.
     - Aynı ad varsa `ValueError` (üzerine yazılmaz).
     - Formüller kaydetmeden önce doğrulanır.
   - `load_cards(directory=None) -> list[dict]`.
-- `src/stratlab/ui/pages/4_Atolye.py`:
+- `src/stratlab/ui/pages/4_Atolye.py` (bileşen anahtarları testler için sabit: `atolye_symbol`, `atolye_giris`, `atolye_cikis`, `atolye_yon`, `atolye_run`, `atolye_kart_adi`, `atolye_hipotez`, `atolye_kaydet`; formül ve kart adı `text_input`, hipotez `text_area`, yön `selectbox`, ikisi düğme; veritabanı `STRATLAB_DB`, yoksa `results/sonuclar.sqlite`):
   - Sembol, tarih, maliyet, giriş/çıkış formülü, yön.
   - "Çalıştır": `run_selected(..., strategy="formul", params=...)` ve her çalıştırma deneme olarak kaydedilir (`log_trial`, kaynak `"atolye"`).
   - Metrik tablosu ve al-tut karşılaştırması.
@@ -1399,6 +1404,8 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - `trade_list`: elle hesaplanmış 2 işlemli örnek (biri açık kalan).
   - Kart kaydet, yükle; aynı ad hatası; hatalı formülle kayıt hatası.
   - `AppTest`: sayfa sahte kaynakla açılır, çalıştırınca metrikler ve işlem listesi görünür, veritabanında `atolye` kaynaklı 1 deneme olur.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g070.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
 **Dokunulacak dosyalar:** `src/stratlab/ui/workshop.py`, `src/stratlab/ui/pages/4_Atolye.py`, `tests/test_workshop.py`
 
