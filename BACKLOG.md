@@ -1188,7 +1188,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `compute("rsi", prices)` → tek sütunlu (`rsi`) tablo, `rsi(prices["close"], 14)` ile aynı; `get("rsi").levels` → `(30, 70)`
 
-## [ ] G-065: Formül dili (gösterge ve koşul yazma)
+## [x] G-065: Formül dili (gösterge ve koşul yazma)
 
 Önce G-064 bitmeli.
 
