@@ -139,9 +139,11 @@ register(IndicatorDef(
 
 register(IndicatorDef(
     name="adx",
-    func=lambda prices, window=14: adx_fn(prices["high"], prices["low"], prices["close"], window=window),
+    # İlk çıktı "adx": sütun verilmeyen eski kurallar (G-042) ADX çizgisini kullanıyordu.
+    func=lambda prices, window=14: adx_fn(prices["high"], prices["low"], prices["close"], window=window)[
+        ["adx", "plus_di", "minus_di"]],
     param_specs={"window": {"type": "int", "min": 1, "max": 200, "step": 1, "default": 14}},
-    outputs=["plus_di", "minus_di", "adx"],
+    outputs=["adx", "plus_di", "minus_di"],
     display="panel",
     levels=(25,),
     title="Ortalama Yönsel Endeks"

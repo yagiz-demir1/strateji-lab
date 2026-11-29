@@ -109,7 +109,30 @@ def test_compute_with_defaults_is_identical_to_direct_call(name, prices):
         assert len(defn.outputs) == 1
         pd.testing.assert_series_equal(result[defn.outputs[0]], expected, check_names=False, check_exact=True)
     else:
-        pd.testing.assert_frame_equal(result, expected, check_exact=True)
+        # Sütun sırası serbest (ilk çıktı kural kurucunun varsayılan sütunudur); değerler bit bit aynı.
+        assert set(defn.outputs) == set(expected.columns)
+        pd.testing.assert_frame_equal(result, expected[list(defn.outputs)], check_exact=True)
+
+
+@pytest.mark.parametrize(("name", "column"), [("adx", "adx"), ("stochastic", "k"), ("macd", "macd")])
+def test_old_rules_without_column_keep_their_meaning(name, column, prices):
+    """G-042'deki kural kurucu sütun verilmeyince bu sütunları kullanıyordu; kayıtlı kurallar aynı sonucu vermeli
+    (inceleme, 29.11: ADX'in ilk çıktısı plus_di olunca "adx > 25" kuralı sessizce +DI'ya dönüyordu)."""
+    from stratlab.strategies.rules import IndicatorSpec, indicator_series
+
+    assert registry.get(name).outputs[0] == column
+    func, inputs = DIRECT[name]
+    pd.testing.assert_series_equal(indicator_series(prices, IndicatorSpec(name)),
+                                   func(*inputs(prices))[column], check_names=False, check_exact=True)
+
+
+def test_indicator_names_function_and_list_are_plain_lists():
+    """Arayüz INDICATOR_NAMES.index("rsi") çağırır; liste içe aktarınca dolu olmalı (inceleme, 29.11)."""
+    from stratlab.strategies import rules
+
+    assert type(rules.INDICATOR_NAMES) is list
+    assert rules.INDICATOR_NAMES.index("rsi") > 0
+    assert rules.indicator_names()[0] == "close"
 
 
 def test_compute_passes_given_params(prices):

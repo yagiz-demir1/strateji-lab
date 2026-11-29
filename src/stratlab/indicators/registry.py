@@ -92,20 +92,13 @@ def load_plugins(package: str = "stratlab.indicators.plugins") -> list[str]:
 
     Döner: yüklenen modül adları.
     """
-    try:
-        pkg = importlib.import_module(package)
-    except ModuleNotFoundError:
-        return []
+    pkg = importlib.import_module(package)  # yanlış paket adı sessizce yutulmaz (strategies/registry.py gibi)
     loaded = []
-    if hasattr(pkg, "__path__"):
-        for info in pkgutil.iter_modules(pkg.__path__):
-            importlib.import_module(f"{package}.{info.name}")
-            loaded.append(info.name)
+    for info in pkgutil.iter_modules(pkg.__path__):
+        importlib.import_module(f"{package}.{info.name}")
+        loaded.append(info.name)
     return loaded
 
 
-# Yerleşik göstergeleri otomatik kaydet
-try:
-    import stratlab.indicators.builtin  # noqa: F401
-except (ImportError, ModuleNotFoundError):
-    pass
+# Yerleşik göstergeleri otomatik kaydet (builtin bu modülden sadece yukarıda tanımlı adları alır).
+import stratlab.indicators.builtin  # noqa: E402,F401

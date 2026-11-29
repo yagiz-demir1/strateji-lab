@@ -5,11 +5,7 @@ import pandas as pd
 import numpy as np
 import pytest
 from stratlab.indicators import registry
-# builtin import edilince göstergeler kaydedilmeli
-try:
-    import stratlab.indicators.builtin as _builtin
-except (ImportError, ModuleNotFoundError):
-    _builtin = None
+import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kaydedilir)
 
 @pytest.fixture
 def prices():

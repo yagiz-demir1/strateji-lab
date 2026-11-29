@@ -16,18 +16,11 @@ import pytest
 
 import stratlab.strategies  # noqa: F401  (yerleşik stratejiler kayıt sistemine eklenir)
 from stratlab.indicators import registry
-try:
-    import stratlab.indicators.builtin  # noqa: F401
-except (ImportError, ModuleNotFoundError):
-    pass
 from stratlab.strategies import registry as strategy_registry
 from stratlab.strategies.rules import IndicatorSpec, indicator_series
 
-try:
-    strategy_registry.load_plugins()
-    registry.load_plugins()
-except (AttributeError, ImportError, ModuleNotFoundError):
-    pass
+strategy_registry.load_plugins()
+registry.load_plugins()
 
 N_DAYS = 700
 CUTS = [260, 333, 480, 699]
@@ -81,7 +74,7 @@ def test_registered_strategy_does_not_look_ahead(name, prices):
     _assert_causal(lambda df: func(df, **args), prices)
 
 
-@pytest.mark.parametrize("name", ["close"] + (registry.names() if hasattr(registry, "names") else []))
+@pytest.mark.parametrize("name", ["close"] + registry.names())
 def test_rule_builder_indicator_does_not_look_ahead(name, prices):
     """Kural kurucuda kullanılan her göstergenin her sütunu teste girer (G-064)."""
     if name == "close":
@@ -97,7 +90,7 @@ def test_rule_builder_indicator_does_not_look_ahead(name, prices):
         _assert_causal(lambda df, spec=spec: indicator_series(df, spec), prices)
 
 
-@pytest.mark.parametrize("name", registry.names() if hasattr(registry, "names") else [])
+@pytest.mark.parametrize("name", registry.names())
 def test_registered_indicator_does_not_look_ahead(name, prices):
     """Kayıtlı her göstergenin compute çıktısı (bütün sütunlar) teste girer (G-064)."""
     _assert_causal(lambda df: registry.compute(name, df), prices)

@@ -11,40 +11,16 @@ import numpy as np
 import pandas as pd
 
 
-class _IndicatorNamesList(list):
-    """Kayıtlı tüm göstergeleri (eklentiler dahil) dinamik sunan liste."""
-
-    def _refresh(self):
-        try:
-            from stratlab.indicators import registry
-
-            names = ["close"]
-            for n in registry.names():
-                if n not in names:
-                    names.append(n)
-            super().clear()
-            super().extend(names)
-        except Exception:
-            pass
-
-    def __getitem__(self, item):
-        self._refresh()
-        return super().__getitem__(item)
-
-    def __iter__(self):
-        self._refresh()
-        return super().__iter__()
-
-    def __len__(self):
-        self._refresh()
-        return super().__len__()
-
-    def __contains__(self, item):
-        self._refresh()
-        return super().__contains__(item)
+from stratlab.indicators import registry as indicator_registry
 
 
-INDICATOR_NAMES = _IndicatorNamesList()
+def indicator_names() -> list[str]:
+    """Kural kurucuda seçilebilen adlar: "close" + kayıttaki göstergeler (o anda yüklü eklentiler dahil)."""
+    return ["close"] + [name for name in indicator_registry.names() if name != "close"]
+
+
+# İçe aktarma anındaki liste (yerleşik göstergeler). Sonradan yüklenen eklentiler için indicator_names().
+INDICATOR_NAMES = indicator_names()
 OPERATORS = [">", "<", "crosses_above", "crosses_below"]
 
 
@@ -78,28 +54,18 @@ def spec_from_period(name: str, period: int) -> IndicatorSpec:
     if name == "stochastic":
         return IndicatorSpec("stochastic", {"k": int(period), "d": 3})
 
-    try:
-        from stratlab.indicators import registry
-
-        defn = registry.get(name)
-        if "window" in defn.param_specs:
-            return IndicatorSpec(name, {"window": int(period)})
-        return IndicatorSpec(name)
-    except Exception:
+    if "window" in indicator_registry.get(name).param_specs:
         return IndicatorSpec(name, {"window": int(period)})
+    return IndicatorSpec(name)
 
 
 def indicator_series(prices: pd.DataFrame, spec: IndicatorSpec) -> pd.Series:
     """Tanıma göre fiyat ya da gösterge serisini hesaplar (G-064)."""
     if spec.name == "close":
         return prices["close"]
-
-    from stratlab.indicators import registry
-
-    defn = registry.get(spec.name)
-    df = registry.compute(spec.name, prices, **spec.params)
-    col = spec.column if spec.column is not None else defn.outputs[0]
-    return df[col]
+    defn = indicator_registry.get(spec.name)
+    frame = indicator_registry.compute(spec.name, prices, **spec.params)
+    return frame[spec.column if spec.column is not None else defn.outputs[0]]
 
 
 def rule_signal(prices: pd.DataFrame, rule: Rule) -> pd.Series:
@@ -127,6 +93,8 @@ def rule_positions(prices: pd.DataFrame, entry: Rule, exit: Rule) -> pd.Series:
     """Giriş kuralı doğru olunca 1, çıkış kuralı doğru olunca 0; arada önceki pozisyon korunur."""
     entry_signal = rule_signal(prices, entry).to_numpy()
     exit_signal = rule_signal(prices, exit).to_numpy()
+    # Giriş günü 1, (giriş yoksa) çıkış günü 0, diğer günler önceki pozisyon: olayları yazıp ileri doldurmak
+    # eski gün gün döngüyle aynı sonucu verir (giriş öncelikli; başlangıç 0).
     events = np.where(entry_signal, 1.0, np.where(exit_signal, 0.0, np.nan))
     positions = pd.Series(events, index=prices.index).ffill().fillna(0.0).astype(int)
     return positions
