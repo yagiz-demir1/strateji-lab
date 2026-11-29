@@ -1,10 +1,11 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049, G-052, G-056, G-057)."""
+"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049, G-052, G-056, G-057, G-058)."""
 
 import os
 import pandas as pd
 from stratlab.data.loader import load_prices
 from stratlab.data.cleaning import clean_prices
 from stratlab.data.rates import currency_of, load_rates, daily_cash_returns
+from stratlab.data.fx import to_usd
 from stratlab.strategies import STRATEGIES
 from stratlab.strategies.registry import get as get_strategy
 from stratlab.ui.params import build_strategy
@@ -37,6 +38,7 @@ def run_selected(
     cash: bool = True,
     execution: str = "close",
     borrow_bps: float = 0.0,
+    base_currency: str = "local",
 ) -> dict:
     """Seçilen varlık ve strateji için backtest çalıştırır.
 
@@ -49,6 +51,7 @@ def run_selected(
     cash=True ise varlığın para birimine göre faiz verisi yüklenir ve nakit getirisi hesaplanır (G-052).
     execution parametresi işlemin kapanışta mı ("close") yoksa ertesi açılışta mı ("next_open")
     yapılacağını belirler (G-056). borrow_bps ise açığa satış ödünç maliyetidir (G-057).
+    base_currency="USD" seçildiğinde backtest ve nakit getirileri USD bazında hesaplanır (G-058).
     """
     if cache_dir is None:
         cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
@@ -90,8 +93,13 @@ def run_selected(
         positions = positions.loc[target_df.index]
         df = df.loc[target_df.index]
 
-    # G-052: Nakit getirisi hesaplama (split sonrası güncel df.index kullanılmalı)
-    cash_curr = currency_of(ticker)
+    # G-058: Para birimi ve nakit getirisi seçimi
+    asset_curr = currency_of(ticker)
+    if base_currency == "USD":
+        cash_curr = "USD"
+    else:
+        cash_curr = asset_curr
+
     rates = load_rates(cash_curr)
     rates_found = not rates.empty
     cash_returns = None
@@ -107,22 +115,29 @@ def run_selected(
             open_prices = open_prices.where(~bad_open).fillna(df["close"].shift(1)).fillna(df["close"])
             notes = [*notes, f"{int(bad_open.sum())} günde açılış fiyatı yoktu; önceki kapanış kullanıldı"]
 
+    close_for_bt = close
+    open_for_bt = open_prices
+    if base_currency == "USD":
+        close_for_bt = to_usd(close, asset_curr, start, end, source=source, cache_dir=cache_dir)
+        if execution == "next_open":
+            open_for_bt = to_usd(open_prices, asset_curr, start, end, source=source, cache_dir=cache_dir)
+
     strat_bt = run_backtest(
-        close, 
+        close_for_bt, 
         positions, 
         cost_bps=cost_bps, 
         cash_returns=cash_returns, 
-        open_prices=open_prices, 
+        open_prices=open_for_bt, 
         execution=execution,
         borrow_bps=borrow_bps
     )
     benchmark_positions = pd.Series(1, index=close.index)
     bench_bt = run_backtest(
-        close, 
+        close_for_bt, 
         benchmark_positions, 
         cost_bps=cost_bps, 
         cash_returns=cash_returns, 
-        open_prices=open_prices, 
+        open_prices=open_for_bt, 
         execution=execution,
         borrow_bps=borrow_bps
     )
@@ -157,4 +172,5 @@ def run_selected(
         "cash_returns": cash_returns,
         "execution": execution,
         "borrow_bps": borrow_bps,
+        "base_currency": base_currency,
     }

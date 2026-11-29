@@ -1445,7 +1445,7 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `python -m stratlab.batch --tickers AAPL --strategies macd --start 2015-01-01 --islem acilis --odunc-bps 50` → kaydedilen satırda `execution = "next_open"`, `borrow_bps = 50.0`
 
-## [ ] G-058: Döviz çevirimi (sonuçları USD bazında ölçmek)
+## [x] G-058: Döviz çevirimi (sonuçları USD bazında ölçmek)
 
 **Hedef:** TL ve EUR varlıkların sonuçları USD bazında da ölçülebilsin. Bugün BIST sonuçları nominal TL'de ve piyasalar birbiriyle karşılaştırılamıyor.
 
