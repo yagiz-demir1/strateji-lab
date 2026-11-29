@@ -44,6 +44,28 @@ def _read_coverage(meta_path: Path, cached: pd.DataFrame) -> tuple[pd.Timestamp,
     return cached.index.min(), cached.index.max()
 
 
+_CSV_MEMO: dict[tuple, pd.DataFrame] = {}
+_CSV_MEMO_MAX = 64
+
+
+def _read_cache_csv(cache_path: Path) -> pd.DataFrame:
+    """Önbellek CSV'sini okur; aynı dosya (yol, değişme zamanı, boyut) bu süreçte tekrar okunmaz.
+
+    Toplu çalıştırmada aynı varlık her strateji için yeniden yükleniyordu; okuma süresinin yarısı buydu.
+    Dosya değişirse (yeni veri eklenirse) anahtar değişir ve yeniden okunur. Her çağrı bir kopya döndürür.
+    float_precision="round_trip": okunan değerler kaynaktan gelenlerle bit bit aynıdır (G-049 incelemesi).
+    """
+    stat = cache_path.stat()
+    key = (str(cache_path.resolve()), stat.st_mtime_ns, stat.st_size)
+    frame = _CSV_MEMO.get(key)
+    if frame is None:
+        frame = pd.read_csv(cache_path, index_col=0, parse_dates=True, float_precision="round_trip")
+        if len(_CSV_MEMO) >= _CSV_MEMO_MAX:
+            _CSV_MEMO.pop(next(iter(_CSV_MEMO)))
+        _CSV_MEMO[key] = frame
+    return frame.copy()
+
+
 def load_prices(
     ticker: str,
     start: str,
@@ -65,13 +87,7 @@ def load_prices(
     cache_path = Path(cache_dir) / f"{ticker}.csv"
     meta_path = Path(cache_dir) / f"{ticker}.json"
 
-    # float_precision="round_trip": önbellekten okunan değerler kaynaktan gelenlerle bit bit aynı olur (G-049
-    # incelemesi; varsayılan hızlı okuyucu son basamaklarda sapıyor, bu da aynı deneyin sonucunu değiştiriyordu).
-    cached = (
-        pd.read_csv(cache_path, index_col=0, parse_dates=True, float_precision="round_trip")
-        if cache_path.exists()
-        else _normalize(None)
-    )
+    cached = _read_cache_csv(cache_path) if cache_path.exists() else _normalize(None)
     coverage = _read_coverage(meta_path, cached)
 
     parts = [cached]
