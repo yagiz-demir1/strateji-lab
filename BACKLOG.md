@@ -1177,6 +1177,8 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - Parametre hataları.
   - Geçici bir eklenti paketiyle (`tmp_path` + `sys.path`) kaydedilen gösterge kayıtta, kural kurucuda ve geleceğe bakma testinde görünür.
 
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g064.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
 **Dokunulacak dosyalar:** `src/stratlab/indicators/registry.py`, `src/stratlab/indicators/builtin.py`, `src/stratlab/indicators/plugins/__init__.py`, `src/stratlab/strategies/rules.py`, `GOSTERGE_YAZMA.md`, `tests/test_indicator_registry.py`, `tests/test_no_lookahead.py`
 
 **Kapsam dışı:**
@@ -1204,9 +1206,9 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
     - İzinli fonksiyon çağrıları (aşağıda).
   - Seri fonksiyonları (ilk argüman bir ifade):
     - `sma(x, n)`, `ema(x, n)`, `rsi(x, n)`: bugünkü fonksiyonlarla aynı.
-    - `stdev(x, n)`, `highest(x, n)`, `lowest(x, n)`: kayan pencere.
+    - `stdev(x, n)`, `highest(x, n)`, `lowest(x, n)`: kayan pencere (`x.rolling(n).std()`, `.max()`, `.min()`).
     - `shift(x, n)`: sadece n ≥ 0; negatif → `ValueError` (geleceğe bakma).
-    - `change(x, n=1)`, `abs(x)`, `log(x)`.
+    - `change(x, n=1)` = `x − shift(x, n)` (fark, yüzde değil), `abs(x)`, `log(x)` (doğal logaritma).
     - `crosses_above(a, b)`, `crosses_below(a, b)`: kural kurucudaki tanım.
   - Kayıttaki diğer göstergeler (fiyat tablosuyla çalışanlar) adıyla çağrılır. `sma`, `ema` ve `rsi` adları yukarıdaki seri fonksiyonlarıdır (öncelik onlarda):
     - Sayı argümanları `param_specs` sırasıyla eşlenir; anahtar kelimeyle de verilebilir.
@@ -1224,6 +1226,8 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - `atr(14) / close` çalışır.
   - Kaydedilen JSON gösterge kayıtta ve kural kurucuda görünür.
   - Geleceğe bakma: formül sonucu kesilmiş veride bit bit aynı.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g065.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
 **Dokunulacak dosyalar:** `src/stratlab/indicators/formula.py`, `tests/test_formula.py`
 
@@ -1428,6 +1432,8 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
   - `borrow_bps=0` bit bit aynı.
   - `--islem acilis --odunc-bps 50` ile kaydedilen çalıştırmada sütunlar `next_open` ve `50.0`.
   - Deney tanımı varsayılanları ve yanlış değerde `ValueError`.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g057.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
 **Dokunulacak dosyalar:** `src/stratlab/engine/backtest.py`, `src/stratlab/ui/logic.py`, `src/stratlab/batch.py`, `src/stratlab/results/db.py`, `src/stratlab/experiments/spec.py`, `src/stratlab/experiments/runner.py`, `tests/test_borrow_and_options.py`, `tests/test_experiments.py`
 

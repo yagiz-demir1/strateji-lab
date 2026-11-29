@@ -334,3 +334,9 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karar:** Sınır 1 → 2 (depo değişkeni `AJAN_EN_FAZLA_ACIK` ile değiştirilebilir). Açık önerisi olan görev alınmış sayılır; ajan BACKLOG'da sıradaki ilk uygun görevi alır. Uygun değil: açık bir göreve ya da işaretlenmemiş bir göreve bağlı olanlar ("Önce G-xxx bitmeli") ve açık bir öneriyle aynı kod/test dosyasına dokunanlar. ILERLEME/KARARLAR/BACKLOG ortak dosyadır, engel sayılmaz (çakışma birleştirmede çözülür).
 - **Neden:** Tek açık öneriyle ajan, öneri incelenene kadar boş bekliyordu; günlük kota kullanılmadan kalıyordu. Bağımlılık ve dosya kontrolü, ikinci önerinin birincinin değiştirdiği koda göre eski hâlden yazılmasını önler.
 - **Not:** AGENTS.md'deki "en üstteki görevi al" kuralı değişmedi; açık önerisi olan görev zaten alınmış sayılır. Sıra atlanır: G-064 açıkken G-057 yapılır (G-065…G-070 G-064'e bağlı).
+
+## 2026-11-29 · Kabul testleri Claude tarafından önceden yazılır (`tests/kabul/`)
+
+- **Karar:** Sıradaki görevler için Claude, bitme şartını önceden test olarak yazar (`tests/kabul/test_kabul_gXXX.py`). Ajan bu klasöre yazamaz (ajan kodu ve iş akışı ikisi de engeller). Görev metnine "Kabul testi" satırı eklenir; böylece test ajanın bağlamına tam girer ve ajanın düzeltme adımı bu testlerin hata çıktısını görür.
+- **Neden:** 1. haftada önerilerin 36/59'u düzeltmeyle birleşti, çoğu mantık hatası. Ajanın kendi testleri kendi yanlış anlamasını doğruluyordu. Bağımsız yazılmış test hatayı öneri açılmadan yakalar; inceleme süresi kısalır.
+- **Kural:** Kabul testi, görevin modülü ya da yeni parametresi yokken kendini atlar (`pytest.importorskip` ya da imza kontrolü); main yeşil kalır. Yazılan her kabul testi, geçici bir örnek kodla geçilebilir olduğu görülmeden eklenmez (imkânsız test ajanı 3 çalışmada durdurur).

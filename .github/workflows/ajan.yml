@@ -149,7 +149,7 @@ jobs:
         if: steps.kontrol.outputs.calis == 'true'
         run: |
           degisen=$(git status --porcelain | awk '{print $2}')
-          for yasak in HEDEF.md AGENTS.md DERSLER.md .github/; do
+          for yasak in HEDEF.md AGENTS.md DERSLER.md .github/ tests/kabul/; do
             if echo "$degisen" | grep -q "^$yasak"; then
               echo "Ajan korunan bir dosyayı değiştirdi: $yasak" >> "$GITHUB_STEP_SUMMARY"
               exit 1

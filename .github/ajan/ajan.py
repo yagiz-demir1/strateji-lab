@@ -68,7 +68,7 @@ CURSOR_LIMIT_WORDS = ("usage limit", "rate limit", "quota", "limit reached", "ou
 
 # Modelin hiçbir zaman yazamayacağı dosyalar. BACKLOG, ILERLEME ve KARARLAR'ı betik günceller.
 PROTECTED_FILES = ("HEDEF.md", "AGENTS.md", "DERSLER.md", "BACKLOG.md", "ILERLEME.md", "KARARLAR.md")
-PROTECTED_DIRS = (".github/", ".git/")
+PROTECTED_DIRS = (".github/", ".git/", "tests/kabul/")  # tests/kabul: Claude'un önceden yazdığı kabul testleri
 
 MAX_FIXES = 3  # kod yazıldıktan sonra en fazla kaç düzeltme isteği (her çalışmada)
 MAX_FAILED_RUNS = 3  # aynı görev bu kadar çalışmada bitmezse ajan durur ve insana bırakır

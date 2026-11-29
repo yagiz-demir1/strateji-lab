@@ -1163,3 +1163,9 @@ def test_select_only_prints_next_task(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.strip() == "G-014"
     monkeypatch.setenv("AJAN_ACIK_GOREVLER", "G-011, G-014")
     assert ajan.select_only(tmp_path) == 3
+
+
+def test_acceptance_tests_are_never_writable():
+    """tests/kabul/ altındaki kabul testlerini ajan değiştiremez (görev listesinde yazsa bile)."""
+    body = "**Dokunulacak dosyalar:** `src/pkg/a.py`, `tests/test_a.py`, `tests/kabul/test_kabul_g001.py`"
+    assert ajan.allowed_files(body) == ["src/pkg/a.py", "tests/test_a.py"]
