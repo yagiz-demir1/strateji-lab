@@ -93,3 +93,34 @@ def test_cached_prices_equal_source_prices_exactly(tmp_path):
     first = load_prices("X", "2020-01-01", "2021-01-01", source=source, cache_dir=str(tmp_path))
     second = load_prices("X", "2020-01-01", "2021-01-01", source=source, cache_dir=str(tmp_path))
     assert (first["close"].to_numpy() == second["close"].to_numpy()).all()
+
+
+def test_cache_file_is_read_once_per_process_and_reread_after_change(tmp_path, monkeypatch):
+    """Aynı önbellek dosyası tekrar okunmaz; dosya değişince yeniden okunur; dönen veri kopyadır."""
+    import numpy as np
+
+    from stratlab.data import loader
+
+    dates = pd.bdate_range("2020-01-01", "2021-12-31")
+    close = pd.Series(np.linspace(100, 200, len(dates)), index=dates)
+
+    def source(ticker, start, end):
+        mask = (close.index >= pd.Timestamp(start)) & (close.index < pd.Timestamp(end))
+        part = close[mask]
+        return pd.DataFrame({"open": part, "high": part, "low": part, "close": part, "volume": 1000})
+
+    reads = []
+    real_read_csv = pd.read_csv
+    monkeypatch.setattr(loader.pd, "read_csv", lambda *a, **k: reads.append(a[0]) or real_read_csv(*a, **k))
+
+    load_prices("Y", "2020-01-01", "2021-01-01", source=source, cache_dir=str(tmp_path))  # kaynaktan, dosya yazılır
+    first = load_prices("Y", "2020-01-01", "2021-01-01", source=source, cache_dir=str(tmp_path))
+    first["close"] = -1.0  # dönen veriyi değiştirmek sonraki çağrıyı etkilemez
+    second = load_prices("Y", "2020-01-01", "2021-01-01", source=source, cache_dir=str(tmp_path))
+    assert len(reads) == 1
+    assert (second["close"] > 0).all()
+
+    extended = load_prices("Y", "2020-01-01", "2021-07-01", source=source, cache_dir=str(tmp_path))  # dosya büyür
+    again = load_prices("Y", "2020-01-01", "2021-07-01", source=source, cache_dir=str(tmp_path))
+    assert len(reads) == 2  # büyütme çağrısı bellekteki eski hâli kullandı; büyüyen dosya bir kez yeniden okundu
+    assert again.index.max() == extended.index.max() >= pd.Timestamp("2021-06-30")
