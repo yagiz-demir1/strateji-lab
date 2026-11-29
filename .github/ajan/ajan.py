@@ -141,15 +141,52 @@ class Task:
 TASK_RE = re.compile(r"^## \[ \] (G-\d+): (.+)$", re.MULTILINE)
 
 
-def find_task(backlog: str) -> Task | None:
-    """BACKLOG.md'de işaretlenmemiş ilk görevi döndürür; yoksa None."""
-    match = TASK_RE.search(backlog)
-    if match is None:
-        return None
-    rest = backlog[match.end():]
-    next_heading = re.search(r"^## ", rest, re.MULTILINE)
-    end = match.end() + next_heading.start() if next_heading else len(backlog)
-    return Task(match.group(1), match.group(2).strip(), backlog[match.start():end].strip())
+DEPENDENCY_RE = re.compile(r"^Önce (.+?) bitmeli", re.MULTILINE)
+# Her öneri bunlara yazar; iki açık önerideki çakışma birleştirmede çözülür, görev seçimini engellemez.
+SHARED_FILES = {"ILERLEME.md", "KARARLAR.md", "BACKLOG.md"}
+
+
+def pending_tasks(backlog: str) -> list[Task]:
+    """BACKLOG.md'deki işaretlenmemiş görevler, sırayla."""
+    tasks = []
+    for match in TASK_RE.finditer(backlog):
+        rest = backlog[match.end():]
+        next_heading = re.search(r"^## ", rest, re.MULTILINE)
+        end = match.end() + next_heading.start() if next_heading else len(backlog)
+        tasks.append(Task(match.group(1), match.group(2).strip(), backlog[match.start():end].strip()))
+    return tasks
+
+
+def task_dependencies(task_body: str) -> list[str]:
+    """"Önce G-063, G-064 ve G-065 bitmeli." satırındaki görev numaraları."""
+    ids: list[str] = []
+    for match in DEPENDENCY_RE.finditer(task_body):
+        ids += re.findall(r"G-\d+", match.group(1))
+    return ids
+
+
+def find_task(backlog: str, busy: set[str] | frozenset[str] = frozenset()) -> Task | None:
+    """İşaretlenmemiş ilk uygun görevi döndürür; yoksa None.
+
+    `busy`: açık önerisi olan görevler (iş akışı AJAN_ACIK_GOREVLER ile verir). Bunlar alınmış sayılır.
+    Ayrıca şu görevler atlanır: bağımlı olduğu görev henüz bitmemiş (işaretlenmemiş) olanlar ve dosyaları
+    açık bir öneriyle çakışanlar (aynı dosyayı iki öneri değiştirirse ikincisi eski koda göre yazılır).
+    """
+    tasks = pending_tasks(backlog)
+    pending = {task.task_id for task in tasks}
+    busy_files: set[str] = set()
+    for task in tasks:
+        if task.task_id in busy:
+            busy_files |= set(allowed_files(task.body)) - SHARED_FILES
+    for task in tasks:
+        if task.task_id in busy:
+            continue
+        if any(dep in pending for dep in task_dependencies(task.body)):
+            continue
+        if busy_files & set(allowed_files(task.body)):
+            continue
+        return task
+    return None
 
 
 def mark_done(backlog: str, task_id: str) -> str:
@@ -1219,10 +1256,13 @@ def valid_decision(decision: str) -> bool:
 
 
 def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: str, usage: Usage,
-        draft_loader: Callable[[str], dict | None] | None = None) -> Result:
+        draft_loader: Callable[[str], dict | None] | None = None, busy: set[str] | None = None) -> Result:
     backlog = read_text(root, "BACKLOG.md")
-    task = find_task(backlog)
+    task = find_task(backlog, busy or set())
     if task is None:
+        if busy and pending_tasks(backlog):
+            return Result(False, f"Açık önerilerle ({', '.join(sorted(busy))}) çakışmayan ve bağımlılığı bitmiş görev yok; "
+                                 "birleştirme bekleniyor.")
         return Result(False, "BACKLOG.md'de bekleyen görev yok.")
     allowed = allowed_files(task.body)
     tests = [p for p in allowed if is_test_file(p)]
@@ -1439,7 +1479,23 @@ def report(result: Result, usage: Usage, model_name: str) -> None:
             handle.write(text + "\n")
 
 
+def busy_tasks_from_env() -> set[str]:
+    return {item.strip() for item in os.environ.get("AJAN_ACIK_GOREVLER", "").split(",") if item.strip()}
+
+
+def select_only(root: Path) -> int:
+    """`--sec`: model çağırmadan sıradaki uygun görevi yazar (iş akışının ön kontrolü). Yoksa 3 döner."""
+    task = find_task(read_text(root, "BACKLOG.md"), busy_tasks_from_env())
+    if task is None:
+        print("Uygun görev yok.", file=sys.stderr)
+        return 3
+    print(task.task_id)
+    return 0
+
+
 def main() -> int:
+    if "--sec" in sys.argv[1:]:
+        return select_only(Path.cwd())
     api_key = os.environ.get("GEMINI_API_KEY", "")
     if not api_key:
         print("GEMINI_API_KEY yok.", file=sys.stderr)
@@ -1496,7 +1552,7 @@ def main() -> int:
     if model_name == "openrouter" and not openrouter_key:
         print("Model 'openrouter' seçildi ama OPENROUTER_API_KEY yok.", file=sys.stderr)
         return 1
-    result = run(Path.cwd(), model_call, model_name, date.today().isoformat(), client.usage)
+    result = run(Path.cwd(), model_call, model_name, date.today().isoformat(), client.usage, busy=busy_tasks_from_env())
     report(result, client.usage, model_name)
     return 0 if result.ok else 1
 

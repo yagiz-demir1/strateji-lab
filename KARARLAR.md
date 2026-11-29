@@ -328,3 +328,9 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Neden:** 3.6 Flash'ın ayrı günlük ücretsiz hakkı var; ölçümde kolay görevi (G-062) 2 istekte bitirdi, orta görevde (G-056) 503 hataları ve istek sınırıyla kaldı. Bu yüzden en sonda: ancak diğerleri bitince denenir.
 - **Karar:** Haftalık ölçüm otomatik (`.github/ajan/olcum.py`, pazar 20:43 UTC); "düzeltmeyle" = ajan dışında birinin kod/test değiştiren commit'i. Küçük düzeltme için yaklaşık ölçü ≤10 satır.
 - **Neden:** Elle sayım hatalıydı (1. hafta 34 değiştirmeden sayılmıştı, commit'lere bakınca 22). Karar kapıları doğru sayıya dayanmalı.
+
+## 2026-11-29 · Aynı anda en fazla 2 açık ajan önerisi (bağımsız görevlerle)
+
+- **Karar:** Sınır 1 → 2 (depo değişkeni `AJAN_EN_FAZLA_ACIK` ile değiştirilebilir). Açık önerisi olan görev alınmış sayılır; ajan BACKLOG'da sıradaki ilk uygun görevi alır. Uygun değil: açık bir göreve ya da işaretlenmemiş bir göreve bağlı olanlar ("Önce G-xxx bitmeli") ve açık bir öneriyle aynı kod/test dosyasına dokunanlar. ILERLEME/KARARLAR/BACKLOG ortak dosyadır, engel sayılmaz (çakışma birleştirmede çözülür).
+- **Neden:** Tek açık öneriyle ajan, öneri incelenene kadar boş bekliyordu; günlük kota kullanılmadan kalıyordu. Bağımlılık ve dosya kontrolü, ikinci önerinin birincinin değiştirdiği koda göre eski hâlden yazılmasını önler.
+- **Not:** AGENTS.md'deki "en üstteki görevi al" kuralı değişmedi; açık önerisi olan görev zaten alınmış sayılır. Sıra atlanır: G-064 açıkken G-057 yapılır (G-065…G-070 G-064'e bağlı).
