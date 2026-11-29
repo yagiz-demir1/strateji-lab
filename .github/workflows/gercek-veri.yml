@@ -12,6 +12,20 @@ on:
         description: "Başlangıç tarihi"
         required: false
         default: "2015-01-01"
+      islem:
+        description: "İşlem zamanı (kapanis: sinyal günü kapanışı, acilis: ertesi gün açılışı)"
+        type: choice
+        options: [kapanis, acilis]
+        default: kapanis
+      odunc_bps:
+        description: "Açığa satış ödünç maliyeti (yıllık baz puan)"
+        required: false
+        default: "0"
+      para_birimi:
+        description: "Ölçüm para birimi (yerel ya da USD). Varsayılandan farklı seçenekte varsayılan Sharpe de yazılır."
+        type: choice
+        options: [yerel, USD]
+        default: yerel
 
 permissions:
   contents: read
@@ -28,10 +42,21 @@ jobs:
       - name: Kurulum
         run: bash setup.sh
       - name: Beş strateji × 21 varlık
-        run: python .github/kontrol/gercek_veri.py "${{ inputs.start || '2015-01-01' }}" | tee sonuc.md >> "$GITHUB_STEP_SUMMARY"
+        # Her satır hesaplanınca günlükte görünür (python -u); iş yarıda durdurulsa da o ana kadarki satırlar
+        # sonraki adımda özete ve artefakta yazılır.
+        run: >-
+          python -u .github/kontrol/gercek_veri.py "${{ inputs.start || '2015-01-01' }}"
+          --islem "${{ inputs.islem || 'kapanis' }}" --odunc-bps "${{ inputs.odunc_bps || '0' }}"
+          --para-birimi "${{ inputs.para_birimi || 'yerel' }}" | tee sonuc.md
+      - name: Sonuç tablosunu özete yaz
+        if: always()
+        run: cat sonuc.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
       - name: Toplu çalıştırma (sonuç veritabanı)
         if: always()
-        run: python -m stratlab.batch --tickers all --strategies all --start "${{ inputs.start || '2015-01-01' }}" --cost-bps 10 --db results/sonuclar.sqlite
+        run: >-
+          python -m stratlab.batch --tickers all --strategies all --start "${{ inputs.start || '2015-01-01' }}"
+          --cost-bps 10 --db results/sonuclar.sqlite --islem "${{ inputs.islem || 'kapanis' }}"
+          --odunc-bps "${{ inputs.odunc_bps || '0' }}"
       - name: Karşılaştırma özeti
         if: always()
         run: python .github/kontrol/karsilastirma_ozeti.py results/sonuclar.sqlite | tee -a "$GITHUB_STEP_SUMMARY"

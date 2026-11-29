@@ -1238,6 +1238,39 @@ Not (Claude, 2026-11-29): deney tanımına `cash` alanı eklenince `tests/test_e
 
 **Örnek girdi → çıktı:** `evaluate("rsi(close, 14) < 30", prices)` → `bool` seri; `parse_formula("shift(close, -1)")` → `ValueError`
 
+## [ ] G-071: İşlem seçenekleri arayüzde (işlem zamanı, ödünç maliyeti, USD, nakit getirisi)
+
+**Hedef:** G-052, G-056, G-057 ve G-058'de motora eklenen seçenekler arayüzden seçilebilsin ve sonuçta hangi ayarla çalışıldığı görünsün. Bugün arayüz hep varsayılanla çalışıyor (kapanışta işlem, ödünç yok, yerel para, nakit açık) ve kullanıcı bunu göremiyor.
+
+**Bitme şartı (test):**
+- `src/stratlab/ui/options.py`:
+  - `EXECUTION_LABELS = {"close": "Sinyal günü kapanışı", "next_open": "Ertesi gün açılışı"}`, `CURRENCY_LABELS = {"local": "Varlığın para birimi", "USD": "USD"}`.
+  - `run_options(execution="close", borrow_bps=0.0, base_currency="local", cash=True) -> dict`: `run_selected`'e verilecek dört anahtar (`execution`, `borrow_bps` float, `base_currency`, `cash`). Bilinmeyen işlem ya da para birimi, negatif ya da sayı olmayan ödünç, boolean olmayan `cash` → `ValueError`.
+  - `options_note(options, cash_currency, rates_found) -> str`: tek satırlık Türkçe özet, ör. "İşlem: Ertesi gün açılışı · Ödünç: 50 bps · Ölçüm: USD · Nakit getirisi: USD faizi". Nakit kapalıysa "kapalı"; faiz verisi yoksa para birimi ve "%0" geçer (sessizce sıfır sayıldığı görünsün).
+- `src/stratlab/ui/app.py` (kenar çubuğunda, "Çalıştır" düğmesinden önce):
+  - `st.sidebar.selectbox("İşlem zamanı", ..., key="execution_select")` (değerler `close`/`next_open`, etiketler `EXECUTION_LABELS`).
+  - `st.sidebar.number_input("Ödünç maliyeti (yıllık baz puan)", min_value=0.0, value=0.0, step=5.0, key="borrow_bps_input")`.
+  - `st.sidebar.selectbox("Ölçüm para birimi", ..., key="currency_select")` (değerler `local`/`USD`).
+  - `st.sidebar.checkbox("Nakit getirisi (faiz)", value=True, key="cash_checkbox")`.
+  - Seçimler `run_options` ile `run_selected`'e geçirilir. Sonuç başlığının altında `st.caption(options_note(...))` (`cash_currency` ve `cash_rates_found` sonuçtan) ve varsa `result["notes"]` (ör. "açılış fiyatı yoktu") gösterilir.
+- Testler:
+  - `run_options` varsayılanları ve hata durumları; `options_note` üç durumda (seçenekli, faiz yok, nakit kapalı).
+  - `AppTest`: dört bileşen varsayılan değerlerle görünür; uygulama hatasız açılır; `tests/test_ui.py`'deki tek "Çalıştır" düğmesi testi geçmeye devam eder.
+  - `AppTest`: seçenekler değiştirilip "Çalıştır"a basılınca `run_selected`'e aynı değerler gider (`stratlab.ui.logic.run_selected` sahte fonksiyonla değiştirilerek).
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g071.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/options.py`, `src/stratlab/ui/app.py`, `tests/test_ui_options.py`
+
+**Kapsam dışı:**
+- Toplu çalıştırma ve deney tanımına USD bazı (ayrı görev).
+- Karşılaştırma sayfası (`ui/pages/1_Karsilastirma.py`).
+- Grafik ve atölye sayfaları (G-066 … G-070).
+- Deneme kaydına (`log_trial`) seçeneklerin yazılması.
+
+**Örnek girdi → çıktı:** "Ertesi gün açılışı", 50 bps, USD, nakit açık → `run_selected(..., execution="next_open", borrow_bps=50.0, base_currency="USD", cash=True)`; başlığın altında "İşlem: Ertesi gün açılışı · Ödünç: 50 bps · Ölçüm: USD · Nakit getirisi: USD faizi"
+
+## [ ] G-066: Grafik sayfası: gösterge seçme, zaman dilimi, logaritmik ölçek
 ## [x] G-066: Grafik sayfası: gösterge seçme, zaman dilimi, logaritmik ölçek
 
 Önce G-063, G-064 ve G-065 bitmeli.
