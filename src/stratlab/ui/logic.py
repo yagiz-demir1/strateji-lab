@@ -1,4 +1,4 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049, G-052)."""
+"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049, G-052, G-056)."""
 
 import os
 import pandas as pd
@@ -35,6 +35,7 @@ def run_selected(
     rules: tuple | None = None,
     cutoff: str | None = None,
     cash: bool = True,
+    execution: str = "close",
 ) -> dict:
     """Seçilen varlık ve strateji için backtest çalıştırır.
 
@@ -45,6 +46,8 @@ def run_selected(
     verilirse strateji yerine kural kurucu (G-042) kullanılır; dönem kesmesi aynı biçimde uygulanır.
     cutoff verilirse dönem sınırı bu tarihtir (G-045); verilmezse kayan 2 yıl (G-030).
     cash=True ise varlığın para birimine göre faiz verisi yüklenir ve nakit getirisi hesaplanır (G-052).
+    execution parametresi işlemin kapanışta mı ("close") yoksa ertesi açılışta mı ("next_open")
+    yapılacağını belirler (G-056).
     """
     if cache_dir is None:
         cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
@@ -94,9 +97,32 @@ def run_selected(
     if cash:
         cash_returns = daily_cash_returns(df.index, rates)
 
-    strat_bt = run_backtest(close, positions, cost_bps=cost_bps, cash_returns=cash_returns)
+    # G-056: açılış fiyatı sadece next_open'da kullanılır. Gerçek veride ara sıra açılış boş ya da 0 olur
+    # (özellikle eski BIST verisi); o günlerde önceki kapanış (yoksa aynı günün kapanışı) kullanılır ve not düşülür.
+    open_prices = df["open"]
+    if execution == "next_open":
+        bad_open = ~(open_prices > 0)
+        if bad_open.any():
+            open_prices = open_prices.where(~bad_open).fillna(df["close"].shift(1)).fillna(df["close"])
+            notes = [*notes, f"{int(bad_open.sum())} günde açılış fiyatı yoktu; önceki kapanış kullanıldı"]
+
+    strat_bt = run_backtest(
+        close, 
+        positions, 
+        cost_bps=cost_bps, 
+        cash_returns=cash_returns, 
+        open_prices=open_prices, 
+        execution=execution
+    )
     benchmark_positions = pd.Series(1, index=close.index)
-    bench_bt = run_backtest(close, benchmark_positions, cost_bps=cost_bps, cash_returns=cash_returns)
+    bench_bt = run_backtest(
+        close, 
+        benchmark_positions, 
+        cost_bps=cost_bps, 
+        cash_returns=cash_returns, 
+        open_prices=open_prices, 
+        execution=execution
+    )
 
     t_count = trade_count(positions)
     h_rate = hit_rate(close, positions)
@@ -126,4 +152,5 @@ def run_selected(
         "cash_currency": cash_curr,
         "cash_rates_found": rates_found,
         "cash_returns": cash_returns,
+        "execution": execution,
     }

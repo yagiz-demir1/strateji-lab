@@ -1,4 +1,4 @@
-"""Tek varlık backtest motoru hesaplama fonksiyonları (G-044, G-051)."""
+"""Tek varlık backtest motoru hesaplama fonksiyonları (G-044, G-051, G-056)."""
 
 import numpy as np
 import pandas as pd
@@ -9,19 +9,28 @@ def run_backtest(
     positions: pd.Series,
     cost_bps: float = 0.0,
     cash_returns: pd.Series | None = None,
+    open_prices: pd.Series | None = None,
+    execution: str = "close",
 ) -> pd.DataFrame:
     """Tek varlık için komisyon, spread ve nakit getirili günlük backtest hesaplar.
 
     Pozisyonlar -1 (açığa satış) ile 1 (tam alım) arasında olabilir. Pozisyonun kullanılmayan
     kısmı (1 - |p|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır.
     Maliyet = cost_bps / 10000 * |pozisyon_degisimi|.
-    Sermaye eğrisi 1.0'dan başlar; 0. günde pozisyon alınıyorsa başlangıç maliyeti düşülür.
+
+    Yöntemler (execution):
+    - "close" (varsayılan): Sinyal ve işlem aynı günün kapanış fiyatından yapılır.
+      Sermaye eğrisi 1.0'dan başlar; 0. günde pozisyon alınıyorsa başlangıç maliyeti düşülür.
+    - "next_open": Sinyal kapanışta oluşur, işlem ertesi günün açılış fiyatından yapılır.
+      0. günün sermayesi 1'dir. i >= 1. gün için sermaye gece getirisi (s_{i-2} ile), 
+      açılış işlem maliyeti (|s_{i-1}-s_{i-2}| ile) ve gün içi getiri (s_{i-1} ile) bileşimidir.
     """
     if cost_bps < 0:
         raise ValueError("cost_bps değeri 0'dan küçük olamaz.")
 
     if len(close) != len(positions) or (cash_returns is not None and len(cash_returns) != len(close)):
         raise ValueError("close, positions ve cash_returns uzunlukları aynı olmalıdır.")
+    
     if cash_returns is not None:
         # Nakit getirisi konumla (sırayla) kullanılır; tarihleri farklı bir seri sessizce kaymasın.
         if not cash_returns.index.equals(close.index):
@@ -29,31 +38,68 @@ def run_backtest(
         if cash_returns.isna().any():
             raise ValueError("cash_returns NaN içermemelidir.")
 
-    # G-044: Pozisyon doğrulaması
     if not positions.between(-1, 1).all() or positions.isna().any():
         raise ValueError("Pozisyonlar -1 ile 1 arasında olmalı ve NaN içermemelidir.")
 
-    n = len(close)
-    close_v = close.to_numpy(dtype=float)
-    pos_v = positions.to_numpy(dtype=float)
-    cost_rate = cost_bps / 10000.0
+    if execution == "close":
+        n = len(close)
+        close_v = close.to_numpy(dtype=float)
+        pos_v = positions.to_numpy(dtype=float)
+        cost_rate = cost_bps / 10000.0
 
-    # Her gün iki çarpan: (1) önceki günün pozisyonuyla bugünkü fiyat ve nakit getirisi,
-    # (2) bugünkü pozisyon değişiminin maliyeti.
-    factors = np.empty(2 * n - 1)
-    factors[0] = 1.0 - cost_rate * abs(pos_v[0])  # 0. gün: nakitten ilk pozisyona geçiş maliyeti
-    price_ret = close_v[1:] / close_v[:-1] - 1.0
-    if cash_returns is None:
-        factors[1::2] = 1.0 + pos_v[:-1] * price_ret
+        # Her gün iki çarpan: (1) önceki günün pozisyonuyla bugünkü fiyat ve nakit getirisi, (2) bugünkü
+        # pozisyon değişiminin maliyeti. Çarpanlar sırayla dizilip np.cumprod ile soldan sağa çarpılır; eski
+        # gün gün döngüyle aynı işlemler aynı sırada yapılır (sonuç bit bit aynı, ~100 kat hızlı).
+        factors = np.empty(2 * n - 1)
+        factors[0] = 1.0 - cost_rate * abs(pos_v[0])  # 0. gün: nakitten ilk pozisyona geçiş maliyeti
+        price_ret = close_v[1:] / close_v[:-1] - 1.0
+        if cash_returns is None:
+            factors[1::2] = 1.0 + pos_v[:-1] * price_ret
+        else:
+            cash_v = cash_returns.to_numpy(dtype=float)[1:]
+            factors[1::2] = 1.0 + pos_v[:-1] * price_ret + (1.0 - np.abs(pos_v[:-1])) * cash_v
+        factors[2::2] = 1.0 - cost_rate * np.abs(pos_v[1:] - pos_v[:-1])
+        equity_values = np.cumprod(factors)[0::2]
+    
+    elif execution == "next_open":
+        if open_prices is None:
+            raise ValueError("execution='next_open' için open_prices verilmelidir.")
+        if not open_prices.index.equals(close.index):
+            raise ValueError("open_prices ile close aynı tarihlere sahip olmalıdır.")
+        if open_prices.isna().any():
+            raise ValueError("open_prices NaN içermemelidir.")
+        if (open_prices <= 0).any():
+            raise ValueError("open_prices değerleri pozitif olmalıdır.")
+
+        n = len(close)
+        close_v = close.to_numpy(dtype=float)
+        open_v = open_prices.to_numpy(dtype=float)
+        pos_v = positions.to_numpy(dtype=float)
+        cost_rate = cost_bps / 10000.0
+        nakit_v = cash_returns.to_numpy(dtype=float) if cash_returns is not None else np.zeros(n)
+
+        day_factors = np.ones(n)
+        if n > 1:
+            # j=1..n-1 için prev_pos=s_{j-1}, pprev_pos=s_{j-2}
+            # s_{-1} = 0 varsayıldığı için ilk günlerin pozisyonları 0 ile beslenir.
+            prev_pos = np.concatenate(([0.0], pos_v[:-1]))
+            pprev_pos = np.concatenate(([0.0, 0.0], pos_v[:-2]))
+            
+            ov_ret = open_v[1:] / close_v[:-1] - 1.0
+            id_ret = close_v[1:] / open_v[1:] - 1.0
+            
+            overnight = 1.0 + pprev_pos[1:] * ov_ret
+            cost = 1.0 - cost_rate * np.abs(prev_pos[1:] - pprev_pos[1:])
+            intraday = 1.0 + prev_pos[1:] * id_ret + (1.0 - np.abs(prev_pos[1:])) * nakit_v[1:]
+            
+            day_factors[1:] = overnight * cost * intraday
+            
+        equity_values = np.cumprod(day_factors)
+    
     else:
-        # G-051: pozisyonun fiyat getirisi + kullanılmayan kısmın (1 − |p|) nakit getirisi
-        cash_v = cash_returns.to_numpy(dtype=float)[1:]
-        factors[1::2] = 1.0 + pos_v[:-1] * price_ret + (1.0 - np.abs(pos_v[:-1])) * cash_v
-    factors[2::2] = 1.0 - cost_rate * np.abs(pos_v[1:] - pos_v[:-1])
-    equity_values = np.cumprod(factors)[0::2]
+        raise ValueError(f"Bilinmeyen execution yöntemi: {execution}")
 
     equity = pd.Series(equity_values, index=close.index)
-    # Strateji getirileri (maliyetler dahil gerçek sermaye değişimi)
     strategy_returns = equity.pct_change().fillna(0.0)
 
     return pd.DataFrame({

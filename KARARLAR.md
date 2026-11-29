@@ -302,3 +302,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Reddedilen:** TradingView Advanced Charts: ücretsiz lisansı sadece herkese açık ve ücretsiz ortamlarda geçerli, kütüphane açık depolarda kullanılamıyor ve Pine Script'i desteklemiyor. Elle grafik incelemek için TradingView kullanılmaya devam eder; bu sistem sistematik test, deneme sayımı ve ileriye dönük kayda odaklanır.
 
 - **Açık soru:** Sistem ileride herkese açık bir siteye dönüşecek mi? (Arayüz seçimini etkiler; çekirdek iki durumda da aynı.)
+## 2026-11-29 · Ertesi gün açılışında işlem (next_open) için vektörel hesaplama
+
+- **Neden:** Python döngüsü yerine NumPy kullanılarak binlerce testin saniyeler içinde bitmesi sağlandı. Hesaplama gece getirisi, maliyet ve gün içi getiri olarak üç ayrı çarpanın birleşimiyle modülerleştirildi.
