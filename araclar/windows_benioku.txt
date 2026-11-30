@@ -1,0 +1,27 @@
+strateji-lab - Windows programı
+================================
+
+Açmak
+-----
+1. StratejiLab.exe'ye çift tıklayın. Python ya da başka bir şey kurmanız gerekmez.
+2. Windows "Windows bilgisayarınızı korudu" derse: "Ek bilgi" -> "Yine de çalıştır".
+   (Program imzalı değil; bu uyarı imzasız her programda çıkar.)
+3. Siyah bir pencere açılır, birkaç saniye sonra uygulama Chrome'da (yoksa Edge'de) açılır.
+   Açılış 10-30 saniye sürebilir: program her açılışta kendini geçici bir klasöre açar.
+4. Fiyatlar ilk kez açılan her sembolde Yahoo'dan indirilir: internet gerekir.
+
+Kapatmak
+--------
+Siyah pencereyi kapatın. (Sadece tarayıcı penceresini kapatırsanız program arkada açık kalır;
+StratejiLab.exe'ye tekrar çift tıklamak yeni kopya açmaz, açık olanı gösterir.)
+
+Veriler
+-------
+İndirilen fiyatlar, finansal tablolar ve izleme listeleri burada durur:
+    %LOCALAPPDATA%\StratejiLab
+Programın yeni sürümünü indirdiğinizde veriler kaybolmaz. Hepsini silmek için bu klasörü silin.
+
+Güvenlik
+--------
+Program sadece bu bilgisayardan açılabilir (127.0.0.1); aynı ağdaki başka cihazlar bağlanamaz.
+Alım-satım yapmaz, aracı kuruma bağlanmaz, şifre ya da anahtar istemez.

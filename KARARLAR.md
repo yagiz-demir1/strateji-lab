@@ -500,3 +500,18 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-11-30 · Python stratejileri için kontrollü exec ortamı
 
 - **Neden:** Kullanıcıların esnek bir şekilde strateji yazabilmesi için Python'un dinamik yapısından faydalanıldı. `exec` kullanımı, strateji fonksiyonunu `(f, g, p)` arayüzüyle yalıtılmış bir ortamda çalıştırarak hem kullanım kolaylığı sağlar hem de gelecekteki yalıtım (sandbox) çalışmalarına temel oluşturur.
+
+## 2026-11-30 · Windows programı: PyInstaller, tek dosya, Artifacts
+
+- **Neden PyInstaller tek dosya (onefile):** kullanıcı "bir exe dosyası gibi" çift tıklayınca açılan bir program istedi.
+  Tek dosya taşınabilir; bedeli her açılışta geçici klasöre açılma (10–30 sn). Açılış çok yavaş gelirse klasör
+  biçimine (onedir, zip içinde) geçilir: daha hızlı açılır, virüs programlarının yanlış alarmı daha seyrektir.
+- **Neden Release değil Actions Artifacts:** Release herkese açık içerik yayımlamaktır; kullanıcının ayrıca izni
+  gerekir. Artifacts sadece GitHub girişiyle indirilir ve 30 gün sonra silinir.
+- **Veriler `%LOCALAPPDATA%\StratejiLab`:** program geçici klasörden çalıştığı için göreli yollar (`.cache/…`,
+  `veri/izleme_listeleri.json`) oraya yönlendirilir; yeni sürüm indirilince veriler kalır. Kullanıcının kendi
+  `STRATLAB_*` ayarları ezilmez.
+- **Programa alınmayanlar:** Streamlit, plotly, matplotlib, pytest, eski arayüz (`stratlab.ui`): web arayüzü
+  kullanmıyor; program küçülür.
+- **Yeni kütüphane:** `pyinstaller` (sadece `requirements-exe.txt`, programı oluştururken; uygulama kullanmaz).
+

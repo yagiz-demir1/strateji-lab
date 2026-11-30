@@ -24,7 +24,22 @@ Sistemi kurmak için:
 bash setup.sh
 ```
 
-## Windows'ta tek tıkla açma
+## Windows programı (kurulum gerektirmez)
+
+Yeni web arayüzünü Python kurmadan denemek için tek dosyalık program: `StratejiLab.exe`.
+
+1. **İndirmek:** GitHub'da depoya giriş yapın → **Actions** → **Windows programı** → en son yeşil çalışma →
+   sayfanın altındaki **Artifacts** bölümünden `StratejiLab-windows` (zip, ~200 MB). Zip'i açın.
+2. **Açmak:** `StratejiLab.exe`'ye çift tıklayın. Windows uyarı verirse **Ek bilgi → Yine de çalıştır**
+   (program imzalı değil). Açılış 10–30 saniye sürebilir; uygulama Chrome'da (yoksa Edge'de) açılır.
+3. **Kapatmak:** siyah pencereyi kapatın.
+4. **Veriler:** `%LOCALAPPDATA%\StratejiLab` klasöründe durur; programın yeni sürümünü indirince kaybolmaz.
+
+Program her ana dal değişikliğinde GitHub'ın Windows makinesinde yeniden oluşturulur ve önce denenir
+(`.github/workflows/windows-exe.yml`, `araclar/exe_olustur.py`); 30 gün saklanır. Kaynak koddan aynı başlatıcı:
+`python -m stratlab.web.masaustu` (deneme: `--test`, gerçek veriyle: `--test --canli AAPL`).
+
+## Windows'ta tek tıkla açma (Python ile, kaynak koddan)
 
 Komut yazmadan açmak için:
 
@@ -70,6 +85,7 @@ Saatler UTC'dir (Berlin kışın +1, yazın +2). Hiçbiri ana dala doğrudan yaz
 |---|---|---|
 | Ajan | saatte bir (:41); ajanın önerisi birleşince; kota dolunca ertesi gün Berlin 09:00'a kadar beklemede | `BACKLOG.md`'deki sıradaki görevi yapar, testler geçerse öneri açar (en fazla 2 açık öneri). Ekran görevlerinde ekran görüntüsünü taslakla karşılaştırır. |
 | Testler | her öneride ve ana dala her eklemede | bütün testler (tarayıcı ve JavaScript testleri dahil) |
+| Windows programı | kod ana dala eklenince; elle | `StratejiLab.exe`'yi oluşturur, Windows'ta dener (gerçek fiyatlar dahil), Artifacts'e koyar |
 | Endeks listeleri (haftalık) | pazartesi 05:17 | BIST 30, DAX 40, NASDAQ-100 bileşenlerini kaynaklardan okur; fark varsa öneri açar (kendiliğinden birleşmez) |
 | Sembol kontrolü (gerçek veri) | salı 06:23; sembol listesi ya da web arka ucu değişince | her sembol gerçek veriyle açılıyor mu; bilinen sorunlar `.github/kontrol/bilinen_sorunlar.csv`'de |
 | Veri arşivi | iş günleri 22:37 | kur, faiz ve emtia serilerinin o gün bilinen hâlini `kayit/arsiv` dalına ekler |
