@@ -158,3 +158,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-30 (Claude): G-080 bitti. Endeks listeleri her pazartesi kendiliğinden kontrol ediliyor (`Endeks listeleri (haftalık)`):
   - Kaynaklar: BIST 30 KAP (yedek Mynet), DAX 40 onvista (yedek Wikipedia), NASDAQ-100 Nasdaq (yedek stockanalysis). Üçü de 30.11'de bizim listeyle birebir aynı.
   - Fark varsa `altyapi/endeks-…` önerisi açılır (testler ve gerçek veri kontrolüyle); kendiliğinden birleşmez.
+- 2026-11-30 (Claude): Ekran görevleri yazıldı (ajan yapacak): G-078 göstergeler API'si, G-081 göstergeler ekranı, G-082 saatlik dilimler, G-083 izleme listeleri API'si, G-084 kendi listelerim paneli. G-078, G-082, G-083 için kabul testleri geçici örnek kodla doğrulandı (10, 6, 10 test).
