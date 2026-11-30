@@ -308,7 +308,7 @@ jobs:
       - name: Kota tablosunu güncelle
         # Model başına günlük kullanım (.ajan/kullanim.json, ajan.py yazar) kayit/kota dalındaki KOTA.md'de birikir
         # (.github/ajan/kota.py). Ana dala yazılmaz; tablo değişmediyse kaydedilmez. Bu çalışmanın özetinde de görünür.
-        # Ayrı `ajan-kota` deposu bu dalı 4 saatte bir okuyup Claude'daki kota sayfası için Hugging Face'e yükler.
+        # Ayrı `ajan-kota` deposu bu dalı 4 saatte bir okuyup kendi ana sayfasında (README) gösterir.
         if: always()
         continue-on-error: true
         run: |
