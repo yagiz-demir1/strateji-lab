@@ -1745,9 +1745,9 @@ def test_workflow_treats_busy_like_quota_and_retries_at_most_three_times():
 def test_default_chain_starts_with_the_newest_flash_and_has_more_daily_quota():
     """Her modelin kendi günlük kotası var: zincirdeki her güçlü model günlük kapasiteyi artırır."""
     assert ajan.DEFAULT_MODEL == "gemini-3.8-flash"
-    chain = ajan.DEFAULT_FALLBACK_MODEL.split(",")
-    assert chain[:2] == ["gemini-3-flash-preview", "gemini-flash-latest"]
-    assert len(ajan.strong_fallbacks(ajan.DEFAULT_FALLBACK_MODEL, allow_weak=False).split(",")) >= 4
+    strong = ajan.strong_fallbacks(ajan.DEFAULT_FALLBACK_MODEL, allow_weak=False).split(",")
+    assert strong == ["gemini-3-flash-preview", "gemini-3.7-flash", "gemini-3.5-flash"]
+    assert "gemini-flash-latest" not in strong  # 3.8 Flash'ın takma adı: aynı kota, ayrıca denemek boşa
 
 
 def test_daily_quota_message_names_which_quota_ran_out(monkeypatch, capsys):
