@@ -482,3 +482,18 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-11-30 · Finansal tablo oranlarının hesaplanması
 
 - **Neden:** Görev tanımında oranların 'son yıllık sütundan hesaplanan' olduğu belirtilmiştir. Bu nedenle bu oranlar 'period="annual"' olduğunda ve tabloda en az bir yıllık veri mevcut olduğunda hesaplanmaktadır. Çeyreklik verilerde oranlar şimdilik 'None' döner.
+
+## 2026-11-30 · Ajan saatte bir çalışıyor
+
+- **Neden:** GitHub zamanlanmış çalışmaları bu depoda 6–8 saat geciktiriyor (28–30.11: 08:41 → ~17:10, 14:41 →
+  ~21:55 UTC; pazartesi 05:17'deki endeks kontrolü de öğlene kadar başlamadı). Günde iki çalışma akşama kayıyordu.
+  Saatlik çalışma gecikse de gün içinde düzenli başlar. Yağız saatlik istedi.
+- **Boş çalışmalar ucuz:** açık öneri sınırı dolu, görev yok ya da kota dolu ise çalışma birkaç saniyede biter
+  (depo herkese açık; Actions dakikaları ücretsiz).
+- **Kota dolunca çalışma başarılı biter** (`exit_code`, `.ajan/kota_doldu`): yoksa her saat "başarısız" çalışma ve
+  bildirim olurdu. Yarım kalan iş yine `taslak/` dalına kaydedilir. Sunucu sorunu (ServiceUnavailable) kota sayılmaz;
+  sonraki saat yeniden denenir.
+- **Kota işareti `refs/ajan/kota/<Pasifik günü>` referansı:** önbellek dala bağlı olduğu için birleştirme sonrası
+  çalışmada yazılan işaret saatlik çalışmalara görünmezdi. Referans dal ya da etiket değildir: arayüzde görünmez, iş
+  akışı tetiklemez; eski günlerinki silinir. Elle başlatılan çalışma işarete bakmaz.
+
