@@ -1676,7 +1676,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** "+ Liste" → "Bankalar" yazılıp Enter → panelde "Bankalar" seçili ve boş; GARAN grafikteyken "Grafikteki sembolü ekle" → listede GARAN.
 
-## [ ] G-085: Python'la yazılan strateji (çekirdek)
+## [x] G-085: Python'la yazılan strateji (çekirdek)
 
 **Hedef:** Strateji, sitenin alt panelinde yazılacak biçimde bir Python fonksiyonu olarak yazılıp pozisyona çevrilebilsin ve geleceğe bakıp bakmadığı otomatik denetlensin. (Ekran ve kodun ayrı süreçte çalışması sonraki görevler.)
 
