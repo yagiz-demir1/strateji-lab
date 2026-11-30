@@ -1737,4 +1737,15 @@ def test_workflow_treats_busy_like_quota_and_retries_at_most_three_times():
     assert "hashFiles('.ajan/kota_doldu') == ''" not in text  # meşgulken de test/öneri adımları atlanmalı
     assert text.count("hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''") == 4
     assert "mesgul_tekrar:" in text and "fromJSON(inputs.mesgul_denemesi || '0') < 3" in text
-    assert "sleep 3600" in text and "kota.py" in text and "kayit/kota" in text
+    assert "sleep 3600" in text
+
+
+def test_workflow_sends_quota_usage_only_to_the_private_ajan_kota_repo():
+    """Kota sistemi gizli ajan-kota deposunda (30.11): strateji-lab'de kota kaydı tutulmaz, sayılar yazdırılmaz."""
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "workflows" / "ajan.yml").read_text(encoding="utf-8")
+    assert "kayit/kota" not in text and "kota.py" not in text and "--ozet" not in text
+    assert "secrets.AJAN_KOTA_TOKEN" in text and "/tmp/ajan-kota/kaydet.sh" in text
+    assert "AJAN_KOTA_TOKEN henüz eklenmemiş" in text  # anahtar yoksa ajan bozulmaz
+    assert not (Path(__file__).resolve().parent / "kota.py").exists()

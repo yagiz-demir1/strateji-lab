@@ -305,30 +305,26 @@ jobs:
               || echo "Yeni çalışma başlatılamadı; sonraki zamanlanmış çalışma devam edecek." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Kota tablosunu güncelle
-        # Model başına günlük kullanım (.ajan/kullanim.json, ajan.py yazar) kayit/kota dalındaki KOTA.md'de birikir
-        # (.github/ajan/kota.py). Ana dala yazılmaz; tablo değişmediyse kaydedilmez. Bu çalışmanın özetinde de görünür.
-        # Ayrı `ajan-kota` deposu bu dalı 4 saatte bir okuyup kendi ana sayfasında (README) gösterir.
+      - name: Kota kullanımını ajan-kota'ya gönder
+        # Kota sistemi gizli `ajan-kota` deposunda (30.11): model başına kullanım (.ajan/kullanim.json, ajan.py yazar)
+        # orada birikir, tablo orada çizilir ve deponun ana sayfasında görünür. Burada kota kaydı tutulmaz ve sayılar
+        # yazdırılmaz (bu deponun çalışma kayıtları herkese açık). Kullanım dosyası yoksa (çalışma erken bittiyse)
+        # sadece gün değişimi işlenir. Gereken: AJAN_KOTA_TOKEN (sadece ajan-kota'ya yazma izni olan anahtar).
         if: always()
         continue-on-error: true
+        env:
+          AJAN_KOTA_TOKEN: ${{ secrets.AJAN_KOTA_TOKEN }}
+          KOTA_DEPO: ${{ vars.KOTA_DEPO || 'github.com/yagiz-demir1/ajan-kota.git' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git fetch -q origin "+refs/heads/kayit/kota:refs/remotes/origin/kayit/kota" 2>/dev/null; then
-            git worktree add -q -B kayit/kota /tmp/kota-dal origin/kayit/kota
-          else
-            git worktree add -q --detach /tmp/kota-dal
-            git -C /tmp/kota-dal checkout -q --orphan kayit/kota
-            git -C /tmp/kota-dal rm -rfq .
+          if [ -z "$AJAN_KOTA_TOKEN" ]; then
+            echo "AJAN_KOTA_TOKEN henüz eklenmemiş; kota tablosu güncellenmedi." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-          python3 .github/ajan/kota.py --durum /tmp/kota-dal/kota.json --kullanim .ajan/kullanim.json \
-            --tablo /tmp/kota-dal/KOTA.md --ozet "$GITHUB_STEP_SUMMARY" > /dev/null
-          git -C /tmp/kota-dal add kota.json KOTA.md
-          if ! git -C /tmp/kota-dal diff --cached --quiet; then
-            git -C /tmp/kota-dal commit -q -m "Kota tablosu: çalışma ${{ github.run_id }}"
-            git -C /tmp/kota-dal push -q origin kayit/kota
+          if ! git clone -q --depth 1 "https://x-access-token:${AJAN_KOTA_TOKEN}@${KOTA_DEPO}" /tmp/ajan-kota; then
+            echo "ajan-kota'ya erişilemedi (AJAN_KOTA_TOKEN geçersiz ya da süresi dolmuş olabilir)." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
-          git worktree remove --force /tmp/kota-dal
+          bash /tmp/ajan-kota/kaydet.sh "$PWD/.ajan/kullanim.json" "Kota tablosu: strateji-lab çalışması ${{ github.run_id }}"
 
   mesgul_tekrar:
     # Google'ın sunucuları meşgulse (503) ajanı 1 saat sonra yeniden başlatır: zamanlanmış çalışmalar bu depoda
