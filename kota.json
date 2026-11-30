@@ -3,15 +3,15 @@
   "modeller": {
     "gemini-flash-latest": {
       "ok": 0,
-      "busy": 16,
+      "busy": 18,
       "full": false,
       "last": "busy"
     },
     "gemini-3-flash-preview": {
       "ok": 20,
-      "busy": 2,
+      "busy": 6,
       "full": true,
-      "last": "full"
+      "last": "busy"
     },
     "cursor": {
       "ok": 0,
@@ -21,11 +21,11 @@
     },
     "gemini-3.6-flash": {
       "ok": 1,
-      "busy": 12,
+      "busy": 18,
       "full": false,
       "last": "busy"
     }
   },
   "on_kontrol": [],
-  "guncelleme": "2026-11-30T15:01:30.336106+00:00"
+  "guncelleme": "2026-11-30T16:26:43.819399+00:00"
 }
