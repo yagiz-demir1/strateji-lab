@@ -497,3 +497,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   çalışmada yazılan işaret saatlik çalışmalara görünmezdi. Referans dal ya da etiket değildir: arayüzde görünmez, iş
   akışı tetiklemez; eski günlerinki silinir. Elle başlatılan çalışma işarete bakmaz.
 
+## 2026-11-30 · Python stratejileri için kontrollü exec ortamı
+
+- **Neden:** Kullanıcıların esnek bir şekilde strateji yazabilmesi için Python'un dinamik yapısından faydalanıldı. `exec` kullanımı, strateji fonksiyonunu `(f, g, p)` arayüzüyle yalıtılmış bir ortamda çalıştırarak hem kullanım kolaylığı sağlar hem de gelecekteki yalıtım (sandbox) çalışmalarına temel oluşturur.
