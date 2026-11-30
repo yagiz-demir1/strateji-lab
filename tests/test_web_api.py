@@ -4,7 +4,6 @@ Testler internete çıkmaz: sahte fiyat kaynağı ve geçici veri deposu kullan�
 """
 
 import mimetypes
-import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -301,3 +300,22 @@ def test_simultaneous_first_requests_download_once(tmp_path):
         thread.join()
     assert statuses == [200, 200, 200]
     assert source.calls == 1
+
+
+def test_indicator_uses_the_same_cleaned_candles_as_the_chart(tmp_path):
+    """Ham veride tekrar eden gün ve boş kapanış varken de göstergenin her noktası bir mumun zamanında (inceleme)."""
+    def dirty(ticker, start, end):
+        index = pd.DatetimeIndex(list(pd.bdate_range("2025-01-01", periods=40)) + [pd.Timestamp("2025-01-10")],
+                                 name="date")
+        close = pd.Series([100.0 + i for i in range(41)], index=index)
+        close.iloc[5] = float("nan")
+        return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1.0})
+
+    client = TestClient(create_app(source=dirty, store_root=tmp_path))
+    candles = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).json()["candles"]
+    body = client.get("/api/indicator", params={"symbol": "AAPL", "timeframe": "1d", "name": "sma",
+                                                "window": "3"}).json()
+    times = [p["time"] for p in body["series"][0]["points"]]
+    candle_times = [c["time"] for c in candles]
+    assert set(times) <= set(candle_times) and times == sorted(times)
+    assert len(times) == len(candle_times) - 2  # 3 günlük ortalama: ilk 2 mum boş

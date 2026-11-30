@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 
 from stratlab.data.store import read_prices, store_path, update_store
 from stratlab.data.symbols import get_symbol, load_symbols
+import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from stratlab.indicators import registry
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -52,6 +53,23 @@ def today() -> date:
     return datetime.now(UTC).date()
 
 
+def clean_candles(df: pd.DataFrame) -> pd.DataFrame:
+    """Grafiğin gördüğü mumlar: UTC zaman indeksi, sıralı, tekrarsız, OHLC'si dolu, boş hacim 0.
+
+    `/api/candles` ve göstergeler (`/api/indicator`) aynı mumları kullanır; böylece göstergenin her noktası bir
+    mumun zamanına denk gelir (G-078).
+    """
+    prices = ["open", "high", "low", "close"]
+    data = df[prices + ["volume"]].astype(float)
+    index = pd.DatetimeIndex(data.index)
+    index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
+    data.index = index
+    data = data[~data.index.duplicated(keep="last")].sort_index()
+    data = data.replace([float("inf"), float("-inf")], float("nan")).dropna(subset=prices)
+    data["volume"] = data["volume"].fillna(0.0)
+    return data
+
+
 def candles_to_json(df: pd.DataFrame) -> list[dict]:
     """OHLCV tablosunu grafiğin beklediği listeye çevirir: [{time, open, high, low, close, volume}].
 
@@ -64,14 +82,7 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
     """
     if df.empty:
         return []
-    prices = ["open", "high", "low", "close"]
-    data = df[prices + ["volume"]].astype(float)
-    index = pd.DatetimeIndex(data.index)
-    index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
-    data.index = index
-    data = data[~data.index.duplicated(keep="last")].sort_index()
-    data = data.replace([float("inf"), float("-inf")], float("nan")).dropna(subset=prices)
-    data["volume"] = data["volume"].fillna(0.0)
+    data = clean_candles(df)
     # asi8 indeksin birimine bağlı (pandas 3'te ns olmayabilir); farkı saniyeye bölmek her birimde doğru.
     seconds = (data.index - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)
     return [
@@ -160,7 +171,7 @@ def create_app(source=None, store_root=None) -> FastAPI:
         ]
 
     @app.get("/api/indicator")
-    async def indicator(
+    def indicator(  # async değil: indirme ve hesap sunucunun diğer isteklerini bekletmesin
         request: Request,
         symbol: str = Query(...),
         timeframe: str = Query("1d"),
@@ -168,7 +179,7 @@ def create_app(source=None, store_root=None) -> FastAPI:
     ) -> dict:
         """Belirli bir sembol ve parametreler için gösterge değerlerini hesaplar (G-078)."""
         try:
-            info = get_symbol(symbol)
+            get_symbol(symbol)
         except KeyError:
             raise HTTPException(404, f"Bilinmeyen sembol: {symbol}")
 
@@ -206,6 +217,7 @@ def create_app(source=None, store_root=None) -> FastAPI:
 
         # Verinin yüklenmesi ve hesaplama
         df, warning = read_or_download(symbol, timeframe)
+        df = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlarla aynı (G-078)
         try:
             result_df = registry.compute(name, df, **params)
         except ValueError as e:
