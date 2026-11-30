@@ -1,0 +1,49 @@
+name: Kota tablosu
+
+# Ajanın kota tablosunu (kayit/kota dalı, ajan her çalışmadan sonra yazar) Hugging Face'e yükler: sahibinin
+# hesabında gizli `ajan-kota` veri deposu. Claude'daki kota sayfası veriyi oradan okur (.github/ajan/kota_hf.py).
+# Her 4 saatte bir ve ajan tabloyu her güncellediğinde çalışır. Gün değiştiyse (Berlin 09:00) tablo sıfırlanmış
+# olarak yüklenir. Anahtar: HF_TOKEN gizli değişkeni; yoksa hiçbir şey yapmaz.
+
+on:
+  schedule:
+    - cron: "23 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kota-hf
+  cancel-in-progress: false
+
+jobs:
+  yukle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Tabloyu hazırla
+        run: |
+          if git fetch -q origin "+refs/heads/kayit/kota:refs/remotes/origin/kayit/kota" 2>/dev/null; then
+            git show origin/kayit/kota:kota.json > /tmp/kota.json
+          else
+            echo "{}" > /tmp/kota.json
+          fi
+          # Kullanım dosyası olmadan çalışır: sadece gün değiştiyse sayıları sıfırlar.
+          python3 .github/ajan/kota.py --durum /tmp/kota.json --tablo /tmp/KOTA.md --ozet "$GITHUB_STEP_SUMMARY" > /dev/null
+
+      - name: Hugging Face'e yükle
+        if: env.HF_TOKEN != ''
+        run: |
+          python3 -m pip install -q "huggingface_hub~=2.5"
+          python3 .github/ajan/kota_hf.py /tmp/kota.json /tmp/KOTA.md | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Anahtar yok
+        if: env.HF_TOKEN == ''
+        run: echo "HF_TOKEN gizli değişkeni yok; Hugging Face'e yüklenmedi." >> "$GITHUB_STEP_SUMMARY"

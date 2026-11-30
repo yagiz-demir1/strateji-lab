@@ -326,6 +326,8 @@ jobs:
           if ! git -C /tmp/kota-dal diff --cached --quiet; then
             git -C /tmp/kota-dal commit -q -m "Kota tablosu: çalışma ${{ github.run_id }}"
             git -C /tmp/kota-dal push -q origin kayit/kota
+            # Claude'daki kota sayfası için Hugging Face'e de yükle (kota.yml).
+            gh workflow run kota.yml --ref main || echo "Kota tablosu Hugging Face'e gönderilemedi; 4 saatlik çalışma gönderecek."
           fi
           git worktree remove --force /tmp/kota-dal
 
