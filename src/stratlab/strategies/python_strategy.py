@@ -4,7 +4,6 @@ Kullanıcının yazdığı Python kodunu bir strateji nesnesine dönüştürür,
 pozisyon hesaplar ve geleceğe bakma denetimi yapar.
 """
 
-import traceback
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -95,6 +94,8 @@ class ProxyG:
         self._prices = prices
 
     def __getattr__(self, name: str):
+        if name.startswith("_"):  # Python'un iç adları (kopyalama, hasattr) gösterge sayılmaz
+            raise AttributeError(name)
         try:
             defn = indicator_registry.get(name)
         except ValueError:
@@ -142,6 +143,8 @@ def compile_strategy(code: str) -> PythonStrategy:
         raise ValueError("Birden fazla @strateji fonksiyonu tanımlanamaz. Sadece bir tane tanımlanabilir.")
 
     name, func, params, direction = collected[0]
+    if direction not in ("uzun", "kisa"):
+        raise ValueError(f'yon "uzun" ya da "kisa" olmalı, "{direction}" yazılmış.')
     return PythonStrategy(name, func, params, direction)
 
 
@@ -184,7 +187,8 @@ def lookahead_dates(
                 mismatch = part_pos != full_pos.iloc[:cut]
                 diff_days.update(part_prices.index[mismatch])
         except Exception:
-            # Veri azlığı vb. nedeniyle hesaplanamazsa geç
-            continue
+            # Kesilmiş veride çalışamayan strateji denetlenemez; geçmek, geleceğe bakanı (ör. f.close.iloc[299])
+            # gizlerdi. Kesimin son günü bulgu sayılır (inceleme, 30.11).
+            diff_days.add(part_prices.index[-1])
 
     return sorted(list(diff_days))

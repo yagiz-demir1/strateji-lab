@@ -65,15 +65,15 @@ def rsi_strat(f, g, p):
     df = small_prices(100 * np.exp(np.cumsum(rng.normal(0, 0.02, 100))))
 
     # Varsayılanlar
-    pos1 = strategy.positions(df)
     rsi_vals = registry.compute("rsi", df, window=14)["rsi"]
-    expected1 = (rsi_vals < 30).astype(int) # basitleştirilmiş pozisyon testi (sadece sinyali doğrular)
-    # threshold mantığını tam test etmek için kabul testi var, burada sinyal geçişini görelim
-    assert (pos1 == 1).sum() == (rsi_vals < 30).sum() if (pos1 == 0).all() else True
 
-    # Parametre değişimi
-    pos2 = strategy.positions(df, esik=40)
-    assert (pos2 == 1).sum() >= (pos1 == 1).sum()
+    def expected(threshold):  # giriş günü 1, (giriş yoksa) çıkış günü 0, arada önceki pozisyon
+        events = np.where(rsi_vals < threshold, 1.0, np.where(rsi_vals > 70, 0.0, np.nan))
+        return pd.Series(events, index=df.index).ffill().fillna(0.0).astype(int).tolist()
+
+    # İnceleme (30.11): önceki karşılaştırma koşullu olduğu için hiçbir şey sınamıyordu.
+    assert strategy.positions(df).tolist() == expected(30)
+    assert strategy.positions(df, esik=40).tolist() == expected(40)
 
 
 def test_multi_output_indicator():
@@ -143,3 +143,42 @@ def kahin(f, g, p):
     found = lookahead_dates(strategy_cheat, df)
     assert len(found) > 0
     assert isinstance(found[0], pd.Timestamp)
+
+
+# --- İnceleme (Claude, 30.11) -----------------------------------------------------------------------------------
+
+def _prices_300():
+    rng = np.random.default_rng(114)
+    index = pd.bdate_range("2024-01-01", periods=300, name="date")
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, 300)))
+    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1.0}, index=index)
+
+
+def test_strategy_that_fails_on_cut_data_is_reported_not_skipped():
+    """Kısa veride hata veren strateji (ör. 300. günün fiyatını kullanan) denetimden sessizce geçmez."""
+    from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
+
+    cheat = compile_strategy('''
+@strateji(ad="Mutlak gelecek")
+def mutlak(f, g, p):
+    son = f.close.iloc[299]
+    return f.close < son, f.close > son
+''')
+    df = _prices_300()
+    assert lookahead_dates(cheat, df)  # boş değil
+
+
+def test_unknown_direction_is_rejected():
+    from stratlab.strategies.python_strategy import compile_strategy
+
+    with pytest.raises(ValueError, match="yon"):
+        compile_strategy("@strateji(ad='A', yon='short')\ndef a(f, g, p):\n    return f.close > 1, f.close < 1\n")
+
+
+def test_indicator_proxy_behaves_like_a_normal_object_for_private_names():
+    from stratlab.strategies.python_strategy import ProxyG
+
+    g = ProxyG(_prices_300())
+    assert not hasattr(g, "__deepcopy_hook__")  # "_" ile başlayan adlar gösterge sayılmaz (AttributeError)
+    with pytest.raises(ValueError, match="Bilinmeyen gösterge"):
+        g.boyle_bir_gosterge_yok()
