@@ -1,0 +1,123 @@
+name: Endeks listeleri (haftalık)
+
+# BIST 30, DAX 40 ve NASDAQ-100 bileşenleri kaynaklardan okunur (.github/kontrol/endeks_guncelle.py, G-080).
+# Fark varsa altyapi/endeks-<tarih> dalında öneri açılır; kendiliğinden birleştirilmez.
+# Kaynak okunamaz ya da akıl kontrolünden geçmezse (BIST 30 = 30, DAX 40 = 40, NASDAQ-100 = 100–110)
+# dosyalar değişmez ve iş akışı kırmızı olur.
+# Betik değişen önerilerde canlı kaynaklarla denenir; o zaman öneri açılmaz, sadece sonuç gösterilir.
+
+on:
+  schedule:
+    # Her pazartesi 05:17 UTC (Berlin kışın 06:17). Endeks değişiklikleri genelde pazartesi geçerli olur.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/kontrol/endeks_guncelle.py"
+      - ".github/workflows/endeks-guncelle.yml"
+
+permissions:
+  contents: write # öneri dalını göndermek için
+  pull-requests: write
+  actions: write # öneri dalında "Sembol kontrolü (gerçek veri)" iş akışını başlatmak için
+  statuses: write # öneriye test sonucunu işaretlemek için
+
+concurrency:
+  group: endeks-guncelle
+  cancel-in-progress: false
+
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ONERI: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Açık endeks önerisi var mı?
+        id: acik
+        if: env.ONERI == 'true'
+        run: |
+          n=$(gh pr list --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("altyapi/endeks-"))] | length')
+          echo "sayi=$n" >> "$GITHUB_OUTPUT"
+          if [ "$n" -gt 0 ]; then
+            echo "Açık bir endeks önerisi var; önce o incelenmeli. Bu çalışmada yeni öneri açılmaz." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Listeleri kaynaklardan oku
+        id: guncelle
+        run: |
+          set +e
+          python -u .github/kontrol/endeks_guncelle.py --cikti /tmp/endeks > /tmp/endeks.log 2>&1
+          kod=$?
+          cat /tmp/endeks.log
+          { echo "### Endeks kontrolü"; echo '```'; cat /tmp/endeks.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f /tmp/endeks/baslik.txt ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
+          exit $kod
+
+      - name: Önizleme (öneri açılmaz)
+        if: env.ONERI != 'true' && steps.guncelle.outputs.degisti == 'true'
+        run: |
+          {
+            echo "### Açılacak önerinin başlığı"
+            cat /tmp/endeks/baslik.txt
+            echo '```diff'
+            git diff veri/semboller.csv
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Testler
+        id: testler
+        if: env.ONERI == 'true' && steps.guncelle.outputs.degisti == 'true' && steps.acik.outputs.sayi == '0'
+        continue-on-error: true # sonuç öneride yazar; öneri yine açılır
+        env:
+          STRATLAB_TARAYICI_ZORUNLU: "1"
+        run: |
+          bash setup.sh > /tmp/kurulum.txt 2>&1
+          set -o pipefail
+          python -m pytest -q 2>&1 | tail -n 25 | tee /tmp/testler.txt
+
+      - name: Öneri aç
+        if: env.ONERI == 'true' && steps.guncelle.outputs.degisti == 'true' && steps.acik.outputs.sayi == '0'
+        run: |
+          baslik=$(head -n 1 /tmp/endeks/baslik.txt)
+          dal="altyapi/endeks-$(date -u +%Y-%m-%d)-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$dal"
+          git add veri/semboller.csv veri/semboller_kaynak.md
+          git commit -m "$baslik"
+          git push origin "$dal"
+          cp /tmp/endeks/aciklama.md /tmp/aciklama.md
+          {
+            echo ""
+            echo "## Testler"
+            if [ "${{ steps.testler.outcome }}" = "success" ]; then
+              echo "Bütün testler bu çalışmada geçti."
+            else
+              echo "⚠️ Testler bu çalışmada geçmedi (son satırlar):"
+              echo '```'
+              cat /tmp/testler.txt 2>/dev/null
+              echo '```'
+            fi
+            echo ""
+            echo "\"Sembol kontrolü (gerçek veri)\" bu dalda ayrıca başlatıldı; sonucu öneri sayfasında görünür."
+            echo ""
+            echo "---"
+            echo "Çalışma: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } >> /tmp/aciklama.md
+          gh pr create --base main --head "$dal" --title "$baslik" --body-file /tmp/aciklama.md
+          if [ "${{ steps.testler.outcome }}" = "success" ]; then durum=success; else durum=failure; fi
+          gh api -X POST "repos/${{ github.repository }}/statuses/$(git rev-parse HEAD)" \
+            -f state="$durum" -f context="Endeks: testler" -f description="Testler endeks çalışmasında" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > /dev/null
+          # Bu iş akışının açtığı öneri başka iş akışlarını kendiliğinden başlatmaz; sembol kontrolü elle başlatılır.
+          gh workflow run sembol-kontrol.yml --ref "$dal" \
+            || echo "Sembol kontrolü başlatılamadı; öneri sayfasından elle başlatılabilir." >> "$GITHUB_STEP_SUMMARY"
+          echo "Öneri açıldı: $baslik" >> "$GITHUB_STEP_SUMMARY"

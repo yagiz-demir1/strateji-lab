@@ -1562,7 +1562,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** G-078 (göstergeler) önerisinin açıklamasında "Görsel kontrol: RSI paneli var, sağ ölçekte değer etiketi yok (görevde isteniyor)" ve ekran görüntüsü
 
-## [ ] G-080: Endeks listelerinin kendiliğinden güncellenmesi
+## [x] G-080: Endeks listelerinin kendiliğinden güncellenmesi
 
 **Yapan:** Claude (iş akışı ve kaynak seçimi).
 
