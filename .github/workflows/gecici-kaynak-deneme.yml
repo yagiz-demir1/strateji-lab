@@ -3,7 +3,7 @@ on:
   push:
     branches: [altyapi/g080-endeks-guncelleme]
 permissions:
-  contents: read
+  contents: write
 jobs:
   deneme:
     runs-on: ubuntu-latest
@@ -28,8 +28,11 @@ jobs:
           al ndx_resmi.html "https://www.nasdaq.com/solutions/global-indexes/nasdaq-100/companies" "text/html"
           al ndx_wiki_en.html "https://en.wikipedia.org/api/rest_v1/page/html/Nasdaq-100" "text/html"
           al ndx_stockanalysis.html "https://stockanalysis.com/list/nasdaq-100-stocks/" "text/html"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sayfalar
-          path: sayfalar/
-          retention-days: 3
+      - name: Geçici dala yaz
+        run: |
+          cd sayfalar
+          git init -q -b gecici/g080-sayfalar
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Geçici sayfalar (G-080 denemesi)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gecici/g080-sayfalar
