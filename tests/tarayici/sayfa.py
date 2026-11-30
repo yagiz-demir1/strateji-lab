@@ -42,19 +42,33 @@ class AppPage:
         self.wait_until_ready()
 
     def wait_until_ready(self, timeout: float = 20_000) -> None:
-        self.page.wait_for_function(READY_SCRIPT, timeout=timeout)
+        self._wait(READY_SCRIPT, None, timeout, "Sayfa hazır olmadı (grafik ya da hata mesajı gelmedi)")
+
+    def _wait(self, script: str, arg, timeout: float, what: str) -> None:
+        """Bekler; zaman aşımında sayfadaki hataları (JavaScript, konsol, 4xx/5xx) mesaja ekler.
+
+        Neden: sayfa bir JavaScript hatasıyla hiç açılmazsa "20 saniye doldu" demek yetmez; asıl hata
+        (ör. içe aktarılan fonksiyon yok) mesajda olmalı ki düzeltilebilsin (G-081'de üç deneme boşa gitti).
+        """
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError  # kurulu değilse testler atlanır
+
+        try:
+            self.page.wait_for_function(script, arg=arg, timeout=timeout)
+        except PlaywrightTimeoutError:
+            problems = "\n".join(f"  - {problem}" for problem in self.problems[:10]) or "  (sayfada hata görülmedi)"
+            raise AssertionError(f"{what}: {timeout / 1000:g} saniye doldu. Sayfadaki sorunlar:\n{problems}") from None
 
     def wait_for_legend(self, text: str, timeout: float = 20_000) -> None:
         """Sol üstteki mum bilgisinde `text` görünene ve mumların değerleri (Hacim satırı) gelene kadar bekler.
 
         Neden ikisi birden: yükleme sırasında başlık hemen değişir, değerler veri gelince yazılır.
         """
-        self.page.wait_for_function(
+        self._wait(
             """(text) => {
               const legend = document.getElementById('mum-bilgisi')?.textContent ?? '';
               return legend.includes(text) && legend.includes('Hacim');
             }""",
-            arg=text, timeout=timeout)
+            text, timeout, f"Mum bilgisinde {text!r} ve değerler görünmedi")
 
     def legend(self) -> str:
         return self.page.inner_text("#mum-bilgisi")
