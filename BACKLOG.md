@@ -1594,7 +1594,9 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
   - dördüncü panel göstergesinde uyarı;
   - hiçbir testte konsol hatası, JavaScript hatası ya da 4xx/5xx yok (`app.problems`).
 
-**Dokunulacak dosyalar:** `src/stratlab/web/static/index.html`, `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/indicators.js`, `src/stratlab/web/static/css/app.css`, `tests/js/indicators.test.mjs`, `tests/tarayici/test_gostergeler.py`
+**Dokunulacak dosyalar:** `src/stratlab/web/static/index.html`, `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/indicators.js`, `src/stratlab/web/static/css/app.css`, `tests/js/indicators.test.mjs`, `tests/tarayici/test_gostergeler.py`
+
+**Not (30.11):** `api.js`'e gösterge istekleri için fonksiyonlar eklenir (`fetchIndicators()`, `fetchIndicator(symbol, timeframe, name, params)`). İlk denemede `app.js` olmayan bir `api.js` fonksiyonunu içe aktardığı için sayfa hiç açılmadı; tarayıcı testlerinin hata mesajı artık sayfadaki JavaScript hatasını gösteriyor.
 
 **Kapsam dışı:** Parametre düzenleme penceresi (sonraki görev). Formülle gösterge yazma ekranı. Al/sat işaretleri (hiç yok; `HEDEF.md`).
 
