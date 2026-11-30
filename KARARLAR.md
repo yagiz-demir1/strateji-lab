@@ -535,13 +535,13 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   (`.github/ajan/kota.py`). Sayılar ajanın kendi kayıtlarından (Google kalan kotayı göstermiyor); "DOLDU" Google'ın
   günlük kota cevabıyla kesinleşir. Ana dala yazılmaz.
 
-## 2026-11-30 · Kota sayfası Claude'da, veri Hugging Face üzerinden
+## 2026-11-30 · Kota sayfası Claude'da, kota sistemi ayrı depoda (`ajan-kota`)
 
-- **Karar:** kota tablosu Claude'da ayrı bir sayfada (Yağız'ın isteği: strateji-lab dışında, 4 saatte bir kendini
-  yenileyen). Sayfa GitHub'a bağlanamıyor; Yağız'ın bağlı Hugging Face hesabını okuyabiliyor. Bu yüzden
-  `kota.yml` tabloyu 4 saatte bir ve ajan her güncellediğinde Hugging Face'teki gizli `ajan-kota` veri deposuna
-  yükler (`.github/ajan/kota_hf.py`); sayfa açılınca ve açıkken 4 saatte bir oradan okur.
-- **Neden bu yol:** diğer seçenekte Claude'un zamanlanmış görevi 4 saatte bir sayfayı güncellerdi (günde 6 Claude
-  çalışması); Yağız Claude kotası harcamayanı seçti. Bedeli: Hugging Face yazma anahtarı (`HF_TOKEN`, Yağız ekler).
-- **Yeni kütüphane:** `huggingface_hub` sadece `kota.yml` içinde kurulur; uygulama ve ajan kullanmaz.
-
+- **Karar:** kota tablosu Claude'da ayrı bir sayfada ("Ajan kotaları"); onu besleyen sistem ayrı, gizli
+  `yagiz-demir1/ajan-kota` deposunda (Yağız'ın isteği: strateji-lab dışında, 4 saatte bir kendini yenileyen).
+  strateji-lab sadece veriyi üretir: ajan her çalışmadan sonra `kayit/kota` dalına yazar. `ajan-kota` 4 saatte bir
+  bu dalı okur (depo herkese açık, anahtar gerekmez) ve Hugging Face'teki gizli `ajan-kota` veri deposuna yükler;
+  sayfa açılınca ve açıkken 4 saatte bir oradan okur, gün değiştiyse sayıları kendisi sıfırlar.
+- **Neden Hugging Face:** sayfa GitHub'a bağlanamıyor; Yağız'ın bağlı Hugging Face hesabını okuyabiliyor. Diğer
+  seçenekte Claude'un zamanlanmış görevi günde 6 kez sayfayı güncellerdi; Yağız Claude kotası harcamayanı seçti.
+- **Anahtar:** `HF_TOKEN` sadece `ajan-kota` deposunda; strateji-lab'de gerekmez.
