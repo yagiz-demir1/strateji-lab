@@ -41,6 +41,9 @@ def pyinstaller_args() -> list[str]:
 def main() -> int:
     import PyInstaller.__main__
 
+    for stream in (sys.stdout, sys.stderr):  # Windows günlüğü (cp1252) Türkçe harfte çökmesin
+        stream.reconfigure(errors="replace")
+
     PyInstaller.__main__.run(pyinstaller_args())
     exe = ROOT / "dist" / (NAME + (".exe" if sys.platform == "win32" else ""))
     print(f"Oluşturuldu: {exe} ({exe.stat().st_size / 1e6:.0f} MB)")
