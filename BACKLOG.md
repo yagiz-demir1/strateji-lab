@@ -1533,6 +1533,149 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** `get_financials("THYAO.IS")["income"][0]` → `{"key": "revenue", "title": "Hasılat", "values": [52e9, 88e9, …]}`
 
+## [ ] G-078: Web API: göstergeler
+
+**Hedef:** Grafikte gösterge çizebilmek için kayıtlı göstergelerin listesi ve hesaplanmış değerleri web API'sinden alınabilsin.
+
+**Bitme şartı (test):**
+- `src/stratlab/web/app.py`:
+  - `GET /api/indicators` → kayıt sistemindeki (G-064) her gösterge için `{name, title, display, levels, outputs, params}`.
+    - `params` = `param_specs` (tür, en az, en çok, varsayılan…). `levels` liste.
+    - Yerleşik göstergeler (`stratlab.indicators.builtin`) her zaman kayıtlı olur.
+  - `GET /api/indicator?symbol=…&timeframe=…&name=…&<parametre>=…` → `{symbol, timeframe, name, title, display, levels, params, series: [{output, points: [{time, value}]}], warning}`.
+    - Hesap, `/api/candles`'ın aynı sembol ve zaman dilimi için döndürdüğü mumlarla yapılır (aynı temizlik); `time` mumun zamanıdır (UNIX saniyesi).
+    - Boş (NaN) ve sonsuz değerler gönderilmez (ör. RSI'ın ilk 13 mumu).
+    - Parametreler sorgudan gelir ve `param_specs`'teki türe çevrilir (`int`, `float`). `params` alanı kullanılan bütün parametreleri (varsayılanlar dahil) verir.
+    - `series` sırası `outputs` sırasıdır.
+    - Hatalar (Türkçe `detail`):
+      - bilinmeyen gösterge, bilinmeyen parametre, sınır dışı değer → 400 (kayıt sisteminin mesajı);
+      - sayıya çevrilemeyen değer → 400 (mesajda parametrenin adı geçer);
+      - bilinmeyen sembol → 404; saatlik zaman dilimi `/api/candles` ile aynı davranır.
+- Testler (`tests/test_web_api.py`'ye eklenir, sahte kaynak): liste; RSI değerleri kayıt sistemiyle aynı; `int` ve `float` parametre; MACD'nin üç çıktısı; haftalık mumlar; her hata türü.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g078.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/app.py`, `tests/test_web_api.py`
+
+**Kapsam dışı:** Ekran (G-081). Formülle gösterge yazma (G-065'te var; kayıt sistemindeyse listede kendiliğinden görünür). Önbellek.
+
+**Örnek girdi → çıktı:** `GET /api/indicator?symbol=AAPL&timeframe=1d&name=rsi&window=14` → `{"name": "rsi", "display": "panel", "levels": [30, 70], "params": {"window": 14}, "series": [{"output": "rsi", "points": [{"time": 1736985600, "value": 61.2}, …]}], …}`
+
+## [ ] G-081: Web ekranı: göstergeler menüsü ve grafikte göstergeler
+
+Önce G-078 bitmeli.
+
+**Hedef:** "ƒx Göstergeler" düğmesinden gösterge seçilsin; fiyat göstergeleri mumların üstünde, panel göstergeleri grafiğin altındaki ayrı bölmede çizilsin.
+
+**Bitme şartı (test):**
+- Düğmeye `id="gostergeler"` verilir ve açılır (artık `disabled` değil). Tıklanınca `#gosterge-menusu` açılır:
+  - `/api/indicators`'daki her gösterge bir satır: `button[data-gosterge="<ad>"]`, metni Türkçe başlık.
+  - Esc ya da menünün dışına tıklama menüyü kapatır.
+- Bir göstergeye tıklanınca varsayılan parametrelerle eklenir (`/api/indicator`):
+  - `display == "fiyat"` → mumların bölmesine çizgi(ler). `panel` → grafiğin altında yeni bölme (Lightweight Charts 5: `chart.addSeries(..., paneIndex)`).
+  - `levels` → bölmede kesikli yatay çizgi.
+  - Çok çıktılı göstergelerde her çıktı ayrı renk; MACD'nin `hist` çıktısı histogram.
+  - `#grafik` öğesinin `data-bolme-sayisi` özniteliği bölme sayısıdır: sadece mumlar 1; RSI eklenince 2; SMA eklenince değişmez.
+- Mum bilgisinin altında `#gosterge-listesi`. Her gösterge bir satır:
+  - "RSI (14)" ve artı imlecin olduğu mumdaki değer(ler), Türkçe biçimde (`formatPrice`);
+  - `button[data-kaldir="<ad>"]` (×): gösterge ve boş kalan bölmesi silinir, `data-bolme-sayisi` azalır.
+- Seçili göstergeler (ad ve parametreler) tarayıcıda saklanır (`localStorage`, anahtar `stratlab.gostergeler`). Sayfa yenilenince ve sembol ya da zaman dilimi değişince yeniden çizilir.
+- Aynı gösterge iki kez eklenmez. En fazla 3 panel bölmesi; dördüncüde `#durum`'da Türkçe uyarı, ekleme yapılmaz.
+- Gösterge isteği hata verirse `#durum`'da mesaj; mumlar ve diğer göstergeler çalışmaya devam eder.
+- `static/js/indicators.js` (ekrandan bağımsız fonksiyonlar), birim testleri `tests/js/indicators.test.mjs`:
+  - `indicatorLabel(def, params)` → "RSI (14)", "Bollinger Bantları (20, 2)"; parametresiz gösterge sadece başlık.
+  - `paneLayout(selected, defs)` → her göstergenin bölme numarası: fiyat göstergeleri 0, panel göstergeleri sırayla 1, 2, 3.
+- Tarayıcı testleri (`tests/tarayici/test_gostergeler.py`, sahte veri):
+  - menü bütün göstergeleri listeliyor; Esc kapatıyor;
+  - RSI ekle → `data-bolme-sayisi` 2, `#gosterge-listesi`'nde "RSI (14)" ve bir sayı;
+  - SMA ekle → bölme sayısı değişmiyor;
+  - × ile silme;
+  - sayfa yenilenince göstergeler duruyor; sembol değişince yeniden çiziliyor;
+  - dördüncü panel göstergesinde uyarı;
+  - hiçbir testte konsol hatası, JavaScript hatası ya da 4xx/5xx yok (`app.problems`).
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/index.html`, `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/indicators.js`, `src/stratlab/web/static/css/app.css`, `tests/js/indicators.test.mjs`, `tests/tarayici/test_gostergeler.py`
+
+**Kapsam dışı:** Parametre düzenleme penceresi (sonraki görev). Formülle gösterge yazma ekranı. Al/sat işaretleri (hiç yok; `HEDEF.md`).
+
+**Örnek girdi → çıktı:** Menüden "Göreceli Güç Endeksi" tıklanır → grafiğin altında RSI bölmesi, 30 ve 70'te kesikli çizgi; mum bilgisinin altında "RSI (14) 56,23 ×".
+
+## [ ] G-082: Web: saatlik zaman dilimleri (1s, 2s, 4s)
+
+Önce G-076 bitmeli.
+
+**Hedef:** Grafikte 1, 2 ve 4 saatlik mumlar seçilebilsin.
+
+**Bitme şartı (test):**
+- `create_app(source=None, store_root=None, hourly_source=None)`: `hourly_source`, `intraday.load_hourly`'nin `source` parametresine verilir (testlerde sahte).
+- `/api/candles?timeframe=1h|2h|4h`:
+  - Depoda saatlik veri (`store_path(symbol, "1h")`) yoksa ya da 1 saatten eskiyse önce `intraday.update_hourly_store([symbol], source=hourly_source, root=store_root)`; sonra `intraday.read_hourly(symbol, timeframe, root=store_root)`.
+  - Yanıt günlükle aynı biçimde (`candles`, `warning`); mumun zamanı UNIX saniyesi (UTC).
+  - İndirme hatası: depoda saatlik veri yoksa 502 (mesajda sembol), varsa eski veri ve `warning`.
+  - Aynı sembolün saatlik indirmesi kilitli (günlüktekiyle aynı ilke). Günlük zaman dilimleri saatlik kaynağı çağırmaz.
+- Ön yüz: `timeframes.js`'te 1s, 2s, 4s `ready: true`; seçilince adres `#SEMBOL/4h` olur, zaman ekseninde saat görünür.
+- `tests/tarayici/sunucu.py`: sahte saatlik kaynak (sabit tohumlu, sembolün saat diliminde işlem saatleri); `RunningServer` bunu `hourly_source` olarak verir.
+- Tarayıcı testi `test_hourly_timeframes_are_disabled_until_hourly_data`'nın adı korunur (silinen test öneriyi durdurur), içeriği yeni davranışa göre değişir: düğmeler açık; 4s tıklanınca mum bilgisi "· 4s ·" gösterir ve adres `#THYAO.IS/4h` olur.
+- Testler (`tests/test_web_api.py`'ye, sahte kaynaklar): 4 saatlik mumlar; 1 saat içinde tek indirme; 502 ve uyarı; günlük mumlar saatlik kaynağı çağırmıyor. `tests/js/timeframes.test.mjs`: saatlikler hazır.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g082.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/app.py`, `src/stratlab/web/static/js/timeframes.js`, `src/stratlab/web/static/js/app.js`, `tests/test_web_api.py`, `tests/js/timeframes.test.mjs`, `tests/tarayici/sunucu.py`, `tests/tarayici/test_ana_ekran.py`
+
+**Kapsam dışı:** Saatlik veriyle strateji testi. 1 saatten kısa mumlar.
+
+**Örnek girdi → çıktı:** `GET /api/candles?symbol=THYAO.IS&timeframe=4h` → 2.11.2026 için iki mum: 10:00 ve 14:00 (İstanbul saati).
+
+## [ ] G-083: Web API: izleme listeleri
+
+Önce G-067 bitmeli.
+
+**Hedef:** Sağ paneldeki kendi listeler (G-084) için listeler API'den okunsun, kaydedilsin ve silinsin.
+
+**Bitme şartı (test):**
+- `GET /api/watchlists` → `[{name, symbols, builtin}]`: önce hazır listeler bu sırayla: `BIST30`, `DAX40`, `NASDAQ100`, `Emtia` (`builtin: true`), sonra kullanıcının listeleri (kayıt sırasıyla). Kaynak: `ui/watchlists.py` (G-067).
+- `PUT /api/watchlists/{ad}`, gövde `{"symbols": [...]}` → kaydeder (yoksa oluşturur, varsa değiştirir) ve `{name, symbols, builtin: false}` döner. Ad Türkçe harf ve boşluk içerebilir.
+  - Bilinmeyen sembol ya da boş ad → 400 (`save_watchlist`'in mesajı; bilinmeyen sembol mesajda geçer); hiçbir şey kaydedilmez.
+  - Gövde biçimi yanlış → 400 ya da 422. Hazır liste adı → 400.
+- `DELETE /api/watchlists/{ad}` → 200; hazır liste → 400; olmayan liste → 404.
+- Listeleri değiştiren istekler sadece PUT ve DELETE: başka bir sitenin formu (POST) listeleri değiştiremez (yerel sunucunun güvenliği, `KARARLAR.md` 29.11). POST → 404 ya da 405.
+- Testler (`tests/test_web_api.py`'ye; `STRATLAB_IZLEME_DOSYASI` geçici dosya): yukarıdaki her madde.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g083.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/app.py`, `tests/test_web_api.py`
+
+**Kapsam dışı:** Ekran (G-084). Kullanıcı hesapları (listeler bu bilgisayarda tutulur).
+
+**Örnek girdi → çıktı:** `PUT /api/watchlists/Bankalar` `{"symbols": ["GARAN.IS"]}` → `{"name": "Bankalar", "symbols": ["GARAN.IS"], "builtin": false}`
+
+## [ ] G-084: Web ekranı: sağ panelde kendi listelerim
+
+Önce G-083 bitmeli.
+
+**Hedef:** Sağ panelde hazır listelerin yanında kendi listeler oluşturulsun; sembol eklenip çıkarılsın, liste silinsin.
+
+**Bitme şartı (test):**
+- `#liste-secimi`: hazır listelerden (G-075) sonra kullanıcının listeleri (`/api/watchlists`'te `builtin: false` olanlar) ve "+ Liste" düğmesi (`#yeni-liste`).
+  - Tıklanınca ad alanı açılır (`input#yeni-liste-adi`, Enter ile kaydeder, Esc ile kapanır). Boş ad kabul edilmez.
+  - `prompt()`, `alert()`, `confirm()` kullanılmaz (tarayıcı testlerini kilitler).
+- Kullanıcı listesi seçiliyken:
+  - `#listeye-ekle` ("Grafikteki sembolü ekle"): o an grafikteki sembolü ekler; zaten varsa bir şey olmaz.
+  - Her satırda `button[data-cikar="<sembol>"]` (×): sembolü listeden çıkarır.
+  - `#listeyi-sil`: iki adımlı onay (ilk tıklamada düğme metni "Emin misin?" olur, ikincisi siler).
+- Hazır listelerde bu düğmeler yok.
+- Her değişiklik hemen `PUT`/`DELETE` ile kaydedilir. Hata olursa `#durum`'da Türkçe mesaj ve liste eski hâline döner.
+- Seçili liste `localStorage`'da (`stratlab.secili_liste`); sayfa yenilenince o liste açılır.
+- `lists.js`: `mergeLists(builtinLists, userLists)` → hazır listeler + kullanıcı listeleri (ekran sırası); birim testleri `tests/js/lists.test.mjs`'e.
+- `tests/tarayici/sunucu.py`: `RunningServer` geçici bir izleme dosyası kullanır (`STRATLAB_IZLEME_DOSYASI`; testten sonra eski değer geri konur).
+- Tarayıcı testleri (`tests/tarayici/test_listelerim.py`): liste oluştur; grafikteki sembolü ekle; çıkar; sayfa yenilenince liste ve seçim duruyor; iki adımlı silme; boş ad reddi; hazır listede düğmeler yok; konsol hatası yok.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/index.html`, `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/lists.js`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/css/app.css`, `tests/js/lists.test.mjs`, `tests/tarayici/sunucu.py`, `tests/tarayici/test_listelerim.py`
+
+**Kapsam dışı:** Sürükleyerek sıralama, bölüm başlıkları, son fiyat ve günlük değişim (sonraki görev).
+
+**Örnek girdi → çıktı:** "+ Liste" → "Bankalar" yazılıp Enter → panelde "Bankalar" seçili ve boş; GARAN grafikteyken "Grafikteki sembolü ekle" → listede GARAN.
+
 ## [x] G-079: Ajanın ekranı görmesi: tarayıcı testleri ve ekran görüntüsü kontrolü
 
 **Yapan:** Claude (ajan altyapısı ve iş akışları; ajan `.github/`'a yazamaz).
@@ -1596,14 +1739,9 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 ## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
 
 Ekranın parçaları:
-- **G-078 Web: göstergeler.**
-  - Kayıtlı göstergelerin listesi ve hesaplanmış seriler API'den gelir.
-  - Ön yüzde "Göstergeler" menüsü, fiyat üstü ya da alt panel (Lightweight Charts 5 panelleri).
-  - Değer etiketleri sağdaki ölçekte. Formülle yazılan göstergeler de eklenebilir.
-- **Web: saatlik zaman dilimleri açılır** (G-076'dan sonra).
-- **Web: izleme listesi paneli** (G-067'den sonra):
-  - Liste seçimi, ekle/çıkar, sürükleyerek sıralama, bölüm başlıkları.
-  - Son fiyat ve günlük değişim.
+- Göstergeler (G-078, G-081), saatlik zaman dilimleri (G-082) ve kendi listelerim (G-083, G-084) göreve çevrildi (30.11).
+- **Gösterge parametre penceresi** (G-081'den sonra): göstergenin parametreleri düzenlenir, renk seçilir.
+- **İzleme listesi 2** (G-084'ten sonra): sürükleyerek sıralama, bölüm başlıkları, son fiyat ve günlük değişim.
 - **Çizim araçları 1:**
   - Çizimlerin veri biçimi ve sembol başına kaydı (API).
   - İmleç, trend çizgisi, yatay çizgi.

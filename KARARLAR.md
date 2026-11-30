@@ -466,3 +466,16 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   elle başlatılır.
 - Açık bir endeks önerisi varken yenisi açılmaz (önce o incelenir).
 
+## 2026-11-30 · Ekran görevleri artık ajana veriliyor
+
+- **Neden:** G-079'dan beri ajan ekranı görüyor (tarayıcı testleri + ekran görüntüsü kontrolü). Ekran işlerini Claude
+  yapınca Claude'un kotası harcanıyor; ajan kendi kotasıyla çalışıyor.
+- **Nasıl:** her ekran görevi iki parçaya bölünür: önce API (kabul testi Claude'dan), sonra ekran (tarayıcı testleri
+  ajandan, görsel kontrol ve son onay incelemede). Ekran görevinde sabit öğe kimlikleri (`id`, `data-…`) görev
+  metninde yazılır; testler bunlara dayanır.
+- **Ekran görevlerinde `prompt()`, `alert()`, `confirm()` yok:** tarayıcı testlerini kilitler. Onay iki adımlı düğmeyle.
+- **Listeleri değiştiren istekler sadece PUT/DELETE:** başka bir sitenin formu (POST) yerel sunucudaki listeleri
+  değiştiremesin; PUT/DELETE'i tarayıcı başka siteden izinsiz göndermez.
+- **Seçimler şimdilik tarayıcıda (`localStorage`):** kullanıcı hesapları gelene kadar (en son faz) göstergeler ve
+  seçili liste bu tarayıcıda saklanır; izleme listeleri ise sunucuda (dosya).
+
