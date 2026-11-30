@@ -308,6 +308,7 @@ jobs:
       - name: Kota tablosunu güncelle
         # Model başına günlük kullanım (.ajan/kullanim.json, ajan.py yazar) kayit/kota dalındaki KOTA.md'de birikir
         # (.github/ajan/kota.py). Ana dala yazılmaz; tablo değişmediyse kaydedilmez. Bu çalışmanın özetinde de görünür.
+        # Ayrı `ajan-kota` deposu bu dalı 4 saatte bir okuyup Claude'daki kota sayfası için Hugging Face'e yükler.
         if: always()
         continue-on-error: true
         run: |
@@ -326,8 +327,6 @@ jobs:
           if ! git -C /tmp/kota-dal diff --cached --quiet; then
             git -C /tmp/kota-dal commit -q -m "Kota tablosu: çalışma ${{ github.run_id }}"
             git -C /tmp/kota-dal push -q origin kayit/kota
-            # Claude'daki kota sayfası için Hugging Face'e de yükle (kota.yml).
-            gh workflow run kota.yml --ref main || echo "Kota tablosu Hugging Face'e gönderilemedi; 4 saatlik çalışma gönderecek."
           fi
           git worktree remove --force /tmp/kota-dal
 
