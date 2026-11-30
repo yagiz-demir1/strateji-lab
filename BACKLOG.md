@@ -1533,7 +1533,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** `get_financials("THYAO.IS")["income"][0]` → `{"key": "revenue", "title": "Hasılat", "values": [52e9, 88e9, …]}`
 
-## [ ] G-078: Web API: göstergeler
+## [x] G-078: Web API: göstergeler
 
 **Hedef:** Grafikte gösterge çizebilmek için kayıtlı göstergelerin listesi ve hesaplanmış değerleri web API'sinden alınabilsin.
 
