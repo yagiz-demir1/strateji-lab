@@ -1717,6 +1717,56 @@ def rsi_donus(f, g, p):
 ```
 `compile_strategy(kod).positions(fiyatlar, alt=40)` → RSI 40'ın altına inince 1, 70'i geçince 0.
 
+## [ ] G-087: Web API: finansal tablolar
+
+**Hedef:** Finansallar sekmesi (G-088) için seçili hissenin finansal tabloları web API'sinden alınsın.
+
+**Bitme şartı (test):**
+- `create_app(..., financials_source=None)`: `financials_source`, `fundamentals.get_financials`'ın `source` parametresine verilir (testlerde sahte).
+- `GET /api/financials?symbol=…&period=annual|quarterly` (varsayılan `annual`) → `get_financials`'ın sonucu olduğu gibi (JSON; eksik değer `null`).
+  - Önbellek: `store_root` verilmişse `store_root / "finansallar"`, verilmemişse `get_financials`'ın varsayılanı.
+  - Hisse olmayan varlık → 200, `available: false` ve mesaj; kaynak çağrılmaz.
+  - Bilinmeyen sembol → 404. Geçersiz dönem → 400 (mesajda dönem). Kaynak hatası → 502 (mesajda sembol ve hata).
+  - Uç nokta `async` değil (indirme sunucunun diğer isteklerini bekletmesin; G-078 incelemesi).
+- Testler (`tests/test_web_api.py`'ye, sahte kaynak, geçici klasör): yıllık ve çeyreklik, önbellek (ikinci istekte kaynak çağrılmıyor), hisse olmayan varlık, her hata türü.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g087.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/app.py`, `tests/test_web_api.py`
+
+**Kapsam dışı:** Ekran (G-088). Yeni kalem ya da oran (G-077'deki liste kullanılır).
+
+**Örnek girdi → çıktı:** `GET /api/financials?symbol=THYAO.IS` → `{"available": true, "columns": ["2022", "2023", "2024"], "income": [{"key": "revenue", "title": "Hasılat", "values": [260.0, 474.0, 690.0]}, …], "stats": {"market_cap": 4.04e11, …}, …}`
+
+## [ ] G-088: Web ekranı: Finansallar sekmesi (özet ve tablolar)
+
+Önce G-087 bitmeli.
+
+**Hedef:** Üstteki "Finansallar" sekmesi açılsın; seçili hissenin özet oranları ve gelir tablosu, bilanço, nakit akışı tabloları yıllık ya da çeyreklik görünsün (taslak: `tests/tarayici/referans/finansallar.png`).
+
+**Bitme şartı (test):**
+- Üst sekmeler: `a#sekme-grafik` ve `a#sekme-finansallar` (artık kapalı değil). Finansallar seçilince adres `#SEMBOL/finansallar` olur; grafik alanı gizlenir, `section#finansallar` görünür. "Grafik"e dönünce son zaman dilimiyle grafik açılır. Arama ve sağ paneldeki listeden sembol seçmek Finansallar'dayken de çalışır (o sembolün tabloları gelir).
+- `section#finansallar` içinde:
+  - `#finansal-baslik`: şirket adı, sembol, para birimi.
+  - Dönem düğmeleri `button[data-donem="annual"]` ("Yıllık") ve `button[data-donem="quarterly"]` ("Çeyreklik"); seçili olanda `aria-pressed="true"`.
+  - `#finansal-ozet`: 7 kart (`.kart`, her birinde etiket ve değer): Piyasa değeri, F/K, PD/DD, Temettü verimi, Net kâr marjı, Özsermaye kârlılığı, Borç/özsermaye. Değer yoksa "–".
+  - Tablo düğmeleri `button[data-tablo="gelir|bilanco|nakit"]`; `table#finansal-tablo`: başlık satırında "Kalem" ve dönem sütunları (`columns`), her kalem bir satır (`tr[data-kalem="<key>"]`), değer yoksa "–". Tablonun üstünde birim: "milyar ₺" gibi.
+  - Hisse olmayan varlıkta (`available: false`) kartlar ve tablo yerine `#finansal-mesaj`'da API'nin mesajı.
+  - Yüklenirken "Yükleniyor…"; hata (502) olursa `#durum`'da Türkçe mesaj.
+- `static/js/financials.js` (ekrandan bağımsız), birim testleri `tests/js/financials.test.mjs`:
+  - `formatAmount(value, currency)`: büyüklüğe göre "bin", "mn", "mr", "tn" ve para simgesi (TRY ₺, USD $, EUR €), Türkçe ondalık: `404e9, "TRY"` → "404 mr ₺"; `1.234e6, "USD"` → "1,23 mn $"; `null` → "–"; eksi değer eksi işaretiyle.
+  - `formatRatio(value, kind)`: `kind="yuzde"` → `0.142` → "%14,2"; `kind="kat"` → `4.1` → "4,1"; `null` → "–".
+  - `tableUnit(rows, currency)`: tablodaki en büyük mutlak değere göre ortak birim ("milyar ₺").
+- `tests/tarayici/sunucu.py`: sahte finansal kaynak (sabit değerler, bir kalem eksik); `RunningServer` bunu `financials_source` olarak verir.
+- `tests/tarayici/ekran_goruntusu.py`: `SCREENS`'e `"finansallar.png": "#THYAO.IS/finansallar"` eklenir (ajanın görsel kontrolü bu ekranı da görür).
+- Tarayıcı testleri (`tests/tarayici/test_finansallar.py`): sekme geçişi ve adres; 7 kart, eksik değer "–"; yıllık → çeyreklik sütunları değişiyor; üç tablo arasında geçiş; endeks (XU100.IS) için mesaj; grafiğe dönüş; konsol hatası yok.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/index.html`, `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/financials.js`, `src/stratlab/web/static/css/app.css`, `tests/js/financials.test.mjs`, `tests/tarayici/sunucu.py`, `tests/tarayici/ekran_goruntusu.py`, `tests/tarayici/test_finansallar.py`
+
+**Kapsam dışı:** Grafikler (hasılat ve net kâr, serbest nakit akışı; sonraki görev). Sağdaki bilgi kutuları. Endeks bileşenleri, emtia vadesi.
+
+**Örnek girdi → çıktı:** THYAO.IS'te "Finansallar" → adres `#THYAO.IS/finansallar`, kartlarda "Piyasa değeri 404 mr ₺", "F/K 4,1"; "Çeyreklik" → tablo sütunları "2025 Ç2", "2025 Ç3".
+
 ## [x] G-079: Ajanın ekranı görmesi: tarayıcı testleri ve ekran görüntüsü kontrolü
 
 **Yapan:** Claude (ajan altyapısı ve iş akışları; ajan `.github/`'a yazamaz).
@@ -1797,7 +1847,7 @@ Ekranın parçaları:
   - İşlem listesi (G-070), sermaye eğrisi.
   - Grafikte al/sat işareti yok (Yağız, 29.11); işlemler "İşlem listesi" sekmesinde.
 - **Kayıtlı stratejilerim:** kod dosya olarak kaydedilir ve yüklenir. Toplu çalıştırma ve deneylerde kullanılır (G-072 ile).
-- **Finansallar sekmesi** (G-077'den sonra): özet oranlar, grafikler, tablolar; eksik kalem "–".
+- **Finansallar sekmesi:** API G-087, özet ve tablolar G-088 (30.11). Kalan: grafikler (hasılat ve net kâr, serbest nakit akışı), sağdaki bilgi kutuları.
 - **Tarayıcı sayfası:** formül koşuluyla bütün sembollerde arama (G-068 çekirdeği).
 - **Yapay zeka araştırma sayfası:** aday stratejiler, deflated Sharpe, kayan pencere, final testine bir kez gönderme. Araştırma ajanı Faz 3.
 - **Streamlit arayüzünü kaldırmak:** web uygulaması aynı işleri yapınca.

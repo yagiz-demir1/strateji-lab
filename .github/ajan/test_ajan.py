@@ -1485,3 +1485,25 @@ def test_service_unavailable_is_not_marked_as_quota(tmp_path):
     model.usage = ajan.Usage()
     result = run_agent(root, model)
     assert not result.ok and not result.quota  # sunucu sorunu: sonraki saat yeniden denensin
+
+
+def test_every_screen_in_the_screenshot_folder_is_reviewed_and_shown(tmp_path, monkeypatch):
+    """Betik birden fazla ekran kaydederse (ör. finansallar.png) hepsi modele gider ve öneride görünür (30.11)."""
+    monkeypatch.setenv("GITHUB_REPOSITORY", "kisi/depo")
+    monkeypatch.setenv("GITHUB_RUN_ID", "7")
+    root, _ = make_ui_repo(tmp_path, monkeypatch)
+    original = ajan.take_screenshot
+
+    def take_two(repo_root):
+        image, detail = original(repo_root)
+        (repo_root / ".ajan" / "ekran" / "finansallar.png").write_bytes(b"\x89PNG finansal")
+        return image, detail
+
+    monkeypatch.setattr(ajan, "take_screenshot", take_two)
+    reviewer = FakeReviewer({"ok": True, "problems": []})
+    run_ui_agent(root, FakeModel([first_ui_reply()]), reviewer)
+    prompt, images = reviewer.calls[0]
+    assert images == [SCREENSHOT, b"\x89PNG finansal", REFERENCE]  # önce ana ekran, sonra diğer ekranlar, sonra taslak
+    assert "finansallar" in prompt
+    description = (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
+    assert "kayit/ekran/7/ana.png" in description and "kayit/ekran/7/finansallar.png" in description

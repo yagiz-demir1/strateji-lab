@@ -573,11 +573,18 @@ Bütün testleri geçirecek şekilde düzelt. Yazabileceğin dosyalar: {", ".joi
 "summary" alanını yaptığın değişikliğe göre güncelleyebilirsin."""
 
 
-def prompt_visual_review(task: Task, references: list[str]) -> str:
+def prompt_visual_review(task: Task, references: list[str], screens: list[str] | None = None) -> str:
     refs = ", ".join(references) if references else "yok"
+    screens = screens or ["ana"]
     return (f"Görev: {task.task_id}: {task.title}\n\n{task.body}\n\n"
-            f"Görüntüler: 1. görevden sonraki ana ekran; sonrakiler onaylı taslak ({refs}).\n"
+            f"Görüntüler: önce görevden sonraki ekranlar ({', '.join(screens)}); sonrakiler onaylı taslak ({refs}).\n"
             "Bu görevin istediği parçalarda görünen sorunları yaz.")
+
+
+def screen_images(image: Path) -> list[Path]:
+    """Betiğin kaydettiği bütün ekranlar: önce ana ekran, sonra diğerleri ada göre (ör. finansallar.png)."""
+    others = sorted(p for p in image.parent.glob("*.png") if p != image)
+    return [image, *others]
 
 
 def prompt_visual_fix(base: str, task: Task, files: str, allowed: list[str], problems: list[str]) -> str:
@@ -1470,8 +1477,9 @@ def visual_check(root: Path, task: Task, writer: "FileWriter", allowed: list[str
         return {"image": None, "problems": [], "note": "ekran görüntüsü alınamadı"}
     references = sorted((root / REFERENCE_DIR).glob("*.png"))
     try:
-        reply = review(prompt_visual_review(task, [ref.stem for ref in references]),
-                       [image.read_bytes()] + [ref.read_bytes() for ref in references])
+        screens = screen_images(image)
+        reply = review(prompt_visual_review(task, [ref.stem for ref in references], [shot.stem for shot in screens]),
+                       [shot.read_bytes() for shot in screens] + [ref.read_bytes() for ref in references])
     except (QuotaExhausted, ServiceUnavailable, ModelError) as err:
         return {"image": image, "problems": [], "note": f"model kontrolü yapılamadı ({err})"}
     raw = reply.get("problems", []) if isinstance(reply, dict) else []
@@ -1511,9 +1519,11 @@ def visual_section(visual: dict) -> list[str]:
         lines.append("- Modelin bulduğu sorunlar:")
         lines += [f"  - {problem}" for problem in visual["problems"]]
     if visual["image"] is not None:
-        name = Path(visual["image"]).name
-        url = screenshot_url(name)
-        lines += ["", f"![Ekran]({url})" if url else f"Ekran görüntüsü: `{SCREENSHOT_DIR}/{name}`"]
+        lines.append("")
+        for i, shot in enumerate(screen_images(Path(visual["image"]))):
+            url = screenshot_url(shot.name)
+            alt = "Ekran" if i == 0 else shot.stem
+            lines.append(f"![{alt}]({url})" if url else f"Ekran görüntüsü: `{SCREENSHOT_DIR}/{shot.name}`")
     lines.append("- Görünüşün son onayı incelemede (Claude ya da Yağız) verilir.")
     return lines
 
