@@ -3,14 +3,19 @@
 `veri/semboller.csv`'deki her sembol için `/api/candles` 1d, 1w ve 1mo zaman dilimleriyle istenir; veri
 Yahoo Finance'ten indirilir (testlerden ayrı, internete çıkar). Yanlış ya da artık olmayan kodlar, boş
 veri ve sunucu hataları (ör. JSON'a giremeyen NaN) burada görünür. Verisi diğerlerinden 7 günden fazla geride
-kalan sembol de sorun sayılır (ör. kod değişmiş ya da bölünmeden sonra kaynak veri vermiyor). Bir sorun bile
-varsa çıkış kodu 1.
+kalan sembol de sorun sayılır (ör. kod değişmiş ya da bölünmeden sonra kaynak veri vermiyor).
+
+Bilinen sorunlar (`bilinen_sorunlar.csv`: sembol, son tarih, neden) son tarihe kadar iş akışını kırmızı yapmaz;
+böylece kalıcı kırmızı yeni sorunları gizlemez. Yeni sorun ya da son tarihi geçmiş bilinen sorun varsa çıkış kodu 1.
+Sorunu kalmayan bilinen sembol özette "listeden çıkarılabilir" diye yazılır.
 """
 
+import csv
 import os
 import sys
 import tempfile
 import time
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -20,6 +25,7 @@ from stratlab.web.app import create_app
 
 TIMEFRAMES = ("1d", "1w", "1mo")
 STALE_DAYS = 7
+KNOWN_FILE = Path(__file__).with_name("bilinen_sorunlar.csv")
 
 
 def check(client, symbol: str) -> dict:
@@ -53,6 +59,46 @@ def has_problem(row: dict) -> bool:
     return any(not str(row[tf]).split(" ")[0].isdigit() for tf in TIMEFRAMES) or "eski" in row
 
 
+def load_known(path: Path) -> dict[str, tuple[date, str]]:
+    """Bilinen sorunlar: sembol → (son tarih, neden). Dosya yoksa boş."""
+    if not Path(path).is_file():
+        return {}
+    with open(path, encoding="utf-8", newline="") as f:
+        return {r["sembol"].strip(): (date.fromisoformat(r["son_tarih"].strip()), r["neden"].strip())
+                for r in csv.DictReader(f) if r.get("sembol", "").strip()}
+
+
+def classify(rows: list[dict], known: dict[str, tuple[date, str]], today: date) -> dict:
+    """Sorunlu satırları yeni, bilinen (süresi dolmamış) ve süresi dolmuş diye ayırır."""
+    bad = [r for r in rows if has_problem(r)]
+    new = [r for r in bad if r["symbol"] not in known]
+    active = [r for r in bad if r["symbol"] in known and today <= known[r["symbol"]][0]]
+    expired = [r for r in bad if r["symbol"] in known and today > known[r["symbol"]][0]]
+    bad_symbols = {r["symbol"] for r in bad}
+    resolved = [s for s in known if s not in bad_symbols and any(r["symbol"] == s for r in rows)]
+    return {"new": new, "known": active, "expired": expired, "resolved": resolved, "known_info": known,
+            "failed": bool(new or expired)}
+
+
+def summary(rows: list[dict], result: dict) -> str:
+    bad = result["new"] + result["expired"] + result["known"]
+    lines = [f"## Sembol kontrolü: {len(rows) - len(bad)}/{len(rows)} sorunsuz", ""]
+    table = ["| Sembol | 1d | 1w | 1mo |", "|---|---|---|---|"]
+    for title, group in (("Yeni sorunlar", result["new"]), ("Son tarihi geçmiş bilinen sorunlar", result["expired"]),
+                         ("Bilinen sorunlar (iş akışını kırmızı yapmaz)", result["known"])):
+        if group:
+            lines += [f"### {title}", *table]
+            lines += [f"| {r['symbol']} | {r['1d']} | {r['1w']} | {r['1mo']} |" for r in group]
+            lines.append("")
+    for r in result["known"] + result["expired"]:
+        until, reason = result["known_info"][r["symbol"]]
+        lines.append(f"- {r['symbol']}: {reason} (son tarih {until.isoformat()})")
+    if result["resolved"]:
+        lines += ["", "Sorunu kalmayan bilinen semboller (`bilinen_sorunlar.csv`'den çıkarılabilir): "
+                  + ", ".join(result["resolved"])]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> int:
     symbols = load_symbols()
     with tempfile.TemporaryDirectory() as tmp:
@@ -73,17 +119,13 @@ def main() -> int:
             row["1d"] = f"ESKİ VERİ: {row['1d']}"
             print(f"SORUN {row['symbol']} | {row['1d']}", flush=True)
 
-    bad = [r for r in rows if has_problem(r)]
-    lines = [f"## Sembol kontrolü: {len(rows) - len(bad)}/{len(rows)} sorunsuz", ""]
-    if bad:
-        lines += ["| Sembol | 1d | 1w | 1mo |", "|---|---|---|---|"]
-        lines += [f"| {r['symbol']} | {r['1d']} | {r['1w']} | {r['1mo']} |" for r in bad]
-    summary = "\n".join(lines) + "\n"
-    print(summary)
+    result = classify(rows, load_known(KNOWN_FILE), datetime.now(UTC).date())
+    text = summary(rows, result)
+    print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-            f.write(summary)
-    return 1 if bad else 0
+            f.write(text)
+    return 1 if result["failed"] else 0
 
 
 if __name__ == "__main__":

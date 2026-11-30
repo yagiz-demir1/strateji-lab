@@ -2,9 +2,12 @@ name: Sembol kontrolü (gerçek veri)
 
 # Sembol listesindeki her sembol yeni arayüzün API'sinden gerçek Yahoo verisiyle açılıyor mu?
 # İnternete çıktığı için testlerden ayrıdır. Sembol listesi ya da web arka ucu değişen önerilerde
-# kendiliğinden, ayrıca elle çalışır.
+# kendiliğinden, her salı ve elle çalışır. Bilinen sorunlar (.github/kontrol/bilinen_sorunlar.csv) son
+# tarihlerine kadar iş akışını kırmızı yapmaz; yeni sorunlar yapar.
 
 on:
+  schedule:
+    - cron: "23 6 * * 2" # salı 06:23 UTC: kaynakta bozulan sembol bir hafta içinde görünür
   workflow_dispatch:
   pull_request:
     paths:
@@ -12,6 +15,7 @@ on:
       - "src/stratlab/web/**"
       - "src/stratlab/data/**"
       - ".github/kontrol/sembol_kontrol.py"
+      - ".github/kontrol/bilinen_sorunlar.csv"
       - ".github/workflows/sembol-kontrol.yml"
 
 permissions:

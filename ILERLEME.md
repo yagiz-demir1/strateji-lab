@@ -160,3 +160,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
   - Fark varsa `altyapi/endeks-…` önerisi açılır (testler ve gerçek veri kontrolüyle); kendiliğinden birleşmez.
 - 2026-11-30 (Claude): Ekran görevleri yazıldı (ajan yapacak): G-078 göstergeler API'si, G-081 göstergeler ekranı, G-082 saatlik dilimler, G-083 izleme listeleri API'si, G-084 kendi listelerim paneli. G-078, G-082, G-083 için kabul testleri geçici örnek kodla doğrulandı (10, 6, 10 test).
 - 2026-11-30 (Claude): Haftalık ölçüm artık takvim haftasını (pazartesi–pazar) ölçüyor; iş akışı gecikince pencere kaymıyor (#104 bu yüzden 1. haftayla çakışmıştı, kapatıldı). Öneri ve çalışma listeleri sayfalanıyor (100 sınırı kalktı).
+- 2026-11-30 (Claude): `Sembol kontrolü (gerçek veri)` bilinen sorunlar listesi aldı (`.github/kontrol/bilinen_sorunlar.csv`; SNDK 31.12'ye kadar). Kalıcı kırmızı yeni sorunları gizlemesin diye; ayrıca her salı kendiliğinden çalışıyor.
