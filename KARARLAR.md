@@ -479,3 +479,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Seçimler şimdilik tarayıcıda (`localStorage`):** kullanıcı hesapları gelene kadar (en son faz) göstergeler ve
   seçili liste bu tarayıcıda saklanır; izleme listeleri ise sunucuda (dosya).
 
+## 2026-11-30 · Finansal tablo oranlarının hesaplanması
+
+- **Neden:** Görev tanımında oranların 'son yıllık sütundan hesaplanan' olduğu belirtilmiştir. Bu nedenle bu oranlar 'period="annual"' olduğunda ve tabloda en az bir yıllık veri mevcut olduğunda hesaplanmaktadır. Çeyreklik verilerde oranlar şimdilik 'None' döner.

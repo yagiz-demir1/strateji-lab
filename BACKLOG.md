@@ -1487,7 +1487,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** `resample_hours(bist_1h, 4, "Europe/Istanbul")` (iki gün, 8'er mum) → 4 satır; ilk mumun zamanı 10:00 İstanbul (07:00 UTC)
 
-## [ ] G-077: Finansal tablolar verisi (gelir tablosu, bilanço, nakit akışı, özet oranlar)
+## [x] G-077: Finansal tablolar verisi (gelir tablosu, bilanço, nakit akışı, özet oranlar)
 
 **Hedef:** Seçili hissenin finansal tabloları yıllık ve çeyreklik olarak tek biçimde alınsın; bulunamayan kalem boş (`None`) kalsın. Finansallar sekmesi (taslak) bunu gösterecek.
 
