@@ -6,7 +6,6 @@
 
 import json
 import math
-import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -106,6 +105,8 @@ def get_financials(
     # Veri çekme
     fetch = source if source is not None else _yfinance_source
     raw = fetch(symbol)
+    if not isinstance(raw.get("info"), dict):  # Yahoo şirket bilgisini bazen boş (None) döndürüyor
+        raw = {**raw, "info": {}}
 
     def get_df(key: str) -> pd.DataFrame:
         df = raw.get(f"{key}_{period}")
@@ -128,7 +129,8 @@ def get_financials(
     for df in dfs.values():
         if not df.empty:
             all_dates = all_dates.union(df.columns)
-    all_dates = sorted(all_dates)
+    # Tablolar farklı yılları kapsayabilir (ör. bilanço bir yıl eski): birleşim de 5/8 sütunla sınırlı.
+    all_dates = sorted(all_dates)[-(5 if period == "annual" else 8):]
     columns = [_format_col(d, period) for d in all_dates]
 
     def get_row_values(df: pd.DataFrame, yahoo_key: str | list[str]) -> list[float | None]:

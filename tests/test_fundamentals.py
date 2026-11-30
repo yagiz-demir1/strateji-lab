@@ -1,6 +1,5 @@
 """G-077 testleri: finansal tablo verisi ve temel oranlar."""
 
-import math
 import pandas as pd
 import pytest
 from stratlab.data import fundamentals
@@ -104,3 +103,20 @@ def test_get_financials_source_error(tmp_path):
         raise ConnectionError("Kaynak hatası")
     with pytest.raises(ConnectionError):
         fundamentals.get_financials("THYAO.IS", source=broken_source, cache_dir=tmp_path)
+
+
+def test_union_of_table_dates_is_still_limited_to_five_years(tmp_path):
+    """Bilanço gelir tablosundan bir yıl eskiyse de en fazla 5 sütun (inceleme, 30.11)."""
+    def table(years, rows):
+        cols = pd.to_datetime([f"{y}-12-31" for y in years])
+        return pd.DataFrame({c: [1.0] * len(rows) for c in cols}, index=rows)
+
+    def source(symbol):
+        return {"income_annual": table(range(2021, 2026), ["Total Revenue", "Net Income"]),
+                "balance_annual": table(range(2020, 2025), ["Stockholders Equity"]),
+                "cashflow_annual": table(range(2021, 2026), ["Free Cash Flow"]),
+                "info": None}
+
+    result = fundamentals.get_financials("AAPL", source=source, cache_dir=tmp_path)
+    assert result["columns"] == ["2021", "2022", "2023", "2024", "2025"]
+    assert result["currency"] == "USD"  # şirket bilgisi boşsa sembol listesindeki para birimi
