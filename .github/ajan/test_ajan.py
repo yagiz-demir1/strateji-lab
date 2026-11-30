@@ -1263,3 +1263,189 @@ def test_run_warns_when_a_test_loses_checks(tmp_path):
     assert result.ok, result.message
     assert "kontrol sayısı azalan testler" in " ".join(result.details)
 
+
+
+# --- G-079: arayüz görevlerinde ekran görüntüsü ve görsel kontrol --------------------------------------
+
+UI_BACKLOG = textwrap.dedent("""\
+    # Görevler
+
+    ## [ ] G-010: Göstergeler menüsü
+
+    **Hedef:** Göstergeler menüsü.
+
+    **Dokunulacak dosyalar:** `src/stratlab/web/static/js/menu.js`, `tests/test_menu.py`
+    """)
+MENU_TEST = ('"""Menü testi."""\n\nfrom pathlib import Path\n\n\ndef test_menu():\n'
+             '    path = Path(__file__).resolve().parents[1] / "src/stratlab/web/static/js/menu.js"\n'
+             '    assert "export" in path.read_text(encoding="utf-8")\n')
+MENU_JS = "export const MENU = ['RSI'];\n"
+MENU_JS_FIXED = "export const MENU = ['RSI', 'SMA'];\n"
+SCREENSHOT = b"\x89PNG ekran"
+REFERENCE = b"\x89PNG taslak"
+
+
+def make_ui_repo(tmp_path, monkeypatch, screenshot_ok=True):
+    root = make_repo(tmp_path)
+    (root / "BACKLOG.md").write_text(UI_BACKLOG, encoding="utf-8")
+    (root / "tests" / "tarayici" / "referans").mkdir(parents=True)
+    (root / "tests" / "tarayici" / "referans" / "grafik_ve_atolye.png").write_bytes(REFERENCE)
+    shots = []
+
+    def take_screenshot(repo_root):
+        shots.append(repo_root)
+        if not screenshot_ok:
+            return None, "Chrome açılamadı"
+        out = repo_root / ".ajan" / "ekran"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "ana.png").write_bytes(SCREENSHOT)
+        return out / "ana.png", ""
+
+    monkeypatch.setattr(ajan, "take_screenshot", take_screenshot)
+    return root, shots
+
+
+class FakeReviewer:
+    def __init__(self, outcome):
+        self.outcome = outcome
+        self.calls = []
+
+    def __call__(self, prompt, images):
+        self.calls.append((prompt, images))
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
+def run_ui_agent(root, model, reviewer):
+    return ajan.run(root, model, "test-model", "2026-11-30", model.usage, draft_loader=lambda _task_id: None,
+                    visual_review=reviewer)
+
+
+def first_ui_reply():
+    return {"files": files(("tests/test_menu.py", MENU_TEST), ("src/stratlab/web/static/js/menu.js", MENU_JS)),
+            "notes": "", "summary": "Menü eklendi."}
+
+
+def test_ui_task_screenshot_is_reviewed_and_reported(tmp_path, monkeypatch):
+    root, shots = make_ui_repo(tmp_path, monkeypatch)
+    model = FakeModel([first_ui_reply()])
+    reviewer = FakeReviewer({"ok": True, "problems": []})
+    result = run_ui_agent(root, model, reviewer)
+
+    assert result.ok, result.message
+    assert len(shots) == 1 and len(reviewer.calls) == 1
+    prompt, images = reviewer.calls[0]
+    assert images == [SCREENSHOT, REFERENCE]  # önce yeni ekran, sonra onaylı taslak
+    assert "G-010" in prompt and "Göstergeler menüsü" in prompt
+    description = (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
+    assert "## Görsel kontrol" in description
+    assert "sorun bulmadı" in description
+    assert len(model.prompts) == 1  # sorun yoksa düzeltme isteği yok
+
+
+def test_visual_problems_trigger_one_fix_round(tmp_path, monkeypatch):
+    root, shots = make_ui_repo(tmp_path, monkeypatch)
+    model = FakeModel([first_ui_reply(),
+                       {"files": files(("src/stratlab/web/static/js/menu.js", MENU_JS_FIXED)),
+                        "notes": "SMA eklendi."}])
+    reviewer = FakeReviewer({"ok": False, "problems": ["Menüde SMA yok.", "  "]})
+    result = run_ui_agent(root, model, reviewer)
+
+    assert result.ok, result.message
+    assert len(model.prompts) == 2 and "Menüde SMA yok." in model.prompts[1]
+    assert (root / "src/stratlab/web/static/js/menu.js").read_text(encoding="utf-8") == MENU_JS_FIXED
+    assert len(shots) == 2  # düzeltmeden sonra yeni ekran görüntüsü
+    description = (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
+    assert "Menüde SMA yok." in description and "düzeltme turu" in description
+    assert len(reviewer.calls) == 1  # ikinci kontrol yok (istek tasarrufu)
+
+
+def test_visual_fix_that_breaks_tests_is_reverted(tmp_path, monkeypatch):
+    root, _ = make_ui_repo(tmp_path, monkeypatch)
+    model = FakeModel([first_ui_reply(),
+                       {"files": files(("src/stratlab/web/static/js/menu.js", "const MENU = [];\n")), "notes": ""}])
+    result = run_ui_agent(root, model, FakeReviewer({"ok": False, "problems": ["Menü boş görünüyor."]}))
+
+    assert result.ok, result.message
+    assert (root / "src/stratlab/web/static/js/menu.js").read_text(encoding="utf-8") == MENU_JS
+    description = (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
+    assert "geri alındı" in description
+
+
+def test_visual_review_is_skipped_when_quota_is_exhausted(tmp_path, monkeypatch):
+    root, _ = make_ui_repo(tmp_path, monkeypatch)
+    model = FakeModel([first_ui_reply()])
+    result = run_ui_agent(root, model, FakeReviewer(ajan.QuotaExhausted("Günlük istek kotası doldu.")))
+
+    assert result.ok, result.message
+    assert len(model.prompts) == 1
+    description = (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
+    assert "## Görsel kontrol" in description and "yapılamadı" in description
+
+
+def test_screenshot_failure_is_reported_and_review_skipped(tmp_path, monkeypatch):
+    root, _ = make_ui_repo(tmp_path, monkeypatch, screenshot_ok=False)
+    reviewer = FakeReviewer({"ok": True, "problems": []})
+    result = run_ui_agent(root, FakeModel([first_ui_reply()]), reviewer)
+
+    assert result.ok, result.message
+    assert reviewer.calls == []
+    description = (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
+    assert "Chrome açılamadı" in description
+
+
+def test_non_ui_task_is_not_reviewed(tmp_path, monkeypatch):
+    root = make_repo(tmp_path)
+    def no_screenshot(repo_root):
+        raise AssertionError("çağrılmamalı")
+
+    monkeypatch.setattr(ajan, "take_screenshot", no_screenshot)
+    reviewer = FakeReviewer({"ok": True, "problems": []})
+    model = FakeModel([{"files": files(("tests/test_add.py", TEST_FILE), ("src/pkg/add.py", GOOD_CODE)), "notes": ""}])
+    result = ajan.run(root, model, "test-model", "2026-11-30", model.usage, draft_loader=lambda _task_id: None,
+                      visual_review=reviewer)
+
+    assert result.ok, result.message
+    assert reviewer.calls == []
+    assert "Görsel kontrol" not in (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
+
+
+def test_screenshot_link_points_to_record_branch(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "kisi/depo")
+    monkeypatch.setenv("GITHUB_RUN_ID", "123")
+    root, _ = make_ui_repo(tmp_path, monkeypatch)
+    run_ui_agent(root, FakeModel([first_ui_reply()]), FakeReviewer({"ok": True, "problems": []}))
+    description = (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
+    assert "![Ekran](https://raw.githubusercontent.com/kisi/depo/kayit/ekran/123/ana.png)" in description
+
+
+def test_gemini_review_images_sends_png_and_review_schema(monkeypatch):
+    import base64
+
+    bodies = []
+
+    def urlopen(request, timeout):
+        bodies.append(json.loads(request.data.decode("utf-8")))
+        return ok_response({"ok": False, "problems": ["Etiket taşıyor."]})
+
+    monkeypatch.setattr(ajan.urllib.request, "urlopen", urlopen)
+    client = ajan.GeminiClient("ana", "anahtar", min_gap=0)
+    assert client.review_images("Kontrol et", [SCREENSHOT, REFERENCE]) == {"ok": False, "problems": ["Etiket taşıyor."]}
+    parts = bodies[0]["contents"][0]["parts"]
+    assert parts[0] == {"text": "Kontrol et"}
+    assert parts[1] == {"inlineData": {"mimeType": "image/png", "data": base64.b64encode(SCREENSHOT).decode("ascii")}}
+    assert len(parts) == 3
+    assert bodies[0]["generationConfig"]["responseSchema"] == ajan.VISUAL_SCHEMA
+    assert client.usage.requests == 1
+
+
+def test_context_includes_browser_test_helpers_for_ui_tasks(tmp_path):
+    root = make_repo(tmp_path)
+    (root / "tests" / "tarayici").mkdir()
+    (root / "tests" / "tarayici" / "conftest.py").write_text('"""Tarayıcı fixture\'ları."""\n', encoding="utf-8")
+    (root / "src" / "pkg" / "app.js").write_text("export const x = 1;\n", encoding="utf-8")
+    task = ajan.find_task(UI_BACKLOG)
+    context = ajan.build_context(root, exclude=ajan.allowed_files(task.body), task_body=task.body)
+    assert "tests/tarayici/conftest.py" in context and "Tarayıcı fixture'ları" in context
+    assert "export const x = 1;" in context  # JavaScript dosyaları da bağlama girebilir

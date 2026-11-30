@@ -152,3 +152,6 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
     6. Kaldırıcı 8000'deki web sunucusunu kapatmıyordu.
   - Yeni iş akışı `Sembol kontrolü (gerçek veri)`: 190/190 sembol gerçek veriyle açıldı. SNDK'da 20.11'deki bölünmeden beri kaynak veri vermiyor.
 - 2026-11-29 (Claude): Yağız'ın kararları görevlere yazıldı: G-079 ajanın ekranı görmesi (tarayıcı testleri ve ekran görüntüsü kontrolü) ve G-080 endeks listelerinin haftalık kendiliğinden güncellenmesi. İkisi de Claude'un. Grafikte al/sat işareti olmayacak.
+- 2026-11-30 (Claude): G-079 bitti. Ajan artık ekranı görüyor:
+  - Gerçek tarayıcıda 11 test (`tests/tarayici/`, sahte veri). GitHub'da ve ajanın çalışmasında atlanamaz.
+  - Arayüz görevinde ajan ekran görüntüsünü onaylı taslakla birlikte modele gösterir, sorun varsa bir düzeltme turu yapar; görüntü ve sonuç öneri açıklamasına girer (`kayit/ekran` dalı).

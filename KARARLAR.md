@@ -421,3 +421,23 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karar (Yağız):** Endeks listeleri haftalık kontrol edilir; değişiklik varsa öneri kendiliğinden açılır, kendiliğinden birleşmez (G-080).
 - **Neden:** BIST 30, DAX 40 ve NASDAQ-100 her çeyrek değişiyor (NASDAQ 2026'dan beri ara değişikliklerle). Ücretsiz kaynaklar bazen geç güncelleniyor; sayı kontrolü ve inceleme bu yüzden şart.
 - **Karar (Yağız):** Grafikte al/sat düğmesi de, al/sat işareti de yoktur. Strateji testinin işlemleri "İşlem listesi" sekmesinde görünür.
+
+## 2026-11-30 · Ajanın görsel kontrolü nasıl çalışıyor (G-079)
+
+- **Tarayıcı testleri Playwright ile, önce bilgisayardaki Chrome.** GitHub'ın sunucularında Chrome hazır kurulu; ayrıca
+  tarayıcı indirmek gerekmiyor. Yoksa Playwright'ın kendi Chromium'u denenir, o da yoksa testler atlanır (Yağız'ın
+  Windows bilgisayarı). GitHub'da ve ajanın çalışmasında `STRATLAB_TARAYICI_ZORUNLU=1`: atlamak yerine hata verir.
+  Playwright sadece testler için (`requirements-test.txt`); uygulamanın kendisi kullanmıyor.
+- **Sahte veri.** Testler ve ekran görüntüsü internete çıkmaz; her sembol için sabit tohumlu rastgele mumlar
+  üretilir. Neden: sonuç her seferinde aynı olsun ve Yahoo'ya bağlı kalınmasın.
+- **Görsel kontrol sadece arayüz görevlerinde** (dosyalarından biri `src/stratlab/web/static/` ya da `tests/tarayici/`
+  altında) ve testler geçtikten sonra. 1 model isteği; sorun bulunursa 1 düzeltme isteği daha. İkinci kez kontrol
+  edilmez (istek tasarrufu); düzeltmeden sonraki görüntü öneriye konur, son onay incelemede verilir.
+- **Düzeltme testleri bozarsa geri alınır**, bulunan sorunlar öneride yazar. Model isteği kalmadıysa ya da görüntü
+  alınamadıysa kontrol atlanır ve öneride yazar; öneri yine açılır.
+- **Görüntü yalnızca Gemini'ye gönderilir** (Cursor komut satırı görüntü almıyor). Ana modelin kotası bittiyse son yedek
+  Gemini modeli kullanılır.
+- **Görüntüler `kayit/ekran/<çalışma numarası>/` dalında.** Ana dala resim yazılmaz; depo açık olduğu için öneri
+  açıklamasında resim doğrudan görünür. Taslak görüntüleri (`tests/tarayici/referans/`) korunan dosyalardır, ajan
+  değiştiremez.
+

@@ -1,0 +1,4 @@
+# Sadece testler için (G-079): tarayıcı testleri ve ajanın ekran görüntüsü. Uygulamayı çalıştırmak için gerekmez;
+# Windows başlatıcısı (baslat.ps1) bunu kurmaz, tarayıcı testleri orada atlanır.
+# Tarayıcı olarak bilgisayardaki Chrome kullanılır (GitHub sunucularında hazır); yoksa: python -m playwright install chromium
+playwright~=1.63.0
