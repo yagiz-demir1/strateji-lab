@@ -1676,6 +1676,45 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** "+ Liste" → "Bankalar" yazılıp Enter → panelde "Bankalar" seçili ve boş; GARAN grafikteyken "Grafikteki sembolü ekle" → listede GARAN.
 
+## [ ] G-085: Python'la yazılan strateji (çekirdek)
+
+**Hedef:** Strateji, sitenin alt panelinde yazılacak biçimde bir Python fonksiyonu olarak yazılıp pozisyona çevrilebilsin ve geleceğe bakıp bakmadığı otomatik denetlensin. (Ekran ve kodun ayrı süreçte çalışması sonraki görevler.)
+
+**Bitme şartı (test):**
+- `src/stratlab/strategies/python_strategy.py`:
+  - Kullanıcının yazdığı kod (metin) tek bir fonksiyon tanımlar, `@strateji(ad, parametreler=None, yon="uzun")` ile işaretlidir. `strateji` koda içe aktarmadan verilir (modülden de içe aktarılabilir).
+  - Fonksiyon `(f, g, p)` alır ve `(giris, cikis)` döndürür:
+    - `f.open`, `f.high`, `f.low`, `f.close`, `f.volume`: fiyat serileri.
+    - `g.<gösterge>(...)`: kayıt sistemindeki (G-064) gösterge. Sıralı değerler `param_specs` sırasıyla eşleşir (`g.sma(5)` → `window=5`), adla da verilebilir. Tek çıktılı gösterge seri, çok çıktılı tablo döndürür (`g.macd()["signal"]`).
+    - `p.<ad>`: parametre (varsayılanlar `parametreler`'den).
+  - `compile_strategy(code) -> PythonStrategy`: `name` (`ad`), `params` (varsayılanlar), `yon`; metotlar:
+    - `signals(prices, **params) -> (giris, cikis)`: iki mantıksal seri, fiyatlarla aynı indeks.
+    - `positions(prices, **params) -> pd.Series`: giriş günü `1` (`yon="kisa"` ise `-1`); giriş yok ve çıkış varsa `0`; arada önceki pozisyon; başlangıç `0`. Aynı gün ikisi de doğruysa giriş (kural kurucu `rule_positions` ile aynı).
+  - Hatalar `ValueError`, Türkçe mesaj: sözdizimi hatası (mesajda "satır" ve satır numarası); `@strateji` işaretli fonksiyon yok; birden fazla; dönüş iki değer değil; mantıksal seri değil; indeks ya da uzunluk farklı; bilinmeyen gösterge; bilinmeyen parametre (mesajda "parametre").
+  - `lookahead_dates(strategy, prices, cuts=None, **params) -> list[pd.Timestamp]`: veriyi her kesim noktasında kesip hesaplanan sinyaller ve pozisyonlar, bütün veriyle hesaplananın ilk günleriyle karşılaştırılır; farklı günler döner (boşsa geleceğe bakmıyor). Varsayılan kesimler: verinin %30'undan sonuna kadar eşit aralıklı 20 nokta. Yöntem `tests/test_no_lookahead.py` ile aynı.
+- Kod bu görevde aynı süreçte çalışır (yerel kullanım, eklentilerle aynı güven). Web'den çalıştırma ayrı süreçte ve sınırlarla olacak (sonraki görev); bu modül ağ ya da dosya erişimi eklemez.
+- Testler (`tests/test_python_strategy.py`):
+  - Elle hesaplanmış 6 günlük örnek (giriş öncelikli gün dahil); `yon="kisa"`.
+  - RSI örneği, kayıt sistemiyle aynı; parametre değiştirme ve bilinmeyen parametre.
+  - `g` kısayolları: sıralı, adla, çok çıktılı.
+  - Her hata türü.
+  - Geleceğe bakma: dürüst strateji boş liste; `f.close.shift(-1)` kullanan strateji yakalanır (5 farklı veride).
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g085.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/python_strategy.py`, `tests/test_python_strategy.py`
+
+**Kapsam dışı:** Ekran (editör, "Test et"). Kodu ayrı süreçte, zaman ve bellek sınırıyla çalıştırma. Stratejinin kayıt sistemine ve toplu çalıştırmaya eklenmesi (G-072'den sonra). Birden fazla varlık.
+
+**Örnek girdi → çıktı:**
+```python
+@strateji(ad="RSI dönüşü", parametreler={"alt": 30, "ust": 70})
+def rsi_donus(f, g, p):
+    r = g.rsi(14)
+    return r < p.alt, r > p.ust
+```
+`compile_strategy(kod).positions(fiyatlar, alt=40)` → RSI 40'ın altına inince 1, 70'i geçince 0.
+
 ## [x] G-079: Ajanın ekranı görmesi: tarayıcı testleri ve ekran görüntüsü kontrolü
 
 **Yapan:** Claude (ajan altyapısı ve iş akışları; ajan `.github/`'a yazamaz).
@@ -1747,11 +1786,8 @@ Ekranın parçaları:
   - İmleç, trend çizgisi, yatay çizgi.
   - Seçme, taşıma, silme; kilitle, gizle, hepsini sil.
 - **Çizim araçları 2:** Fibonacci düzeltme oranları, ölçüm (fiyat farkı, yüzde, mum sayısı), dikdörtgen, metin, paralel kanal, mıknatıs.
-- **Python strateji arayüzü:**
-  - `@strateji` ile işaretlenen fonksiyon; `f` fiyat alanları, `g` gösterge kısayolları (`g.rsi`, `g.sma`…).
-  - Fonksiyon `giris, cikis` döndürür → pozisyon.
-  - Geleceğe bakma testi her strateji için otomatik.
-- **Kodu ayrı süreçte çalıştırma (yerel):** zaman ve bellek sınırı, izinli içe aktarmalar. Bu bir kaza önleyicidir, güvenlik değildir.
+- **Python strateji arayüzü:** çekirdeği G-085 olarak göreve çevrildi (30.11).
+- **Kodu ayrı süreçte çalıştırma (yerel)** (G-085'ten sonra): zaman ve bellek sınırı, izinli içe aktarmalar. Bu bir kaza önleyicidir, güvenlik değildir.
   - Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir (`Origin`/`Host` kontrolü, KARARLAR 29.11).
 - **Strateji testi paneli:**
   - Editör, "Test et" düğmesi.
