@@ -1738,3 +1738,22 @@ def test_workflow_treats_busy_like_quota_and_retries_at_most_three_times():
     assert text.count("hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''") == 4
     assert "mesgul_tekrar:" in text and "fromJSON(inputs.mesgul_denemesi || '0') < 3" in text
     assert "sleep 3600" in text and "kota.py" in text and "kayit/kota" in text
+
+
+# --- Model zinciri ve günlük kota türü (30.11 akşam yoklaması) -----------------------------------------------------
+
+def test_default_chain_starts_with_the_newest_flash_and_has_more_daily_quota():
+    """Her modelin kendi günlük kotası var: zincirdeki her güçlü model günlük kapasiteyi artırır."""
+    assert ajan.DEFAULT_MODEL == "gemini-3.8-flash"
+    strong = ajan.strong_fallbacks(ajan.DEFAULT_FALLBACK_MODEL, allow_weak=False).split(",")
+    assert strong == ["gemini-3-flash-preview", "gemini-3.7-flash", "gemini-3.5-flash"]
+    assert "gemini-flash-latest" not in strong  # 3.8 Flash'ın takma adı: aynı kota, ayrıca denemek boşa
+
+
+def test_daily_quota_message_names_which_quota_ran_out(monkeypatch, capsys):
+    """İstek mi token mı doldu? Küçük bir yoklama cevap alırken büyük istek 'günlük kota' hatası aldı (30.11)."""
+    daily = quota_body("GenerateContentInputTokensPerModelPerDay-FreeTier")
+    fake_network(monkeypatch, [http_error(429, daily), ok_response({"files": [], "notes": ""})])
+    client = ajan.GeminiClient("ana", "anahtar", min_gap=0, fallback_model="yedek")
+    client("istek")
+    assert "GenerateContentInputTokensPerModelPerDay-FreeTier" in capsys.readouterr().out
