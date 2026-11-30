@@ -53,8 +53,30 @@ Komut yazmadan açmak için:
 Bütün testleri çalıştırmak için:
 
 ```bash
-python -m pytest
+python -m pytest                          # proje testleri (tarayıcı testleri dahil; Chrome yoksa atlanır)
+python -m pytest .github/ajan .github/kontrol -q   # ajan ve kontrol betiklerinin testleri
 ```
+
+- Tarayıcı testleri (`tests/tarayici/`) Playwright ile bilgisayardaki Chrome'u kullanır (`pip install -r requirements-test.txt`).
+  GitHub'da ve ajanın çalışmasında atlanamaz (`STRATLAB_TARAYICI_ZORUNLU=1`).
+- Kabul testleri (`tests/kabul/`) görevden önce yazılır; görevin kodu yokken kendini atlar.
+
+## Otomatik işler (GitHub Actions)
+
+Saatler UTC'dir (Berlin kışın +1, yazın +2). Hiçbiri ana dala doğrudan yazmaz; değişiklik önerisi açar ya da
+`kayit/` veri dallarına yazar.
+
+| İş akışı | Ne zaman | Ne yapar |
+|---|---|---|
+| Ajan | her gün 08:41 ve 14:41; ajanın önerisi birleşince | `BACKLOG.md`'deki sıradaki görevi yapar, testler geçerse öneri açar (en fazla 2 açık öneri). Ekran görevlerinde ekran görüntüsünü taslakla karşılaştırır. |
+| Testler | her öneride ve ana dala her eklemede | bütün testler (tarayıcı ve JavaScript testleri dahil) |
+| Endeks listeleri (haftalık) | pazartesi 05:17 | BIST 30, DAX 40, NASDAQ-100 bileşenlerini kaynaklardan okur; fark varsa öneri açar (kendiliğinden birleşmez) |
+| Sembol kontrolü (gerçek veri) | salı 06:23; sembol listesi ya da web arka ucu değişince | her sembol gerçek veriyle açılıyor mu; bilinen sorunlar `.github/kontrol/bilinen_sorunlar.csv`'de |
+| Veri arşivi | iş günleri 22:37 | kur, faiz ve emtia serilerinin o gün bilinen hâlini `kayit/arsiv` dalına ekler |
+| İleri günlük | iş günleri 22:17 | sabit stratejilerin o günkü sinyalini `kayit/ileri` dalına ekler (sanal portföy) |
+| Haftalık ölçüm | pazar 20:43 | ajanın o takvim haftasındaki önerilerini sayar, `OLCUM.md` için öneri açar |
+| Yedek | her eklemede ve pazar 04:23 | ana dalı ve `kayit/` dallarını gizli yedek deposuna kopyalar |
+| Gerçek veri kontrolü, model ölçümü, Cursor/OpenRouter testi | elle | ayrı denemeler |
 
 ## Kullanım
 
@@ -66,13 +88,16 @@ Bir stratejiyi belirli bir varlık için test etmek:
 python -m stratlab.run --ticker THYAO.IS --strategy ma_crossover --start 2024-01-01
 ```
 
-### Arayüz (UI)
+### Arayüz (web)
 
-Web arayüzünü başlatmak için:
+Yeni web arayüzü (grafik, izleme listesi; TradingView benzeri):
 
 ```bash
-streamlit run src/stratlab/ui/app.py
+python -m stratlab.web          # http://127.0.0.1:8000 açılır; sadece bu bilgisayardan erişilir
 ```
+
+Windows'ta `baslat_web.bat` aynı işi yapar. Eski Streamlit arayüzü (`streamlit run src/stratlab/ui/app.py`) web
+arayüzü aynı işleri yapınca kaldırılacak; ona yeni özellik eklenmiyor.
 
 ---
 
