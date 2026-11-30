@@ -546,3 +546,15 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   ana sayfası ek servis ve anahtar gerektirmiyor; GitHub uygulamasından da açılır.
 - **Not:** `ajan-kota` `kota.py`'yi strateji-lab'in ana dalından indirir; `kota.py`'nin komut satırı
   (`--durum`, `--tablo`, `--ozet`) değişirse `ajan-kota/.github/workflows/kota.yml` da değişmeli.
+
+## 2026-11-30 · Kota sistemi tamamen `ajan-kota`'da; strateji-lab sadece gönderir
+
+- **Karar:** kota kaydı, çizim kodu (`kota.py`) ve tablo gizli `ajan-kota` deposunda. strateji-lab'de sadece ajanın
+  sayması (`.ajan/kullanim.json`) ve ajan iş akışındaki "Kota kullanımını ajan-kota'ya gönder" adımı kaldı: adım
+  `ajan-kota`'yı `AJAN_KOTA_TOKEN` ile klonlar ve oradaki `kaydet.sh`'yi çalıştırır. `kayit/kota` dalı kullanılmıyor.
+  Yukarıdaki iki karardaki `kayit/kota` ve "4 saatte bir okur" düzeni bununla değişti.
+- **Neden:** Yağız kota sisteminin strateji-lab'in dışında olmasını istedi; strateji-lab herkese açık olduğu için
+  `kayit/kota` dalındaki tablo herkese açıktı. Ayrıca tablo artık her ajan çalışmasından ~1 dk sonra güncelleniyor
+  (eskiden en fazla 4 saat + GitHub gecikmesi). İki depo arasındaki "`kota.py`'nin komut satırı" bağı kalktı.
+- **Sınır:** anahtar yoksa ya da süresi dolduysa ajan etkilenmez, sadece tablo güncellenmez (çalışma özetinde yazar).
+  Ajanın çalışma kayıtları herkese açık kalır; kota hataları ("kota doldu") orada görünmeye devam eder.

@@ -769,7 +769,7 @@ class Usage:
     prompt_tokens: int = 0
     output_tokens: int = 0
     models: list[str] = field(default_factory=list)  # yanıt veren modeller, sırayla
-    # Model başına olaylar (kota tablosu, .github/ajan/kota.py): ok = cevap (kotadan düşer), busy = 503 ya da
+    # Model başına olaylar (kota tablosu, gizli ajan-kota deposu): ok = cevap (kotadan düşer), busy = 503 ya da
     # zaman aşımı, full = günlük kota doldu, last = son olay.
     stats: dict[str, dict] = field(default_factory=dict)
     busy_attempts: int = 0  # Google meşgulken yapılan denemeler: çalışmanın istek sınırına sayılmaz
@@ -1541,7 +1541,7 @@ class Result:
 
 QUOTA_MARKER = ".ajan/kota_doldu"  # iş akışı bunu görünce kota sıfırlanana kadar saatlik çalışmaları atlar
 BUSY_MARKER = ".ajan/mesgul"  # iş akışı bunu görünce 1 saat sonra kendini yeniden başlatır (zincirde en çok 3)
-USAGE_FILE = ".ajan/kullanim.json"  # model başına kullanım ve ön kontrol sonuçları; kota tablosu bunu okur
+USAGE_FILE = ".ajan/kullanim.json"  # model başına kullanım ve ön kontrol sonuçları; iş akışı ajan-kota'ya gönderir
 
 
 def exit_code(result: Result, root: Path) -> int:
@@ -1560,7 +1560,7 @@ def exit_code(result: Result, root: Path) -> int:
 
 
 def write_usage_file(root: Path, usage: Usage | None, precheck: list) -> None:
-    """Kota tablosu için (.github/ajan/kota.py): model başına olaylar ve ön kontrolde atlanan görevler."""
+    """Kota tablosu için (iş akışı gizli ajan-kota deposuna gönderir): model başına olaylar ve ön kontrolde atlanan görevler."""
     path = root / USAGE_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
