@@ -17,7 +17,9 @@ def load_hourly(symbol, source=None) -> pd.DataFrame:
     
     raw = source(symbol)
     if raw is None or raw.empty:
-        return pd.DataFrame(columns=["open", "high", "low", "close", "volume"])
+        # Boş ama UTC zaman indeksli: depodaki eski veriyle birleştirmede indeks türü karışmasın.
+        return pd.DataFrame(columns=["open", "high", "low", "close", "volume"], dtype=float,
+                            index=pd.DatetimeIndex([], tz="UTC", name="date"))
 
     # Saat dilimi kontrolü (Bitme şartı gereği)
     if raw.index.tz is None:
@@ -34,9 +36,7 @@ def load_hourly(symbol, source=None) -> pd.DataFrame:
     required = ["open", "high", "low", "close", "volume"]
     missing = [c for c in required if c not in df.columns]
     if missing:
-        # Fikstür testlerinde sütunlar eksikse en azından boş olmayanları döndür
-        # ama bitme şartı open/high/low/close/volume bekliyor.
-        pass
+        raise ValueError(f"{symbol} kaynağında eksik sütunlar: {', '.join(missing)}")
 
     # Kapanışı boş satırlar atılır
     df = df.dropna(subset=["close"])
@@ -45,9 +45,7 @@ def load_hourly(symbol, source=None) -> pd.DataFrame:
     df.index = pd.to_datetime(df.index).tz_convert("UTC")
     df = df.sort_index()
     
-    # Mevcut olan gerekli sütunları döndür
-    cols = [c for c in required if c in df.columns]
-    return df[cols]
+    return df[required]
 
 def resample_hours(df: pd.DataFrame, hours: int, timezone: str) -> pd.DataFrame:
     """Saatlik veriyi 1, 2 veya 4 saatlik mumlara dönüştürür."""

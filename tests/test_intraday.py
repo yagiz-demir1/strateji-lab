@@ -125,3 +125,21 @@ def test_update_hourly_store_errors(tmp_path, mock_symbols_file, monkeypatch):
                                        root=tmp_path)
     assert "THYAO.IS" in res["yazilan"]
     assert "OLMAYAN_SEMBOL" in res["hatalar"]
+
+
+def test_missing_columns_raise_value_error():
+    """Kaynakta sütun eksikse eksik veri sessizce yazılmaz (inceleme, 30.11)."""
+    idx = pd.DatetimeIndex([pd.Timestamp("2026-11-02 10:00", tz="Europe/Istanbul")])
+    with pytest.raises(ValueError, match="volume"):
+        intraday.load_hourly("THYAO.IS", source=lambda s: pd.DataFrame({"open": [1.0], "high": [1.0], "low": [1.0],
+                                                                       "close": [1.0]}, index=idx))
+
+
+def test_empty_download_keeps_stored_data(tmp_path):
+    """Kaynak boş dönerse depodaki eski saatlik veri korunur (inceleme, 30.11)."""
+    idx = pd.DatetimeIndex([pd.Timestamp(f"2026-11-02 {h}:00", tz="Europe/Istanbul") for h in range(10, 14)])
+    first = pd.DataFrame({"open": 1.0, "high": 2.0, "low": 0.5, "close": 1.5, "volume": 10.0}, index=idx)
+    intraday.update_hourly_store(["THYAO.IS"], source=lambda s: first, root=tmp_path)
+    result = intraday.update_hourly_store(["THYAO.IS"], source=lambda s: first.iloc[:0], root=tmp_path)
+    assert result["yazilan"] == ["THYAO.IS"] and result["hatalar"] == {}
+    assert len(intraday.read_hourly("THYAO.IS", "1h", root=tmp_path)) == 4
