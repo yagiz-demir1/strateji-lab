@@ -1,0 +1,62 @@
+name: Windows programı
+
+# StratejiLab.exe'yi oluşturur: Python ve kütüphaneler içinde, kurulum gerekmez (araclar/exe_olustur.py).
+# Program önce GitHub'ın Windows makinesinde denenir: sayfa, sayfanın kodu, semboller ve AAPL'nin gerçek
+# fiyatları. Geçerse çalıştırmanın sayfasında "Artifacts" bölümüne StratejiLab-windows olarak konur
+# (30 gün saklanır; indirmek için GitHub girişi gerekir). Herkese açık sürüm (Release) yayımlanmaz.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "veri/semboller.csv"
+      - "requirements.txt"
+      - "requirements-exe.txt"
+      - "araclar/exe_olustur.py"
+      - "araclar/windows_benioku.txt"
+      - ".github/workflows/windows-exe.yml"
+  pull_request:
+    paths:
+      - "src/stratlab/web/masaustu.py"
+      - "requirements.txt"
+      - "requirements-exe.txt"
+      - "araclar/exe_olustur.py"
+      - ".github/workflows/windows-exe.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-exe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Kurulum
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-exe.txt
+      - name: Programı oluştur
+        run: python araclar/exe_olustur.py
+      - name: Programı dene (internetsiz kısım)
+        run: .\dist\StratejiLab.exe --test
+      - name: Programı dene (gerçek fiyatlar)
+        run: .\dist\StratejiLab.exe --test --canli AAPL
+      - name: Açıklamayı ekle
+        run: Copy-Item araclar\windows_benioku.txt dist\BENIOKU.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StratejiLab-windows
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error

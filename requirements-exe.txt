@@ -1,0 +1,2 @@
+# StratejiLab.exe için (araclar/exe_olustur.py). Sadece programı paketlerken gerekir.
+pyinstaller~=6.17
