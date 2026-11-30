@@ -10,12 +10,11 @@ name: Ajan
 
 on:
   schedule:
-    # Her gün 08:41 UTC (Berlin kışın 09:41, yazın 10:41). Gemini'nin günlük kotası
-    # Pasifik saatiyle gece yarısı (Berlin 09:00) sıfırlanır; çalışma hep sıfırlamadan sonra olur.
-    - cron: "41 8 * * *"
-    # Yedek saat: ilki çalışmazsa ya da yarıda kalırsa (ör. Google'ın sunucuları cevap vermezse)
-    # aynı gün devam edilir. Açık öneri sınırı doluysa bu çalışma hiçbir şey yapmaz.
-    - cron: "41 14 * * *"
+    # Saatte bir (:41). GitHub zamanlanmış çalışmaları bu depoda 6–8 saat geciktiriyor (28–30.11); günde iki
+    # çalışma bu yüzden akşama kayıyordu. Saatlik çalışma gecikse de gün içinde düzenli başlar.
+    # Yapacak iş yoksa (açık öneri sınırı dolu, görev yok) ya da model kotası bugün dolduysa birkaç saniyede biter.
+    # Gemini'nin günlük kotası Pasifik saatiyle gece yarısı (Berlin kışın 09:00) sıfırlanır.
+    - cron: "41 * * * *"
   pull_request:
     types: [closed] # ajanın önerisi birleştirilince sıradaki göreve geç
   workflow_dispatch: # Actions sekmesinden elle çalıştırmak için
@@ -55,9 +54,17 @@ jobs:
         with:
           ref: main
 
+      - name: Kota günü
+        id: kotagunu
+        # Gemini'nin günlük kotası Pasifik saatiyle gece yarısı sıfırlanır; "gün" ona göre sayılır.
+        run: echo "gun=$(TZ=America/Los_Angeles date +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Çalışmalı mı?
         id: kontrol
         env:
+          # Elle başlatılan çalışma kota işaretine bakmaz (ör. yeni anahtar eklendiyse ya da model elle seçildiyse).
+          KOTA_GUNU: ${{ steps.kotagunu.outputs.gun }}
+          OLAY: ${{ github.event_name }}
           ANAHTAR_VAR: ${{ secrets.GEMINI_API_KEY != '' }}
           # Gizli değişken CURSOR_API_KEY ya da kısaca CURSOR adıyla eklenebilir.
           CURSOR_VAR: ${{ (secrets.CURSOR_API_KEY || secrets.CURSOR) != '' }}
@@ -68,7 +75,15 @@ jobs:
           acik_gorevler=$(gh pr list --state open --json headRefName,title \
             --jq '[.[] | select(.headRefName | startswith("ajan/")) | .title | split(":")[0]] | join(",")')
           echo "acik_gorevler=$acik_gorevler" >> "$GITHUB_OUTPUT"
-          if [ "$acik" -ge "$EN_FAZLA_ACIK" ]; then
+          # Kota işareti: depoda görünmeyen refs/ajan/kota/<gün> referansı (bkz. "Kota işaretini sakla").
+          kota_doldu=false
+          if [ "$OLAY" != "workflow_dispatch" ] && git ls-remote --exit-code origin "refs/ajan/kota/$KOTA_GUNU" > /dev/null 2>&1; then
+            kota_doldu=true
+          fi
+          if [ "$kota_doldu" = "true" ]; then
+            echo "Model kotası bugün doldu; Gemini kotası Berlin saatiyle 09:00'da (kışın) sıfırlanınca devam edilir." >> "$GITHUB_STEP_SUMMARY"
+            echo "calis=false" >> "$GITHUB_OUTPUT"
+          elif [ "$acik" -ge "$EN_FAZLA_ACIK" ]; then
             echo "Ajanın $acik açık önerisi var; önce incelenip birleştirilmeli ya da kapatılmalı." >> "$GITHUB_STEP_SUMMARY"
             echo "calis=false" >> "$GITHUB_OUTPUT"
           elif ! grep -q '^## \[ \]' BACKLOG.md; then
@@ -126,8 +141,28 @@ jobs:
           AJAN_ACIK_GOREVLER: ${{ steps.kontrol.outputs.acik_gorevler }}
         run: python .github/ajan/ajan.py
 
+      - name: Kota dolduğunu kaydet
+        # Ajan bütün modellerin kotası dolunca başarılı çıkar ve .ajan/kota_doldu yazar (her saat "başarısız" olmasın).
+        if: always() && hashFiles('.ajan/kota_doldu') != ''
+        run: |
+          cat .ajan/kota_doldu >> "$GITHUB_STEP_SUMMARY"
+          echo "Kota sıfırlanana kadar saatlik çalışmalar kendiliğinden atlanacak." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Kota işaretini sakla
+        # İşaret refs/ajan/kota/<gün> referansıdır: dal ya da etiket değil, arayüzde görünmez, iş akışı tetiklemez.
+        # Önbellek yerine referans: önbellek kaydı dala bağlıdır, birleştirme sonrası çalışmada yazılanı saatlik
+        # çalışmalar göremezdi. Eski günlerin işaretleri silinir.
+        if: always() && hashFiles('.ajan/kota_doldu') != ''
+        continue-on-error: true
+        env:
+          KOTA_GUNU: ${{ steps.kotagunu.outputs.gun }}
+        run: |
+          git push -q origin "HEAD:refs/ajan/kota/$KOTA_GUNU"
+          git ls-remote origin 'refs/ajan/kota/*' | awk '{print $2}' | grep -v "/$KOTA_GUNU\$" \
+            | while read -r eski; do git push -q origin --delete "$eski" || true; done
+
       - name: Yarım kalan işi kaydet
-        if: failure() && hashFiles('.ajan-taslak.json') != ''
+        if: (failure() || hashFiles('.ajan/kota_doldu') != '') && hashFiles('.ajan-taslak.json') != ''
         run: |
           gorev=$(jq -r .task_id .ajan-taslak.json)
           dal="taslak/$gorev"
@@ -142,13 +177,13 @@ jobs:
 
       - name: Testleri doğrula
         id: dogrulama
-        if: steps.kontrol.outputs.calis == 'true'
+        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu') == ''
         run: |
           set -o pipefail
           python -m pytest 2>&1 | tee /tmp/dogrulama.txt
 
       - name: Korunan dosyaları kontrol et
-        if: steps.kontrol.outputs.calis == 'true'
+        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu') == ''
         run: |
           degisen=$(git status --porcelain | awk '{print $2}')
           for yasak in HEDEF.md AGENTS.md DERSLER.md .github/ tests/kabul/ tests/tarayici/referans/; do
@@ -186,7 +221,7 @@ jobs:
       - name: Ekran görüntülerini kaydet
         # Arayüz görevinde ajanın aldığı görüntüler (.ajan/ekran) kayit/ekran dalına, çalışma numarasının klasörüne
         # konur; öneri açıklamasındaki resim bağlantısı oraya gider (G-079). Ana dala yazılmaz.
-        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/ekran/*.png') != ''
+        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/ekran/*.png') != '' && hashFiles('.ajan/kota_doldu') == ''
         continue-on-error: true # kaydedilemezse öneri yine açılır; sadece resim görünmez
         run: |
           git config user.name "github-actions[bot]"
@@ -207,7 +242,7 @@ jobs:
           echo "Ekran görüntüleri kayit/ekran/${{ github.run_id }}/ klasörüne kaydedildi." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Öneri aç
-        if: steps.kontrol.outputs.calis == 'true'
+        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu') == ''
         run: |
           if [ ! -s .ajan/pr_baslik.txt ]; then
             echo "Ajan öneri başlığı yazmadı; öneri açılmadı." >> "$GITHUB_STEP_SUMMARY"

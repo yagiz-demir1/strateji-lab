@@ -1449,3 +1449,39 @@ def test_context_includes_browser_test_helpers_for_ui_tasks(tmp_path):
     context = ajan.build_context(root, exclude=ajan.allowed_files(task.body), task_body=task.body)
     assert "tests/tarayici/conftest.py" in context and "Tarayıcı fixture'ları" in context
     assert "export const x = 1;" in context  # JavaScript dosyaları da bağlama girebilir
+
+
+# --- Saatlik çalışma: kota dolunca başarılı çık ve işaret bırak (30.11) ------------------------------------------
+
+def test_quota_result_is_marked_and_exit_code_is_zero(tmp_path):
+    root = make_repo(tmp_path)
+
+    def model(prompt):
+        raise ajan.QuotaExhausted("Günlük istek kotası doldu.")
+
+    model.usage = ajan.Usage()
+    result = run_agent(root, model)
+    assert not result.ok and result.quota
+    assert ajan.exit_code(result, root) == 0  # saatlik çalışmalar her saat "başarısız" olmasın
+    marker = root / ".ajan" / "kota_doldu"
+    assert marker.is_file() and "kota" in marker.read_text(encoding="utf-8").lower()
+
+
+def test_other_failures_are_not_quota_and_exit_one(tmp_path):
+    root = make_repo(tmp_path)
+    result = ajan.Result(False, "G-001: Testler geçmedi.")
+    assert not result.quota
+    assert ajan.exit_code(result, root) == 1
+    assert not (root / ".ajan" / "kota_doldu").exists()
+    assert ajan.exit_code(ajan.Result(True, "tamam"), root) == 0
+
+
+def test_service_unavailable_is_not_marked_as_quota(tmp_path):
+    root = make_repo(tmp_path)
+
+    def model(prompt):
+        raise ajan.ServiceUnavailable("Sunucu cevap vermedi.")
+
+    model.usage = ajan.Usage()
+    result = run_agent(root, model)
+    assert not result.ok and not result.quota  # sunucu sorunu: sonraki saat yeniden denensin

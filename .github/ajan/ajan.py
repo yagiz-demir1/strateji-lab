@@ -1353,6 +1353,20 @@ class Result:
     ok: bool
     message: str
     details: list[str] = field(default_factory=list)
+    quota: bool = False  # bütün modellerin kotası doldu (sunucu sorunu değil)
+
+
+QUOTA_MARKER = ".ajan/kota_doldu"  # iş akışı bunu görünce kota sıfırlanana kadar saatlik çalışmaları atlar
+
+
+def exit_code(result: Result, root: Path) -> int:
+    """Çıkış kodu. Kota dolduysa 0 (saatlik çalışmalar her saat "başarısız" olmasın) ve işaret dosyası yazılır."""
+    if result.quota:
+        marker = root / QUOTA_MARKER
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(f"Model kotası doldu: {result.message}\n", encoding="utf-8")
+        return 0
+    return 0 if result.ok else 1
 
 
 TEXT_LIMITS = {"summary": 4000, "progress_note": 400, "decision": 1500, "new_libraries": 400, "notes": 1500,
@@ -1623,7 +1637,8 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
         hint = " Kota her gün Berlin saatiyle 09:00'da sıfırlanır." if isinstance(err, QuotaExhausted) else ""
         saved = save_draft(root, task, writer, phase, failed_runs, info, warnings, str(err))
         return Result(False, f"{task.task_id}: {err}{hint}"
-                      + (" Yarım kalan iş kaydedildi; sonraki çalışma kaldığı yerden devam edecek." if saved else ""))
+                      + (" Yarım kalan iş kaydedildi; sonraki çalışma kaldığı yerden devam edecek." if saved else ""),
+                      quota=isinstance(err, QuotaExhausted))
     except (StepFailed, ModelError) as err:
         saved = save_draft(root, task, writer, phase, failed_runs + 1, info, warnings, str(err))
         suffix = (f" Yarım kalan iş kaydedildi ({failed_runs + 1}/{MAX_FAILED_RUNS}); sonraki çalışma devam edecek."
@@ -1845,7 +1860,7 @@ def main() -> int:
     result = run(Path.cwd(), model_call, model_name, date.today().isoformat(), client.usage, busy=busy_tasks_from_env(),
                  visual_review=visual_review if model_name not in ("cursor", "openrouter") else None)
     report(result, client.usage, model_name)
-    return 0 if result.ok else 1
+    return exit_code(result, Path.cwd())
 
 
 if __name__ == "__main__":
