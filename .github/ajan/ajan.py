@@ -43,10 +43,11 @@ from pathlib import Path, PurePosixPath
 from typing import Callable
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-DEFAULT_MODEL = "gemini-flash-latest"
+DEFAULT_MODEL = "gemini-3.8-flash"  # 30.11 yoklama: en yeni Flash; gemini-flash-latest gün boyu 503 verdi
 # Ana model cevap vermezse, kotası dolarsa ya da bulunamazsa sırayla denenen modeller (virgülle).
 # Her model sürümünün kendi günlük kotası vardır.
-DEFAULT_FALLBACK_MODEL = "gemini-3-flash-preview,gemini-flash-lite-latest"
+DEFAULT_FALLBACK_MODEL = ("gemini-3-flash-preview,gemini-flash-latest,gemini-3.7-flash,gemini-3.5-flash,"
+                          "gemini-flash-lite-latest")
 DEFAULT_LAST_RESORT_MODEL = "gemini-3.6-flash"  # Cursor da bitince denenen son Gemini modeli
 
 # Cursor: bütün Gemini modellerinin kotası dolunca (ya da Google cevap vermeyince) son yedek.
@@ -911,9 +912,12 @@ class GeminiClient:
                     daily, delay = classify_quota_error(detail)
                     if daily:
                         self.usage.record(self.model, "full")
-                        if self._switch_to_fallback(f"{self.model} için günlük kota doldu."):
+                        # Hangi kota: istek mi, token mı? (yoklamada küçük istek geçerken büyük istek reddedildi)
+                        kind = ", ".join(sorted(set(re.findall(r'"quotaId":\s*"([^"]*PerDay[^"]*)"', detail))))
+                        kind = f" ({kind})" if kind else ""
+                        if self._switch_to_fallback(f"{self.model} için günlük kota doldu{kind}."):
                             continue
-                        raise QuotaExhausted("Günlük istek kotası doldu.") from None
+                        raise QuotaExhausted(f"Günlük istek kotası doldu{kind}.") from None
                     last_problem = f"Dakikalık kota; {delay:.0f} sn beklendi."
                     print(last_problem, flush=True)
                     time.sleep(min(delay + 2, 120))

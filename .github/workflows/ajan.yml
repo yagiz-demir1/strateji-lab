@@ -49,7 +49,7 @@ jobs:
       mesgul: ${{ steps.mesgul.outputs.mesgul }}
     env:
       GH_TOKEN: ${{ github.token }}
-      GEMINI_MODEL: ${{ inputs.model || vars.GEMINI_MODEL || 'gemini-flash-latest' }}
+      GEMINI_MODEL: ${{ inputs.model || vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
       # Aynı anda en fazla kaç açık ajan önerisi olabilir (bkz. KARARLAR.md, 29.11: 1 → 2).
       # İkinci öneri sadece birincisine bağlı olmayan ve aynı dosyalara dokunmayan görevden açılır.
       EN_FAZLA_ACIK: ${{ vars.AJAN_EN_FAZLA_ACIK || '2' }}

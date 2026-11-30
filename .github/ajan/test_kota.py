@@ -74,7 +74,8 @@ def test_table_shows_used_bar_percent_and_state_per_model():
     assert lines["Cursor"].endswith("DOLDU") and "█" * 20 in lines["Cursor"]
     assert "01.12 09:00" in table and "30.11 15:20" in table  # sıfırlanma ve güncelleme, Berlin saati
     order = [name for name in lines]
-    assert order == ["gemini-flash-latest", "gemini-3-flash-preview", "Cursor", "gemini-3.6-flash"]  # ajanın sırası
+    assert order == ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-flash-latest", "Cursor",
+                     "gemini-3.6-flash"]  # ajanın sırası (zincirde olup tabloda sabit durmayanlar kullanılınca eklenir)
     # Sütunlar hizalı: oran çubukları aynı yerde başlar.
     starts = {line.index("█") if "█" in line else line.index("░") for line in lines.values()}
     assert len(starts) == 1

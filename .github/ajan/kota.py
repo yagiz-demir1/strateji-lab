@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 PACIFIC = ZoneInfo("America/Los_Angeles")
 BERLIN = ZoneInfo("Europe/Berlin")
 # Ajanın deneme sırası (ajan.py: ana model → yedek → Cursor → son yedek); tabloda bu sırayla görünür.
-MODELS = ("gemini-flash-latest", "gemini-3-flash-preview", "cursor", "gemini-3.6-flash")
+MODELS = ("gemini-3.8-flash", "gemini-3-flash-preview", "gemini-flash-latest", "cursor", "gemini-3.6-flash")
 LABELS = {"cursor": "Cursor (ücretsiz plan)", "openrouter": "OpenRouter (ücretsiz)"}
 DEFAULT_DAILY_LIMIT = 20  # Gemini Flash ücretsiz katmanı, model başına (KARARLAR.md)
 DAILY_LIMITS = {"openrouter": 50, "cursor": None}  # Cursor'un sınırı günlük değil (aylık plan)

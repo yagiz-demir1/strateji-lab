@@ -546,3 +546,19 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   ana sayfası ek servis ve anahtar gerektirmiyor; GitHub uygulamasından da açılır.
 - **Not:** `ajan-kota` `kota.py`'yi strateji-lab'in ana dalından indirir; `kota.py`'nin komut satırı
   (`--durum`, `--tablo`, `--ozet`) değişirse `ajan-kota/.github/workflows/kota.yml` da değişmeli.
+
+## 2026-11-30 · Ajanın ana modeli `gemini-3.8-flash`, zincir uzadı
+
+- **Ölçüm (model yoklama, 30.11 ~18:20):** `gemini-flash-latest`, `gemini-3.6-flash`, `gemini-3.5-flash`,
+  `gemini-3.1-flash-lite-preview` → 503 (Google: "high demand"); `gemini-3.8-flash`, `gemini-3-flash-preview`,
+  `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest` → cevap verdi; `gemini-3.7-flash` → zaman
+  aşımı; `gemini-2.5-flash(-lite)` → artık yeni kullanıcılara kapalı (404). Birkaç dakika sonra 3.8 de 503 verdi.
+- **Karar:** ana model `gemini-3.8-flash` (en yeni Flash); yedekler `gemini-3-flash-preview, gemini-flash-latest,
+  gemini-3.7-flash, gemini-3.5-flash` (+ zayıf `gemini-flash-lite-latest`), sonra Cursor, son `gemini-3.6-flash`.
+  Her modelin kendi günlük kotası olduğu için zincirdeki her güçlü model günlük kapasiteyi artırır; meşgul model 2
+  denemede atlanır (istek sınırına sayılmaz).
+- **Açık soru:** yoklamada `gemini-3-flash-preview` küçük isteğe cevap verdi, birkaç dakika sonra ajanın büyük
+  isteği "günlük kota doldu" aldı. Ya son istek hakkını yoklama kullandı ya da dolan kota istek değil token kotası.
+  Günlük kota hatası artık hangi kotanın dolduğunu (`quotaId`) yazıyor; ilk seferde netleşir.
+- Elle yoklama: Actions → Model yoklama (`.github/ajan/model_yoklama.py`).
+

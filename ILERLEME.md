@@ -175,3 +175,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-30 (Claude): Kota tablosu Hugging Face'e de yükleniyor (`kota.yml`, 4 saatte bir ve ajan tabloyu güncelleyince; gizli `ajan-kota` veri deposu); Claude'daki kota sayfası oradan okur.
 - 2026-11-30 (Claude): Kota sistemi ayrı depoya taşındı (`ajan-kota`): `kota.yml` ve `kota_hf.py` strateji-lab'den çıkarıldı; strateji-lab sadece `kayit/kota` dalına yazıyor.
 - 2026-11-30 (Claude): Kota tablosu `ajan-kota` deposunun ana sayfasına taşındı (README, 4 saatte bir); Claude'daki sayfa ve Hugging Face yüklemesi kaldırıldı.
+- 2026-11-30 (Claude): Model yoklama iş akışı eklendi; ajanın ana modeli `gemini-3.8-flash` oldu, yedek zinciri uzadı (preview, flash-latest, 3.7, 3.5); günlük kota hatası dolan kotanın adını yazıyor.
