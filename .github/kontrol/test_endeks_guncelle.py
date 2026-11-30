@@ -1,0 +1,304 @@
+"""G-080: Endeks listelerinin kendiliğinden güncellenmesi (`endeks_guncelle.py`).
+
+İnternete çıkılmaz: kaynaklar `ornek_sayfalar/`'daki kaydedilmiş, kısaltılmış gerçek sayfalardan (29–30.11.2026)
+okunur. Giren/çıkan şirketler, sayfa metninde bir kod değiştirilerek canlandırılır.
+"""
+
+import csv
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+import endeks_guncelle as eg
+
+HERE = Path(__file__).resolve().parent
+PAGES = HERE / "ornek_sayfalar"
+REPO = HERE.parents[1]
+TODAY = "2026-12-21"
+
+
+def page(name: str) -> str:
+    return (PAGES / name).read_text(encoding="utf-8")
+
+
+def saved_pages() -> dict[str, str]:
+    """Kaynak adresi → kaydedilmiş sayfa (bütün kaynaklar)."""
+    return {
+        eg.URLS["kap_endeksler"]: page("kap_endeksler.html"),
+        eg.URLS["kap_sektorler"]: page("kap_sektorler.html"),
+        eg.URLS["mynet_bist30"]: page("mynet_bist30.html"),
+        eg.URLS["onvista_dax"]: page("onvista_dax.html"),
+        eg.URLS["wikipedia_dax"]: page("wikipedia_dax.html"),
+        eg.URLS["nasdaq_ndx"]: page("nasdaq_ndx.json"),
+        eg.URLS["stockanalysis_ndx"]: page("stockanalysis_ndx.html"),
+    }
+
+
+class FakeWeb:
+    """Adres → metin. Listede olmayan adres ağ hatası verir; istenen adresler kaydedilir."""
+
+    def __init__(self, pages: dict[str, str]):
+        self.pages = pages
+        self.asked: list[str] = []
+
+    def __call__(self, url: str) -> str:
+        self.asked.append(url)
+        if url not in self.pages:
+            raise OSError(f"bağlantı yok: {url}")
+        return self.pages[url]
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """Gerçek `semboller.csv` ve `semboller_kaynak.md`'nin kopyası."""
+    (tmp_path / "veri").mkdir()
+    for name in ("semboller.csv", "semboller_kaynak.md"):
+        shutil.copy(REPO / "veri" / name, tmp_path / "veri" / name)
+    return tmp_path
+
+
+def rows(root: Path) -> dict[str, dict]:
+    with open(root / "veri" / "semboller.csv", encoding="utf-8", newline="") as f:
+        return {row["symbol"]: row for row in csv.DictReader(f)}
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    return {name: (root / "veri" / name).read_bytes() for name in ("semboller.csv", "semboller_kaynak.md")}
+
+
+def nasdaq_with(replace: str, new_symbol: str, new_name: str) -> str:
+    data = json.loads(page("nasdaq_ndx.json"))
+    for row in data["data"]["data"]["rows"]:
+        if row["symbol"] == replace:
+            row["symbol"], row["companyName"] = new_symbol, new_name
+    return json.dumps(data)
+
+
+def summary_for(symbol: str, sector: str | None = None, industry: str | None = None) -> str:
+    data = json.loads(page("nasdaq_ozet_hona.json"))
+    data["data"]["symbol"] = symbol
+    if sector is not None:
+        data["data"]["summaryData"]["Sector"]["value"] = sector
+    if industry is not None:
+        data["data"]["summaryData"]["Industry"]["value"] = industry
+    return json.dumps(data)
+
+
+# --- Kaynakları okuma --------------------------------------------------------------------------------------------
+
+
+def test_saved_pages_give_the_current_lists():
+    kap = eg.parse_kap_index(page("kap_endeksler.html"), "XU030")
+    assert len(kap) == 30 and {"THYAO", "TRMET", "TRALT"} <= {m.code for m in kap}
+    assert "BIST 50" not in {m.name for m in kap}  # BIST 50'nin payları karışmaz
+    assert len(eg.parse_mynet(page("mynet_bist30.html"))) == 30
+    onvista = eg.parse_onvista(page("onvista_dax.html"))
+    assert len(onvista) == 40 and "HOT" in {m.code for m in onvista}
+    wiki = eg.parse_wikipedia_dax(page("wikipedia_dax.html"))
+    assert len(wiki) == 40 and {m.code: m.sector_hint for m in wiki}["HOT"] == "Bau"
+    nasdaq = eg.parse_nasdaq(page("nasdaq_ndx.json"))
+    assert len(nasdaq) == 101 and {"GOOG", "GOOGL", "SPCX", "HONA"} <= {m.code for m in nasdaq}
+    assert len(eg.parse_stockanalysis(page("stockanalysis_ndx.html"))) == 101
+    sectors = eg.parse_kap_sectors(page("kap_sektorler.html"))
+    assert sectors["THYAO"] == "ULAŞTIRMA VE DEPOLAMA" and sectors["CCOLA"] == "GIDA, İÇECEK VE TÜTÜN"
+    assert eg.parse_nasdaq_summary(page("nasdaq_ozet_hona.json")) == ("Industrials", "Aerospace")
+
+
+def test_no_change_keeps_files_byte_identical(repo):
+    before = snapshot(repo)
+    result = eg.update(repo, FakeWeb(saved_pages()), TODAY)
+    assert result.ok and not result.changed
+    assert snapshot(repo) == before
+    assert result.title == ""
+
+
+# --- Giren, çıkan, etiket değişen ------------------------------------------------------------------------------
+
+
+def test_nasdaq_entering_and_leaving_company(repo):
+    pages = saved_pages()
+    pages[eg.URLS["nasdaq_ndx"]] = nasdaq_with("WDC", "ZETA", "Zeta Systems, Inc. Class A Common Stock")
+    pages[eg.URLS["nasdaq_ozet"].format(symbol="ZETA")] = summary_for("ZETA", "Technology", "Semiconductors")
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+
+    assert result.ok and result.changed
+    after = rows(repo)
+    assert "WDC" not in after  # başka etiketi yok → satır silinir
+    assert after["ZETA"] == {"symbol": "ZETA", "name": "Zeta Systems", "group": "nasdaq", "exchange": "NASDAQ",
+                             "currency": "USD", "asset_class": "hisse", "sector": "Yarı iletken",
+                             "indices": "NASDAQ100", "timezone": "America/New_York"}
+    symbols = list(after)
+    assert symbols.index("ZETA") == max(i for i, s in enumerate(symbols) if after[s]["group"] == "nasdaq")
+    assert result.title == "Endeks listeleri güncellendi (NASDAQ-100: +ZETA, −WDC)"
+    assert "ZETA" in result.body and "Yarı iletken" in result.body
+    assert "stockanalysis" in result.body  # ikinci kaynak hâlâ WDC diyor: fark öneride yazar
+    note = (repo / "veri" / "semboller_kaynak.md").read_text(encoding="utf-8")
+    assert "2026-12-21" in note and "+ZETA" in note and "−WDC" in note
+    assert "NASDAQ-100 = 101 " in note
+
+
+def test_bist_leaving_keeps_row_with_bist100_and_new_company_is_added(repo):
+    pages = saved_pages()
+    kap = page("kap_endeksler.html")
+    pages[eg.URLS["kap_endeksler"]] = kap.replace('\\"stockCode\\":\\"TRMET\\"', '\\"stockCode\\":\\"CCOLA\\"').replace(
+        "TR ANADOLU METAL MADENCİLİK İŞLETMELERİ A.Ş.", "COCA-COLA İÇECEK A.Ş.")
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+
+    assert result.ok and result.changed
+    after = rows(repo)
+    assert after["TRMET.IS"]["indices"] == "BIST100"  # BIST 30'dan çıktı; BIST 100 etiketiyle kalır
+    new = after["CCOLA.IS"]
+    assert (new["name"], new["sector"], new["indices"], new["group"], new["currency"]) == (
+        "Coca-Cola İçecek", "İçecek", "BIST30;BIST100", "bist", "TRY")
+    assert result.title == "Endeks listeleri güncellendi (BIST 30: +CCOLA.IS, −TRMET.IS)"
+
+
+def test_returning_company_gets_its_tag_back_without_new_row(repo):
+    path = repo / "veri" / "semboller.csv"
+    path.write_text(path.read_text(encoding="utf-8").replace(
+        "TRMET.IS,TR Anadolu Metal Madencilik,bist,BIST,TRY,hisse,Madencilik,BIST30;BIST100",
+        "TRMET.IS,TR Anadolu Metal Madencilik,bist,BIST,TRY,hisse,Madencilik,BIST100"), encoding="utf-8")
+    count = len(rows(repo))
+    result = eg.update(repo, FakeWeb(saved_pages()), TODAY)
+
+    assert result.ok and result.changed
+    after = rows(repo)
+    assert len(after) == count
+    assert after["TRMET.IS"]["indices"] == "BIST30;BIST100"
+    assert after["TRMET.IS"]["sector"] == "Madencilik"  # var olan satırın bilgileri korunur
+    assert "TRMET.IS" in result.title
+
+
+# --- Sektör eşlemesi ---------------------------------------------------------------------------------------------
+
+
+def test_sector_mapping_tables():
+    assert eg.sector_bist("ULAŞTIRMA VE DEPOLAMA", "PEGASUS HAVA TAŞIMACILIĞI A.Ş.") == "Ulaştırma"
+    assert eg.sector_bist(None, "TÜRKİYE HALK BANKASI A.Ş.") == "Banka"  # bankalar KAP'ın sektör sayfasında yok
+    assert eg.sector_bist("TAŞ VE TOPRAĞA DAYALI", "OYAK ÇİMENTO FABRİKALARI A.Ş.") == "Çimento"  # addaki sözcük önce
+    assert eg.sector_bist("TAŞ VE TOPRAĞA DAYALI", "XYZ SERAMİK A.Ş.") == "Çimento, cam ve seramik"
+    assert eg.sector_bist(None, "KARDEMİR KARABÜK DEMİR ÇELİK SANAYİ VE TİCARET A.Ş.") == "Demir çelik"
+    assert eg.sector_bist("YENİ BİR SEKTÖR", "XYZ A.Ş.") is None
+    assert eg.sector_dax("Automobil (Zulieferer)") == "Otomotiv parçaları"
+    assert eg.sector_dax("Bau") == "İnşaat"
+    assert eg.sector_dax("Chemie (Handel)") == "Kimya dağıtımı"
+    assert eg.sector_dax("Halbleiter, Software") == "Yarı iletken"  # ilk bilinen parça
+    assert eg.sector_dax("Raumschiffe") is None
+    assert eg.sector_nasdaq("Industrials", "Aerospace") == "Havacılık ve uzay"
+    assert eg.sector_nasdaq("Technology", "Semiconductors") == "Yarı iletken"
+    assert eg.sector_nasdaq("Health Care", "Something New") == "Sağlık"  # sektörden
+    assert eg.sector_nasdaq("Unknown", "Unknown") is None
+
+
+def test_dax_sector_from_wikipedia_and_unknown_sector_is_diger(repo):
+    pages = saved_pages()
+    pages[eg.URLS["onvista_dax"]] = page("onvista_dax.html").replace('"HOT"', '"NEU"').replace("Hochtief", "Neubau AG")
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert result.ok
+    assert rows(repo)["NEU.DE"]["sector"] == "Diğer"  # Wikipedia'da henüz yok
+    assert rows(repo)["NEU.DE"]["name"] == "Neubau"
+    assert "Diğer" in result.body and "NEU.DE" in result.body
+
+    pages[eg.URLS["wikipedia_dax"]] = page("wikipedia_dax.html").replace("<td>HOT</td>", "<td>NEU</td>")
+    other = repo.parent / "ikinci"
+    (other / "veri").mkdir(parents=True)
+    for name in ("semboller.csv", "semboller_kaynak.md"):
+        shutil.copy(REPO / "veri" / name, other / "veri" / name)
+    assert eg.update(other, FakeWeb(pages), TODAY).ok
+    assert rows(other)["NEU.DE"]["sector"] == "İnşaat"  # Wikipedia'daki "Bau"
+
+
+# --- Akıl kontrolü ve yedek kaynak ------------------------------------------------------------------------------
+
+
+def test_wrong_count_in_all_sources_changes_nothing_and_fails(repo, capsys):
+    pages = saved_pages()
+    data = json.loads(page("nasdaq_ndx.json"))
+    data["data"]["data"]["rows"] = data["data"]["data"]["rows"][:99]
+    pages[eg.URLS["nasdaq_ndx"]] = json.dumps(data)
+    del pages[eg.URLS["stockanalysis_ndx"]]
+    before = snapshot(repo)
+
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert not result.ok
+    assert snapshot(repo) == before
+    assert "NASDAQ-100" in result.error and "99" in result.error
+
+    out_dir = repo / "cikti"
+    code = eg.main(["--kok", str(repo), "--cikti", str(out_dir), "--tarih", TODAY], fetch=FakeWeb(pages))
+    assert code == 1 and snapshot(repo) == before
+
+
+def test_bist_count_must_be_exactly_30(repo):
+    pages = saved_pages()
+    pages[eg.URLS["kap_endeksler"]] = page("kap_endeksler.html").replace('\\"stockCode\\":\\"TRMET\\"',
+                                                                         '\\"stockCode\\":\\"THYAO\\"')
+    pages[eg.URLS["mynet_bist30"]] = "<html><body>bakımda</body></html>"
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert not result.ok and "BIST 30" in result.error
+
+
+def test_secondary_source_is_used_when_primary_fails(repo):
+    pages = saved_pages()
+    del pages[eg.URLS["kap_endeksler"]]
+    del pages[eg.URLS["onvista_dax"]]
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert result.ok and not result.changed
+    assert result.sources == {"BIST30": "Mynet Finans", "DAX40": "Wikipedia (de)", "NASDAQ100": "Nasdaq"}
+
+
+def test_too_many_changes_at_once_is_rejected(repo):
+    pages = saved_pages()
+    data = json.loads(page("nasdaq_ndx.json"))
+    for i, row in enumerate(data["data"]["data"]["rows"][:40]):
+        row["symbol"] = f"ZZ{chr(65 + i // 26)}{chr(65 + i % 26)}"
+    pages[eg.URLS["nasdaq_ndx"]] = json.dumps(data)
+    del pages[eg.URLS["stockanalysis_ndx"]]
+    before = snapshot(repo)
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert not result.ok and "çok" in result.error
+    assert snapshot(repo) == before
+
+
+def test_invalid_codes_from_source_are_rejected():
+    data = json.loads(page("nasdaq_ndx.json"))
+    data["data"]["data"]["rows"][0]["symbol"] = "AAPL<script>"
+    with pytest.raises(eg.SourceError):
+        eg.check_members("NASDAQ100", eg.parse_nasdaq(json.dumps(data)))
+
+
+# --- Adlar ve çıktı ---------------------------------------------------------------------------------------------
+
+
+def test_company_names_are_cleaned():
+    assert eg.clean_name("TÜRK HAVA YOLLARI A.O.", "BIST30") == "Türk Hava Yolları"
+    assert eg.clean_name("ASELSAN ELEKTRONİK SANAYİ VE TİCARET A.Ş.", "BIST30") == (
+        "Aselsan Elektronik Sanayi ve Ticaret")
+    assert eg.clean_name("İŞ BANKASI (C)", "BIST30") == "İş Bankası (C)"
+    assert eg.clean_name("Apple Inc. Common Stock", "NASDAQ100") == "Apple"
+    assert eg.clean_name("Honeywell Aerospace Inc. Common Stock ", "NASDAQ100") == "Honeywell Aerospace"
+    assert eg.clean_name("Alphabet Inc. Class C Capital Stock", "NASDAQ100") == "Alphabet"
+    assert eg.clean_name("Neubau AG", "DAX40") == "Neubau"
+    name = eg.clean_name("Zeta\n<b>Systems</b> Inc.", "NASDAQ100")  # kaynaktan gelen metin temizlenir
+    assert name.startswith("Zeta") and not set(name) & set("<>\n")
+
+
+def test_main_writes_title_and_body_for_the_proposal(repo):
+    pages = saved_pages()
+    pages[eg.URLS["nasdaq_ndx"]] = nasdaq_with("WDC", "ZETA", "Zeta Systems Inc. Common Stock")
+    out_dir = repo / "cikti"
+    code = eg.main(["--kok", str(repo), "--cikti", str(out_dir), "--tarih", TODAY], fetch=FakeWeb(pages))
+    assert code == 0
+    assert (out_dir / "baslik.txt").read_text(encoding="utf-8").strip() == (
+        "Endeks listeleri güncellendi (NASDAQ-100: +ZETA, −WDC)")
+    body = (out_dir / "aciklama.md").read_text(encoding="utf-8")
+    assert "Diğer" in body  # özet sayfası alınamadı → sektör bulunamadı, öneride belirtilir
+    assert "kendiliğinden birleştirilmez" in body
+
+
+def test_main_without_changes_writes_no_proposal(repo):
+    out_dir = repo / "cikti"
+    assert eg.main(["--kok", str(repo), "--cikti", str(out_dir), "--tarih", TODAY], fetch=FakeWeb(saved_pages())) == 0
+    assert not (out_dir / "baslik.txt").exists()

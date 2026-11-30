@@ -1,16 +1,16 @@
 # Sembol listesinin kaynakları
 
-`semboller.csv`'deki endeks bileşenleri bu kaynaklardan alındı. Endeksler her çeyrek yeniden düzenlenir; liste elle güncellenir (Claude) ve `tests/test_symbol_universe.py`'deki sayılar onunla birlikte değişir.
+`semboller.csv`'deki endeks bileşenleri bu kaynaklardan alındı. Endeksler her çeyrek yeniden düzenlenir. 29.11.2026'ya kadar liste elle güncellendi; o günden sonra haftalık otomatik kontrol değişiklikleri öneri olarak getirir (aşağıda "Otomatik güncelleme").
 
 Bugünkü bileşenleri geçmişe uygulamak hayatta kalma yanlılığı yaratır (`HEDEF.md`, bilinen sınırlar).
 
-## BIST 30 — 30 pay (1 Ekim–31 Aralık 2026 dönemi)
+## BIST 30 (elle: 1 Ekim–31 Aralık 2026 dönemi)
 
 - Borsa İstanbul, "BIST Pay Endeksleri Dönemsel Değişiklikleri" (21.09.2026, duyuru 15598): bu dönemde DSTKF çıktı, TRMET girdi.
 - Önceki dönemin 30 payı: haberkenti.com, "BIST 30 hisseleri hangileri? 2026 güncel BIST 30 listesi" (9 Eylül 2026 itibarıyla).
 - Bir sonraki değişiklik 1 Ocak 2027'de (Borsa İstanbul aralık ortasında duyurur).
 
-## DAX 40 — 40 pay (27.11.2026)
+## DAX 40 (elle: 27.11.2026)
 
 - boerse-express.com, "Alle 40 DAX-Werte" (kapanış 27.11.2026).
 - Son değişiklikler (STOXX / Deutsche Börse):
@@ -19,9 +19,11 @@ Bugünkü bileşenleri geçmişe uygulamak hayatta kalma yanlılığı yaratır 
   - Aralık 2025, Mart 2026 ve Eylül 2026'da DAX değişmedi.
 - Bir sonraki inceleme 3 Aralık 2026 (geçerlilik 21 Aralık 2026).
 
-## NASDAQ-100 — 101 menkul kıymet, 100 şirket (29.11.2026)
+## NASDAQ-100 (elle: 29.11.2026)
 
-- stockanalysis.com, "NASDAQ 100 Index Stocks List" (29.11.2026'da okundu). Alphabet'in iki hisse sınıfı (GOOGL, GOOG) ayrı sayılır.
+- 100 şirket; Alphabet'in iki hisse sınıfı (GOOGL, GOOG) ayrı sayılır.
+
+- stockanalysis.com, "NASDAQ 100 Index Stocks List" (29.11.2026'da okundu).
 - Nasdaq duyurularıyla karşılaştırıldı:
   - Yıllık yenileme (22.12.2025): ALNY, FER, INSM, MPWR, STX, WDC girdi.
   - 20.01.2026: WMT, AZN yerine girdi.
@@ -42,3 +44,31 @@ Yahoo Finance kodları:
 - Dövizler: `USDTRY=X`, `EURTRY=X`, `GBPTRY=X`, `EURUSD=X`, `GBPUSD=X`.
 
 Vadeli kontratlarda kontrat devirlerinde fiyat sıçrayabilir (`HEDEF.md`).
+
+## Otomatik güncelleme (G-080)
+
+`.github/workflows/endeks-guncelle.yml` her pazartesi `.github/kontrol/endeks_guncelle.py` ile listeleri okur; fark
+varsa `altyapi/endeks-…` dalında öneri açar (kendiliğinden birleştirilmez).
+
+| Liste | Birinci kaynak | İkinci kaynak | Yeni şirketin sektörü |
+|---|---|---|---|
+| BIST 30 | KAP, Endeksler (kap.org.tr/tr/Endeksler) | Mynet Finans | Şirket adındaki belirgin sözcük, KAP Sektörler; bankalar addan |
+| DAX 40 | onvista, DAX bileşenleri | Wikipedia (de), DAX | Wikipedia (de), "Branche" |
+| NASDAQ-100 | Nasdaq (api.nasdaq.com, NASDAQ-100 listesi) | stockanalysis.com | Nasdaq şirket özeti (Sector, Industry) |
+
+- STOXX'un (DAX'ın resmî sağlayıcısı) sayfası otomatik isteklere kapalı (403); bu yüzden DAX'ta birinci kaynak onvista.
+- Akıl kontrolü: BIST 30 = 30, DAX 40 = 40, NASDAQ-100 = 100–110 kıymet; bir seferde listenin üçte birinden fazlası
+  değişmez. Tutmazsa dosyalar değişmez, iş akışı kırmızı olur.
+- Sektör eşleme tablosunda olmayan sektör "Diğer" yazılır; öneride belirtilir, incelemede düzeltilir. Eşleme kaba
+  olabilir (29.11 denemesi: BIST 29/30, DAX 35/40, NASDAQ 56/101 elle yazılanla aynı); incelemede bakılır.
+- BIST 30'dan çıkan pay listeden silinmez, BIST 100 etiketiyle kalır. DAX ve NASDAQ'tan çıkan hissenin başka etiketi
+  yoksa satırı silinir.
+
+Aşağıdaki bölümü betik yazar; elle değiştirilmez.
+
+<!-- endeks-guncelle:başla -->
+Güncel sayılar: BIST 30 = 30 pay, DAX 40 = 40 pay, NASDAQ-100 = 101 menkul kıymet.
+
+Otomatik değişiklikler (en yenisi üstte):
+- henüz yok
+<!-- endeks-guncelle:bitir -->

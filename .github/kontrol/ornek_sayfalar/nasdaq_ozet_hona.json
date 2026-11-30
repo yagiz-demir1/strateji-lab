@@ -1,0 +1,77 @@
+{
+ "data": {
+  "symbol": "HONA",
+  "summaryData": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Industrials"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Aerospace"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$190.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "N/A"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "1,906,297.644048"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$157.84"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$297.5/$147.4"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "53,134,535,714"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "$1.60"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "Nov 13, 2026"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "Dec 4, 2026"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "1.01%"
+   }
+  },
+  "assetClass": "STOCKS",
+  "additionalData": null,
+  "bidAsk": {
+   "Bid * Size": {
+    "label": "Bid * Size",
+    "value": "N/A"
+   },
+   "Ask * Size": {
+    "label": "Ask * Size",
+    "value": "N/A"
+   }
+  }
+ },
+ "message": null,
+ "status": {
+  "rCode": 200,
+  "bCodeMessage": null,
+  "developerMessage": null
+ }
+}

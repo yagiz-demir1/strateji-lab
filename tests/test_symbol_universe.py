@@ -1,6 +1,7 @@
 """G-073: Sembol evreni (BIST 30, DAX 40, NASDAQ-100 bileşenleri, emtialar, dövizler).
 
-Sayılar veri/semboller_kaynak.md'deki kaynaklara göredir; endeks bileşenleri değişince ikisi birlikte güncellenir.
+Sayılar veri/semboller_kaynak.md'deki kaynaklara göredir. G-080'den beri bileşenler haftalık otomatik kontrolle
+güncellenir; bu yüzden testler sabit liste değil, kuralları sınar (endeks_guncelle.py'deki akıl kontrolüyle aynı).
 """
 
 from pathlib import Path
@@ -8,13 +9,15 @@ from pathlib import Path
 from stratlab.data.symbols import load_symbols, select_symbols
 
 SOURCE_NOTE = Path(__file__).resolve().parents[1] / "veri" / "semboller_kaynak.md"
-NASDAQ100_COUNT = 101  # 100 şirket; Alphabet'in iki hisse sınıfı (GOOGL, GOOG) ayrı sayılır.
+# NASDAQ-100: 100 şirket; birden fazla hisse sınıfı olan şirketler (GOOGL, GOOG) ayrı sayılır.
+NASDAQ100_RANGE = (100, 110)
 
 
 def test_index_member_counts():
     assert len(select_symbols(index="BIST30")) == 30
     assert len(select_symbols(index="DAX40")) == 40
-    assert len(select_symbols(index="NASDAQ100")) == NASDAQ100_COUNT
+    low, high = NASDAQ100_RANGE
+    assert low <= len(select_symbols(index="NASDAQ100")) <= high
 
 
 def test_total_and_no_duplicates():
@@ -60,9 +63,12 @@ def test_commodities_fx_and_main_indices():
     assert {"XU100.IS", "XU030.IS", "^GDAXI", "^NDX", "^GSPC"} <= set(select_symbols(asset_class="endeks"))
 
 
-def test_source_note_names_each_list_and_date():
+def test_source_note_names_each_list_and_current_counts():
     text = SOURCE_NOTE.read_text(encoding="utf-8")
     for name in ("BIST 30", "DAX 40", "NASDAQ-100"):
         assert name in text
-    assert f"{NASDAQ100_COUNT} " in text
+    # Otomatik bölümdeki sayılar listeyle aynı olmalı (endeks_guncelle.py ikisini birlikte yazar).
+    assert f"BIST 30 = {len(select_symbols(index='BIST30'))} pay" in text
+    assert f"DAX 40 = {len(select_symbols(index='DAX40'))} pay" in text
+    assert f"NASDAQ-100 = {len(select_symbols(index='NASDAQ100'))} menkul kıymet" in text
     assert "2026" in text

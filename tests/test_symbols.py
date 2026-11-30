@@ -17,7 +17,9 @@ REAL_SYMBOLS_PATH = REPO_ROOT / "veri" / "semboller.csv"
 def test_load_symbols_real_file():
     """Depodaki gerçek sembol dosyasının okunabildiğini ve beklenen formatta olduğunu doğrular."""
     df = load_symbols()
-    assert len(df) == 190  # G-073: endeks bileşenleri, emtialar, dövizler (veri/semboller_kaynak.md)
+    # G-073: endeks bileşenleri, emtialar, dövizler (veri/semboller_kaynak.md). G-080'den beri bileşenler otomatik
+    # güncellendiği için sayı sabit değil; endeks sayıları tests/test_symbol_universe.py'de.
+    assert len(df) >= 180
     expected_columns = {"symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices", "timezone"}
     assert set(df.columns) == expected_columns
     assert (df.dtypes == object).all()  # Hepsi metin olarak okunmalı
@@ -54,17 +56,18 @@ def test_select_symbols():
 
     # Grup süzgeci
     nasdaq_group = select_symbols(group="nasdaq")
-    assert len(nasdaq_group) == 101
+    assert nasdaq_group == select_symbols(index="NASDAQ100")  # NASDAQ grubunda sadece NASDAQ-100 kıymetleri
     assert "AAPL" in nasdaq_group
 
-    # Borsa süzgeci (40 DAX hissesi + ^GDAXI endeksi)
+    # Borsa süzgeci (DAX hisseleri + ^GDAXI endeksi)
     dax_exchange = select_symbols(exchange="XETRA")
-    assert len(dax_exchange) == 41
+    assert len(dax_exchange) == len(select_symbols(index="DAX40")) + 1 == 41
     assert "^GDAXI" in dax_exchange
 
-    # Kombine süzgeç
+    # Kombine süzgeç (BIST 30'dan çıkan pay BIST 100 etiketiyle listede kalabilir, G-080)
     filtered = select_symbols(asset_class="hisse", group="bist")
-    assert len(filtered) == 30
+    assert set(select_symbols(index="BIST30")) <= set(filtered)
+    assert len(filtered) >= 30
     assert "THYAO.IS" in filtered
 
     # Sonuçlar dosyadaki sırayla mı?

@@ -441,3 +441,28 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   açıklamasında resim doğrudan görünür. Taslak görüntüleri (`tests/tarayici/referans/`) korunan dosyalardır, ajan
   değiştiremez.
 
+## 2026-11-30 · Endeks listelerinin otomatik güncellenmesi (G-080)
+
+- **Kaynaklar (30.11'de GitHub'ın sunucusundan denendi):**
+  - BIST 30: KAP "Endeksler" (resmî kamuyu aydınlatma platformu). Borsa İstanbul'un kendi endeks sayfası bileşenleri
+    sayfaya koymuyor. Yedek: Mynet Finans.
+  - DAX 40: onvista. STOXX'un sayfası otomatik isteklere 403 veriyor; İngilizce Wikipedia güncel değil (Porsche SE hâlâ
+    listede), Almanca Wikipedia güncel ve yedek.
+  - NASDAQ-100: Nasdaq'ın kendi API'si (resmî). Yedek: stockanalysis.com.
+  - İki kaynak da okunabiliyorsa farkları öneride yazılır (biri gecikmiş olabilir).
+- **Akıl kontrolü:** BIST 30 = 30, DAX 40 = 40, NASDAQ-100 = 100–110; kodlar sıkı biçimde denetlenir; bir seferde
+  listenin üçte birinden fazlası değişmez. Bir liste bile tutmazsa hiçbir dosya değişmez, iş akışı kırmızı olur.
+- **BIST 30'dan çıkan pay silinmez,** BIST 100 etiketiyle kalır (BIST 30 her zaman BIST 100'ün içinde). DAX ve
+  NASDAQ'tan çıkanın başka etiketi yoksa satırı silinir.
+- **Sektör:** kaynaktaki sektör adı doğrudan yazılmaz, eşleme tablosundan gelir; bulunamazsa "Diğer" ve öneride uyarı.
+  Eşleme kaba (bugünkü elle yazılan sektörlerle: BIST 29/30, DAX 35/40, NASDAQ 56/101 aynı). Yeni şirketin sektörü
+  incelemede kontrol edilir.
+- **Testler kurallara bağlandı:** `tests/test_symbols.py` ve `tests/test_symbol_universe.py`'deki sabit sayılar (190,
+  101, 41, 30) liste her değiştiğinde otomatik öneriyi kırmızı yapardı. Yerine aynı kurallar sınanıyor (BIST 30 = 30,
+  DAX 40 = 40, NASDAQ-100 100–110, NASDAQ grubu = NASDAQ-100 etiketlileri, kaynak notundaki sayılar = listedeki
+  sayılar).
+- **Öneriyi bu iş akışı açtığı için GitHub başka iş akışlarını kendiliğinden başlatmaz.** Bu yüzden testler aynı
+  çalışmada koşulur (sonuç öneride ve "Endeks: testler" işaretinde), `Sembol kontrolü (gerçek veri)` öneri dalında
+  elle başlatılır.
+- Açık bir endeks önerisi varken yenisi açılmaz (önce o incelenir).
+

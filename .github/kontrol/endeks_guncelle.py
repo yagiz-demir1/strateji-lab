@@ -1,0 +1,792 @@
+"""Endeks listelerini kaynaklardan okuyup `veri/semboller.csv`'yi günceller (G-080).
+
+Üç liste: BIST 30, DAX 40, NASDAQ-100. Her liste için önce birinci kaynak okunur; okunamaz ya da akıl kontrolünden
+geçmezse ikinci kaynak. İki kaynak da okunabiliyorsa farkları öneride yazılır (biri gecikmiş olabilir).
+
+- Giren şirket: satır eklenir (Türkçe sektör eşleme tablosuyla; bulunamazsa "Diğer" ve öneride belirtilir) ya da
+  var olan satıra endeks etiketi eklenir.
+- Çıkan şirket: etiketi silinir; başka etiketi kalmayan hisse satırı silinir. (BIST 30'dan çıkan pay BIST 100
+  etiketiyle kalır.)
+- Değişiklik olunca `veri/semboller_kaynak.md`'deki otomatik bölüm (sayılar ve tarihli kayıt) güncellenir.
+- Akıl kontrolü: BIST 30 = 30, DAX 40 = 40, NASDAQ-100 = 100–110 kıymet; kodlar beklenen biçimde; bir seferde
+  listenin üçte birinden fazlası değişmez. Bir liste bile tutmazsa hiçbir dosya değişmez, çıkış kodu 1 olur.
+
+Kaynaklardan gelen metin veridir: sadece kodlar ve adlar alınır, kodlar sıkı biçimde denetlenir, adlar temizlenir.
+Sektör adı kaynaktan doğrudan yazılmaz, eşleme tablosundan gelir.
+
+Kullanım (depo kökünden):
+    python .github/kontrol/endeks_guncelle.py --cikti .endeks
+Değişiklik varsa `.endeks/baslik.txt` ve `.endeks/aciklama.md` (öneri başlığı ve açıklaması) yazılır.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import json
+import re
+import sys
+import time
+import unicodedata
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Callable
+
+# ---------------------------------------------------------------------------------------------------------------
+# Kaynaklar
+# ---------------------------------------------------------------------------------------------------------------
+
+URLS = {
+    "kap_endeksler": "https://www.kap.org.tr/tr/Endeksler",
+    "kap_sektorler": "https://www.kap.org.tr/tr/Sektorler",
+    "mynet_bist30": "https://finans.mynet.com/borsa/endeks/xu030-bist-30/endekshisseleri/",
+    "onvista_dax": "https://www.onvista.de/index/einzelwerte/DAX-Index-20735",
+    "wikipedia_dax": "https://de.wikipedia.org/api/rest_v1/page/html/DAX",
+    "nasdaq_ndx": "https://api.nasdaq.com/api/quote/list-type/nasdaq100",
+    "stockanalysis_ndx": "https://stockanalysis.com/list/nasdaq-100-stocks/",
+    "nasdaq_ozet": "https://api.nasdaq.com/api/quote/{symbol}/summary?assetclass=stocks",
+}
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/131.0 Safari/537.36",
+    "Accept": "text/html,application/json;q=0.9,*/*;q=0.8",
+    "Accept-Language": "tr,de;q=0.8,en;q=0.7",
+}
+
+
+def fetch_url(url: str) -> str:
+    """Sayfayı indirir; geçici hatada bir kez daha dener."""
+    last: Exception | None = None
+    for attempt in range(2):
+        try:
+            request = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.read().decode("utf-8", errors="replace")
+        except Exception as error:  # ağ, zaman aşımı, 4xx/5xx
+            last = error
+            if attempt == 0:
+                time.sleep(5)
+    raise OSError(f"{url}: {last}")
+
+
+class SourceError(Exception):
+    """Kaynak okunamadı ya da akıl kontrolünden geçmedi."""
+
+
+@dataclass
+class Member:
+    code: str  # kaynaktaki kod (THYAO, HOT, AAPL)
+    name: str  # kaynaktaki ad (temizlenmemiş)
+    sector_hint: str | None = None  # kaynak sektör veriyorsa (Wikipedia "Branche")
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Sayfa okuyucular
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def _unescape_js(segment: str) -> str:
+    r"""Next.js sayfalarındaki JavaScript metni içindeki JSON'u açar (\" → ", \\ → \)."""
+    return segment.replace("\\\\", "\x00").replace('\\"', '"').replace("\x00", "\\")
+
+
+def parse_kap_index(text: str, index_code: str) -> list[Member]:
+    """KAP "Endeksler" sayfası: {"code":"XU030","content":[{"stockCode":..., "title":...}], "name":"BIST 30"}."""
+    marker = '{\\"code\\":\\"%s\\"' % index_code
+    start = text.find(marker)
+    while start != -1:
+        try:
+            obj, _ = json.JSONDecoder().raw_decode(_unescape_js(text[start:start + 200_000]))
+        except ValueError:
+            obj = None
+        if isinstance(obj, dict) and obj.get("code") == index_code and isinstance(obj.get("content"), list):
+            return [Member(str(item.get("stockCode", "")), str(item.get("title", ""))) for item in obj["content"]]
+        start = text.find(marker, start + 1)
+    raise SourceError(f"KAP sayfasında {index_code} listesi bulunamadı.")
+
+
+_KAP_SECTOR = re.compile(r'\{\\"sectorName\\":\\"((?:[^"\\]|\\\\.)*?)\\"[^{}]*?\\"stockCode\\":\\"([A-Z0-9]+)\\"')
+
+
+def parse_kap_sectors(text: str) -> dict[str, str]:
+    """KAP "Sektörler" sayfası: pay kodu → sektör adı (ör. "ULAŞTIRMA VE DEPOLAMA"). Bankalar bu sayfada yok."""
+    sectors: dict[str, str] = {}
+    for name, code in _KAP_SECTOR.findall(text):
+        sectors.setdefault(code, _unescape_js(name))
+    return sectors
+
+
+def parse_mynet(text: str) -> list[Member]:
+    """Mynet Finans BIST 30 tablosu: <a class="ft-name" title="THYAO TURK HAVA YOLLARI">THYAO <span>…"""
+    found = re.findall(r'class="ft-name"[^>]*title="([^"]*)"[^>]*>\s*([A-Z0-9]+)\s*<span', text)
+    return [Member(code, title[len(code):].strip() or code) for title, code in found]
+
+
+def parse_onvista(text: str) -> list[Member]:
+    """onvista DAX bileşenleri: __NEXT_DATA__ içindeki props.pageProps.data.constituents.list."""
+    match = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', text, re.S)
+    if not match:
+        raise SourceError("onvista sayfasında veri bulunamadı.")
+    try:
+        items = json.loads(match.group(1))["props"]["pageProps"]["data"]["constituents"]["list"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise SourceError(f"onvista verisinin biçimi değişmiş: {error}") from error
+    members = []
+    for item in items:
+        instrument = item.get("instrument", {}) if isinstance(item, dict) else {}
+        if instrument.get("entityType") == "STOCK":
+            members.append(Member(str(instrument.get("symbol", "")), str(instrument.get("name", ""))))
+    return members
+
+
+class _Tables(HTMLParser):
+    """Sayfadaki tabloları hücre metinleriyle okur (iç içe tablolar ayrı)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tables: list[list[list[str]]] = []
+        self._stack: list[list[list[str]]] = []
+        self._row: list[str] | None = None
+        self._cell: list[str] | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "table":
+            self._stack.append([])
+        elif tag == "tr" and self._stack:
+            self._row = []
+        elif tag in ("td", "th") and self._row is not None:
+            self._cell = []
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self._cell is not None and self._row is not None:
+            self._row.append(" ".join("".join(self._cell).split()))
+            self._cell = None
+        elif tag == "tr" and self._row is not None and self._stack:
+            self._stack[-1].append(self._row)
+            self._row = None
+        elif tag == "table" and self._stack:
+            self.tables.append(self._stack.pop())
+
+    def handle_data(self, data):
+        if self._cell is not None:
+            self._cell.append(data)
+
+
+def _table_with(text: str, headers: tuple[str, ...]) -> tuple[list[str], list[list[str]]]:
+    parser = _Tables()
+    parser.feed(text)
+    for table in parser.tables:
+        if table and all(h in table[0] for h in headers):
+            return table[0], table[1:]
+    raise SourceError(f"Tablo bulunamadı (başlıklar: {', '.join(headers)}).")
+
+
+def parse_wikipedia_dax(text: str) -> list[Member]:
+    """Wikipedia (de) DAX bileşen tablosu: Name | Symbol | Branche | …"""
+    header, rows = _table_with(text, ("Name", "Symbol", "Branche"))
+    n, s, b = header.index("Name"), header.index("Symbol"), header.index("Branche")
+    return [Member(row[s], row[n], row[b] or None) for row in rows if len(row) > max(n, s, b)]
+
+
+def parse_nasdaq(text: str) -> list[Member]:
+    """Nasdaq API (list-type/nasdaq100): data.data.rows[{symbol, companyName}]."""
+    try:
+        rows = json.loads(text)["data"]["data"]["rows"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise SourceError(f"Nasdaq verisinin biçimi değişmiş: {error}") from error
+    return [Member(str(row.get("symbol", "")).strip(), str(row.get("companyName", ""))) for row in rows]
+
+
+def parse_stockanalysis(text: str) -> list[Member]:
+    """stockanalysis.com NASDAQ-100 tablosu: No. | Symbol | Company Name | …"""
+    header, rows = _table_with(text, ("Symbol", "Company Name"))
+    s, n = header.index("Symbol"), header.index("Company Name")
+    return [Member(row[s], row[n]) for row in rows if len(row) > max(s, n)]
+
+
+def parse_nasdaq_summary(text: str) -> tuple[str | None, str | None]:
+    """Nasdaq şirket özeti: (Sector, Industry), ör. ("Industrials", "Aerospace")."""
+    try:
+        data = json.loads(text)["data"]["summaryData"]
+    except (ValueError, KeyError, TypeError):
+        return None, None
+    get = lambda key: (data.get(key) or {}).get("value") or None  # noqa: E731
+    return get("Sector"), get("Industry")
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Listeler
+# ---------------------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Source:
+    label: str
+    url_key: str
+    parser: Callable[[str], list[Member]]
+
+
+@dataclass(frozen=True)
+class IndexSpec:
+    tag: str  # semboller.csv'deki etiket
+    label: str
+    count: tuple[int, int]  # en az, en çok
+    code_pattern: str
+    sources: tuple[Source, ...]
+    row: dict  # yeni satırın sabit alanları
+    suffix: str  # Yahoo kodu eki
+
+    def symbol(self, code: str) -> str:
+        return code.replace(".", "-") + self.suffix
+
+
+INDEXES = {
+    "BIST30": IndexSpec(
+        "BIST30", "BIST 30", (30, 30), r"[A-Z][A-Z0-9]{2,5}",
+        (Source("KAP", "kap_endeksler", lambda text: parse_kap_index(text, "XU030")),
+         Source("Mynet Finans", "mynet_bist30", parse_mynet)),
+        {"group": "bist", "exchange": "BIST", "currency": "TRY", "asset_class": "hisse",
+         "indices": "BIST30;BIST100", "timezone": "Europe/Istanbul"}, ".IS"),
+    "DAX40": IndexSpec(
+        "DAX40", "DAX 40", (40, 40), r"[A-Z0-9]{2,5}",
+        (Source("onvista", "onvista_dax", parse_onvista),
+         Source("Wikipedia (de)", "wikipedia_dax", parse_wikipedia_dax)),
+        {"group": "dax", "exchange": "XETRA", "currency": "EUR", "asset_class": "hisse", "indices": "DAX40",
+         "timezone": "Europe/Berlin"}, ".DE"),
+    "NASDAQ100": IndexSpec(
+        "NASDAQ100", "NASDAQ-100", (100, 110), r"[A-Z]{1,5}(\.[A-Z])?",
+        (Source("Nasdaq", "nasdaq_ndx", parse_nasdaq),
+         Source("stockanalysis.com", "stockanalysis_ndx", parse_stockanalysis)),
+        {"group": "nasdaq", "exchange": "NASDAQ", "currency": "USD", "asset_class": "hisse",
+         "indices": "NASDAQ100", "timezone": "America/New_York"}, ""),
+}
+NOTE_UNITS = {"BIST30": "pay", "DAX40": "pay", "NASDAQ100": "menkul kıymet"}
+
+
+def check_members(tag: str, members: list[Member]) -> list[Member]:
+    """Akıl kontrolü: sayı, kod biçimi, tekrar."""
+    spec = INDEXES[tag]
+    low, high = spec.count
+    bad = [m.code for m in members if not re.fullmatch(spec.code_pattern, m.code)]
+    if bad:
+        raise SourceError(f"{spec.label}: beklenmeyen kodlar: {', '.join(repr(code[:20]) for code in bad[:5])}")
+    codes = [m.code for m in members]
+    if len(set(codes)) != len(codes):
+        raise SourceError(f"{spec.label}: aynı kod birden fazla kez geçiyor.")
+    if not low <= len(members) <= high:
+        expected = str(low) if low == high else f"{low}–{high}"
+        raise SourceError(f"{spec.label}: {len(members)} kıymet okundu, {expected} olmalı.")
+    return members
+
+
+@dataclass
+class Reading:
+    members: list[Member]
+    source: str
+    notes: list[str] = field(default_factory=list)
+
+
+def read_index(tag: str, fetch: Callable[[str], str]) -> Reading:
+    """Listeyi kaynak sırasıyla okur. İlk geçerli kaynak kullanılır; diğer geçerli kaynakla farkı not edilir."""
+    spec = INDEXES[tag]
+    good: list[tuple[str, list[Member]]] = []
+    problems: list[str] = []
+    for source in spec.sources:
+        try:
+            good.append((source.label, check_members(tag, source.parser(fetch(URLS[source.url_key])))))
+        except (SourceError, OSError) as error:
+            problems.append(f"{source.label}: {error}")
+    if not good:
+        raise SourceError(f"{spec.label} okunamadı. " + " | ".join(problems))
+    label, members = good[0]
+    notes = [f"{p} (bu yüzden {label} kullanıldı)" for p in problems[:1] if label != spec.sources[0].label]
+    for other_label, other in good[1:]:
+        ours, theirs = {m.code for m in members}, {m.code for m in other}
+        if ours != theirs:
+            only_ours = ", ".join(sorted(ours - theirs)) or "–"
+            only_theirs = ", ".join(sorted(theirs - ours)) or "–"
+            notes.append(f"{spec.label}: ikinci kaynak ({other_label}) farklı. Sadece {label} listesinde: {only_ours}; "
+                         f"sadece {other_label} listesinde: {only_theirs}. Biri gecikmiş olabilir.")
+    return Reading(members, label, notes)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Sektör eşlemesi (kaynaktaki sektör → semboller.csv'deki Türkçe sektör)
+# ---------------------------------------------------------------------------------------------------------------
+
+OTHER = "Diğer"
+
+KAP_SECTORS = {
+    "BANKALAR": "Banka",
+    "ULAŞTIRMA VE DEPOLAMA": "Ulaştırma",
+    "SAVUNMA": "Savunma",
+    "HOLDİNGLER VE YATIRIM ŞİRKETLERİ": "Holding",
+    "PERAKENDE TİCARET": "Perakende",
+    "TOPTAN TİCARET": "Toptan ticaret",
+    "GIDA, İÇECEK VE TÜTÜN": "Gıda ve içecek",
+    "GAYRİMENKUL YATIRIM ORTAKLIKLARI": "Gayrimenkul",
+    "GAYRİMENKUL FAALİYETLERİ": "Gayrimenkul",
+    "İNŞAAT VE BAYINDIRLIK İŞLERİ": "İnşaat",
+    "ANA METAL SANAYİ": "Metal sanayi",
+    "METAL EŞYA MAKİNE ELEKTRİKLİ CİHAZLAR VE ULAŞIM ARAÇLARI": "Makine ve ekipman",
+    "KİMYA İLAÇ PETROL LASTİK VE PLASTİK ÜRÜNLER": "Kimya",
+    "TAŞ VE TOPRAĞA DAYALI": "Çimento, cam ve seramik",
+    "TEKSTİL, GİYİM EŞYASI VE DERİ": "Tekstil",
+    "KAĞIT VE KAĞIT ÜRÜNLERİ BASIM": "Kağıt",
+    "ORMAN ÜRÜNLERİ VE MOBİLYA": "Orman ürünleri",
+    "TELEKOMÜNİKASYON": "Telekomünikasyon",
+    "BİLİŞİM": "Bilişim",
+    "ELEKTRİK GAZ VE BUHAR": "Enerji",
+    "HAM PETROL VE DOĞAL GAZ ÇIKARTILMASI": "Enerji",
+    "METAL CEVHERİ MADENCİLİĞİ": "Madencilik",
+    "KÖMÜR VE LİNYİT MADENCİLİĞİ": "Madencilik",
+    "DİĞER MADENCİLİK VE TAŞ OCAKÇILIĞI": "Madencilik",
+    "SİGORTA ŞİRKETLERİ": "Sigorta",
+    "ARACI KURUMLAR": "Aracı kurum",
+    "FİNANSAL KİRALAMA VE FAKTORİNG ŞİRKETLERİ": "Finansal hizmetler",
+    "FİNANSMAN ŞİRKETLERİ": "Finansal hizmetler",
+    "KONAKLAMA": "Turizm",
+    "YİYECEK VE İÇECEK HİZMETLERİ": "Restoran",
+    "İNSAN SAĞLIĞI VE SOSYAL HİZMETLER": "Sağlık",
+    "SPOR FAALİYETLERİ EĞLENCE VE OYUN FAALİYETLERİ": "Eğlence",
+    "TARIM VE HAYVANCILIK AVCILIK VE İLGİLİ HİZMET FAALİYETLERİ": "Tarım",
+}
+# Şirketin adında geçerse KAP'ın geniş sektöründen önce gelen, daha belirgin sözcükler
+KAP_TITLE_FIRST = (("DEMİR ÇELİK", "Demir çelik"), ("DEMİR VE ÇELİK", "Demir çelik"), ("OTOMOTİV", "Otomotiv"),
+                   ("OTOMOBİL", "Otomotiv"), ("RAFİNERİ", "Rafineri"), ("PETROKİMYA", "Petrokimya"),
+                   ("HAVALİMAN", "Ulaştırma"), ("ÇİMENTO", "Çimento"), ("ŞİŞE VE CAM", "Cam"),
+                   ("BİRACILIK", "İçecek"), ("İÇECEK", "İçecek"))
+# KAP'ın sektör sayfasında olmayanlar (bankalar) için şirketin adından
+KAP_TITLE_WORDS = (("BANKASI", "Banka"), ("BANK ", "Banka"), ("SİGORTA", "Sigorta"), ("HOLDİNG", "Holding"),
+                   ("GAYRİMENKUL YATIRIM ORTAKLIĞI", "Gayrimenkul"), ("ENERJİ", "Enerji"))
+
+
+def sector_bist(kap_sector: str | None, title: str) -> str | None:
+    """Önce addaki belirgin sözcük, sonra KAP sektörü, sonra addaki genel sözcük (ör. BANKASI)."""
+    upper = f" {title.upper()} "
+    for word, sector in KAP_TITLE_FIRST:
+        if word in upper:
+            return sector
+    if kap_sector and kap_sector in KAP_SECTORS:
+        return KAP_SECTORS[kap_sector]
+    for word, sector in KAP_TITLE_WORDS:
+        if word in upper:
+            return sector
+    return None
+
+
+DAX_BRANCHES = {
+    "Chemie, Pharma": "İlaç ve kimya",
+    "Medizintechnik, Kliniken": "Sağlık",
+    "Elektrotechnik, Energietechnik": "Enerji ekipmanı",
+    "Automobil (Produktion)": "Otomotiv",
+    "Automobil (Zulieferer)": "Otomotiv parçaları",
+    "Automobil": "Otomotiv",
+    "Nutzfahrzeuge (Produktion)": "Ticari araç",
+    "Nutzfahrzeuge": "Ticari araç",
+    "Banken": "Banka",
+    "Versicherungen": "Sigorta",
+    "Rückversicherungen": "Sigorta",
+    "Börsen": "Borsa ve finansal hizmetler",
+    "Finanzdienstleistungen": "Finansal hizmetler",
+    "Chemie (Handel)": "Kimya dağıtımı",
+    "Chemie": "Kimya",
+    "Pharma": "İlaç",
+    "Biotechnologie": "Biyoteknoloji",
+    "Medizintechnik": "Tıbbi cihaz",
+    "Kliniken": "Sağlık",
+    "Gesundheit": "Sağlık",
+    "Software": "Yazılım",
+    "Halbleiter": "Yarı iletken",
+    "Telekommunikation": "Telekomünikasyon",
+    "Elektrotechnik": "Sanayi",
+    "Energietechnik": "Enerji ekipmanı",
+    "Energie (Versorgung)": "Enerji",
+    "Energie": "Enerji",
+    "Maschinenbau": "Makine",
+    "Industrie": "Sanayi",
+    "Baustoffe": "İnşaat malzemeleri",
+    "Bau": "İnşaat",
+    "Immobilien": "Gayrimenkul",
+    "Logistik": "Lojistik",
+    "Luftfahrt": "Havacılık ve savunma",
+    "Raumfahrt": "Havacılık ve savunma",
+    "Rüstung": "Savunma",
+    "Wehrtechnik": "Savunma",
+    "Sportartikel": "Giyim",
+    "Bekleidung": "Giyim",
+    "Mode": "Giyim",
+    "Konsumgüter (Produktion)": "Tüketim ürünleri",
+    "Konsumgüter": "Tüketim ürünleri",
+    "Lebensmittel": "Gıda",
+    "Getränke": "İçecek",
+    "Handel": "Perakende",
+    "Einzelhandel": "Perakende",
+    "Versandhandel (Mode)": "E-ticaret",
+    "Versandhandel": "E-ticaret",
+    "Online-Marktplätze": "İnternet",
+    "Internet": "İnternet",
+    "Medien": "Medya",
+    "Touristik": "Turizm",
+    "Reisen": "Turizm",
+    "Stahl": "Demir çelik",
+    "Transport": "Ulaştırma",
+}
+
+
+def sector_dax(branche: str | None) -> str | None:
+    """Wikipedia'daki "Branche": önce tam eşleşme, sonra virgülle ayrılmış ilk bilinen parça."""
+    if not branche:
+        return None
+    if branche in DAX_BRANCHES:
+        return DAX_BRANCHES[branche]
+    for part in (p.strip() for p in branche.split(",")):
+        for key in (part, re.sub(r"\s*\(.*\)$", "", part)):
+            if key in DAX_BRANCHES:
+                return DAX_BRANCHES[key]
+    return None
+
+
+# Nasdaq "Industry" metninde aranan sözcükler (ilk eşleşen); bulunmazsa "Sector".
+NASDAQ_INDUSTRY_WORDS = (
+    ("semiconductor", "Yarı iletken"),
+    ("software", "Yazılım"),
+    ("biotechnology", "Biyoteknoloji"),
+    ("biological", "Biyoteknoloji"),
+    ("pharmaceutical", "İlaç"),
+    ("medical", "Tıbbi cihaz"),
+    ("dental", "Tıbbi cihaz"),
+    ("aerospace", "Havacılık ve uzay"),
+    ("electric utilit", "Elektrik hizmetleri"),
+    ("power generation", "Elektrik hizmetleri"),
+    ("oil and gas field", "Enerji hizmetleri"),
+    ("oil", "Enerji"),
+    ("natural gas", "Enerji"),
+    ("restaurant", "Restoran"),
+    ("beverage", "İçecek"),
+    ("food", "Gıda"),
+    ("catalog", "E-ticaret"),
+    ("retail", "Perakende"),
+    ("stores", "Perakende"),
+    ("auto", "Otomotiv"),
+    ("railroad", "Ulaştırma"),
+    ("trucking", "Ulaştırma"),
+    ("transport", "Ulaştırma"),
+    ("hotel", "Turizm"),
+    ("travel", "Turizm"),
+    ("edp services", "Yazılım"),
+    ("internet", "İnternet"),
+    ("telecommunications equipment", "Telekomünikasyon"),
+    ("communications equipment", "Ağ ekipmanı"),
+    ("telecommunication", "Telekomünikasyon"),
+    ("cable", "Telekomünikasyon"),
+    ("computer", "Teknoloji donanım"),
+    ("electronic", "Teknoloji donanım"),
+    ("chemical", "Kimya"),
+    ("industrial gases", "Kimya"),
+    ("entertainment", "Medya ve eğlence"),
+    ("movies", "Medya ve eğlence"),
+    ("business services", "İş hizmetleri"),
+    ("commercial services", "İş hizmetleri"),
+    ("publishing", "Medya"),
+    ("ordnance", "Savunma"),
+    ("garment", "Giyim"),
+    ("industrial machinery", "Sanayi"),
+)
+NASDAQ_SECTORS = {
+    "technology": "Teknoloji",
+    "health care": "Sağlık",
+    "industrials": "Sanayi",
+    "consumer discretionary": "Tüketim",
+    "consumer staples": "Temel tüketim",
+    "utilities": "Elektrik hizmetleri",
+    "energy": "Enerji",
+    "finance": "Finansal hizmetler",
+    "telecommunications": "Telekomünikasyon",
+    "basic materials": "Hammadde",
+    "real estate": "Gayrimenkul",
+}
+
+
+def sector_nasdaq(sector: str | None, industry: str | None) -> str | None:
+    text = (industry or "").lower()
+    for word, turkish in NASDAQ_INDUSTRY_WORDS:
+        if word in text:
+            return turkish
+    return NASDAQ_SECTORS.get((sector or "").strip().lower())
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Adlar
+# ---------------------------------------------------------------------------------------------------------------
+
+_TR_LOWER = str.maketrans({"I": "ı", "İ": "i"})
+_TR_UPPER = str.maketrans({"i": "İ", "ı": "I"})
+_SMALL_WORDS = {"ve", "and", "of", "the", "für", "und"}
+_BIST_SUFFIXES = (" T.A.Ş.", " T.A.O.", " A.Ş.", " A.O.", " A.S.", " AS")
+_US_TAILS = re.compile(
+    r"\s+(Class [A-Z] )?(Common Stock|Capital Stock|Ordinary Shares?|American Depositary Shares?|ADS|"
+    r"Subordinate Voting Shares|New York Registry Shares)\b.*$", re.I)
+_COMPANY_FORMS = re.compile(r",?\s+(Inc|Corp|Corporation|Co|Ltd|Limited|plc|N\.V|S\.A|SE|AG|KGaA|& Co\.? KGaA)\.?$",
+                            re.I)
+
+
+def _tr_title(text: str) -> str:
+    words = []
+    for i, word in enumerate(text.translate(_TR_LOWER).lower().split()):
+        if i and word in _SMALL_WORDS:
+            words.append(word)
+            continue
+        parts = []
+        for part in word.split("-"):  # Coca-Cola
+            letters = list(part)
+            for j, ch in enumerate(letters):
+                if ch.isalpha():
+                    letters[j] = ch.translate(_TR_UPPER).upper()
+                    break
+            parts.append("".join(letters))
+        words.append("-".join(parts))
+    return " ".join(words)
+
+
+def clean_name(raw: str, tag: str) -> str:
+    """Kaynaktaki şirket adını listeye yazılacak hâle getirir (adlar incelemede düzeltilebilir)."""
+    name = unicodedata.normalize("NFC", raw)
+    name = re.sub(r"<[^>]*>", " ", name)
+    name = re.sub(r"[^\w .,&'()/+-]", " ", name)
+    name = " ".join(name.split())
+    if tag == "BIST30":
+        for suffix in _BIST_SUFFIXES:
+            if name.upper().endswith(suffix):
+                name = name[: -len(suffix)]
+                break
+        name = _tr_title(name)
+    else:
+        name = _US_TAILS.sub("", name)
+        for _ in range(2):
+            name = _COMPANY_FORMS.sub("", name).strip(" ,")
+    return name[:80].strip() or "?"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Güncelleme
+# ---------------------------------------------------------------------------------------------------------------
+
+COLUMNS = ["symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices", "timezone"]
+NOTE_START, NOTE_END = "<!-- endeks-guncelle:başla -->", "<!-- endeks-guncelle:bitir -->"
+MAX_LOG_LINES = 30
+
+
+@dataclass
+class Change:
+    tag: str
+    source: str
+    entered: list[tuple[str, str, str, bool]] = field(default_factory=list)  # sembol, ad, sektör, sektör bulundu mu
+    retagged: list[str] = field(default_factory=list)  # var olan satıra etiket eklendi
+    left: list[tuple[str, bool]] = field(default_factory=list)  # sembol, satır silindi mi
+
+    @property
+    def any(self) -> bool:
+        return bool(self.entered or self.retagged or self.left)
+
+    def short(self) -> str:
+        plus = [f"+{s}" for s, *_ in self.entered] + [f"+{s}" for s in self.retagged]
+        minus = [f"−{s}" for s, _ in self.left]
+        return f"{INDEXES[self.tag].label}: {', '.join(plus + minus)}"
+
+
+@dataclass
+class Result:
+    ok: bool
+    changed: bool = False
+    title: str = ""
+    body: str = ""
+    error: str = ""
+    sources: dict[str, str] = field(default_factory=dict)
+    notes: list[str] = field(default_factory=list)
+
+
+def _read_rows(path: Path) -> list[dict]:
+    with open(path, encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames != COLUMNS:
+            raise SourceError(f"{path.name} sütunları beklenenden farklı: {reader.fieldnames}")
+        return list(reader)
+
+
+def _write_rows(path: Path, rows: list[dict]) -> None:
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    path.write_text(buffer.getvalue(), encoding="utf-8")
+
+
+def _tags(row: dict) -> list[str]:
+    return [t for t in row["indices"].split(";") if t]
+
+
+def _find_sector(tag: str, member: Member, fetch: Callable[[str], str], cache: dict) -> str | None:
+    if tag == "BIST30":
+        if "kap" not in cache:
+            try:
+                cache["kap"] = parse_kap_sectors(fetch(URLS["kap_sektorler"]))
+            except OSError:
+                cache["kap"] = {}
+        return sector_bist(cache["kap"].get(member.code), member.name)
+    if tag == "DAX40":
+        hint = member.sector_hint
+        if hint is None:
+            if "wiki" not in cache:
+                try:
+                    cache["wiki"] = {m.code: m.sector_hint for m in parse_wikipedia_dax(fetch(URLS["wikipedia_dax"]))}
+                except (OSError, SourceError):
+                    cache["wiki"] = {}
+            hint = cache["wiki"].get(member.code)
+        return sector_dax(hint)
+    try:
+        return sector_nasdaq(*parse_nasdaq_summary(fetch(URLS["nasdaq_ozet"].format(symbol=member.code))))
+    except OSError:
+        return None
+
+
+def apply_changes(rows: list[dict], tag: str, reading: Reading, fetch: Callable[[str], str]) -> Change:
+    spec = INDEXES[tag]
+    change = Change(tag, reading.source)
+    wanted = {spec.symbol(m.code): m for m in reading.members}
+    current = {row["symbol"] for row in rows if tag in _tags(row)}
+    entering = [s for s in wanted if s not in current]  # kaynaktaki sırayla
+    leaving = [row["symbol"] for row in rows if row["symbol"] in current - set(wanted)]
+    if len(entering) > len(wanted) / 3:
+        raise SourceError(f"{spec.label}: bir seferde çok değişiklik ({len(entering)} giren); kaynak bozuk olabilir.")
+
+    for symbol in leaving:
+        row = next(r for r in rows if r["symbol"] == symbol)
+        row["indices"] = ";".join(t for t in _tags(row) if t != tag)
+        deleted = not row["indices"] and row["asset_class"] == "hisse"
+        if deleted:
+            rows.remove(row)
+        change.left.append((symbol, deleted))
+
+    cache: dict = {}
+    by_symbol = {row["symbol"]: row for row in rows}
+    for symbol in entering:
+        member = wanted[symbol]
+        if symbol in by_symbol:
+            row = by_symbol[symbol]
+            tags = _tags(row) + [t for t in spec.row["indices"].split(";") if t not in _tags(row)]
+            order = spec.row["indices"].split(";")
+            row["indices"] = ";".join(sorted(tags, key=lambda t: order.index(t) if t in order else len(order)))
+            change.retagged.append(symbol)
+            continue
+        sector = _find_sector(tag, member, fetch, cache)
+        new = {"symbol": symbol, "name": clean_name(member.name, tag), "sector": sector or OTHER, **spec.row}
+        new = {column: new[column] for column in COLUMNS}
+        last = max((i for i, row in enumerate(rows) if row["group"] == spec.row["group"]), default=len(rows) - 1)
+        rows.insert(last + 1, new)
+        by_symbol[symbol] = new
+        change.entered.append((symbol, new["name"], new["sector"], sector is not None))
+    return change
+
+
+def _counts_line(rows: list[dict]) -> str:
+    parts = []
+    for tag, spec in INDEXES.items():
+        count = sum(1 for row in rows if tag in _tags(row))
+        parts.append(f"{spec.label} = {count} {NOTE_UNITS[tag]}")
+    return "Güncel sayılar: " + ", ".join(parts) + "."
+
+
+def update_note(text: str, rows: list[dict], changes: list[Change], today: str) -> str:
+    """`semboller_kaynak.md`'nin otomatik bölümü: güncel sayılar ve tarihli değişiklik kaydı (en yenisi üstte)."""
+    start, end = text.find(NOTE_START), text.find(NOTE_END)
+    if start == -1 or end == -1:
+        raise SourceError("semboller_kaynak.md'de otomatik bölüm işaretleri yok.")
+    old = text[start + len(NOTE_START):end]
+    log = [line for line in old.splitlines() if line.startswith("- ")]
+    log = [line for line in log if "henüz yok" not in line]
+    new_lines = [f"- {today} · {c.short()} (kaynak: {c.source})" for c in changes if c.any]
+    log = (new_lines + log)[:MAX_LOG_LINES]
+    block = "\n".join(["", _counts_line(rows), "", "Otomatik değişiklikler (en yenisi üstte):", *log, ""])
+    return text[: start + len(NOTE_START)] + block + text[end:]
+
+
+def proposal(changes: list[Change], notes: list[str], sources: dict[str, str]) -> tuple[str, str]:
+    active = [c for c in changes if c.any]
+    title = "Endeks listeleri güncellendi (" + "; ".join(c.short() for c in active) + ")"
+    lines = ["Haftalık endeks kontrolü (`.github/kontrol/endeks_guncelle.py`) bileşen değişikliği buldu.", ""]
+    for c in active:
+        lines.append(f"## {INDEXES[c.tag].label} (kaynak: {c.source})")
+        for symbol, name, sector, found in c.entered:
+            mark = "" if found else " ⚠️ sektör bulunamadı, elle düzeltilmeli"
+            lines.append(f"- Giren: `{symbol}` {name} · sektör: {sector}{mark}")
+        for symbol in c.retagged:
+            lines.append(f"- Giren (listede zaten vardı, etiket eklendi): `{symbol}`")
+        for symbol, deleted in c.left:
+            what = "satır silindi" if deleted else "etiket silindi, satır başka etiketle kalıyor"
+            lines.append(f"- Çıkan: `{symbol}` ({what})")
+        lines.append("")
+    lines.append("## Kaynaklar")
+    lines += [f"- {INDEXES[tag].label}: {label}" for tag, label in sources.items()]
+    if notes:
+        lines += ["", "## Dikkat", *(f"- {note}" for note in notes)]
+    lines += ["", "## İncelemede",
+              "- Yeni şirketlerin adı ve sektörü kontrol edilmeli (\"Diğer\" yazanlar elle düzeltilir).",
+              "- Bu öneri kendiliğinden birleştirilmez.",
+              "- Bugünkü bileşenleri geçmişe uygulamak hayatta kalma yanlılığı yaratır (`HEDEF.md`)."]
+    return title, "\n".join(lines) + "\n"
+
+
+def update(root: Path, fetch: Callable[[str], str], today: str) -> Result:
+    """Üç listeyi okur, gerekiyorsa `semboller.csv` ve `semboller_kaynak.md`'yi yazar. Hata olursa hiçbiri yazılmaz."""
+    csv_path, note_path = root / "veri" / "semboller.csv", root / "veri" / "semboller_kaynak.md"
+    try:
+        rows = _read_rows(csv_path)
+        readings = {tag: read_index(tag, fetch) for tag in INDEXES}
+        changes = [apply_changes(rows, tag, reading, fetch) for tag, reading in readings.items()]
+        note = note_path.read_text(encoding="utf-8")
+        sources = {tag: reading.source for tag, reading in readings.items()}
+        notes = [note for reading in readings.values() for note in reading.notes]
+        if not any(c.any for c in changes):
+            return Result(True, False, sources=sources, notes=notes)
+        new_note = update_note(note, rows, changes, today)
+    except SourceError as error:
+        return Result(False, error=str(error))
+    _write_rows(csv_path, rows)
+    note_path.write_text(new_note, encoding="utf-8")
+    title, body = proposal(changes, notes, sources)
+    return Result(True, True, title, body, sources=sources, notes=notes)
+
+
+def main(argv: list[str] | None = None, fetch: Callable[[str], str] = fetch_url) -> int:
+    parser = argparse.ArgumentParser(description="Endeks listelerini kaynaklardan günceller (G-080).")
+    parser.add_argument("--kok", type=Path, default=Path(__file__).resolve().parents[2], help="depo kökü")
+    parser.add_argument("--cikti", type=Path, default=Path(".endeks"), help="öneri başlığı ve açıklaması")
+    parser.add_argument("--tarih", default=datetime.now(UTC).date().isoformat())
+    args = parser.parse_args(argv)
+
+    result = update(args.kok, fetch, args.tarih)
+    if not result.ok:
+        print(f"HATA: {result.error}\nDosyalar değiştirilmedi.", file=sys.stderr)
+        return 1
+    for tag, label in result.sources.items():
+        print(f"{INDEXES[tag].label}: {label}")
+    for note in result.notes:
+        print(f"Dikkat: {note}")
+    if not result.changed:
+        print("Değişiklik yok.")
+        return 0
+    args.cikti.mkdir(parents=True, exist_ok=True)
+    (args.cikti / "baslik.txt").write_text(result.title + "\n", encoding="utf-8")
+    (args.cikti / "aciklama.md").write_text(result.body, encoding="utf-8")
+    print(result.title)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

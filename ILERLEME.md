@@ -155,3 +155,6 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-30 (Claude): G-079 bitti. Ajan artık ekranı görüyor:
   - Gerçek tarayıcıda 11 test (`tests/tarayici/`, sahte veri). GitHub'da ve ajanın çalışmasında atlanamaz.
   - Arayüz görevinde ajan ekran görüntüsünü onaylı taslakla birlikte modele gösterir, sorun varsa bir düzeltme turu yapar; görüntü ve sonuç öneri açıklamasına girer (`kayit/ekran` dalı).
+- 2026-11-30 (Claude): G-080 bitti. Endeks listeleri her pazartesi kendiliğinden kontrol ediliyor (`Endeks listeleri (haftalık)`):
+  - Kaynaklar: BIST 30 KAP (yedek Mynet), DAX 40 onvista (yedek Wikipedia), NASDAQ-100 Nasdaq (yedek stockanalysis). Üçü de 30.11'de bizim listeyle birebir aynı.
+  - Fark varsa `altyapi/endeks-…` önerisi açılır (testler ve gerçek veri kontrolüyle); kendiliğinden birleşmez.
