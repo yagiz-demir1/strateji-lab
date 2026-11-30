@@ -22,12 +22,16 @@ from zoneinfo import ZoneInfo
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 BERLIN = ZoneInfo("Europe/Berlin")
-# Ajanın deneme sırası (ajan.py: ana model → yedek → Cursor → son yedek); tabloda bu sırayla görünür.
-MODELS = ("gemini-3.8-flash", "gemini-3-flash-preview", "cursor", "gemini-3.6-flash")
-LABELS = {"cursor": "Cursor (ücretsiz plan)", "openrouter": "OpenRouter (ücretsiz)"}
+# Ajanın deneme sırası (ajan.py: ücretsiz Gemini → Cursor → son Gemini → Mistral → OpenRouter → ücretli Gemini);
+# tabloda bu sırayla görünür. Diğer modeller (zincirin geri kalanı) kullanılınca sona eklenir.
+PAID = "gemini-3.8-flash (ücretli)"
+MODELS = ("gemini-3.8-flash", "gemini-3-flash-preview", "cursor", "gemini-3.6-flash", "mistral", "openrouter", PAID)
+LABELS = {"cursor": "Cursor (ücretsiz plan)", "openrouter": "OpenRouter (ücretsiz)", "mistral": "Mistral (ücretsiz)",
+          PAID: "Gemini 3.8 (ücretli)"}
 DEFAULT_DAILY_LIMIT = 20  # Gemini Flash ücretsiz katmanı, model başına (KARARLAR.md)
-DAILY_LIMITS = {"openrouter": 50, "cursor": None}  # Cursor'un sınırı günlük değil (aylık plan)
-PERSISTENT = {"cursor"}  # doluluğu gün değişince silinmez; bir cevap gelince silinir
+# Günlük sınırı olmayanlar (None): Cursor (aylık plan), Mistral (aylık token hakkı), ücretli Gemini (ön ödemeli kredi).
+DAILY_LIMITS = {"openrouter": 50, "cursor": None, "mistral": None}
+PERSISTENT = {"cursor", "mistral"}  # doluluğu gün değişince silinmez; bir cevap gelince silinir
 BAR_WIDTH = 20
 NAME_WIDTH = 26
 
@@ -54,8 +58,8 @@ def merge(state: dict, run: dict | None, day: str, now: datetime) -> dict:
     if state.get("gun") == day:
         models = {name: dict(stat) for name, stat in old_models.items()}
     else:
-        models = {name: {**empty_stat(), "full": True, "last": "full"}
-                  for name, stat in old_models.items() if name in PERSISTENT and stat.get("full")}
+        models = {name: {**empty_stat(), "full": True, "last": "full"} for name, stat in old_models.items()
+                  if (name in PERSISTENT or name.endswith("(ücretli)")) and stat.get("full")}
     findings = state.get("on_kontrol", [])
     if run:
         for name, stat in run.get("modeller", {}).items():
@@ -77,10 +81,11 @@ def merge(state: dict, run: dict | None, day: str, now: datetime) -> dict:
 
 def _row(name: str, stat: dict) -> str:
     label = LABELS.get(name, name)
-    limit = DAILY_LIMITS.get(name, DEFAULT_DAILY_LIMIT)
+    limit = None if name.endswith("(ücretli)") else DAILY_LIMITS.get(name, DEFAULT_DAILY_LIMIT)
     full = stat["full"]
     if limit is None:
-        used_text, fraction, percent = "—", 1.0 if full else 0.0, "%100" if full else "—"
+        used_text = f"{stat['ok']} istek" if stat["ok"] else "—"
+        fraction, percent = (1.0, "%100") if full else (0.0, "—")
     else:
         used = limit if full else stat["ok"]
         fraction = min(1.0, used / limit)

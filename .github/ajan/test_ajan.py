@@ -1757,3 +1757,106 @@ def test_daily_quota_message_names_which_quota_ran_out(monkeypatch, capsys):
     client = ajan.GeminiClient("ana", "anahtar", min_gap=0, fallback_model="yedek")
     client("istek")
     assert "GenerateContentInputTokensPerModelPerDay-FreeTier" in capsys.readouterr().out
+
+
+# --- Yeni yedekler: Mistral, OpenRouter otomatik, ücretli Gemini (30.11) -------------------------------------------
+
+def test_mistral_client_asks_for_json_and_records_usage(monkeypatch):
+    seen = fake_openrouter(monkeypatch, [openrouter_response('{"files": [], "notes": "m"}', model="mistral-medium-x")])
+    usage = ajan.Usage()
+    client = ajan.MistralClient("m-anahtar", usage)
+    assert client("istek")["notes"] == "m"
+    assert seen[0]["url"] == ajan.MISTRAL_URL
+    assert seen[0]["body"]["model"] == ajan.MISTRAL_DEFAULT_MODEL
+    assert seen[0]["body"]["response_format"] == {"type": "json_object"}
+    assert seen[0]["headers"]["Authorization"] == "Bearer m-anahtar"
+    assert usage.stats["mistral"]["ok"] == 1 and usage.models == ["mistral:mistral-medium-x"]
+
+
+def test_mistral_monthly_limit_is_quota_capacity_is_busy_and_rate_limit_waits(monkeypatch):
+    fake_openrouter(monkeypatch, [http_error(429, '{"message": "Monthly token limit exceeded"}')])
+    with pytest.raises(ajan.QuotaExhausted):
+        ajan.MistralClient("k", ajan.Usage())("x")
+    capacity = '{"message": "Service tier capacity exceeded for this model."}'
+    fake_openrouter(monkeypatch, [http_error(429, capacity) for _ in range(3)])  # her hata ayrı nesne (gövde bir kez okunur)
+    usage = ajan.Usage()
+    with pytest.raises(ajan.ServiceUnavailable):
+        ajan.MistralClient("k", usage)("x")
+    assert usage.stats["mistral"]["last"] == "busy" and usage.budget_used() == 0
+    seen = fake_openrouter(monkeypatch, [http_error(429, '{"message": "Requests rate limit exceeded"}'),
+                                         openrouter_response('{"files": [], "notes": "tamam"}')])
+    assert ajan.MistralClient("k", ajan.Usage())("x")["notes"] == "tamam" and len(seen) == 2
+
+
+def test_openrouter_server_errors_are_recorded_as_busy(monkeypatch):
+    fake_openrouter(monkeypatch, [http_error(502), http_error(503), TimeoutError("zaman aşımı")])
+    usage = ajan.Usage()
+    with pytest.raises(ajan.ServiceUnavailable):
+        ajan.OpenRouterClient("k", usage)("x")
+    assert usage.stats["openrouter"]["busy"] == 3 and usage.budget_used() == 0
+
+
+def test_paid_gemini_is_recorded_separately_and_empty_credit_is_quota(monkeypatch):
+    fake_network(monkeypatch, [ok_response({"files": [], "notes": ""})])
+    paid = ajan.GeminiClient("gemini-3.8-flash", "u", min_gap=0, stat_suffix=" (ücretli)")
+    paid("istek")
+    assert paid.usage.stats["gemini-3.8-flash (ücretli)"]["ok"] == 1
+    assert paid.usage.models == ["gemini-3.8-flash (ücretli)"]
+    no_credit = '{"error": {"code": 403, "message": "Your prepayment credits are depleted. Please go to AI Studio."}}'
+    fake_network(monkeypatch, [http_error(403, no_credit)])
+    paid = ajan.GeminiClient("gemini-3.8-flash", "u", min_gap=0, stat_suffix=" (ücretli)")
+    with pytest.raises(ajan.QuotaExhausted):
+        paid("istek")
+    assert paid.usage.stats["gemini-3.8-flash (ücretli)"]["full"] is True
+
+
+def wire(monkeypatch, env):
+    """main()'in kurduğu model zincirini döndürür (run çağrılmaz)."""
+    captured = {}
+
+    def fake_run(root, model_call, model_name, today, usage, **kwargs):
+        captured["call"] = model_call
+        return ajan.Result(True, "tamam")
+
+    monkeypatch.setattr(ajan, "run", fake_run)
+    monkeypatch.setattr(ajan, "report", lambda *a, **k: None)
+    monkeypatch.setattr(ajan, "write_usage_file", lambda *a, **k: None)
+    for name in ("CURSOR_API_KEY", "OPENROUTER_API_KEY", "MISTRAL_API_KEY", "GEMINI_UCRETLI_API_KEY",
+                 "AJAN_OPENROUTER_YEDEK", "AJAN_MISTRAL_YEDEK", "GEMINI_MODEL", "AJAN_SON_YEDEK"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    assert ajan.main() == 0
+    return captured["call"]
+
+
+def chain_links(call):
+    """İç içe ModelChain'i sırayla açar: [ana, yedek1, yedek2, ...]."""
+    links = []
+    while isinstance(call, ajan.ModelChain):
+        links.insert(0, call.fallback)
+        call = call.primary
+    return [call] + links
+
+
+def test_chain_order_is_free_gemini_then_mistral_then_openrouter_then_paid_gemini(monkeypatch):
+    call = wire(monkeypatch, {"MISTRAL_API_KEY": "m", "AJAN_MISTRAL_YEDEK": "evet", "OPENROUTER_API_KEY": "o",
+                              "AJAN_OPENROUTER_YEDEK": "evet", "GEMINI_UCRETLI_API_KEY": "u"})
+    links = chain_links(call)
+    names = [type(link).__name__ for link in links]
+    assert names == ["GeminiClient", "GeminiClient", "MistralClient", "OpenRouterClient", "GeminiClient"]
+    assert links[1].model == ajan.DEFAULT_LAST_RESORT_MODEL  # ücretsiz son Gemini
+    assert links[-1].stat_suffix == " (ücretli)" and links[-1].api_key == "u"  # en son: para harcayan
+    assert len({id(link.usage) for link in links}) == 1  # hepsi aynı sayaçta (istek sınırı, kota tablosu)
+
+
+def test_mistral_and_openrouter_need_their_switch_but_paid_gemini_does_not(monkeypatch):
+    call = wire(monkeypatch, {"MISTRAL_API_KEY": "m", "OPENROUTER_API_KEY": "o", "GEMINI_UCRETLI_API_KEY": "u"})
+    names = [type(link).__name__ for link in chain_links(call)]
+    assert names == ["GeminiClient", "GeminiClient", "GeminiClient"]  # ölçülmeden kendiliğinden yedek olmazlar
+
+
+def test_model_mistral_runs_only_mistral(monkeypatch):
+    call = wire(monkeypatch, {"MISTRAL_API_KEY": "m", "GEMINI_MODEL": "mistral", "GEMINI_UCRETLI_API_KEY": "u"})
+    assert type(call).__name__ == "MistralClient"

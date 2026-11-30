@@ -264332,3 +264332,20 @@ y- **Karar:** ana model `gemini-3.8-flash` (= `gemini-flash-latest`, aynı kota:
   (+ zayıf `gemini-flash-lite-latest`, varsayılan kapalı), sonra Cursor, son `gemini-3.6-flash`. Her modelin kendi
   günlük kotası var: 3.7 ve 3.5 Flash günlük kapasiteye eklendi. Meşgul model 2 denemede atlanır (istek sınırına
   sayılmaz).
+
+## 2026-11-30 · Ek model kaynakları: Mistral, OpenRouter, ücretli Gemini
+
+- **Neden:** 30.11'de ücretsiz Gemini öğleden sonra tükendi/meşguldü; ajan 13:00'ten sonra hiç iş çıkaramadı.
+  Yağız üç kaynağı birden istedi: Mistral (ücretsiz plan), OpenRouter (ücretsiz modeller), Gemini (10 $ ön ödeme).
+- **Sıra:** ücretsiz Gemini (3.8 → 3 preview → 3.7 → 3.5) → Cursor → `gemini-3.6-flash` → Mistral → OpenRouter →
+  ücretli Gemini. Para harcayan en sonda: ücretsiz hakların hepsi bitmeden kullanılmaz, 10 $ uzun dayanır.
+- **Mistral ve OpenRouter kendiliğinden yedek değil** (`AJAN_MISTRAL_YEDEK`, `AJAN_OPENROUTER_YEDEK` varsayılanı
+  hayır): önce biten bir görevde ölçülür (Model ölçümü, `model: mistral`/`openrouter`); iyi çıkarsa açılır (Flash-Lite
+  dersi: zayıf model 3 başarısız çalışmayı harcayıp görevi durdurabilir).
+- **Ücretli Gemini anahtarı ayrı projede** (`GEMINI_UCRETLI_API_KEY`): ücretsiz projeye ödeme bağlanırsa ücretsiz hak
+  biter ve her istek ücretli olur. Ön ödeme (otomatik yükleme kapalı) harcamayı 10 $ ile sınırlar; kredi bitince
+  ajan bunu kota gibi görür (başarısız sayılmaz). Kapatmak için `AJAN_UCRETLI=hayir`. Ölçümler para harcamaz.
+- **Kota tablosu:** Mistral (aylık hak: istek sayısı), OpenRouter (günde 50), ücretli Gemini (istek sayısı) satırları.
+- **Kod:** OpenAI uyumlu yedekler tek sınıfta (`ChatClient`); Mistral JSON modu kullanır, "capacity exceeded"
+  meşgul, aylık sınır kota sayılır. Model yoklama Mistral ve OpenRouter modellerini de dener.
+

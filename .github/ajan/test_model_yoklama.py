@@ -29,3 +29,24 @@ def test_list_models_keeps_text_generation_models(monkeypatch):
     ]}
     monkeypatch.setattr(model_yoklama, "_get_json", lambda url, key: page)
     assert model_yoklama.list_models("anahtar") == ["gemini-3.8-flash"]
+
+
+def test_chat_quota_words_are_recognized():
+    assert model_yoklama.classify(429, '{"message": "Monthly token limit exceeded"}') == "aylık kota doldu"
+    assert model_yoklama.classify(429, "Rate limit exceeded: free-models-per-day") == "günlük kota doldu"
+    assert model_yoklama.classify(429, "Service tier capacity exceeded for this model.") == "dolu (kapasite)"
+
+
+def test_mistral_candidates_prefer_coding_capable_models_that_exist():
+    listed = ["mistral-small-latest", "devstral-small-latest", "mistral-medium-latest", "mistral-embed",
+              "codestral-latest", "pixtral-large-latest"]
+    assert model_yoklama.mistral_candidates(listed, limit=3) == [
+        "mistral-medium-latest", "devstral-small-latest", "codestral-latest"]
+    assert model_yoklama.mistral_candidates([], limit=2) == ["mistral-medium-latest", "devstral-medium-latest"]
+
+
+def test_openrouter_candidates_are_the_router_and_free_coding_models():
+    listed = ["qwen/qwen3-coder:free", "meta-llama/llama-4:free", "openai/gpt-5", "deepseek/deepseek-v4:free",
+              "z-ai/glm-5-air:free"]
+    assert model_yoklama.openrouter_candidates(listed, limit=3) == [
+        "openrouter/free", "qwen/qwen3-coder:free", "deepseek/deepseek-v4:free"]

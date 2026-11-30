@@ -63,6 +63,11 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 # Ücretsiz modeller arasında yönlendiren model adı: ücretsiz model listesi sık değiştiği için tek bir ada bağlanmaz.
 OPENROUTER_DEFAULT_MODEL = "openrouter/free"
 OPENROUTER_TIMEOUT = 600  # bir OpenRouter isteğinin süre sınırı (saniye)
+# Mistral (ücretsiz Experiment planı; 30.11): saniyede 1 istek, büyük aylık token hakkı. OpenAI uyumlu.
+MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
+MISTRAL_DEFAULT_MODEL = "mistral-medium-latest"
+BILLING_WORDS = ("billing", "prepay", "credit")  # ücretli Gemini: kredi bitti cevabı
+PAID_SUFFIX = " (ücretli)"  # ücretli Gemini anahtarıyla yapılan istekler kota tablosunda ayrı görünür
 CURSOR_ENV_KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "XDG_CONFIG_HOME", "XDG_CACHE_HOME")
 CURSOR_LIMIT_WORDS = ("usage limit", "rate limit", "quota", "limit reached", "out of usage", "credits",
                       "upgrade", "insufficient")
@@ -840,8 +845,9 @@ class GeminiClient:
     """
 
     def __init__(self, model: str, api_key: str, min_gap: float = 13.0, max_requests: int = MAX_REQUESTS,
-                 fallback_model: str = "", request_timeout: float = 180.0):
+                 fallback_model: str = "", request_timeout: float = 180.0, stat_suffix: str = ""):
         self.model = model
+        self.stat_suffix = stat_suffix  # ücretli anahtar: " (ücretli)"; sayaçta ve raporda ayrı görünür
         self.fallbacks = [m.strip() for m in fallback_model.split(",") if m.strip() and m.strip() != model]
         self.api_key = api_key
         self.min_gap = min_gap
@@ -849,6 +855,10 @@ class GeminiClient:
         self.request_timeout = request_timeout
         self.usage = Usage()
         self._last_request = 0.0
+
+    @property
+    def stat_name(self) -> str:
+        return self.model + self.stat_suffix
 
     def _switch_to_fallback(self, reason: str) -> bool:
         if not self.fallbacks:
@@ -910,7 +920,7 @@ class GeminiClient:
                 if err.code == 429:
                     daily, delay = classify_quota_error(detail)
                     if daily:
-                        self.usage.record(self.model, "full")
+                        self.usage.record(self.stat_name, "full")
                         # Hangi kota: istek mi, token mı? (yoklamada küçük istek geçerken büyük istek reddedildi)
                         kind = ", ".join(sorted(set(re.findall(r'"quotaId":\s*"([^"]*PerDay[^"]*)"', detail))))
                         kind = f" ({kind})" if kind else ""
@@ -923,17 +933,21 @@ class GeminiClient:
                     continue
                 if err.code == 404 and self._switch_to_fallback(f"{self.model} bulunamadı."):
                     continue
+                if err.code in (400, 402, 403) and any(word in detail.lower() for word in BILLING_WORDS):
+                    # Ücretli anahtarın ön ödemeli kredisi bitti: kota gibi (ajanın hatası değil).
+                    self.usage.record(self.stat_name, "full")
+                    raise QuotaExhausted(f"Ücretli Gemini kredisi bitti ({self.model}): {detail[:200]}") from None
                 if err.code >= 500:
                     last_problem = f"Sunucu hatası {err.code} ({self.model})."
-                    self.usage.record(self.model, "busy")
+                    self.usage.record(self.stat_name, "busy")
                 else:
                     raise ModelError(f"HTTP {err.code} ({self.model}): {detail[:500]}") from None
             except (urllib.error.URLError, TimeoutError, OSError) as err:
                 last_problem = f"Bağlantı hatası ({self.model}): {err}"
-                self.usage.record(self.model, "busy")
+                self.usage.record(self.stat_name, "busy")
             else:
                 server_errors_in_row = 0
-                self.usage.record(self.model, "ok")
+                self.usage.record(self.stat_name, "ok")
                 meta = data.get("usageMetadata", {})
                 self.usage.prompt_tokens += meta.get("promptTokenCount", 0)
                 self.usage.output_tokens += meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0)
@@ -947,7 +961,7 @@ class GeminiClient:
                 if not isinstance(parsed, dict):
                     last_problem = "Yanıt beklenen biçimde değildi."
                     continue
-                self.usage.models.append(self.model)
+                self.usage.models.append(self.stat_name)
                 return parsed
             # Sunucu ya da bağlantı hatası: bekle; üst üste ikinciyse yedek modele geç.
             server_errors_in_row += 1
@@ -1080,39 +1094,54 @@ class CursorClient:
         raise ModelError(f"Cursor iki denemede kullanılabilir yanıt vermedi. {last_problem}")
 
 
-class OpenRouterClient:
-    """OpenRouter'ı (birçok modele tek anahtarla erişim) yedek model olarak çağırır.
+class ChatClient:
+    """OpenAI uyumlu sohbet arayüzüyle çalışan yedek modeller (OpenRouter, Mistral) için ortak istemci.
 
-    OpenAI uyumlu sohbet arayüzü kullanılır; yanıt metnindeki JSON ayrıştırılır, dosyaları FileWriter yazar.
-    Ücretsiz modellerde sınır istek sayısıdır: dakikada 20; günde 50 (hesaba toplam 10 $ yüklenince 1.000).
-    Günlük sınır ya da kredi bitince QuotaExhausted, dakikalık sınırda bekleyip yeniden dener.
+    Yanıt metnindeki JSON ayrıştırılır, dosyaları FileWriter yazar. Sağlayıcıya özgü 429 cevapları
+    `_classify_429` ile ayrılır: "quota" (günlük/aylık hak bitti) → QuotaExhausted, "busy" (sağlayıcı dolu) →
+    meşgul sayılır, "wait" (dakikalık/saniyelik sınır) → bekleyip yeniden dener.
     """
 
-    def __init__(self, api_key: str, usage: Usage, model: str = OPENROUTER_DEFAULT_MODEL,
+    NAME = ""  # kota tablosundaki ad
+    TITLE = ""  # mesajlardaki ad
+    URL = ""
+    DEFAULT_MODEL = ""
+    WAIT_SECONDS = 30
+    JSON_MODE = False  # sağlayıcı "response_format: json_object" destekliyorsa
+
+    def __init__(self, api_key: str, usage: Usage, model: str = "",
                  max_requests: int = MAX_REQUESTS, timeout: float = OPENROUTER_TIMEOUT):
         self.api_key = api_key
         self.usage = usage
-        self.model = (model or OPENROUTER_DEFAULT_MODEL).strip()
+        self.model = (model or self.DEFAULT_MODEL).strip()
         self.max_requests = max_requests
         self.timeout = timeout
 
     @property
     def label(self) -> str:
-        return f"openrouter:{self.model}"
+        return f"{self.NAME}:{self.model}"
+
+    def _headers(self) -> dict:
+        return {"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"}
 
     def _request(self, prompt: str) -> urllib.request.Request:
-        body = json.dumps({
+        payload = {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": f"{prompt}\n\n{JSON_REPLY_FORMAT}"},
             ],
-        }).encode("utf-8")
-        return urllib.request.Request(OPENROUTER_URL, data=body, headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.api_key}",
-            "X-Title": "strateji-lab ajan",
-        })
+        }
+        if self.JSON_MODE:
+            payload["response_format"] = {"type": "json_object"}
+        return urllib.request.Request(self.URL, data=json.dumps(payload).encode("utf-8"), headers=self._headers())
+
+    def _classify_429(self, detail: str, headers) -> str:
+        return "wait"
+
+    def _busy(self, problem: str) -> str:
+        self.usage.record(self.NAME, "busy")
+        return problem
 
     def __call__(self, prompt: str) -> dict:
         last_problem = ""
@@ -1127,33 +1156,35 @@ class OpenRouterClient:
             except urllib.error.HTTPError as err:
                 detail = err.read().decode("utf-8", "replace")
                 if err.code == 402:
-                    self.usage.record("openrouter", "full")
-                    raise QuotaExhausted(f"OpenRouter kredisi yetersiz: {detail[:300]}") from None
+                    self.usage.record(self.NAME, "full")
+                    raise QuotaExhausted(f"{self.TITLE} kredisi yetersiz: {detail[:300]}") from None
                 if err.code == 429:
-                    remaining = (err.headers or {}).get("X-RateLimit-Remaining") if err.headers else None
-                    if "per-day" in detail.lower() or "per day" in detail.lower() or remaining == "0":
-                        self.usage.record("openrouter", "full")
-                        raise QuotaExhausted(f"OpenRouter günlük ücretsiz istek sınırı doldu: {detail[:300]}") from None
-                    last_problem = "OpenRouter dakikalık sınır; 30 sn beklendi."
-                    print(last_problem, flush=True)
-                    time.sleep(30)
-                    continue
-                if err.code >= 500:
-                    last_problem = f"OpenRouter sunucu hatası {err.code}."
+                    kind = self._classify_429(detail, err.headers)
+                    if kind == "quota":
+                        self.usage.record(self.NAME, "full")
+                        raise QuotaExhausted(f"{self.TITLE} kullanım hakkı doldu: {detail[:300]}") from None
+                    if kind == "wait":
+                        last_problem = f"{self.TITLE} hız sınırı; {self.WAIT_SECONDS} sn beklendi."
+                        print(last_problem, flush=True)
+                        time.sleep(self.WAIT_SECONDS)
+                        continue
+                    last_problem = self._busy(f"{self.TITLE} dolu: {detail[:200]}")
+                elif err.code >= 500:
+                    last_problem = self._busy(f"{self.TITLE} sunucu hatası {err.code}.")
                 else:
-                    raise ModelError(f"OpenRouter HTTP {err.code}: {detail[:500]}") from None
+                    raise ModelError(f"{self.TITLE} HTTP {err.code}: {detail[:500]}") from None
             except (urllib.error.URLError, TimeoutError, OSError) as err:
-                last_problem = f"OpenRouter bağlantı hatası: {err}"
+                last_problem = self._busy(f"{self.TITLE} bağlantı hatası: {err}")
             else:
                 if "error" in data and not data.get("choices"):
-                    last_problem = f"OpenRouter hata döndürdü: {json.dumps(data['error'])[:300]}"
+                    last_problem = self._busy(f"{self.TITLE} hata döndürdü: {json.dumps(data['error'])[:300]}")
                     print(last_problem, flush=True)
                     server_errors += 1
                     if server_errors >= 3:
                         raise ServiceUnavailable(last_problem)
                     time.sleep(20)
                     continue
-                self.usage.record("openrouter", "ok")
+                self.usage.record(self.NAME, "ok")
                 meta = data.get("usage") or {}
                 self.usage.prompt_tokens += int(meta.get("prompt_tokens") or 0)
                 self.usage.output_tokens += int(meta.get("completion_tokens") or 0)
@@ -1163,19 +1194,58 @@ class OpenRouterClient:
                     parsed = parse_json_reply(text or "")
                 except ModelError as err:
                     last_problem = str(err)
-                    print(f"OpenRouter: {last_problem}", flush=True)
+                    print(f"{self.TITLE}: {last_problem}", flush=True)
                     continue
                 answered_by = str(data.get("model") or self.model)
-                self.usage.models.append(f"openrouter:{answered_by}")
+                self.usage.models.append(f"{self.NAME}:{answered_by}")
                 return parsed
             server_errors += 1
             print(last_problem, flush=True)
             if server_errors >= 3:
                 raise ServiceUnavailable(last_problem)
             time.sleep(20 * (attempt + 1))
-        if last_problem.startswith(("OpenRouter sunucu", "OpenRouter bağlantı", "OpenRouter dakikalık")):
+        if self.usage.stats.get(self.NAME, {}).get("last") == "busy" or "hız sınırı" in last_problem:
             raise ServiceUnavailable(last_problem)
-        raise ModelError(f"OpenRouter birkaç denemede kullanılabilir yanıt vermedi. {last_problem}")
+        raise ModelError(f"{self.TITLE} birkaç denemede kullanılabilir yanıt vermedi. {last_problem}")
+
+
+class OpenRouterClient(ChatClient):
+    """OpenRouter (birçok modele tek anahtarla erişim). Ücretsiz modellerde sınır istek sayısıdır: dakikada 20;
+    günde 50 (hesaba toplam 10 $ yüklenince 1.000). Günlük sınır ya da kredi bitince QuotaExhausted."""
+
+    NAME = "openrouter"
+    TITLE = "OpenRouter"
+    URL = OPENROUTER_URL
+    DEFAULT_MODEL = OPENROUTER_DEFAULT_MODEL
+
+    def _headers(self) -> dict:
+        return {**super()._headers(), "X-Title": "strateji-lab ajan"}
+
+    def _classify_429(self, detail: str, headers) -> str:
+        remaining = headers.get("X-RateLimit-Remaining") if headers else None
+        if "per-day" in detail.lower() or "per day" in detail.lower() or remaining == "0":
+            return "quota"
+        return "wait"
+
+
+class MistralClient(ChatClient):
+    """Mistral (ücretsiz Experiment planı, 30.11). Sınırlar: saniyede 1 istek, dakikada 500 bin token, aylık token
+    hakkı. Aylık hak bitince QuotaExhausted; "capacity exceeded" (sağlayıcı dolu) meşgul sayılır."""
+
+    NAME = "mistral"
+    TITLE = "Mistral"
+    URL = MISTRAL_URL
+    DEFAULT_MODEL = MISTRAL_DEFAULT_MODEL
+    WAIT_SECONDS = 5
+    JSON_MODE = True
+
+    def _classify_429(self, detail: str, headers) -> str:
+        text = detail.lower()
+        if "month" in text:
+            return "quota"
+        if "capacity" in text:
+            return "busy"
+        return "wait"
 
 
 class ModelChain:
@@ -2006,6 +2076,17 @@ def select_only(root: Path) -> int:
     return 0
 
 
+NON_GEMINI = ("cursor", "openrouter", "mistral")  # elle seçilebilen Gemini dışı modeller
+
+
+def yes(value: str) -> bool:
+    return value.strip().lower() in ("evet", "1", "true")
+
+
+def no(value: str) -> bool:
+    return value.strip().lower() in ("hayir", "hayır", "0", "false", "yok", "kapali", "kapalı")
+
+
 def main() -> int:
     if "--sec" in sys.argv[1:]:
         return select_only(Path.cwd())
@@ -2045,18 +2126,34 @@ def main() -> int:
     last_model = os.environ.get("AJAN_SON_YEDEK", "").strip() or DEFAULT_LAST_RESORT_MODEL
     if last_model.lower() in ("yok", "hayir", "hayır", "kapali", "kapalı"):
         last_model = ""
-    if last_model and model_name not in ("cursor", "openrouter") and last_model != model_name:
+    if last_model and model_name not in NON_GEMINI and last_model != model_name:
         last_resort = GeminiClient(last_model, api_key, min_gap=float(os.environ.get("AJAN_MIN_GAP", "13")))
         last_resort.usage = client.usage
         model_call = ModelChain(model_call, last_resort, last_model)
         print(f"Son yedek açık ({last_model}).", flush=True)
+    # Mistral (ücretsiz, 30.11): elle model "mistral" seçilince sadece o; kendiliğinden yedek olması için
+    # AJAN_MISTRAL_YEDEK=evet (kalitesi biten bir görevde ölçüldükten sonra açılır).
+    mistral_key = os.environ.get("MISTRAL_API_KEY", "")
+    if mistral_key:
+        mistral = MistralClient(mistral_key, client.usage, model=os.environ.get("MISTRAL_MODEL", ""))
+        if model_name == "mistral":
+            model_call = mistral
+        elif yes(os.environ.get("AJAN_MISTRAL_YEDEK", "")):
+            model_call = ModelChain(model_call, mistral, mistral.label)
+            print(f"Mistral yedeği açık ({mistral.label}).", flush=True)
+        else:
+            print("Mistral anahtarı var; kendiliğinden yedek olarak kullanılması kapalı (AJAN_MISTRAL_YEDEK).",
+                  flush=True)
+    elif model_name == "mistral":
+        print("Model 'mistral' seçildi ama MISTRAL_API_KEY yok.", file=sys.stderr)
+        return 1
     openrouter_key = os.environ.get("OPENROUTER_API_KEY", "")
     if openrouter_key:
         openrouter = OpenRouterClient(openrouter_key, client.usage, model=os.environ.get("OPENROUTER_MODEL", ""))
         if model_name == "openrouter":
             # Elle çalıştırırken model "openrouter" seçilirse sadece OpenRouter kullanılır (kalite denemesi).
             model_call = openrouter
-        elif os.environ.get("AJAN_OPENROUTER_YEDEK", "").strip().lower() in ("evet", "1", "true"):
+        elif yes(os.environ.get("AJAN_OPENROUTER_YEDEK", "")):
             model_call = ModelChain(model_call, openrouter, openrouter.label)
             print(f"OpenRouter yedeği açık ({openrouter.label}).", flush=True)
         else:
@@ -2065,9 +2162,18 @@ def main() -> int:
     if model_name == "openrouter" and not openrouter_key:
         print("Model 'openrouter' seçildi ama OPENROUTER_API_KEY yok.", file=sys.stderr)
         return 1
-    # Görsel kontrol sadece Gemini ile (Cursor komut satırı görüntü almıyor); ana modelin kotası bittiyse son yedek.
-    reviewers = [client] + ([last_resort] if last_model and model_name not in ("cursor", "openrouter")
-                            and last_model != model_name else [])
+    # Ücretli Gemini (ön ödemeli kredi; 30.11): bütün ücretsiz seçenekler bitince, en sonda. Kredi bitince durur.
+    paid_key = os.environ.get("GEMINI_UCRETLI_API_KEY", "")
+    paid = None
+    if paid_key and model_name not in NON_GEMINI and not no(os.environ.get("AJAN_UCRETLI", "")):
+        paid = GeminiClient(os.environ.get("AJAN_UCRETLI_MODEL", "").strip() or DEFAULT_MODEL, paid_key,
+                            min_gap=float(os.environ.get("AJAN_MIN_GAP", "13")), stat_suffix=PAID_SUFFIX)
+        paid.usage = client.usage
+        model_call = ModelChain(model_call, paid, paid.stat_name)
+        print(f"Ücretli Gemini son yedek olarak açık ({paid.stat_name}).", flush=True)
+    # Görsel kontrol sadece Gemini ile (Cursor komut satırı görüntü almıyor); ana modelin kotası bittiyse yedekler.
+    reviewers = [client] + ([last_resort] if last_model and model_name not in NON_GEMINI
+                            and last_model != model_name else []) + ([paid] if paid else [])
 
     def visual_review(prompt: str, images: list[bytes]) -> dict:
         for reviewer in reviewers:
@@ -2078,7 +2184,7 @@ def main() -> int:
         raise QuotaExhausted("Görsel kontrol için istek kalmadı.")
 
     result = run(Path.cwd(), model_call, model_name, date.today().isoformat(), client.usage, busy=busy_tasks_from_env(),
-                 visual_review=visual_review if model_name not in ("cursor", "openrouter") else None)
+                 visual_review=visual_review if model_name not in NON_GEMINI else None)
     report(result, client.usage, model_name)
     write_usage_file(Path.cwd(), client.usage, result.precheck)
     return exit_code(result, Path.cwd())

@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: "Model: 'openrouter' (OPENROUTER_MODEL ile), 'cursor' ya da bir Gemini model adı"
+        description: "Model: 'mistral', 'openrouter', 'cursor' ya da bir Gemini model adı"
         required: true
         default: "openrouter"
       openrouter_model:
-        description: "OpenRouter model adı (ör. nvidia/nemotron-3-ultra-550b-a55b:free); boşsa openrouter/free"
+        description: "Mistral ya da OpenRouter model adı (ör. mistral-medium-latest, openrouter/free); boşsa varsayılan"
         required: false
         default: ""
       gorev:
@@ -77,13 +77,17 @@ jobs:
         id: ajan
         env:
           # Sadece seçilen modelin anahtarı verilir; ölçüm başka bir modele kaymasın.
-          GEMINI_API_KEY: ${{ (inputs.model != 'openrouter' && inputs.model != 'cursor') && secrets.GEMINI_API_KEY || 'olcumde-kullanilmaz' }}
+          GEMINI_API_KEY: ${{ (inputs.model != 'openrouter' && inputs.model != 'cursor' && inputs.model != 'mistral') && secrets.GEMINI_API_KEY || 'olcumde-kullanilmaz' }}
           GEMINI_MODEL: ${{ inputs.model }}
           AJAN_YEDEK_MODEL: ""
           CURSOR_API_KEY: ${{ inputs.model == 'cursor' && (secrets.CURSOR_API_KEY || secrets.CURSOR) || '' }}
           OPENROUTER_API_KEY: ${{ inputs.model == 'openrouter' && (secrets.OPENROUTER_API_KEY || secrets.OPENROUTER) || '' }}
-          OPENROUTER_MODEL: ${{ inputs.openrouter_model }}
+          OPENROUTER_MODEL: ${{ inputs.model == 'openrouter' && inputs.openrouter_model || '' }}
           AJAN_OPENROUTER_YEDEK: "hayir"
+          MISTRAL_API_KEY: ${{ inputs.model == 'mistral' && secrets.MISTRAL_API_KEY || '' }}
+          MISTRAL_MODEL: ${{ inputs.model == 'mistral' && inputs.openrouter_model || '' }}
+          AJAN_MISTRAL_YEDEK: "hayir"
+          AJAN_UCRETLI: "hayir"  # ölçüm para harcamasın
           AJAN_SON_YEDEK: "yok"  # ölçülen model başka modele geçmesin
         run: |
           start=$(date +%s)

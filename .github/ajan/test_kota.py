@@ -103,3 +103,24 @@ def test_main_writes_state_and_table_and_appends_summary(tmp_path):
     assert kota.main(args[:2] + ["--kullanim", str(kullanim), "--tablo", str(tablo),
                                  "--simdi", "2026-12-01T09:30:00+00:00"]) == 0
     assert "0 / 20" in tablo.read_text(encoding="utf-8")  # yeni gün: sıfırlandı
+
+
+def test_table_shows_mistral_openrouter_and_paid_gemini():
+    state = {"gun": "2026-12-01", "on_kontrol": [], "modeller": {
+        "mistral": stat(ok=7, last="ok"),
+        "openrouter": stat(ok=12, last="ok"),
+        "gemini-3.8-flash (ücretli)": stat(ok=3, last="ok"),
+    }}
+    table = kota.render(state)
+    mistral = next(line for line in table.splitlines() if line.startswith("Mistral"))
+    assert "7 istek" in mistral and mistral.endswith("çalışıyor")  # aylık hak: günlük sınır yok
+    router = next(line for line in table.splitlines() if line.startswith("OpenRouter"))
+    assert "12 / 50" in router and "%24" in router  # ücretsiz: günde 50 istek
+    paid = next(line for line in table.splitlines() if line.startswith("Gemini 3.8 (ücretli)"))
+    assert "3 istek" in paid
+
+
+def test_paid_gemini_stays_full_until_credit_is_added():
+    old = {"gun": "2026-11-30", "modeller": {"gemini-3.8-flash (ücretli)": stat(full=True, last="full")}}
+    merged = kota.merge(old, None, "2026-12-01", utc("2026-12-01T09:00:00"))
+    assert merged["modeller"]["gemini-3.8-flash (ücretli)"]["full"] is True
