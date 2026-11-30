@@ -1,14 +1,17 @@
-"""Web uygulamasının arka ucu (G-074).
+"""Web uygulamasının arka ucu (G-074, G-078).
 
 Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olarak alır:
 - `GET /api/symbols`: sembol listesi (`veri/semboller.csv`).
 - `GET /api/candles?symbol=…&timeframe=…`: depodaki mumlar. Sembol depoda yoksa önce indirilir; depodaki
   veri 6 saatten eskiyse yenilenir (yenileme başarısız olursa eski veri uyarıyla verilir).
+- `GET /api/indicators`: kayıtlı teknik göstergelerin listesi ve tanımları.
+- `GET /api/indicator`: hesaplanmış gösterge değerleri.
 - `GET /`: ön yüz.
 
 Çekirdek (veri, göstergeler, motor) burada tekrar yazılmaz; sadece çağrılır.
 """
 
+import math
 import mimetypes
 import threading
 import time
@@ -16,12 +19,13 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from stratlab.data.store import read_prices, store_path, update_store
 from stratlab.data.symbols import get_symbol, load_symbols
+from stratlab.indicators import registry
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -137,6 +141,107 @@ def create_app(source=None, store_root=None) -> FastAPI:
             "timeframe": timeframe,
             "candles": candles_to_json(df),
             "warning": warning,
+        }
+
+    @app.get("/api/indicators")
+    def indicators() -> list[dict]:
+        """Kayıtlı göstergeleri ve tanımlarını döndürür (G-078)."""
+        return [
+            {
+                "name": defn.name,
+                "title": defn.title,
+                "display": defn.display,
+                "levels": list(defn.levels),
+                "outputs": defn.outputs,
+                "params": defn.param_specs,
+            }
+            for name in registry.names()
+            for defn in [registry.get(name)]
+        ]
+
+    @app.get("/api/indicator")
+    async def indicator(
+        request: Request,
+        symbol: str = Query(...),
+        timeframe: str = Query("1d"),
+        name: str = Query(...)
+    ) -> dict:
+        """Belirli bir sembol ve parametreler için gösterge değerlerini hesaplar (G-078)."""
+        try:
+            info = get_symbol(symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}")
+
+        if timeframe in HOURLY_TIMEFRAMES:
+            raise HTTPException(400, "Saatlik mumlar (1s, 2s, 4s) henüz yok; saatlik veri görevi (G-076) bekleniyor.")
+        if timeframe not in DAILY_TIMEFRAMES:
+            raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(DAILY_TIMEFRAMES)}")
+
+        try:
+            defn = registry.get(name)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+        # Parametrelerin query string'den ayıklanması ve tür dönüşümü
+        params = {}
+        query_dict = dict(request.query_params)
+        fixed_params = {"symbol", "timeframe", "name"}
+
+        for key, val in query_dict.items():
+            if key in fixed_params:
+                continue
+            if key not in defn.param_specs:
+                raise HTTPException(400, f"Bilinmeyen parametre: {key}")
+            
+            spec = defn.param_specs[key]
+            try:
+                if spec["type"] == "int":
+                    params[key] = int(val)
+                elif spec["type"] == "float":
+                    params[key] = float(val)
+                else:
+                    params[key] = val
+            except ValueError:
+                raise HTTPException(400, f"{key} parametresi geçersiz bir sayı.")
+
+        # Verinin yüklenmesi ve hesaplama
+        df, warning = read_or_download(symbol, timeframe)
+        try:
+            result_df = registry.compute(name, df, **params)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+        # Kullanılan parametrelerin (varsayılanlar dahil) toplanması
+        final_params = {}
+        for p_name, spec in defn.param_specs.items():
+            final_params[p_name] = params.get(p_name, spec.get("default"))
+
+        # Zaman indeksinin UNIX saniyesine çevrilmesi
+        idx = pd.DatetimeIndex(result_df.index)
+        idx = idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC")
+        times = (idx - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)
+
+        # Çıktıların formatlanması (NaN değerlerin elenmesi)
+        series = []
+        for out in defn.outputs:
+            pts = []
+            if out in result_df.columns:
+                vals = result_df[out].to_numpy(float)
+                for t, v in zip(times, vals):
+                    if math.isfinite(v):
+                        pts.append({"time": int(t), "value": float(v)})
+            series.append({"output": out, "points": pts})
+
+        return {
+            "symbol": symbol,
+            "timeframe": timeframe,
+            "name": name,
+            "title": defn.title,
+            "display": defn.display,
+            "levels": list(defn.levels),
+            "params": final_params,
+            "series": series,
+            "warning": warning
         }
 
     if STATIC_DIR.is_dir():

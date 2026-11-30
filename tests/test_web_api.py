@@ -1,10 +1,10 @@
-"""G-074: Web arka ucu (FastAPI): sembol listesi ve mum API'si.
+"""G-074, G-078: Web arka ucu (FastAPI): sembol listesi, mum ve gösterge API'si.
 
 Testler internete çıkmaz: sahte fiyat kaynağı ve geçici veri deposu kullanılır.
 """
 
 import mimetypes
-
+import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -123,6 +123,79 @@ def test_javascript_is_served_as_javascript():
     create_app()
     assert mimetypes.guess_type("app.js")[0] == "text/javascript"
     assert mimetypes.guess_type("lib.mjs")[0] == "text/javascript"
+
+
+# --- G-078: Gösterge API Testleri ------------------------------------------------------------------
+
+def test_indicators_list_endpoint(client):
+    response = client.get("/api/indicators")
+    assert response.status_code == 200
+    items = response.json()
+    names = [i["name"] for i in items]
+    assert "rsi" in names
+    assert "sma" in names
+    rsi = next(i for i in items if i["name"] == "rsi")
+    assert rsi["title"] == "Göreceli Güç Endeksi"
+    assert rsi["display"] == "panel"
+    assert rsi["levels"] == [30, 70]
+    assert "window" in rsi["params"]
+
+
+def test_indicator_calculation_rsi_with_defaults(client):
+    # 10 günlük veri ile RSI(14) hepsi NaN olmalı.
+    response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "rsi"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["name"] == "rsi"
+    assert data["params"] == {"window": 14}
+    assert len(data["series"]) == 1
+    assert data["series"][0]["output"] == "rsi"
+    assert data["series"][0]["points"] == []
+
+
+def test_indicator_calculation_sma_with_params(client):
+    # SMA(5) için ilk 4 gün NaN, 5. günden itibaren değer gelmeli.
+    response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "sma", "window": 5})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["params"] == {"window": 5}
+    pts = data["series"][0]["points"]
+    assert len(pts) == 6  # 10 gün - 4 gün ısınma
+    assert pts[0]["value"] == pytest.approx(102.0)  # (100+101+102+103+104)/5
+
+
+def test_indicator_calculation_macd_multi_outputs(client):
+    response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "macd"})
+    assert response.status_code == 200
+    data = response.json()
+    assert [s["output"] for s in data["series"]] == ["macd", "signal", "hist"]
+
+
+def test_indicator_weekly_timeframe(client):
+    response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "sma", "timeframe": "1w", "window": 2})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["timeframe"] == "1w"
+    # 2 haftalık veri, SMA(2) sadece son haftada değer verir.
+    assert len(data["series"][0]["points"]) == 1
+
+
+@pytest.mark.parametrize(("params", "status", "msg"), [
+    ({"name": "yok_boyle_gosterge"}, 400, "Bilinmeyen gösterge"),
+    ({"name": "rsi", "window": "1"}, 400, "en az"),
+    ({"name": "rsi", "pencere": "14"}, 400, "Bilinmeyen parametre"),
+    ({"name": "rsi", "window": "abc"}, 400, "window"),
+])
+def test_indicator_error_cases(client, params, status, msg):
+    query = {"symbol": "AAPL", **params}
+    response = client.get("/api/indicator", params=query)
+    assert response.status_code == status
+    assert msg.lower() in response.json()["detail"].lower()
+
+
+def test_indicator_unknown_symbol_404(client):
+    response = client.get("/api/indicator", params={"symbol": "HATA", "name": "rsi"})
+    assert response.status_code == 404
 
 
 # --- Kontrol (29.11 akşamı): gerçek veride bozulabilecek yerler -------------------------------------
