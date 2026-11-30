@@ -48,6 +48,8 @@ jobs:
       # Aynı anda en fazla kaç açık ajan önerisi olabilir (bkz. KARARLAR.md, 29.11: 1 → 2).
       # İkinci öneri sadece birincisine bağlı olmayan ve aynı dosyalara dokunmayan görevden açılır.
       EN_FAZLA_ACIK: ${{ vars.AJAN_EN_FAZLA_ACIK || '2' }}
+      # Tarayıcı testleri (tests/tarayici) burada atlanamaz; Chrome sunucuda kurulu, açılamazsa hata verir (G-079).
+      STRATLAB_TARAYICI_ZORUNLU: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -149,7 +151,7 @@ jobs:
         if: steps.kontrol.outputs.calis == 'true'
         run: |
           degisen=$(git status --porcelain | awk '{print $2}')
-          for yasak in HEDEF.md AGENTS.md DERSLER.md .github/ tests/kabul/; do
+          for yasak in HEDEF.md AGENTS.md DERSLER.md .github/ tests/kabul/ tests/tarayici/referans/; do
             if echo "$degisen" | grep -q "^$yasak"; then
               echo "Ajan korunan bir dosyayı değiştirdi: $yasak" >> "$GITHUB_STEP_SUMMARY"
               exit 1
@@ -180,6 +182,29 @@ jobs:
           git commit -q -m "Taslak: $gorev (doğrulamada başarısız)"
           git push --force origin "$dal"
           echo "Doğrulama başarısız; iş \`$dal\` dalına kaydedildi ($((onceki + 1))/3)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Ekran görüntülerini kaydet
+        # Arayüz görevinde ajanın aldığı görüntüler (.ajan/ekran) kayit/ekran dalına, çalışma numarasının klasörüne
+        # konur; öneri açıklamasındaki resim bağlantısı oraya gider (G-079). Ana dala yazılmaz.
+        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/ekran/*.png') != ''
+        continue-on-error: true # kaydedilemezse öneri yine açılır; sadece resim görünmez
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin "+refs/heads/kayit/ekran:refs/remotes/origin/kayit/ekran" 2>/dev/null; then
+            git worktree add -q -B kayit/ekran /tmp/ekran-dal origin/kayit/ekran
+          else
+            git worktree add -q --detach /tmp/ekran-dal
+            git -C /tmp/ekran-dal checkout -q --orphan kayit/ekran
+            git -C /tmp/ekran-dal rm -rfq .
+          fi
+          mkdir -p "/tmp/ekran-dal/${{ github.run_id }}"
+          cp .ajan/ekran/*.png "/tmp/ekran-dal/${{ github.run_id }}/"
+          git -C /tmp/ekran-dal add "${{ github.run_id }}"
+          git -C /tmp/ekran-dal commit -q -m "Ekran görüntüsü: çalışma ${{ github.run_id }}"
+          git -C /tmp/ekran-dal push -q origin kayit/ekran
+          git worktree remove --force /tmp/ekran-dal
+          echo "Ekran görüntüleri kayit/ekran/${{ github.run_id }}/ klasörüne kaydedildi." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Öneri aç
         if: steps.kontrol.outputs.calis == 'true'
