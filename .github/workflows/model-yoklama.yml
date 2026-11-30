@@ -1,7 +1,7 @@
 name: Model yoklama
 
-# Hangi Gemini modeli şu an cevap veriyor? Ajanın zincirindeki ve anahtarın gördüğü diğer Flash modellerine
-# 1 küçük istek atar; sonucu çalışma özetine tablo olarak yazar (.github/ajan/model_yoklama.py).
+# Hangi model şu an cevap veriyor? Ajanın Gemini zinciri, diğer Flash modelleri, Mistral ve OpenRouter (anahtar
+# varsa) modellerine 1 küçük istek atar; sonucu çalışma özetine tablo olarak yazar (.github/ajan/model_yoklama.py).
 # Cevap veren her model için o modelin günlük kotasından 1 istek gider. Sadece elle çalışır.
 
 on:
@@ -28,6 +28,8 @@ jobs:
       - name: Modelleri yokla
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
           MODELLER: ${{ inputs.modeller }}
           SINIR: ${{ inputs.sinir }}
         run: python3 .github/ajan/model_yoklama.py "$MODELLER" "$SINIR" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,11 +1,14 @@
-"""Model yoklama: hangi Gemini modeli şu an cevap veriyor? (30.11)
+"""Model yoklama: hangi model şu an cevap veriyor? Gemini, Mistral, OpenRouter (30.11)
 
 GEMINI_API_KEY'in görebildiği modelleri listeler (kotadan düşmez) ve ajanın model zincirindeki modellere, sonra
 listedeki diğer metin Flash modellerine 1 küçük istek atar. Sonuç: cevap verdi / günlük kota doldu / meşgul (503) /
 model yok. Cevap veren her model için o modelin günlük kotasından 1 istek harcanır.
 Çalışma özetine tablo yazar; ajan cevap veren bir modelle elle başlatılabilir (ajan.yml, `model` girdisi).
 
-Kullanım: GEMINI_API_KEY=... python3 model_yoklama.py [model1,model2,...] [en çok kaç model]
+MISTRAL_API_KEY ve OPENROUTER_API_KEY varsa onların modelleri de (Mistral: kodlamaya uygun olanlar; OpenRouter:
+yönlendirici ve ücretsiz kodlama modelleri) birer istekle denenir.
+
+Kullanım: GEMINI_API_KEY=... [MISTRAL_API_KEY=...] [OPENROUTER_API_KEY=...] python3 model_yoklama.py [modeller] [sınır]
 """
 
 from __future__ import annotations
@@ -18,6 +21,12 @@ import urllib.error
 import urllib.request
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
+MISTRAL = "https://api.mistral.ai/v1"
+OPENROUTER = "https://openrouter.ai/api/v1"
+# Kodlamaya uygun Mistral modelleri, tercih sırasıyla (hangisinin ücretsiz planda açık olduğu yoklamayla görülür).
+MISTRAL_PREFERRED = ["mistral-medium-latest", "devstral-medium-latest", "devstral-small-latest", "codestral-latest",
+                     "magistral-medium-latest", "mistral-large-latest", "mistral-small-latest"]
+CODING_WORDS = ("coder", "deepseek", "qwen", "glm", "devstral", "kimi", "gpt-oss")
 AGENT_CHAIN = ["gemini-flash-latest", "gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-3.6-flash"]
 SKIP_WORDS = ("image", "tts", "live", "audio", "embedding", "native")
 
@@ -26,7 +35,14 @@ def classify(code: int, body: str) -> str:
     if code == 200:
         return "cevap verdi"
     if code == 429:
-        return "günlük kota doldu" if "PerDay" in body else "dakikalık sınır"
+        text = body.lower()
+        if "month" in text:
+            return "aylık kota doldu"
+        if "perday" in text or "per-day" in text or "per day" in text:
+            return "günlük kota doldu"
+        if "capacity" in text:
+            return "dolu (kapasite)"
+        return "dakikalık sınır"
     if 500 <= code < 600:
         return f"meşgul ({code})"
     if code == 404:
@@ -42,8 +58,18 @@ def candidates(listed: list[str], chain: list[str], limit: int) -> list[str]:
     return list(dict.fromkeys(chain + extra))[:limit]
 
 
-def _get_json(url: str, key: str) -> dict:
-    request = urllib.request.Request(url, headers={"x-goog-api-key": key})
+def mistral_candidates(listed: list[str], limit: int) -> list[str]:
+    return [m for m in MISTRAL_PREFERRED if not listed or m in listed][:limit]
+
+
+def openrouter_candidates(listed: list[str], limit: int) -> list[str]:
+    free = [m for m in listed if m.endswith(":free") and any(word in m for word in CODING_WORDS)]
+    return (["openrouter/free"] + free)[:limit]
+
+
+def _get_json(url: str, key: str, bearer: bool = False) -> dict:
+    headers = {"Authorization": f"Bearer {key}"} if bearer else {"x-goog-api-key": key}
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.loads(response.read())
 
@@ -54,11 +80,16 @@ def list_models(key: str) -> list[str]:
             if "generateContent" in m.get("supportedGenerationMethods", [])]
 
 
-def probe(key: str, model: str) -> tuple[int, str, float]:
-    body = json.dumps({"contents": [{"parts": [{"text": "Sadece 'tamam' yaz."}]}],
-                       "generationConfig": {"maxOutputTokens": 16}}).encode()
-    request = urllib.request.Request(f"{BASE}/models/{model}:generateContent", data=body, method="POST",
-                                     headers={"x-goog-api-key": key, "Content-Type": "application/json"})
+def probe_chat(url: str, key: str, model: str) -> tuple[int, str, float]:
+    """OpenAI uyumlu sohbet arayüzüne (Mistral, OpenRouter) küçük bir istek."""
+    body = json.dumps({"model": model, "max_tokens": 16,
+                       "messages": [{"role": "user", "content": "Sadece 'tamam' yaz."}]}).encode()
+    request = urllib.request.Request(url, data=body, method="POST",
+                                     headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    return _send(request)
+
+
+def _send(request: urllib.request.Request) -> tuple[int, str, float]:
     start = time.monotonic()
     try:
         with urllib.request.urlopen(request, timeout=90) as response:
@@ -68,6 +99,22 @@ def probe(key: str, model: str) -> tuple[int, str, float]:
         return err.code, err.read().decode("utf-8", "replace"), time.monotonic() - start
     except (urllib.error.URLError, TimeoutError, OSError) as err:
         return 0, str(err), time.monotonic() - start
+
+
+def table(rows: list[tuple[str, int, str, float]]) -> list[str]:
+    lines = ["| Model | Sonuç | Süre | Not |", "|---|---|---|---|"]
+    for model, code, body, seconds in rows:
+        note = "" if code == 200 else " ".join(body.split())[:120].replace("|", "/")
+        lines.append(f"| `{model}` | {classify(code, body)} | {seconds:.0f} sn | {note} |")
+    return lines
+
+
+def probe(key: str, model: str) -> tuple[int, str, float]:
+    body = json.dumps({"contents": [{"parts": [{"text": "Sadece 'tamam' yaz."}]}],
+                       "generationConfig": {"maxOutputTokens": 16}}).encode()
+    request = urllib.request.Request(f"{BASE}/models/{model}:generateContent", data=body, method="POST",
+                                     headers={"x-goog-api-key": key, "Content-Type": "application/json"})
+    return _send(request)
 
 
 def main(argv: list[str]) -> int:
@@ -82,13 +129,31 @@ def main(argv: list[str]) -> int:
     except Exception as err:  # liste alınamazsa sadece zincir denenir
         print(f"Model listesi alınamadı: {err}")
         listed = []
-    lines = ["| Model | Sonuç | Süre | Not |", "|---|---|---|---|"]
-    for model in candidates(listed, chain, limit):
-        code, body, seconds = probe(key, model)
-        note = "" if code == 200 else " ".join(body.split())[:120].replace("|", "/")
-        lines.append(f"| `{model}` | {classify(code, body)} | {seconds:.0f} sn | {note} |")
+    lines = ["### Gemini (ücretsiz)", ""]
+    lines += table([(m, *probe(key, m)) for m in candidates(listed, chain, limit)])
     flash = [m for m in listed if "flash" in m]
     lines += ["", "Anahtarın gördüğü Flash modelleri: " + (", ".join(f"`{m}`" for m in flash) or "—")]
+    mistral_key = os.environ.get("MISTRAL_API_KEY", "")
+    if mistral_key:
+        try:
+            mistral_models = [m["id"] for m in _get_json(f"{MISTRAL}/models", mistral_key, bearer=True).get("data", [])]
+        except Exception as err:
+            mistral_models = []
+            lines += ["", f"Mistral model listesi alınamadı: {err}"]
+        lines += ["", "### Mistral", ""]
+        lines += table([(m, *probe_chat(f"{MISTRAL}/chat/completions", mistral_key, m))
+                        for m in mistral_candidates(mistral_models, 4)])
+        if mistral_models:
+            lines += ["", "Mistral modelleri: " + ", ".join(f"`{m}`" for m in sorted(mistral_models))]
+    router_key = os.environ.get("OPENROUTER_API_KEY", "")
+    if router_key:
+        try:
+            router_models = [m["id"] for m in _get_json(f"{OPENROUTER}/models", router_key, bearer=True).get("data", [])]
+        except Exception:
+            router_models = []
+        lines += ["", "### OpenRouter (ücretsiz)", ""]
+        lines += table([(m, *probe_chat(f"{OPENROUTER}/chat/completions", router_key, m))
+                        for m in openrouter_candidates(router_models, 4)])
     print("\n".join(lines))
     return 0
 

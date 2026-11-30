@@ -147,6 +147,16 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || '' }}
           AJAN_OPENROUTER_YEDEK: ${{ vars.AJAN_OPENROUTER_YEDEK || 'hayir' }}
+          # Mistral (gizli değişken MISTRAL_API_KEY; ücretsiz plan): elle model 'mistral'; kendiliğinden yedek için
+          # AJAN_MISTRAL_YEDEK=evet. Sıra: ücretsiz Gemini → Cursor → son Gemini → Mistral → OpenRouter → ücretli Gemini.
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          MISTRAL_MODEL: ${{ vars.MISTRAL_MODEL || '' }}
+          AJAN_MISTRAL_YEDEK: ${{ vars.AJAN_MISTRAL_YEDEK || 'hayir' }}
+          # Ücretli Gemini (gizli değişken GEMINI_UCRETLI_API_KEY; ön ödemeli kredi): her şey bitince en son yedek.
+          # Kapatmak için AJAN_UCRETLI=hayir; model AJAN_UCRETLI_MODEL (boşsa ana model).
+          GEMINI_UCRETLI_API_KEY: ${{ secrets.GEMINI_UCRETLI_API_KEY }}
+          AJAN_UCRETLI: ${{ vars.AJAN_UCRETLI || '' }}
+          AJAN_UCRETLI_MODEL: ${{ vars.AJAN_UCRETLI_MODEL || '' }}
           # Flash-Lite ile yeni görev başlatılmaz; açmak için depo değişkeni AJAN_ZAYIF_MODEL_IZIN=evet (bkz. KARARLAR.md).
           AJAN_ZAYIF_MODEL_IZIN: ${{ vars.AJAN_ZAYIF_MODEL_IZIN || '' }}
           # Gemini ve Cursor bitince denenen son Gemini modeli (boşsa gemini-3.6-flash; kapatmak için "yok").
