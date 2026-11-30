@@ -90,6 +90,23 @@ def classify(pull: dict, commits: list[dict], fix_lines: int = 0) -> PullStats:
     )
 
 
+def week_window(now: datetime) -> tuple[datetime, datetime]:
+    """Ölçülen hafta: `now`'dan önceki ya da `now`'u içeren son pazarla biten takvim haftası (UTC).
+
+    Döner: (pazartesi 00:00, sonraki pazartesi 00:00). Pazar günü çalışınca o hafta (biten gün dahil), daha sonra
+    çalışınca (ör. iş akışı gecikip pazartesi başladıysa) yine aynı hafta ölçülür; "son 7 gün" gibi kaymaz.
+    """
+    day = now.astimezone(timezone.utc).date()
+    sunday = day - timedelta(days=(day.weekday() + 1) % 7)  # weekday: pazartesi 0 … pazar 6
+    until = datetime(sunday.year, sunday.month, sunday.day, tzinfo=timezone.utc) + timedelta(days=1)
+    return until - timedelta(days=7), until
+
+
+def week_label_span(since: datetime, until: datetime) -> str:
+    """Pencerenin tablo etiketi: pazartesi–pazar (ör. "23–29.11.2026")."""
+    return week_span(since, until - timedelta(days=1))
+
+
 def week_span(start: datetime, end: datetime) -> str:
     if (start.month, start.year) == (end.month, end.year):
         return f"{start:%d}–{end:%d.%m.%Y}"
@@ -183,9 +200,17 @@ def gh_json(path: str, attempts: int = 3) -> list | dict:
     return pages[0] if len(pages) == 1 else pages
 
 
+MAX_PAGES = 10  # sayfa başına 100: haftada 1000 öneriye ve 1000 çalışmaya kadar
+
+
 def collect(repo: str, since: datetime, until: datetime) -> WeekStats:
     stats = WeekStats()
-    pulls = gh_json(f"repos/{repo}/pulls?state=all&sort=created&direction=desc&per_page=100")
+    pulls: list[dict] = []
+    for page in range(1, MAX_PAGES + 1):  # yeniden eskiye; haftanın başından eskisine gelince durur
+        batch = gh_json(f"repos/{repo}/pulls?state=all&sort=created&direction=desc&per_page=100&page={page}")
+        pulls += batch
+        if len(batch) < 100 or parse_time(batch[-1]["created_at"]) < since:
+            break
     for pull in pulls:
         created = parse_time(pull["created_at"])
         if not pull["head"]["ref"].startswith(AGENT_BRANCH) or not (since <= created < until):
@@ -198,8 +223,14 @@ def collect(repo: str, since: datetime, until: datetime) -> WeekStats:
                 fix_lines += sum(int(f.get("changes", 0)) for f in detail.get("files", [])
                                  if f.get("filename") not in BOOKKEEPING)
         stats.pulls.append(classify(pull, commits, fix_lines))
-    runs = gh_json(f"repos/{repo}/actions/workflows/ajan.yml/runs?per_page=100&created=>={since:%Y-%m-%d}")
-    for page in runs if isinstance(runs, list) else [runs]:
+    run_pages = []
+    for page in range(1, MAX_PAGES + 1):
+        batch = gh_json(f"repos/{repo}/actions/workflows/ajan.yml/runs?per_page=100&created=>={since:%Y-%m-%d}"
+                        f"&page={page}")
+        run_pages.append(batch)
+        if len(batch.get("workflow_runs", [])) < 100:
+            break
+    for page in run_pages:
         for run in page.get("workflow_runs", []):
             created = parse_time(run["created_at"])
             if since <= created < until and run.get("status") == "completed":
@@ -213,18 +244,23 @@ def collect(repo: str, since: datetime, until: datetime) -> WeekStats:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
-    parser.add_argument("--gun", type=int, default=7, help="kaç günlük pencere (varsayılan 7)")
+    parser.add_argument("--gun", type=int, default=None,
+                        help="verilirse son N gün; verilmezse son biten takvim haftası (pazartesi–pazar)")
     parser.add_argument("--yaz", help="satırın ekleneceği OLCUM.md yolu")
     args = parser.parse_args(argv)
     if not args.repo:
         print("--repo gerekli.", file=sys.stderr)
         return 1
-    until = datetime.now(timezone.utc)
-    since = until - timedelta(days=args.gun)
-    stats = collect(args.repo, since, until)
+    now = datetime.now(timezone.utc)
+    if args.gun is None:
+        since, until = week_window(now)
+        span = week_label_span(since, until)
+    else:
+        since, until = now - timedelta(days=args.gun), now
+        span = week_span(since + timedelta(days=1), until)
+    stats = collect(args.repo, since, min(until, now))
     path = Path(args.yaz) if args.yaz else None
     text = path.read_text(encoding="utf-8") if path and path.is_file() else ""
-    span = week_span(since + timedelta(days=1), until)
     rows = data_rows(text)
     same = [r for r in rows if row_span(r) == span]
     label = same[0].split("|")[1].strip() if same else f"{span} ({len(rows) + 1}. hafta)"

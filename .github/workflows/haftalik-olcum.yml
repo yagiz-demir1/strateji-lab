@@ -1,6 +1,6 @@
 name: Haftalık ölçüm
 
-# Her pazar akşamı ajanın son 7 gündeki önerilerini sayar (.github/ajan/olcum.py) ve OLCUM.md'ye
+# Her pazar akşamı ajanın o takvim haftasındaki (pazartesi–pazar) önerilerini sayar (.github/ajan/olcum.py) ve OLCUM.md'ye
 # satır ekleyen bir öneri açar. Sadece okur ve öneri açar; main'e doğrudan yazmaz.
 # Dal adı altyapi/ ile başladığı için birleşmesi ajanı tetiklemez.
 
@@ -53,5 +53,5 @@ jobs:
           else
             gh pr create --base main --head "$branch" \
               --title "Haftalık ölçüm ($(date -u +%d.%m.%Y))" \
-              --body "Son 7 günün otomatik ölçümü (\`.github/ajan/olcum.py\`). İncelemede küçük/büyük düzeltme notu eklenmeli; karar kapıları için OLCUM.md'ye bak."
+              --body "Son biten takvim haftasının (pazartesi–pazar) otomatik ölçümü (\`.github/ajan/olcum.py\`). İncelemede küçük/büyük düzeltme notu eklenmeli; karar kapıları için OLCUM.md'ye bak."
           fi
