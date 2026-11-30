@@ -14,20 +14,10 @@ jobs:
           mkdir sayfalar && cd sayfalar
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
           al() { code=$(curl -sL -m 30 -A "$UA" -H "Accept: $3" -H "Accept-Language: tr,de;q=0.8,en;q=0.7" -o "$1" -w '%{http_code}' "$2"); echo "$1 $code $(stat -c%s "$1" 2>/dev/null) $2"; }
-          al bist_resmi.html "https://www.borsaistanbul.com/endeks/xu030" "text/html"
-          al bist_kap_endeksler.html "https://www.kap.org.tr/tr/Endeksler" "text/html"
-          al bist_bigpara.html "https://bigpara.hurriyet.com.tr/borsa/hisse-fiyatlari/bist30-hisseleri/" "text/html"
-          al bist_mynet.html "https://finans.mynet.com/borsa/endeks/xu030-bist-30/endekshisseleri/" "text/html"
-          al bist_fvt.html "https://fvt.com.tr/hisseler/yerli/sektor/bist-30" "text/html"
-          al dax_stoxx.html "https://www.stoxx.com/data-index-details?symbol=DAX" "text/html"
-          al dax_wiki_de.html "https://de.wikipedia.org/api/rest_v1/page/html/DAX" "text/html"
-          al dax_wiki_en.html "https://en.wikipedia.org/api/rest_v1/page/html/DAX" "text/html"
-          al dax_onvista.html "https://www.onvista.de/index/einzelwerte/DAX-Index-20735" "text/html"
-          al dax_boerse_express.html "https://www.boerse-express.com/kurse/indizes/werte/DAX" "text/html"
-          al ndx_api.json "https://api.nasdaq.com/api/quote/list-type/nasdaq100" "application/json"
-          al ndx_resmi.html "https://www.nasdaq.com/solutions/global-indexes/nasdaq-100/companies" "text/html"
-          al ndx_wiki_en.html "https://en.wikipedia.org/api/rest_v1/page/html/Nasdaq-100" "text/html"
-          al ndx_stockanalysis.html "https://stockanalysis.com/list/nasdaq-100-stocks/" "text/html"
+          al bist_kap_sektorler.html "https://www.kap.org.tr/tr/Sektorler" "text/html"
+          al ndx_ozet_hona.json "https://api.nasdaq.com/api/quote/HONA/summary?assetclass=stocks" "application/json"
+          al ndx_ozet_aapl.json "https://api.nasdaq.com/api/quote/AAPL/summary?assetclass=stocks" "application/json"
+          al ndx_profil_hona.json "https://api.nasdaq.com/api/company/HONA/company-profile" "application/json"
       - name: Geçici dala yaz
         run: |
           cd sayfalar
