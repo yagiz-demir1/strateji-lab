@@ -1507,3 +1507,234 @@ def test_every_screen_in_the_screenshot_folder_is_reviewed_and_shown(tmp_path, m
     assert "finansallar" in prompt
     description = (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
     assert "kayit/ekran/7/ana.png" in description and "kayit/ekran/7/finansallar.png" in description
+
+
+# --- Görev ön kontrolü: dosya listesi eksik görevler istek harcamadan atlanır (30.11) ------------------------------
+
+PRECHECK_BACKLOG = textwrap.dedent("""\
+    # Görev listesi
+
+    ## [ ] G-010: Ekran: göstergeler
+
+    **Hedef:** Menü `/api/indicators` listesini gösterir; tıklanınca `/api/indicator` çizilir. Semboller `/api/symbols`.
+
+    **Dokunulacak dosyalar:** `src/stratlab/web/static/js/app.js`, `tests/tarayici/test_menu.py`
+
+    ## [ ] G-011: Depo: yeni okuma
+
+    **Dokunulacak dosyalar:** `src/stratlab/data/yeni.py`, `tests/test_yeni.py`
+
+    ## [ ] G-012: Yanlış yol
+
+    **Dokunulacak dosyalar:** `src/stratlab/web/js/app.js`, `tests/test_yol.py`
+""")
+
+
+def make_precheck_repo(tmp_path):
+    root = make_repo(tmp_path)
+    (root / "BACKLOG.md").write_text(PRECHECK_BACKLOG, encoding="utf-8")
+    js = root / "src" / "stratlab" / "web" / "static" / "js"
+    js.mkdir(parents=True)
+    (js / "app.js").write_text('import { fetchSymbols } from "./api.js";\n', encoding="utf-8")
+    (js / "api.js").write_text('export async function fetchSymbols() { return fetch("/api/symbols"); }\n',
+                               encoding="utf-8")
+    (root / "src" / "stratlab" / "web" / "app.py").write_text(
+        '@app.get("/api/symbols")\n@app.get("/api/indicators")\n@app.get("/api/indicator")\n', encoding="utf-8")
+    data = root / "src" / "stratlab" / "data"
+    data.mkdir(parents=True)
+    (root / "src" / "stratlab" / "__init__.py").write_text("", encoding="utf-8")
+    (data / "__init__.py").write_text("", encoding="utf-8")
+    (data / "store.py").write_text("SABIT = 1\n\n\ndef save(df):\n    pass\n\n\nclass Depo:\n    pass\n",
+                                   encoding="utf-8")
+    (root / "tests" / "kabul").mkdir()
+    return root
+
+
+def precheck(root, task_id):
+    task = next(t for t in ajan.pending_tasks((root / "BACKLOG.md").read_text(encoding="utf-8")) if t.task_id == task_id)
+    return ajan.task_problems(root, task)
+
+
+def test_precheck_flags_new_api_endpoint_when_api_js_is_not_listed(tmp_path):
+    """G-081'in hatası: sayfa yeni bir API ucunu kullanıyor ama istekleri yapan api.js listede yok."""
+    root = make_precheck_repo(tmp_path)
+    problems = precheck(root, "G-010")
+    assert len(problems) == 1
+    assert "api.js" in problems[0] and "/api/indicators" in problems[0] and "/api/indicator`" in problems[0]
+    assert "/api/symbols" not in problems[0]  # api.js bu ucu zaten biliyor
+    backlog = PRECHECK_BACKLOG.replace("`src/stratlab/web/static/js/app.js`,",
+                                       "`src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/api.js`,")
+    (root / "BACKLOG.md").write_text(backlog, encoding="utf-8")
+    assert precheck(root, "G-010") == []
+
+
+def test_precheck_flags_endpoint_missing_from_backend_when_app_py_is_not_listed(tmp_path):
+    root = make_precheck_repo(tmp_path)
+    backlog = PRECHECK_BACKLOG.replace("`/api/indicators` listesini", "`/api/hisseler` listesini").replace(
+        "`src/stratlab/web/static/js/app.js`,",
+        "`src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/api.js`,")
+    (root / "BACKLOG.md").write_text(backlog, encoding="utf-8")
+    problems = precheck(root, "G-010")
+    assert len(problems) == 1 and "/api/hisseler" in problems[0] and "app.py" in problems[0]
+
+
+def test_precheck_flags_acceptance_test_names_missing_from_unlisted_modules(tmp_path):
+    root = make_precheck_repo(tmp_path)
+    kabul = root / "tests" / "kabul" / "test_kabul_g011.py"
+    kabul.write_text("from stratlab.data.store import SABIT, save, Depo\nfrom stratlab.data.yeni import oku\n",
+                     encoding="utf-8")
+    assert precheck(root, "G-011") == []  # var olan adlar ve listedeki yeni modül sorun değil
+    kabul.write_text("from stratlab.data.store import save, sil\nfrom stratlab.data.eksik import x\n"
+                     "import stratlab.data.yok\n", encoding="utf-8")
+    problems = precheck(root, "G-011")
+    assert any("stratlab.data.store" in p and "`sil`" in p and "store.py" in p for p in problems), problems
+    assert any("stratlab.data.eksik" in p for p in problems), problems
+    assert any("stratlab.data.yok" in p for p in problems), problems
+    assert not any("`save`" in p for p in problems)
+
+
+def test_precheck_flags_listed_path_when_the_file_exists_elsewhere(tmp_path):
+    root = make_precheck_repo(tmp_path)
+    problems = precheck(root, "G-012")
+    assert len(problems) == 1
+    assert "src/stratlab/web/js/app.js" in problems[0] and "src/stratlab/web/static/js/app.js" in problems[0]
+    assert precheck(root, "G-011") == []  # yeni dosyalar (başka yerde aynı adı olmayan) sorun değil
+
+
+def test_find_task_skips_tasks_with_precheck_problems_and_reports_them(tmp_path):
+    root = make_precheck_repo(tmp_path)
+    skipped = []
+    task = ajan.find_task(PRECHECK_BACKLOG, set(), check=lambda t: ajan.task_problems(root, t), skipped=skipped)
+    assert task.task_id == "G-011"
+    assert [task_id for task_id, _ in skipped] == ["G-010"]
+    assert ajan.find_task(PRECHECK_BACKLOG).task_id == "G-010"  # kontrol verilmezse eski davranış
+
+
+def test_run_skips_task_with_precheck_problem_without_any_request(tmp_path):
+    root = make_precheck_repo(tmp_path)
+    backlog = "# Görev listesi\n\n" + PRECHECK_BACKLOG.split("## [ ] G-011")[0].split("# Görev listesi\n\n")[1]
+    (root / "BACKLOG.md").write_text(backlog, encoding="utf-8")
+    model = FakeModel([])
+    result = run_agent(root, model)
+    assert not result.ok and model.prompts == []
+    assert "G-010" in result.message and "ön kontrol" in result.message.lower()
+    assert ajan.exit_code(result, root) == 0  # ajanın hatası değil; görev metni düzeltilmeli
+
+
+def test_select_only_writes_precheck_findings_for_the_quota_page(tmp_path, monkeypatch, capsys):
+    root = make_precheck_repo(tmp_path)
+    monkeypatch.chdir(root)
+    monkeypatch.delenv("AJAN_ACIK_GOREVLER", raising=False)
+    assert ajan.select_only(root) == 0
+    assert capsys.readouterr().out.strip() == "G-011"
+    saved = json.loads((root / ".ajan" / "kullanim.json").read_text(encoding="utf-8"))
+    assert [item["gorev"] for item in saved["on_kontrol"]] == ["G-010"]
+    assert "api.js" in saved["on_kontrol"][0]["sorunlar"][0]
+
+
+def test_current_backlog_passes_the_precheck():
+    """Claude'un yazdığı görevler ön kontrolden geçmeli; geçmeyen görevi ajan almaz (görev metnini düzelt)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    tasks = ajan.pending_tasks((root / "BACKLOG.md").read_text(encoding="utf-8"))
+    pending = {task.task_id for task in tasks}
+    found = {task.task_id: ajan.task_problems(root, task, waiting=any(dep in pending
+                                                                       for dep in ajan.task_dependencies(task.body)))
+             for task in tasks}
+    assert {task_id: problems for task_id, problems in found.items() if problems} == {}
+
+
+# --- Google meşgulken: istek hakkı yanmaz, çalışma başarısız sayılmaz, 1 saat sonra yeniden denenir (30.11) ---------
+
+def test_server_errors_do_not_use_up_the_request_budget(monkeypatch):
+    fake_network(monkeypatch, [http_error(503), TimeoutError("zaman aşımı"), ok_response({"files": [], "notes": ""})])
+    client = ajan.GeminiClient("ana", "anahtar", min_gap=0, max_requests=1)
+    assert client("istek") == {"files": [], "notes": ""}
+    assert client.usage.requests == 3  # raporda bütün denemeler görünür
+    assert client.usage.stats["ana"] == {"ok": 1, "busy": 2, "full": False, "last": "ok"}
+
+
+def test_budget_reached_while_google_is_busy_is_service_unavailable(monkeypatch):
+    """30.11 12:50: istek sınırı 503'lerle doldu, çalışma başarısız sayıldı (1/3). Artık meşgul sayılır."""
+    fake_network(monkeypatch, [ok_response({"files": [], "notes": ""})] + [http_error(503)] * 6)
+    client = ajan.GeminiClient("ana", "anahtar", min_gap=0, max_requests=2)
+    client("istek")
+    try:
+        client("ikinci istek")
+    except ajan.ServiceUnavailable as err:
+        assert "503" in str(err)
+    else:
+        raise AssertionError("ServiceUnavailable bekleniyordu")
+
+
+def test_usage_records_daily_quota_per_model(monkeypatch):
+    daily = quota_body("GenerateRequestsPerDayPerProjectPerModel-FreeTier")
+    fake_network(monkeypatch, [http_error(429, daily), ok_response({"files": [], "notes": ""})])
+    client = ajan.GeminiClient("ana", "anahtar", min_gap=0, fallback_model="yedek")
+    client("istek")
+    assert client.usage.stats["ana"]["full"] is True and client.usage.stats["ana"]["last"] == "full"
+    assert client.usage.stats["yedek"]["ok"] == 1
+
+
+def test_cursor_limit_and_answer_are_recorded(monkeypatch):
+    usage = ajan.Usage()
+    usage.record("cursor", "full")
+    usage.record("cursor", "ok")
+    assert usage.stats["cursor"] == {"ok": 1, "busy": 0, "full": True, "last": "ok"}
+
+
+def test_run_is_busy_not_quota_when_a_model_was_only_busy(tmp_path):
+    root = make_repo(tmp_path)
+
+    def model(prompt):
+        model.usage.record("gemini-3-flash-preview", "full")
+        model.usage.record("gemini-flash-latest", "busy")
+        raise ajan.QuotaExhausted("Günlük istek kotası doldu.")
+
+    model.usage = ajan.Usage()
+    result = run_agent(root, model)
+    assert not result.ok and result.busy and not result.quota
+    assert ajan.exit_code(result, root) == 0
+    assert (root / ".ajan" / "mesgul").is_file()
+    assert not (root / ".ajan" / "kota_doldu").exists()  # kota işareti saatlik çalışmaları gün boyu durdururdu
+
+
+def test_service_unavailable_is_busy_and_exits_zero(tmp_path):
+    root = make_repo(tmp_path)
+
+    def model(prompt):
+        raise ajan.ServiceUnavailable("Google'ın sunucuları cevap vermedi. Sunucu hatası 503.")
+
+    model.usage = ajan.Usage()
+    result = run_agent(root, model)
+    assert result.busy and not result.quota
+    assert ajan.exit_code(result, root) == 0
+    assert "1 saat" in (root / ".ajan" / "mesgul").read_text(encoding="utf-8")
+
+
+def test_usage_file_holds_model_stats_and_precheck(tmp_path):
+    usage = ajan.Usage()
+    usage.record("gemini-flash-latest", "ok")
+    ajan.write_usage_file(tmp_path, usage, [("G-010", ["api.js listede yok"])])
+    saved = json.loads((tmp_path / ".ajan" / "kullanim.json").read_text(encoding="utf-8"))
+    assert saved["modeller"]["gemini-flash-latest"]["ok"] == 1
+    assert saved["on_kontrol"] == [{"gorev": "G-010", "sorunlar": ["api.js listede yok"]}]
+
+
+def test_precheck_of_waiting_task_only_checks_paths(tmp_path):
+    root = make_precheck_repo(tmp_path)
+    task = next(t for t in ajan.pending_tasks(PRECHECK_BACKLOG) if t.task_id == "G-010")
+    assert ajan.task_problems(root, task, waiting=True) == []  # uçları bağımlı olduğu görev ekleyebilir
+    wrong = next(t for t in ajan.pending_tasks(PRECHECK_BACKLOG) if t.task_id == "G-012")
+    assert len(ajan.task_problems(root, wrong, waiting=True)) == 1
+
+
+def test_workflow_treats_busy_like_quota_and_retries_at_most_three_times():
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "workflows" / "ajan.yml").read_text(encoding="utf-8")
+    assert "hashFiles('.ajan/kota_doldu') == ''" not in text  # meşgulken de test/öneri adımları atlanmalı
+    assert text.count("hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''") == 4
+    assert "mesgul_tekrar:" in text and "fromJSON(inputs.mesgul_denemesi || '0') < 3" in text
+    assert "sleep 3600" in text and "kota.py" in text and "kayit/kota" in text
