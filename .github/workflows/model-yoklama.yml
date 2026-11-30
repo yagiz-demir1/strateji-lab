@@ -1,0 +1,33 @@
+name: Model yoklama
+
+# Hangi Gemini modeli şu an cevap veriyor? Ajanın zincirindeki ve anahtarın gördüğü diğer Flash modellerine
+# 1 küçük istek atar; sonucu çalışma özetine tablo olarak yazar (.github/ajan/model_yoklama.py).
+# Cevap veren her model için o modelin günlük kotasından 1 istek gider. Sadece elle çalışır.
+
+on:
+  workflow_dispatch:
+    inputs:
+      modeller:
+        description: "Önce denenecek modeller (virgülle); boşsa ajanın zinciri"
+        required: false
+        default: ""
+      sinir:
+        description: "En çok kaç model denensin"
+        required: false
+        default: "8"
+
+permissions:
+  contents: read
+
+jobs:
+  yokla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Modelleri yokla
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODELLER: ${{ inputs.modeller }}
+          SINIR: ${{ inputs.sinir }}
+        run: python3 .github/ajan/model_yoklama.py "$MODELLER" "$SINIR" | tee -a "$GITHUB_STEP_SUMMARY"
