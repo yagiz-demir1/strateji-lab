@@ -1,19 +1,20 @@
 // Ana ekran (G-075): sembol seçimi, zaman dilimi, mum grafiği, sol üstte mum bilgisi, sağda hazır listeler.
-// Göstergeler, çizim araçları, izleme listesi düzenleme ve Python editörü sonraki görevlerde bu dosyaya
-// değil kendi modüllerine yazılır; burası sadece parçaları birbirine bağlar.
+// G-081: Göstergeler menüsü ve grafikte göstergeler.
 
 import {
-  createChart, CandlestickSeries, HistogramSeries, ColorType, CrosshairMode, PriceScaleMode,
+  createChart, CandlestickSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode, PriceScaleMode,
 } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { formatPrice, legendParts, priceDecimals } from './format.js';
 import { TIMEFRAMES, DEFAULT_TIMEFRAME, timeframeByCode, isIntraday } from './timeframes.js';
 import { buildLists, DEFAULT_LIST, displayCode, resolveSymbol } from './lists.js';
-import { fetchCandles, fetchSymbols } from './api.js';
+import { fetchCandles, fetchSymbols, fetchIndicators, fetchIndicatorData } from './api.js';
+import { alignToBars, indicatorLabel, paneLayout } from './indicators.js';
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
+const COLORS = ['#2962ff', '#ff6d00', '#9c27b0', '#00897b', '#e91e63', '#795548'];
 const DEFAULT_SYMBOL = 'THYAO.IS';
-const VISIBLE_BARS = 200; // açılışta görünen son mum sayısı
+const VISIBLE_BARS = 200;
 
 const state = {
   symbols: [],
@@ -27,7 +28,9 @@ const state = {
   decimals: 2,
   logScale: false,
   warning: null,
-  request: 0, // eski isteklerin geç gelen cevabı yeni grafiği bozmasın
+  request: 0,
+  indicatorDefs: new Map(),
+  indicators: [], // { id, name, params, def, data: null, series: [], symbol, timeframe }
 };
 
 const $ = (id) => document.getElementById(id);
@@ -40,7 +43,7 @@ const chart = createChart($('grafik'), {
     background: { type: ColorType.Solid, color: '#0b0b0b' },
     textColor: '#b3b3b3',
     fontFamily: 'Inter, system-ui, sans-serif',
-    attributionLogo: true, // Lightweight Charts lisansının istediği TradingView bağlantısı
+    attributionLogo: true,
   },
   grid: { vertLines: { color: '#1c1c1c' }, horzLines: { color: '#1c1c1c' } },
   rightPriceScale: { borderColor: '#2e2e2e', scaleMargins: { top: 0.12, bottom: 0.22 } },
@@ -67,9 +70,10 @@ const volumeSeries = chart.addSeries(HistogramSeries, {
 chart.priceScale('hacim').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
 
 chart.subscribeCrosshairMove((param) => {
-  // Serinin verdiği mumda hacim yok; mum, kendi listemizden zamanına göre alınır.
   const index = param.time !== undefined ? state.indexByTime.get(param.time) : undefined;
-  renderLegend(index !== undefined ? state.bars[index] : state.bars.at(-1));
+  const bar = index !== undefined ? state.bars[index] : state.bars.at(-1);
+  renderLegend(bar);
+  renderIndicatorLegend(index !== undefined ? index : state.bars.length - 1);
 });
 
 // --- Mum bilgisi (sol üst) ----------------------------------------------------
@@ -83,6 +87,7 @@ function span(className, text) {
 
 function renderLegend(bar) {
   const box = $('mum-bilgisi');
+  if (!box) return;
   box.replaceChildren();
   const info = state.bySymbol.get(state.symbol);
   const timeframe = timeframeByCode(state.timeframe);
@@ -107,12 +112,167 @@ function renderLegend(bar) {
   }
 }
 
+// --- Göstergeler (G-081) ----------------------------------------------------
+
+function renderIndicatorLegend(index) {
+  const list = $('gosterge-listesi');
+  if (!list) return;
+  // Satırlar sadece gösterge listesi değişince kurulur; artı imleç hareketinde yalnızca değerler yazılır.
+  // Neden: her harekette satırları baştan kurmak × düğmesini sürekli yeniler, tıklanamaz olur.
+  const ids = state.indicators.map((ind) => ind.id).join(',');
+  if (list.dataset.ids !== ids) {
+    list.replaceChildren(...state.indicators.map((ind) => {
+      const row = document.createElement('div');
+      row.className = 'gosterge-satiri';
+      row.dataset.id = ind.id;
+      row.append(span('etiket', ''), span('degerler', ''));
+      const del = document.createElement('button');
+      del.className = 'gosterge-kaldir';
+      del.dataset.kaldir = ind.name;
+      del.textContent = '×';
+      del.title = 'Kaldır';
+      del.onclick = (e) => {
+        e.stopPropagation();
+        removeIndicator(ind.id);
+      };
+      row.append(del);
+      return row;
+    }));
+    list.dataset.ids = ids;
+  }
+  for (const ind of state.indicators) {
+    const row = list.querySelector(`[data-id="${ind.id}"]`);
+    if (!row) continue;
+    row.querySelector('.etiket').textContent = indicatorLabel(ind.def, ind.params);
+    let text = '';
+    if (ind.data && index >= 0 && index < ind.data.length) {
+      const bar = ind.data[index];
+      text = (ind.def?.outputs || []).map((col) => {
+        const v = bar[col];
+        return Number.isFinite(v) ? formatPrice(v, state.decimals) : '–';
+      }).join(' ');
+    }
+    row.querySelector('.degerler').textContent = text;
+  }
+}
+
+async function addIndicator(name, params = null) {
+  const def = state.indicatorDefs.get(name);
+  if (!def) return;
+  const currentParams = params || Object.fromEntries(Object.entries(def.params || {}).map(([k, v]) => [k, v.default]));
+  
+  const paramKey = JSON.stringify(currentParams);
+  if (state.indicators.some((i) => i.name === name && JSON.stringify(i.params) === paramKey)) return;
+
+  const { panelCount } = paneLayout(state.indicators);
+  if (def.display === 'panel' && panelCount >= 3) {
+    setStatus('En fazla 3 panel bölmesi eklenebilir.', true);
+    return;
+  }
+
+  const ind = { id: Math.random().toString(36).slice(2), name, params: currentParams, def, data: null, series: [] };
+  state.indicators.push(ind);
+  saveIndicators();
+  await updateIndicators();
+}
+
+function removeIndicator(id) {
+  const ind = state.indicators.find((i) => i.id === id);
+  if (!ind) return;
+  ind.series.forEach((s) => { try { chart.removeSeries(s); } catch (e) {} });
+  state.indicators = state.indicators.filter((i) => i.id !== id);
+  saveIndicators();
+  updateIndicators();
+}
+
+function saveIndicators() {
+  const data = state.indicators.map((i) => ({ name: i.name, params: i.params }));
+  localStorage.setItem('stratlab.gostergeler', JSON.stringify(data));
+}
+
+async function updateIndicators() {
+  const { layout, totalPanes } = paneLayout(state.indicators);
+  const grafik = $('grafik');
+  if (grafik) grafik.dataset.bolmeSayisi = totalPanes.toString();
+
+  for (const ind of state.indicators) {
+    ind.series.forEach((s) => { try { chart.removeSeries(s); } catch (e) {} });
+    ind.series = [];
+    const paneIndex = layout.get(ind.id) || 0;
+
+    try {
+      if (!ind.data || ind.symbol !== state.symbol || ind.timeframe !== state.timeframe) {
+        const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params);
+        ind.data = alignToBars(result.series, state.bars.map((bar) => bar.time));
+        ind.symbol = state.symbol;
+        ind.timeframe = state.timeframe;
+      }
+
+      ind.def.outputs.forEach((col, i) => {
+        const isHist = col === 'hist' || col === 'histogram';
+        const type = isHist ? HistogramSeries : LineSeries;
+        const options = {
+          color: isHist ? '#787b86' : COLORS[i % COLORS.length],
+          lineWidth: 1.5,
+          priceFormat: { type: 'custom', formatter: (p) => formatPrice(p, state.decimals) },
+        };
+        const s = chart.addSeries(type, options, paneIndex);
+        s.setData(ind.data.filter((d) => Number.isFinite(d[col])).map((d) => ({ time: d.time, value: d[col] })));
+        ind.series.push(s);
+      });
+
+      if (ind.def.levels && ind.def.levels.length > 0) {
+        ind.def.levels.forEach((level) => {
+          ind.series[0].createPriceLine({
+            price: level, color: '#787b86', lineWidth: 1, lineStyle: 2, axisLabelVisible: true,
+          });
+        });
+      }
+    } catch (error) {
+      console.error(`Gösterge hatası (${ind.name}):`, error);
+      setStatus(`${ind.def.title} verisi alınamadı.`, true);
+    }
+    renderIndicatorLegend(state.bars.length - 1);
+  }
+  renderIndicatorLegend(state.bars.length - 1); // gösterge kalmadıysa da liste boşalsın
+}
+
+function setupIndicatorMenu() {
+  const menu = $('gosterge-menusu');
+  const btn = $('gostergeler');
+  if (!menu || !btn) return;
+  
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+  };
+
+  const defs = Array.from(state.indicatorDefs.values());
+  menu.replaceChildren(...defs.map((def) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = def.title;
+    b.dataset.gosterge = def.name;
+    b.onclick = () => {
+      addIndicator(def.name);
+      menu.style.display = 'none';
+    };
+    return b;n  }));
+
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.style.display = 'none'; });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#gosterge-menusu') && !e.target.closest('#gostergeler')) menu.style.display = 'none';
+  });
+}
+
 // --- Durum mesajı -------------------------------------------------------------
 
 function setStatus(text, isError = false) {
   const box = $('durum');
+  if (!box) return;
   box.textContent = text ?? '';
   box.classList.toggle('hata', Boolean(isError));
+  if (text && !isError) setTimeout(() => { if (box.textContent === text) box.textContent = ''; }, 4000);
 }
 
 // --- Veri yükleme -------------------------------------------------------------
@@ -121,16 +281,15 @@ async function loadChart() {
   const request = ++state.request;
   const info = state.bySymbol.get(state.symbol);
   state.decimals = priceDecimals(info?.asset_class);
-  candleSeries.applyOptions({ priceFormat: { type: 'custom', minMove: 10 ** -state.decimals,
-    formatter: (price) => formatPrice(price, state.decimals) } });
+  candleSeries.applyOptions({ priceFormat: { type: 'custom', minMove: 10 ** -state.decimals, formatter: (price) => formatPrice(price, state.decimals) } });
   chart.applyOptions({ timeScale: { timeVisible: isIntraday(state.timeframe) } });
   setStatus('Yükleniyor…');
   renderLegend(undefined);
   try {
     const data = await fetchCandles(state.symbol, state.timeframe);
     if (request !== state.request) return;
-    state.warning = data.warning; // ör. veri güncellenemedi, eski veri gösteriliyor
-    state.bars = data.candles;
+    state.warning = data.warning;
+    state.bars = data.candles || [];
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     candleSeries.setData(state.bars);
     volumeSeries.setData(state.bars.map((bar, i) => ({
@@ -141,11 +300,12 @@ async function loadChart() {
     const count = state.bars.length;
     if (count > VISIBLE_BARS) {
       chart.timeScale().setVisibleLogicalRange({ from: count - VISIBLE_BARS, to: count + 5 });
-    } else {
+    } else if (count > 0) {
       chart.timeScale().fitContent();
     }
     setStatus(count ? '' : 'Bu sembol için veri yok.');
     renderLegend(state.bars.at(-1));
+    await updateIndicators();
   } catch (error) {
     if (request !== state.request) return;
     state.warning = null;
@@ -157,7 +317,7 @@ async function loadChart() {
   }
 }
 
-// --- Adres çubuğu: #THYAO.IS/1d (sayfa yenilenince aynı grafik gelir) --------
+// --- Adres çubuğu ------------------------------------------------------------
 
 function readHash() {
   const [symbol, timeframe] = decodeURIComponent(location.hash.slice(1)).split('/');
@@ -175,11 +335,10 @@ function writeHash() {
 function selectSymbol(symbol) {
   if (!state.bySymbol.has(symbol)) return;
   state.symbol = symbol;
-  $('sembol-ara').value = '';
-  // Aramayla başka listeden bir sembol seçildiyse o listeyi aç; sembol listede işaretli görünsün.
-  const inCurrent = state.lists.find((l) => l.key === state.list)?.symbols.some((s) => s.symbol === symbol);
+  const searchInput = $('sembol-ara');
+  if (searchInput) searchInput.value = '';
   const owner = state.lists.find((l) => l.symbols.some((s) => s.symbol === symbol));
-  if (!inCurrent && owner) {
+  if (owner) {
     state.list = owner.key;
     renderListChips();
   }
@@ -190,6 +349,7 @@ function selectSymbol(symbol) {
 
 function renderTimeframes() {
   const group = $('zaman-dilimleri');
+  if (!group) return;
   group.replaceChildren();
   for (const tf of TIMEFRAMES) {
     const button = document.createElement('button');
@@ -210,6 +370,7 @@ function renderTimeframes() {
 
 function renderListChips() {
   const group = $('liste-secimi');
+  if (!group) return;
   group.replaceChildren();
   for (const list of state.lists) {
     const button = document.createElement('button');
@@ -227,6 +388,7 @@ function renderListChips() {
 
 function renderSymbolList() {
   const ul = $('sembol-listesi');
+  if (!ul) return;
   ul.replaceChildren();
   const list = state.lists.find((l) => l.key === state.list);
   for (const item of list?.symbols ?? []) {
@@ -244,32 +406,30 @@ function renderSymbolList() {
 
 function setupSearch() {
   const options = $('sembol-secenekleri');
+  if (!options) return;
   options.replaceChildren(...state.symbols.map((s) => {
     const option = document.createElement('option');
-    option.value = s.symbol;
-    option.label = s.name;
+    option.value = s.symbol; option.label = s.name;
     return option;
   }));
   const input = $('sembol-ara');
+  if (!input) return;
   const submit = () => {
     const symbol = resolveSymbol(state.symbols, input.value);
     if (symbol) selectSymbol(symbol);
     else if (input.value.trim()) setStatus(`Sembol bulunamadı: ${input.value.trim()}`, true);
   };
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') submit();
-  });
-  input.addEventListener('change', submit); // listeden seçince
+  input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit(); });
+  input.addEventListener('change', submit);
 }
 
 function setupLogScale() {
   const button = $('log-olcek');
+  if (!button) return;
   button.addEventListener('click', () => {
     state.logScale = !state.logScale;
     button.setAttribute('aria-pressed', String(state.logScale));
-    chart.priceScale('right').applyOptions({
-      mode: state.logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal,
-    });
+    chart.priceScale('right').applyOptions({ mode: state.logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal });
   });
 }
 
@@ -278,23 +438,57 @@ function setupLogScale() {
 async function start() {
   renderTimeframes();
   setupLogScale();
+  setStatus('Yükleniyor…'); 
+
   try {
-    state.symbols = await fetchSymbols();
+    const symbols = await fetchSymbols().catch(() => []);
+    state.symbols = symbols || [];
+    state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
+    state.lists = buildLists(state.symbols);
+
+    const indicatorList = await fetchIndicators().catch(() => []);
+    const indicatorArr = Array.isArray(indicatorList) ? indicatorList : [];
+    state.indicatorDefs = new Map(indicatorArr.map((d) => [d.name, d]));
+    
+    setupSearch();
+    setupIndicatorMenu();
+    renderListChips();
+    renderSymbolList();
+    
+    const saved = localStorage.getItem('stratlab.gostergeler');
+    if (saved) {
+      try {
+        const savedList = JSON.parse(saved);
+        if (Array.isArray(savedList)) {
+          let panelCount = 0;
+          for (const item of savedList) {
+            const def = state.indicatorDefs.get(item.name);
+            if (def) {
+              if (def.display === 'panel') {
+                if (panelCount >= 3) continue;
+                panelCount++;
+              }
+              const params = item.params || Object.fromEntries(Object.entries(def.params || {}).map(([k, v]) => [k, v.default]));
+              state.indicators.push({
+                id: Math.random().toString(36).slice(2), name: item.name,
+                params, def, data: null, series: [],
+              });
+            }
+          }
+        }
+      } catch (e) {}
+    }
   } catch (error) {
-    setStatus(`Sembol listesi alınamadı: ${error.message}`, true);
-    return;
+    console.error('Start error', error);
+    setStatus('Başlatma hatası: ' + error.message, true);
   }
-  state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
-  state.lists = buildLists(state.symbols);
+
   readHash();
   const current = state.lists.find((l) => l.symbols.some((s) => s.symbol === state.symbol));
   if (current) state.list = current.key;
-  setupSearch();
-  renderTimeframes();
-  renderListChips();
-  renderSymbolList();
+  
   writeHash();
-  loadChart();
+  await loadChart();
 }
 
 start();

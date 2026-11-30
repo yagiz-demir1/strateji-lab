@@ -1561,7 +1561,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** `GET /api/indicator?symbol=AAPL&timeframe=1d&name=rsi&window=14` → `{"name": "rsi", "display": "panel", "levels": [30, 70], "params": {"window": 14}, "series": [{"output": "rsi", "points": [{"time": 1736985600, "value": 61.2}, …]}], …}`
 
-## [ ] G-081: Web ekranı: göstergeler menüsü ve grafikte göstergeler
+## [x] G-081: Web ekranı: göstergeler menüsü ve grafikte göstergeler
 
 Önce G-078 bitmeli.
 

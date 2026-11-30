@@ -22,3 +22,16 @@ export function fetchCandles(symbol, timeframe) {
   const query = new URLSearchParams({ symbol, timeframe });
   return getJson(`/api/candles?${query}`);
 }
+
+export function fetchIndicators() {
+  return getJson('/api/indicators');
+}
+
+export function fetchIndicatorData(name, symbol, timeframe, params = {}) {
+  // API her parametreyi ayrı sorgu alanı olarak bekler (G-078): ?name=rsi&window=14
+  const query = new URLSearchParams({ symbol, timeframe, name });
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null) query.set(key, String(value));
+  }
+  return getJson(`/api/indicator?${query}`);
+}
