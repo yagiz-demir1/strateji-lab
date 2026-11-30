@@ -85,7 +85,7 @@ def test_table_shows_unused_models_and_precheck_findings():
     state = {"gun": "2026-12-01", "modeller": {}, "on_kontrol": [
         {"gorev": "G-090", "sorunlar": ["`api.js` listede yok."]}]}
     table = kota.render(state)
-    assert "gemini-flash-latest" in table and "kullanılmadı" in table
+    assert "gemini-3.8-flash" in table and "kullanılmadı" in table
     assert "G-090" in table and "`api.js` listede yok." in table
     assert "G-0" not in kota.render({"gun": "2026-12-01", "modeller": {}, "on_kontrol": []})
 
