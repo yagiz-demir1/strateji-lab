@@ -23,16 +23,16 @@ on:
         description: "Model adı (boş bırakılırsa varsayılan; 'cursor' sadece Cursor'u, 'openrouter' sadece OpenRouter'ı kullanır)"
         required: false
         default: ""
+      mesgul_denemesi:
+        description: "Google meşgul olduğu için kaçıncı yeniden deneme (iş akışı kendisi verir; elle başlatırken 0)"
+        required: false
+        default: "0"
 
 permissions:
   contents: write
   pull-requests: write
   actions: write # öneri açılınca sınır dolmadıysa bağımsız sıradaki görev için kendini yeniden başlatır
   statuses: write # öneriye "Ajan: testler" onay işaretini koymak için
-
-concurrency:
-  group: ajan
-  cancel-in-progress: false
 
 jobs:
   ajan:
@@ -41,6 +41,12 @@ jobs:
       (github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'ajan/'))
     runs-on: ubuntu-latest
     timeout-minutes: 45 # Cursor yedeği devreye girerse istekler daha uzun sürebilir
+    # Aynı anda tek ajan çalışır. Grup işe bağlı (iş akışına değil): "mesgul_tekrar" beklerken grubu tutmaz.
+    concurrency:
+      group: ajan
+      cancel-in-progress: false
+    outputs:
+      mesgul: ${{ steps.mesgul.outputs.mesgul }}
     env:
       GH_TOKEN: ${{ github.token }}
       GEMINI_MODEL: ${{ inputs.model || vars.GEMINI_MODEL || 'gemini-flash-latest' }}
@@ -66,6 +72,8 @@ jobs:
           KOTA_GUNU: ${{ steps.kotagunu.outputs.gun }}
           OLAY: ${{ github.event_name }}
           ANAHTAR_VAR: ${{ secrets.GEMINI_API_KEY != '' }}
+          # Google meşgul olduğu için iş akışının kendini yeniden başlatması elle başlatma sayılmaz (kota işaretine bakar).
+          MESGUL_DENEMESI: ${{ inputs.mesgul_denemesi || '0' }}
           # Gizli değişken CURSOR_API_KEY ya da kısaca CURSOR adıyla eklenebilir.
           CURSOR_VAR: ${{ (secrets.CURSOR_API_KEY || secrets.CURSOR) != '' }}
         run: |
@@ -77,7 +85,8 @@ jobs:
           echo "acik_gorevler=$acik_gorevler" >> "$GITHUB_OUTPUT"
           # Kota işareti: depoda görünmeyen refs/ajan/kota/<gün> referansı (bkz. "Kota işaretini sakla").
           kota_doldu=false
-          if [ "$OLAY" != "workflow_dispatch" ] && git ls-remote --exit-code origin "refs/ajan/kota/$KOTA_GUNU" > /dev/null 2>&1; then
+          if { [ "$OLAY" != "workflow_dispatch" ] || [ "$MESGUL_DENEMESI" != "0" ]; } \
+            && git ls-remote --exit-code origin "refs/ajan/kota/$KOTA_GUNU" > /dev/null 2>&1; then
             kota_doldu=true
           fi
           if [ "$kota_doldu" = "true" ]; then
@@ -98,6 +107,10 @@ jobs:
           else
             echo "Sıradaki görev: $gorev" >> "$GITHUB_STEP_SUMMARY"
             echo "calis=true" >> "$GITHUB_OUTPUT"
+          fi
+          # Görev ön kontrolü (ajan.py --sec): dosya listesi eksik görevler istek harcamadan atlanır.
+          if [ -s .ajan/kullanim.json ] && jq -e '.on_kontrol | length > 0' .ajan/kullanim.json > /dev/null; then
+            echo "Ön kontrolde bekleyen görevler (görev metni düzeltilmeli): $(jq -r '[.on_kontrol[].gorev] | join(", ")' .ajan/kullanim.json)" >> "$GITHUB_STEP_SUMMARY"
           fi
           # Cursor yedeği sadece CURSOR_API_KEY (ya da CURSOR) gizli değişkeni eklenmişse kurulur (bkz. KARARLAR.md).
           echo "cursor=$CURSOR_VAR" >> "$GITHUB_OUTPUT"
@@ -161,8 +174,17 @@ jobs:
           git ls-remote origin 'refs/ajan/kota/*' | awk '{print $2}' | grep -v "/$KOTA_GUNU\$" \
             | while read -r eski; do git push -q origin --delete "$eski" || true; done
 
+      - name: Google meşgulse kaydet
+        # Google'ın sunucuları cevap vermediyse (503, zaman aşımı) ajan başarılı çıkar ve .ajan/mesgul yazar;
+        # çalışma başarısız sayılmaz, "mesgul_tekrar" işi 1 saat sonra yeniden başlatır.
+        id: mesgul
+        if: always() && hashFiles('.ajan/mesgul') != ''
+        run: |
+          cat .ajan/mesgul >> "$GITHUB_STEP_SUMMARY"
+          echo "mesgul=true" >> "$GITHUB_OUTPUT"
+
       - name: Yarım kalan işi kaydet
-        if: (failure() || hashFiles('.ajan/kota_doldu') != '') && hashFiles('.ajan-taslak.json') != ''
+        if: (failure() || hashFiles('.ajan/kota_doldu', '.ajan/mesgul') != '') && hashFiles('.ajan-taslak.json') != ''
         run: |
           gorev=$(jq -r .task_id .ajan-taslak.json)
           dal="taslak/$gorev"
@@ -177,13 +199,13 @@ jobs:
 
       - name: Testleri doğrula
         id: dogrulama
-        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu') == ''
+        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''
         run: |
           set -o pipefail
           python -m pytest 2>&1 | tee /tmp/dogrulama.txt
 
       - name: Korunan dosyaları kontrol et
-        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu') == ''
+        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''
         run: |
           degisen=$(git status --porcelain | awk '{print $2}')
           for yasak in HEDEF.md AGENTS.md DERSLER.md .github/ tests/kabul/ tests/tarayici/referans/; do
@@ -221,7 +243,7 @@ jobs:
       - name: Ekran görüntülerini kaydet
         # Arayüz görevinde ajanın aldığı görüntüler (.ajan/ekran) kayit/ekran dalına, çalışma numarasının klasörüne
         # konur; öneri açıklamasındaki resim bağlantısı oraya gider (G-079). Ana dala yazılmaz.
-        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/ekran/*.png') != '' && hashFiles('.ajan/kota_doldu') == ''
+        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/ekran/*.png') != '' && hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''
         continue-on-error: true # kaydedilemezse öneri yine açılır; sadece resim görünmez
         run: |
           git config user.name "github-actions[bot]"
@@ -242,7 +264,7 @@ jobs:
           echo "Ekran görüntüleri kayit/ekran/${{ github.run_id }}/ klasörüne kaydedildi." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Öneri aç
-        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu') == ''
+        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''
         run: |
           if [ ! -s .ajan/pr_baslik.txt ]; then
             echo "Ajan öneri başlığı yazmadı; öneri açılmadı." >> "$GITHUB_STEP_SUMMARY"
@@ -282,3 +304,47 @@ jobs:
               && echo "Sınır dolmadı ($acik/$EN_FAZLA_ACIK); bir çalışma daha başlatıldı." >> "$GITHUB_STEP_SUMMARY" \
               || echo "Yeni çalışma başlatılamadı; sonraki zamanlanmış çalışma devam edecek." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Kota tablosunu güncelle
+        # Model başına günlük kullanım (.ajan/kullanim.json, ajan.py yazar) kayit/kota dalındaki KOTA.md'de birikir
+        # (.github/ajan/kota.py). Ana dala yazılmaz; tablo değişmediyse kaydedilmez. Bu çalışmanın özetinde de görünür.
+        if: always()
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin "+refs/heads/kayit/kota:refs/remotes/origin/kayit/kota" 2>/dev/null; then
+            git worktree add -q -B kayit/kota /tmp/kota-dal origin/kayit/kota
+          else
+            git worktree add -q --detach /tmp/kota-dal
+            git -C /tmp/kota-dal checkout -q --orphan kayit/kota
+            git -C /tmp/kota-dal rm -rfq .
+          fi
+          python3 .github/ajan/kota.py --durum /tmp/kota-dal/kota.json --kullanim .ajan/kullanim.json \
+            --tablo /tmp/kota-dal/KOTA.md --ozet "$GITHUB_STEP_SUMMARY" > /dev/null
+          git -C /tmp/kota-dal add kota.json KOTA.md
+          if ! git -C /tmp/kota-dal diff --cached --quiet; then
+            git -C /tmp/kota-dal commit -q -m "Kota tablosu: çalışma ${{ github.run_id }}"
+            git -C /tmp/kota-dal push -q origin kayit/kota
+          fi
+          git worktree remove --force /tmp/kota-dal
+
+  mesgul_tekrar:
+    # Google'ın sunucuları meşgulse (503) ajanı 1 saat sonra yeniden başlatır: zamanlanmış çalışmalar bu depoda
+    # saatlerce gecikebiliyor (30.11: saatlik çalışma 4 saat hiç başlamadı). Bir zincirde en fazla 3 kez.
+    # Bu iş "ajan" grubunu tutmaz; beklerken başka çalışmalar engellenmez. Depo herkese açık: bekleme ücretsiz.
+    needs: ajan
+    if: always() && needs.ajan.outputs.mesgul == 'true' && fromJSON(inputs.mesgul_denemesi || '0') < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DENEME: ${{ inputs.mesgul_denemesi || '0' }}
+    steps:
+      - name: 1 saat bekle, sonra yeniden başlat
+        run: |
+          sonraki=$((DENEME + 1))
+          echo "Google'ın sunucuları meşgul; ajan 1 saat sonra yeniden başlatılacak ($sonraki/3)." >> "$GITHUB_STEP_SUMMARY"
+          sleep 3600
+          gh workflow run ajan.yml --repo "$GITHUB_REPOSITORY" --ref main -f mesgul_denemesi="$sonraki" \
+            ${{ inputs.model && format('-f model={0}', inputs.model) || '' }}

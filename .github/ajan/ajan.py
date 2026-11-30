@@ -193,13 +193,16 @@ def task_dependencies(task_body: str) -> list[str]:
     return ids
 
 
-def find_task(backlog: str, busy: set[str] | frozenset[str] = frozenset()) -> Task | None:
+def find_task(backlog: str, busy: set[str] | frozenset[str] = frozenset(),
+              check: Callable[[Task], list[str]] | None = None,
+              skipped: list[tuple[str, list[str]]] | None = None) -> Task | None:
     """İşaretlenmemiş ilk uygun görevi döndürür; yoksa None.
 
     `busy`: açık önerisi olan görevler (iş akışı AJAN_ACIK_GOREVLER ile verir). Bunlar alınmış sayılır.
     Ayrıca şu görevler atlanır: bağımlı olduğu görev henüz bitmemiş (işaretlenmemiş) olanlar ve dosyaları
     açık bir öneriyle çakışanlar (aynı dosyayı iki öneri değiştirirse ikincisi eski koda göre yazılır).
     "**Yapan:** Claude" satırı olan görevler de atlanır; onları Claude yapar.
+    `check`: görev ön kontrolü (`task_problems`); sorun bulunan görev atlanır ve `skipped`'e yazılır.
     """
     tasks = pending_tasks(backlog)
     pending = {task.task_id for task in tasks}
@@ -216,8 +219,146 @@ def find_task(backlog: str, busy: set[str] | frozenset[str] = frozenset()) -> Ta
             continue
         if busy_files & set(allowed_files(task.body)):
             continue
+        problems = check(task) if check else []
+        if problems:
+            if skipped is not None:
+                skipped.append((task.task_id, problems))
+            continue
         return task
     return None
+
+
+# ---------------------------------------------------------------------------
+# Görev ön kontrolü (30.11): dosya listesi eksik ya da yanlış görev model isteği harcamadan atlanır.
+# G-081'in iki denemesi (günün kotasının yarısı), sayfanın istek dosyası `api.js` listede olmadığı için
+# boşa gitti.
+# ---------------------------------------------------------------------------
+
+API_JS = "src/stratlab/web/static/js/api.js"  # sayfanın bütün sunucu istekleri burada
+WEB_APP = "src/stratlab/web/app.py"  # API uçları burada
+API_MENTION = re.compile(r"`(/api/[\w/-]*\w)")
+COMMON_FILE_NAMES = {"__init__.py", "conftest.py", "README.md"}
+
+
+def repo_files_for_check(root: Path) -> list[str]:
+    """Depodaki dosyalar: git'in izlediği dosyalar (yerel önbellek ve derleme klasörleri karışmasın).
+    Git yoksa (testlerin geçici deposu) hepsi."""
+    output = git_output(root, "ls-files")
+    return output.splitlines() if output else list_repo_files(root)
+
+
+def acceptance_test_path(task_id: str) -> str:
+    return f"tests/kabul/test_kabul_{task_id.lower().replace('-', '')}.py"
+
+
+def top_level_names(text: str) -> set[str] | None:
+    """Modülün üst düzeyde tanımladığı adlar; `__getattr__` varsa (her ad olabilir) ya da okunamazsa None."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+    names: set[str] = set()
+    pending = list(tree.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.Assign):
+            names |= {t.id for target in node.targets for t in ast.walk(target) if isinstance(t, ast.Name)}
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign)) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            names |= {(alias.asname or alias.name).split(".")[0] for alias in node.names}
+        elif isinstance(node, (ast.If, ast.Try, ast.With)):
+            pending += node.body + getattr(node, "orelse", []) + getattr(node, "finalbody", [])
+            pending += [child for handler in getattr(node, "handlers", []) for child in handler.body]
+    return None if "__getattr__" in names else names
+
+
+def task_problems(root: Path, task: Task, files: list[str] | None = None, waiting: bool = False) -> list[str]:
+    """Görev metnini koda karşı denetler; model isteği harcamaz. Döner: sorunlar (boşsa görev alınabilir).
+
+    1. Listedeki yeni bir dosyanın adı depoda başka bir yerde varsa yol yanlış olabilir.
+    2. Arayüz görevi metninde geçen bir API ucunu (`/api/...`) kullanıyorsa: istekleri yapan `api.js` listede
+       değilse bu ucu zaten bilmeli; uç arka uçta (`app.py`) yoksa `app.py` listede olmalı.
+    3. Görevin kabul testi (tests/kabul/test_kabul_gNNN.py) depo modüllerinden ad içe aktarıyorsa: modül listede
+       değilse ad orada zaten tanımlı olmalı (ajan listede olmayan dosyaya yazamaz).
+    `waiting`: bağımlı olduğu görev henüz bitmemiş; uçları ve adları o görev ekleyebileceği için sadece 1.
+    denetlenir (ajan böyle bir görevi zaten almaz; bu, bütün listenin testte denetlenmesi içindir).
+    """
+    files = repo_files_for_check(root) if files is None else files
+    file_set = set(files)
+    allowed = allowed_files(task.body)
+    listed = set(allowed)
+    problems: list[str] = []
+
+    for path in allowed:
+        name = PurePosixPath(path).name
+        if path in file_set or (root / path).exists() or name in COMMON_FILE_NAMES:
+            continue
+        elsewhere = [f for f in files if PurePosixPath(f).name == name and f not in listed]
+        if elsewhere:
+            problems.append(f"`{path}` yok ama aynı adlı dosya var: " + ", ".join(f"`{f}`" for f in elsewhere[:3])
+                            + ". Yol yanlış olabilir.")
+
+    if waiting:
+        return problems
+    text = "\n".join(line for line in task.body.splitlines() if not line.strip().startswith("**Kapsam dışı:**"))
+    endpoints = list(dict.fromkeys(API_MENTION.findall(text)))
+    if endpoints and is_ui_task(allowed):
+        for target, role in ((API_JS, "sayfanın sunucu istekleri"), (WEB_APP, "API uçları")):
+            if target in listed or not (root / target).is_file():
+                continue
+            source = (root / target).read_text(encoding="utf-8", errors="replace")
+            missing = [e for e in endpoints if not re.search(re.escape(e) + r"(?![\w/-])", source)]
+            if missing:
+                uses = ", ".join(f"`{e}`" for e in missing)
+                problems.append(f"Görev {uses} ucunu kullanıyor; {role} `{target}`'de ama bu dosya listede yok "
+                                f"ve bu ucu bilmiyor. `{target}` listeye eklenmeli"
+                                + (" ya da önce API görevi bitmeli." if target == WEB_APP else "."))
+
+    kabul = root / acceptance_test_path(task.task_id)
+    if kabul.is_file():
+        try:
+            tree = ast.parse(kabul.read_text(encoding="utf-8"))
+        except SyntaxError:
+            tree = None
+        packages = {PurePosixPath(f).parts[1] for f in files
+                    if f.startswith("src/") and len(PurePosixPath(f).parts) > 2}
+        for node in ast.walk(tree) if tree else []:
+            if isinstance(node, ast.Import):
+                imports = [(alias.name, []) for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                imports = [(node.module, [alias.name for alias in node.names])]
+            else:
+                continue
+            for module, names in imports:
+                if module.split(".")[0] not in packages:
+                    continue  # depo dışı kütüphane
+                base = "src/" + module.replace(".", "/")
+                if {base + ".py", base + "/__init__.py"} & listed:
+                    continue  # ajan bu modülü yazacak
+                path = module_to_path(module, file_set)
+                if path is None:
+                    problems.append(f"Kabul testi `{module}` modülünü kullanıyor ama modül yok "
+                                    "ve dosya listesinde değil.")
+                    continue
+                defined = top_level_names((root / path).read_text(encoding="utf-8", errors="replace"))
+                if defined is None:
+                    continue
+                missing = [n for n in names if n != "*" and n not in defined
+                           and module_to_path(f"{module}.{n}", file_set) is None
+                           and f"{base}/{n}.py" not in listed]
+                if missing:
+                    names_text = ", ".join(f"`{n}`" for n in missing)
+                    problems.append(f"Kabul testi `{module}`'dan {names_text} içe aktarıyor; "
+                                    f"`{path}`'de yok ve dosya listesinde değil.")
+    return problems
+
+
+def precheck_for(root: Path) -> Callable[[Task], list[str]]:
+    files = repo_files_for_check(root)
+    return lambda task: task_problems(root, task, files)
 
 
 def mark_done(backlog: str, task_id: str) -> str:
@@ -624,10 +765,32 @@ class ServiceUnavailable(ModelError):
 
 @dataclass
 class Usage:
-    requests: int = 0
+    requests: int = 0  # bütün denemeler (raporda görünür)
     prompt_tokens: int = 0
     output_tokens: int = 0
     models: list[str] = field(default_factory=list)  # yanıt veren modeller, sırayla
+    # Model başına olaylar (kota tablosu, .github/ajan/kota.py): ok = cevap (kotadan düşer), busy = 503 ya da
+    # zaman aşımı, full = günlük kota doldu, last = son olay.
+    stats: dict[str, dict] = field(default_factory=dict)
+    busy_attempts: int = 0  # Google meşgulken yapılan denemeler: çalışmanın istek sınırına sayılmaz
+
+    def record(self, model: str, event: str) -> None:
+        stat = self.stats.setdefault(model, {"ok": 0, "busy": 0, "full": False, "last": ""})
+        if event == "full":
+            stat["full"] = True
+        else:
+            stat[event] += 1
+        if event == "busy":
+            self.busy_attempts += 1
+        stat["last"] = event
+
+    def budget_used(self) -> int:
+        """Çalışmanın istek sınırına sayılan denemeler (meşgul sunucuya yapılanlar hariç)."""
+        return self.requests - self.busy_attempts
+
+    def some_model_only_busy(self) -> bool:
+        """Kotası dolmamış ama son denemede Google'ın meşgul olduğu model var mı? Varsa sonra yeniden denenir."""
+        return any(stat["last"] == "busy" and not stat["full"] for stat in self.stats.values())
 
     def model_label(self, default: str) -> str:
         """Cevap veren modeller; hiç istek yapılmadıysa (taslaktan bitirilen iş) bunu söyler."""
@@ -727,7 +890,7 @@ class GeminiClient:
         last_problem = ""
         server_errors_in_row = 0
         for attempt in range(6):
-            if self.usage.requests >= self.max_requests:
+            if self.usage.budget_used() >= self.max_requests:
                 raise ModelError(f"Bu çalışmadaki istek sınırına ({self.max_requests}) ulaşıldı. {last_problem}")
             wait = self.min_gap - (time.monotonic() - self._last_request)
             if wait > 0:
@@ -747,6 +910,7 @@ class GeminiClient:
                 if err.code == 429:
                     daily, delay = classify_quota_error(detail)
                     if daily:
+                        self.usage.record(self.model, "full")
                         if self._switch_to_fallback(f"{self.model} için günlük kota doldu."):
                             continue
                         raise QuotaExhausted("Günlük istek kotası doldu.") from None
@@ -758,12 +922,15 @@ class GeminiClient:
                     continue
                 if err.code >= 500:
                     last_problem = f"Sunucu hatası {err.code} ({self.model})."
+                    self.usage.record(self.model, "busy")
                 else:
                     raise ModelError(f"HTTP {err.code} ({self.model}): {detail[:500]}") from None
             except (urllib.error.URLError, TimeoutError, OSError) as err:
                 last_problem = f"Bağlantı hatası ({self.model}): {err}"
+                self.usage.record(self.model, "busy")
             else:
                 server_errors_in_row = 0
+                self.usage.record(self.model, "ok")
                 meta = data.get("usageMetadata", {})
                 self.usage.prompt_tokens += meta.get("promptTokenCount", 0)
                 self.usage.output_tokens += meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0)
@@ -866,7 +1033,7 @@ class CursorClient:
     def __call__(self, prompt: str) -> dict:
         last_problem = ""
         for _ in range(2):  # geçersiz JSON'da bir kez daha denenir
-            if self.usage.requests >= self.max_requests:
+            if self.usage.budget_used() >= self.max_requests:
                 raise ModelError(f"Bu çalışmadaki istek sınırına ({self.max_requests}) ulaşıldı. {last_problem}")
             self.usage.requests += 1
             with tempfile.TemporaryDirectory(prefix="ajan-cursor-") as workspace:
@@ -876,6 +1043,7 @@ class CursorClient:
                     proc = self.runner(self.command(workspace), cwd=workspace, env=self.environment(),
                                        capture_output=True, text=True, timeout=self.timeout)
                 except subprocess.TimeoutExpired:
+                    self.usage.record("cursor", "busy")
                     raise ServiceUnavailable(f"Cursor {self.timeout:.0f} sn içinde cevap vermedi.") from None
                 except OSError as err:
                     raise ModelError(f"Cursor komut satırı çalıştırılamadı: {err}") from None
@@ -883,6 +1051,7 @@ class CursorClient:
             if proc.returncode != 0:
                 detail = ((proc.stderr or "") + "\n" + output).strip()[-500:]
                 if any(word in detail.lower() for word in CURSOR_LIMIT_WORDS):
+                    self.usage.record("cursor", "full")
                     raise QuotaExhausted(f"Cursor kullanım sınırı doldu ya da plan izin vermiyor: {detail}")
                 raise ModelError(f"Cursor hata verdi (çıkış kodu {proc.returncode}): {detail}")
             try:
@@ -893,6 +1062,7 @@ class CursorClient:
                 envelope = {"result": output}
             if envelope.get("is_error"):
                 raise ModelError(f"Cursor hata döndürdü: {str(envelope.get('result', ''))[:500]}")
+            self.usage.record("cursor", "ok")
             meta = envelope.get("usage") or {}
             self.usage.prompt_tokens += int(meta.get("input_tokens") or meta.get("inputTokens") or 0)
             self.usage.output_tokens += int(meta.get("output_tokens") or meta.get("outputTokens") or 0)
@@ -945,7 +1115,7 @@ class OpenRouterClient:
         last_problem = ""
         server_errors = 0
         for attempt in range(6):
-            if self.usage.requests >= self.max_requests:
+            if self.usage.budget_used() >= self.max_requests:
                 raise ModelError(f"Bu çalışmadaki istek sınırına ({self.max_requests}) ulaşıldı. {last_problem}")
             self.usage.requests += 1
             try:
@@ -954,10 +1124,12 @@ class OpenRouterClient:
             except urllib.error.HTTPError as err:
                 detail = err.read().decode("utf-8", "replace")
                 if err.code == 402:
+                    self.usage.record("openrouter", "full")
                     raise QuotaExhausted(f"OpenRouter kredisi yetersiz: {detail[:300]}") from None
                 if err.code == 429:
                     remaining = (err.headers or {}).get("X-RateLimit-Remaining") if err.headers else None
                     if "per-day" in detail.lower() or "per day" in detail.lower() or remaining == "0":
+                        self.usage.record("openrouter", "full")
                         raise QuotaExhausted(f"OpenRouter günlük ücretsiz istek sınırı doldu: {detail[:300]}") from None
                     last_problem = "OpenRouter dakikalık sınır; 30 sn beklendi."
                     print(last_problem, flush=True)
@@ -978,6 +1150,7 @@ class OpenRouterClient:
                         raise ServiceUnavailable(last_problem)
                     time.sleep(20)
                     continue
+                self.usage.record("openrouter", "ok")
                 meta = data.get("usage") or {}
                 self.usage.prompt_tokens += int(meta.get("prompt_tokens") or 0)
                 self.usage.output_tokens += int(meta.get("completion_tokens") or 0)
@@ -1361,19 +1534,39 @@ class Result:
     message: str
     details: list[str] = field(default_factory=list)
     quota: bool = False  # bütün modellerin kotası doldu (sunucu sorunu değil)
+    busy: bool = False  # Google'ın sunucuları meşgul (503, zaman aşımı) ve kotası dolmamış model var
+    idle: bool = False  # alınabilecek görev yok (ör. ön kontrolde takılan görevler); ajanın hatası değil
+    precheck: list = field(default_factory=list)  # ön kontrolde atlanan görevler: (görev, sorunlar)
 
 
 QUOTA_MARKER = ".ajan/kota_doldu"  # iş akışı bunu görünce kota sıfırlanana kadar saatlik çalışmaları atlar
+BUSY_MARKER = ".ajan/mesgul"  # iş akışı bunu görünce 1 saat sonra kendini yeniden başlatır (zincirde en çok 3)
+USAGE_FILE = ".ajan/kullanim.json"  # model başına kullanım ve ön kontrol sonuçları; kota tablosu bunu okur
 
 
 def exit_code(result: Result, root: Path) -> int:
-    """Çıkış kodu. Kota dolduysa 0 (saatlik çalışmalar her saat "başarısız" olmasın) ve işaret dosyası yazılır."""
-    if result.quota:
-        marker = root / QUOTA_MARKER
-        marker.parent.mkdir(parents=True, exist_ok=True)
-        marker.write_text(f"Model kotası doldu: {result.message}\n", encoding="utf-8")
-        return 0
-    return 0 if result.ok else 1
+    """Çıkış kodu. Ajanın hatası olmayan durumlarda 0 (saatlik çalışmalar her saat "başarısız" olmasın):
+    kota doldu (işaret: kota sıfırlanana kadar bekle), Google meşgul (işaret: 1 saat sonra yeniden dene),
+    alınabilecek görev yok."""
+    for flag, path, text in ((result.quota, QUOTA_MARKER, f"Model kotası doldu: {result.message}"),
+                             (result.busy, BUSY_MARKER, f"Google'ın sunucuları meşgul: {result.message} "
+                                                        "1 saat sonra yeniden denenecek.")):
+        if flag:
+            marker = root / path
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text(text + "\n", encoding="utf-8")
+            return 0
+    return 0 if result.ok or result.idle else 1
+
+
+def write_usage_file(root: Path, usage: Usage | None, precheck: list) -> None:
+    """Kota tablosu için (.github/ajan/kota.py): model başına olaylar ve ön kontrolde atlanan görevler."""
+    path = root / USAGE_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "modeller": usage.stats if usage else {},
+        "on_kontrol": [{"gorev": task_id, "sorunlar": problems} for task_id, problems in precheck],
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 TEXT_LIMITS = {"summary": 4000, "progress_note": 400, "decision": 1500, "new_libraries": 400, "notes": 1500,
@@ -1532,7 +1725,14 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
         draft_loader: Callable[[str], dict | None] | None = None, busy: set[str] | None = None,
         visual_review: Callable[[str, list[bytes]], dict] | None = None) -> Result:
     backlog = read_text(root, "BACKLOG.md")
-    task = find_task(backlog, busy or set())
+    skipped: list[tuple[str, list[str]]] = []
+    task = find_task(backlog, busy or set(), check=precheck_for(root), skipped=skipped)
+    if task is None and skipped:
+        return Result(False, "Ön kontrol: " + ", ".join(task_id for task_id, _ in skipped)
+                      + " görev metni düzeltilmeden alınamaz (dosya listesi eksik ya da yanlış). "
+                      "Model isteği harcanmadı.",
+                      [f"{task_id}: {problem}" for task_id, problems in skipped for problem in problems],
+                      idle=True, precheck=skipped)
     if task is None:
         if busy and pending_tasks(backlog):
             return Result(False, f"Açık önerilerle ({', '.join(sorted(busy))}) çakışmayan ve bağımlılığı bitmiş görev yok; "
@@ -1643,17 +1843,19 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
             visual = visual_check(root, task, writer, allowed, model_call, visual_review, base_context,
                                   check_tests_kept, warnings)
     except (QuotaExhausted, ServiceUnavailable) as err:
-        # Ajanın hatası değil: başarısız çalışma sayısı artmaz.
-        hint = " Kota her gün Berlin saatiyle 09:00'da sıfırlanır." if isinstance(err, QuotaExhausted) else ""
+        # Ajanın hatası değil: başarısız çalışma sayısı artmaz. Kotası dolmamış ama meşgul bir model varsa
+        # (ör. 30.11: ana model gün boyu 503, yedeğin kotası doldu) kota işareti konmaz; 1 saat sonra yeniden denenir.
+        busy_now = isinstance(err, ServiceUnavailable) or usage.some_model_only_busy()
+        hint = " Kota her gün Berlin saatiyle 09:00'da sıfırlanır." if not busy_now else ""
         saved = save_draft(root, task, writer, phase, failed_runs, info, warnings, str(err))
         return Result(False, f"{task.task_id}: {err}{hint}"
                       + (" Yarım kalan iş kaydedildi; sonraki çalışma kaldığı yerden devam edecek." if saved else ""),
-                      quota=isinstance(err, QuotaExhausted))
+                      quota=not busy_now, busy=busy_now, precheck=skipped)
     except (StepFailed, ModelError) as err:
         saved = save_draft(root, task, writer, phase, failed_runs + 1, info, warnings, str(err))
         suffix = (f" Yarım kalan iş kaydedildi ({failed_runs + 1}/{MAX_FAILED_RUNS}); sonraki çalışma devam edecek."
                   if saved else "")
-        return Result(False, f"{task.task_id}: {err}{suffix}")
+        return Result(False, f"{task.task_id}: {err}{suffix}", precheck=skipped)
     except Exception:
         writer.restore()
         raise
@@ -1713,7 +1915,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
         info.pop("decision")
         warnings.append(f"Ajanın karar notu gerekçesiz olduğu için KARARLAR.md'ye yazılmadı: \"{decision[:200]}\"")
     finish(root, task, info, writer.changed, warnings, model_name, usage, fixes, today, backlog, visual)
-    return Result(True, f"{task.task_id}: testler geçti, öneri hazır.", warnings)
+    return Result(True, f"{task.task_id}: testler geçti, öneri hazır.", warnings, precheck=skipped)
 
 
 def finish(root: Path, task: Task, info: dict, changed: list[str], warnings: list[str], model_name: str,
@@ -1787,8 +1989,13 @@ def busy_tasks_from_env() -> set[str]:
 
 
 def select_only(root: Path) -> int:
-    """`--sec`: model çağırmadan sıradaki uygun görevi yazar (iş akışının ön kontrolü). Yoksa 3 döner."""
-    task = find_task(read_text(root, "BACKLOG.md"), busy_tasks_from_env())
+    """`--sec`: model çağırmadan sıradaki uygun görevi yazar (iş akışının ön kontrolü). Yoksa 3 döner.
+    Ön kontrolde atlanan görevler kota tablosu için .ajan/kullanim.json'a yazılır."""
+    skipped: list[tuple[str, list[str]]] = []
+    task = find_task(read_text(root, "BACKLOG.md"), busy_tasks_from_env(), check=precheck_for(root), skipped=skipped)
+    write_usage_file(root, None, skipped)
+    for task_id, problems in skipped:
+        print(f"Ön kontrol: {task_id} atlandı: " + " ".join(problems), file=sys.stderr)
     if task is None:
         print("Uygun görev yok.", file=sys.stderr)
         return 3
@@ -1870,6 +2077,7 @@ def main() -> int:
     result = run(Path.cwd(), model_call, model_name, date.today().isoformat(), client.usage, busy=busy_tasks_from_env(),
                  visual_review=visual_review if model_name not in ("cursor", "openrouter") else None)
     report(result, client.usage, model_name)
+    write_usage_file(Path.cwd(), client.usage, result.precheck)
     return exit_code(result, Path.cwd())
 
 

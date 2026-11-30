@@ -515,3 +515,23 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   kullanmıyor; program küçülür.
 - **Yeni kütüphane:** `pyinstaller` (sadece `requirements-exe.txt`, programı oluştururken; uygulama kullanmaz).
 
+## 2026-11-30 · Ajan: görev ön kontrolü, Google meşgulken bekleme, kota tablosu
+
+- **Görev ön kontrolü (`task_problems`):** ajan görevi almadan önce, model isteği harcamadan, görev metnini koda karşı
+  denetler: listedeki yeni dosyanın adı başka yerde var mı (yol yanlış); arayüz görevi metnindeki API ucunu
+  (`/api/...`) `api.js` biliyor mu, `api.js` listede değilse; uç `app.py`'de var mı; kabul testinin içe aktardığı adlar,
+  modül listede değilse, modülde var mı. Sorunlu görev atlanır, sıradaki alınır; sorunlar kota tablosunda görünür.
+  - **Neden:** 30.11'de G-081'in iki denemesi (günün kotasının yaklaşık yarısı) `api.js` listede olmadığı için boşa
+    gitti; kontrol o görevi baştan yakalıyor (eski metinle denendi). Bütün liste testte de denetlenir
+    (`test_current_backlog_passes_the_precheck`): Claude'un yazdığı hatalı görev CI'da kırmızı olur.
+  - **Sınır:** sadece kesin ölçülebilen eksikler; görevin gerektirdiği her dosyayı bulamaz.
+- **Google meşgulken (503, zaman aşımı):** bu denemeler çalışmanın 10 isteklik sınırına sayılmaz (kotadan düşmez);
+  çalışma başarısız sayılmaz (taslak sayacı artmaz) ve kota işareti konmaz (kotası dolmamış model varsa);
+  ajan 1 saat sonra kendini yeniden başlatır, bir zincirde en fazla 3 kez.
+  - **Neden:** 30.11 12:50: ana model gün boyu 503 verdi, 10 isteklik sınır 503'lerle doldu ve çalışma "başarısız"
+    sayıldı (1/3). Zamanlanmış çalışmalar bu depoda saatlerce gecikiyor; 1 saatlik bekleme ayrı bir işte
+    (`mesgul_tekrar`) ve "ajan" grubunu tutmuyor. Depo herkese açık olduğu için beklemenin maliyeti yok.
+- **Kota tablosu:** her çalışmadan sonra model başına günlük kullanım `kayit/kota` dalındaki `KOTA.md`'ye yazılır
+  (`.github/ajan/kota.py`). Sayılar ajanın kendi kayıtlarından (Google kalan kotayı göstermiyor); "DOLDU" Google'ın
+  günlük kota cevabıyla kesinleşir. Ana dala yazılmaz.
+
