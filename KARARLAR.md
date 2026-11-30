@@ -535,13 +535,14 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   (`.github/ajan/kota.py`). Sayılar ajanın kendi kayıtlarından (Google kalan kotayı göstermiyor); "DOLDU" Google'ın
   günlük kota cevabıyla kesinleşir. Ana dala yazılmaz.
 
-## 2026-11-30 · Kota sayfası Claude'da, kota sistemi ayrı depoda (`ajan-kota`)
+## 2026-11-30 · Kota tablosu ayrı depoda (`ajan-kota`), deponun ana sayfasında
 
-- **Karar:** kota tablosu Claude'da ayrı bir sayfada ("Ajan kotaları"); onu besleyen sistem ayrı, gizli
-  `yagiz-demir1/ajan-kota` deposunda (Yağız'ın isteği: strateji-lab dışında, 4 saatte bir kendini yenileyen).
+- **Karar:** kota tablosu ayrı, gizli `yagiz-demir1/ajan-kota` deposunun ana sayfasında (README'nin başı) görünür.
   strateji-lab sadece veriyi üretir: ajan her çalışmadan sonra `kayit/kota` dalına yazar. `ajan-kota` 4 saatte bir
-  bu dalı okur (depo herkese açık, anahtar gerekmez) ve Hugging Face'teki gizli `ajan-kota` veri deposuna yükler;
-  sayfa açılınca ve açıkken 4 saatte bir oradan okur, gün değiştiyse sayıları kendisi sıfırlar.
-- **Neden Hugging Face:** sayfa GitHub'a bağlanamıyor; Yağız'ın bağlı Hugging Face hesabını okuyabiliyor. Diğer
-  seçenekte Claude'un zamanlanmış görevi günde 6 kez sayfayı güncellerdi; Yağız Claude kotası harcamayanı seçti.
-- **Anahtar:** `HF_TOKEN` sadece `ajan-kota` deposunda; strateji-lab'de gerekmez.
+  bu dalı okur (depo herkese açık, anahtar gerekmez), strateji-lab'deki `kota.py` ile tabloyu çizer (gün
+  değiştiyse sıfırlar) ve README'ye yazar.
+- **Neden:** Yağız tablonun strateji-lab ve Claude dışında, 4 saatte bir kendini yenileyerek durmasını istedi.
+  Önce Claude'da bir sayfa (veri Hugging Face üzerinden) kuruldu; Yağız Claude'u yormamak için kaldırttı. GitHub
+  ana sayfası ek servis ve anahtar gerektirmiyor; GitHub uygulamasından da açılır.
+- **Not:** `ajan-kota` `kota.py`'yi strateji-lab'in ana dalından indirir; `kota.py`'nin komut satırı
+  (`--durum`, `--tablo`, `--ozet`) değişirse `ajan-kota/.github/workflows/kota.yml` da değişmeli.
