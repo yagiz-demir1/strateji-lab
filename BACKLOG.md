@@ -1443,7 +1443,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** `formatChange(292.0, 293.2)` → `"+1,20 (+%0,41)"`
 
-## [ ] G-076: Saatlik veri ve 2 saatlik, 4 saatlik mumlar
+## [x] G-076: Saatlik veri ve 2 saatlik, 4 saatlik mumlar
 
 **Hedef:** 1 saatlik mumlar indirilip depoya yazılsın, 2 ve 4 saatlik mumlar bunlardan üretilsin. Depodaki eski saatlik veri silinmesin; böylece geçmiş zamanla uzar (ücretsiz kaynak sadece son ~2 yılı veriyor).
 
