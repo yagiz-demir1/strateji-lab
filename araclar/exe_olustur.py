@@ -33,7 +33,9 @@ def pyinstaller_args() -> list[str]:
     for package in ("certifi", "curl_cffi", "yfinance"):  # sertifikalar ve yerel kütüphaneler
         if importlib.util.find_spec(package):
             args += ["--collect-all", package]
-    for module in ("streamlit", "plotly", "matplotlib", "tkinter", "pytest", "IPython", "stratlab.ui"):
+    # stratlab.ui dışarıda bırakılmaz: web uygulaması oradaki ortak modülleri (izleme listeleri, atölye) kullanır.
+    # Streamlit ekranının kendisi (stratlab/ui/app.py, pages/) web tarafından içe aktarılmadığı için programa girmez.
+    for module in ("streamlit", "plotly", "matplotlib", "tkinter", "pytest", "IPython"):
         args += ["--exclude-module", module]
     return args
 
