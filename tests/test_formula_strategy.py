@@ -1,4 +1,4 @@
-"""Formñlle strateji testleri (G-069)."""
+"""Formülle strateji testleri (G-069)."""
 
 import json
 import sqlite3
@@ -20,7 +20,7 @@ def _make_frame(close_values, start="2024-01-01"):
 
 
 def test_formula_strategy_registered():
-    """'formul' adlı stratejinin kayıt sisteminde yer aldığ ını doğ rular."""
+    """'formul' adlı stratejinin kayıt sisteminde yer aldığını doğrular."""
     assert "formul" in registry.names()
 
 
@@ -37,7 +37,7 @@ def test_formula_six_day_example_hand_calculated():
 
 
 def test_formula_entry_takes_priority_over_exit():
-    """Giriş ve çıkış aynı gün True olduğ unda giriş in öncelikli olduğ unu test eder."""
+    """Giriş ve çıkış aynı gün True olduğunda girişin öncelikli olduğunu test eder."""
     prices = _make_frame([10, 12, 11, 13])
     func = registry.get("formul").func
     res = func(prices, giris="close > 0", cikis="close > 0")
@@ -47,22 +47,22 @@ def test_formula_entry_takes_priority_over_exit():
 @pytest.mark.parametrize(
     "bad_params",
     [
-        {"giris": "close + 1", "cikis": "close < 10"},  # mantıksal değ il
-        {"giris": "close > 10", "cikis": "sma(close, 2)"},  # mantıksal değ il
+        {"giris": "close + 1", "cikis": "close < 10"},  # mantıksal değil
+        {"giris": "close > 10", "cikis": "sma(close, 2)"},  # mantıksal değil
         {"giris": "close[0] > 1", "cikis": "close < 10"},  # hatalı sözdizimi
-        {"giris": "shift(close, -1) > close", "cikis": "close < 10"},  # geleceğ e bakma
+        {"giris": "shift(close, -1) > close", "cikis": "close < 10"},  # geleceğe bakma
         {"giris": "close > 10", "cikis": "close < 10", "yon": "ters"},  # geçersiz yön
     ],
 )
 def test_invalid_formula_raises_value_error(bad_params):
-    """Hatalı ve mantıksal olmayan formüllerin ValueError yükselttiğ ini doğ rular."""
+    """Hatalı ve mantıksal olmayan formüllerin ValueError yükselttiğini doğrular."""
     prices = _make_frame([10, 12, 11, 13])
     with pytest.raises(ValueError):
         registry.get("formul").func(prices, **bad_params)
 
 
 def test_run_selected_with_formula_strategy(tmp_path):
-    """run_selected üzerinden formñl stratejisinin baş arıyla çalış tığ ını doğ rular."""
+    """run_selected üzerinden formül stratejisinin başarıyla çalıştığını doğrular."""
     prices = _make_frame([10, 12, 11, 13, 9, 14, 15, 12, 8, 11])
     res = run_selected(
         ticker="ORNEK",
@@ -80,7 +80,7 @@ def test_run_selected_with_formula_strategy(tmp_path):
 
 
 def test_experiment_runner_records_formula_params(tmp_path):
-    """Deney motorunun formñl stratejisi parametrelerini veritabanına kaydettiğ ini doğ rular."""
+    """Deney motorunun formül stratejisi parametrelerini veritabanına kaydettiğini doğrular."""
     rng = np.random.default_rng(42)
     n = 1600
     close = 100 * np.exp(np.cumsum(rng.normal(0, 0.015, n)))

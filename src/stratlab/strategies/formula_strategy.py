@@ -1,4 +1,4 @@
-"""Form&#252;lle giriş ve çıkış kuralları tanımlanan strateji modñlü (G-069)."""
+"""Formülle giriş ve çıkış kuralları tanımlanan strateji modülü (G-069)."""
 
 import numpy as np
 import pandas as pd
@@ -13,7 +13,7 @@ def formula_positions(
     cikis: str,
     yon: str = "uzun",
 ) -> pd.Series:
-    """Formñlle tanımlanan giriş ve çıkış koşullarına göre pozisyon serisi (uzun: 1/0, kısa: -1/0) üretir.
+    """Formülle tanımlanan giriş ve çıkış koşullarına göre pozisyon serisi (uzun: 1/0, kısa: -1/0) üretir.
 
     giris doğru olduğunda pozisyon 1 (yon='kisa' ise -1), cikis doğru olduğunda 0 olur.
     Her iki koşulun aynı gün sağlandığı durumda giriş önceliklidir.
@@ -25,19 +25,17 @@ def formula_positions(
     if not isinstance(giris, str) or not isinstance(cikis, str):
         raise ValueError("giris ve cikis formülleri metin (str) olmalıdır.")
 
-    fn = getattr(formula, "evaluate", None) or getattr(formula, "eval_formula", None)
-    if fn is None:
-        raise ValueError("Formñl modñlünde hesaplama fonksiyonu bulunamadı.")
+    fn = formula.evaluate
 
     try:
         entry_res = fn(giris, prices)
     except Exception as exc:
-        raise ValueError(f"Giriş formülü değ erlendirilemedi: {exc}") from exc
+        raise ValueError(f"Giriş formülü değerlendirilemedi: {exc}") from exc
 
     try:
         exit_res = fn(cikis, prices)
     except Exception as exc:
-        raise ValueError(f"Çıkış formülü değ erlendirilemedi: {exc}") from exc
+        raise ValueError(f"Çıkış formülü değerlendirilemedi: {exc}") from exc
 
     if not isinstance(entry_res, pd.Series) or not pd.api.types.is_bool_dtype(entry_res):
         raise ValueError("Giriş formülü mantıksal (boolean) bir sonuç üretmelidir.")

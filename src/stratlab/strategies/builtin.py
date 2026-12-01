@@ -1,7 +1,7 @@
 """Yerleşik stratejilerin kayıt sistemine eklenmesi (G-047).
 
-Mevcut 5 strateji ve kural kurucu ("kural", G-042) burada kaydedilir. Fonksiyonlar fiyat tablosu
-alır; verilmeyen parametreler specs.PARAM_SPECS varsayılanlarından gelir (parametresiz çağ rı STRATEGIES ile aynı).
+Mevcut 5 strateji ve kural kurucu ("kural", G-042) burada kaydedilir. Fonksiyonlar fiyat tablosu alır;
+verilmeyen parametreler specs.PARAM_SPECS varsayılanlarından gelir (parametresiz çağrı STRATEGIES ile aynı).
 """
 
 import pandas as pd
@@ -18,7 +18,7 @@ from stratlab.strategies.specs import PARAM_SPECS
 
 
 def _close_strategy(fn, name):
-    """Kapanış serisiyle çalış an fonksiyonu fiyat tablosu + varsayılan parametreli arayüze çevirir."""
+    """Kapanış serisiyle çalışan fonksiyonu fiyat tablosu + varsayılan parametreli arayüze çevirir."""
     defaults = {key: spec["default"] for key, spec in PARAM_SPECS[name].items()}
 
     def positions(prices: pd.DataFrame, **params) -> pd.Series:
@@ -36,7 +36,7 @@ def _spec_from_dict(value):
 
 
 def rule_from_dict(data) -> Rule:
-    """{"left": {...}, "op": ..., "right": {...} ya da sayı} sözlüğ ünü Rule'a çevirir (rule_to_dict'in tersi)."""
+    """{"left": {...}, "op": ..., "right": {...} ya da sayı} sözlüğünü Rule'a çevirir (rule_to_dict'in tersi)."""
     if isinstance(data, Rule):
         return data
     return Rule(_spec_from_dict(data["left"]), data["op"], _spec_from_dict(data["right"]))
@@ -60,5 +60,5 @@ for _name, _fn in _FUNCTIONS.items():
 
 register(StrategyDef("kural", _rule_strategy, {}, None))
 
-# G-069: Formñlle strateji kaydı
-import stratlab.strategies.formula_strategy  # noqa: F401
+# G-069: formülle strateji ("formul") kayıt sistemine eklenir.
+import stratlab.strategies.formula_strategy  # noqa: E402, F401
