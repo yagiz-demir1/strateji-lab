@@ -1717,7 +1717,7 @@ def rsi_donus(f, g, p):
 ```
 `compile_strategy(kod).positions(fiyatlar, alt=40)` → RSI 40'ın altına inince 1, 70'i geçince 0.
 
-## [ ] G-087: Web API: finansal tablolar
+## [x] G-087: Web API: finansal tablolar
 
 **Hedef:** Finansallar sekmesi (G-088) için seçili hissenin finansal tabloları web API'sinden alınsın.
 

@@ -596,3 +596,13 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   bir isteği ~45 bin token.
 - **Karar:** Mistral kapalı kalır (kod hazır, `AJAN_MISTRAL_YEDEK` hayır). Ek kapasite için OpenRouter ölçülür.
 
+## 2026-12-01 · Ajan bölünmüş Türkçe kelimeleri de onarıyor
+
+- G-069 önerisinde model kelimeleri "ğ" ve "ş" harfinden sonra boşlukla bölmüş, "ü" yerine İspanyolca "ñ" ve HTML
+  kodu (`&#252;`) yazmıştı; mevcut onarım (sadece "i" → "ı") bunları yakalamadı. Claude incelemede elle düzeltti.
+- **Yeni onarım (`repair_split_words`):** Türkçe harflerin HTML kodları harfe; depoda hiç "ñ" yoksa "ñ" → "ü";
+  bölünmüş kelime birleşik hâli depoda geçiyorsa (ya da sol parça "ğ" ile bitip depoda hiç geçmiyorsa) birleştirilir.
+  Gerçek kelime çiftlerine ("giriş ve") dokunulmaz; testler bozulursa onarım geri alınır (eski kural).
+- **Dikkat:** depodaki kelimeler sözlük olarak kullanılır. Belgelere ve testlere bozuk kelime örnekleri yazma
+  (`.github/` hariç); yoksa onarım o kelimeyi "doğru" sanar.
+
