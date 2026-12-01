@@ -1,7 +1,6 @@
 """Sayı ve yüzde formatlama fonksiyonları için testler (G-024)."""
 
 import numpy as np
-import pytest
 from stratlab.reports.format import fmt_pct, fmt_num
 
 def test_fmt_pct_basic():

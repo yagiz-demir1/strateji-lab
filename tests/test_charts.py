@@ -1,7 +1,6 @@
 '''Mum grafiği ve hacim görselleştirme testleri (G-036).'''
 
 import pandas as pd
-import pytest
 
 from stratlab.ui.charts import price_chart
 

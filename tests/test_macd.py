@@ -2,7 +2,6 @@
 
 import pandas as pd
 import pytest
-import numpy as np
 from stratlab.indicators.macd import macd
 
 def test_macd_returns_dataframe_with_correct_columns():

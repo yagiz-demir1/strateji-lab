@@ -6,7 +6,6 @@ alımda kalma (1), aksi durumlarda nakitte kalma (0) kurallarını kontrol eder.
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from stratlab.indicators.macd import macd
 from stratlab.strategies.macd_strategy import cross_positions, macd_positions

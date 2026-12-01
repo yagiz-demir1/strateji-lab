@@ -1,8 +1,6 @@
 """Sembol listesi modülü (G-062) için birim testler."""
 
-import os
 from pathlib import Path
-import pandas as pd
 import pytest
 
 from stratlab.data.symbols import load_symbols, get_symbol, select_symbols

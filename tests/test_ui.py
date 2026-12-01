@@ -1,6 +1,5 @@
 """Streamlit arayüzü ve mantığı için testler (G-019)."""
 
-import pytest
 import pandas as pd
 from pathlib import Path
 from streamlit.testing.v1 import AppTest

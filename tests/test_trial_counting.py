@@ -2,7 +2,6 @@
 
 import sqlite3
 import pandas as pd
-import pytest
 from stratlab.results.db import log_trial, count_trials, save_run
 from stratlab.batch import run_batch
 from stratlab.ui.compare import comparison_frame, add_deflated_sharpe

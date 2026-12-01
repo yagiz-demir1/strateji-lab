@@ -1,7 +1,6 @@
 '''Karşılaştırma sayfasında dönem seçimi (G-034) için testler.'''
 
 import pandas as pd
-import pytest
 from stratlab.ui.compare import comparison_frame
 
 

@@ -1,8 +1,6 @@
 """Strateji kayıt sistemi ve eklenti testleri (G-047)."""
 
-import sys
 
-import numpy as np
 import pandas as pd
 import pytest
 

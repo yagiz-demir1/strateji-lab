@@ -4,12 +4,12 @@ Bütün göstergeler tek bir kayıt sisteminde tanımlanır: adı, hesaplama fon
 parametre tanımları, çıktı sütunları, grafik görünümü ve seviye çizgileri.
 """
 
-import importlib
-import pkgutil
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
 import pandas as pd
+
+from stratlab.plugins import import_submodules
 
 
 @dataclass
@@ -92,12 +92,7 @@ def load_plugins(package: str = "stratlab.indicators.plugins") -> list[str]:
 
     Döner: yüklenen modül adları.
     """
-    pkg = importlib.import_module(package)  # yanlış paket adı sessizce yutulmaz (strategies/registry.py gibi)
-    loaded = []
-    for info in pkgutil.iter_modules(pkg.__path__):
-        importlib.import_module(f"{package}.{info.name}")
-        loaded.append(info.name)
-    return loaded
+    return import_submodules(package)
 
 
 # Yerleşik göstergeleri otomatik kaydet (builtin bu modülden sadece yukarıda tanımlı adları alır).

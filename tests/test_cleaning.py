@@ -5,7 +5,6 @@ ayıklanmasını ve raporlanmasını kontrol eder.
 """
 
 import pandas as pd
-import pytest
 import numpy as np
 from stratlab.data.cleaning import clean_prices
 from stratlab.ui.logic import run_selected

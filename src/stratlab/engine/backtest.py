@@ -120,3 +120,9 @@ def run_backtest(
         "returns": strategy_returns,
         "equity": equity
     }, index=close.index)
+
+
+def run_buy_and_hold(close: pd.Series, **options) -> pd.DataFrame:
+    """Al-tut karşılaştırması: hep tam alım (pozisyon 1); seçenekler run_backtest'teki gibi (maliyet, nakit …)."""
+    return run_backtest(close, pd.Series(1, index=close.index), **options)
+

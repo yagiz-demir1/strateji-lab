@@ -4,7 +4,6 @@ Kısa hareketli ortalamanın uzun hareketli ortalamanın üstünde olduğu durum
 alımda kalma (1) pozisyonunu ve kural sınırlarını test eder.
 """
 
-import numpy as np
 import pandas as pd
 import pytest
 

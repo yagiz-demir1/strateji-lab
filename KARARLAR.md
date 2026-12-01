@@ -684,3 +684,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Model denemeleri tek iş akışında:** "Cursor testi" ve "OpenRouter testi" kaldırıldı; "Model yoklama" OpenRouter'ı (zaten) ve Cursor'u (paralel iş) dener.
 - **Biten görevler `BACKLOG_ARSIV.md`'de:** `BACKLOG.md` sadece bekleyen görevler ve taslak notlar (2318 → 200 satır). Bağımlılık satırı arşivdeki görevi bitmiş sayar (ajan sadece işaretlenmemiş görevlere bakar).
 
+## 2026-12-01 · Sadeleştirme 2: tekrar eden hesaplar tek fonksiyonda
+
+- **Karar:** Sermaye eğrisinin standart beş metriği (toplam/yıllık getiri, volatilite, Sharpe, en büyük düşüş) `stratlab.metrics.equity_metrics(sermaye, nakit_getirisi)` ile, Türkçe adları `METRIC_LABELS` ile tek yerde. Al-tut backtesti `stratlab.engine.backtest.run_buy_and_hold(kapanış, **seçenekler)`. Gösterge ve strateji eklentilerinin yüklenmesi `stratlab.plugins.import_submodules`.
+  - Kullananlar: karşılaştırma tablosu, deney ve toplu çalıştırma, ekran mantığı, komut satırı; G-094 de bunları kullanacak (görev metninde yazılı).
+  - **Neden:** Aynı beş metrik ve Türkçe adları dört modülde ayrı ayrı yazılıydı, al-tut iki yerde elle kuruluyordu, eklenti yükleyici iki kayıt modülünde birebir aynıydı. Yeni bir metrik ya da ad değişikliği artık tek yerde.
+  - Toplu çalıştırmada al-tut Sharpe'ı her zaman nakit getirisine göre (ekrandaki "Al-tut Sharpe Oranı" ile aynı değer; önceden bu değer yoksa nakitsiz hesaplanıyordu).
+- Kullanılmayan içe aktarmalar (testlerde 30 satır) ve yer tutucusu olmayan f-string'ler temizlendi. Kabul testlerine dokunulmadı.
+

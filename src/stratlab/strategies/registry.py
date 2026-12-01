@@ -5,12 +5,12 @@ Pozisyon üreten her strateji tek bir arayüzle kaydedilir: func(prices: DataFra
 kaydedilir; yeni strateji eklemek için çekirdek dosyalarına dokunmak gerekmez (YOL_HARITASI.md ilke 2).
 """
 
-import importlib
-import pkgutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import pandas as pd
+
+from stratlab.plugins import import_submodules
 
 
 @dataclass
@@ -52,9 +52,4 @@ def load_plugins(package: str = "stratlab.strategies.plugins") -> list[str]:
     Aynı modül ikinci kez içe aktarılmaz (Python önbelleği), bu yüzden fonksiyon tekrar çağrılabilir.
     Döner: yüklenen modül adları.
     """
-    pkg = importlib.import_module(package)
-    loaded = []
-    for info in pkgutil.iter_modules(pkg.__path__):
-        importlib.import_module(f"{package}.{info.name}")
-        loaded.append(info.name)
-    return loaded
+    return import_submodules(package)
