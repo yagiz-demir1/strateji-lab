@@ -1,7 +1,8 @@
-"""İzleme listeleri ynetimi ve grafik yerleŘimi modl (G-067).
+"""İzleme listeleri ve çoklu grafik yerleşimi (G-067).
 
-Kullanıcının oluŘturduđu listeleri JSON dosyasında saklar ve yerleŘik (BIST30 vb.)
-listeleri sunar. oklu grafik grnm iin ızgara dzenini hesaplar.
+Kullanıcının listeleri `veri/izleme_listeleri.json` dosyasında `{ad: [sembol, ...]}` olarak tutulur
+(`STRATLAB_IZLEME_DOSYASI` ile değişir). Hazır listeler (BIST30, DAX40, NASDAQ100, Emtia) dosyada olmasa da görünür,
+değiştirilemez ve silinemez. Listeleri yeni web arayüzünün sağ paneli kullanır.
 """
 
 import json
@@ -11,135 +12,79 @@ from pathlib import Path
 
 from stratlab.data.symbols import load_symbols, select_symbols
 
-# İzleme listesi dosyası: STRATLAB_IZLEME_DOSYASI veya veri/izleme_listeleri.json
-_DEFAULT_PATH = Path("veri") / "izleme_listeleri.json"
+DEFAULT_PATH = Path("veri") / "izleme_listeleri.json"
+BUILTIN = ("BIST30", "DAX40", "NASDAQ100", "Emtia")
 
 
-def _get_file_path() -> Path:
-    """İzleme listesi dosyasının yolunu dndrr."""
-    path_str = os.environ.get("STRATLAB_IZLEME_DOSYASI")
-    if path_str:
-        return Path(path_str)
-
-    # Depo kkn bulmak iin stratlab/ui/watchlists.py'den 3 seviye yukarı ıkılır
-    return Path(__file__).resolve().parents[3] / "veri" / "izleme_listeleri.json"
+def _path() -> Path:
+    return Path(os.environ.get("STRATLAB_IZLEME_DOSYASI") or DEFAULT_PATH)
 
 
-def load_watchlists() -> dict[str, list[str]]:
-    """Kullanıcı listelerini dosyadan okur ve yerleŘik listelerle birleŘtirir.
-
-    YerleŘik listeler en baŘta yer alır. Dosya yoksa sadece yerleŘik listeler dner.
-    """
-    # Ġnce yerleŘik listeleri hesapla
-    result = {
+def _builtin_lists() -> dict[str, list[str]]:
+    return {
         "BIST30": select_symbols(index="BIST30"),
         "DAX40": select_symbols(index="DAX40"),
         "NASDAQ100": select_symbols(index="NASDAQ100"),
         "Emtia": select_symbols(group="emtia"),
     }
 
-    path = _get_file_path()
-    if path.is_file():
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                user_lists = json.load(f)
-                if isinstance(user_lists, dict):
-                    result.update(user_lists)
-        except (json.JSONDecodeError, OSError):
-            pass
 
-    return result
-
-
-def save_watchlist(name: str, symbols: list[str]) -> None:
-    """Yeni bir İzleme listesi kaydeder veya var olanı gnceller.
-
-    Hatalar:
-    - Ad boŘsa veya sadece boŘluktan oluŘuyorsa ValueError.
-    - Ad yerleŘik bir liste adıyla aynıysa ValueError.
-    - Sembollerden biri geerli sembol listesinde yoksa ValueError.
-    """
-    if not name or not name.strip():
-        raise ValueError("İzleme listesi adı boŘ olamaz.")
-
-    builtin_names = {"BIST30", "DAX40", "NASDAQ100", "Emtia"}
-    if name in builtin_names:
-        raise ValueError(f"{name} yerleŘik bir listedir ve deđiŘtirilemez.")
-
-    # Sembol dođrulaması
-    all_symbols = set(load_symbols()["symbol"])
-    for s in symbols:
-        if s not in all_symbols:
-            raise ValueError(f"Geersiz sembol: {s}")
-
-    # Sadece kullanıcı listelerini oku
-    path = _get_file_path()
-    user_lists = {}
-    if path.is_file():
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
-                if isinstance(loaded, dict):
-                    user_lists = loaded
-        except (json.JSONDecodeError, OSError):
-            pass
-
-    user_lists[name] = symbols
-
-    # Atomik yazma
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_path_str = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
-    temp_path = Path(temp_path_str)
+def _read_user_lists() -> dict[str, list[str]]:
+    """Kullanıcı listeleri; dosya yoksa ya da okunamıyorsa boş sözlük."""
+    path = _path()
+    if not path.is_file():
+        return {}
     try:
-        os.close(fd)
-        with open(temp_path, "w", encoding="utf-8") as f:
-            json.dump(user_lists, f, ensure_ascii=False, indent=2)
-        os.replace(temp_path, path)
-    except Exception:
-        if temp_path.exists():
-            temp_path.unlink()
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_user_lists(lists: dict[str, list[str]]) -> None:
+    """Atomik kayıt: geçici dosyaya yazılır, sonra adı değiştirilir (yarım dosya kalmaz)."""
+    path = _path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(lists, handle, ensure_ascii=False, indent=2)
+        os.replace(temp, path)
+    except BaseException:
+        Path(temp).unlink(missing_ok=True)
         raise
 
 
+def load_watchlists() -> dict[str, list[str]]:
+    """Hazır listeler (önce) ve kullanıcının listeleri."""
+    return {**_builtin_lists(), **_read_user_lists()}
+
+
+def save_watchlist(name: str, symbols: list[str]) -> None:
+    """Listeyi kaydeder ya da günceller. Boş ad, hazır liste adı ya da listede (G-062) olmayan sembol → ValueError."""
+    if not name or not name.strip():
+        raise ValueError("İzleme listesinin adı boş olamaz.")
+    if name in BUILTIN:
+        raise ValueError(f"{name} hazır bir liste; değiştirilemez.")
+    known = set(load_symbols()["symbol"])
+    unknown = [symbol for symbol in symbols if symbol not in known]
+    if unknown:
+        raise ValueError(f"Sembol listesinde olmayan semboller: {', '.join(unknown)}")
+    lists = _read_user_lists()
+    lists[name] = list(symbols)
+    _write_user_lists(lists)
+
+
 def delete_watchlist(name: str) -> None:
-    """Kullanıcı izleme listesini siler. YerleŘik listeler silinemez."""
-    builtin_names = {"BIST30", "DAX40", "NASDAQ100", "Emtia"}
-    if name in builtin_names:
-        raise ValueError(f"{name} yerleŘik bir listedir ve silinemez.")
-
-    path = _get_file_path()
-    if not path.is_file():
-        return
-
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            user_lists = json.load(f)
-    except (json.JSONDecodeError, OSError):
-        return
-
-    if name in user_lists:
-        del user_lists[name]
-
-        # Atomik yazma
-        fd, temp_path_str = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
-        temp_path = Path(temp_path_str)
-        try:
-            os.close(fd)
-            with open(temp_path, "w", encoding="utf-8") as f:
-                json.dump(user_lists, f, ensure_ascii=False, indent=2)
-            os.replace(temp_path, path)
-        except Exception:
-            if temp_path.exists():
-                temp_path.unlink()
-            raise
+    """Kullanıcının listesini siler; hazır listeler silinemez (ValueError). Olmayan liste sessizce geçilir."""
+    if name in BUILTIN:
+        raise ValueError(f"{name} hazır bir liste; silinemez.")
+    lists = _read_user_lists()
+    if name in lists:
+        del lists[name]
+        _write_user_lists(lists)
 
 
 def grid_layout(n: int, columns: int = 3) -> list[list[int]]:
-    """n adet grafiđi belirtilen stun sayısına gre satırlara bler.
-
-    Ġrnek: grid_layout(7, 3) -> [[0, 1, 2], [3, 4, 5], [6]]
-    """
-    res = []
-    for i in range(0, n, columns):
-        res.append(list(range(i, min(i + columns, n))))
-    return res
+    """n grafiğin satır/sütun yerleşimi: grid_layout(7, 3) → [[0, 1, 2], [3, 4, 5], [6]]."""
+    return [list(range(start, min(start + columns, n))) for start in range(0, n, columns)]

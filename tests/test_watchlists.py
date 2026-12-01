@@ -1,4 +1,4 @@
-"""İzleme listeleri modl testleri (G-067)."""
+"""İzleme listeleri modülü testleri (G-067)."""
 
 import json
 import pandas as pd
@@ -15,7 +15,7 @@ def temp_watchlist_file(tmp_path, monkeypatch):
 
 
 def test_load_watchlists_initially_only_builtin(temp_watchlist_file):
-    # Dosya yokken sadece yerleŘik listeler olmalı
+    # Dosya yokken sadece yerleşik listeler olmalı
     wl = watchlists.load_watchlists()
     assert "BIST30" in wl
     assert "DAX40" in wl
@@ -24,7 +24,7 @@ def test_load_watchlists_initially_only_builtin(temp_watchlist_file):
 
 
 def test_save_and_load_watchlist(temp_watchlist_file, monkeypatch):
-    # load_symbols' mockla
+    # load_symbols'u taklit et
     def mock_load():
         return pd.DataFrame({"symbol": ["THYAO.IS", "GARAN.IS"]})
     monkeypatch.setattr("stratlab.ui.watchlists.load_symbols", mock_load)
@@ -34,7 +34,7 @@ def test_save_and_load_watchlist(temp_watchlist_file, monkeypatch):
     assert "Bankalar" in wl
     assert wl["Bankalar"] == ["GARAN.IS"]
 
-    # Tekrar kaydetme (gncelleme)
+    # Tekrar kaydetme (güncelleme)
     watchlists.save_watchlist("Bankalar", ["GARAN.IS", "THYAO.IS"])
     wl = watchlists.load_watchlists()
     assert wl["Bankalar"] == ["GARAN.IS", "THYAO.IS"]
@@ -45,19 +45,19 @@ def test_save_watchlist_validation(temp_watchlist_file, monkeypatch):
         return pd.DataFrame({"symbol": ["THYAO.IS"]})
     monkeypatch.setattr("stratlab.ui.watchlists.load_symbols", mock_load)
 
-    # BoŘ ad
-    with pytest.raises(ValueError, match="boŘ olamaz"):
+    # Boş ad
+    with pytest.raises(ValueError, match="boş olamaz"):
         watchlists.save_watchlist("", ["THYAO.IS"])
 
-    with pytest.raises(ValueError, match="boŘ olamaz"):
+    with pytest.raises(ValueError, match="boş olamaz"):
         watchlists.save_watchlist("   ", ["THYAO.IS"])
 
-    # YerleŘik ad
-    with pytest.raises(ValueError, match="yerleŘik"):
+    # Hazır liste adı
+    with pytest.raises(ValueError, match="hazır bir liste"):
         watchlists.save_watchlist("BIST30", ["THYAO.IS"])
 
-    # Geersiz sembol
-    with pytest.raises(ValueError, match="Geersiz sembol"):
+    # Geçersiz sembol
+    with pytest.raises(ValueError, match="Sembol listesinde olmayan"):
         watchlists.save_watchlist("Test", ["YOK_BOYLE_BIR_SEMBOL"])
 
 
@@ -91,7 +91,7 @@ def test_watchlist_atomic_save(temp_watchlist_file, monkeypatch):
         return pd.DataFrame({"symbol": ["THYAO.IS"]})
     monkeypatch.setattr("stratlab.ui.watchlists.load_symbols", mock_load)
 
-    # Kayıt sonrası dosya geerli JSON olmalı
+    # Kayıt sonrası dosya geçerli JSON olmalı
     watchlists.save_watchlist("Atomik", ["THYAO.IS"])
     assert temp_watchlist_file.is_file()
 
@@ -99,5 +99,5 @@ def test_watchlist_atomic_save(temp_watchlist_file, monkeypatch):
         data = json.load(f)
     assert data == {"Atomik": ["THYAO.IS"]}
 
-    # Geici dosyalar kalmamalı
+    # Geçici dosyalar kalmamalı
     assert sorted(p.name for p in temp_watchlist_file.parent.iterdir()) == [temp_watchlist_file.name]
