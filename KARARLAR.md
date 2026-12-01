@@ -664,3 +664,13 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karar 2:** Windows programından (PyInstaller) sadece Streamlit tarafı ve ağır paketler çıkarılır; `stratlab.ui` paketi çıkarılmaz.
   - **Neden:** G-083 web uygulamasına `stratlab.ui.watchlists`'i ekledi; paket çıkarıldığı için program açılmadı. Test (`test_web_app_starts_without_the_modules_left_out_of_the_program`) aynı durumu Windows'a gerek kalmadan yakalar.
 
+## 2026-12-01 · Tek kurulum: kur.bat, masaüstünde tek kısayol (Yağız'ın isteği)
+
+- **Karar:** Windows'ta tek kurulum yolu `kur.bat`: paketleri kurar, uygulamayı bir kez dener (`baslat.ps1 -Web -SadeceKur` → `stratlab.web.masaustu --test`), sadece başarılıysa masaüstüne tek kısayol ekler ("Strateji Laboratuvarı" → `baslat_web.bat`, yeni web ekranı). Kaldırma `kaldir.bat` ile, aynen.
+  - README'de tek "Kurulum" bölümü. Windows programı (exe) talimatı README'den çıktı; exe GitHub'da üretilmeye devam ediyor. "Sonuçları güncelle" kısayolu ve eski ekran README'den çıktı (`baslat.bat`, `sonuclari_guncelle.bat` dosyaları duruyor). `masaustu_kisayolu_olustur.bat` silindi (yerini `kur.bat` aldı).
+  - Eski kurulumdan kalan ikinci kısayol `kur.bat` ile kaldırılır.
+- **Neden:** İki ayrı kurulum talimatı kafa karıştırıyordu. İleride sunucuya geçilince yerel kurulum gereksizleşeceği için en basit hali yeterli.
+- Deneme verisi kullanıcının `%LOCALAPPDATA%` klasörüne değil depo klasörüne (`.cache/kurulum_denemesi`) yazılır; `kaldir.bat` klasörle birlikte siler.
+- Windows'un kısayol aracı (WScript.Shell) dosya adındaki "ı"yı Windows'un dil ayarına göre "i" yapıyor (GitHub'ın Windows makinesinde görüldü: "Strateji Laboratuvari.lnk"). Kısayol Türkçe harfsiz geçici adla kaydedilip asıl adına taşınır; eski "i"li adlar kurulumda ve `kaldir.bat`'ta da aranır (önceki kaldırıcı bunları bulamıyordu).
+- Test: `tests/test_launcher.py`; gerçek Windows'ta baştan sona: `.github/workflows/windows-kurulum.yml`.
+

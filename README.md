@@ -14,56 +14,34 @@ Yatırım stratejilerini toplayan, kaydeden ve geçmiş veride test eden bir ara
   - MACD Sinyal Kesişimi
 - **Backtest Motoru:** İşlem maliyetleri (komisyon/spread) dahil, tek varlık simülasyonu.
 - **Raporlama:** Al-tut (Buy & Hold) karşılaştırmalı Markdown raporu ve performans metrikleri (Sharpe, MDD vb.).
-- **Arayüz:** Streamlit tabanlı kullanıcı arayüzü ve komut satırı desteği.
+- **Arayüz:** TradingView benzeri web arayüzü ve komut satırı desteği.
 
 ## Kurulum
 
-Sistemi kurmak için:
+Windows'ta, bir kez:
 
-```bash
-bash setup.sh
-```
+1. **Python:** Bilgisayarda yoksa [python.org](https://www.python.org/downloads/)'dan Python 3.12'yi kurun; kurulumda
+   **Add python.exe to PATH** işaretli olsun.
+2. **Klasör:** GitHub'da **Code → Download ZIP** ile indirip açın. (`git clone` ile indirilirse her açılışta kendini günceller.)
+3. **Kurmak:** klasördeki `kur.bat` dosyasına çift tıklayın. Paketleri kurar (birkaç dakika), uygulamayı bir kez dener ve
+   masaüstüne **Strateji Laboratuvarı** kısayolunu ekler.
 
-## Windows programı (kurulum gerektirmez)
+Açmak için kısayola çift tıklayın: uygulama Chrome'da (yoksa Edge'de) açılır ve sadece bu bilgisayardan erişilir.
+Kapatmak için görev çubuğundaki "Strateji Laboratuvarı" komut penceresini kapatın.
 
-Yeni web arayüzünü Python kurmadan denemek için tek dosyalık program: `StratejiLab.exe`.
+## Kaldırma
 
-1. **İndirmek:** GitHub'da depoya giriş yapın → **Actions** → **Windows programı** → en son yeşil çalışma →
-   sayfanın altındaki **Artifacts** bölümünden `StratejiLab-windows` (zip, ~200 MB). Zip'i açın.
-2. **Açmak:** `StratejiLab.exe`'ye çift tıklayın. Windows uyarı verirse **Ek bilgi → Yine de çalıştır**
-   (program imzalı değil). Açılış 10–30 saniye sürebilir; uygulama Chrome'da (yoksa Edge'de) açılır.
-3. **Kapatmak:** siyah pencereyi kapatın.
-4. **Veriler:** `%LOCALAPPDATA%\StratejiLab` klasöründe durur; programın yeni sürümünü indirince kaybolmaz.
+`kaldir.bat` dosyasına çift tıklayın. Önce silinecekler listelenir; onaylamak için `SIL` yazmanız istenir.
 
-Program her ana dal değişikliğinde GitHub'ın Windows makinesinde yeniden oluşturulur ve önce denenir
-(`.github/workflows/windows-exe.yml`, `araclar/exe_olustur.py`); 30 gün saklanır. Kaynak koddan aynı başlatıcı:
-`python -m stratlab.web.masaustu` (deneme: `--test`, gerçek veriyle: `--test --canli AAPL`).
+- Silinenler: masaüstü kısayolu, Python'daki `stratlab` paket kaydı ve **bu klasörün tamamı** (kod, indirilen fiyatlar,
+  sonuç veritabanı, kaydettiğiniz stratejiler ve izleme listeleri). Saklamak istediklerinizi önce başka bir yere kopyalayın.
+- Kurulan Python paketlerinin (pandas, streamlit ...) de kaldırılması ayrıca sorulur. Varsayılan "hayır": başka
+  programlar kullanıyorsa bozulabilir.
+- Python'un kendisi kaldırılmaz (Windows Ayarlar → Uygulamalar'dan kaldırılabilir).
 
-## Windows'ta tek tıkla açma (Python ile, kaynak koddan)
+## Geliştirme ve testler
 
-Komut yazmadan açmak için:
-
-1. **Bir kez:** `masaustu_kisayolu_olustur.bat` dosyasına çift tıklayın. Masaüstünde iki kısayol oluşur:
-   - **Strateji Laboratuvarı:** arayüzü açar.
-   - **Strateji Laboratuvarı - Sonuçları güncelle:** karşılaştırma sonuçlarını gerçek fiyatlarla yeniden hesaplar (birkaç dakika).
-2. **Her seferinde:** "Strateji Laboratuvarı" kısayoluna çift tıklayın. Başlatıcı (`baslat.bat` → `araclar/baslat.ps1`):
-   - çalışan bir Python bulur (önce 3.12 / 3.13),
-   - depo Git ile indirildiyse kodu günceller (`git pull`),
-   - paket listesi değiştiyse paketleri kurar (ilk çalışmada birkaç dakika),
-   - sonuç veritabanı yoksa toplu çalıştırmayı yapar,
-   - arayüzü Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
-3. **Kapatmak:** görev çubuğundaki "Strateji Laboratuvarı" komut penceresini kapatın.
-   - **Yeni web arayüzü (yapım aşamasında):** `baslat_web.bat`'a çift tıklayın. Aynı başlatıcı paketleri kurar ve
-     TradingView benzeri yeni ekranı `http://127.0.0.1:8000` adresinde açar (sadece bu bilgisayardan erişilir).
-     Komut satırından: `python -m stratlab.web`.
-4. **Kaldırmak:** `kaldir.bat` dosyasına çift tıklayın. Önce silinecekler listelenir; onaylamak için `SIL` yazmanız istenir.
-   - Silinenler: masaüstü kısayolları, Python'daki `stratlab` paket kaydı ve **bu klasörün tamamı** (kod, indirilen fiyatlar,
-     sonuç veritabanı, kaydettiğiniz stratejiler ve izleme listeleri). Saklamak istediklerinizi önce başka bir yere kopyalayın.
-   - Kurulan Python paketlerinin (pandas, streamlit ...) de kaldırılması ayrıca sorulur. Varsayılan "hayır": başka
-     programlar kullanıyorsa bozulabilir.
-   - Python'un kendisi kaldırılmaz (Windows Ayarlar → Uygulamalar'dan kaldırılabilir).
-
-## Testler
+Geliştirme ortamı (Mac/Linux; ajan da bunu kullanır): `bash setup.sh`.
 
 Bütün testleri çalıştırmak için:
 
@@ -86,6 +64,7 @@ Saatler UTC'dir (Berlin kışın +1, yazın +2). Hiçbiri ana dala doğrudan yaz
 | Ajan | saatte bir (:41); ajanın önerisi birleşince; kota dolunca ertesi gün Berlin 09:00'a kadar beklemede; Google meşgulse (503) 1 saat sonra (en fazla 3 kez) | `BACKLOG.md`'deki sıradaki görevi yapar, testler geçerse öneri açar (en fazla 2 açık öneri). Ekran görevlerinde ekran görüntüsünü taslakla karşılaştırır. Dosya listesi eksik görevi ön kontrolde atlar (istek harcamaz). Model kotaları: [`kayit/kota` dalında KOTA.md](../../blob/kayit/kota/KOTA.md) |
 | Testler | her öneride ve ana dala her eklemede | bütün testler (tarayıcı ve JavaScript testleri dahil) |
 | Windows programı | kod ana dala eklenince; elle | `StratejiLab.exe`'yi oluşturur, Windows'ta dener (gerçek fiyatlar dahil), Artifacts'e koyar |
+| Windows kurulumu | `kur.bat` ya da başlatıcı değişince; elle | `kur.bat`'ı Windows'ta dener: paketler, uygulama denemesi, masaüstünde tek kısayol |
 | Endeks listeleri (haftalık) | pazartesi 05:17 | BIST 30, DAX 40, NASDAQ-100 bileşenlerini kaynaklardan okur; fark varsa öneri açar (kendiliğinden birleşmez) |
 | Sembol kontrolü (gerçek veri) | salı 06:23; sembol listesi ya da web arka ucu değişince | her sembol gerçek veriyle açılıyor mu; bilinen sorunlar `.github/kontrol/bilinen_sorunlar.csv`'de |
 | Veri arşivi | iş günleri 22:37 | kur, faiz ve emtia serilerinin o gün bilinen hâlini `kayit/arsiv` dalına ekler |
@@ -113,8 +92,7 @@ Yeni web arayüzü (grafik, izleme listesi; TradingView benzeri):
 python -m stratlab.web          # http://127.0.0.1:8000 açılır; sadece bu bilgisayardan erişilir
 ```
 
-Windows'ta `baslat_web.bat` aynı işi yapar. Eski Streamlit arayüzü (`streamlit run src/stratlab/ui/app.py`) web
-arayüzü aynı işleri yapınca kaldırılacak; ona yeni özellik eklenmiyor.
+Windows'ta masaüstündeki kısayol aynı işi yapar.
 
 ---
 

@@ -83,7 +83,7 @@ def test_dependencies_removed_only_when_asked(tmp_path):
 def test_nothing_deleted_without_exact_confirmation(answer, tmp_path):
     root, desktop, runner = fake_project(tmp_path), fake_desktop(tmp_path), Recorder()
     assert kaldir.main(input_fn=answers(answer, ""), runner=runner, root=root, desktop=desktop, windows=False) == 0
-    assert root.exists() and len(list(desktop.iterdir())) == 3
+    assert root.exists() and len(list(desktop.iterdir())) == len(kaldir.SHORTCUT_NAMES) + 1  # hiçbiri silinmedi
     assert runner.commands == []
 
 
@@ -110,7 +110,7 @@ def test_plan_lists_user_data(tmp_path):
     plan = kaldir.make_plan(fake_project(tmp_path), fake_desktop(tmp_path))
     text = " ".join(plan.user_data)
     assert "1 kayıtlı strateji kartı" in text and "sonuç veritabanı" in text
-    assert len(plan.shortcuts) == 2
+    assert sorted(p.name for p in plan.shortcuts) == sorted(kaldir.SHORTCUT_NAMES)
 
 
 def test_stop_server_only_on_windows():

@@ -5,7 +5,7 @@ Silinenler (önce liste gösterilir, "SIL" yazılmadan hiçbir şey silinmez):
   2. Python'daki `stratlab` paket kaydı (`pip uninstall stratlab`).
      İsteğe bağlı: requirements.txt'deki paketler (pandas, streamlit ...). Başka programlar kullanıyorsa bozulur;
      bu yüzden ayrıca sorulur, varsayılan "hayır".
-  3. Masaüstü kısayolları (`masaustu_kisayolu_olustur.bat`'ın oluşturduğu ikisi).
+  3. Masaüstü kısayolu (`kur.bat`'ın eklediği; eski kurulumdan kalan ikincisi de).
   4. Proje klasörünün tamamı: kod, indirilen fiyatlar (.cache), sonuç veritabanı (results), kaydedilen stratejiler
      ve izleme listeleri (veri), Git geçmişi (.git).
 
@@ -28,7 +28,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-SHORTCUT_NAMES = ("Strateji Laboratuvarı.lnk", "Strateji Laboratuvarı - Sonuçları güncelle.lnk")
+# Windows'un kısayol aracı (WScript.Shell) dil ayarına göre "ı"yı "i" yapabiliyordu (01.12); eski adlar da aranır.
+SHORTCUT_NAMES = (
+    "Strateji Laboratuvarı.lnk", "Strateji Laboratuvarı - Sonuçları güncelle.lnk",
+    "Strateji Laboratuvari.lnk", "Strateji Laboratuvari - Sonuçlari güncelle.lnk",
+)
 # Port → komut satırında aranan iz. Başka bir programın sunucusu kapatılmasın diye ikisi birlikte aranır.
 SERVERS = {8501: "streamlit", 8000: "stratlab.web"}
 CONFIRM_WORD = "SIL"
@@ -81,7 +85,8 @@ def desktop_folder(runner: Callable = subprocess.run, windows: bool | None = Non
 
 def make_plan(root: Path, desktop: Path) -> Plan:
     plan = Plan(root=check_root(root))
-    plan.shortcuts = [desktop / name for name in SHORTCUT_NAMES if (desktop / name).exists()]
+    # Klasördeki gerçek adlar: Windows büyük-küçük harf ayırmadığı için iki ad aynı dosyayı gösterebilir.
+    plan.shortcuts = sorted(p for p in desktop.iterdir() if p.name in SHORTCUT_NAMES) if desktop.is_dir() else []
     cards = list((root / "veri" / "stratejiler").glob("*.json")) if (root / "veri" / "stratejiler").is_dir() else []
     if cards:
         plan.user_data.append(f"{len(cards)} kayıtlı strateji kartı (veri/stratejiler)")
