@@ -1860,3 +1860,13 @@ def test_mistral_and_openrouter_need_their_switch_but_paid_gemini_does_not(monke
 def test_model_mistral_runs_only_mistral(monkeypatch):
     call = wire(monkeypatch, {"MISTRAL_API_KEY": "m", "GEMINI_MODEL": "mistral", "GEMINI_UCRETLI_API_KEY": "u"})
     assert type(call).__name__ == "MistralClient"
+
+
+def test_decision_and_progress_files_stay_small():
+    """30.11: bir düzenleme betiği boş metni değiştirdi ve KARARLAR.md 25 MB'a çıktı; ajanın istekleri dev boyuta ulaştı."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    for name in ("KARARLAR.md", "ILERLEME.md", "BACKLOG.md", "DERSLER.md", "HEDEF.md"):
+        size = (root / name).stat().st_size
+        assert size < 400_000, f"{name} {size} bayt: beklenmedik büyüme"
