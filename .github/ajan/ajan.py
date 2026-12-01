@@ -28,6 +28,7 @@ from __future__ import annotations
 import ast
 import base64
 import difflib
+import itertools
 import json
 import os
 import re
@@ -1463,6 +1464,46 @@ def js_syntax_errors(root: Path, paths: list[str],
                 errors.append("\n".join(lines).replace(str(copy), rel))
     return errors
 
+
+# 01.12 (G-067): modelin bozduğu Türkçe harfler. Bu harfler Türkçe metinde hiç geçmez.
+MOJIBAKE_MAP = {"Ř": "ş", "ř": "ş", "đ": "ğ", "Đ": "Ğ", "Ġ": "Ö"}
+MOJIBAKE_RE = re.compile("[" + "".join(MOJIBAKE_MAP) + "]+")
+# ç/ö/ü yerine yazılan görünmez denetim karakterleri (U+0080–U+009F); hangi harf olduğu sözlükten bulunur.
+HIDDEN_RE = re.compile(r"\w*[\x80-\x9f][\w\x80-\x9f]*")
+HIDDEN_CANDIDATES = "çöüÇÖÜşğ"
+
+
+def repair_mojibake(text: str, vocabulary: set[str]) -> tuple[str, list[str]]:
+    """Modelin bozduğu Türkçe harfleri onarır (01.12, G-067): "Ř" → "ş", "đ" → "ğ", "Ġ" → "Ö" her zaman;
+    görünmez U+0080–U+009F karakterli kelime, harf adayları denenip depoda geçen kelimeye çevrilir (bulunamazsa
+    dokunulmaz)."""
+    fixed: list[str] = []
+    known = {word.lower() for word in vocabulary}
+
+    def mapped(match: re.Match) -> str:
+        repaired = "".join(MOJIBAKE_MAP[ch] for ch in match.group(0))
+        fixed.append(f"{match.group(0)} → {repaired}")
+        return repaired
+
+    text = MOJIBAKE_RE.sub(mapped, text)
+
+    def hidden(match: re.Match) -> str:
+        word = match.group(0)
+        slots = [i for i, ch in enumerate(word) if "\x80" <= ch <= "\x9f"]
+        if len(slots) > 3:
+            return word
+        for combo in itertools.product(HIDDEN_CANDIDATES, repeat=len(slots)):
+            letters = list(word)
+            for i, ch in zip(slots, combo):
+                letters[i] = ch
+            candidate = "".join(letters)
+            if candidate.lower() in known:
+                fixed.append(f"{word!r} → {candidate}")
+                return candidate
+        return word
+
+    return HIDDEN_RE.sub(hidden, text), fixed
+
 def removed_comments(original: str | None, new: str) -> list[str]:
     """Var olan dosyada bulunup yeni hâlinde artık olmayan yorum satırları (# ...)."""
     if not original:
@@ -2089,9 +2130,10 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
         target = root / rel
         if target.suffix in VOCAB_SUFFIXES and target.is_file():
             text = target.read_text(encoding="utf-8")
-            split_text, split_fixed = repair_split_words(text, vocabulary)
+            moji_text, moji_fixed = repair_mojibake(text, vocabulary)
+            split_text, split_fixed = repair_split_words(moji_text, vocabulary)
             new_text, fixed = repair_dotless_i(split_text, vocabulary)
-            fixed = split_fixed + fixed
+            fixed = moji_fixed + split_fixed + fixed
             if fixed:
                 repairs[rel] = (text, new_text, fixed)
     if repairs:

@@ -1973,3 +1973,15 @@ def test_deleted_code_with_comments_stays_deleted_and_js_comments_return():
     assert ajan.restore_deleted_comments(js_original, js_new, "//") == (
         "const a = 1;\n// Neden: × düğmesi tıklanamaz olur.\nconst b = 3;\n", 1)
 
+
+def test_repair_mojibake_fixes_g067_corruption():
+    """01.12 (G-067): model "ş" yerine "Ř", "ğ" yerine "đ", "Ö" yerine "Ġ" ve ç/ö/ü yerine görünmez \\x81 yazdı."""
+    vocab = {"yönetimi", "modülü", "geçerli", "güncelleme", "değiştirilemez", "yerleşik", "örnek"}
+    text = "İzleme listeleri y\x81netimi mod\x81l\x81. Ġrnek: ge\x81erli, g\x81ncelleme; yerleŘik deđiŘtirilemez."
+    fixed_text, fixed = ajan.repair_mojibake(text, vocab)
+    assert fixed_text == "İzleme listeleri yönetimi modülü. Örnek: geçerli, güncelleme; yerleşik değiştirilemez."
+    assert fixed
+    # Sözlükte olmayan \\x81'li kelimeye tahminle dokunulmaz; bozuk harf haritası her zaman uygulanır.
+    assert ajan.repair_mojibake("abc\x81d ŘŘ", set()) == ("abc\x81d şş", ["ŘŘ → şş"])
+    assert ajan.repair_mojibake("Düz metin", vocab) == ("Düz metin", [])
+
