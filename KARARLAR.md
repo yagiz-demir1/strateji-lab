@@ -606,3 +606,16 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Dikkat:** depodaki kelimeler sözlük olarak kullanılır. Belgelere ve testlere bozuk kelime örnekleri yazma
   (`.github/` hariç); yoksa onarım o kelimeyi "doğru" sanar.
 
+## 2026-12-01 · G-088 (Finansallar sekmesi) dört göreve bölündü
+
+- **Neden:** üç denemede bitmedi. Taslak görevi yapmak yerine var olan `app.js`'in ~560 satırını, `api.js`'i ve test
+  sunucusunu baştan yazdı (açıklamalar, URL kodlaması, saat dilimli sahte saatlik veri kayboldu); sahte finansal kaynağı
+  `get_financials`'ın beklemediği biçimde yazdığı için kartlar boş kaldı. Taslak kullanılmadı.
+- **Bölünme:** G-089 biçim fonksiyonları (`financials.js`, ekrandan bağımsız) · G-090 sekme, adres, başlık, mesajlar ·
+  G-091 özet kartları ve dönem düğmeleri · G-092 tablolar. Her ekran görevinde "var olan kodu yeniden yazma" kapsam dışı.
+- **Claude'un hazırlığı:** sahte finansal kaynak `tests/tarayici/sunucu.py`'ye eklendi (`fake_financials_source`, sabit
+  değerler; FAVÖK ve temettü verimi bilerek yok). Ekran görevlerinin beklenen değerleri bu veriden; `sunucu.py` ekran
+  görevlerinde kapsam dışı.
+- Finansallar açıkken grafik verisi arka planda yine yüklenir: tarayıcı testlerinin sayfa-hazır beklemesi (`#mum-bilgisi`)
+  doğrudan `#SEMBOL/finansallar` açılışında da çalışsın. Hata mesajı `#durum` yerine `#finansal-mesaj`'da (grafik alanı gizli).
+
