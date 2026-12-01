@@ -1373,6 +1373,56 @@ def repair_dotless_i(text: str, vocabulary: set[str]) -> tuple[str, list[str]]:
     return WORD_RE.sub(fix, text), fixed
 
 
+# Türkçe harflerin HTML kodları (model bazen "ü" yerine "&#252;" yazıyor, G-069). Diğer kodlara (&lt; vb.) dokunulmaz.
+TURKISH_ENTITIES = {f"&#{ord(ch)};": ch for ch in "çğıöşüÇĞİÖŞÜ"} | {
+    "&uuml;": "ü", "&Uuml;": "Ü", "&ouml;": "ö", "&Ouml;": "Ö", "&ccedil;": "ç", "&Ccedil;": "Ç"}
+ENTITY_RE = re.compile("|".join(re.escape(e) for e in TURKISH_ENTITIES))
+# "ğ" ya da "ş" ile biten kelimeden sonra boşluk ve küçük harfle devam eden kelime(ler): "doğ rular", "çalış tığ ını".
+ENYE_WORD_RE = re.compile(r"\w*[ñÑ]\w*")
+SPLIT_CHAIN_RE = re.compile(r"\b[A-Za-zçğıöşüÇĞİÖŞÜ]*[ğş](?: [a-zçğıöşü]*[ğş])* [a-zçğıöşü]+\b")
+
+
+def repair_split_words(text: str, vocabulary: set[str]) -> tuple[str, list[str]]:
+    """Modelin böldüğü ve harfini bozduğu Türkçe kelimeleri onarır (01.12, G-069: "doğ rular", "Formñl", "&#252;").
+
+    - Türkçe harflerin HTML kodları harfe çevrilir.
+    - Depoda hiç "ñ" yoksa "ñ" → "ü".
+    - "ğ"/"ş"den sonra bölünmüş kelime, sağdan sola birleştirilir: birleşik hâl depoda geçiyorsa ya da sol parça
+      "ğ" ile bitip depoda hiç geçmiyorsa ("değ", "olduğ" kelime değildir). "giriş ve" gibi gerçek kelimelere dokunulmaz.
+    """
+    fixed: list[str] = []
+    known = {word.lower() for word in vocabulary}
+
+    def entity(match: re.Match) -> str:
+        fixed.append(f"{match.group(0)} → {TURKISH_ENTITIES[match.group(0)]}")
+        return TURKISH_ENTITIES[match.group(0)]
+
+    text = ENTITY_RE.sub(entity, text)
+    if not any("ñ" in word.lower() for word in vocabulary):
+        def enye(match: re.Match) -> str:
+            repaired = match.group(0).replace("ñ", "ü").replace("Ñ", "Ü")
+            fixed.append(f"{match.group(0)} → {repaired}")
+            return repaired
+        text = ENYE_WORD_RE.sub(enye, text)
+
+    def join(left: str, right: str) -> bool:
+        return (left + right).lower() in known or (left.endswith("ğ") and left.lower() not in known)
+
+    def chain(match: re.Match) -> str:
+        parts = match.group(0).split(" ")
+        words = [parts[-1]]
+        for left in reversed(parts[:-1]):
+            if join(left, words[0]):
+                words[0] = left + words[0]
+            else:
+                words.insert(0, left)
+        repaired = " ".join(words)
+        if repaired != match.group(0):
+            fixed.append(f"{match.group(0)} → {repaired}")
+        return repaired
+
+    return SPLIT_CHAIN_RE.sub(chain, text), fixed
+
 def removed_comments(original: str | None, new: str) -> list[str]:
     """Var olan dosyada bulunup yeni hâlinde artık olmayan yorum satırları (# ...)."""
     if not original:
@@ -1934,13 +1984,16 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
         raise
 
     # Otomatik kontroller (model isteği harcamaz).
-    # a) "i" yerine "ı" bozulması: düzeltilir; testler bozulursa düzeltme geri alınır ve sadece uyarılır.
+    # a) Bozuk Türkçe ("i" yerine "ı", bölünmüş kelime, "ñ", "&#252;"): düzeltilir; testler bozulursa
+    #    düzeltme geri alınır ve sadece uyarılır.
     repairs: dict[str, tuple[str, str, list[str]]] = {}
     for rel in writer.changed:
         target = root / rel
         if target.suffix in VOCAB_SUFFIXES and target.is_file():
             text = target.read_text(encoding="utf-8")
-            new_text, fixed = repair_dotless_i(text, vocabulary)
+            split_text, split_fixed = repair_split_words(text, vocabulary)
+            new_text, fixed = repair_dotless_i(split_text, vocabulary)
+            fixed = split_fixed + fixed
             if fixed:
                 repairs[rel] = (text, new_text, fixed)
     if repairs:
@@ -1949,7 +2002,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
         still_passing, _ = run_pytest(root)
         details = "; ".join(f"`{rel}`: {', '.join(fixed[:5])}" for rel, (_, _, fixed) in repairs.items())
         if still_passing:
-            warnings.append(f"Bozulan Türkçe harfler otomatik düzeltildi (i → ı): {details}")
+            warnings.append(f"Bozulan Türkçe metin otomatik düzeltildi: {details}")
         else:
             for rel, (old_text, _, _) in repairs.items():
                 (root / rel).write_text(old_text, encoding="utf-8")
