@@ -55,6 +55,13 @@
     </section>
     <section id="finansallar" class="finansallar" aria-label="Finansal tablolar" hidden>
       <header id="finansal-baslik" class="finansal-baslik"></header>
+      <div id="finansal-kontroller" class="finansal-kontroller" hidden>
+        <div class="dugme-grubu" role="group" aria-label="Finansal dönem">
+          <button type="button" class="dugme" data-donem="annual" aria-pressed="true">Yıllık</button>
+          <button type="button" class="dugme" data-donem="quarterly" aria-pressed="false">Çeyreklik</button>
+        </div>
+      </div>
+      <div id="finansal-ozet" class="finansal-ozet" hidden></div>
       <div id="finansal-mesaj" class="finansal-mesaj" role="status"></div>
     </section>
     <section id="alt-panel" class="alt-panel" aria-label="Strateji">
