@@ -196,3 +196,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-01 (Claude): Türkçe onarımına bozuk harf onarımı eklendi (`repair_mojibake`: Ř/đ/Ġ ve görünmez karakterli kelimeler; G-067'de görüldü).
 - 2026-12-01 · G-067: İzleme listelerinin kaydı · Öneri açıldı (ajan: gemini-3-flash-preview, 3 istek). G-067: İzleme listeleri yönetimi ve 12 sembole kadar çoklu grafik görünümü eklendi.
 - 2026-12-01 (Claude): Gerçek veri kontrolü (`gercek_veri.py`) artık yerleşik 5 strateji yerine eklentiler ve atölye kartları dahil parametresiz çalışabilen bütün stratejileri çalıştırıyor (G-072'nin kalan parçası).
+- 2026-12-01 · G-059: Çok varlıklı portföy motoru · Öneri açıldı (ajan: gemini-3-flash-preview, 6 istek). G-059: Çok varlıklı portföy backtest motoru (`portfolio.py`) ve ağırlık hesaplama fonksiyonları tamamlandı.
