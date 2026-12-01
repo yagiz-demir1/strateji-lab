@@ -47,6 +47,7 @@ jobs:
       cancel-in-progress: false
     outputs:
       mesgul: ${{ steps.mesgul.outputs.mesgul }}
+      tekrar: ${{ steps.taslak.outputs.tekrar }}
     env:
       GH_TOKEN: ${{ github.token }}
       GEMINI_MODEL: ${{ inputs.model || vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
@@ -194,9 +195,17 @@ jobs:
           echo "mesgul=true" >> "$GITHUB_OUTPUT"
 
       - name: Yarım kalan işi kaydet
+        id: taslak
         if: (failure() || hashFiles('.ajan/kota_doldu', '.ajan/mesgul') != '') && hashFiles('.ajan-taslak.json') != ''
         run: |
           gorev=$(jq -r .task_id .ajan-taslak.json)
+          # Deneme başarısızsa (kota ya da meşgul değil) ve bu görevde 3'ten az başarısızlık varsa ajan kendini yeniden
+          # başlatır ("basarisiz_tekrar"; 01.12: zamanlanmış çalışma gelmeyince ajan 5,5 saat boş kaldı).
+          basarisiz=$(jq -r '.failed_runs // 0' .ajan-taslak.json)
+          if [ "${{ job.status }}" = "failure" ] && [ ! -f .ajan/kota_doldu ] && [ ! -f .ajan/mesgul ] \
+              && [ "$basarisiz" -lt 3 ]; then
+            echo "tekrar=true" >> "$GITHUB_OUTPUT"
+          fi
           dal="taslak/$gorev"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -359,3 +368,20 @@ jobs:
           sleep 3600
           gh workflow run ajan.yml --repo "$GITHUB_REPOSITORY" --ref main -f mesgul_denemesi="$sonraki" \
             ${{ inputs.model && format('-f model={0}', inputs.model) || '' }}
+
+  basarisiz_tekrar:
+    # Başarısız denemeden sonra (testler geçmedi) ajanı hemen yeniden başlatır; yeni çalışma taslaktan ve hata
+    # çıktısından devam eder. Sınır görevin kendisinde: 3. başarısızlıktan sonra ajan o görevde durur ve taslak yazmaz,
+    # bu yüzden zincir kendiliğinden biter. Kota dolduysa ya da Google meşgulse bu iş çalışmaz (onların kendi yolu var).
+    needs: ajan
+    if: always() && needs.ajan.outputs.tekrar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Ajanı yeniden başlat
+        run: |
+          gh workflow run ajan.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            ${{ inputs.model && format('-f model={0}', inputs.model) || '' }}
+          echo "Deneme başarısız oldu; ajan yeniden başlatıldı (yarım kalan işten devam eder)." >> "$GITHUB_STEP_SUMMARY"

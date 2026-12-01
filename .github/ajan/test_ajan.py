@@ -1771,6 +1771,18 @@ def test_workflow_treats_busy_like_quota_and_retries_at_most_three_times():
     assert "sleep 3600" in text and "kota.py" in text and "kayit/kota" in text
 
 
+
+def test_workflow_restarts_after_a_failed_attempt_until_the_third():
+    """01.12: G-091'in ilk denemesi 04:02'de başarısız oldu, ajan 5,5 saat hiç çalışmadı (zamanlanmış çalışma gelmedi).
+    Başarısız denemeden sonra (kota ya da meşgul değilse, taslakta 3'ten az başarısızlık varsa) kendini yeniden başlatır.
+    3. başarısızlıktan sonra durur: o zaman ajan taslak yazmaz, tekrar çıktısı oluşmaz."""
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "workflows" / "ajan.yml").read_text(encoding="utf-8")
+    assert "tekrar: ${{ steps.taslak.outputs.tekrar }}" in text
+    assert '"${{ job.status }}" = "failure"' in text and '"$basarisiz" -lt 3' in text
+    assert "basarisiz_tekrar:" in text and "needs.ajan.outputs.tekrar == 'true'" in text
+
 # --- Model zinciri ve günlük kota türü (30.11 akşam yoklaması) -----------------------------------------------------
 
 def test_default_chain_starts_with_the_newest_flash_and_has_more_daily_quota():
