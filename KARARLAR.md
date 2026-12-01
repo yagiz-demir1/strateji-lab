@@ -634,3 +634,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - Günlük kota türü belli oldu (01.12 gece): `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, yani istek sayısı
   (token değil); istekleri küçültmek kotayı artırmaz.
 
+## 2026-12-01 · İzleme listeleri JSON formatında veri/izleme_listeleri.json dosyasında saklanır.
+
+- **Neden:** Basit bir anahtar-değer yapısı (liste adı -> sembol listesi) için SQLite yerine hafif bir JSON dosyası yeterlidir ve elle düzenlenebilir. Atomik yazma (`os.replace`) ile veri kaybı önlenmiştir.
