@@ -148,3 +148,14 @@ def test_web_app_starts_without_the_modules_left_out_of_the_program():
     ) % (excluded,)
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
     assert result.returncode == 0, result.stderr[-3000:]
+
+
+def test_run_calls_freeze_support(monkeypatch):
+    """Windows'ta alt süreç başlatabilmek için freeze_support çağrılmalı."""
+    import multiprocessing
+
+    called = []
+    monkeypatch.setattr(multiprocessing, "freeze_support", lambda: called.append(True))
+    monkeypatch.setattr(masaustu, "main", lambda argv=None: 0)
+    assert masaustu.run() == 0
+    assert called == [True]

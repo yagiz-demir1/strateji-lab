@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import ntpath
 import os
 import socket
@@ -209,6 +210,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def run() -> int:
     """Çift tıklamayla açılan pencerede hata olursa pencere hemen kapanmasın, hata okunabilsin."""
+    multiprocessing.freeze_support()
     try:
         return main()
     except KeyboardInterrupt:
