@@ -287,7 +287,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         try:
             get_symbol(symbol)
         except KeyError:
-            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}")
+            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
 
         if period not in ("annual", "quarterly"):
             raise HTTPException(400, f"Geçersiz dönem: {period}. 'annual' veya 'quarterly' olmalıdır.")
@@ -301,7 +301,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 cache_dir=cache_dir,
             )
         except Exception as exc:
-            raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}")
+            raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
