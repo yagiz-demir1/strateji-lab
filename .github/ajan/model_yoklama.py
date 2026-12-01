@@ -8,7 +8,10 @@ model yok. Cevap veren her model için o modelin günlük kotasından 1 istek ha
 MISTRAL_API_KEY ve OPENROUTER_API_KEY varsa onların modelleri de (Mistral: kodlamaya uygun olanlar; OpenRouter:
 yönlendirici ve ücretsiz kodlama modelleri) birer istekle denenir.
 
-Kullanım: GEMINI_API_KEY=... [MISTRAL_API_KEY=...] [OPENROUTER_API_KEY=...] python3 model_yoklama.py [modeller] [sınır]
+GEMINI_UCRETLI_API_KEY varsa ücretli Gemini'ye de tek, küçük bir istek gönderilir.
+
+Kullanım: GEMINI_API_KEY=... [GEMINI_UCRETLI_API_KEY=...] [MISTRAL_API_KEY=...] [OPENROUTER_API_KEY=...]
+          python3 model_yoklama.py [modeller] [sınır]
 """
 
 from __future__ import annotations
@@ -26,7 +29,10 @@ OPENROUTER = "https://openrouter.ai/api/v1"
 # Kodlamaya uygun Mistral modelleri, tercih sırasıyla (hangisinin ücretsiz planda açık olduğu yoklamayla görülür).
 MISTRAL_PREFERRED = ["mistral-medium-latest", "devstral-medium-latest", "devstral-small-latest", "codestral-latest",
                      "magistral-medium-latest", "mistral-large-latest", "mistral-small-latest"]
-CODING_WORDS = ("coder", "deepseek", "qwen", "glm", "devstral", "kimi", "gpt-oss")
+# Kasım 2026 ücretsiz listesinde kodlamaya uygun olanlar da (nemotron-3-ultra, particle-1, flint, gemma-4-31b);
+# aynı ailenin gömme/sıralama modelleri ("embed", "rerank") hariç.
+CODING_WORDS = ("coder", "deepseek", "qwen", "glm", "devstral", "kimi", "gpt-oss", "nemotron-3-ultra", "particle-1",
+                "flint", "gemma-4-31b")
 AGENT_CHAIN = ["gemini-flash-latest", "gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-3.6-flash"]
 SKIP_WORDS = ("image", "tts", "live", "audio", "embedding", "native")
 
@@ -133,6 +139,11 @@ def main(argv: list[str]) -> int:
     lines += table([(m, *probe(key, m)) for m in candidates(listed, chain, limit)])
     flash = [m for m in listed if "flash" in m]
     lines += ["", "Anahtarın gördüğü Flash modelleri: " + (", ".join(f"`{m}`" for m in flash) or "—")]
+    paid_key = os.environ.get("GEMINI_UCRETLI_API_KEY", "")
+    if paid_key:  # ücretli anahtar: ajanın ücretli modeline tek, küçük istek (maliyeti bir kuruştan az)
+        paid_model = os.environ.get("AJAN_UCRETLI_MODEL", "").strip() or "gemini-3.8-flash"
+        lines += ["", "### Gemini (ücretli)", ""]
+        lines += table([(paid_model, *probe(paid_key, paid_model))])
     mistral_key = os.environ.get("MISTRAL_API_KEY", "")
     if mistral_key:
         try:

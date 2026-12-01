@@ -50,3 +50,32 @@ def test_openrouter_candidates_are_the_router_and_free_coding_models():
               "z-ai/glm-5-air:free"]
     assert model_yoklama.openrouter_candidates(listed, limit=3) == [
         "openrouter/free", "qwen/qwen3-coder:free", "deepseek/deepseek-v4:free"]
+
+
+def test_openrouter_candidates_include_november_2026_free_coding_models():
+    """Kasım 2026 ücretsiz listesindeki kodlamaya uygun modeller; gömme/sıralama modelleri değil."""
+    listed = ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-embed-8b:free",
+              "particle-ai/particle-1:free", "recursive/flint-v1.0:free", "google/gemma-4-31b-it:free",
+              "perplexity/pplx-decider-v1.3:free"]
+    assert model_yoklama.openrouter_candidates(listed, limit=5) == [
+        "openrouter/free", "nvidia/nemotron-3-ultra-550b-a55b:free", "particle-ai/particle-1:free",
+        "recursive/flint-v1.0:free", "google/gemma-4-31b-it:free"]
+
+
+def test_paid_gemini_is_probed_once_when_its_key_exists(monkeypatch, capsys):
+    calls = []
+
+    def fake_probe(key, model):
+        calls.append((key, model))
+        return 200, "{}", 1.0
+
+    monkeypatch.setattr(model_yoklama, "probe", fake_probe)
+    monkeypatch.setattr(model_yoklama, "list_models", lambda key: [])
+    monkeypatch.setenv("GEMINI_API_KEY", "ucretsiz")
+    monkeypatch.setenv("GEMINI_UCRETLI_API_KEY", "ucretli")
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    assert model_yoklama.main(["gemini-3.8-flash", "1"]) == 0
+    assert calls == [("ucretsiz", "gemini-3.8-flash"), ("ucretli", "gemini-3.8-flash")]
+    assert "### Gemini (ücretli)" in capsys.readouterr().out
+
