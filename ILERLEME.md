@@ -185,4 +185,5 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-01 (Claude): G-088 üç denemede bitmedi; G-089 … G-092 olarak bölündü, sahte finansal kaynak test sunucusuna eklendi.
 - 2026-12-01 (Claude): Ajan JavaScript birim testlerini (`tests/js/*.test.mjs`) de test dosyası sayıyor; pytest'te onları `tests/test_web_frontend.py` çalıştırır (G-089 bu yüzden başlamamıştı).
 - 2026-12-01 · G-089: Web: finansal sayı biçimleri (financials.js) · Öneri açıldı (ajan: gemini-3-flash-preview, 6 istek). Finansallar sekmesi için Türkçe sayı ve birim biçimlendirme modülü (financials.js) ve birim testleri eklendi.
+- 2026-12-01 (Claude): Ajan değişen .js dosyalarını `node --check` ile denetliyor; sözdizimi hatası dosya ve satırıyla düzeltme isteğine yazılır (G-090'da model hatanın yerini bulamadı).
 - 2026-12-01 · G-090: Web ekranı: Finansallar sekmesi (geçiş, adres, başlık, mesajlar) · Öneri açıldı (ajan: gemini-3-flash-preview, gemini-3.5-flash, 8 istek). G-090: Web arayüzünde Finansallar sekmesi geçişi, adres yönetimi ve özet başlığı eklendi.
