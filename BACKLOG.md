@@ -12,7 +12,9 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 "**Yapan:** Claude" yazan görevleri ajan almaz (bkz. `KARARLAR.md`).
 
-## [ ] G-084: Web ekranı: sağ panelde kendi listelerim
+## [ertelendi] G-084: Web ekranı: sağ panelde kendi listelerim
+
+Ertelendi (2026-12-01, Claude; Yağız: önce gerekli işler): ajan taslakta (taslak/G-084) `app.js`'yi baştan yazıp var olan web ekranı özelliklerini bozdu (finansal tablolar ve gösterge menüsü tarayıcı testleri düştü). Yeniden açılırken görev küçültülmeli ve `app.js`'de sadece liste paneli değişmeli; taslak kullanılmamalı.
 
 Önce G-083 bitmeli.
 
