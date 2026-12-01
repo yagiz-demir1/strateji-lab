@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import ast
 import base64
+import difflib
+import itertools
 import json
 import os
 import re
@@ -1462,6 +1464,46 @@ def js_syntax_errors(root: Path, paths: list[str],
                 errors.append("\n".join(lines).replace(str(copy), rel))
     return errors
 
+
+# 01.12 (G-067): modelin bozduğu Türkçe harfler. Bu harfler Türkçe metinde hiç geçmez.
+MOJIBAKE_MAP = {"Ř": "ş", "ř": "ş", "đ": "ğ", "Đ": "Ğ", "Ġ": "Ö"}
+MOJIBAKE_RE = re.compile("[" + "".join(MOJIBAKE_MAP) + "]+")
+# ç/ö/ü yerine yazılan görünmez denetim karakterleri (U+0080–U+009F); hangi harf olduğu sözlükten bulunur.
+HIDDEN_RE = re.compile(r"\w*[\x80-\x9f][\w\x80-\x9f]*")
+HIDDEN_CANDIDATES = "çöüÇÖÜşğ"
+
+
+def repair_mojibake(text: str, vocabulary: set[str]) -> tuple[str, list[str]]:
+    """Modelin bozduğu Türkçe harfleri onarır (01.12, G-067): "Ř" → "ş", "đ" → "ğ", "Ġ" → "Ö" her zaman;
+    görünmez U+0080–U+009F karakterli kelime, harf adayları denenip depoda geçen kelimeye çevrilir (bulunamazsa
+    dokunulmaz)."""
+    fixed: list[str] = []
+    known = {word.lower() for word in vocabulary}
+
+    def mapped(match: re.Match) -> str:
+        repaired = "".join(MOJIBAKE_MAP[ch] for ch in match.group(0))
+        fixed.append(f"{match.group(0)} → {repaired}")
+        return repaired
+
+    text = MOJIBAKE_RE.sub(mapped, text)
+
+    def hidden(match: re.Match) -> str:
+        word = match.group(0)
+        slots = [i for i, ch in enumerate(word) if "\x80" <= ch <= "\x9f"]
+        if len(slots) > 3:
+            return word
+        for combo in itertools.product(HIDDEN_CANDIDATES, repeat=len(slots)):
+            letters = list(word)
+            for i, ch in zip(slots, combo):
+                letters[i] = ch
+            candidate = "".join(letters)
+            if candidate.lower() in known:
+                fixed.append(f"{word!r} → {candidate}")
+                return candidate
+        return word
+
+    return HIDDEN_RE.sub(hidden, text), fixed
+
 def removed_comments(original: str | None, new: str) -> list[str]:
     """Var olan dosyada bulunup yeni hâlinde artık olmayan yorum satırları (# ...)."""
     if not original:
@@ -1471,6 +1513,56 @@ def removed_comments(original: str | None, new: str) -> list[str]:
     remaining = set(comments(new))
     return [line for line in comments(original) if line not in remaining]
 
+
+
+# Dosya türüne göre tam satır açıklama başlangıçları (restore_deleted_comments).
+COMMENT_PREFIXES = {".py": ("#",), ".js": ("//",), ".mjs": ("//",), ".css": ("/*",)}
+
+
+def restore_deleted_comments(original: str | None, new: str, prefixes) -> tuple[str, int]:
+    """Var olan dosyada silinen açıklama ve boş satırları yerine koyar; kod değişikliklerine dokunmaz (01.12).
+
+    Neden: ajan istemdeki uyarıya rağmen görevle ilgisiz açıklama ve boş satırları siliyordu (G-090 … G-092, G-072);
+    inceleme her seferinde dosyayı main'den yeniden kurmayı gerektiriyordu.
+    - Sadece açıklama/boş satırdan oluşan silinmiş blok yerine konur. Kodla birlikte silinen açıklama silinmiş kalır.
+    - Değiştirilmiş blokta eski bloktaki kod satırı sayısı yeni bloktakine eşitse açıklama/boş satırlar eski
+      yerlerine, kod satırları yeni hâliyle sırayla yerleştirilir; eşit değilse blok olduğu gibi kalır.
+    Döner: (metin, yerine konan satır sayısı).
+    """
+    if not original:
+        return new, 0
+    prefixes = (prefixes,) if isinstance(prefixes, str) else tuple(prefixes)
+
+    def soft(line: str) -> bool:
+        stripped = line.strip()
+        return not stripped or stripped.startswith(prefixes)
+
+    old_lines, new_lines = original.splitlines(), new.splitlines()
+    out: list[str] = []
+    restored = 0
+    matcher = difflib.SequenceMatcher(None, old_lines, new_lines, autojunk=False)
+    for op, i1, i2, j1, j2 in matcher.get_opcodes():
+        old_block, new_block = old_lines[i1:i2], new_lines[j1:j2]
+        if op == "delete" and all(soft(line) for line in old_block):
+            out += old_block
+            restored += len(old_block)
+        elif op == "replace" and any(soft(line) for line in old_block):
+            old_code = [line for line in old_block if not soft(line)]
+            new_code = [line for line in new_block if not soft(line)]
+            if len(old_code) == len(new_code) and not any(soft(line) for line in new_block):
+                code = iter(new_code)
+                for line in old_block:
+                    if soft(line):
+                        out.append(line)
+                        restored += 1
+                    else:
+                        out.append(next(code))
+            else:
+                out += new_block
+        else:
+            out += new_block
+    text = "\n".join(out) + ("\n" if new.endswith("\n") else "")
+    return (text, restored) if restored else (new, 0)
 
 RUFF_RULES = "E9,F63,F7,F82,F401,F811,F841"  # sözdizimi, tanımsız ad, kullanılmayan içe aktarma/değişken
 
@@ -2038,9 +2130,10 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
         target = root / rel
         if target.suffix in VOCAB_SUFFIXES and target.is_file():
             text = target.read_text(encoding="utf-8")
-            split_text, split_fixed = repair_split_words(text, vocabulary)
+            moji_text, moji_fixed = repair_mojibake(text, vocabulary)
+            split_text, split_fixed = repair_split_words(moji_text, vocabulary)
             new_text, fixed = repair_dotless_i(split_text, vocabulary)
-            fixed = split_fixed + fixed
+            fixed = moji_fixed + split_fixed + fixed
             if fixed:
                 repairs[rel] = (text, new_text, fixed)
     if repairs:
@@ -2054,6 +2147,27 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
             for rel, (old_text, _, _) in repairs.items():
                 (root / rel).write_text(old_text, encoding="utf-8")
             warnings.append(f"Bozulmuş olabilecek Türkçe harfler (düzeltme testleri bozduğu için yapılmadı): {details}")
+    # a2) Silinen açıklama ve boş satırlar yerine konur (ajan görevle ilgisiz olanları siliyordu); testler bozulursa
+    #     geri alınır ve sadece uyarılır.
+    restorations = {}
+    for rel, text in writer.originals.items():
+        prefixes = COMMENT_PREFIXES.get(PurePosixPath(rel).suffix)
+        if prefixes and text and (root / rel).is_file():
+            current = (root / rel).read_text(encoding="utf-8")
+            restored_text, count = restore_deleted_comments(text, current, prefixes)
+            if count:
+                restorations[rel] = (current, restored_text, count)
+    if restorations:
+        for rel, (_, restored_text, _) in restorations.items():
+            (root / rel).write_text(restored_text, encoding="utf-8")
+        still_passing, _ = run_pytest(root)
+        details = ", ".join(f"`{rel}` ({count})" for rel, (_, _, count) in restorations.items())
+        if still_passing:
+            warnings.append(f"Silinen açıklama ve boş satırlar yerine kondu: {details}")
+        else:
+            for rel, (current, _, _) in restorations.items():
+                (root / rel).write_text(current, encoding="utf-8")
+            warnings.append(f"Silinen açıklama ve boş satırlar var (yerine koymak testleri bozduğu için yapılmadı): {details}")
     # b) Silinen açıklamalar (ajan görevle ilgisiz yorumları silebiliyor).
     for rel, text in writer.originals.items():
         if rel.endswith(".py") and (root / rel).is_file():

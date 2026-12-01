@@ -1099,7 +1099,10 @@ def test_run_warns_when_many_comments_are_removed(tmp_path):
                         "notes": "", "summary": "ok"}])
     result = run_agent(root, model)
     assert result.ok, result.message
-    assert "3 yorum satırı silindi" in " ".join(result.details)
+    # 01.12'den beri silinen açıklamalar yerine konur (restore_deleted_comments); uyarı bunu söyler.
+    text = (root / "src" / "pkg" / "add.py").read_text(encoding="utf-8")
+    assert "# Negatif sayılar da olur." in text and "return a + b" in text
+    assert "Silinen açıklama ve boş satırlar yerine kondu: `src/pkg/add.py`" in " ".join(result.details)
 
 
 def test_ruff_findings_uses_runner_and_filters_lines(tmp_path):
@@ -1927,4 +1930,58 @@ def test_js_syntax_errors_name_the_file_and_line(tmp_path):
     assert len(errors) == 1
     assert "src/static/js/bozuk.js:3" in errors[0]
     assert "Unexpected token" in errors[0]
+
+
+def test_deleted_comment_and_blank_lines_are_put_back():
+    """01.12 (G-090…G-092, G-072): ajan var olan dosyalarda görevle ilgisiz açıklama ve boş satırları siliyordu.
+    Sadece açıklama/boş satırdan oluşan silinmiş bloklar yerine konur; kod değişiklikleri olduğu gibi kalır."""
+    original = ("def f(x):\n"
+                "    # Neden: önbellek eski kalmasın.\n"
+                "    y = x + 1\n"
+                "\n"
+                "    return y  # sonuç\n"
+                "\n"
+                "\n"
+                "def g():\n"
+                "    return 2\n")
+    new = ("def f(x):\n"
+           "    y = x + 2\n"
+           "    return y\n"
+           "\n"
+           "\n"
+           "def g():\n"
+           "    return 2\n")
+    text, restored = ajan.restore_deleted_comments(original, new, "#")
+    assert text == ("def f(x):\n"
+                    "    # Neden: önbellek eski kalmasın.\n"
+                    "    y = x + 2\n"
+                    "\n"
+                    "    return y\n"
+                    "\n"
+                    "\n"
+                    "def g():\n"
+                    "    return 2\n")
+    assert restored == 2
+
+
+def test_deleted_code_with_comments_stays_deleted_and_js_comments_return():
+    original = "a = 1\n# eski yol\nb = eski()\nc = 3\n"
+    new = "a = 1\nc = 3\n"
+    assert ajan.restore_deleted_comments(original, new, "#") == (new, 0)
+    js_original = "const a = 1;\n// Neden: × düğmesi tıklanamaz olur.\nconst b = 2;\n"
+    js_new = "const a = 1;\nconst b = 3;\n"
+    assert ajan.restore_deleted_comments(js_original, js_new, "//") == (
+        "const a = 1;\n// Neden: × düğmesi tıklanamaz olur.\nconst b = 3;\n", 1)
+
+
+def test_repair_mojibake_fixes_g067_corruption():
+    """01.12 (G-067): model "ş" yerine "Ř", "ğ" yerine "đ", "Ö" yerine "Ġ" ve ç/ö/ü yerine görünmez \\x81 yazdı."""
+    vocab = {"yönetimi", "modülü", "geçerli", "güncelleme", "değiştirilemez", "yerleşik", "örnek"}
+    text = "İzleme listeleri y\x81netimi mod\x81l\x81. Ġrnek: ge\x81erli, g\x81ncelleme; yerleŘik deđiŘtirilemez."
+    fixed_text, fixed = ajan.repair_mojibake(text, vocab)
+    assert fixed_text == "İzleme listeleri yönetimi modülü. Örnek: geçerli, güncelleme; yerleşik değiştirilemez."
+    assert fixed
+    # Sözlükte olmayan \\x81'li kelimeye tahminle dokunulmaz; bozuk harf haritası her zaman uygulanır.
+    assert ajan.repair_mojibake("abc\x81d ŘŘ", set()) == ("abc\x81d şş", ["ŘŘ → şş"])
+    assert ajan.repair_mojibake("Düz metin", vocab) == ("Düz metin", [])
 
