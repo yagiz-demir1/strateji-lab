@@ -35,3 +35,8 @@ export function fetchIndicatorData(name, symbol, timeframe, params = {}) {
   }
   return getJson(`/api/indicator?${query}`);
 }
+
+export function fetchFinancials(symbol, period = 'annual') {
+  const query = new URLSearchParams({ symbol, period });
+  return getJson(`/api/financials?${query}`);
+}

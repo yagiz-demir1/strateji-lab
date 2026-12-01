@@ -97,6 +97,12 @@ a:hover { color: #ffffff; }
 .durum.hata { color: #f5d27a; border-color: #5c4a12; background: #2a2410; }
 .durum:empty { display: none; }
 
+/* Finansallar sekmesi (G-090) */
+.finansallar { flex: 1; display: flex; flex-direction: column; padding: 30px; overflow-y: auto; background: var(--zemin); }
+.finansal-baslik { font-size: 20px; font-weight: 600; color: #fff; margin-bottom: 24px; }
+.finansal-mesaj { padding: 40px; text-align: center; color: var(--soluk); border: 1px solid var(--kenar); border-radius: 12px; font-size: 14px; }
+.finansal-mesaj:empty { display: none; }
+
 .alt-panel { flex: 0 0 130px; border-top: 1px solid var(--kenar); }
 .alt-sekmeler { display: flex; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--kenar); }
 .alt-sekme { padding: 7px 10px; color: var(--soluk); background: transparent; border: 0; border-bottom: 2px solid transparent; }
@@ -126,3 +132,6 @@ a:hover { color: #ffffff; }
 .liste-baslik { display: flex; justify-content: space-between; padding: 4px 12px; color: var(--soluk); font-size: 11px; border-bottom: 1px solid var(--izgara); }
 .sembol-listesi button:hover { background: var(--kontrol); }
 .sembol-listesi button[aria-current="true"] { background: var(--kontrol); }
+
+/* hidden özelliği display kuralı olan bölümlerde de çalışsın (G-090: grafik alanı / Finansallar). */
+[hidden] { display: none !important; }
