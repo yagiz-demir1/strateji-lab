@@ -1,4 +1,4 @@
-"""SQLite veritabanı üzerinde backtest sonuçlarını ve arayüz denemelerini saklama ve okuma işlemleri (G-026, G-032, G-035, G-039)."""
+"""SQLite veritabanı üzerinde backtest sonuçlarını, arayüz denemelerini ve deneyleri saklama ve okuma işlemleri (G-026, G-032, G-035, G-039, G-049)."""
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -11,7 +11,7 @@ import pandas as pd
 
 
 def _get_connection(db_path: str) -> sqlite3.Connection:
-    """SQLite bağlantısı açar ve gerekirse runs ve trials tablolarını oluşturur veya eksik sütunları ekler."""
+    """SQLite bağlantısı açar ve gerekirse runs, trials ve experiments tablolarını oluşturur veya eksik sütunları ekler."""
     conn = sqlite3.connect(db_path)
     conn.execute(
         """
@@ -63,6 +63,36 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS experiments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TEXT,
+            spec TEXT,
+            spec_hash TEXT,
+            code_version TEXT,
+            data_hash TEXT,
+            period TEXT,
+            asset TEXT,
+            strategy TEXT,
+            trial_id INTEGER,
+            n_days INTEGER,
+            total_return REAL,
+            sharpe REAL,
+            max_drawdown REAL,
+            trades INTEGER,
+            hit_rate REAL,
+            bench_total_return REAL,
+            bench_sharpe REAL,
+            bench_max_drawdown REAL,
+            ex_sr_daily REAL,
+            ex_ret_skew REAL,
+            ex_ret_kurt REAL,
+            result TEXT
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS experiments_spec_hash ON experiments (spec_hash)")
     # Eski veritabanlarında yeni sütunlar yoksa ekle (Migration)
     cursor = conn.cursor()
     cursor.execute("PRAGMA table_info(runs)")
@@ -247,3 +277,42 @@ def count_trials(db_path: str, period: str) -> int:
         )
         row = cursor.fetchone()
         return int(row[0]) if row else 0
+
+
+EXPERIMENT_COLUMNS = [
+    "created_at", "spec", "spec_hash", "code_version", "data_hash", "period", "asset", "strategy", "trial_id",
+    "n_days", "total_return", "sharpe", "max_drawdown", "trades", "hit_rate", "bench_total_return",
+    "bench_sharpe", "bench_max_drawdown", "ex_sr_daily", "ex_ret_skew", "ex_ret_kurt", "result",
+]
+
+
+def save_experiment(db_path: str, record: dict) -> int:
+    """Bir deney kaydını experiments tablosuna yazar ve id döndürür (G-049).
+
+    Sözlük değerleri (spec, result) JSON metni olarak saklanır; eksik sütunlar NULL kalır.
+    """
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    values = []
+    for column in EXPERIMENT_COLUMNS:
+        value = record.get(column)
+        if column == "created_at" and not value:
+            value = datetime.now(timezone.utc).isoformat()
+        if isinstance(value, (dict, list)):
+            value = json.dumps(value, ensure_ascii=False, sort_keys=True)
+        values.append(_to_sql_value(value))
+
+    with closing(_get_connection(db_path)) as conn:
+        cursor = conn.execute(
+            f"INSERT INTO experiments ({', '.join(EXPERIMENT_COLUMNS)}) VALUES ({', '.join('?' * len(values))})",
+            values,
+        )
+        conn.commit()
+        return cursor.lastrowid
+
+
+def load_experiments(db_path: str) -> pd.DataFrame:
+    """experiments tablosunu DataFrame olarak döndürür (G-049); veritabanı yoksa FileNotFoundError."""
+    if not Path(db_path).exists():
+        raise FileNotFoundError(f"Sonuç veritabanı bulunamadı: {db_path}")
+    with closing(_get_connection(db_path)) as conn:
+        return pd.read_sql_query("SELECT * FROM experiments ORDER BY id", conn)

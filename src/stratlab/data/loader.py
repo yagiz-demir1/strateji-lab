@@ -65,7 +65,10 @@ def load_prices(
     cache_path = Path(cache_dir) / f"{ticker}.csv"
     meta_path = Path(cache_dir) / f"{ticker}.json"
 
-    cached = pd.read_csv(cache_path, index_col=0, parse_dates=True) if cache_path.exists() else _normalize(None)
+    # float_precision="round_trip": CSV'den okunan sayı yazılanla bit bit aynı olur (G-049: ilk indirme ile
+    # önbellekten okuma aynı sonucu ve aynı veri özetini vermeli).
+    cached = (pd.read_csv(cache_path, index_col=0, parse_dates=True, float_precision="round_trip")
+              if cache_path.exists() else _normalize(None))
     coverage = _read_coverage(meta_path, cached)
 
     parts = [cached]

@@ -1,4 +1,4 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045)."""
+"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049)."""
 
 import pandas as pd
 from stratlab.data.loader import load_prices
@@ -6,6 +6,7 @@ from stratlab.data.cleaning import clean_prices
 from stratlab.strategies import STRATEGIES
 from stratlab.ui.params import build_strategy
 from stratlab.strategies.rules import rule_positions
+from stratlab.strategies.registry import get as get_strategy
 from stratlab.engine.backtest import run_backtest
 from stratlab.metrics import (
     total_return,
@@ -31,6 +32,7 @@ def run_selected(
     params: dict | None = None,
     rules: tuple | None = None,
     cutoff: str | None = None,
+    strategy_spec: dict | None = None,
 ) -> dict:
     """Seçilen varlık ve strateji için backtest çalıştırır.
 
@@ -40,6 +42,9 @@ def run_selected(
     bu parametrelerle kurulur; verilmezse STRATEGIES'teki varsayılan sürüm kullanılır. rules = (giriş, çıkış)
     verilirse strateji yerine kural kurucu (G-042) kullanılır; dönem kesmesi aynı biçimde uygulanır.
     cutoff verilirse dönem sınırı bu tarihtir (G-045); verilmezse kayan 2 yıl (G-030).
+    strategy_spec = {"name": ..., "params": {...}} verilirse pozisyonlar kayıt sistemindeki stratejiyle
+    (G-047; kombinasyon ve kural dahil) bütün fiyat tablosundan hesaplanır (G-049).
+    "full_close": dönem kesmesinden önceki temizlenmiş kapanış serisi (veri özeti için).
     """
     df = load_prices(ticker, start, end, source=source, cache_dir=cache_dir)
     
@@ -50,7 +55,10 @@ def run_selected(
         raise ValueError("Temizlik sonrası veri boş kaldı.")
 
     close = df["close"]
-    if rules is not None:
+    full_close = close
+    if strategy_spec is not None:
+        positions = get_strategy(strategy_spec["name"]).func(df, **strategy_spec.get("params", {}))
+    elif rules is not None:
         positions = rule_positions(df, rules[0], rules[1])
     else:
         strat_func = build_strategy(strategy, params) if params is not None else STRATEGIES[strategy]
@@ -102,4 +110,5 @@ def run_selected(
         "notes": notes,
         "prices": df,
         "positions": positions,
+        "full_close": full_close,
     }

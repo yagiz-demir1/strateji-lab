@@ -193,3 +193,9 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 - **Karar:** final dönemi 2024-11-29 ve sonrasıdır (G-045). Sınır sadece bir final testi yapıldıktan sonra, bu dosyaya yazılan bir kararla ileri alınır.
 - **Neden:** "son 2 yıl" her gün bugüne göre hesaplandığı için sınır her gün kayıyor ve final verisi zamanla geliştirme dönemine geçiyordu. Sabit sınırda yeni gelen veri final dönemine eklenir; geliştirme verisi değişmez.
+
+## 2026-12-01 · Deney tanımı kanonik biçimde saklanır; varsayılanlar bugüne bağlı değildir (G-049)
+
+- **Karar:** `validate_spec` tanımı tek biçime getirir: verilmeyen strateji parametreleri varsayılanlarla yazılır, sayılar tek türe çevrilir; özet bu biçimin SHA-256'sıdır. Varsayılanlar sabittir: başlangıç 2015-01-01, bitiş (geliştirme dönemi) final sınırı 2024-11-29, maliyet 10 bps. Final deneyinde bitiş tarihi açıkça verilmelidir.
+- **Neden:** Aynı deneyi anlatan farklı yazımlar aynı özeti vermeli; "bugün" varsayılanı aynı tanımın özetini ve sonucunu her gün değiştirirdi. Final verisi zamanla uzadığı için açık bitiş tarihi olmadan final sonucu tekrar üretilemez.
+- **Not:** Aynı tanım iki kez çalışırsa iki deneme sayılır (arayüzle aynı kural). Faz 3'te araştırma ajanı için deneme sayısı farklı özetlerin sayısıyla da hesaplanabilir.
