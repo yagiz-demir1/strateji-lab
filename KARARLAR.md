@@ -698,4 +698,5 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   - **Neden:** İki kez üst üste çalıştırma (G-053, 29.11) testin önceki çalışmadan kalan dosyaya bağlı olmasını yakalamak içindi; bunun kaynağı testin depoya iz bırakması. Doğrudan denetim milisaniyeler sürüyor; ikinci çalıştırma her seferinde ~55 sn'ydi (görev başına 1–3 kez). İş akışındaki doğrulama adımı da kaldırıldığı için (Sadeleştirme 1) ikinci çalıştırmanın asıl gerekçesi kalmadı.
   - Bugünkü testler depoya hiçbir şey yazmıyor (yerelde denendi: 1233 test, iz yok).
 - **Ölçüm (01.12):** CI "Testler" ~126 sn → ~66 sn (iki paralel iş + kurulu paket önbelleği; kurulum 28 → 9 sn). Ajan görev başına: iş akışındaki tekrar test (~50 sn) ve ajan içindeki ikinci çalıştırmalar (~55 sn × 1–3) kalktı.
+- **Tarayıcı testlerinde bekleme sınırı 10 sn** (Playwright varsayılanı 30 sn; `tests/tarayici/sayfa.py`, `DEFAULT_TIMEOUT`). Ekran bozulunca her test 30 sn bekliyordu: ajanın G-084 denemesi bu yüzden 28 dakika sürdü. Sayfa sahte veriyle yerelde 1–2 sn'de geliyor.
 
