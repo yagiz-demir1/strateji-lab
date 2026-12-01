@@ -2012,7 +2012,7 @@ Giriş ve yayın (en son):
 
 **Örnek girdi → çıktı:** `veri/stratejiler/rsi_dip.json` (`{"name": "rsi_dip", "giris": "rsi(close, 14) < 30", "cikis": "rsi(close, 14) > 50", "yon": "uzun", "hypothesis": "..."}`) → `load_card_strategies()` → `["kart:rsi_dip"]`; `python -m stratlab.batch --strategies all` çalıştırmasında `kart:rsi_dip` satırları
 
-## [ ] G-067: İzleme listelerinin kaydı
+## [x] G-067: İzleme listelerinin kaydı
 
 **Hedef:** Kullanıcının sembol listeleri (izleme listesi) kaydedilsin, düzenlensin ve silinsin. (29.11 akşamı daraltıldı: Streamlit'te çoklu grafik sayfası yazılmaz; listeleri yeni web arayüzünün sağ paneli kullanır. Bkz. KARARLAR, yeni hedef.)
 
