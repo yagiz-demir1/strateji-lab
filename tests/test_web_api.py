@@ -1,4 +1,4 @@
-"""G-074, G-078, G-082: Web arka ucu (FastAPI): sembol listesi, mum, gösterge ve saatlik veri API'si.
+"""G-074, G-078, G-082, G-087: Web arka ucu (FastAPI): sembol listesi, mum, gösterge, saatlik veri ve finansallar API'si.
 
 Testler internete çıkmaz: sahte fiyat kaynakları ve geçici veri deposu kullanılır.
 """
@@ -25,12 +25,18 @@ def fake_prices():
 
 
 def two_bist_days_hourly():
-    """2–3 Kasım 2026, 10:00–17:00 arası 8'er saatlik mum (İstanbul saati)."""
-    index = pd.DatetimeIndex([pd.Timestamp(f"2026-11-0{day} {hour}:00", tz=IST)
-                              for day in (2, 3) for hour in range(10, 18)])
-    base = pd.Series([100.0 + i for i in range(len(index))], index=index, dtype=float)
-    return pd.DataFrame({"open": base, "high": base + 0.5, "low": base - 0.5, "close": base + 0.25,
-                         "volume": pd.Series([10.0 * (i + 1) for i in range(len(index))], index=index)})
+    """İki işlem günlük sahte saatlik veri üretir."""
+    idx = pd.DatetimeIndex([
+        pd.Timestamp(f"2026-11-0{day} {hour}:00", tz=IST)
+        for day in (2, 3) for hour in range(10, 18)
+    ], name="date")
+    return pd.DataFrame({
+        "open": [100.0 + i for i in range(16)],
+        "high": [100.5 + i for i in range(16)],
+        "low": [99.5 + i for i in range(16)],
+        "close": [100.25 + i for i in range(16)],
+        "volume": [10.0 * (i + 1) for i in range(16)],
+    }, index=idx, dtype=float)
 
 
 class CountingSource:
@@ -397,3 +403,105 @@ def test_indicator_uses_the_same_cleaned_candles_as_the_chart(tmp_path):
     candle_times = [c["time"] for c in candles]
     assert set(times) <= set(candle_times) and times == sorted(times)
     assert len(times) == len(candle_times) - 2  # 3 günlük ortalama: ilk 2 mum boş
+
+
+# --- G-087: Finansallar API Testleri --------------------------------------------------------------
+
+class FakeFinancialsSource:
+    """get_financials için sahte veri kaynağı."""
+
+    def __init__(self, error=None):
+        self.calls = 0
+        self.error = error
+
+    def __call__(self, symbol):
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        years = [pd.Timestamp("2024-12-31"), pd.Timestamp("2023-12-31")]
+        q_dates = [pd.Timestamp("2024-09-30"), pd.Timestamp("2024-06-30")]
+        return {
+            "income_annual": pd.DataFrame({"Total Revenue": [500.0, 400.0], "Net Income": [50.0, 40.0]}, index=years).T,
+            "income_quarterly": pd.DataFrame({"Total Revenue": [150.0, 120.0]}, index=q_dates).T,
+            "balance_annual": pd.DataFrame({"Stockholders Equity": [300.0, 250.0]}, index=years).T,
+            "balance_quarterly": None,
+            "cashflow_annual": pd.DataFrame({"Free Cash Flow": [20.0, 15.0]}, index=years).T,
+            "cashflow_quarterly": pd.DataFrame(),
+            "info": {"marketCap": 1_000_000.0, "trailingPE": 10.0, "financialCurrency": "USD"}
+        }
+
+
+def test_financials_annual_and_quarterly(tmp_path):
+    source = FakeFinancialsSource()
+    client = TestClient(create_app(store_root=tmp_path / "depo", financials_source=source))
+
+    # Yıllık tablo testi
+    res_annual = client.get("/api/financials", params={"symbol": "AAPL", "period": "annual"})
+    assert res_annual.status_code == 200
+    data_annual = res_annual.json()
+    assert data_annual["available"] is True
+    assert data_annual["symbol"] == "AAPL"
+    assert data_annual["period"] == "annual"
+    assert data_annual["columns"] == ["2023", "2024"]
+    rev = next(r for r in data_annual["income"] if r["key"] == "revenue")
+    assert rev["values"] == [400.0, 500.0]
+    assert data_annual["stats"]["market_cap"] == 1_000_000.0
+
+    # Çeyreklik tablo testi
+    res_q = client.get("/api/financials", params={"symbol": "AAPL", "period": "quarterly"})
+    assert res_q.status_code == 200
+    data_q = res_q.json()
+    assert data_q["period"] == "quarterly"
+    assert data_q["columns"] == ["2024 Ç2", "2024 Ç3"]
+
+
+def test_financials_caching_under_store_root(tmp_path):
+    source = FakeFinancialsSource()
+    store_root = tmp_path / "depo"
+    client = TestClient(create_app(store_root=store_root, financials_source=source))
+
+    # İlk çağrı
+    res1 = client.get("/api/financials", params={"symbol": "AAPL"})
+    assert res1.status_code == 200
+    assert source.calls == 1
+    cache_files = list((store_root / "finansallar").glob("*.json"))
+    assert len(cache_files) == 1
+
+    # İkinci çağrı önbellekten gelmeli
+    res2 = client.get("/api/financials", params={"symbol": "AAPL"})
+    assert res2.status_code == 200
+    assert source.calls == 1
+
+
+def test_financials_non_stock_asset_returns_200_without_source(tmp_path):
+    source = FakeFinancialsSource()
+    client = TestClient(create_app(store_root=tmp_path / "depo", financials_source=source))
+
+    res = client.get("/api/financials", params={"symbol": "XU100.IS"})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["available"] is False
+    assert "finansal tablo yok" in data["message"].lower()
+    assert source.calls == 0
+
+
+def test_financials_error_cases(tmp_path):
+    source = FakeFinancialsSource()
+    client = TestClient(create_app(store_root=tmp_path / "depo", financials_source=source))
+
+    # Bilinmeyen sembol -> 404
+    res_404 = client.get("/api/financials", params={"symbol": "GEÇERSİZ_SEMBOL"})
+    assert res_404.status_code == 404
+
+    # Geçersiz dönem -> 400
+    res_400 = client.get("/api/financials", params={"symbol": "AAPL", "period": "aylik"})
+    assert res_400.status_code == 400
+    assert "aylik" in res_400.json()["detail"]
+
+    # Kaynak hatası -> 502
+    err_source = FakeFinancialsSource(error=ConnectionError("veri sağlayıcı çöktü"))
+    err_client = TestClient(create_app(store_root=tmp_path / "depo_err", financials_source=err_source))
+    res_502 = err_client.get("/api/financials", params={"symbol": "AAPL"})
+    assert res_502.status_code == 502
+    assert "AAPL" in res_502.json()["detail"]
+    assert "veri sağlayıcı çöktü" in res_502.json()["detail"]

@@ -180,3 +180,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-01 (Claude): KARARLAR.md onarıldı (#125'te boş metin değiştirilince 25 MB'a çıkmıştı; ajanın istekleri dev boyuta ulaşıyordu); boyut testi eklendi. Mistral'in ücretsiz API planı olmadığı görüldü, kapalı kalıyor.
 - 2026-12-01 · G-082: Web: saatlik zaman dilimleri (1s, 2s, 4s) · Öneri açıldı (ajan: gemini-3.8-flash, 3 istek). G-082: Web uygulamasına saatlik zaman dilimleri (1s, 2s, 4s) entegre edildi.
 - 2026-12-01 (Claude): Ajan bölünmüş Türkçe kelimeleri, "ñ"yi ve Türkçe harflerin HTML kodlarını da onarıyor (G-069'da görüldü).
+- 2026-12-01 · G-087: Web API: finansal tablolar · Öneri açıldı (ajan: gemini-3.8-flash, 2 istek). G-087: Web API'sine finansal tablolar ve oranlar uç noktası (/api/financials) eklendi.
