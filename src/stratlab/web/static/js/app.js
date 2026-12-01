@@ -257,7 +257,8 @@ function setupIndicatorMenu() {
       addIndicator(def.name);
       menu.style.display = 'none';
     };
-    return b;n  }));
+    return b;
+  }));
 
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.style.display = 'none'; });
   document.addEventListener('click', (e) => {
@@ -355,7 +356,7 @@ function renderTimeframes() {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = tf.label;
-    button.title = tf.ready ? tf.title : `${tf.title} (saatlik veri hazır olunca açılacak)`;
+    button.title = tf.title;
     button.disabled = !tf.ready;
     button.setAttribute('aria-pressed', String(tf.code === state.timeframe));
     button.addEventListener('click', () => {

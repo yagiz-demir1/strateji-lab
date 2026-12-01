@@ -1,4 +1,4 @@
-// G-075: timeframes.js (node --test).
+// G-075, G-082: timeframes.js (node --test).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TIMEFRAMES, DEFAULT_TIMEFRAME, timeframeByCode, isIntraday } from '../../src/stratlab/web/static/js/timeframes.js';
@@ -8,8 +8,8 @@ test('taslaktaki altı zaman dilimi sırayla', () => {
   assert.deepEqual(TIMEFRAMES.map((t) => t.code), ['1h', '2h', '4h', '1d', '1w', '1mo']);
 });
 
-test('saatlikler G-076 bitene kadar kapalı, günlükler açık', () => {
-  assert.deepEqual(TIMEFRAMES.filter((t) => t.ready).map((t) => t.code), ['1d', '1w', '1mo']);
+test('tüm zaman dilimleri (saatlikler dahil) artık hazır', () => {
+  assert.deepEqual(TIMEFRAMES.filter((t) => t.ready).map((t) => t.code), ['1h', '2h', '4h', '1d', '1w', '1mo']);
   assert.equal(DEFAULT_TIMEFRAME, '1d');
 });
 

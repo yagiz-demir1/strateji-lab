@@ -1,15 +1,19 @@
-"""G-074, G-078: Web arka ucu (FastAPI): sembol listesi, mum ve gösterge API'si.
+"""G-074, G-078, G-082: Web arka ucu (FastAPI): sembol listesi, mum, gösterge ve saatlik veri API'si.
 
-Testler internete çıkmaz: sahte fiyat kaynağı ve geçici veri deposu kullanılır.
+Testler internete çıkmaz: sahte fiyat kaynakları ve geçici veri deposu kullanılır.
 """
 
 import mimetypes
+import os
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+import stratlab.data.intraday as intraday
 from stratlab.data.symbols import load_symbols
 from stratlab.web.app import create_app
+
+IST = "Europe/Istanbul"
 
 
 def fake_prices():
@@ -18,6 +22,15 @@ def fake_prices():
     close = pd.Series([100.0 + i for i in range(10)], index=index)
     return pd.DataFrame({"open": close - 0.5, "high": close + 1, "low": close - 1, "close": close,
                          "volume": 1000.0})
+
+
+def two_bist_days_hourly():
+    """2–3 Kasım 2026, 10:00–17:00 arası 8'er saatlik mum (İstanbul saati)."""
+    index = pd.DatetimeIndex([pd.Timestamp(f"2026-11-0{day} {hour}:00", tz=IST)
+                              for day in (2, 3) for hour in range(10, 18)])
+    base = pd.Series([100.0 + i for i in range(len(index))], index=index, dtype=float)
+    return pd.DataFrame({"open": base, "high": base + 0.5, "low": base - 0.5, "close": base + 0.25,
+                         "volume": pd.Series([10.0 * (i + 1) for i in range(len(index))], index=index)})
 
 
 class CountingSource:
@@ -35,14 +48,34 @@ class CountingSource:
         return self.data
 
 
+class HourlySource:
+    """load_hourly'nin beklediği biçimde sahte saatlik kaynak; çağrı sayısını tutar."""
+
+    def __init__(self, data=None, error=None):
+        self.calls = 0
+        self.data = two_bist_days_hourly() if data is None else data
+        self.error = error
+
+    def __call__(self, symbol):
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return self.data
+
+
 @pytest.fixture
 def source():
     return CountingSource()
 
 
 @pytest.fixture
-def client(source, tmp_path):
-    return TestClient(create_app(source=source, store_root=tmp_path / "depo"))
+def hourly_source():
+    return HourlySource()
+
+
+@pytest.fixture
+def client(source, hourly_source, tmp_path):
+    return TestClient(create_app(source=source, store_root=tmp_path / "depo", hourly_source=hourly_source))
 
 
 def test_symbols_list_in_file_order_with_fields(client):
@@ -90,6 +123,14 @@ def test_missing_symbol_is_downloaded_once_then_read_from_store(client, source, 
     assert source.calls == 1
 
 
+def test_source_error_is_502(tmp_path):
+    source = CountingSource(error=ConnectionError("kaynak kapalı"))
+    client = TestClient(create_app(source=source, store_root=tmp_path / "depo"))
+    response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
+    assert response.status_code == 502
+    assert "AAPL" in response.json()["detail"]
+
+
 def test_unknown_symbol_is_404(client):
     response = client.get("/api/candles", params={"symbol": "BOYLE_BIR_SEMBOL_YOK", "timeframe": "1d"})
     assert response.status_code == 404
@@ -103,18 +144,56 @@ def test_unknown_timeframe_is_400(client, timeframe):
 
 
 @pytest.mark.parametrize("timeframe", ["1h", "2h", "4h"])
-def test_hourly_timeframes_are_not_open_yet(client, timeframe):
-    response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": timeframe})
-    assert response.status_code == 400
-    assert "saatlik" in response.json()["detail"].lower()
+def test_hourly_timeframes_return_candles(client, timeframe):
+    # G-082 ile saatlik zaman dilimleri açıldı (önceden 400 dönüyordu).
+    response = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": timeframe})
+    assert response.status_code == 200
 
 
-def test_source_error_is_502(tmp_path):
-    client = TestClient(create_app(source=CountingSource(error=ConnectionError("bağlantı yok")),
-                                   store_root=tmp_path / "depo"))
-    response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
-    assert response.status_code == 502
-    assert "AAPL" in response.json()["detail"]
+def test_hourly_candles_and_timeframe_counts(tmp_path):
+    h_source = HourlySource()
+    client = TestClient(create_app(source=CountingSource(), store_root=tmp_path / "depo", hourly_source=h_source))
+    res_4h = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": "4h"})
+    assert res_4h.status_code == 200
+    data_4h = res_4h.json()
+    assert len(data_4h["candles"]) == 4
+    assert data_4h["timeframe"] == "4h"
+    assert h_source.calls == 1
+
+    res_1h = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": "1h"})
+    assert len(res_1h.json()["candles"]) == 16
+    # 1 saat geçmediği için tekrar kaynak çağrılmaz.
+    assert h_source.calls == 1
+
+
+def test_daily_candles_do_not_call_hourly_source(tmp_path):
+    h_source = HourlySource()
+    c_source = CountingSource()
+    client = TestClient(create_app(source=c_source, store_root=tmp_path / "depo", hourly_source=h_source))
+    client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": "1d"})
+    assert c_source.calls == 1
+    assert h_source.calls == 0
+
+
+def test_hourly_source_error_behavior(tmp_path):
+    store_root = tmp_path / "depo"
+    err_source = HourlySource(error=ConnectionError("saatlik bağlantı hatası"))
+    client = TestClient(create_app(source=CountingSource(), store_root=store_root, hourly_source=err_source))
+    # Depoda saatlik veri yoksa 502
+    res = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": "1h"})
+    assert res.status_code == 502
+    assert "THYAO.IS" in res.json()["detail"]
+
+    # Depoya eski veri koyalım ve dosyaları eskitelim
+    intraday.update_hourly_store(["THYAO.IS"], source=lambda s: two_bist_days_hourly(), root=store_root)
+    for path in store_root.rglob("*"):
+        if path.is_file():
+            os.utime(path, (0, 0))
+
+    res_old = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": "4h"})
+    assert res_old.status_code == 200
+    assert len(res_old.json()["candles"]) == 4
+    assert "güncellenemedi" in res_old.json()["warning"]
 
 
 def test_javascript_is_served_as_javascript():
@@ -222,7 +301,6 @@ def test_candles_are_sorted_and_unique():
 
 
 def make_store_old(store_root, symbol="AAPL", hours=7):
-    import os
     import time
     import urllib.parse
 

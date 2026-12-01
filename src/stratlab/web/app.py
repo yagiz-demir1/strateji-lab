@@ -1,9 +1,9 @@
-"""Web uygulamasının arka ucu (G-074, G-078).
+"""Web uygulamasının arka ucu (G-074, G-078, G-082).
 
 Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olarak alır:
 - `GET /api/symbols`: sembol listesi (`veri/semboller.csv`).
 - `GET /api/candles?symbol=…&timeframe=…`: depodaki mumlar. Sembol depoda yoksa önce indirilir; depodaki
-  veri 6 saatten eskiyse yenilenir (yenileme başarısız olursa eski veri uyarıyla verilir).
+  veri eskiyse yenilenir (günlük 6 saat, saatlik 1 saat eskiyse; yenileme başarısız olursa eski veri uyarıyla verilir).
 - `GET /api/indicators`: kayıtlı teknik göstergelerin listesi ve tanımları.
 - `GET /api/indicator`: hesaplanmış gösterge değerleri.
 - `GET /`: ön yüz.
@@ -23,6 +23,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+import stratlab.data.intraday as intraday
 from stratlab.data.store import read_prices, store_path, update_store
 from stratlab.data.symbols import get_symbol, load_symbols
 import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
@@ -30,14 +31,17 @@ from stratlab.indicators import registry
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-# Depoda olan zaman dilimleri. Saatlikler G-076'dan (saatlik veri) sonra açılır.
+# Depoda olan zaman dilimleri.
 DAILY_TIMEFRAMES = ("1d", "1w", "1mo")
 HOURLY_TIMEFRAMES = ("1h", "2h", "4h")
+VALID_TIMEFRAMES = DAILY_TIMEFRAMES + HOURLY_TIMEFRAMES
+
 # Depoda olmayan bir sembol istendiğinde bu tarihten bugüne kadarki günlük veri indirilir.
 HISTORY_START = "2000-01-01"
 # Depodaki veri bundan eskiyse istenince yenilenir (önbellek sadece eksik günleri indirir).
 # Not: gün içinde açılan mum, o günün ilk indirmesindeki hâliyle kalır; ertesi günkü yenilemede düzelir.
 REFRESH_AFTER = timedelta(hours=6)
+REFRESH_HOURLY_AFTER = timedelta(hours=1)
 
 SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices")
 
@@ -91,11 +95,12 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
     ]
 
 
-def create_app(source=None, store_root=None) -> FastAPI:
+def create_app(source=None, store_root=None, hourly_source=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
     store_root: veri deposu klasörü; yoksa `STRATLAB_DEPO_DIR` ya da `.cache/depo`.
+    hourly_source: saatlik fiyat kaynağı (`load_hourly` biçiminde); testlerde sahte kaynak verilir.
     """
     app = FastAPI(title="strateji-lab", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -111,6 +116,10 @@ def create_app(source=None, store_root=None) -> FastAPI:
         path = store_path(symbol, "1d", root=store_root)
         return path.is_file() and time.time() - path.stat().st_mtime < REFRESH_AFTER.total_seconds()
 
+    def is_hourly_fresh(symbol: str) -> bool:
+        path = store_path(symbol, "1h", root=store_root)
+        return path.is_file() and time.time() - path.stat().st_mtime < REFRESH_HOURLY_AFTER.total_seconds()
+
     def download(symbol: str) -> str | None:
         """Sembolü indirip depoya yazar. Döner: hata mesajı ya da None."""
         end = (today() + timedelta(days=1)).isoformat()  # [start, end): bugün dahil
@@ -121,13 +130,27 @@ def create_app(source=None, store_root=None) -> FastAPI:
         """Depodaki mumlar ve varsa uyarı. Depoda yoksa indirir; eskiyse yeniler."""
         with symbol_lock(symbol):
             warning = None
-            if not is_fresh(symbol):
-                error = download(symbol)
-                if error is not None:
-                    if not store_path(symbol, "1d", root=store_root).is_file():
-                        raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
-                    warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
-            return read_prices(symbol, timeframe=timeframe, root=store_root), warning
+            if timeframe in HOURLY_TIMEFRAMES:
+                if not is_hourly_fresh(symbol):
+                    error = None
+                    try:
+                        result = intraday.update_hourly_store([symbol], source=hourly_source, root=store_root)
+                        error = result.get("hatalar", {}).get(symbol)
+                    except Exception as exc:
+                        error = str(exc)
+                    if error is not None:
+                        if not store_path(symbol, "1h", root=store_root).is_file():
+                            raise HTTPException(502, f"{symbol} için saatlik veri alınamadı: {error}")
+                        warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
+                return intraday.read_hourly(symbol, timeframe, root=store_root), warning
+            else:
+                if not is_fresh(symbol):
+                    error = download(symbol)
+                    if error is not None:
+                        if not store_path(symbol, "1d", root=store_root).is_file():
+                            raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
+                        warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
+                return read_prices(symbol, timeframe=timeframe, root=store_root), warning
 
     @app.get("/api/symbols")
     def symbols() -> list[dict]:
@@ -140,10 +163,8 @@ def create_app(source=None, store_root=None) -> FastAPI:
             info = get_symbol(symbol)
         except KeyError:
             raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
-        if timeframe in HOURLY_TIMEFRAMES:
-            raise HTTPException(400, "Saatlik mumlar (1s, 2s, 4s) henüz yok; saatlik veri görevi (G-076) bekleniyor.")
-        if timeframe not in DAILY_TIMEFRAMES:
-            raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(DAILY_TIMEFRAMES)}")
+        if timeframe not in VALID_TIMEFRAMES:
+            raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(VALID_TIMEFRAMES)}")
         df, warning = read_or_download(symbol, timeframe)
         return {
             "symbol": symbol,
@@ -183,10 +204,8 @@ def create_app(source=None, store_root=None) -> FastAPI:
         except KeyError:
             raise HTTPException(404, f"Bilinmeyen sembol: {symbol}")
 
-        if timeframe in HOURLY_TIMEFRAMES:
-            raise HTTPException(400, "Saatlik mumlar (1s, 2s, 4s) henüz yok; saatlik veri görevi (G-076) bekleniyor.")
-        if timeframe not in DAILY_TIMEFRAMES:
-            raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(DAILY_TIMEFRAMES)}")
+        if timeframe not in VALID_TIMEFRAMES:
+            raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(VALID_TIMEFRAMES)}")
 
         try:
             defn = registry.get(name)
