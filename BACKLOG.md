@@ -39,6 +39,39 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** "+ Liste" → "Bankalar" yazılıp Enter → panelde "Bankalar" seçili ve boş; GARAN grafikteyken "Grafikteki sembolü ekle" → listede GARAN.
 
+## [ ] G-061: Sharpe farkının anlamlılık testi
+
+Sıra (2026-12-01, Yağız: önce gerekli işler): çekirdek doğrulama olduğu için G-084'ten sonra, web ekranı görevlerinden (G-093, G-094) önce.
+
+**Hedef:** Bir stratejinin Sharpe oranının al-tut'unkinden yüksek olmasının şans olup olmadığı ölçülsün. G-035'teki deflated Sharpe getiri farkını ölçüyor; riski yarıya indirip biraz az kazanan strateji o testte kaybediyor.
+
+**Bitme şartı (test):**
+- `src/stratlab/validation/sharpe_test.py`: `sharpe_diff_test(ret_a, ret_b, n_boot=2000, block=None, seed=0) -> dict`.
+  - Girdi: aynı tarihli günlük getiri serileri.
+  - Döner:
+    - `diff`: yıllık Sharpe A − B (√252 ile).
+    - `p_value`: iki yönlü.
+    - `ci_low`, `ci_high`: %95 güven aralığı.
+    - `block`: kullanılan blok uzunluğu.
+  - Yöntem: eşleştirilmiş dairesel blok önyükleme (Ledoit ve Wolf 2008'deki gibi iki seriden aynı bloklar). Blok uzunluğu verilmezse `max(1, round(n ** (1/3)))`.
+    - p değeri: merkezlenmiş önyükleme farklarının (Δ*_b − Δ̂) mutlak değeri |Δ̂|'ye eşit ya da büyük olanların oranı.
+    - Güven aralığı: Δ*'ın %2,5 ve %97,5 yüzdelikleri.
+  - Aynı `seed` aynı sonucu verir. Uzunluk ya da tarih farklıysa, 30 günden azsa ya da NaN varsa `ValueError`. Standart sapması 0 olan seri → `diff` NaN, `p_value` 1.0.
+- Testler:
+  - Aynı iki seri → `diff` 0, `p_value` 1.0.
+  - A = B + sabit günlük %0,1 (aynı gürültü, 1000 gün) → `p_value` < 0,01 ve güven aralığı 0'ı içermez.
+  - Aynı dağılımdan 20 bağımsız çift (sabit tohumlar) → `p_value` < 0,05 olan çift sayısı ≤ 3.
+  - Aynı tohum → aynı sonuç.
+  - Hata durumları.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g061.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/validation/sharpe_test.py`, `tests/test_sharpe_test.py`
+
+**Kapsam dışı:** Karşılaştırma sayfasına ve toplu çalıştırmaya eklemek (sonra ayrı görev); çoklu test düzeltmesi.
+
+**Örnek girdi → çıktı:** `sharpe_diff_test(r, r)` → `{"diff": 0.0, "p_value": 1.0, ...}`
+
 ## [ ] G-093: Python stratejisini ayrı süreçte, sınırlarla çalıştırma
 
 **Hedef:** Ekranda yazılan Python stratejisi (G-085) sunucunun kendi sürecinde değil, ayrı bir süreçte; zaman ve bellek sınırıyla ve sadece izinli içe aktarmalarla çalışsın. Sonsuz döngü ya da hatalı kod sunucuyu kilitlemesin. Bu bir kaza önleyicidir, güvenlik değildir (KARARLAR 29.11: gerçek yalıtım sitenin açılış şartı, ayrı iş).
@@ -132,37 +165,6 @@ Giriş ve yayın (en son):
   - Her kullanıcının kendi listeleri, çizimleri ve stratejileri.
 - **Gerçek yalıtım:** kullanıcı kodu ağsız, salt okunur, CPU/bellek/süre sınırlı bir konteynerde çalışır. Site açılmadan önce şart.
 - **Barındırma:** seçenekler ve aylık maliyet karşılaştırılır, Yağız seçer. Hesapları Yağız açar.
-
-## [ ] G-061: Sharpe farkının anlamlılık testi
-
-**Hedef:** Bir stratejinin Sharpe oranının al-tut'unkinden yüksek olmasının şans olup olmadığı ölçülsün. G-035'teki deflated Sharpe getiri farkını ölçüyor; riski yarıya indirip biraz az kazanan strateji o testte kaybediyor.
-
-**Bitme şartı (test):**
-- `src/stratlab/validation/sharpe_test.py`: `sharpe_diff_test(ret_a, ret_b, n_boot=2000, block=None, seed=0) -> dict`.
-  - Girdi: aynı tarihli günlük getiri serileri.
-  - Döner:
-    - `diff`: yıllık Sharpe A − B (√252 ile).
-    - `p_value`: iki yönlü.
-    - `ci_low`, `ci_high`: %95 güven aralığı.
-    - `block`: kullanılan blok uzunluğu.
-  - Yöntem: eşleştirilmiş dairesel blok önyükleme (Ledoit ve Wolf 2008'deki gibi iki seriden aynı bloklar). Blok uzunluğu verilmezse `max(1, round(n ** (1/3)))`.
-    - p değeri: merkezlenmiş önyükleme farklarının (Δ*_b − Δ̂) mutlak değeri |Δ̂|'ye eşit ya da büyük olanların oranı.
-    - Güven aralığı: Δ*'ın %2,5 ve %97,5 yüzdelikleri.
-  - Aynı `seed` aynı sonucu verir. Uzunluk ya da tarih farklıysa, 30 günden azsa ya da NaN varsa `ValueError`. Standart sapması 0 olan seri → `diff` NaN, `p_value` 1.0.
-- Testler:
-  - Aynı iki seri → `diff` 0, `p_value` 1.0.
-  - A = B + sabit günlük %0,1 (aynı gürültü, 1000 gün) → `p_value` < 0,01 ve güven aralığı 0'ı içermez.
-  - Aynı dağılımdan 20 bağımsız çift (sabit tohumlar) → `p_value` < 0,05 olan çift sayısı ≤ 3.
-  - Aynı tohum → aynı sonuç.
-  - Hata durumları.
-
-**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g061.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
-
-**Dokunulacak dosyalar:** `src/stratlab/validation/sharpe_test.py`, `tests/test_sharpe_test.py`
-
-**Kapsam dışı:** Karşılaştırma sayfasına ve toplu çalıştırmaya eklemek (sonra ayrı görev); çoklu test düzeltmesi.
-
-**Örnek girdi → çıktı:** `sharpe_diff_test(r, r)` → `{"diff": 0.0, "p_value": 1.0, ...}`
 
 ## Faz 2 – Sonraki görevler (taslak, ajan bunları almaz; şablona çevrilecek)
 
