@@ -634,6 +634,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - Günlük kota türü belli oldu (01.12 gece): `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, yani istek sayısı
   (token değil); istekleri küçültmek kotayı artırmaz.
 
-## 2026-12-01 · Kayıtlı Stratejilerin Dinamik Keşfi (runnable_strategies)
+## 2026-12-01 · Kart stratejileri ve parametresiz çalışabilen stratejiler (G-072)
 
-- **Neden:** Toplu çalıştırmada hangi stratejilerin parametresiz çalışabileceğini statik bir listede tutmak yerine, stratejileri sahte veri üzerinde deneyerek tespit eden bir mekanizma kuruldu. Bu sayede yeni eklenen eklenti (plugin) veya kart (card) stratejileri, herhangi bir kod değişikliği gerektirmeden otomatik olarak 'all' kapsamına girmektedir.
+- `--strategies all` ve deneyler eklentileri ve atölye kartlarını (`kart:{ad}`) da yükler; hangi stratejinin
+  parametresiz çalışabileceği ad listesinden değil, 300 iş günlük sahte OHLCV tablosunda denenerek bulunur
+  (`runnable_strategies`). Yeni eklenti ya da kart kod değişikliği olmadan "all"a girer.
+- Kartın tanımı (`giris`, `cikis`, `yon`) `StrategyCard.params`'ta; aynı adla gelen kart, tanımı aynıysa atlanır.
+- İnceleme (Claude): ajan `batch.py` ve `spec.py`'de görevle ilgisiz docstring, açıklama ve yardım metinlerini silmiş,
+  kombinasyon hata yolunu bozmuştu (`members[{i}]`); iki dosya `main`'den alınıp sadece görevin satırları eklendi.

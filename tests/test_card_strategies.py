@@ -58,3 +58,18 @@ def test_runnable_strategies_filtering():
     assert "formul" not in names
     assert "kural" not in names
     assert "kombinasyon" not in names
+
+
+def test_card_using_volume_and_long_windows_loads(tmp_path):
+    """Claude incelemesi: formül denemesi sadece kapanışlı 2 günlük tabloyla yapılınca hacim kullanan kart "hatalı"
+    sayılıyordu. Deneme 300 iş günlük OHLCV tablosunda yapılır."""
+    card = {"name": "hacim", "giris": "volume > sma(volume, 20) and close > sma(close, 200)",
+            "cikis": "close < sma(close, 200)", "yon": "uzun", "hypothesis": ""}
+    (tmp_path / "hacim.json").write_text(json.dumps(card), encoding="utf-8")
+    assert load_card_strategies(tmp_path) == ["kart:hacim"]
+    defn = registry.get("kart:hacim")
+    assert defn.card.rules == [card["giris"], card["cikis"]]
+    # Aynı kart tekrar yüklenince atlanır; hipotez değişse de aynı kart sayılır (aynı formüller ve yön).
+    (tmp_path / "hacim.json").write_text(json.dumps({**card, "hypothesis": "yeni"}), encoding="utf-8")
+    assert load_card_strategies(tmp_path) == []
+    assert "kart:hacim" in runnable_strategies()
