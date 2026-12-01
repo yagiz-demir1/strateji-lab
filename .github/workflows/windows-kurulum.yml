@@ -53,7 +53,10 @@ jobs:
           if (-not [string]::Equals($kisayollar[0].Name, "Strateji Laboratuvarı.lnk", [StringComparison]::Ordinal)) {
             throw "Kısayolun adı bozuk: $($kisayollar[0].Name)"
           }
-          $hedef = (New-Object -ComObject WScript.Shell).CreateShortcut($kisayollar[0].FullName).TargetPath
+          # WScript.Shell Türkçe harfli yolu okuyamıyor ("ı" → "i"); kopyası Türkçe harfsiz adla okunur.
+          $kopya = Join-Path $env:RUNNER_TEMP "kisayol-kontrol.lnk"
+          Copy-Item -LiteralPath $kisayollar[0].FullName -Destination $kopya -Force
+          $hedef = (New-Object -ComObject WScript.Shell).CreateShortcut($kopya).TargetPath
           if (-not $hedef.EndsWith("baslat_web.bat")) { throw "Kısayol yanlış dosyayı açıyor: $hedef" }
           Write-Host "Kısayol: $($kisayollar[0].Name) -> $hedef"
       - name: Eski kurulumun ikinci kısayolu (eski yöntemle, WScript.Shell)
