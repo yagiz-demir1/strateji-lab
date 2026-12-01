@@ -2150,7 +2150,7 @@ Giriş ve yayın (en son):
 
 **Örnek girdi → çıktı:** `run_portfolio(closes={"A": [100, 110], "B": [100, 90]}, weights=[[0.5, 0.5], [0.5, 0.5]])["equity"]` → `[1.0, 1.0]`
 
-## [ ] G-060: Parametre taraması ve optimizasyonlu kayan pencere
+## [x] G-060: Parametre taraması ve optimizasyonlu kayan pencere
 
 Önce G-055 bitmeli.
 
