@@ -199,3 +199,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-01 · G-059: Çok varlıklı portföy motoru · Öneri açıldı (ajan: gemini-3-flash-preview, 6 istek). G-059: Çok varlıklı portföy backtest motoru (`portfolio.py`) ve ağırlık hesaplama fonksiyonları tamamlandı.
 - 2026-12-01 · G-083: Web API: izleme listeleri · Öneri açıldı (ajan: gemini-3-flash-preview, 3 istek). G-083: İzleme listeleri yönetimi için Web API uç noktaları (/api/watchlists) eklendi ve test edildi.
 - 2026-12-01 · G-060: Parametre taraması ve optimizasyonlu kayan pencere · Öneri açıldı (ajan: gemini-3-flash-preview, 3 istek)
+- 2026-12-01 (Claude): G-093 (Python stratejisini ayrı süreçte, sınırlarla çalıştırma) ve G-094 (strateji testi API'si) yazıldı; kabul testleri geçici örnek kodla doğrulandı (16 + 8 test).
