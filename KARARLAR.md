@@ -674,3 +674,13 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - Windows'un kısayol aracı (WScript.Shell) dosya adındaki "ı"yı Windows'un dil ayarına göre "i" yapıyor (GitHub'ın Windows makinesinde görüldü: "Strateji Laboratuvari.lnk"). Kısayol Türkçe harfsiz geçici adla kaydedilip asıl adına taşınır; eski "i"li adlar kurulumda ve `kaldir.bat`'ta da aranır (önceki kaldırıcı bunları bulamıyordu).
 - Test: `tests/test_launcher.py`; gerçek Windows'ta baştan sona: `.github/workflows/windows-kurulum.yml`.
 
+## 2026-12-01 · Sadeleştirme 1: ortak kurulum adımı, tek test çalıştırması, biten görevler arşivde
+
+- **Ortak kurulum:** Python ve paket kurulumu tek yerde, `.github/actions/kurulum` (pip önbelleğiyle). Bütün iş akışları onu çağırır; `setup.sh` ve Windows başlatıcısı paketleri tek pip çağrısıyla kurar. Test: `tests/test_is_akislari.py`.
+  - **Neden:** Aynı 5–6 satır 8 iş akışında tekrar ediyordu; her çalıştırmada paketler baştan indiriliyordu (~28 sn).
+- **Testler iki paralel işte:** proje testleri ve ajan/kontrol testleri ayrı işlerde aynı anda.
+- **Ajan iş akışında ikinci test çalıştırması kaldırıldı** ("Testleri doğrula" ve ona bağlı kayıt adımı).
+  - **Neden:** Ajan testleri kendi içinde aynı klasörde iki kez çalıştırıyor (`run_full_tests`, G-053); öneri açılınca "Testler" bağımsız olarak bir kez daha çalışıyor ve Claude yeşil olmadan birleştirmiyor. Üçüncü çalıştırma görev başına ~50 sn'ydi.
+- **Model denemeleri tek iş akışında:** "Cursor testi" ve "OpenRouter testi" kaldırıldı; "Model yoklama" OpenRouter'ı (zaten) ve Cursor'u (paralel iş) dener.
+- **Biten görevler `BACKLOG_ARSIV.md`'de:** `BACKLOG.md` sadece bekleyen görevler ve taslak notlar (2318 → 200 satır). Bağımlılık satırı arşivdeki görevi bitmiş sayar (ajan sadece işaretlenmemiş görevlere bakar).
+

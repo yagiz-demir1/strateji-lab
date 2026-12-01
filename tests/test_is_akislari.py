@@ -53,3 +53,40 @@ def test_every_job_runs_only_in_the_main_repository(workflow):
 def test_condition_reader_joins_multi_line_conditions():
     text = "on: push\njobs:\n  a:\n    if: >-\n      x == 1 &&\n      y == 2\n    runs-on: ubuntu-latest\n  b:\n    runs-on: ubuntu-latest\n"
     assert job_conditions(text) == {"a": "x == 1 && y == 2", "b": None}
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SETUP_ACTION = ROOT / ".github" / "actions" / "kurulum" / "action.yml"
+# Haftalık endeks işi paketleri sadece bir değişiklik bulursa (koşullu) kurar; ortak adım her seferinde kurardı.
+CONDITIONAL_SETUP = {"endeks-guncelle.yml"}
+
+
+def test_package_setup_is_in_one_shared_step_with_pip_cache():
+    """Paket kurulumu tek yerde (.github/actions/kurulum, pip önbelleği); iş akışları bunu çağırır (01.12)."""
+    action = SETUP_ACTION.read_text(encoding="utf-8")
+    assert "cache: pip" in action and "bash setup.sh" in action and 'python-version: "3.12"' in action
+    users = []
+    for workflow in WORKFLOWS:
+        text = workflow.read_text(encoding="utf-8")
+        if workflow.name not in CONDITIONAL_SETUP:
+            assert "bash setup.sh" not in text, f"{workflow.name}: kurulum ortak adımdan (./.github/actions/kurulum)"
+        if "uses: ./.github/actions/kurulum" in text:
+            users.append(workflow.name)
+            assert text.index("actions/checkout") < text.index("./.github/actions/kurulum"), workflow.name
+    assert {"test.yml", "ajan.yml", "arsiv.yml", "ileri-gunluk.yml"} <= set(users)
+
+
+def test_agent_workflow_does_not_run_the_test_suite_again():
+    """Ajan testleri kendi içinde iki kez çalıştırır (run_full_tests); öneri açılınca "Testler" bir kez daha.
+    İş akışında üçüncü bir çalıştırma gereksiz (01.12, ~50 sn)."""
+    text = (ROOT / ".github" / "workflows" / "ajan.yml").read_text(encoding="utf-8")
+    assert "python -m pytest" not in text
+
+
+def test_model_checks_are_one_workflow():
+    """Cursor ve OpenRouter denemeleri "Model yoklama"da (01.12); ayrı iş akışları yok."""
+    names = {workflow.name for workflow in WORKFLOWS}
+    assert not names & {"cursor-testi.yml", "openrouter-testi.yml"}
+    text = (ROOT / ".github" / "workflows" / "model-yoklama.yml").read_text(encoding="utf-8")
+    assert "OPENROUTER_API_KEY" in text and "CURSOR_API_KEY" in text
+

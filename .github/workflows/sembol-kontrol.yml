@@ -28,10 +28,6 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Kurulum
-        run: bash setup.sh
+      - uses: ./.github/actions/kurulum
       - name: Her sembol 1d, 1w, 1mo
         run: python -u .github/kontrol/sembol_kontrol.py

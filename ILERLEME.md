@@ -202,3 +202,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-01 (Claude): G-093 (Python stratejisini ayrı süreçte, sınırlarla çalıştırma) ve G-094 (strateji testi API'si) yazıldı; kabul testleri geçici örnek kodla doğrulandı (16 + 8 test).
 - 2026-12-01 (Claude): Windows programı G-083'ten beri açılmıyordu (stratlab.ui programa alınmıyordu) → düzeltildi, test eklendi. Yedek 10:55'ten beri hata veriyordu (yedek deposu iş akışlarını kendisi de çalıştırıyordu) → iş akışları sadece ana depoda çalışır.
 - 2026-12-01 (Claude): Tek kurulum: kur.bat (paketler + deneme + masaüstünde tek kısayol, yeni web ekranı); README'de tek Kurulum bölümü; Windows'ta baştan sona deneyen iş akışı eklendi.
+- 2026-12-01 (Claude): Sadeleştirme 1: ortak kurulum adımı (pip önbelleği), testler iki paralel işte, ajan iş akışındaki üçüncü test çalıştırması kaldırıldı, Cursor/OpenRouter testleri Model yoklama'ya katıldı, biten 89 görev BACKLOG_ARSIV.md'ye taşındı.

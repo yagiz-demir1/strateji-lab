@@ -60,12 +60,7 @@ jobs:
           if [ "$ilk" != "$GOREV" ]; then echo "Bu sürümde ilk görev $ilk, $GOREV değil." >&2; exit 1; fi
           echo "kabul=$kabul" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Kurulum
-        run: bash setup.sh
+      - uses: ./.github/actions/kurulum
 
       - name: Cursor komut satırını kur
         if: inputs.model == 'cursor'
