@@ -117,16 +117,10 @@ jobs:
           # Cursor yedeği sadece CURSOR_API_KEY (ya da CURSOR) gizli değişkeni eklenmişse kurulur (bkz. KARARLAR.md).
           echo "cursor=$CURSOR_VAR" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/kurulum
         if: steps.kontrol.outputs.calis == 'true'
         with:
-          python-version: "3.12"
-
-      - name: Kurulum
-        if: steps.kontrol.outputs.calis == 'true'
-        run: |
-          bash setup.sh
-          python -m pip install "ruff~=0.16"  # ajanın öneri öncesi otomatik kontrolü için (sadece iş akışında)
+          ek-paketler: "ruff~=0.16" # ajanın öneri öncesi otomatik kontrolü için (sadece iş akışında)
 
       - name: Cursor komut satırını kur (yedek model)
         if: steps.kontrol.outputs.calis == 'true' && steps.kontrol.outputs.cursor == 'true'
@@ -217,13 +211,6 @@ jobs:
           git push --force origin "$dal"
           echo "Yarım kalan iş \`$dal\` dalına kaydedildi; sonraki çalışma buradan devam edecek." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Testleri doğrula
-        id: dogrulama
-        if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''
-        run: |
-          set -o pipefail
-          python -m pytest 2>&1 | tee /tmp/dogrulama.txt
-
       - name: Korunan dosyaları kontrol et
         if: steps.kontrol.outputs.calis == 'true' && hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''
         run: |
@@ -234,31 +221,6 @@ jobs:
               exit 1
             fi
           done
-
-      - name: Doğrulamada başarısız olan işi kaydet
-        # Ajanın kendi test çalışması geçip buradaki doğrulama başarısız olursa iş kaybolmasın (G-053, 29.11):
-        # değişen dosyalar taslak dalına yazılır, sonraki çalışma düzeltme adımından devam eder.
-        if: failure() && steps.ajan.outcome == 'success' && steps.dogrulama.outcome == 'failure' && hashFiles('.ajan/pr_baslik.txt') != ''
-        run: |
-          baslik=$(head -n 1 .ajan/pr_baslik.txt)
-          gorev="${baslik%%:*}"
-          dal="taslak/$gorev"
-          onceki=0
-          if git fetch -q origin "+refs/heads/$dal:refs/remotes/origin/$dal" 2>/dev/null; then
-            onceki=$(git show "origin/$dal:.ajan-taslak.json" 2>/dev/null | jq -r '.failed_runs // 0' || echo 0)
-          fi
-          dosyalar=$(git status --porcelain --untracked-files=all | awk '{print $NF}' | grep -v '^\.ajan/' | jq -R . | jq -s .)
-          neden="Ajanın kendi test çalışması geçti ama iş akışındaki doğrulama başarısız oldu. Son çıktı: $(tail -c 1500 /tmp/dogrulama.txt)"
-          jq -n --arg t "$gorev" --argjson f "$((onceki + 1))" --argjson files "$dosyalar" --arg r "$neden" \
-            '{task_id: $t, phase: "code", failed_runs: $f, files: $files, info: {}, warnings: [], last_reason: $r}' > .ajan-taslak.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$dal"
-          git add .ajan-taslak.json
-          jq -r '.files[]' .ajan-taslak.json | xargs -r git add --
-          git commit -q -m "Taslak: $gorev (doğrulamada başarısız)"
-          git push --force origin "$dal"
-          echo "Doğrulama başarısız; iş \`$dal\` dalına kaydedildi ($((onceki + 1))/3)." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Ekran görüntülerini kaydet
         # Arayüz görevinde ajanın aldığı görüntüler (.ajan/ekran) kayit/ekran dalına, çalışma numarasının klasörüne

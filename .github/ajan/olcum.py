@@ -31,7 +31,7 @@ REQUESTS_RE = re.compile(r"(\d+) istek")
 MODEL_RE = re.compile(r"- Model: ([^;\n]+);")
 # Sadece bu dosyalara dokunan commit düzeltme sayılmaz (çakışma çözümü, ilerleme notu).
 SMALL_FIX_LINES = 10  # "küçük düzeltme" için yaklaşık ölçü (asıl tanım: 5 dakikadan kısa, mantığı değiştirmeyen)
-BOOKKEEPING = {"ILERLEME.md", "KARARLAR.md", "BACKLOG.md", "OLCUM.md", "YOL_HARITASI.md"}
+BOOKKEEPING = {"ILERLEME.md", "KARARLAR.md", "BACKLOG.md", "BACKLOG_ARSIV.md", "OLCUM.md", "YOL_HARITASI.md"}
 
 
 @dataclass

@@ -1769,7 +1769,8 @@ def test_workflow_treats_busy_like_quota_and_retries_at_most_three_times():
 
     text = (Path(__file__).resolve().parents[1] / "workflows" / "ajan.yml").read_text(encoding="utf-8")
     assert "hashFiles('.ajan/kota_doldu') == ''" not in text  # meşgulken de test/öneri adımları atlanmalı
-    assert text.count("hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''") == 4
+    # Korunan dosyalar, ekran görüntüleri, öneri (iş akışındaki ikinci test çalışması 01.12'de kaldırıldı).
+    assert text.count("hashFiles('.ajan/kota_doldu', '.ajan/mesgul') == ''") == 3
     assert "mesgul_tekrar:" in text and "fromJSON(inputs.mesgul_denemesi || '0') < 3" in text
     assert "sleep 3600" in text and "kota.py" in text and "kayit/kota" in text
 

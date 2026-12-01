@@ -63,7 +63,7 @@ def test_install_only_mode_stops_before_the_old_screen_and_tests_the_app():
     text = (ROOT / "araclar" / "baslat.ps1").read_text(encoding="utf-8-sig")
     assert "[switch]$SadeceKur" in text
     only = text.index("if ($SadeceKur) {")
-    assert text.index("pip install -e .") < only < text.index("# 5.")
+    assert text.index("-m pip install --disable-pip-version-check -r requirements.txt -e .") < only < text.index("# 5.")
     block = text[only:text.index("# 5.")]
     assert "-m stratlab.web.masaustu --test" in block and "exit 0" in block and "exit 1" in block
     assert "LOCALAPPDATA" in block  # deneme verisi kullanıcının klasörüne değil, bu klasöre yazılır

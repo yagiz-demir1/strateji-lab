@@ -1,6 +1,6 @@
 name: Yedek
 
-# Ana daldaki projeyi ayrı bir gizli GitHub deposuna (strateji-lab-yedek) kopyalar.
+# Ana daldaki projeyi ayrı bir GitHub deposuna (strateji-lab-yedek) kopyalar.
 # Zorla yazmaz: geçmiş beklenmedik şekilde değişirse kopyalama durur ve hata verir,
 # böylece yedek hiçbir zaman bozuk bir sürümle ezilmez.
 # Gereken: YEDEK_TOKEN gizli değişkeni (sadece yedek deposuna yazma izni olan anahtar).

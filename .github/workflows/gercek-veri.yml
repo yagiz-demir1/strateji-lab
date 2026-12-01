@@ -37,11 +37,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Kurulum
-        run: bash setup.sh
+      - uses: ./.github/actions/kurulum
       - name: Beş strateji × 21 varlık
         # Her satır hesaplanınca günlükte görünür (python -u); iş yarıda durdurulsa da o ana kadarki satırlar
         # sonraki adımda özete ve artefakta yazılır.

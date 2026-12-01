@@ -71,8 +71,8 @@ Saatler UTC'dir (Berlin kışın +1, yazın +2). Hiçbiri ana dala doğrudan yaz
 | İleri günlük | iş günleri 22:17 | sabit stratejilerin o günkü sinyalini `kayit/ileri` dalına ekler (sanal portföy) |
 | Haftalık ölçüm | pazar 20:43 | ajanın o takvim haftasındaki önerilerini sayar, `OLCUM.md` için öneri açar |
 | Yedek | her eklemede ve pazar 04:23 | ana dalı ve `kayit/` dallarını gizli yedek deposuna kopyalar |
-| Gerçek veri kontrolü, model ölçümü, Cursor/OpenRouter testi | elle | ayrı denemeler |
-| Model yoklama | elle | hangi model (Gemini, Mistral, OpenRouter) şu an cevap veriyor |
+| Gerçek veri kontrolü, model ölçümü | elle | ayrı denemeler |
+| Model yoklama | elle | hangi model (Gemini, Mistral, OpenRouter, Cursor) şu an cevap veriyor |
 
 ## Kullanım
 

@@ -97,10 +97,9 @@ $parmakIzi = ((Get-FileHash requirements.txt).Hash + (Get-FileHash pyproject.tom
 $eski = if (Test-Path $damga) { Get-Content $damga -Raw } else { "" }
 if ($eski.Trim() -ne $parmakIzi) {
     Write-Host "Paketler kuruluyor (ilk çalışmada birkaç dakika sürebilir)..."
-    & $PyExe @PyArgs -m pip install -r requirements.txt
+    # Tek pip çağrısı: paketler ve projenin kendisi (paketler bir kez çözülür).
+    & $PyExe @PyArgs -m pip install --disable-pip-version-check -r requirements.txt -e .
     if ($LASTEXITCODE -ne 0) { Write-Host "Paket kurulumu başarısız." -ForegroundColor Red; Read-Host "Kapatmak için Enter"; exit 1 }
-    & $PyExe @PyArgs -m pip install -e .
-    if ($LASTEXITCODE -ne 0) { Write-Host "Proje kurulumu başarısız." -ForegroundColor Red; Read-Host "Kapatmak için Enter"; exit 1 }
     Set-Content -Path $damga -Value $parmakIzi -Encoding ascii
 }
 
