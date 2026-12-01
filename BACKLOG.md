@@ -1742,7 +1742,7 @@ def rsi_donus(f, g, p):
 
 01.12: Üç denemede bitmedi; taslak (`taslak/G-088`) var olan `app.js`, `api.js` ve `tests/tarayici/sunucu.py`'yi baştan yazmıştı. G-089 … G-092 olarak bölündü. Sahte finansal kaynak Claude tarafından eklendi (`tests/tarayici/sunucu.py`, `fake_financials_source`; değerleri `tests/tarayici/test_sahte_finansal.py`'de).
 
-## [ ] G-089: Web: finansal sayı biçimleri (financials.js)
+## [x] G-089: Web: finansal sayı biçimleri (financials.js)
 
 **Hedef:** Finansallar ekranı (G-091, G-092) için tutar, oran ve tablo birimi Türkçe biçimde yazılabilsin; ekrandan bağımsız, birim testli.
 
