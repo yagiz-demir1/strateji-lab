@@ -1,4 +1,4 @@
-"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035, G-045, G-052, G-055, G-057)."""
+"""Toplu backtest çalıştırma ve sonuçları veritabanına kaydetme modülü (G-027, G-030, G-032, G-035, G-045, G-052, G-055, G-057, G-072)."""
 
 import argparse
 import os
@@ -9,7 +9,7 @@ import pandas as pd
 from stratlab.data.universe import all_tickers, group_of
 from stratlab.metrics import max_drawdown, sharpe, total_return
 from stratlab.results.db import save_run, log_trial
-from stratlab.strategies import STRATEGIES, STRATEGY_PARAMS
+from stratlab.strategies import STRATEGY_PARAMS
 from stratlab.ui.logic import run_selected
 from stratlab.validation.holdout import holdout_start
 
@@ -68,7 +68,12 @@ def run_batch(
         t_list = list(tickers)
 
     if strategies == "all":
-        s_list = list(STRATEGIES.keys())
+        # G-072: eklentiler ve atölye kartları da; parametresiz çalışabilen bütün stratejiler (kural/formul/kombinasyon hariç).
+        from stratlab.strategies.card_strategies import load_card_strategies, runnable_strategies
+        from stratlab.strategies.registry import load_plugins
+        load_plugins()
+        load_card_strategies()
+        s_list = runnable_strategies()
     elif isinstance(strategies, str):
         s_list = [s.strip() for s in strategies.split(",")]
     else:

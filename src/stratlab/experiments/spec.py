@@ -1,4 +1,4 @@
-"""Deney tanımının doğrulanması ve özeti (hash) (G-049, G-052, G-057).
+"""Deney tanımının doğrulanması ve özeti (hash) (G-049, G-052, G-057, G-072).
 
 Deney tanımı alanları: asset, strategy ({"name": ..., "params": {...}}), start, end, cost_bps, period, cash,
 execution, borrow_bps.
@@ -86,6 +86,8 @@ def validate_spec(spec: dict) -> dict:
         raise ValueError("Deney tanımında 'asset' (varlık kodu) zorunlu.")
 
     load_plugins()  # plugins/ klasöründeki stratejiler de tanınsın (G-047)
+    from stratlab.strategies.card_strategies import load_card_strategies
+    load_card_strategies()  # atölye kartları da tanınsın: {"name": "kart:ad"} (G-072)
     strategy = _normalize_strategy(spec.get("strategy"))
 
     start = _check_date("start", spec.get("start", DEFAULTS["start"]))
