@@ -192,4 +192,8 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-01 (Claude): Ajan başarısız denemeden sonra kendini yeniden başlatıyor (görev başına en fazla 3 deneme); gece 5,5 saat boş kalmıştı.
 - 2026-12-01 · G-092: Web ekranı: finansal tablolar (gelir, bilanço, nakit akışı) · Öneri açıldı (ajan: gemini-3-flash-preview, 9 istek). G-092: Web ekranında gelir tablosu, bilanço ve nakit akışı tabloları birim ve sayı biçimlendirmeleriyle birlikte eklendi.
 - 2026-12-01 · G-072: Kendi stratejilerin her yerde: kartlar ve eklentiler toplu çalıştırmada ve deneylerde · Öneri açıldı (ajan: gemini-3-flash-preview, 3 istek). G-072: Strateji kartları ve eklentiler toplu çalıştırma ve deney motoruna entegre edildi.
+- 2026-12-01 (Claude): Ajanın var olan dosyalarda sildiği açıklama ve boş satırlar otomatik yerine konuyor (`restore_deleted_comments`; .py, .js, .css); testler bozulursa geri alınır.
+- 2026-12-01 (Claude): Türkçe onarımına bozuk harf onarımı eklendi (`repair_mojibake`: Ř/đ/Ġ ve görünmez karakterli kelimeler; G-067'de görüldü).
+- 2026-12-01 · G-067: İzleme listelerinin kaydı · Öneri açıldı (ajan: gemini-3-flash-preview, 3 istek). G-067: İzleme listeleri yönetimi ve 12 sembole kadar çoklu grafik görünümü eklendi.
+- 2026-12-01 (Claude): Gerçek veri kontrolü (`gercek_veri.py`) artık yerleşik 5 strateji yerine eklentiler ve atölye kartları dahil parametresiz çalışabilen bütün stratejileri çalıştırıyor (G-072'nin kalan parçası).
 - 2026-12-01 · G-059: Çok varlıklı portföy motoru · Öneri açıldı (ajan: gemini-3-flash-preview, 6 istek). G-059: Çok varlıklı portföy backtest motoru (`portfolio.py`) ve ağırlık hesaplama fonksiyonları tamamlandı.

@@ -643,6 +643,15 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - İnceleme (Claude): ajan `batch.py` ve `spec.py`'de görevle ilgisiz docstring, açıklama ve yardım metinlerini silmiş,
   kombinasyon hata yolunu bozmuştu (`members[{i}]`); iki dosya `main`'den alınıp sadece görevin satırları eklendi.
 
+## 2026-12-01 · İzleme listeleri JSON dosyasında (G-067)
+
+- Kullanıcı listeleri `veri/izleme_listeleri.json` (`STRATLAB_IZLEME_DOSYASI`): `{ad: [sembol, ...]}`; elle de
+  düzenlenebilir, SQLite gerekmez. Kayıt atomik (geçici dosya + `os.replace`). Hazır listeler (BIST30, DAX40,
+  NASDAQ100, Emtia) dosyada tutulmaz, `select_symbols`'tan gelir; değiştirilemez, silinemez.
+- İnceleme (Claude): ajanın dosyasında Türkçe harfler bozuktu (Ř/đ/Ġ, görünmez karakterler); modül yeniden yazıldı.
+  Varsayılan yol diğer modüller gibi çalışma klasörüne göre (`veri/...`); ajan paket klasöründen yukarı çıkıyordu,
+  bu Windows programında (PyInstaller) yanlış klasörü gösterirdi.
+
 ## 2026-12-01 · Çok Varlıklı Portföy Motoru Faktör Yapısı
 
 - **Neden:** `run_portfolio` içindeki sermaye ve maliyet hesaplaması, `run_backtest`'teki vektörel 'faktör' mantığını (maliyet, getiri, maliyet zinciri) birebir takip ederek bit-seviyesinde tutarlılık sağlar. Bu yapı, tek varlıklı portföyün `run_backtest` ile aynı sonucu vermesini garanti eder.
