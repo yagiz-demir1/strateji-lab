@@ -36,6 +36,10 @@ export function formatAmount(value, currency) {
   const num = value / divisor;
   // En fazla 3 anlamlı basamak, gereksiz sıfırlar atılır.
   const precision = Number(num.toPrecision(3));
+  // Yuvarlama bir üst birime taştıysa (999,95 mr → 1000 mr) bir üst birimle yaz: "1 tn".
+  if (Math.abs(precision) >= 1000 && divisor < 1e12) {
+    return formatAmount(Math.sign(value) * 1000 * divisor, currency);
+  }
   const formatted = precision.toLocaleString('tr-TR');
   
   const symbol = CURRENCY_SYMBOLS[currency] || currency;

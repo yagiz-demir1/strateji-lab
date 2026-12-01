@@ -12,6 +12,9 @@ test('formatAmount: büyüklüğe göre kısaltma ve para simgesi', () => {
   assert.strictEqual(formatAmount(12.5e9, 'GBP'), '12,5 mr GBP');
   assert.strictEqual(formatAmount(1234, 'TRY'), '1,23 bin ₺');
   assert.strictEqual(formatAmount(500, 'TRY'), '500 ₺');
+  // Yuvarlama bir üst birime taşarsa (999,95 mr → 1000 mr) üst birim yazılır (Claude incelemesi).
+  assert.strictEqual(formatAmount(999.95e9, 'TRY'), '1 tn ₺');
+  assert.strictEqual(formatAmount(-999.96e6, 'USD'), '-1 mr $');
 });
 
 test('formatAmount: boş değerler', () => {
