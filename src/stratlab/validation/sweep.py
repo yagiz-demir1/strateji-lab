@@ -4,7 +4,6 @@ import math
 import itertools
 from typing import Any
 
-import numpy as np
 import pandas as pd
 
 from stratlab.engine.backtest import run_backtest
@@ -51,6 +50,8 @@ def param_grid(strategy: str, grid: dict[str, list[Any]] | None = None) -> list[
         for k, v in combo.items():
             if k in specs:
                 s = specs[k]
+                if s.get("type") == "select" and v not in s.get("options", []):
+                    raise ValueError(f"Parametre {k} ({v!r}), {strategy} için geçerli değil: {s.get('options')}")
                 if s.get("type") in ("int", "float"):
                     if "min" in s and v < s["min"]:
                         raise ValueError(f"Parametre {k} ({v}), {strategy} için minimum değerden ({s['min']}) küçük.")

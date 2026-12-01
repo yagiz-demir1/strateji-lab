@@ -1,6 +1,5 @@
 """Parametre taraması ve optimizasyonlu kayan pencere testleri (G-060)."""
 
-import math
 import numpy as np
 import pandas as pd
 import pytest
@@ -73,7 +72,6 @@ def test_lookahead_protection_in_sweep():
     """Test penceresindeki fiyat değişikliği eğitim seçimini etkilememelidir."""
     data = get_prices(n=500)
     train_data = data.iloc[:252]
-    test_data = data.iloc[252:300]
     
     model = OptimizedModel("ma_crossover", {"fast": [10, 20], "slow": [50]})
     params_normal = model.fit(train_data)
@@ -85,3 +83,9 @@ def test_lookahead_protection_in_sweep():
     params_corrupted = model.fit(corrupted_data.iloc[:252])
     
     assert params_normal == params_corrupted
+
+
+def test_select_option_outside_the_strategy_options_is_rejected():
+    """Claude incelemesi: seçenekli parametre (ma_type) de stratejinin tanımına göre denetlenir."""
+    with pytest.raises(ValueError, match="ma_type"):
+        param_grid("ma_crossover", {"fast": [10], "slow": [100], "ma_type": ["wma"]})
