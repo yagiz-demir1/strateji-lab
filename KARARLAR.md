@@ -655,3 +655,12 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-12-01 · Çok Varlıklı Portföy Motoru Faktör Yapısı
 
 - **Neden:** `run_portfolio` içindeki sermaye ve maliyet hesaplaması, `run_backtest`'teki vektörel 'faktör' mantığını (maliyet, getiri, maliyet zinciri) birebir takip ederek bit-seviyesinde tutarlılık sağlar. Bu yapı, tek varlıklı portföyün `run_backtest` ile aynı sonucu vermesini garanti eder.
+
+## 2026-12-01 · İş akışları sadece ana depoda; Windows programına stratlab.ui girer
+
+- **Karar 1:** Her iş akışındaki her işin koşulu `github.repository == 'yagiz-demir1/strateji-lab'` ile başlar (test: `tests/test_is_akislari.py`).
+  - **Neden:** Yedek deposu (strateji-lab-yedek) projenin birebir kopyası; iş akışlarını orada da çalıştırdı. 01.12'de ileri günlük (10:52) ve arşiv (11:10) yedekte ayrıca çalışıp kendi kayıtlarını yazdı; ana deponun kayıtları yedeğe "fetch first" hatasıyla kopyalanamadı. Ana depodaki veri sağlam.
+  - Yedekteki iki ayrık dal (`kayit/ileri`, `kayit/arsiv`) bir kez elle silinmeli; sonraki yedek ana deponunkini koyar. Yedek zorla yazmaz (bilerek).
+- **Karar 2:** Windows programından (PyInstaller) sadece Streamlit tarafı ve ağır paketler çıkarılır; `stratlab.ui` paketi çıkarılmaz.
+  - **Neden:** G-083 web uygulamasına `stratlab.ui.watchlists`'i ekledi; paket çıkarıldığı için program açılmadı. Test (`test_web_app_starts_without_the_modules_left_out_of_the_program`) aynı durumu Windows'a gerek kalmadan yakalar.
+

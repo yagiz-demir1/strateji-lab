@@ -200,3 +200,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-01 · G-083: Web API: izleme listeleri · Öneri açıldı (ajan: gemini-3-flash-preview, 3 istek). G-083: İzleme listeleri yönetimi için Web API uç noktaları (/api/watchlists) eklendi ve test edildi.
 - 2026-12-01 · G-060: Parametre taraması ve optimizasyonlu kayan pencere · Öneri açıldı (ajan: gemini-3-flash-preview, 3 istek)
 - 2026-12-01 (Claude): G-093 (Python stratejisini ayrı süreçte, sınırlarla çalıştırma) ve G-094 (strateji testi API'si) yazıldı; kabul testleri geçici örnek kodla doğrulandı (16 + 8 test).
+- 2026-12-01 (Claude): Windows programı G-083'ten beri açılmıyordu (stratlab.ui programa alınmıyordu) → düzeltildi, test eklendi. Yedek 10:55'ten beri hata veriyordu (yedek deposu iş akışlarını kendisi de çalıştırıyordu) → iş akışları sadece ana depoda çalışır.

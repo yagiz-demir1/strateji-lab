@@ -65,14 +65,18 @@ def test_app_window_uses_chrome_then_edge_on_windows():
     assert masaustu.app_window_command(url, "linux", env, exists=lambda p: True) is None
 
 
-def test_build_script_bundles_page_files_and_symbols_and_leaves_out_streamlit():
+def _build_script():
     import importlib.util
 
     root = Path(__file__).resolve().parents[1]
     spec = importlib.util.spec_from_file_location("exe_olustur", root / "araclar" / "exe_olustur.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    args = module.pyinstaller_args()
+    return module
+
+
+def test_build_script_bundles_page_files_and_symbols_and_leaves_out_streamlit():
+    args = _build_script().pyinstaller_args()
     data = [args[i + 1] for i, a in enumerate(args) if a == "--add-data"]
     sources = [Path(d.rsplit(os.pathsep, 1)[0]) for d in data]
     assert all(source.exists() for source in sources), sources
@@ -110,3 +114,37 @@ def test_self_test_can_also_check_real_candles_for_one_symbol(monkeypatch):
     assert masaustu.self_test("http://x/") is True
     assert masaustu.self_test("http://x/", live_symbol="AAPL") is True
     assert masaustu.self_test("http://x/", live_symbol="BOS") is False
+
+
+def test_web_app_starts_without_the_modules_left_out_of_the_program():
+    """Programa alınmayan modüller (exe_olustur --exclude-module) yokken web uygulaması yüklenebilmeli.
+
+    01.12: G-083 web uygulamasına stratlab.ui.watchlists'i ekledi; stratlab.ui programdan çıkarıldığı için
+    StratejiLab.exe açılmadı. Bu test aynı durumu Windows'a gerek kalmadan yakalar.
+    """
+    import subprocess
+    import sys
+    import textwrap
+
+    args = _build_script().pyinstaller_args()
+    excluded = sorted(args[i + 1] for i, a in enumerate(args) if a == "--exclude-module")
+    code = textwrap.dedent(
+        """
+        import importlib.abc
+        import sys
+
+        EXCLUDED = %r
+
+        class LeftOut(importlib.abc.MetaPathFinder):
+            def find_spec(self, name, path=None, target=None):
+                if any(name == m or name.startswith(m + ".") for m in EXCLUDED):
+                    raise ModuleNotFoundError(f"No module named {name!r} (programa alınmıyor)")
+                return None
+
+        sys.meta_path.insert(0, LeftOut())
+        import stratlab.web.app
+        import stratlab.web.masaustu
+        """
+    ) % (excluded,)
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
+    assert result.returncode == 0, result.stderr[-3000:]
