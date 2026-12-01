@@ -634,3 +634,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - Günlük kota türü belli oldu (01.12 gece): `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, yani istek sayısı
   (token değil); istekleri küçültmek kotayı artırmaz.
 
+## 2026-12-01 · Kayıtlı Stratejilerin Dinamik Keşfi (runnable_strategies)
+
+- **Neden:** Toplu çalıştırmada hangi stratejilerin parametresiz çalışabileceğini statik bir listede tutmak yerine, stratejileri sahte veri üzerinde deneyerek tespit eden bir mekanizma kuruldu. Bu sayede yeni eklenen eklenti (plugin) veya kart (card) stratejileri, herhangi bir kod değişikliği gerektirmeden otomatik olarak 'all' kapsamına girmektedir.

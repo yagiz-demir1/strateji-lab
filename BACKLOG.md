@@ -1979,7 +1979,7 @@ Giriş ve yayın (en son):
 **Örnek girdi → çıktı:** `trade_list(prices, positions=[0, 1, 1, 0, 1])` → 2 satır; ikincisinin çıkış tarihi boş
 
 
-## [ ] G-072: Kendi stratejilerin her yerde: kartlar ve eklentiler toplu çalıştırmada ve deneylerde
+## [x] G-072: Kendi stratejilerin her yerde: kartlar ve eklentiler toplu çalıştırmada ve deneylerde
 
 Önce G-069 ve G-070 bitmeli.
 
