@@ -86,3 +86,11 @@ def test_save_and_load_cards(tmp_path, monkeypatch):
     assert len(cards) == 1
     assert cards[0]["name"] == "rsi_70"
     assert cards[0]["yon"] == "kisa"
+
+
+@pytest.mark.parametrize("name", ["a:b", "a*b", "a?b", 'a"b', "a<b", "a>b", "a|b", "  "])
+def test_card_name_must_be_a_valid_file_name_on_windows(tmp_path, name):
+    """Windows programında (StratejiLab.exe) da kaydedilebilsin: Windows'un dosya adında kabul etmediği karakterler."""
+    with pytest.raises(ValueError, match="Geçersiz kart adı"):
+        workshop.save_card(name, "close > 0", "close < 0", "uzun", "", directory=tmp_path)
+
