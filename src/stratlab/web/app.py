@@ -1,4 +1,4 @@
-"""Web uygulamasının arka ucu (G-074, G-078, G-082, G-087).
+"""Web uygulamasının arka ucu (G-074, G-078, G-082, G-087, G-083).
 
 Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olarak alır:
 - `GET /api/symbols`: sembol listesi (`veri/semboller.csv`).
@@ -7,6 +7,9 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/indicators`: kayıtlı teknik göstergelerin listesi ve tanımları.
 - `GET /api/indicator`: hesaplanmış gösterge değerleri.
 - `GET /api/financials`: şirketin finansal tabloları ve temel oranları.
+- `GET /api/watchlists`: hazır ve kullanıcı izleme listeleri.
+- `PUT /api/watchlists/{ad}`: kullanıcı listesi kaydeder.
+- `DELETE /api/watchlists/{ad}`: kullanıcı listesi siler.
 - `GET /`: ön yüz.
 
 Çekirdek (veri, göstergeler, motor) burada tekrar yazılmaz; sadece çağrılır.
@@ -23,6 +26,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from stratlab.data.fundamentals import get_financials
 import stratlab.data.intraday as intraday
@@ -30,6 +34,7 @@ from stratlab.data.store import read_prices, store_path, update_store
 from stratlab.data.symbols import get_symbol, load_symbols
 import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from stratlab.indicators import registry
+import stratlab.ui.watchlists as watchlists
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -52,6 +57,11 @@ SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/css", ".css")
+
+
+class WatchlistUpdate(BaseModel):
+    """İzleme listesi güncelleme verisi (G-083)."""
+    symbols: list[str]
 
 
 def today() -> date:
@@ -302,6 +312,38 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             )
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
+
+    @app.get("/api/watchlists")
+    def get_watchlists():
+        """Hazır ve kullanıcı izleme listelerini döndürür (G-083)."""
+        all_lists = watchlists.load_watchlists()
+        return [
+            {"name": name, "symbols": syms, "builtin": name in watchlists.BUILTIN}
+            for name, syms in all_lists.items()
+        ]
+
+    @app.put("/api/watchlists/{name}")
+    def put_watchlist(name: str, data: WatchlistUpdate):
+        """Kullanıcı izleme listesini kaydeder veya günceller (G-083)."""
+        try:
+            watchlists.save_watchlist(name, data.symbols)
+            return {"name": name, "symbols": data.symbols, "builtin": False}
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @app.delete("/api/watchlists/{name}")
+    def delete_watchlist(name: str):
+        """Kullanıcı izleme listesini siler (G-083)."""
+        if name in watchlists.BUILTIN:
+            raise HTTPException(400, f"{name} hazır bir liste; silinemez.")
+
+        # ui/watchlists.delete_watchlist olmayan listeyi sessizce geçer, ancak API 404 dönmeli.
+        all_lists = watchlists.load_watchlists()
+        if name not in all_lists:
+            raise HTTPException(404, f"Liste bulunamadı: {name}")
+
+        watchlists.delete_watchlist(name)
+        return {"status": "ok"}
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

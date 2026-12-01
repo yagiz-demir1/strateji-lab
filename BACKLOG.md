@@ -1628,7 +1628,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** `GET /api/candles?symbol=THYAO.IS&timeframe=4h` → 2.11.2026 için iki mum: 10:00 ve 14:00 (İstanbul saati).
 
-## [ ] G-083: Web API: izleme listeleri
+## [x] G-083: Web API: izleme listeleri
 
 Önce G-067 bitmeli.
 
