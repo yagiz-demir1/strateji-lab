@@ -41,7 +41,7 @@ Ertelendi (2026-12-01, Claude; Yağız: önce gerekli işler): ajan taslakta (ta
 
 **Örnek girdi → çıktı:** "+ Liste" → "Bankalar" yazılıp Enter → panelde "Bankalar" seçili ve boş; GARAN grafikteyken "Grafikteki sembolü ekle" → listede GARAN.
 
-## [ ] G-061: Sharpe farkının anlamlılık testi
+## [x] G-061: Sharpe farkının anlamlılık testi
 
 Sıra (2026-12-01, Yağız: önce gerekli işler): çekirdek doğrulama olduğu için G-084'ten sonra, web ekranı görevlerinden (G-093, G-094) önce.
 
