@@ -1,4 +1,4 @@
-"""Web uygulamasının arka ucu (G-074, G-078, G-082).
+"""Web uygulamasının arka ucu (G-074, G-078, G-082, G-087).
 
 Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olarak alır:
 - `GET /api/symbols`: sembol listesi (`veri/semboller.csv`).
@@ -6,6 +6,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
   veri eskiyse yenilenir (günlük 6 saat, saatlik 1 saat eskiyse; yenileme başarısız olursa eski veri uyarıyla verilir).
 - `GET /api/indicators`: kayıtlı teknik göstergelerin listesi ve tanımları.
 - `GET /api/indicator`: hesaplanmış gösterge değerleri.
+- `GET /api/financials`: şirketin finansal tabloları ve temel oranları.
 - `GET /`: ön yüz.
 
 Çekirdek (veri, göstergeler, motor) burada tekrar yazılmaz; sadece çağrılır.
@@ -23,6 +24,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from stratlab.data.fundamentals import get_financials
 import stratlab.data.intraday as intraday
 from stratlab.data.store import read_prices, store_path, update_store
 from stratlab.data.symbols import get_symbol, load_symbols
@@ -95,12 +97,13 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
     ]
 
 
-def create_app(source=None, store_root=None, hourly_source=None) -> FastAPI:
+def create_app(source=None, store_root=None, hourly_source=None, financials_source=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
     store_root: veri deposu klasörü; yoksa `STRATLAB_DEPO_DIR` ya da `.cache/depo`.
     hourly_source: saatlik fiyat kaynağı (`load_hourly` biçiminde); testlerde sahte kaynak verilir.
+    financials_source: finansal tablo kaynağı (`get_financials` biçiminde); testlerde sahte kaynak verilir.
     """
     app = FastAPI(title="strateji-lab", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -274,6 +277,31 @@ def create_app(source=None, store_root=None, hourly_source=None) -> FastAPI:
             "series": series,
             "warning": warning
         }
+
+    @app.get("/api/financials")
+    def financials(  # async değil: indirme sunucunun diğer isteklerini bekletmesin
+        symbol: str = Query(...),
+        period: str = Query("annual"),
+    ) -> dict:
+        """Şirketin finansal tablolarını ve özet oranlarını döndürür (G-087)."""
+        try:
+            get_symbol(symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}")
+
+        if period not in ("annual", "quarterly"):
+            raise HTTPException(400, f"Geçersiz dönem: {period}. 'annual' veya 'quarterly' olmalıdır.")
+
+        cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
+        try:
+            return get_financials(
+                symbol=symbol,
+                period=period,
+                source=financials_source,
+                cache_dir=cache_dir,
+            )
+        except Exception as exc:
+            raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}")
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
