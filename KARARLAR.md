@@ -692,3 +692,10 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   - Toplu çalıştırmada al-tut Sharpe'ı her zaman nakit getirisine göre (ekrandaki "Al-tut Sharpe Oranı" ile aynı değer; önceden bu değer yoksa nakitsiz hesaplanıyordu).
 - Kullanılmayan içe aktarmalar (testlerde 30 satır) ve yer tutucusu olmayan f-string'ler temizlendi. Kabul testlerine dokunulmadı.
 
+## 2026-12-01 · Sadeleştirme 3: ajan testleri bir kez çalıştırır, depoya iz bırakılmasını denetler
+
+- **Karar:** `run_full_tests` testleri bir kez çalıştırır; öncesi ve sonrası depodaki dosyaların (boyut, değişme zamanı) karşılaştırılır. Test depoya dosya yazar, değiştirir ya da silerse başarısız (önbellek klasörleri hariç).
+  - **Neden:** İki kez üst üste çalıştırma (G-053, 29.11) testin önceki çalışmadan kalan dosyaya bağlı olmasını yakalamak içindi; bunun kaynağı testin depoya iz bırakması. Doğrudan denetim milisaniyeler sürüyor; ikinci çalıştırma her seferinde ~55 sn'ydi (görev başına 1–3 kez). İş akışındaki doğrulama adımı da kaldırıldığı için (Sadeleştirme 1) ikinci çalıştırmanın asıl gerekçesi kalmadı.
+  - Bugünkü testler depoya hiçbir şey yazmıyor (yerelde denendi: 1233 test, iz yok).
+- **Ölçüm (01.12):** CI "Testler" ~126 sn → ~66 sn (iki paralel iş + kurulu paket önbelleği; kurulum 28 → 9 sn). Ajan görev başına: iş akışındaki tekrar test (~50 sn) ve ajan içindeki ikinci çalıştırmalar (~55 sn × 1–3) kalktı.
+

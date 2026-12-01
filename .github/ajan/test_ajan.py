@@ -906,11 +906,11 @@ def test_strong_fallbacks_drop_weak_models_unless_allowed():
     assert ajan.strong_fallbacks(chain, allow_weak=True) == chain
 
 
-# --- Testler iki kez üst üste geçmeli (Claude, 29.11) ---
+# --- Testler depoya iz bırakmamalı (Claude, 29.11; 01.12'den beri tek çalıştırma + iz denetimi) ---
 
 
-def test_run_full_tests_catches_state_dependent_test(tmp_path):
-    """İlk çalışmada iz bırakıp ikinci çalışmada bozulan test yakalanır ve neden açıklanır."""
+def test_run_full_tests_catches_test_that_leaves_files_in_the_repo(tmp_path):
+    """Depoya iz bırakan test (ikinci çalışmada bozulacak olan) yakalanır ve neden açıklanır."""
     (tmp_path / "test_iz.py").write_text(
         "from pathlib import Path\n"
         "def test_iz():\n"
@@ -921,14 +921,40 @@ def test_run_full_tests_catches_state_dependent_test(tmp_path):
     )
     passed, output = ajan.run_full_tests(tmp_path)
     assert not passed
-    assert "ikinci kez" in output and "tmp_path" in output
+    assert "iz.txt" in output and "tmp_path" in output
 
 
-def test_run_full_tests_passes_clean_tests(tmp_path):
+def test_run_full_tests_catches_changed_and_deleted_repo_files(tmp_path):
+    (tmp_path / "veri.txt").write_text("eski", encoding="utf-8")
+    (tmp_path / "sil.txt").write_text("x", encoding="utf-8")
+    (tmp_path / "test_degistir.py").write_text(
+        "from pathlib import Path\n"
+        "def test_degistir():\n"
+        "    kok = Path(__file__).parent\n"
+        "    (kok / 'veri.txt').write_text('yeni uzun metin')\n"
+        "    (kok / 'sil.txt').unlink()\n",
+        encoding="utf-8",
+    )
+    passed, output = ajan.run_full_tests(tmp_path)
+    assert not passed and "veri.txt" in output and "sil.txt" in output
+
+
+def test_run_full_tests_passes_clean_tests_with_a_single_run(tmp_path, monkeypatch):
     (tmp_path / "test_temiz.py").write_text("def test_temiz(tmp_path):\n    (tmp_path / 'a').write_text('x')\n",
                                             encoding="utf-8")
+    calls = []
+    real = ajan.run_pytest
+    monkeypatch.setattr(ajan, "run_pytest", lambda root, paths=None: calls.append(root) or real(root, paths))
     passed, _ = ajan.run_full_tests(tmp_path)
     assert passed
+    assert len(calls) == 1  # testler bir kez çalışır (önceden iki kez)
+
+
+def test_repo_state_skips_caches(tmp_path):
+    for rel in ("a.py", "__pycache__/a.pyc", ".pytest_cache/v", ".git/HEAD", ".ajan/x.json", "alt/b.txt"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text("x", encoding="utf-8")
+    assert set(ajan.repo_state(tmp_path)) == {"a.py", "alt/b.txt"}
 
 
 # --- OpenRouter yedeği (Claude, 29.11) ---
