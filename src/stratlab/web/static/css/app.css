@@ -107,6 +107,17 @@ a:hover { color: #ffffff; }
 .finansal-ozet .kart { padding: 12px 14px; border: 1px solid var(--kenar); border-radius: 8px; background: var(--kontrol); }
 .finansal-ozet .etiket { display: block; color: var(--soluk); font-size: 12px; margin-bottom: 6px; }
 .finansal-ozet .deger { display: block; color: #fff; font-size: 18px; font-weight: 600; }
+.finansal-tablo-konteyner { margin-bottom: 40px; }
+.finansal-birim { margin-bottom: 4px; padding-right: 8px; color: var(--soluk); font-size: 11px; text-align: right; }
+.finansal-tablo { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.finansal-tablo th, .finansal-tablo td {
+  padding: 10px 8px; border-bottom: 1px solid var(--izgara); text-align: right;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.finansal-tablo th { color: var(--soluk); font-weight: 500; font-size: 11px; }
+.finansal-tablo th:first-child, .finansal-tablo td:first-child { width: 220px; color: var(--yazi); text-align: left; }
+.finansal-tablo tbody tr:hover { background: var(--kontrol); }
+.finansal-tablo td { font-variant-numeric: tabular-nums; font-size: 12px; }
 
 .alt-panel { flex: 0 0 130px; border-top: 1px solid var(--kenar); }
 .alt-sekmeler { display: flex; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--kenar); }

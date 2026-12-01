@@ -1799,7 +1799,7 @@ def rsi_donus(f, g, p):
 
 **Örnek girdi → çıktı:** `#THYAO.IS/finansallar` (sahte veri) → kartlar: "Piyasa değeri 404 mr ₺", "F/K 4,1", "PD/DD 0,82", "Temettü verimi –", "Net kâr marjı %32,9", "Özsermaye kârlılığı %46,3", "Borç/özsermaye 0,67"
 
-## [ ] G-092: Web ekranı: finansal tablolar (gelir, bilanço, nakit akışı)
+## [x] G-092: Web ekranı: finansal tablolar (gelir, bilanço, nakit akışı)
 
 Önce G-091 bitmeli.
 

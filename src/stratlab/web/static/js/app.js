@@ -2,12 +2,13 @@
 // G-081: Göstergeler menüsü ve grafikte göstergeler.
 // G-090: Finansallar sekmesi.
 // G-091: Finansal özet kartları ve dönem düğmeleri.
+// G-092: Finansal tablolar (gelir, bilanço, nakit akışı).
 
 import {
   createChart, CandlestickSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode, PriceScaleMode,
 } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { formatPrice, legendParts, priceDecimals } from './format.js';
-import { formatAmount, formatRatio } from './financials.js';
+import { formatAmount, formatRatio, tableUnit, formatInUnit } from './financials.js';
 import { TIMEFRAMES, DEFAULT_TIMEFRAME, timeframeByCode, isIntraday } from './timeframes.js';
 import { buildLists, DEFAULT_LIST, displayCode, resolveSymbol } from './lists.js';
 import { fetchCandles, fetchSymbols, fetchIndicators, fetchIndicatorData, fetchFinancials } from './api.js';
@@ -28,6 +29,8 @@ const state = {
   timeframe: DEFAULT_TIMEFRAME,
   tab: 'grafik', // 'grafik' ya da 'finansallar' (G-090)
   financialPeriod: 'annual', // 'annual' ya da 'quarterly' (G-091)
+  financialTable: 'gelir', // 'gelir', 'bilanco' ya da 'nakit' (G-092)
+  financialData: null, // son gelen finansal veri: tablo değişince yeniden istenmez (G-092)
   bars: [],
   indexByTime: new Map(),
   decimals: 2,
@@ -323,7 +326,7 @@ async function loadChart() {
   }
 }
 
-// --- Finansallar (G-090, G-091) ------------------------------------------------
+// --- Finansallar (G-090, G-091, G-092) -----------------------------------------
 
 // Özet kartları: etiket, API'deki `stats` alanı, biçim (financials.js; G-089).
 const SUMMARY_CARDS = [
@@ -347,8 +350,44 @@ function renderFinancialSummary(data) {
   }));
 }
 
+// Tablo düğmesi → API alanı (G-092).
+const TABLE_FIELDS = { gelir: 'income', bilanco: 'balance', nakit: 'cashflow' };
+
+function cell(tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  return el;
+}
+
+function renderFinancialTable(data) {
+  for (const button of document.querySelectorAll('#finansal-secimi button[data-tablo]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.tablo === state.financialTable));
+  }
+  const rows = data[TABLE_FIELDS[state.financialTable]] || [];
+  // Birim gelir tablosundan seçilir (varsa): üç tabloda aynı birim olsun; bilançonun büyük kalemleri
+  // (ör. 1.250 milyar) trilyona yuvarlanıp ayrıntı kaybetmesin.
+  const unit = tableUnit(data.income?.length ? data.income : rows, data.currency);
+  $('finansal-birim').textContent = unit.label;
+
+  const header = document.createElement('tr');
+  header.append(cell('th', 'Kalem'), ...(data.columns || []).map((column) => cell('th', column)));
+  const body = rows.map((row) => {
+    const tr = document.createElement('tr');
+    tr.dataset.kalem = row.key;
+    tr.append(cell('td', row.title), ...(row.values || []).map((value) => cell('td',
+      // Hisse başı kâr birimsiz, 2 ondalık; diğerleri tablonun biriminde.
+      row.key === 'eps' ? formatPrice(value, 2) : formatInUnit(value, unit.divisor))));
+    return tr;
+  });
+  const thead = document.createElement('thead');
+  thead.append(header);
+  const tbody = document.createElement('tbody');
+  tbody.append(...body);
+  $('finansal-tablo').replaceChildren(thead, tbody);
+}
+
 function showFinancialContent(visible) {
-  for (const id of ['finansal-kontroller', 'finansal-ozet']) {
+  for (const id of ['finansal-kontroller', 'finansal-ozet', 'finansal-tablo-konteyner']) {
     const el = $(id);
     if (el) el.hidden = !visible;
   }
@@ -385,7 +424,9 @@ async function loadFinancials() {
     } else {
       box.textContent = '';
       box.style.display = 'none';
+      state.financialData = data;
       renderFinancialSummary(data);
+      renderFinancialTable(data);
       showFinancialContent(true);
     }
   } catch (error) {
@@ -557,6 +598,12 @@ function setupFinancialControls() {
       if (button.dataset.donem === state.financialPeriod) return;
       state.financialPeriod = button.dataset.donem;
       loadFinancials();
+    });
+  }
+  for (const button of document.querySelectorAll('#finansal-secimi button[data-tablo]')) {
+    button.addEventListener('click', () => {
+      state.financialTable = button.dataset.tablo;
+      if (state.financialData) renderFinancialTable(state.financialData);
     });
   }
 }
