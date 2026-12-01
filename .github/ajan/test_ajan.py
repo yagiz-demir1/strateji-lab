@@ -1041,15 +1041,36 @@ def test_repair_dotless_i_fixes_only_words_known_with_i():
     assert ajan.repair_dotless_i("kayıtlı satır", {"kayitli"}) == ("kayıtlı satır", [])
 
 
+def test_repair_split_words_fixes_g069_corruptions():
+    """01.12 (G-069): model kelimeleri "ğ"/"ş"den sonra böldü, "ü" yerine "ñ" ve "&#252;" yazdı."""
+    vocab = {"başarısız", "çalışamayan", "kapanışına", "çalıştığını", "giriş", "ve", "çıkış", "il"}
+    text = ("Formñlle değ il; doğ rular, baş arısız, çalış amayan, kapanış ına, çalış tığ ını. "
+            "Geleceğ e bakma. Form&#252;l &amp; giriş ve çıkış aynı kalır.")
+    fixed_text, fixed = ajan.repair_split_words(text, vocab)
+    assert fixed_text == ("Formülle değil; doğrular, başarısız, çalışamayan, kapanışına, çalıştığını. "
+                          "Geleceğe bakma. Formül &amp; giriş ve çıkış aynı kalır.")
+    assert "değ il → değil" in fixed and "Formñlle → Formülle" in fixed
+
+
+def test_repair_split_words_keeps_real_words_and_existing_enye():
+    vocab = {"dağ", "yolu", "iş", "planı"}
+    text = "dağ yolu ve iş planı; giriş in sonu"
+    assert ajan.repair_split_words(text, vocab) == (text, [])
+    # Depoda "ñ" geçiyorsa (ör. İspanyolca bir ad) dokunulmaz.
+    assert ajan.repair_split_words("España", {"España"}) == ("España", [])
+
+
 def test_run_repairs_corrupted_turkish_and_reports_it(tmp_path):
     root = make_repo(tmp_path)
     (root / "README.md").write_text("Dosyanın adı değiştirilir.\n", encoding="utf-8")
-    corrupted = '"""Toplama; dosyanın adı değıştirilir."""\n\n\ndef add(a, b):\n    return a + b\n'
+    corrupted = ('"""Toplama; dosyanın adı değıştirilir, değ il, form&#252;l."""\n\n\n'
+                 'def add(a, b):\n    return a + b\n')
     model = FakeModel([{"files": files(("tests/test_add.py", TEST_FILE), ("src/pkg/add.py", corrupted)),
                         "notes": "", "summary": "ok"}])
     result = run_agent(root, model)
     assert result.ok, result.message
-    assert "değiştirilir" in (root / "src" / "pkg" / "add.py").read_text(encoding="utf-8")
+    text = (root / "src" / "pkg" / "add.py").read_text(encoding="utf-8")
+    assert "değiştirilir, değil, formül" in text
     assert "otomatik düzeltildi" in " ".join(result.details)
 
 
