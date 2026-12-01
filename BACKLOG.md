@@ -83,7 +83,7 @@ Sıra (2026-12-01, Yağız: önce gerekli işler): çekirdek doğrulama olduğu 
 
 **Örnek girdi → çıktı:** `sharpe_diff_test(r, r)` → `{"diff": 0.0, "p_value": 1.0, ...}`
 
-## [ ] G-093: Python stratejisini ayrı süreçte, sınırlarla çalıştırma
+## [x] G-093: Python stratejisini ayrı süreçte, sınırlarla çalıştırma
 
 **Hedef:** Ekranda yazılan Python stratejisi (G-085) sunucunun kendi sürecinde değil, ayrı bir süreçte; zaman ve bellek sınırıyla ve sadece izinli içe aktarmalarla çalışsın. Sonsuz döngü ya da hatalı kod sunucuyu kilitlemesin. Bu bir kaza önleyicidir, güvenlik değildir (KARARLAR 29.11: gerçek yalıtım sitenin açılış şartı, ayrı iş).
 
