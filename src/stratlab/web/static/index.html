@@ -60,8 +60,17 @@
           <button type="button" class="dugme" data-donem="annual" aria-pressed="true">Yıllık</button>
           <button type="button" class="dugme" data-donem="quarterly" aria-pressed="false">Çeyreklik</button>
         </div>
+        <div id="finansal-secimi" class="dugme-grubu" role="group" aria-label="Tablo seçimi">
+          <button type="button" class="dugme" data-tablo="gelir" aria-pressed="true">Gelir tablosu</button>
+          <button type="button" class="dugme" data-tablo="bilanco" aria-pressed="false">Bilanço</button>
+          <button type="button" class="dugme" data-tablo="nakit" aria-pressed="false">Nakit akışı</button>
+        </div>
       </div>
       <div id="finansal-ozet" class="finansal-ozet" hidden></div>
+      <div id="finansal-tablo-konteyner" class="finansal-tablo-konteyner" hidden>
+        <div id="finansal-birim" class="finansal-birim"></div>
+        <table id="finansal-tablo" class="finansal-tablo"></table>
+      </div>
       <div id="finansal-mesaj" class="finansal-mesaj" role="status"></div>
     </section>
     <section id="alt-panel" class="alt-panel" aria-label="Strateji">

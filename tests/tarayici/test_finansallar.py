@@ -1,4 +1,4 @@
-"""G-090, G-091: Finansallar sekmesinin tarayıcı testleri (sahte veriyle)."""
+"""G-090, G-091, G-092: Finansallar sekmesinin tarayıcı testleri (sahte veriyle)."""
 
 import re
 
@@ -119,6 +119,55 @@ def test_financial_summary_cards_and_period_buttons(app):
     assert app.problems == []
 
 
+def test_financial_tables_and_switching(app):
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-tablo")
+
+    # Başlangıçta gelir tablosu seçili
+    gelir_btn = app.page.locator("button[data-tablo='gelir']")
+    bilanco_btn = app.page.locator("button[data-tablo='bilanco']")
+    nakit_btn = app.page.locator("button[data-tablo='nakit']")
+
+    assert gelir_btn.get_attribute("aria-pressed") == "true"
+    assert app.page.locator("#finansal-birim").inner_text() == "milyar ₺"
+
+    # Başlıklar: Kalem + 2022-2024
+    headers = app.page.locator("#finansal-tablo th")
+    assert headers.count() == 4
+    assert headers.nth(0).inner_text() == "Kalem"
+    assert headers.nth(3).inner_text() == "2024"
+
+    # Veri kontrolü: Hasılat
+    hasilat = app.page.locator("#finansal-tablo tr[data-kalem='revenue']")
+    assert "Hasılat" in hasilat.inner_text()
+    assert "690" in hasilat.inner_text() # 690e9 -> 690
+
+    # FAVÖK (sahte veride yok)
+    ebitda = app.page.locator("#finansal-tablo tr[data-kalem='ebitda']")
+    assert "–" in ebitda.inner_text()
+
+    # Bilanço geçişi
+    bilanco_btn.click()
+    app.page.wait_for_function("() => document.querySelector(\"button[data-tablo='bilanco']\").getAttribute('aria-pressed') === 'true'")
+    assets = app.page.locator("#finansal-tablo tr[data-kalem='total_assets']")
+    assert "1.250" in assets.inner_text() # 1250e9 -> 1.250
+
+    # Nakit akışı geçişi
+    nakit_btn.click()
+    app.page.wait_for_function("() => document.querySelector(\"button[data-tablo='nakit']\").getAttribute('aria-pressed') === 'true'")
+    capex = app.page.locator("#finansal-tablo tr[data-kalem='capex']")
+    assert "-70" in capex.inner_text() # -70e9 -> -70
+
+    # Çeyreklik geçişi ve tablo koruması
+    app.page.click("button[data-donem='quarterly']")
+    app.page.wait_for_function("() => document.getElementById('finansal-tablo').querySelectorAll('th').length === 3")
+    assert nakit_btn.get_attribute("aria-pressed") == "true"
+    assert "2025 Ç3" in app.page.locator("#finansal-tablo th").nth(2).inner_text()
+
+    assert app.problems == []
+
+
 def test_no_summary_cards_or_period_buttons_for_index(app):
     # Ayrı sayfa: aynı sayfada sadece adresin # kısmını değiştirmek sayfayı yeniden yüklemez.
     app.open("#XU100.IS/finansallar")
@@ -126,4 +175,5 @@ def test_no_summary_cards_or_period_buttons_for_index(app):
     app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && t !== 'Yükleniyor…'; }")
     assert not app.page.locator("#finansal-ozet").is_visible()
     assert not app.page.locator("button[data-donem='annual']").is_visible()
+    assert not app.page.locator("#finansal-tablo-konteyner").is_visible()
     assert app.problems == []
