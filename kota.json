@@ -8,7 +8,7 @@
       "last": "busy"
     },
     "gemini-3-flash-preview": {
-      "ok": 32,
+      "ok": 33,
       "busy": 7,
       "full": false,
       "last": "ok"
@@ -27,11 +27,11 @@
     },
     "gemini-3.8-flash": {
       "ok": 8,
-      "busy": 8,
+      "busy": 10,
       "full": false,
       "last": "busy"
     }
   },
   "on_kontrol": [],
-  "guncelleme": "2026-12-01T02:16:17.195705+00:00"
+  "guncelleme": "2026-12-01T02:53:21.791874+00:00"
 }
