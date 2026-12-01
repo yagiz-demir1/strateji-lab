@@ -90,4 +90,4 @@ jobs:
           desktop = kaldir.desktop_folder()
           found = sorted(p.name for p in desktop.iterdir() if p.name in kaldir.SHORTCUT_NAMES)
           assert found == ["Strateji Laboratuvarı.lnk"], ascii(found)
-          print("Kaldırıcı buluyor:", ascii(found))
+          print("Kaldirici buluyor:", ascii(found))  # GitHub günlüğü cp1252: Türkçe harf yok
