@@ -1,7 +1,7 @@
 """Tarayıcı testleri ve ajanın ekran görüntüsü için sahte veriyle çalışan yerel web sunucusu (G-079, G-082).
 
 İnternete çıkılmaz: her sembol için sabit tohumlu rastgele yürüyüşle günlük ve saatlik mumlar üretilir;
-aynı sembol her seferinde aynı grafiği verir. `FAILING_SYMBOLS`'daki semboller veri hatası verir; hata mesajının
+aynı sembol her seferinde aynı grafiği verir. Hisselerin finansal tabloları sabit değerlerdir (`fake_financials_source`). `FAILING_SYMBOLS`'daki semboller veri hatası verir; hata mesajının
 ekranda göründüğü bununla test edilir.
 
 Kullanım:
@@ -57,6 +57,47 @@ def fake_hourly_source(ticker: str) -> pd.DataFrame:
     }, index=index)
 
 
+def _statement(rows: dict[str, list[float]], dates: list[str]) -> pd.DataFrame:
+    """Yahoo biçiminde tablo: satırlar kalem adı, sütunlar dönem sonu tarihi."""
+    return pd.DataFrame(rows, index=pd.to_datetime(dates)).T
+
+
+def fake_financials_source(ticker: str) -> dict:
+    """`get_financials`'ın `source` biçiminde sahte finansal tablolar (bütün hisselerde aynı değerler).
+
+    Yıllık 2022–2024, çeyreklik 2025 Ç2–Ç3. FAVÖK satırı ve temettü verimi bilerek yok: ekranda "–" görünmeli.
+    Değerlere `test_sahte_finansal.py` ve Finansallar ekranı testleri dayanır; değiştirirsen ikisini de güncelle.
+    """
+    if ticker in FAILING_SYMBOLS:
+        raise ConnectionError(f"{ticker}: sahte finansal kaynak hatası (test)")
+    years = ["2022-12-31", "2023-12-31", "2024-12-31"]
+    quarters = ["2025-06-30", "2025-09-30"]
+    return {
+        "income_annual": _statement({
+            "Total Revenue": [260e9, 474e9, 690e9], "Gross Profit": [70e9, 130e9, 180e9],
+            "Operating Income": [40e9, 85e9, 110e9], "Net Income": [80e9, 160e9, 227e9],
+            "Diluted EPS": [58.0, 116.0, 164.5]}, years),
+        "income_quarterly": _statement({
+            "Total Revenue": [185e9, 230e9], "Gross Profit": [48e9, 66e9], "Operating Income": [30e9, 45e9],
+            "Net Income": [41e9, 72e9], "Diluted EPS": [29.7, 52.2]}, quarters),
+        "balance_annual": _statement({
+            "Total Assets": [600e9, 900e9, 1250e9], "Total Liabilities Net Minority Interest": [380e9, 520e9, 760e9],
+            "Stockholders Equity": [220e9, 380e9, 490e9], "Cash And Cash Equivalents": [60e9, 95e9, 120e9],
+            "Total Debt": [210e9, 260e9, 330e9]}, years),
+        "balance_quarterly": _statement({
+            "Total Assets": [1300e9, 1380e9], "Total Liabilities Net Minority Interest": [780e9, 835e9],
+            "Stockholders Equity": [520e9, 545e9], "Cash And Cash Equivalents": [118e9, 131e9],
+            "Total Debt": [340e9, 352e9]}, quarters),
+        "cashflow_annual": _statement({
+            "Operating Cash Flow": [70e9, 120e9, 150e9], "Capital Expenditure": [-30e9, -55e9, -70e9],
+            "Free Cash Flow": [40e9, 65e9, 80e9]}, years),
+        "cashflow_quarterly": _statement({
+            "Operating Cash Flow": [38e9, 51e9], "Capital Expenditure": [-17e9, -21e9],
+            "Free Cash Flow": [21e9, 30e9]}, quarters),
+        "info": {"marketCap": 404e9, "trailingPE": 4.1, "priceToBook": 0.82},
+    }
+
+
 def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -68,7 +109,8 @@ class RunningServer:
 
     def __init__(self, store_root):
         self.port = free_port()
-        app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source)
+        app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
+                         financials_source=fake_financials_source)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 
