@@ -4,6 +4,10 @@
 """
 
 PAGE_SIZE = {"width": 1440, "height": 900}
+# Bir öğe ya da koşul için en çok bekleme (Playwright'ın kendi varsayılanı 30 sn). Sayfa sahte veriyle bu
+# bilgisayarda çalışır, her şey 1–2 sn'de gelir; ekran bozulunca her test 30 sn beklemesin (01.12: ajanın
+# başarısız bir denemesi bu yüzden 28 dakika sürdü).
+DEFAULT_TIMEOUT = 10_000
 
 # Grafik yüklendi ya da hata mesajı çıktı: ikisinden biri olunca sayfa hazırdır.
 READY_SCRIPT = """() => {
@@ -31,6 +35,7 @@ class AppPage:
         self.page = page
         self.base_url = base_url
         self.problems: list[str] = []
+        page.set_default_timeout(DEFAULT_TIMEOUT)
         page.on("console", lambda msg: self.problems.append(f"konsol: {msg.text}") if msg.type == "error" else None)
         page.on("pageerror", lambda error: self.problems.append(f"JavaScript hatası: {error}"))
         page.on("response", lambda response: self.problems.append(f"{response.status} {response.url}")

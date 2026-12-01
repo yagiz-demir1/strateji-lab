@@ -28,3 +28,22 @@ def test_legend_timeout_message_contains_the_page_errors(app):
     app.page.goto(app.base_url + "bozuk.html")
     with pytest.raises(AssertionError, match="yok"):
         app.wait_for_legend("THYAO", timeout=1_500)
+
+
+def test_waits_fail_after_ten_seconds_not_thirty():
+    """Ekran bozulunca her bekleme 30 sn sürmesin: sayfanın varsayılan bekleme süresi 10 sn (01.12)."""
+    from sayfa import DEFAULT_TIMEOUT, AppPage
+
+    class FakePage:
+        timeout = None
+
+        def set_default_timeout(self, value):
+            self.timeout = value
+
+        def on(self, *_):
+            pass
+
+    page = FakePage()
+    AppPage(page, "http://127.0.0.1:1/")
+    assert page.timeout == DEFAULT_TIMEOUT == 10_000
+
