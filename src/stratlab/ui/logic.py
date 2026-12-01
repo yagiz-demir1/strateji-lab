@@ -1,7 +1,6 @@
 """Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049, G-052, G-056, G-057, G-058)."""
 
 import os
-import pandas as pd
 from stratlab.data.loader import load_prices
 from stratlab.data.cleaning import clean_prices
 from stratlab.data.rates import currency_of, load_rates, daily_cash_returns
@@ -10,7 +9,7 @@ from stratlab.strategies import STRATEGIES
 from stratlab.strategies.registry import get as get_strategy
 from stratlab.ui.params import build_strategy
 from stratlab.strategies.rules import rule_positions
-from stratlab.engine.backtest import run_backtest
+from stratlab.engine.backtest import run_backtest, run_buy_and_hold
 from stratlab.metrics import (
     total_return,
     annual_return,
@@ -133,15 +132,13 @@ def run_selected(
         execution=execution,
         borrow_bps=borrow_bps
     )
-    benchmark_positions = pd.Series(1, index=close.index)
-    bench_bt = run_backtest(
-        close_for_bt, 
-        benchmark_positions, 
-        cost_bps=cost_bps, 
-        cash_returns=cash_returns, 
-        open_prices=open_for_bt, 
+    bench_bt = run_buy_and_hold(
+        close_for_bt,
+        cost_bps=cost_bps,
+        cash_returns=cash_returns,
+        open_prices=open_for_bt,
         execution=execution,
-        borrow_bps=borrow_bps
+        borrow_bps=borrow_bps,
     )
 
     t_count = trade_count(positions)

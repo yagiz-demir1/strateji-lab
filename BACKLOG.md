@@ -79,10 +79,10 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 - `POST /api/strategy/test`, JSON gövde `{"code", "symbol", "timeframe": "1d", "params": {}, "cost_bps": 10.0}`:
   - Fiyatlar `/api/candles` ile aynı depodan ve aynı yenilemeyle (`read_or_download`). Bilinmeyen sembol → 404. Şimdilik sadece `1d`; başka zaman dilimi → 400, mesajda "günlük".
   - Strateji `run_strategy_code` (G-093) ile çalışır; `ValueError` → 400, `detail` = mesaj.
-  - Backtest `run_backtest(kapanış, pozisyonlar, cost_bps)`; al-tut aynı maliyetle pozisyon hep 1. Nakit getirisi bu görevde yok.
+  - Backtest `run_backtest(kapanış, pozisyonlar, cost_bps)`; al-tut `run_buy_and_hold(kapanış, cost_bps=…)` (aynı maliyet). Nakit getirisi bu görevde yok.
   - Cevap:
     - `name`, `params`, `direction`, `warning` (veri yenilenemediyse, mum API'sindeki gibi).
-    - `metrics`: `total_return`, `annual_return`, `annual_volatility`, `sharpe`, `max_drawdown`, `trades`, `hit_rate` (`stratlab.metrics` fonksiyonlarıyla). `benchmark`: `total_return`, `sharpe`, `max_drawdown`.
+    - `metrics`: `total_return`, `annual_return`, `annual_volatility`, `sharpe`, `max_drawdown`, `trades`, `hit_rate` (beş sermaye metriği `stratlab.metrics.equity_metrics(sermaye)` ile tek çağrıda; `trades`/`hit_rate`: `trade_count`, `hit_rate`). `benchmark`: `total_return`, `sharpe`, `max_drawdown` (`equity_metrics`'ten).
     - `equity` ve `benchmark_equity`: `[{time, value}]`, `time` mum API'sindeki gibi UNIX saniyesi.
     - `trades`: `workshop.trade_list` (G-070) satırları; tarihler `YYYY-AA-GG`, boş değerler `null`.
     - `lookahead`: geleceğe bakan günler `YYYY-AA-GG` listesi (boşsa geleceğe bakmıyor).

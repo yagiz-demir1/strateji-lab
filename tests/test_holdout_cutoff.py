@@ -1,9 +1,6 @@
 """Ayrılmış dönem (holdout) sabit başlangıç ve erişim kaydı testleri (G-045)."""
 
-import os
 import pandas as pd
-import pytest
-from unittest.mock import patch
 
 from stratlab.validation.holdout import split_holdout
 

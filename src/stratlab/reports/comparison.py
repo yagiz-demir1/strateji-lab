@@ -2,13 +2,7 @@
 
 import pandas as pd
 
-from stratlab.metrics import (
-    annual_return,
-    annual_volatility,
-    max_drawdown,
-    sharpe,
-    total_return,
-)
+from stratlab.metrics import METRIC_LABELS, equity_metrics
 
 
 def comparison_table(
@@ -22,31 +16,12 @@ def comparison_table(
     İndeksler: Toplam Getiri, Yıllık Getiri, Yıllık Volatilite, Sharpe Oranı, En Büyük Düşüş.
     cash_returns verilirse Sharpe nakit getirisine göre fazla getiriyle hesaplanır (G-052; metriklerle aynı).
     """
-    metrics_def = [
-        ("Toplam Getiri", total_return),
-        ("Yıllık Getiri", annual_return),
-        ("Yıllık Volatilite", annual_volatility),
-        ("Sharpe Oranı", lambda equity: sharpe(equity, cash_returns=cash_returns)),
-        ("En Büyük Düşüş", max_drawdown),
-    ]
-
+    strategy = equity_metrics(strategy_equity, cash_returns)
+    benchmark = equity_metrics(benchmark_equity, cash_returns)
     rows = []
-    index_labels = []
+    for key in METRIC_LABELS:
+        s_val, b_val = strategy[key], benchmark[key]
+        diff = s_val - b_val if pd.notna(s_val) and pd.notna(b_val) else float("nan")
+        rows.append({"Strateji": s_val, "Al-tut": b_val, "Fark": diff})
 
-    for label, func in metrics_def:
-        s_val = func(strategy_equity)
-        b_val = func(benchmark_equity)
-        
-        if pd.notna(s_val) and pd.notna(b_val):
-            diff = s_val - b_val
-        else:
-            diff = float("nan")
-            
-        rows.append({
-            "Strateji": s_val,
-            "Al-tut": b_val,
-            "Fark": diff
-        })
-        index_labels.append(label)
-
-    return pd.DataFrame(rows, index=index_labels)
+    return pd.DataFrame(rows, index=list(METRIC_LABELS.values()))

@@ -7,7 +7,7 @@ import sys
 import pandas as pd
 
 from stratlab.data.universe import all_tickers, group_of
-from stratlab.metrics import max_drawdown, sharpe, total_return
+from stratlab.metrics import METRIC_LABELS, equity_metrics
 from stratlab.results.db import save_run, log_trial
 from stratlab.strategies import STRATEGY_PARAMS
 from stratlab.ui.logic import run_selected
@@ -124,11 +124,9 @@ def run_batch(
                 notes_list = res.get("notes", [])
                 notes_str = "; ".join(notes_list) if notes_list else None
 
-                # Al-tut metrikleri her zaman al-tut sermaye eğrisinden hesaplanır.
+                # Al-tut metrikleri her zaman al-tut sermaye eğrisinden (Sharpe nakit getirisine göre, ekrandaki gibi).
                 bench_eq = res["bench_equity"]
-                bench_total = total_return(bench_eq)
-                bench_sharpe = metrics.get("Al-tut Sharpe Oranı", sharpe(bench_eq))
-                bench_mdd = max_drawdown(bench_eq)
+                bench = equity_metrics(bench_eq, res.get("cash_returns"))
 
                 strat_eq = res["strat_equity"]
                 # G-032: deflated Sharpe için günlük getiri istatistikleri (G-031 tanımları).
@@ -144,16 +142,12 @@ def run_batch(
                 ex_sr_daily, ex_ret_skew, ex_ret_kurt = excess_return_stats(strat_eq, bench_eq)
 
                 run_dict.update({
-                    "total_return": metrics.get("Toplam Getiri"),
-                    "annual_return": metrics.get("Yıllık Getiri"),
-                    "annual_volatility": metrics.get("Yıllık Volatilite"),
-                    "sharpe": metrics.get("Sharpe Oranı"),
-                    "max_drawdown": metrics.get("En Büyük Düşüş"),
+                    **{key: metrics.get(label) for key, label in METRIC_LABELS.items()},
                     "trades": int(metrics.get("İşlem Sayısı", 0)),
                     "hit_rate": metrics.get("İsabet Oranı"),
-                    "bench_total_return": bench_total,
-                    "bench_sharpe": bench_sharpe,
-                    "bench_max_drawdown": bench_mdd,
+                    "bench_total_return": bench["total_return"],
+                    "bench_sharpe": bench["sharpe"],
+                    "bench_max_drawdown": bench["max_drawdown"],
                     "n_days": len(strat_eq),
                     "notes": notes_str,
                     "sr_daily": sr_daily,

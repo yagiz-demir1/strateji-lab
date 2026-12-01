@@ -1,6 +1,5 @@
 """Tek varlık backtest motoru için testler."""
 
-import numpy as np
 import pandas as pd
 import pytest
 

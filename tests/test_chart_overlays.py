@@ -1,7 +1,6 @@
 """Grafik gösterge çizgileri ve al/sat işaretleri için testler (G-037)."""
 
 import pandas as pd
-import pytest
 import plotly.graph_objects as go
 from stratlab.ui.charts import trade_markers, strategy_overlays, price_chart
 

@@ -4,12 +4,11 @@ import argparse
 import sys
 from datetime import date
 from pathlib import Path
-import pandas as pd
 
 from stratlab.data.loader import load_prices
 from stratlab.data.cleaning import clean_prices
 from stratlab.strategies import STRATEGIES
-from stratlab.engine.backtest import run_backtest
+from stratlab.engine.backtest import run_backtest, run_buy_and_hold
 from stratlab.reports.markdown import make_report
 from stratlab.reports.format import fmt_pct
 from stratlab.metrics.trades import trade_count, hit_rate
@@ -65,9 +64,7 @@ def main(argv: list[str] | None = None, source=None) -> int:
     # Backtest çalıştır (strateji)
     strat_bt = run_backtest(close, positions, cost_bps=args.cost_bps)
     
-    # Al-tut backtest (hep 1 pozisyon)
-    benchmark_positions = pd.Series(1, index=close.index)
-    bench_bt = run_backtest(close, benchmark_positions, cost_bps=args.cost_bps)
+    bench_bt = run_buy_and_hold(close, cost_bps=args.cost_bps)
 
     # Rapor üret
     strategy_display_name = f"{args.ticker} – {args.strategy}"
@@ -78,13 +75,13 @@ def main(argv: list[str] | None = None, source=None) -> int:
     h_rate = hit_rate(close, positions)
     h_rate_str = fmt_pct(h_rate)
 
-    report_md += f"\n\n## İşlem İstatistikleri\n"
+    report_md += "\n\n## İşlem İstatistikleri\n"
     report_md += f"- **İşlem Sayısı:** {t_count}\n"
     report_md += f"- **İsabet Oranı:** {h_rate_str}\n"
 
     # G-023: Veri notlarını rapora ekle
     if data_notes:
-        report_md += f"\n## Veri notları\n"
+        report_md += "\n## Veri notları\n"
         for note in data_notes:
             report_md += f"- {note}\n"
 

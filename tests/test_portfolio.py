@@ -73,7 +73,6 @@ def test_equal_weight_logic():
 
 def test_strategy_weights_integration():
     """Kayıtlı strateji üzerinden ağırlık üretimi."""
-    import stratlab.strategies  # Kayıt sistemini tetikler
 
     idx = pd.to_datetime(["2025-01-01", "2025-01-02"])
     # Sabit OHLCV tabloları

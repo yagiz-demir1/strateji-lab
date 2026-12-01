@@ -8,7 +8,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from stratlab.ui.charts import strategy_overlays, trade_markers
 from stratlab.ui.tv_chart import LWC_URL, chart_html, chart_payload

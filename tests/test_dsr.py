@@ -1,6 +1,5 @@
 '''Olasılıksal ve deflated Sharpe (DSR) testleri (G-031).'''
 
-import math
 import numpy as np
 import pandas as pd
 import pytest

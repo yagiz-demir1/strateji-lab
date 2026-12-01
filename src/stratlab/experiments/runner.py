@@ -15,7 +15,7 @@ from pathlib import Path
 
 from stratlab.batch import excess_return_stats
 from stratlab.experiments.spec import spec_hash, validate_spec
-from stratlab.metrics import annual_return, annual_volatility, max_drawdown, sharpe, total_return
+from stratlab.metrics import METRIC_LABELS, equity_metrics
 from stratlab.results.db import _get_connection, log_trial
 from stratlab.ui.logic import run_selected
 from stratlab.validation.holdout import holdout_start
@@ -117,13 +117,8 @@ def run_experiment(
 
     strat_eq, bench_eq = res["strat_equity"], res["bench_equity"]
     metrics = _clean(res["metrics"])
-    bench_metrics = _clean({
-        "Toplam Getiri": total_return(bench_eq),
-        "Yıllık Getiri": annual_return(bench_eq),
-        "Yıllık Volatilite": annual_volatility(bench_eq),
-        "Sharpe Oranı": metrics.get("Al-tut Sharpe Oranı", sharpe(bench_eq, cash_returns=res.get("cash_returns"))),
-        "En Büyük Düşüş": max_drawdown(bench_eq),
-    })
+    bench_metrics = _clean({METRIC_LABELS[key]: value
+                            for key, value in equity_metrics(bench_eq, res.get("cash_returns")).items()})
     ex_sr_daily, ex_skew, ex_kurt = excess_return_stats(strat_eq, bench_eq)
     excess_stats = _clean({"ex_sr_daily": ex_sr_daily, "ex_ret_skew": ex_skew, "ex_ret_kurt": ex_kurt,
                            "n_days": len(strat_eq)})

@@ -6,7 +6,6 @@ Türkçe formatta (virgül ondalık ayırıcı) yazıldığını doğrular.
 """
 
 import pandas as pd
-import pytest
 from stratlab.reports.markdown import make_report
 
 

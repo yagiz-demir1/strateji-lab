@@ -1,6 +1,5 @@
 """G-090, G-091, G-092: Finansallar sekmesinin tarayıcı testleri (sahte veriyle)."""
 
-import re
 
 
 def test_financials_tab_switching_and_address(app):

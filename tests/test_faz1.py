@@ -4,7 +4,6 @@ Bütün stratejilerin örnek veri dosyalarıyla hatasız çalıştığını ve r
 """
 
 import pytest
-from pathlib import Path
 from stratlab.run import main
 from stratlab.strategies import STRATEGIES
 
