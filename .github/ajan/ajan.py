@@ -1695,23 +1695,44 @@ def run_pytest(root: Path, paths: list[str] | None = None) -> tuple[bool, str]:
     return proc.returncode == 0, tail(proc.stdout + proc.stderr, OUTPUT_LIMIT)
 
 
-def run_full_tests(root: Path) -> tuple[bool, str]:
-    """Bütün testleri iki kez üst üste çalıştırır; ikisi de geçmeli.
+# Testlerin yazmasına izin verilen klasörler (önbellekler) ve ajanın kendi dosyaları; depo izinde sayılmaz.
+STATE_IGNORED_DIRS = {".git", "__pycache__", ".pytest_cache", ".ajan", ".venv", "venv", "node_modules"}
 
-    İş akışı, ajandan sonra testleri aynı klasörde bir kez daha çalıştırır. Bir test önceki çalışmadan kalan
-    dosyalara bağlıysa (ör. depodaki .cache/prices önbelleği) ilk çalışma geçer, ikincisi başarısız olur ve
-    yapılan iş kaybolurdu (G-053, 29.11). İkinci çalışma ajanın içinde yapılınca model hatayı düzeltme
-    adımında görür.
+
+def repo_state(root: Path) -> dict[str, tuple[int, int]]:
+    """Depodaki her dosya → (boyut, değişme zamanı); önbellek klasörleri hariç. Birkaç bin dosyada milisaniyeler."""
+    state = {}
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in STATE_IGNORED_DIRS]
+        for name in files:
+            path = Path(folder, name)
+            try:
+                info = path.stat()
+            except OSError:
+                continue
+            state[path.relative_to(root).as_posix()] = (info.st_size, info.st_mtime_ns)
+    return state
+
+
+def run_full_tests(root: Path) -> tuple[bool, str]:
+    """Bütün testleri bir kez çalıştırır; testler depoya dosya yazmamalı (yazar, değiştirir ya da silerse başarısız).
+
+    Önceden testler iki kez üst üste çalıştırılıyordu (G-053, 29.11): bir test önceki çalışmadan kalan dosyalara
+    bağlıysa (ör. depodaki .cache/prices) ikinci çalışma bozuluyordu. Bunun kaynağı testin depoya iz bırakması;
+    artık bu doğrudan, test süresinin iki katı yerine milisaniyelerde denetlenir (01.12).
     """
+    before = repo_state(root)
     passed, output = run_pytest(root)
     if not passed:
         return passed, output
-    passed, output = run_pytest(root)
-    if passed:
+    after = repo_state(root)
+    touched = sorted({rel for rel in after if before.get(rel) != after[rel]} | (set(before) - set(after)))
+    if not touched:
         return True, output
-    return False, ("Testler ilk çalışmada geçti, aynı klasörde ikinci kez çalıştırılınca başarısız oldu: bir test "
-                   "önceki çalışmadan kalan dosyalara bağlı (ör. depodaki .cache/prices önbelleği ya da veri/ "
-                   "altına yazılan dosyalar). Testler sadece geçici klasör (tmp_path) kullanmalı.\n\n" + output)
+    shown = ", ".join(touched[:15]) + (f" … (+{len(touched) - 15})" if len(touched) > 15 else "")
+    return False, ("Testler geçti ama depoya dosya yazdı, değiştirdi ya da sildi: " + shown + ". Böyle bir test "
+                   "sonraki çalışmada farklı davranır (önceki çalışmadan kalan dosyaya bağlı olur). Testler sadece "
+                   "geçici klasör (tmp_path) kullanmalı.\n\n" + output)
 
 
 def reinstall_if_needed(root: Path, changed: list[str]) -> None:
