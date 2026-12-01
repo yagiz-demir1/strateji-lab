@@ -183,3 +183,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-01 · G-087: Web API: finansal tablolar · Öneri açıldı (ajan: gemini-3.8-flash, 2 istek). G-087: Web API'sine finansal tablolar ve oranlar uç noktası (/api/financials) eklendi.
 - 2026-12-01 · G-069: Formülle strateji · Öneri açıldı (ajan: gemini-3.8-flash, 3 istek). G-069: Formülle tanımlanan stratejilerin backtest ve deney motoruna entegrasyonu tamamlandı.
 - 2026-12-01 (Claude): G-088 üç denemede bitmedi; G-089 … G-092 olarak bölündü, sahte finansal kaynak test sunucusuna eklendi.
+- 2026-12-01 (Claude): Ajan JavaScript birim testlerini (`tests/js/*.test.mjs`) de test dosyası sayıyor; pytest'te onları `tests/test_web_frontend.py` çalıştırır (G-089 bu yüzden başlamamıştı).

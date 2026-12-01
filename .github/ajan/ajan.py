@@ -401,9 +401,19 @@ def allowed_files(task_body: str) -> list[str]:
     return []
 
 
+# JavaScript birim testlerini (tests/js/*.test.mjs, node --test) çalıştıran Python testi.
+JS_TEST_RUNNER = "tests/test_web_frontend.py"
+
+
 def is_test_file(path: str) -> bool:
+    """Python testi (test_*.py) ya da JavaScript birim testi (*.test.mjs, 01.12: G-089)."""
     name = PurePosixPath(path).name
-    return name.startswith("test_") and name.endswith(".py")
+    return (name.startswith("test_") and name.endswith(".py")) or name.endswith(".test.mjs")
+
+
+def pytest_targets(paths: list[str]) -> list[str]:
+    """pytest'e verilecek yollar: .mjs testleri yerine onları çalıştıran Python testi (sıra korunur, tekrar yok)."""
+    return list(dict.fromkeys(JS_TEST_RUNNER if path.endswith(".test.mjs") else path for path in paths))
 
 
 # ---------------------------------------------------------------------------
@@ -1554,7 +1564,7 @@ class FileWriter:
 
 
 def run_pytest(root: Path, paths: list[str] | None = None) -> tuple[bool, str]:
-    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *(paths or [])]
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *pytest_targets(paths or [])]
     # .pyc önbelleği yazılmasın: aynı saniyede aynı boyutta değişen dosyada eski kod çalışabilir.
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     try:

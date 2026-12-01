@@ -1754,7 +1754,7 @@ def rsi_donus(f, g, p):
   - `formatInUnit(value, divisor)`: `value / divisor`, Türkçe binlik nokta, en fazla 1 ondalık, sondaki sıfırlar yazılmaz; boş → "–".
 - Birim testleri `tests/js/financials.test.mjs` (`node --test`; `tests/test_web_frontend.py` bunları kendiliğinden çalıştırır): aşağıdaki örneklerin hepsi ve her fonksiyonda boş değer.
 
-**Dokunulacak dosyalar:** `src/stratlab/web/static/js/financials.js`, `tests/js/financials.test.mjs`, `tests/test_web_frontend.py` (değiştirmen gerekmez: `tests/js/*.test.mjs` dosyalarını bu Python testi çalıştırır)
+**Dokunulacak dosyalar:** `src/stratlab/web/static/js/financials.js`, `tests/js/financials.test.mjs`
 
 **Kapsam dışı:** Ekran, `app.js`, `index.html` (G-090 … G-092). Var olan JavaScript dosyalarına dokunmak.
 
