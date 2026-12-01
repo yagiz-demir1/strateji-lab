@@ -111,6 +111,16 @@ def test_is_test_file():
     assert ajan.is_test_file("tests/test_add.py")
     assert not ajan.is_test_file("tests/helpers.py")
     assert not ajan.is_test_file("tests/fixtures/test.csv")
+    # 01.12 (G-089): JavaScript birim testleri de test dosyası; ekran kodu değil.
+    assert ajan.is_test_file("tests/js/financials.test.mjs")
+    assert not ajan.is_test_file("src/stratlab/web/static/js/financials.js")
+
+
+def test_js_tests_run_through_their_python_runner():
+    """pytest .mjs dosyasını çalıştıramaz; tests/js/*.test.mjs'yi tests/test_web_frontend.py çalıştırır."""
+    assert ajan.pytest_targets(["tests/js/a.test.mjs", "tests/test_x.py", "tests/js/b.test.mjs"]) == [
+        "tests/test_web_frontend.py", "tests/test_x.py"]
+    assert ajan.pytest_targets([]) == []
 
 
 # --- Model yanıtları ---------------------------------------------------------
