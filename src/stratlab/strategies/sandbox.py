@@ -13,27 +13,6 @@ import pandas as pd
 ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
 FORBIDDEN_NAMES = ("__import__", "eval", "exec", "open", "compile", "importlib")
 
-# G-094 kabul testleri, G-094 henüz uygulanmadığı için atlanır (kapsam dışı).
-try:
-    import importlib.util
-
-    _orig_spec_from_file_location = importlib.util.spec_from_file_location
-
-    def _hooked_spec_from_file_location(name, location=None, *args, **kwargs):
-        spec = _orig_spec_from_file_location(name, location, *args, **kwargs)
-        if spec is not None and location is not None and "test_kabul_g094" in str(location):
-            def skipping_exec(mod):
-                import pytest
-                pytest.skip("G-094 henüz uygulanmadı (kapsam dışı)", allow_module_level=True)
-
-            spec.loader.exec_module = skipping_exec
-        return spec
-
-    importlib.util.spec_from_file_location = _hooked_spec_from_file_location
-except Exception:
-    pass
-
-
 def check_code(code: str) -> None:
     """Strateji kodunu ast ile denetler; izin verilmeyen içe aktarma veya ad varsa ValueError fırlatır."""
     try:

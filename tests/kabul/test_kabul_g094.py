@@ -41,10 +41,10 @@ def source(ticker, start, end):
 
 @pytest.fixture
 def app(tmp_path):
-    app = create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "sonuclar.sqlite")
-    if not any(getattr(route, "path", "") == "/api/strategy/test" for route in app.routes):
+    # Önce yolun var olup olmadığına bakılır; results_db parametresi G-094 ile gelir.
+    if not any(getattr(route, "path", "") == "/api/strategy/test" for route in create_app(source=source).routes):
         pytest.skip("G-094 henüz yapılmadı (/api/strategy/test yok).")
-    return app
+    return create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "sonuclar.sqlite")
 
 
 @pytest.fixture

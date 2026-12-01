@@ -12,6 +12,15 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 "**Yapan:** Claude" yazan görevleri ajan almaz (bkz. `KARARLAR.md`).
 
+## Durma noktası (2026-12-01, Yağız)
+
+Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan eklenmez (Claude dahil).
+- **Neden çalışır:** Ajan, model çağırmadan önce sıradaki görevi seçer (`ajan.py --sec`). Bekleyen görev yoksa
+  çalışma birkaç saniyede biter: model isteği yok, ücretli Gemini'ye geçilmez, para harcanmaz.
+- **Saatlik çalışma:** Sürer ama boşta biter; depo herkese açık olduğu için GitHub Actions ücretsiz.
+- **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
+- **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
+
 ## [ertelendi] G-084: Web ekranı: sağ panelde kendi listelerim
 
 Ertelendi (2026-12-01, Claude; Yağız: önce gerekli işler): ajan taslakta (taslak/G-084) `app.js`'yi baştan yazıp var olan web ekranı özelliklerini bozdu (finansal tablolar ve gösterge menüsü tarayıcı testleri düştü). Yeniden açılırken görev küçültülmeli ve `app.js`'de sadece liste paneli değişmeli; taslak kullanılmamalı.
@@ -41,7 +50,7 @@ Ertelendi (2026-12-01, Claude; Yağız: önce gerekli işler): ajan taslakta (ta
 
 **Örnek girdi → çıktı:** "+ Liste" → "Bankalar" yazılıp Enter → panelde "Bankalar" seçili ve boş; GARAN grafikteyken "Grafikteki sembolü ekle" → listede GARAN.
 
-## [ ] G-061: Sharpe farkının anlamlılık testi
+## [x] G-061: Sharpe farkının anlamlılık testi
 
 Sıra (2026-12-01, Yağız: önce gerekli işler): çekirdek doğrulama olduğu için G-084'ten sonra, web ekranı görevlerinden (G-093, G-094) önce.
 
