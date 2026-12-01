@@ -1760,7 +1760,7 @@ def rsi_donus(f, g, p):
 
 **Örnek girdi → çıktı:** `formatAmount(404e9, "TRY")` → "404 mr ₺"; `formatAmount(1.234e6, "USD")` → "1,23 mn $"; `formatAmount(-5e9, "EUR")` → "-5 mr €"; `formatAmount(12.5e9, "GBP")` → "12,5 mr GBP"; `formatRatio(0.142, "yuzde")` → "%14,2"; `formatRatio(0.05, "yuzde")` → "%5,0"; `formatRatio(4.1, "kat")` → "4,1"; `formatRatio(0.8234, "kat")` → "0,82"; `tableUnit([{key: "revenue", values: [260e9, 690e9]}, {key: "eps", values: [164.5]}], "TRY")` → `{label: "milyar ₺", divisor: 1e9}`; `formatInUnit(1250e9, 1e9)` → "1.250"; `formatInUnit(-70e9, 1e9)` → "-70"; `formatInUnit(12.34e9, 1e9)` → "12,3"
 
-## [ ] G-090: Web ekranı: Finansallar sekmesi (geçiş, adres, başlık, mesajlar)
+## [x] G-090: Web ekranı: Finansallar sekmesi (geçiş, adres, başlık, mesajlar)
 
 **Hedef:** Üstteki "Finansallar" sekmesi açılsın: grafik gizlenir, seçili hissenin başlığı ve yüklenme/hata/uygun değil mesajları görünür (kartlar ve tablolar G-091, G-092).
 

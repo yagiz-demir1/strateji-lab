@@ -40,7 +40,10 @@ a:hover { color: #ffffff; }
   width: 150px; border: 0; outline: none; background: transparent; color: #fff;
 }
 .sekmeler { display: flex; gap: 2px; }
-.sekme { padding: 6px 10px; color: var(--soluk); text-decoration: none; border-bottom: 2px solid transparent; }
+.sekme {
+  padding: 6px 10px; color: var(--soluk); text-decoration: none; border-bottom: 2px solid transparent;
+  transition: color 0.2s, border-bottom-color 0.2s;
+}
 .sekme.secili { color: #fff; border-bottom-color: var(--vurgu); }
 .sekme.kapali { opacity: 0.5; cursor: default; }
 .dugme-grubu { display: flex; gap: 2px; padding: 2px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 6px; }
@@ -97,6 +100,11 @@ a:hover { color: #ffffff; }
 .durum.hata { color: #f5d27a; border-color: #5c4a12; background: #2a2410; }
 .durum:empty { display: none; }
 
+.finansallar { flex: 1; display: flex; flex-direction: column; padding: 30px; overflow-y: auto; background: var(--zemin); }
+.finansal-baslik { font-size: 20px; font-weight: 600; color: #fff; margin-bottom: 24px; }
+.finansal-mesaj { padding: 40px; text-align: center; color: var(--soluk); border: 1px solid var(--kenar); border-radius: 12px; font-size: 14px; }
+.finansal-mesaj:empty { display: none; }
+
 .alt-panel { flex: 0 0 130px; border-top: 1px solid var(--kenar); }
 .alt-sekmeler { display: flex; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--kenar); }
 .alt-sekme { padding: 7px 10px; color: var(--soluk); background: transparent; border: 0; border-bottom: 2px solid transparent; }
@@ -115,14 +123,15 @@ a:hover { color: #ffffff; }
 
 .atif { padding: 4px 14px; color: var(--soluk); font-size: 11px; border-top: 1px solid var(--kenar); }
 
-/* İnceleme (Claude, 30.11): yeniden yazımda kaybolan kurallar geri eklendi. */
 .dugme[aria-pressed="true"] { color: #0b0b0b; background: var(--vurgu); border-color: var(--vurgu); }
 .kullanici { color: var(--soluk); }
 .arac:disabled { opacity: 0.35; cursor: not-allowed; }
-.mum-bilgisi { line-height: 1.7; } /* konum artık .mum-bilgisi-konteyner'de */
+.mum-bilgisi { line-height: 1.7; }
 .mum-bilgisi .ikinci { color: var(--soluk); }
 .mum-bilgisi .uyari { color: #f5d27a; margin-left: 14px; }
 .alt-sekme:disabled { opacity: 0.5; }
 .liste-baslik { display: flex; justify-content: space-between; padding: 4px 12px; color: var(--soluk); font-size: 11px; border-bottom: 1px solid var(--izgara); }
 .sembol-listesi button:hover { background: var(--kontrol); }
 .sembol-listesi button[aria-current="true"] { background: var(--kontrol); }
+
+[hidden] { display: none !important; }

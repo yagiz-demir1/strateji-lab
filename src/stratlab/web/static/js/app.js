@@ -1,5 +1,6 @@
 // Ana ekran (G-075): sembol seçimi, zaman dilimi, mum grafiği, sol üstte mum bilgisi, sağda hazır listeler.
 // G-081: Göstergeler menüsü ve grafikte göstergeler.
+// G-090: Finansallar sekmesi.
 
 import {
   createChart, CandlestickSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode, PriceScaleMode,
@@ -7,7 +8,7 @@ import {
 import { formatPrice, legendParts, priceDecimals } from './format.js';
 import { TIMEFRAMES, DEFAULT_TIMEFRAME, timeframeByCode, isIntraday } from './timeframes.js';
 import { buildLists, DEFAULT_LIST, displayCode, resolveSymbol } from './lists.js';
-import { fetchCandles, fetchSymbols, fetchIndicators, fetchIndicatorData } from './api.js';
+import { fetchCandles, fetchSymbols, fetchIndicators, fetchIndicatorData, fetchFinancials } from './api.js';
 import { alignToBars, indicatorLabel, paneLayout } from './indicators.js';
 
 const UP = '#26a69a';
@@ -23,6 +24,7 @@ const state = {
   list: DEFAULT_LIST,
   symbol: DEFAULT_SYMBOL,
   timeframe: DEFAULT_TIMEFRAME,
+  tab: 'grafik',
   bars: [],
   indexByTime: new Map(),
   decimals: 2,
@@ -102,7 +104,7 @@ function renderLegend(bar) {
     for (const [label, value] of [['A', parts.open], ['Y', parts.high], ['D', parts.low], ['K', parts.close]]) {
       first.append(span('etiket', label), span(tone, value));
     }
-    first.append(span(`${tone} degisim`, ` ${parts.change}`));
+    first.append(span(`${tone} degisim`, parts.change));
     const second = document.createElement('div');
     second.append(span('ikinci', `Hacim ${parts.volume}`));
     if (state.warning) second.append(span('uyari', state.warning));
@@ -117,8 +119,6 @@ function renderLegend(bar) {
 function renderIndicatorLegend(index) {
   const list = $('gosterge-listesi');
   if (!list) return;
-  // Satırlar sadece gösterge listesi değişince kurulur; artı imleç hareketinde yalnızca değerler yazılır.
-  // Neden: her harekette satırları baştan kurmak × düğmesini sürekli yeniler, tıklanamaz olur.
   const ids = state.indicators.map((ind) => ind.id).join(',');
   if (list.dataset.ids !== ids) {
     list.replaceChildren(...state.indicators.map((ind) => {
@@ -160,16 +160,13 @@ async function addIndicator(name, params = null) {
   const def = state.indicatorDefs.get(name);
   if (!def) return;
   const currentParams = params || Object.fromEntries(Object.entries(def.params || {}).map(([k, v]) => [k, v.default]));
-  
   const paramKey = JSON.stringify(currentParams);
   if (state.indicators.some((i) => i.name === name && JSON.stringify(i.params) === paramKey)) return;
-
   const { panelCount } = paneLayout(state.indicators);
   if (def.display === 'panel' && panelCount >= 3) {
     setStatus('En fazla 3 panel bölmesi eklenebilir.', true);
     return;
   }
-
   const ind = { id: Math.random().toString(36).slice(2), name, params: currentParams, def, data: null, series: [] };
   state.indicators.push(ind);
   saveIndicators();
@@ -194,12 +191,10 @@ async function updateIndicators() {
   const { layout, totalPanes } = paneLayout(state.indicators);
   const grafik = $('grafik');
   if (grafik) grafik.dataset.bolmeSayisi = totalPanes.toString();
-
   for (const ind of state.indicators) {
     ind.series.forEach((s) => { try { chart.removeSeries(s); } catch (e) {} });
     ind.series = [];
     const paneIndex = layout.get(ind.id) || 0;
-
     try {
       if (!ind.data || ind.symbol !== state.symbol || ind.timeframe !== state.timeframe) {
         const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params);
@@ -207,7 +202,6 @@ async function updateIndicators() {
         ind.symbol = state.symbol;
         ind.timeframe = state.timeframe;
       }
-
       ind.def.outputs.forEach((col, i) => {
         const isHist = col === 'hist' || col === 'histogram';
         const type = isHist ? HistogramSeries : LineSeries;
@@ -220,7 +214,6 @@ async function updateIndicators() {
         s.setData(ind.data.filter((d) => Number.isFinite(d[col])).map((d) => ({ time: d.time, value: d[col] })));
         ind.series.push(s);
       });
-
       if (ind.def.levels && ind.def.levels.length > 0) {
         ind.def.levels.forEach((level) => {
           ind.series[0].createPriceLine({
@@ -232,21 +225,18 @@ async function updateIndicators() {
       console.error(`Gösterge hatası (${ind.name}):`, error);
       setStatus(`${ind.def.title} verisi alınamadı.`, true);
     }
-    renderIndicatorLegend(state.bars.length - 1);
   }
-  renderIndicatorLegend(state.bars.length - 1); // gösterge kalmadıysa da liste boşalsın
+  renderIndicatorLegend(state.bars.length - 1);
 }
 
 function setupIndicatorMenu() {
   const menu = $('gosterge-menusu');
   const btn = $('gostergeler');
   if (!menu || !btn) return;
-  
   btn.onclick = (e) => {
     e.stopPropagation();
     menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
   };
-
   const defs = Array.from(state.indicatorDefs.values());
   menu.replaceChildren(...defs.map((def) => {
     const b = document.createElement('button');
@@ -259,7 +249,6 @@ function setupIndicatorMenu() {
     };
     return b;
   }));
-
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.style.display = 'none'; });
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#gosterge-menusu') && !e.target.closest('#gostergeler')) menu.style.display = 'none';
@@ -318,17 +307,49 @@ async function loadChart() {
   }
 }
 
+// --- Finansallar (G-090) -----------------------------------------------------
+
+async function loadFinancials() {
+  const box = $('finansal-mesaj');
+  const baslik = $('finansal-baslik');
+  if (!box || !baslik) return;
+  const info = state.bySymbol.get(state.symbol);
+  baslik.textContent = info ? `${info.name} · ${info.symbol}` : state.symbol;
+  if (state.tab !== 'finansallar') return;
+  box.textContent = 'Yükleniyor…';
+  box.style.display = 'block';
+  try {
+    const data = await fetchFinancials(state.symbol);
+    const parts = [info?.name || data.symbol, data.symbol, data.currency].filter(Boolean);
+    baslik.textContent = parts.join(' · ');
+    if (data.available === false) {
+      box.textContent = data.message || 'Finansal veriler bu sembol için uygun değil.';
+    } else {
+      box.textContent = '';
+      box.style.display = 'none';
+    }
+  } catch (error) {
+    box.textContent = 'Finansal tablolar alınamadı: ' + error.message;
+  }
+}
+
 // --- Adres çubuğu ------------------------------------------------------------
 
 function readHash() {
-  const [symbol, timeframe] = decodeURIComponent(location.hash.slice(1)).split('/');
+  const [symbol, tf_or_tab] = decodeURIComponent(location.hash.slice(1)).split('/');
   if (symbol && state.bySymbol.has(symbol)) state.symbol = symbol;
-  const tf = timeframeByCode(timeframe);
-  if (tf?.ready) state.timeframe = tf.code;
+  if (tf_or_tab === 'finansallar') {
+    state.tab = 'finansallar';
+  } else {
+    state.tab = 'grafik';
+    const tf = timeframeByCode(tf_or_tab);
+    if (tf?.ready) state.timeframe = tf.code;
+  }
 }
 
 function writeHash() {
-  history.replaceState(null, '', `#${encodeURIComponent(state.symbol)}/${state.timeframe}`);
+  const suffix = state.tab === 'finansallar' ? 'finansallar' : state.timeframe;
+  history.replaceState(null, '', `#${encodeURIComponent(state.symbol)}/${suffix}`);
 }
 
 // --- Kontroller ---------------------------------------------------------------
@@ -346,6 +367,7 @@ function selectSymbol(symbol) {
   writeHash();
   renderSymbolList();
   loadChart();
+  if (state.tab === 'finansallar') loadFinancials();
 }
 
 function renderTimeframes() {
@@ -367,6 +389,25 @@ function renderTimeframes() {
     });
     group.append(button);
   }
+}
+
+function renderTabs() {
+  const grafikSekme = $('sekme-grafik');
+  const finansalSekme = $('sekme-finansallar');
+  const grafikAlani = document.querySelector('.grafik-alani');
+  const finansalAlani = $('finansallar');
+  if (!grafikSekme || !finansalSekme || !grafikAlani || !finansalAlani) return;
+
+  const isGrafik = state.tab === 'grafik';
+  grafikSekme.classList.toggle('secili', isGrafik);
+  grafikSekme.setAttribute('aria-current', isGrafik ? 'page' : 'false');
+  finansalSekme.classList.toggle('secili', !isGrafik);
+  finansalSekme.setAttribute('aria-current', isGrafik ? 'false' : 'page');
+
+  grafikAlani.hidden = !isGrafik;
+  finansalAlani.hidden = isGrafik;
+
+  if (isGrafik) chart.resize(grafikAlani.clientWidth, grafikAlani.clientHeight);
 }
 
 function renderListChips() {
@@ -434,11 +475,26 @@ function setupLogScale() {
   });
 }
 
+function setupTabs() {
+  const g = $('sekme-grafik');
+  const f = $('sekme-finansallar');
+  const handle = (e, tab) => {
+    e.preventDefault();
+    state.tab = tab;
+    writeHash();
+    renderTabs();
+    if (tab === 'finansallar') loadFinancials();
+  };
+  if (g) g.onclick = (e) => handle(e, 'grafik');
+  if (f) f.onclick = (e) => handle(e, 'finansallar');
+}
+
 // --- Başlangıç ----------------------------------------------------------------
 
 async function start() {
   renderTimeframes();
   setupLogScale();
+  setupTabs();
   setStatus('Yükleniyor…'); 
 
   try {
@@ -485,11 +541,13 @@ async function start() {
   }
 
   readHash();
+  renderTabs();
   const current = state.lists.find((l) => l.symbols.some((s) => s.symbol === state.symbol));
   if (current) state.list = current.key;
   
   writeHash();
   await loadChart();
+  if (state.tab === 'finansallar') loadFinancials();
 }
 
 start();

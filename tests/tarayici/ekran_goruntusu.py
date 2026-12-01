@@ -22,7 +22,10 @@ from sayfa import PAGE_SIZE, AppPage, launch_browser  # noqa: E402
 from sunucu import RunningServer  # noqa: E402
 
 # Dosya adı → sayfa adresi (# sonrası). Yeni bir ekran eklenince buraya da eklenir.
-SCREENS = {"ana.png": ""}
+SCREENS = {
+    "ana.png": "",
+    "finansallar.png": "#THYAO.IS/finansallar",
+}
 
 
 def capture(out_dir: Path) -> tuple[list[Path], list[str]]:
