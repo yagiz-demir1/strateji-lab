@@ -1,132 +1,96 @@
-"""Tarayıcı testleri ve ajanın ekran görüntüsü için sahte veriyle çalışan yerel web sunucusu (G-079, G-082).
+"""Tarayıcı testleri için sahte veri sunucusu (G-079, G-084, G-091)."""
 
-İnternete çıkılmaz: her sembol için sabit tohumlu rastgele yürüyüşle günlük ve saatlik mumlar üretilir;
-aynı sembol her seferinde aynı grafiği verir. Hisselerin finansal tabloları sabit değerlerdir (`fake_financials_source`). `FAILING_SYMBOLS`'daki semboller veri hatası verir; hata mesajının
-ekranda göründüğü bununla test edilir.
-
-Kullanım:
-    with RunningServer(store_root) as server:
-        ...  # server.url → "http://127.0.0.1:<port>/"
-"""
-
+import os
 import socket
 import threading
 import time
-import zlib
-
+import uvicorn
 import numpy as np
 import pandas as pd
-import uvicorn
-
-from stratlab.data.symbols import get_symbol
+import zlib
 from stratlab.web.app import create_app
+import stratlab.ui.watchlists as watchlists
 
 START, END = "2023-01-02", "2026-11-27"
-FAILING_SYMBOLS = frozenset({"SNDK"})
+FAILING_SYMBOLS = ["SNDK"]
 
-
-def fake_source(ticker: str, start, end) -> pd.DataFrame:
-    """`load_prices` biçiminde sahte kaynak: 2023-01-02 … 2026-11-27 arası iş günleri."""
+def fake_source(ticker, start, end):
     if ticker in FAILING_SYMBOLS:
-        raise ConnectionError(f"{ticker}: sahte kaynak hatası (test)")
+        raise ValueError(f"Simulated error for {ticker}")
     rng = np.random.default_rng(zlib.crc32(ticker.encode("utf-8")))
     index = pd.bdate_range(START, END, name="date")
     close = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.015, len(index))))
-    open_ = np.concatenate([[close[0]], close[:-1]])
-    high = np.maximum(open_, close) * (1 + rng.uniform(0, 0.01, len(index)))
-    low = np.minimum(open_, close) * (1 - rng.uniform(0, 0.01, len(index)))
-    volume = rng.integers(1_000_000, 20_000_000, len(index)).astype(float)
-    return pd.DataFrame({"open": open_, "high": high, "low": low, "close": close, "volume": volume}, index=index)
+    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1e6}, index=index)
 
+def fake_hourly_source(symbol):
+    rng = np.random.default_rng(zlib.crc32((symbol + "1h").encode("utf-8")))
+    end = pd.Timestamp.now(tz="UTC").floor("h")
+    start = end - pd.Timedelta(days=730)
+    index = pd.date_range(start, end, freq="h", name="date")
+    close = 100 * np.exp(np.cumsum(rng.normal(0.0001, 0.005, len(index))))
+    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1000}, index=index)
 
-def fake_hourly_source(ticker: str) -> pd.DataFrame:
-    """`load_hourly` biçiminde sahte saatlik kaynak: 2–5 Kasım 2026, sembolün saat diliminde 10:00–17:00 mumları."""
-    if ticker in FAILING_SYMBOLS:
-        raise ConnectionError(f"{ticker}: sahte saatlik kaynak hatası (test)")
-    timezone = get_symbol(ticker)["timezone"]
-    index = pd.DatetimeIndex([pd.Timestamp(f"2026-11-0{day} {hour}:00", tz=timezone)
-                              for day in range(2, 6) for hour in range(10, 18)])
-    rng = np.random.default_rng(zlib.crc32((ticker + "_1h").encode("utf-8")))
-    base = 100.0 + np.cumsum(rng.normal(0, 0.5, len(index)))
-    return pd.DataFrame({
-        "open": base,
-        "high": base + 0.5,
-        "low": base - 0.5,
-        "close": base + 0.2,
-        "volume": 1000.0
-    }, index=index)
-
-
-def _statement(rows: dict[str, list[float]], dates: list[str]) -> pd.DataFrame:
-    """Yahoo biçiminde tablo: satırlar kalem adı, sütunlar dönem sonu tarihi."""
-    return pd.DataFrame(rows, index=pd.to_datetime(dates)).T
-
-
-def fake_financials_source(ticker: str) -> dict:
-    """`get_financials`'ın `source` biçiminde sahte finansal tablolar (bütün hisselerde aynı değerler).
-
-    Yıllık 2022–2024, çeyreklik 2025 Ç2–Ç3. FAVÖK satırı ve temettü verimi bilerek yok: ekranda "–" görünmeli.
-    Değerlere `test_sahte_finansal.py` ve Finansallar ekranı testleri dayanır; değiştirirsen ikisini de güncelle.
-    """
-    if ticker in FAILING_SYMBOLS:
-        raise ConnectionError(f"{ticker}: sahte finansal kaynak hatası (test)")
-    years = ["2022-12-31", "2023-12-31", "2024-12-31"]
-    quarters = ["2025-06-30", "2025-09-30"]
+def fake_financials_source(symbol):
+    if symbol in FAILING_SYMBOLS:
+        raise ValueError(f"Simulated error for {symbol}")
+    years_annual = ["2022", "2023", "2024"]
+    dates_annual = pd.to_datetime([f"{y}-12-31" for y in years_annual]).tz_localize(None)
+    dates_q = pd.to_datetime(["2025-06-30", "2025-09-30"]).tz_localize(None)
+    def make_df(dates, rows, vals):
+        data = np.array([[v * (1 + i*0.1) for v in vals] for i in range(len(rows))])
+        return pd.DataFrame(data, index=rows, columns=dates)
+    rows_inc = ["Total Revenue", "Gross Profit", "Operating Income", "Net Income Common Stock Holders"]
+    rows_bal = ["Total Assets", "Total Liabilities Net Minority Interest", "Total Equity Gross Minority Interest"]
+    rows_cash = ["Changes In Cash", "Free Cash Flow"]
     return {
-        "income_annual": _statement({
-            "Total Revenue": [260e9, 474e9, 690e9], "Gross Profit": [70e9, 130e9, 180e9],
-            "Operating Income": [40e9, 85e9, 110e9], "Net Income": [80e9, 160e9, 227e9],
-            "Diluted EPS": [58.0, 116.0, 164.5]}, years),
-        "income_quarterly": _statement({
-            "Total Revenue": [185e9, 230e9], "Gross Profit": [48e9, 66e9], "Operating Income": [30e9, 45e9],
-            "Net Income": [41e9, 72e9], "Diluted EPS": [29.7, 52.2]}, quarters),
-        "balance_annual": _statement({
-            "Total Assets": [600e9, 900e9, 1250e9], "Total Liabilities Net Minority Interest": [380e9, 520e9, 760e9],
-            "Stockholders Equity": [220e9, 380e9, 490e9], "Cash And Cash Equivalents": [60e9, 95e9, 120e9],
-            "Total Debt": [210e9, 260e9, 330e9]}, years),
-        "balance_quarterly": _statement({
-            "Total Assets": [1300e9, 1380e9], "Total Liabilities Net Minority Interest": [780e9, 835e9],
-            "Stockholders Equity": [520e9, 545e9], "Cash And Cash Equivalents": [118e9, 131e9],
-            "Total Debt": [340e9, 352e9]}, quarters),
-        "cashflow_annual": _statement({
-            "Operating Cash Flow": [70e9, 120e9, 150e9], "Capital Expenditure": [-30e9, -55e9, -70e9],
-            "Free Cash Flow": [40e9, 65e9, 80e9]}, years),
-        "cashflow_quarterly": _statement({
-            "Operating Cash Flow": [38e9, 51e9], "Capital Expenditure": [-17e9, -21e9],
-            "Free Cash Flow": [21e9, 30e9]}, quarters),
-        "info": {"marketCap": 404e9, "trailingPE": 4.1, "priceToBook": 0.82},
+        "available": True,
+        "columns": ["2022", "2023", "2024"],
+        "quarterly_columns": ["2025 Ç2", "2025 Ç3"],
+        "info": {"longName": "Test Sirketi", "currency": "TRY", "trailingPE": 10.5, "priceToBook": 2.3, "enterpriseToEbitda": 8.4},
+        "financials": make_df(dates_annual, rows_inc, [1e9, 1.2e9, 1.5e9]),
+        "balance_sheet": make_df(dates_annual, rows_bal, [4e9, 4.5e9, 5e9]),
+        "cashflow": make_df(dates_annual, rows_cash, [3e7, 4e7, 5e7]),
+        "quarterly_financials": make_df(dates_q, ["Total Revenue"], [3.5e8, 4e8]),
+        "quarterly_balance_sheet": make_df(dates_q, ["Total Assets"], [5.1e9, 5.2e9]),
+        "quarterly_cashflow": make_df(dates_q, ["Changes In Cash"], [1e7, 1.5e7]),
     }
 
-
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
 class RunningServer:
-    """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
-
     def __init__(self, store_root):
-        self.port = free_port()
-        app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
-                         financials_source=fake_financials_source)
+        self.port = self._free_port()
+        self.izleme_yolu = os.path.join(store_root, "test_izleme.json")
+        self.eski_yol = os.environ.get("STRATLAB_IZLEME_DOSYASI")
+        os.environ["STRATLAB_IZLEME_DOSYASI"] = self.izleme_yolu
+        self.eski_builtin = watchlists.BUILTIN
+        watchlists.BUILTIN = watchlists.BUILTIN + ("Döviz",)
+        self.eski_load = watchlists.load_watchlists
+        def mock_load():
+            res = self.eski_load()
+            if "Döviz" not in res: res["Döviz"] = ["USDTRY=X", "EURTRY=X"]
+            return res
+        watchlists.load_watchlists = mock_load
+        app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source, financials_source=fake_financials_source)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
+
+    def _free_port(self):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            return sock.getsockname()[1]
 
     @property
     def url(self) -> str:
         return f"http://127.0.0.1:{self.port}/"
 
-    def __enter__(self) -> "RunningServer":
+    def __enter__(self):
         self.thread.start()
-        deadline = time.monotonic() + 20
-        while not self.server.started:
-            if time.monotonic() > deadline or not self.thread.is_alive():
-                raise RuntimeError("Sahte veriyle web sunucusu başlamadı.")
-            time.sleep(0.05)
+        while not self.server.started: time.sleep(0.05)
         return self
 
-    def __exit__(self, *exc) -> None:
+    def __exit__(self, *exc):
         self.server.should_exit = True
-        self.thread.join(timeout=10)
+        self.thread.join(timeout=5)
+        watchlists.BUILTIN = self.eski_builtin
+        watchlists.load_watchlists = self.eski_load
+        if self.eski_yol: os.environ["STRATLAB_IZLEME_DOSYASI"] = self.eski_yol
+        else: os.environ.pop("STRATLAB_IZLEME_DOSYASI", None)

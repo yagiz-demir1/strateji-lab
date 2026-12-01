@@ -1,20 +1,27 @@
-// Sağ paneldeki hazır sembol listeleri ve sembol arama (G-075).
-// Düzenlenebilir izleme listeleri sonraki görevde (G-067 kaydı + web paneli) gelir.
-
-export const LISTS = [
-  { key: 'BIST30', label: 'BIST 30', match: (s) => s.indices.includes('BIST30') },
-  { key: 'DAX40', label: 'DAX 40', match: (s) => s.indices.includes('DAX40') },
-  { key: 'NASDAQ100', label: 'NASDAQ 100', match: (s) => s.indices.includes('NASDAQ100') },
-  { key: 'emtia', label: 'Emtia', match: (s) => s.asset_class === 'emtia' },
-  { key: 'doviz', label: 'Döviz', match: (s) => s.asset_class === 'doviz' },
-  { key: 'endeks', label: 'Endeksler', match: (s) => s.asset_class === 'endeks' },
-];
+// Sağ paneldeki hazır sembol listeleri ve sembol arama (G-075, G-084).
 
 export const DEFAULT_LIST = 'BIST30';
 
-/** Sembol listesinden hazır listeler: [{key, label, symbols}], LISTS sırasıyla. */
-export function buildLists(symbols) {
-  return LISTS.map((list) => ({ key: list.key, label: list.label, symbols: symbols.filter(list.match) }));
+const BUILTIN_LABELS = {
+  'BIST30': 'BIST 30',
+  'DAX40': 'DAX 40',
+  'NASDAQ100': 'NASDAQ 100',
+  'Emtia': 'Emtia',
+  'Döviz': 'Döviz'
+};
+
+/** 
+ * API'den gelen listeleri ve sembol verisini birleştirir. 
+ * [{name, symbols: [string], builtin: bool}] -> [{key, label, symbols: [object], builtin}] 
+ */
+export function mergeLists(apiLists, allSymbols) {
+  const bySymbol = new Map(allSymbols.map((s) => [s.symbol, s]));
+  return apiLists.map((list) => ({
+    key: list.name,
+    label: list.builtin ? (BUILTIN_LABELS[list.name] || list.name) : list.name,
+    symbols: (list.symbols || []).map((s) => bySymbol.get(s)).filter(Boolean),
+    builtin: list.builtin,
+  }));
 }
 
 /** Listede gösterilen kısa kod: "THYAO.IS" → "THYAO", "USDTRY=X" → "USDTRY". */
@@ -24,21 +31,16 @@ export function displayCode(symbol) {
 
 /**
  * Arama kutusuna yazılanı sembole çevirir; bulunamazsa null.
- * Sıra: tam kod, kısa kod ("thyao"), adın tamamı ("apple"). Büyük-küçük harf fark etmez.
  */
 export function resolveSymbol(symbols, text) {
   const query = normalize(text ?? '');
   if (!query) return null;
   const found = symbols.find((s) => normalize(s.symbol) === query)
     ?? symbols.find((s) => normalize(displayCode(s.symbol)) === query)
-    ?? symbols.find((s) => normalize(s.name) === query);
+    ?? symbols.find((s) => normalize(s.name).includes(query));
   return found ? found.symbol : null;
 }
 
-/**
- * Karşılaştırma için büyük harf. Türkçede "i" büyüyünce "İ", "ı" büyüyünce "I" olur; kodlar ASCII
- * olduğu için ikisi de "I" sayılır ("intc" → INTC, "isctr" → ISCTR). Aynı kural iki tarafa uygulanır.
- */
 function normalize(value) {
   return value.trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
 }

@@ -17,8 +17,8 @@
   </label>
   <datalist id="sembol-secenekleri"></datalist>
   <nav class="sekmeler" aria-label="Sembol sekmeleri">
-    <a href="#" id="sekme-grafik" class="sekme secili" aria-current="page">Grafik</a>
-    <a href="#" id="sekme-finansallar" class="sekme">Finansallar</a>
+    <button type="button" id="sekme-grafik" class="sekme secili" aria-current="page">Grafik</button>
+    <button type="button" id="sekme-finansallar" class="sekme">Finansallar</button>
   </nav>
   <div id="zaman-dilimleri" class="dugme-grubu" role="group" aria-label="Zaman dilimi"></div>
   <div class="menulu-dugme">
@@ -36,61 +36,50 @@
   <nav id="cizim-araclari" class="araclar" aria-label="Çizim araçları">
     <button type="button" class="arac secili" aria-pressed="true" aria-label="İmleç" title="İmleç"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" /></svg></button>
     <button type="button" class="arac" disabled aria-label="Trend çizgisi" title="Trend çizgisi (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5L17.5 6.5M3 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Yatay çizgi" title="Yatay çizgi (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h7M14 12h7M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Paralel kanal" title="Paralel kanal (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15L20 5M4 20L20 10" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Fibonacci düzeltme oranları" title="Fibonacci düzeltme oranları (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 10h18M3 10h18M3 19h18M6 19L18 5" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Ölçüm" title="Ölçüm: fiyat farkı, yüzde, mum sayısı (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Dikdörtgen" title="Dikdörtgen (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Metin" title="Metin (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14" /></svg></button>
+    <button type="button" class="arac" disabled aria-label="Yatay çizgi" title="Yatay çizgi (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" /></svg></button>
+    <button type="button" class="arac" disabled aria-label="Fibonacci" title="Fibonacci (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
   </nav>
 
   <main class="orta">
-    <section class="grafik-alani" aria-label="Grafik">
-      <div class="mum-bilgisi-konteyner">
-        <div id="mum-bilgisi" class="mum-bilgisi"></div>
-        <div id="gosterge-listesi" class="gosterge-listesi"></div>
+    <div id="grafik-sekmesi" class="grafik-alani">
+      <div id="grafik" class="grafik"></div>
+      <div id="mum-bilgisi-konteyner" class="mum-bilgisi-konteyner">
+        <div id="mum-bilgisi"></div>
+        <div id="gosterge-listesi"></div>
       </div>
-      <div id="grafik" class="grafik" data-bolme-sayisi="1"></div>
-      <div id="durum" class="durum" role="status"></div>
-    </section>
-    <section id="finansallar" class="finansallar" aria-label="Finansal tablolar" hidden>
-      <header id="finansal-baslik" class="finansal-baslik"></header>
-      <div id="finansal-kontroller" class="finansal-kontroller" hidden>
-        <div class="dugme-grubu" role="group" aria-label="Finansal dönem">
-          <button type="button" class="dugme" data-donem="annual" aria-pressed="true">Yıllık</button>
-          <button type="button" class="dugme" data-donem="quarterly" aria-pressed="false">Çeyreklik</button>
-        </div>
-        <div id="finansal-secimi" class="dugme-grubu" role="group" aria-label="Tablo seçimi">
-          <button type="button" class="dugme" data-tablo="gelir" aria-pressed="true">Gelir tablosu</button>
-          <button type="button" class="dugme" data-tablo="bilanco" aria-pressed="false">Bilanço</button>
-          <button type="button" class="dugme" data-tablo="nakit" aria-pressed="false">Nakit akışı</button>
-        </div>
+      <div id="durum" class="durum"></div>
+    </div>
+    <div id="finansal-sekmesi" class="finansal-alani" hidden>
+      <div id="finansal-ust">
+        <h2 id="finansal-baslik"></h2>
+        <div id="finansal-donemler" class="dugme-grubu"></div>
       </div>
-      <div id="finansal-ozet" class="finansal-ozet" hidden></div>
-      <div id="finansal-tablo-konteyner" class="finansal-tablo-konteyner" hidden>
-        <div id="finansal-birim" class="finansal-birim"></div>
+      <div id="finansal-mesaj"></div>
+      <div id="finansal-ozet" class="finansal-ozet"></div>
+      <div id="finansal-tablo-secimi" class="dugme-grubu"></div>
+      <div id="finansal-tablo-konteyner">
         <table id="finansal-tablo" class="finansal-tablo"></table>
       </div>
-      <div id="finansal-mesaj" class="finansal-mesaj" role="status"></div>
-    </section>
-    <section id="alt-panel" class="alt-panel" aria-label="Strateji">
-      <div class="alt-sekmeler" role="tablist">
-        <button type="button" role="tab" aria-selected="true" class="alt-sekme secili">Python kodu</button>
-        <button type="button" role="tab" aria-selected="false" class="alt-sekme" disabled>Strateji testi</button>
-        <button type="button" role="tab" aria-selected="false" class="alt-sekme" disabled>İşlem listesi</button>
-        <button type="button" role="tab" aria-selected="false" class="alt-sekme" disabled>Kayıtlı stratejilerim</button>
-      </div>
-      <p class="yakinda">Python editörü ve strateji testi sonraki görevlerde buraya gelecek.</p>
-    </section>
+    </div>
+    <div id="alt-panel" hidden></div>
   </main>
 
-  <aside class="izleme" aria-label="Sembol listesi">
-    <div id="liste-secimi" class="liste-secimi" role="group" aria-label="Hazır listeler"></div>
-    <div class="liste-baslik"><span>Sembol</span><span>Ad</span></div>
+  <aside id="izleme" class="izleme">
+    <div id="liste-secimi" class="liste-secimi"></div>
+    <div id="yeni-liste-alani" class="yeni-liste-alani" hidden>
+      <input id="yeni-liste-adi" type="text" placeholder="Liste adı (Bankalar vb.)" autocomplete="off">
+    </div>
+    <div id="liste-yonetimi" class="liste-yonetimi" hidden>
+      <button type="button" id="listeye-ekle" class="dugme kucuk">Grafikteki sembolü ekle</button>
+      <button type="button" id="listeyi-sil" class="dugme kucuk">Sil</button>
+    </div>
+    <div class="liste-baslik">
+      <span>Sembol</span>
+      <span>Son</span>
+    </div>
     <ul id="sembol-listesi" class="sembol-listesi"></ul>
+    <div class="atif">Fiyat grafiği TradingView Lightweight Charts kütüphanesiyle çizilmektedir (<a href="https://www.tradingview.com/" target="_blank" rel="noopener">https://www.tradingview.com/</a>).</div>
   </aside>
 </div>
-
-<footer class="atif">Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. · Veriler: Yahoo Finance (gecikmeli, kişisel kullanım)</footer>
 </body>
 </html>
