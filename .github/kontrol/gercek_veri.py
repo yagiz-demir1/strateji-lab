@@ -1,6 +1,7 @@
 """Faz 1 bitme şartının gerçek veriyle kontrolü (ve yeni seçeneklerin gerçek veride denenmesi).
 
-Çekirdek evrendeki her varlıkta beş stratejiyi gerçek (yfinance) fiyatlarla çalıştırır ve
+Çekirdek evrendeki her varlıkta parametresiz çalışabilen bütün stratejileri (yerleşikler, eklentiler ve atölye
+kartları; G-072) gerçek (yfinance) fiyatlarla çalıştırır ve
 sonuçları tek bir Markdown tablosuna yazar. Testlerin parçası değildir (internete çıkar);
 GitHub Actions'ta elle çalıştırılır: .github/workflows/gercek-veri.yml
 
@@ -15,7 +16,8 @@ import sys
 from datetime import date
 
 from stratlab.data.universe import UNIVERSE
-from stratlab.strategies import STRATEGIES
+from stratlab.strategies.card_strategies import load_card_strategies, runnable_strategies
+from stratlab.strategies.registry import load_plugins
 from stratlab.ui.logic import run_selected
 
 
@@ -58,10 +60,13 @@ def main(argv: list[str] | None = None) -> int:
     out(header)
     out(rule)
 
+    load_plugins()
+    load_card_strategies()
+    strategies = runnable_strategies()
     errors, diffs = 0, []
     for group, tickers in UNIVERSE.items():
         for ticker in tickers:
-            for name in STRATEGIES:
+            for name in strategies:
                 try:
                     result = run_selected(ticker, name, args.start, end, 10.0, cache_dir=".cache/prices", **options)
                     m = result["metrics"]
@@ -79,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
                     errors += 1
                     out(f"| {group} | {ticker} | {name} | HATA: {str(err)[:80]} | | | |" + (" | |" if compare else ""))
     out("")
-    out(f"Hatalı satır: {errors} / {sum(len(t) for t in UNIVERSE.values()) * len(STRATEGIES)}")
+    out(f"Hatalı satır: {errors} / {sum(len(t) for t in UNIVERSE.values()) * len(strategies)}")
     if diffs:
         diffs.sort()
         out(f"Sharpe farkı (seçenek − varsayılan): medyan {diffs[len(diffs) // 2]:.2f}, "

@@ -2113,7 +2113,7 @@ Giriş ve yayın (en son):
 
 **Örnek girdi → çıktı:** `to_usd(pd.Series([100.0, 100.0]), "TRY", ...)` (USD/TRY 10 → 20) → `[10.0, 5.0]`
 
-## [ ] G-059: Çok varlıklı portföy motoru
+## [x] G-059: Çok varlıklı portföy motoru
 
 **Hedef:** Birden çok varlığa ağırlık veren stratejiler ve eşit ağırlıklı al-tut ölçütü backtest edilebilsin. Literatürde en çok tekrar edilen sistematik bulgular portföy düzeyindedir.
 

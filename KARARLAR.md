@@ -651,3 +651,7 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - İnceleme (Claude): ajanın dosyasında Türkçe harfler bozuktu (Ř/đ/Ġ, görünmez karakterler); modül yeniden yazıldı.
   Varsayılan yol diğer modüller gibi çalışma klasörüne göre (`veri/...`); ajan paket klasöründen yukarı çıkıyordu,
   bu Windows programında (PyInstaller) yanlış klasörü gösterirdi.
+
+## 2026-12-01 · Çok Varlıklı Portföy Motoru Faktör Yapısı
+
+- **Neden:** `run_portfolio` içindeki sermaye ve maliyet hesaplaması, `run_backtest`'teki vektörel 'faktör' mantığını (maliyet, getiri, maliyet zinciri) birebir takip ederek bit-seviyesinde tutarlılık sağlar. Bu yapı, tek varlıklı portföyün `run_backtest` ile aynı sonucu vermesini garanti eder.
