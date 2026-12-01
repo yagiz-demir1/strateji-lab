@@ -17,8 +17,8 @@
   </label>
   <datalist id="sembol-secenekleri"></datalist>
   <nav class="sekmeler" aria-label="Sembol sekmeleri">
-    <a href="#" class="sekme secili" aria-current="page">Grafik</a>
-    <span class="sekme kapali" title="Yakında: Finansallar sekmesi">Finansallar</span>
+    <a href="#" id="sekme-grafik" class="sekme secili" aria-current="page">Grafik</a>
+    <a href="#" id="sekme-finansallar" class="sekme">Finansallar</a>
   </nav>
   <div id="zaman-dilimleri" class="dugme-grubu" role="group" aria-label="Zaman dilimi"></div>
   <div class="menulu-dugme">
@@ -52,6 +52,10 @@
       </div>
       <div id="grafik" class="grafik" data-bolme-sayisi="1"></div>
       <div id="durum" class="durum" role="status"></div>
+    </section>
+    <section id="finansallar" class="finansallar" aria-label="Finansal tablolar" hidden>
+      <header id="finansal-baslik" class="finansal-baslik"></header>
+      <div id="finansal-mesaj" class="finansal-mesaj" role="status"></div>
     </section>
     <section id="alt-panel" class="alt-panel" aria-label="Strateji">
       <div class="alt-sekmeler" role="tablist">
