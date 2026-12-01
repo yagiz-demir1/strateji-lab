@@ -1901,3 +1901,18 @@ def test_decision_and_progress_files_stay_small():
     for name in ("KARARLAR.md", "ILERLEME.md", "BACKLOG.md", "DERSLER.md", "HEDEF.md"):
         size = (root / name).stat().st_size
         assert size < 400_000, f"{name} {size} bayt: beklenmedik büyüme"
+
+
+def test_js_syntax_errors_name_the_file_and_line(tmp_path):
+    """01.12 (G-090): app.js'te sözdizimi hatası vardı; tarayıcı sadece "Unexpected token '}'" dedi, model yerini
+    bulamadı. Değişen .js dosyaları node ile denetlenir; hata dosya adı ve satırıyla bildirilir."""
+    js = tmp_path / "src" / "static" / "js"
+    js.mkdir(parents=True)
+    (js / "iyi.js").write_text("import { a } from './a.js';\nexport function f() { return a; }\n", encoding="utf-8")
+    (js / "bozuk.js").write_text("export function f() {\n  return 1;\n}}\n", encoding="utf-8")
+    (tmp_path / "notlar.md").write_text("}}", encoding="utf-8")
+    errors = ajan.js_syntax_errors(tmp_path, ["src/static/js/iyi.js", "src/static/js/bozuk.js", "notlar.md", "yok.js"])
+    assert len(errors) == 1
+    assert "src/static/js/bozuk.js:3" in errors[0]
+    assert "Unexpected token" in errors[0]
+
