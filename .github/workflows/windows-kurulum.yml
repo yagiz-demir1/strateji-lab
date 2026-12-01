@@ -1,0 +1,65 @@
+name: Windows kurulumu
+
+# kur.bat'ı GitHub'ın Windows makinesinde baştan sona dener (README "Kurulum"):
+# Python bulunur, paketler kurulur, uygulama bir kez denenir ve masaüstüne tek kısayol eklenir.
+# Kısayolun yeni web ekranının başlatıcısını (baslat_web.bat) gösterdiği de kontrol edilir.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "kur.bat"
+      - "baslat_web.bat"
+      - "araclar/*.ps1"
+      - "requirements.txt"
+      - "pyproject.toml"
+      - ".github/workflows/windows-kurulum.yml"
+  pull_request:
+    paths:
+      - "kur.bat"
+      - "baslat_web.bat"
+      - "araclar/*.ps1"
+      - "requirements.txt"
+      - "pyproject.toml"
+      - ".github/workflows/windows-kurulum.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-kurulum-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kurulum:
+    if: github.repository == 'yagiz-demir1/strateji-lab' # yedek deposunda çalışmaz
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: kur.bat
+        shell: cmd
+        run: kur.bat
+      - name: Masaüstünde tek kısayol, yeni ekranı açıyor
+        shell: pwsh
+        run: |
+          $masaustu = [Environment]::GetFolderPath("Desktop")
+          $kisayollar = @(Get-ChildItem -LiteralPath $masaustu -Filter "Strateji Laboratuvar*.lnk")
+          if ($kisayollar.Count -ne 1) { throw "Tek kısayol bekleniyordu; bulunan: $($kisayollar.Name -join ', ')" }
+          $hedef = (New-Object -ComObject WScript.Shell).CreateShortcut($kisayollar[0].FullName).TargetPath
+          if (-not $hedef.EndsWith("baslat_web.bat")) { throw "Kısayol yanlış dosyayı açıyor: $hedef" }
+          Write-Host "Kısayol: $($kisayollar[0].Name) -> $hedef"
+      - name: İkinci kurulum eski kısayolu temizler, yine tek kısayol kalır
+        shell: pwsh
+        run: |
+          $masaustu = [Environment]::GetFolderPath("Desktop")
+          $eski = Join-Path $masaustu "Strateji Laboratuvarı - Sonuçları güncelle.lnk"
+          $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($eski); $lnk.TargetPath = "$env:GITHUB_WORKSPACE\sonuclari_guncelle.bat"; $lnk.Save()
+          cmd /c kur.bat
+          if ($LASTEXITCODE -ne 0) { throw "İkinci kurulum başarısız" }
+          $kisayollar = @(Get-ChildItem -LiteralPath $masaustu -Filter "Strateji Laboratuvar*.lnk")
+          if ($kisayollar.Count -ne 1) { throw "Tek kısayol bekleniyordu; bulunan: $($kisayollar.Name -join ', ')" }

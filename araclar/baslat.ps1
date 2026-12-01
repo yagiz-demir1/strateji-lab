@@ -9,10 +9,12 @@
 #   6. Arayüzü başlatır ve Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
 # Pencere kapatılınca arayüz de kapanır.
 # -Web: eski Streamlit arayüzü yerine yeni web arayüzünü açar (python -m stratlab.web, G-075).
+# -SadeceKur: kurulum (kur.bat): 2–4. adımlardan sonra uygulamayı bir kez dener ve ekran açmadan çıkar.
 
 param(
     [switch]$SonuclariGuncelle,
     [switch]$SadecePencere,
+    [switch]$SadeceKur,
     [switch]$Web
 )
 
@@ -52,7 +54,7 @@ if ($SadecePencere) {
     exit 1
 }
 
-if (-not $SonuclariGuncelle -and (Test-Arayuz)) {
+if (-not $SonuclariGuncelle -and -not $SadeceKur -and (Test-Arayuz)) {
     Write-Host "Arayüz zaten açık; pencere açılıyor."
     Open-UygulamaPenceresi
     exit 0
@@ -84,6 +86,10 @@ if ((Test-Path ".git") -and (Get-Command git -ErrorAction SilentlyContinue)) {
     try { git pull --ff-only } catch { Write-Host "Güncelleme yapılamadı; mevcut sürümle devam ediliyor." -ForegroundColor Yellow }
 }
 
+# Buradan sonra python ve pip uyarılarını stderr'e yazabilir; Windows PowerShell bunu (çıktı yönlendirilmişken,
+# ör. GitHub'da) hata sayıp durmasın. Her komutun sonucu $LASTEXITCODE ile denetlenir.
+$ErrorActionPreference = "Continue"
+
 # 4. Paketler (dosyalar değiştiyse ya da ilk çalışmada)
 New-Item -ItemType Directory -Force -Path ".cache" | Out-Null
 $damga = ".cache\kurulum_damgasi.txt"
@@ -96,6 +102,22 @@ if ($eski.Trim() -ne $parmakIzi) {
     & $PyExe @PyArgs -m pip install -e .
     if ($LASTEXITCODE -ne 0) { Write-Host "Proje kurulumu başarısız." -ForegroundColor Red; Read-Host "Kapatmak için Enter"; exit 1 }
     Set-Content -Path $damga -Value $parmakIzi -Encoding ascii
+}
+
+# Sadece kurulum (kur.bat): uygulama bir kez başlatılıp denenir (sayfa ve API), ekran açılmaz.
+if ($SadeceKur) {
+    Write-Host "Kurulum deneniyor..."
+    $eskiYer = $env:LOCALAPPDATA
+    # Deneme verisi kullanıcının klasörüne değil bu klasöre yazılır (kaldir.bat bu klasörü siler).
+    $env:LOCALAPPDATA = Join-Path $Root ".cache\kurulum_denemesi"
+    try { & $PyExe @PyArgs -m stratlab.web.masaustu --test } finally { $env:LOCALAPPDATA = $eskiYer }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Kurulum denemesi başarısız." -ForegroundColor Red
+        Read-Host "Kapatmak için Enter"
+        exit 1
+    }
+    Write-Host "Paketler kuruldu, uygulama denendi."
+    exit 0
 }
 
 # 5. Karşılaştırma sayfası için sonuç veritabanı (yeni web arayüzü bunu henüz kullanmıyor)

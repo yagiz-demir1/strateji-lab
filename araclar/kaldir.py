@@ -5,7 +5,7 @@ Silinenler (önce liste gösterilir, "SIL" yazılmadan hiçbir şey silinmez):
   2. Python'daki `stratlab` paket kaydı (`pip uninstall stratlab`).
      İsteğe bağlı: requirements.txt'deki paketler (pandas, streamlit ...). Başka programlar kullanıyorsa bozulur;
      bu yüzden ayrıca sorulur, varsayılan "hayır".
-  3. Masaüstü kısayolları (`masaustu_kisayolu_olustur.bat`'ın oluşturduğu ikisi).
+  3. Masaüstü kısayolu (`kur.bat`'ın eklediği; eski kurulumdan kalan ikincisi de).
   4. Proje klasörünün tamamı: kod, indirilen fiyatlar (.cache), sonuç veritabanı (results), kaydedilen stratejiler
      ve izleme listeleri (veri), Git geçmişi (.git).
 

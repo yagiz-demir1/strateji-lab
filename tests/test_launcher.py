@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_bat_files_call_existing_scripts():
     """.bat dosyaları var olan PowerShell betiklerini çağırır."""
-    for bat, script in [("baslat.bat", "baslat.ps1"), ("sonuclari_guncelle.bat", "baslat.ps1"),
-                        ("masaustu_kisayolu_olustur.bat", "kisayol_olustur.ps1")]:
+    for bat, script in [("baslat.bat", "baslat.ps1"), ("baslat_web.bat", "baslat.ps1"),
+                        ("sonuclari_guncelle.bat", "baslat.ps1"), ("kur.bat", "kur.ps1")]:
         text = (ROOT / bat).read_text(encoding="ascii")
         assert f"araclar\\{script}" in text
         assert (ROOT / "araclar" / script).is_file()
@@ -30,5 +30,61 @@ def test_launcher_points_to_existing_app_and_files():
 
 def test_powershell_scripts_have_bom_for_turkish_text():
     """PowerShell 5.1 Türkçe karakterleri doğru okusun diye betikler UTF-8 BOM ile kaydedilir."""
-    for script in ["baslat.ps1", "kisayol_olustur.ps1"]:
+    for script in ["baslat.ps1", "kisayol_olustur.ps1", "kur.ps1"]:
         assert (ROOT / "araclar" / script).read_bytes().startswith(b"\xef\xbb\xbf")
+
+
+def test_installer_installs_tests_and_adds_exactly_one_shortcut():
+    """kur.bat (tek kurulum): paketleri kurar, uygulamayı dener, masaüstüne tek kısayol ekler (01.12, Yağız).
+
+    Kısayol yeni web ekranını açar; eski kurulumdan kalan "Sonuçları güncelle" kısayolu kaldırılır.
+    Gerçek deneme GitHub'ın Windows makinesinde: .github/workflows/windows-kurulum.yml.
+    """
+    kur = (ROOT / "araclar" / "kur.ps1").read_text(encoding="utf-8-sig")
+    assert "baslat.ps1" in kur and "-Web" in kur and "-SadeceKur" in kur
+    assert "kisayol_olustur.ps1" in kur
+    assert kur.index("-SadeceKur") < kur.index("kisayol_olustur.ps1")  # kısayol sadece kurulum başarılıysa
+    assert "pause" in (ROOT / "kur.bat").read_text(encoding="ascii")
+    assert not (ROOT / "masaustu_kisayolu_olustur.bat").exists()  # ikinci kurulum yolu yok
+
+    shortcuts = (ROOT / "araclar" / "kisayol_olustur.ps1").read_text(encoding="utf-8-sig")
+    calls = [line for line in shortcuts.splitlines() if line.startswith("New-Kisayol ")]
+    assert len(calls) == 1 and '"Strateji Laboratuvarı"' in calls[0] and "baslat_web.bat" in calls[0]
+    assert "Strateji Laboratuvarı - Sonuçları güncelle.lnk" in shortcuts and "Remove-Item" in shortcuts
+
+
+def test_install_only_mode_stops_before_the_old_screen_and_tests_the_app():
+    """baslat.ps1 -SadeceKur: Python ve paketlerden sonra uygulamayı dener ve çıkar; ekran açmaz."""
+    text = (ROOT / "araclar" / "baslat.ps1").read_text(encoding="utf-8-sig")
+    assert "[switch]$SadeceKur" in text
+    only = text.index("if ($SadeceKur) {")
+    assert text.index("pip install -e .") < only < text.index("# 5.")
+    block = text[only:text.index("# 5.")]
+    assert "-m stratlab.web.masaustu --test" in block and "exit 0" in block and "exit 1" in block
+    assert "LOCALAPPDATA" in block  # deneme verisi kullanıcının klasörüne değil, bu klasöre yazılır
+
+
+def test_uninstaller_removes_the_installer_shortcut():
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location("kaldir", ROOT / "araclar" / "kaldir.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("kaldir", module)  # dataclass için gerekli
+    spec.loader.exec_module(sys.modules["kaldir"])
+    assert "Strateji Laboratuvarı.lnk" in sys.modules["kaldir"].SHORTCUT_NAMES
+
+
+def test_readme_has_a_single_install_section():
+    """README'de tek kurulum talimatı (kur.bat) ve kaldırma (kaldir.bat) var (01.12, Yağız)."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    headings = [line for line in readme.splitlines() if line.startswith("## ")]
+    install = [h for h in headings if "Kurulum" in h]
+    assert install == ["## Kurulum"], headings
+    assert "## Kaldırma" in headings
+    section = readme.split("## Kurulum", 1)[1].split("\n## ", 1)[0]
+    assert "kur.bat" in section
+    for old in ("StratejiLab.exe", "Artifacts", "baslat_web.bat"):  # ikinci kurulum yolu talimatı yok
+        assert old not in section, old
+    for old in ("masaustu_kisayolu_olustur", "Sonuçları güncelle", "## Windows programı"):
+        assert old not in readme, old
