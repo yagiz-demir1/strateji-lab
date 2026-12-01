@@ -1,0 +1,110 @@
+"""Çok varlıklı portföy backtest motoru ve ağırlık hesaplama fonksiyonları (G-059)."""
+
+import numpy as np
+import pandas as pd
+from stratlab.strategies import registry
+
+
+def align_closes(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Varlık bazlı fiyat tablolarından kapanışları birleştirir ve tatilleri doldurur.
+
+    Piyasanın kapalı olduğu günlerde (NaN) önceki kapanış fiyatı ileri doldurulur (ffill).
+    Varlığın verisi başlamadan önceki günler NaN kalır (geriye doldurma yok).
+    """
+    closes = {name: df["close"] for name, df in frames.items()}
+    # Bütün tarihlerin birleşimini alıp tabloya dizer
+    df = pd.DataFrame(closes).sort_index()
+    # Tatil günlerini (NaN) önceki kapanışla doldurur (o gün getiri 0 olur)
+    df = df.ffill()
+    return df
+
+
+def run_portfolio(
+    closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: float = 0.0
+) -> pd.DataFrame:
+    """Çok varlıklı portföy için getiri ve sermaye eğrisi hesaplar.
+
+    Ağırlıklar t kapanışında belirlenir ve t+1 getirisine uygulanır.
+    Maliyetler ağırlık değişimleri üzerinden hesaplanır.
+    """
+    if not closes.index.equals(weights.index) or not closes.columns.equals(weights.columns):
+        raise ValueError("closes ve weights indeks ve sütunları aynı olmalıdır.")
+
+    if weights.isna().any().any():
+        raise ValueError("Ağırlıklar NaN içeremez.")
+
+    # Toplam mutlak ağırlık kontrolü (floating point toleransı ile)
+    if (weights.abs().sum(axis=1) > 1.0 + 1e-12).any():
+        raise ValueError("Toplam mutlak ağırlık 1'den büyük olamaz.")
+
+    # Tekil ağırlık sınırları
+    if not ((weights >= -1.0) & (weights <= 1.0)).all().all():
+        raise ValueError("Ağırlıklar -1 ile 1 arasında olmalıdır.")
+
+    # Fiyatı olmayan (NaN) varlığa ağırlık verilmiş mi?
+    if ((weights != 0) & closes.isna()).any().any():
+        raise ValueError("Fiyatı olmayan (NaN) varlığa ağırlık verilemez.")
+
+    n = len(closes)
+    if n == 0:
+        return pd.DataFrame(index=closes.index, columns=["returns", "equity"])
+
+    c_v = closes.to_numpy(dtype=float)
+    w_v = weights.to_numpy(dtype=float)
+    cost_rate = cost_bps / 10000.0
+
+    # Günlük varlık getirileri (NaN olan başlangıç günleri 0 getiri verir)
+    price_returns = np.nan_to_num(c_v[1:] / c_v[:-1] - 1.0)
+    # Portföy getirisi: dünkü ağırlıklar * bugünkü varlık getirileri
+    port_returns = np.sum(w_v[:-1] * price_returns, axis=1)
+
+    # Ağırlık değişim maliyetleri
+    # 0. gün maliyeti: nakitten (0) ilk ağırlıklara geçiş
+    prev_w = np.vstack([np.zeros(w_v.shape[1]), w_v[:-1]])
+    costs = cost_rate * np.sum(np.abs(w_v - prev_w), axis=1)
+
+    # Sermaye hesaplama (backtest.py logic: faktörlerin kümülatif çarpımı)
+    # 1.0'dan başlar. Her gün: (1 - Ci) maliyeti ve (1 + Ri) getirisi.
+    factors = np.empty(2 * n - 1)
+    factors[0] = 1.0 - costs[0]
+    if n > 1:
+        factors[1::2] = 1.0 + port_returns
+        factors[2::2] = 1.0 - costs[1:]
+
+    equity_values = np.cumprod(factors)[0::2]
+    equity = pd.Series(equity_values, index=closes.index)
+    returns = equity.pct_change().fillna(0.0)
+
+    return pd.DataFrame({"returns": returns, "equity": equity}, index=closes.index)
+
+
+def equal_weight(closes: pd.DataFrame) -> pd.DataFrame:
+    """Her gün fiyatı olan varlıklar arasında eşit ağırlık (toplamı 1) dağıtır."""
+    mask = closes.notna()
+    count = mask.sum(axis=1)
+    # Fiyatı olan varlıklara 1/N, olmayanlara 0 verir. 0/0 -> fillna(0)
+    weights = mask.divide(count, axis=0).fillna(0.0)
+    return weights
+
+
+def strategy_weights(
+    frames: dict[str, pd.DataFrame], strategy: str, params: dict | None = None
+) -> pd.DataFrame:
+    """Kayıtlı stratejiyi her varlıkta çalıştırır ve varlık sayısına bölerek ağırlıkları döndürür."""
+    if params is None:
+        params = {}
+
+    s_def = registry.get(strategy)
+    n = len(frames)
+    if n == 0:
+        return pd.DataFrame()
+
+    positions = {}
+    for name, frame in frames.items():
+        # Her varlık için strateji pozisyonu (-1...1) hesaplanır
+        pos = s_def.func(frame, **params)
+        positions[name] = pos
+
+    # Bütün varlıkları birleştirip varlık sayısına böler (eşit sermaye dağılımı)
+    df = pd.DataFrame(positions).sort_index()
+    return df.fillna(0.0) / n

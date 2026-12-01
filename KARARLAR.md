@@ -642,3 +642,7 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - Kartın tanımı (`giris`, `cikis`, `yon`) `StrategyCard.params`'ta; aynı adla gelen kart, tanımı aynıysa atlanır.
 - İnceleme (Claude): ajan `batch.py` ve `spec.py`'de görevle ilgisiz docstring, açıklama ve yardım metinlerini silmiş,
   kombinasyon hata yolunu bozmuştu (`members[{i}]`); iki dosya `main`'den alınıp sadece görevin satırları eklendi.
+
+## 2026-12-01 · Çok Varlıklı Portföy Motoru Faktör Yapısı
+
+- **Neden:** `run_portfolio` içindeki sermaye ve maliyet hesaplaması, `run_backtest`'teki vektörel 'faktör' mantığını (maliyet, getiri, maliyet zinciri) birebir takip ederek bit-seviyesinde tutarlılık sağlar. Bu yapı, tek varlıklı portföyün `run_backtest` ile aynı sonucu vermesini garanti eder.
