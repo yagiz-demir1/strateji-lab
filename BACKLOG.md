@@ -1781,7 +1781,7 @@ def rsi_donus(f, g, p):
 
 **Örnek girdi → çıktı:** `#THYAO.IS/1d`'de "Finansallar"a tıkla → adres `#THYAO.IS/finansallar`, başlık "Türk Hava Yolları · THYAO.IS · TRY"; "Grafik"e tıkla → `#THYAO.IS/1d`.
 
-## [ ] G-091: Web ekranı: finansal özet kartları ve dönem düğmeleri
+## [x] G-091: Web ekranı: finansal özet kartları ve dönem düğmeleri
 
 Önce G-089 ve G-090 bitmeli.
 

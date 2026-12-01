@@ -39,14 +39,17 @@ def capture(out_dir: Path) -> tuple[list[Path], list[str]]:
         browser = launch_browser(playwright)
         try:
             context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR", device_scale_factor=1)
-            app = AppPage(context.new_page(), server.url)
             for name, address in SCREENS.items():
+                # Her ekran yeni sayfada: aynı sayfada sadece # kısmı değişince uygulama yeniden yüklenmez
+                # (01.12: finansallar.png grafiği gösteriyordu).
+                app = AppPage(context.new_page(), server.url)
                 app.open(address)
                 app.page.wait_for_timeout(500)  # grafik çizimi ve yazı tipleri otursun
                 path = out_dir / name
                 app.page.screenshot(path=str(path))
                 saved.append(path)
-            problems = list(app.problems)
+                problems += app.problems
+                app.page.close()
             context.close()
         finally:
             browser.close()

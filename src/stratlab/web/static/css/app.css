@@ -102,6 +102,11 @@ a:hover { color: #ffffff; }
 .finansal-baslik { font-size: 20px; font-weight: 600; color: #fff; margin-bottom: 24px; }
 .finansal-mesaj { padding: 40px; text-align: center; color: var(--soluk); border: 1px solid var(--kenar); border-radius: 12px; font-size: 14px; }
 .finansal-mesaj:empty { display: none; }
+.finansal-kontroller { display: flex; gap: 8px; margin-bottom: 16px; }
+.finansal-ozet { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 24px; }
+.finansal-ozet .kart { padding: 12px 14px; border: 1px solid var(--kenar); border-radius: 8px; background: var(--kontrol); }
+.finansal-ozet .etiket { display: block; color: var(--soluk); font-size: 12px; margin-bottom: 6px; }
+.finansal-ozet .deger { display: block; color: #fff; font-size: 18px; font-weight: 600; }
 
 .alt-panel { flex: 0 0 130px; border-top: 1px solid var(--kenar); }
 .alt-sekmeler { display: flex; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--kenar); }

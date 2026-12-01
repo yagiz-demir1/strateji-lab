@@ -1,11 +1,13 @@
 // Ana ekran (G-075): sembol seçimi, zaman dilimi, mum grafiği, sol üstte mum bilgisi, sağda hazır listeler.
 // G-081: Göstergeler menüsü ve grafikte göstergeler.
 // G-090: Finansallar sekmesi.
+// G-091: Finansal özet kartları ve dönem düğmeleri.
 
 import {
   createChart, CandlestickSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode, PriceScaleMode,
 } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { formatPrice, legendParts, priceDecimals } from './format.js';
+import { formatAmount, formatRatio } from './financials.js';
 import { TIMEFRAMES, DEFAULT_TIMEFRAME, timeframeByCode, isIntraday } from './timeframes.js';
 import { buildLists, DEFAULT_LIST, displayCode, resolveSymbol } from './lists.js';
 import { fetchCandles, fetchSymbols, fetchIndicators, fetchIndicatorData, fetchFinancials } from './api.js';
@@ -25,6 +27,7 @@ const state = {
   symbol: DEFAULT_SYMBOL,
   timeframe: DEFAULT_TIMEFRAME,
   tab: 'grafik', // 'grafik' ya da 'finansallar' (G-090)
+  financialPeriod: 'annual', // 'annual' ya da 'quarterly' (G-091)
   bars: [],
   indexByTime: new Map(),
   decimals: 2,
@@ -320,7 +323,43 @@ async function loadChart() {
   }
 }
 
-// --- Finansallar (G-090) -----------------------------------------------------
+// --- Finansallar (G-090, G-091) ------------------------------------------------
+
+// Özet kartları: etiket, API'deki `stats` alanı, biçim (financials.js; G-089).
+const SUMMARY_CARDS = [
+  ['Piyasa değeri', 'market_cap', 'tutar'],
+  ['F/K', 'pe', 'kat'],
+  ['PD/DD', 'pb', 'kat'],
+  ['Temettü verimi', 'dividend_yield', 'yuzde'],
+  ['Net kâr marjı', 'net_margin', 'yuzde'],
+  ['Özsermaye kârlılığı', 'roe', 'yuzde'],
+  ['Borç/özsermaye', 'debt_to_equity', 'kat'],
+];
+
+function renderFinancialSummary(data) {
+  const stats = data.stats || {};
+  $('finansal-ozet').replaceChildren(...SUMMARY_CARDS.map(([label, key, kind]) => {
+    const value = kind === 'tutar' ? formatAmount(stats[key], data.currency) : formatRatio(stats[key], kind);
+    const card = document.createElement('div');
+    card.className = 'kart';
+    card.append(span('etiket', label), span('deger', value));
+    return card;
+  }));
+}
+
+function showFinancialContent(visible) {
+  for (const id of ['finansal-kontroller', 'finansal-ozet']) {
+    const el = $(id);
+    if (el) el.hidden = !visible;
+  }
+}
+
+function updatePeriodButtons() {
+  for (const button of document.querySelectorAll('#finansal-kontroller button[data-donem]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.donem === state.financialPeriod));
+  }
+}
+
 
 async function loadFinancials() {
   const box = $('finansal-mesaj');
@@ -330,11 +369,15 @@ async function loadFinancials() {
   const info = state.bySymbol.get(symbol);
   baslik.textContent = info ? `${info.name} · ${info.symbol}` : symbol;
   if (state.tab !== 'finansallar') return;
+  const period = state.financialPeriod;
+  showFinancialContent(false);
+  updatePeriodButtons();
   box.textContent = 'Yükleniyor…';
   box.style.display = 'block';
   try {
-    const data = await fetchFinancials(symbol);
-    if (symbol !== state.symbol) return; // bu arada başka sembol seçildi; onun cevabı gelecek
+    const data = await fetchFinancials(symbol, period);
+    // Bu arada başka sembol ya da dönem seçildiyse onun cevabı gelecek.
+    if (symbol !== state.symbol || period !== state.financialPeriod) return;
     const parts = [info?.name || data.symbol, data.symbol, data.currency].filter(Boolean);
     baslik.textContent = parts.join(' · ');
     if (data.available === false) {
@@ -342,9 +385,11 @@ async function loadFinancials() {
     } else {
       box.textContent = '';
       box.style.display = 'none';
+      renderFinancialSummary(data);
+      showFinancialContent(true);
     }
   } catch (error) {
-    if (symbol !== state.symbol) return;
+    if (symbol !== state.symbol || period !== state.financialPeriod) return;
     box.textContent = 'Finansal tablolar alınamadı: ' + error.message;
   }
 }
@@ -506,12 +551,23 @@ function setupTabs() {
   if (finansallar) finansallar.onclick = (event) => handle(event, 'finansallar');
 }
 
+function setupFinancialControls() {
+  for (const button of document.querySelectorAll('#finansal-kontroller button[data-donem]')) {
+    button.addEventListener('click', () => {
+      if (button.dataset.donem === state.financialPeriod) return;
+      state.financialPeriod = button.dataset.donem;
+      loadFinancials();
+    });
+  }
+}
+
 // --- Başlangıç ----------------------------------------------------------------
 
 async function start() {
   renderTimeframes();
   setupLogScale();
   setupTabs();
+  setupFinancialControls();
   setStatus('Yükleniyor…'); 
 
   try {
