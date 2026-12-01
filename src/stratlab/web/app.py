@@ -51,6 +51,7 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/css", ".css")
 
+
 def today() -> date:
     """Bugünün tarihi (UTC). Testler değiştirebilsin diye ayrı fonksiyon."""
     return datetime.now(UTC).date()

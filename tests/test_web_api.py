@@ -144,8 +144,8 @@ def test_unknown_timeframe_is_400(client, timeframe):
 
 
 @pytest.mark.parametrize("timeframe", ["1h", "2h", "4h"])
-def test_hourly_timeframes_are_not_open_yet(client, timeframe):
-    # G-082 ile saatlik zaman dilimleri açıldı; artık 400 değil 200 döner.
+def test_hourly_timeframes_return_candles(client, timeframe):
+    # G-082 ile saatlik zaman dilimleri açıldı (önceden 400 dönüyordu).
     response = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": timeframe})
     assert response.status_code == 200
 
