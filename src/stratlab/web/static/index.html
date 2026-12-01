@@ -17,17 +17,17 @@
   </label>
   <datalist id="sembol-secenekleri"></datalist>
   <nav class="sekmeler" aria-label="Sembol sekmeleri">
-    <a href="#" class="sekme secili" aria-current="page">Grafik</a>
-    <span class="sekme kapali" title="Yakında: Finansallar sekmesi">Finansallar</span>
+    <a href="#" id="sekme-grafik" class="sekme secili">Grafik</a>
+    <a href="#" id="sekme-finansallar" class="sekme">Finansallar</a>
   </nav>
   <div id="zaman-dilimleri" class="dugme-grubu" role="group" aria-label="Zaman dilimi"></div>
   <div class="menulu-dugme">
-    <button type="button" id="gostergeler" class="dugme">ƒx Göstergeler</button>
+    <button type="button" id="gostergeler" class="dugme">ƒx Gostergeler</button>
     <div id="gosterge-menusu" class="menu"></div>
   </div>
   <button type="button" id="log-olcek" class="dugme" aria-pressed="false">Log ölçek</button>
   <button type="button" class="dugme" disabled title="Yakında: tarayıcı">Tarayıcı</button>
-  <button type="button" class="dugme" disabled title="Yakında: yapay zeka araştırması">Yapay zeka araştırması</button>
+  <button type="button" class="dugme" disabled title="Yakında: yapay zeka araıtırması">Yapay zeka araıtırması</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
 </header>
@@ -35,30 +35,32 @@
 <div class="govde">
   <nav id="cizim-araclari" class="araclar" aria-label="Çizim araçları">
     <button type="button" class="arac secili" aria-pressed="true" aria-label="İmleç" title="İmleç"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Trend çizgisi" title="Trend çizgisi (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5L17.5 6.5M3 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Yatay çizgi" title="Yatay çizgi (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h7M14 12h7M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Paralel kanal" title="Paralel kanal (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15L20 5M4 20L20 10" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Fibonacci düzeltme oranları" title="Fibonacci düzeltme oranları (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 10h18M3 10h18M3 19h18M6 19L18 5" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Ölçüm" title="Ölçüm: fiyat farkı, yüzde, mum sayısı (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Dikdörtgen" title="Dikdörtgen (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z" /></svg></button>
-    <button type="button" class="arac" disabled aria-label="Metin" title="Metin (yakında)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14" /></svg></button>
+    <button type="button" class="arac" disabled title="Trend çizgisi (yakında)"><svg viewBox="0 0 24 24"><path d="M6.5 17.5L17.5 6.5M3 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0" /></svg></button>
+    <button type="button" class="arac" disabled title="Yatay çizgi (yakında)"><svg viewBox="0 0 24 24"><path d="M3 12h7M14 12h7M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0" /></svg></button>
+    <button type="button" class="arac" disabled title="Paralel kanal (yakında)"><svg viewBox="0 0 24 24"><path d="M4 15L20 5M4 20L20 10" /></svg></button>
+    <button type="button" class="arac" disabled title="Fibonacci (yakında)"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 10h18M3 19h18M6 19L18 5" /></svg></button>
+    <button type="button" class="arac" disabled title="Ölçüm (yakında)"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z" /></svg></button>
+    <button type="button" class="arac" disabled title="Dikdörtgen (yakında)"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z" /></svg></button>
+    <button type="button" class="arac" disabled title="Metin (yakında)"><svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v14" /></svg></button>
   </nav>
 
   <main class="orta">
-    <section class="grafik-alani" aria-label="Grafik">
+    <section id="section-grafik" class="grafik-alani" aria-label="Grafik">
       <div class="mum-bilgisi-konteyner">
         <div id="mum-bilgisi" class="mum-bilgisi"></div>
         <div id="gosterge-listesi" class="gosterge-listesi"></div>
       </div>
       <div id="grafik" class="grafik" data-bolme-sayisi="1"></div>
-      <div id="durum" class="durum" role="status"></div>
     </section>
+    <section id="finansallar" class="finansallar-alani" style="display: none;" aria-label="Finansal tablolar"></section>
+    <div id="durum" class="durum" role="status"></div>
+
     <section id="alt-panel" class="alt-panel" aria-label="Strateji">
       <div class="alt-sekmeler" role="tablist">
         <button type="button" role="tab" aria-selected="true" class="alt-sekme secili">Python kodu</button>
-        <button type="button" role="tab" aria-selected="false" class="alt-sekme" disabled>Strateji testi</button>
-        <button type="button" role="tab" aria-selected="false" class="alt-sekme" disabled>İşlem listesi</button>
-        <button type="button" role="tab" aria-selected="false" class="alt-sekme" disabled>Kayıtlı stratejilerim</button>
+        <button type="button" role="tab" disabled class="alt-sekme">Strateji testi</button>
+        <button type="button" role="tab" disabled class="alt-sekme">İşlem listesi</button>
+        <button type="button" role="tab" disabled class="alt-sekme">Kayıtlılarım</button>
       </div>
       <p class="yakinda">Python editörü ve strateji testi sonraki görevlerde buraya gelecek.</p>
     </section>
@@ -71,6 +73,6 @@
   </aside>
 </div>
 
-<footer class="atif">Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. · Veriler: Yahoo Finance (gecikmeli, kişisel kullanım)</footer>
+<footer class="atif">Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> · Veriler: Yahoo Finance</footer>
 </body>
 </html>

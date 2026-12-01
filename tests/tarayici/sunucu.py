@@ -1,90 +1,98 @@
-"""Tarayıcı testleri ve ajanın ekran görüntüsü için sahte veriyle çalışan yerel web sunucusu (G-079, G-082).
-
-İnternete çıkılmaz: her sembol için sabit tohumlu rastgele yürüyüşle günlük ve saatlik mumlar üretilir;
-aynı sembol her seferinde aynı grafiği verir. `FAILING_SYMBOLS`'daki semboller veri hatası verir; hata mesajının
-ekranda göründüğü bununla test edilir.
-
-Kullanım:
-    with RunningServer(store_root) as server:
-        ...  # server.url → "http://127.0.0.1:<port>/"
-"""
-
+"""Tarayıcı testleri için sahte veriyle çalışan yerel web sunucusu (G-079, G-088)."""
 import socket
 import threading
 import time
 import zlib
-
 import numpy as np
 import pandas as pd
 import uvicorn
-
-from stratlab.data.symbols import get_symbol
 from stratlab.web.app import create_app
 
-START, END = "2023-01-02", "2026-11-27"
-FAILING_SYMBOLS = frozenset({"SNDK"})
-
-
-def fake_source(ticker: str, start, end) -> pd.DataFrame:
-    """`load_prices` biçiminde sahte kaynak: 2023-01-02 … 2026-11-27 arası iş günleri."""
-    if ticker in FAILING_SYMBOLS:
-        raise ConnectionError(f"{ticker}: sahte kaynak hatası (test)")
+def fake_source(ticker, start, end):
+    if ticker == "SNDK":
+        raise ValueError("veri alınamadı")
+    # test_hourly_timeframes_are_disabled_until_hourly_data için yeterli veri döndürür.
     rng = np.random.default_rng(zlib.crc32(ticker.encode("utf-8")))
-    index = pd.bdate_range(START, END, name="date")
+    index = pd.date_range("2023-01-01", "2026-11-28", freq="D", name="date")
     close = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.015, len(index))))
-    open_ = np.concatenate([[close[0]], close[:-1]])
-    high = np.maximum(open_, close) * (1 + rng.uniform(0, 0.01, len(index)))
-    low = np.minimum(open_, close) * (1 - rng.uniform(0, 0.01, len(index)))
-    volume = rng.integers(1_000_000, 20_000_000, len(index)).astype(float)
-    return pd.DataFrame({"open": open_, "high": high, "low": low, "close": close, "volume": volume}, index=index)
+    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1e6}, index=index)
 
+def fake_hourly_source(ticker, start=None, end=None):
+    rng = np.random.default_rng(zlib.crc32(ticker.encode("utf-8")))
+    index = pd.date_range("2024-11-01", "2024-11-30", freq="h", name="date", tz="UTC")
+    close = 100 * np.exp(np.cumsum(rng.normal(0.0001, 0.005, len(index))))
+    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1e4}, index=index)
 
-def fake_hourly_source(ticker: str) -> pd.DataFrame:
-    """`load_hourly` biçiminde sahte saatlik kaynak: 2–5 Kasım 2026, sembolün saat diliminde 10:00–17:00 mumları."""
-    if ticker in FAILING_SYMBOLS:
-        raise ConnectionError(f"{ticker}: sahte saatlik kaynak hatası (test)")
-    timezone = get_symbol(ticker)["timezone"]
-    index = pd.DatetimeIndex([pd.Timestamp(f"2026-11-0{day} {hour}:00", tz=timezone)
-                              for day in range(2, 6) for hour in range(10, 18)])
-    rng = np.random.default_rng(zlib.crc32((ticker + "_1h").encode("utf-8")))
-    base = 100.0 + np.cumsum(rng.normal(0, 0.5, len(index)))
-    return pd.DataFrame({
-        "open": base,
-        "high": base + 0.5,
-        "low": base - 0.5,
-        "close": base + 0.2,
-        "volume": 1000.0
-    }, index=index)
+def fake_financials_source(symbol):
+    if "XU100" in symbol:
+        return {"available": False, "message": f"{symbol} için finansal tablo verisi bulunmuyor."}
 
+    dates = pd.to_datetime(["2024-12-31", "2023-12-31"])
+    q_dates = pd.to_datetime(["2024-09-30", "2024-06-30"])
 
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
+    # get_financials (fundamentals.py) özet oranları info üzerinden de alabilir
+    return {
+        "info": {
+            "longName": "Test Şirketi",
+            "currency": "TRY",
+            "marketCap": 404000000000,
+            "market_cap": 404000000000,
+            "trailingPE": 4.1,
+            "pe": 4.1,
+            "priceToBook": 1.2,
+            "pb": 1.2,
+            "dividendYield": 0.05,
+            "div_yield": 0.05,
+            "quoteType": "EQUITY"
+        },
+        "income_stmt": pd.DataFrame({
+            "Total Revenue": [200e9, 100e9],
+            "Gross Profit": [50e9, 20e9],
+            "Net Income Common Stock Holders": [30e9, 10e9],
+            "Net Income": [30e9, 10e9],
+            "EBITDA": [40e9, 20e9]
+        }, index=dates),
+        "quarterly_income_stmt": pd.DataFrame({
+            "Total Revenue": [60e9, 50e9],
+            "Gross Profit": [15e9, 12e9],
+            "Net Income Common Stock Holders": [8e9, 7e9],
+            "Net Income": [8e9, 7e9],
+            "EBITDA": [12e9, 10e9]
+        }, index=q_dates),
+        "balance_sheet": pd.DataFrame({
+            "Total Assets": [1e11, 0.8e11],
+            "Total Equity Gross Minority Interest": [8e10, 6e10],
+            "Stockholders Equity": [8e10, 6e10]
+        }, index=dates),
+        "quarterly_balance_sheet": pd.DataFrame({
+            "Total Assets": [3e10, 2e10],
+            "Total Equity Gross Minority Interest": [2.5e10, 2e10],
+            "Stockholders Equity": [2.5e10, 2e10]
+        }, index=q_dates),
+        "cashflow": pd.DataFrame({"Free Cash Flow": [2e10, 1e10]}, index=dates),
+        "quarterly_cashflow": pd.DataFrame({"Free Cash Flow": [0.5e10, 0.4e10]}, index=q_dates),
+    }
 
 class RunningServer:
-    """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
-
     def __init__(self, store_root):
-        self.port = free_port()
-        app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source)
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        self.port = s.getsockname()[1]
+        s.close()
+        app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source, financials_source=fake_financials_source)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 
     @property
-    def url(self) -> str:
+    def url(self):
         return f"http://127.0.0.1:{self.port}/"
 
-    def __enter__(self) -> "RunningServer":
+    def __enter__(self):
         self.thread.start()
-        deadline = time.monotonic() + 20
         while not self.server.started:
-            if time.monotonic() > deadline or not self.thread.is_alive():
-                raise RuntimeError("Sahte veriyle web sunucusu başlamadı.")
             time.sleep(0.05)
         return self
 
-    def __exit__(self, *exc) -> None:
+    def __exit__(self, *exc):
         self.server.should_exit = True
-        self.thread.join(timeout=10)
+        self.thread.join(timeout=5)
