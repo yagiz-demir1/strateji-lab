@@ -36,6 +36,10 @@ EXAMPLE_ARGS = {
         "members": [{"name": "macd"}, {"name": "rsi_reversion"}, {"name": "bollinger_breakout"}],
         "gate": {"name": "ma_crossover", "params": {"fast": 20, "slow": 60}},
     },
+    "formul": {
+        "giris": "crosses_above(close, sma(close, 20)) and rsi(close, 14) < 70",
+        "cikis": "close < sma(close, 20)",
+    },
 }
 
 

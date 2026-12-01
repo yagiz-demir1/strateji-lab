@@ -59,3 +59,6 @@ for _name, _fn in _FUNCTIONS.items():
     register(StrategyDef(_name, _close_strategy(_fn, _name), PARAM_SPECS[_name], CARDS.get(_name)))
 
 register(StrategyDef("kural", _rule_strategy, {}, None))
+
+# G-069: formülle strateji ("formul") kayıt sistemine eklenir.
+import stratlab.strategies.formula_strategy  # noqa: E402, F401
