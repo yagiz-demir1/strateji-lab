@@ -1,6 +1,6 @@
 # Ajan kotaları
 
-Sıfırlanma: 02.12 09:00 (Berlin) · Son güncelleme: 01.12 18:01
+Sıfırlanma: 02.12 09:00 (Berlin) · Son güncelleme: 01.12 18:32
 
 ```
 Model                     Kullanılan   Oran                         Durum
