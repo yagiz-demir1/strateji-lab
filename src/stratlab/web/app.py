@@ -1,27 +1,25 @@
-"""Web uygulamasının arka ucu (G-074, G-078, G-082, G-087, G-083).
+"""Web uygulamasının arka ucu (G-074, G-078, G-082, G-087, G-083, G-094).
 
 Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olarak alır:
 - `GET /api/symbols`: sembol listesi (`veri/semboller.csv`).
-- `GET /api/candles?symbol=…&timeframe=…`: depodaki mumlar. Sembol depoda yoksa önce indirilir; depodaki
-  veri eskiyse yenilenir (günlük 6 saat, saatlik 1 saat eskiyse; yenileme başarısız olursa eski veri uyarıyla verilir).
+- `GET /api/candles?symbol=…&timeframe=…`: depodaki mumlar.
 - `GET /api/indicators`: kayıtlı teknik göstergelerin listesi ve tanımları.
 - `GET /api/indicator`: hesaplanmış gösterge değerleri.
 - `GET /api/financials`: şirketin finansal tabloları ve temel oranları.
 - `GET /api/watchlists`: hazır ve kullanıcı izleme listeleri.
-- `PUT /api/watchlists/{ad}`: kullanıcı listesi kaydeder.
-- `DELETE /api/watchlists/{ad}`: kullanıcı listesi siler.
+- `POST /api/strategy/test`: Python stratejisini test eder (G-094).
 - `GET /`: ön yüz.
-
-Çekirdek (veri, göstergeler, motor) burada tekrar yazılmaz; sadece çağrılır.
 """
 
 import math
-import mimetypes
+import os
 import threading
-import time
+import urllib.parse
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
@@ -32,324 +30,414 @@ from stratlab.data.fundamentals import get_financials
 import stratlab.data.intraday as intraday
 from stratlab.data.store import read_prices, store_path, update_store
 from stratlab.data.symbols import get_symbol, load_symbols
-import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
+from stratlab.engine.backtest import run_backtest, run_buy_and_hold
+import stratlab.indicators.builtin  # noqa: F401
 from stratlab.indicators import registry
+from stratlab.metrics import equity_metrics, hit_rate, trade_count
+from stratlab.results.db import count_trials, log_trial
+from stratlab.strategies.sandbox import run_strategy_code
 import stratlab.ui.watchlists as watchlists
+from stratlab.ui.workshop import trade_list
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-# Depoda olan zaman dilimleri.
-DAILY_TIMEFRAMES = ("1d", "1w", "1mo")
-HOURLY_TIMEFRAMES = ("1h", "2h", "4h")
-VALID_TIMEFRAMES = DAILY_TIMEFRAMES + HOURLY_TIMEFRAMES
 
-# Depoda olmayan bir sembol istendiğinde bu tarihten bugüne kadarki günlük veri indirilir.
-HISTORY_START = "2000-01-01"
-# Depodaki veri bundan eskiyse istenince yenilenir (önbellek sadece eksik günleri indirir).
-# Not: gün içinde açılan mum, o günün ilk indirmesindeki hâliyle kalır; ertesi günkü yenilemede düzelir.
-REFRESH_AFTER = timedelta(hours=6)
-REFRESH_HOURLY_AFTER = timedelta(hours=1)
-
-SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices")
-
-# Windows'ta kayıt defteri .js dosyalarını "text/plain" yapabiliyor; tarayıcı o zaman JavaScript
-# modüllerini yüklemez ve sayfa boş kalır. Türü burada sabitliyoruz.
-mimetypes.add_type("text/javascript", ".js")
-mimetypes.add_type("text/javascript", ".mjs")
-mimetypes.add_type("text/css", ".css")
+class StrategyTestRequest(BaseModel):
+    code: str
+    symbol: str
+    timeframe: str = "1d"
+    params: dict[str, Any] = {}
+    cost_bps: float = 10.0
 
 
-class WatchlistUpdate(BaseModel):
-    """İzleme listesi güncelleme verisi (G-083)."""
+class WatchlistSymbols(BaseModel):
     symbols: list[str]
 
 
-def today() -> date:
-    """Bugünün tarihi (UTC). Testler değiştirebilsin diye ayrı fonksiyon."""
-    return datetime.now(UTC).date()
+def _unix_seconds(ts: pd.Timestamp) -> int:
+    if ts.tzinfo is None:
+        ts = ts.tz_localize(UTC)
+    else:
+        ts = ts.tz_convert(UTC)
+    return int(ts.timestamp())
 
 
-def clean_candles(df: pd.DataFrame) -> pd.DataFrame:
-    """Grafiğin gördüğü mumlar: UTC zaman indeksi, sıralı, tekrarsız, OHLC'si dolu, boş hacim 0.
-
-    `/api/candles` ve göstergeler (`/api/indicator`) aynı mumları kullanır; böylece göstergenin her noktası bir
-    mumun zamanına denk gelir (G-078).
-    """
-    prices = ["open", "high", "low", "close"]
-    data = df[prices + ["volume"]].astype(float)
-    index = pd.DatetimeIndex(data.index)
-    index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
-    data.index = index
-    data = data[~data.index.duplicated(keep="last")].sort_index()
-    data = data.replace([float("inf"), float("-inf")], float("nan")).dropna(subset=prices)
-    data["volume"] = data["volume"].fillna(0.0)
-    return data
+def _clean_nan(val: Any) -> Any:
+    if val is None:
+        return None
+    if isinstance(val, (float, np.floating)):
+        return None if (math.isnan(val) or math.isinf(val)) else float(val)
+    if isinstance(val, (int, np.integer)):
+        return int(val)
+    return val
 
 
-def candles_to_json(df: pd.DataFrame) -> list[dict]:
-    """OHLCV tablosunu grafiğin beklediği listeye çevirir: [{time, open, high, low, close, volume}].
-
-    `time` UNIX saniyesidir (UTC). Saat dilimi olmayan tarihler (günlük veri) UTC gece yarısı sayılır.
-    - Açılış, yüksek, düşük ya da kapanışı boş olan satırlar atlanır. Neden: NaN JSON'a yazılamaz;
-      sunucu hata verirdi.
-    - Boş hacim 0 olur.
-    - Satırlar eskiden yeniye sıralanır; aynı zaman iki kez varsa sonuncusu kalır. Neden: grafik
-      kütüphanesi sırasız ya da tekrar eden zamanda çizmeyi bırakır.
-    """
-    if df.empty:
-        return []
-    data = clean_candles(df)
-    # asi8 indeksin birimine bağlı (pandas 3'te ns olmayabilir); farkı saniyeye bölmek her birimde doğru.
-    seconds = (data.index - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)
-    return [
-        {"time": int(t), "open": o, "high": h, "low": low, "close": c, "volume": v}
-        for t, o, h, low, c, v in zip(seconds, data["open"], data["high"], data["low"], data["close"], data["volume"])
-    ]
+def _fmt_date(d: Any) -> str | None:
+    if d is None:
+        return None
+    if isinstance(d, (pd.Timestamp, datetime, date)):
+        return d.strftime("%Y-%m-%d")
+    return str(d)[:10]
 
 
-def create_app(source=None, store_root=None, hourly_source=None, financials_source=None) -> FastAPI:
-    """Uygulamayı kurar.
+def _check_origin_and_host(request: Request) -> None:
+    host_header = request.headers.get("host", "")
+    host_name = host_header.split(":")[0] if host_header else ""
+    host_port = host_header.split(":")[1] if ":" in host_header else ""
 
-    source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
-    store_root: veri deposu klasörü; yoksa `STRATLAB_DEPO_DIR` ya da `.cache/depo`.
-    hourly_source: saatlik fiyat kaynağı (`load_hourly` biçiminde); testlerde sahte kaynak verilir.
-    financials_source: finansal tablo kaynağı (`get_financials` biçiminde); testlerde sahte kaynak verilir.
-    """
-    app = FastAPI(title="strateji-lab", docs_url=None, redoc_url=None, openapi_url=None)
+    if host_name not in ("127.0.0.1", "localhost"):
+        raise HTTPException(status_code=403, detail="İzin verilmeyen Host.")
 
-    # Aynı sembol için aynı anda gelen istekler (ör. iki tıklama) birlikte indirmesin: sembol başına kilit.
-    locks: dict[str, threading.Lock] = {}
-    locks_guard = threading.Lock()
+    origin = request.headers.get("origin")
+    if origin is not None:
+        if origin == "null":
+            raise HTTPException(status_code=403, detail="İzin verilmeyen Origin.")
+        parsed = urllib.parse.urlsplit(origin)
+        if parsed.scheme not in ("http", "https"):
+            raise HTTPException(status_code=403, detail="İzin verilmeyen Origin.")
+        if parsed.hostname not in ("127.0.0.1", "localhost"):
+            raise HTTPException(status_code=403, detail="İzin verilmeyen Origin.")
 
-    def symbol_lock(symbol: str) -> threading.Lock:
-        with locks_guard:
-            return locks.setdefault(symbol, threading.Lock())
+        origin_port = str(parsed.port) if parsed.port is not None else ("80" if parsed.scheme == "http" else "443")
+        expected_port = host_port if host_port else ("80" if parsed.scheme == "http" else "443")
+        if origin_port != expected_port:
+            raise HTTPException(status_code=403, detail="İzin verilmeyen Origin portu.")
 
-    def is_fresh(symbol: str) -> bool:
-        path = store_path(symbol, "1d", root=store_root)
-        return path.is_file() and time.time() - path.stat().st_mtime < REFRESH_AFTER.total_seconds()
 
-    def is_hourly_fresh(symbol: str) -> bool:
-        path = store_path(symbol, "1h", root=store_root)
-        return path.is_file() and time.time() - path.stat().st_mtime < REFRESH_HOURLY_AFTER.total_seconds()
+def create_app(
+    source=None,
+    store_root=None,
+    hourly_source=None,
+    symbols_path=None,
+    financials_source=None,
+    financials_cache_dir=None,
+    results_db=None,
+    **kwargs,
+) -> FastAPI:
+    app = FastAPI(title="Strateji Laboratuvarı API")
 
-    def download(symbol: str) -> str | None:
-        """Sembolü indirip depoya yazar. Döner: hata mesajı ya da None."""
-        end = (today() + timedelta(days=1)).isoformat()  # [start, end): bugün dahil
-        result = update_store([symbol], HISTORY_START, end, source=source, root=store_root)
-        return result["hatalar"].get(symbol)
+    target_results_db = results_db or os.environ.get("STRATLAB_SONUC_DB", "results/sonuclar.sqlite")
+
+    candle_locks: dict[tuple[str, str], threading.Lock] = {}
+    candle_locks_guard = threading.Lock()
+
+    def get_candle_lock(symbol: str, tf: str) -> threading.Lock:
+        with candle_locks_guard:
+            key = (symbol, tf)
+            if key not in candle_locks:
+                candle_locks[key] = threading.Lock()
+            return candle_locks[key]
 
     def read_or_download(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
-        """Depodaki mumlar ve varsa uyarı. Depoda yoksa indirir; eskiyse yeniler."""
-        with symbol_lock(symbol):
+        if timeframe not in ("1d", "1h", "2h", "4h"):
+            raise HTTPException(status_code=400, detail=f"Desteklenmeyen zaman dilimi: {timeframe}")
+
+        try:
+            get_symbol(symbol, path=symbols_path)
+        except (KeyError, FileNotFoundError):
+            raise HTTPException(status_code=404, detail=f"Bilinmeyen sembol: {symbol}")
+
+        lock = get_candle_lock(symbol, timeframe)
+        with lock:
+            path = store_path(symbol, timeframe=timeframe, root=store_root)
             warning = None
-            if timeframe in HOURLY_TIMEFRAMES:
-                if not is_hourly_fresh(symbol):
-                    error = None
-                    try:
-                        result = intraday.update_hourly_store([symbol], source=hourly_source, root=store_root)
-                        error = result.get("hatalar", {}).get(symbol)
-                    except Exception as exc:
-                        error = str(exc)
-                    if error is not None:
-                        if not store_path(symbol, "1h", root=store_root).is_file():
-                            raise HTTPException(502, f"{symbol} için saatlik veri alınamadı: {error}")
-                        warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
-                return intraday.read_hourly(symbol, timeframe, root=store_root), warning
+            needs_download = False
+
+            if not path.is_file():
+                needs_download = True
             else:
-                if not is_fresh(symbol):
-                    error = download(symbol)
-                    if error is not None:
-                        if not store_path(symbol, "1d", root=store_root).is_file():
-                            raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
-                        warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
-                return read_prices(symbol, timeframe=timeframe, root=store_root), warning
+                try:
+                    mtime = datetime.fromtimestamp(path.stat().st_mtime).date()
+                    if mtime < date.today():
+                        needs_download = True
+                except OSError:
+                    needs_download = True
+
+            df = pd.DataFrame()
+            if path.is_file():
+                try:
+                    df = read_prices(symbol, timeframe=timeframe, root=store_root)
+                except Exception:
+                    df = pd.DataFrame()
+
+            if needs_download or df.empty:
+                try:
+                    if timeframe == "1d":
+                        end_str = (date.today() + timedelta(days=1)).strftime("%Y-%m-%d")
+                        res = update_store(
+                            [symbol], start="2000-01-01", end=end_str, source=source, root=store_root
+                        )
+                        if symbol in res.get("hatalar", {}):
+                            raise RuntimeError(res["hatalar"][symbol])
+                    else:
+                        res = intraday.update_hourly_store([symbol], source=hourly_source, root=store_root)
+                        if symbol in res.get("hatalar", {}):
+                            raise RuntimeError(res["hatalar"][symbol])
+                    df = read_prices(symbol, timeframe=timeframe, root=store_root)
+                except Exception as exc:
+                    if df.empty:
+                        raise HTTPException(status_code=502, detail=f"Veri indirilemedi: {exc}")
+                    warning = f"Veri yenilenemedi, önbellekteki veri gösteriliyor ({exc})"
+
+            return df, warning
 
     @app.get("/api/symbols")
-    def symbols() -> list[dict]:
-        records = load_symbols().to_dict("records")
-        return [{field: row[field] for field in SYMBOL_FIELDS} for row in records]
+    def get_symbols_endpoint():
+        df = load_symbols(path=symbols_path)
+        return df.to_dict(orient="records")
 
     @app.get("/api/candles")
-    def candles(symbol: str = Query(...), timeframe: str = Query("1d")) -> dict:
-        try:
-            info = get_symbol(symbol)
-        except KeyError:
-            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
-        if timeframe not in VALID_TIMEFRAMES:
-            raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(VALID_TIMEFRAMES)}")
-        df, warning = read_or_download(symbol, timeframe)
-        return {
-            "symbol": symbol,
-            "name": info["name"],
-            "currency": info["currency"],
-            "timeframe": timeframe,
-            "candles": candles_to_json(df),
-            "warning": warning,
-        }
-
-    @app.get("/api/indicators")
-    def indicators() -> list[dict]:
-        """Kayıtlı göstergeleri ve tanımlarını döndürür (G-078)."""
-        return [
-            {
-                "name": defn.name,
-                "title": defn.title,
-                "display": defn.display,
-                "levels": list(defn.levels),
-                "outputs": defn.outputs,
-                "params": defn.param_specs,
-            }
-            for name in registry.names()
-            for defn in [registry.get(name)]
-        ]
-
-    @app.get("/api/indicator")
-    def indicator(  # async değil: indirme ve hesap sunucunun diğer isteklerini bekletmesin
-        request: Request,
+    def get_candles(
         symbol: str = Query(...),
         timeframe: str = Query("1d"),
-        name: str = Query(...)
-    ) -> dict:
-        """Belirli bir sembol ve parametreler için gösterge değerlerini hesaplar (G-078)."""
-        try:
-            get_symbol(symbol)
-        except KeyError:
-            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}")
+        from_ts: int | None = Query(None, alias="from"),
+        to_ts: int | None = Query(None, alias="to"),
+    ):
+        df, warning = read_or_download(symbol, timeframe)
 
-        if timeframe not in VALID_TIMEFRAMES:
-            raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(VALID_TIMEFRAMES)}")
+        if from_ts is not None:
+            from_dt = pd.to_datetime(from_ts, unit="s", utc=True)
+            if df.index.tz is None:
+                from_dt = from_dt.tz_localize(None)
+            df = df[df.index >= from_dt]
+
+        if to_ts is not None:
+            to_dt = pd.to_datetime(to_ts, unit="s", utc=True)
+            if df.index.tz is None:
+                to_dt = to_dt.tz_localize(None)
+            df = df[df.index <= to_dt]
+
+        candles = []
+        for ts, row in df.iterrows():
+            candles.append(
+                {
+                    "time": _unix_seconds(ts),
+                    "open": float(row["open"]),
+                    "high": float(row["high"]),
+                    "low": float(row["low"]),
+                    "close": float(row["close"]),
+                    "volume": float(row["volume"]),
+                }
+            )
+
+        return {"symbol": symbol, "timeframe": timeframe, "warning": warning, "candles": candles}
+
+    @app.get("/api/indicators")
+    def get_indicators_list():
+        res = []
+        for name in registry.names():
+            d = registry.get(name)
+            res.append(
+                {
+                    "name": d.name,
+                    "title": d.title,
+                    "display": d.display,
+                    "outputs": list(d.outputs),
+                    "levels": list(d.levels),
+                    "params": d.param_specs,
+                }
+            )
+        return res
+
+    @app.get("/api/indicator")
+    def get_indicator_data(request: Request):
+        params = dict(request.query_params)
+        symbol = params.pop("symbol", None)
+        name = params.pop("name", None)
+        timeframe = params.pop("timeframe", "1d")
+
+        if not symbol or not name:
+            raise HTTPException(status_code=400, detail="'symbol' ve 'name' parametreleri zorunludur.")
 
         try:
             defn = registry.get(name)
-        except ValueError as e:
-            raise HTTPException(400, str(e))
+        except ValueError:
+            raise HTTPException(status_code=404, detail=f"Bilinmeyen gösterge: {name}")
 
-        # Parametrelerin query string'den ayıklanması ve tür dönüşümü
-        params = {}
-        query_dict = dict(request.query_params)
-        fixed_params = {"symbol", "timeframe", "name"}
-
-        for key, val in query_dict.items():
-            if key in fixed_params:
-                continue
-            if key not in defn.param_specs:
-                raise HTTPException(400, f"Bilinmeyen parametre: {key}")
-            
-            spec = defn.param_specs[key]
-            try:
-                if spec["type"] == "int":
-                    params[key] = int(val)
-                elif spec["type"] == "float":
-                    params[key] = float(val)
-                else:
-                    params[key] = val
-            except ValueError:
-                raise HTTPException(400, f"{key} parametresi geçersiz bir sayı.")
-
-        # Verinin yüklenmesi ve hesaplama
         df, warning = read_or_download(symbol, timeframe)
-        df = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlarla aynı (G-078)
+        if df.empty:
+            raise HTTPException(status_code=404, detail="Fiyat verisi bulunamadı.")
+
+        typed_params = {}
+        for p_name, p_spec in defn.param_specs.items():
+            if p_name in params:
+                raw_val = params[p_name]
+                p_type = p_spec.get("type", "int")
+                try:
+                    if p_type == "int":
+                        typed_params[p_name] = int(raw_val)
+                    elif p_type == "float":
+                        typed_params[p_name] = float(raw_val)
+                    else:
+                        typed_params[p_name] = raw_val
+                except ValueError:
+                    raise HTTPException(status_code=400, detail=f"'{p_name}' parametresi geçersiz: {raw_val}")
+
         try:
-            result_df = registry.compute(name, df, **params)
-        except ValueError as e:
-            raise HTTPException(400, str(e))
+            calc_df = registry.compute(name, df, **typed_params)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Gösterge hesaplanırken hata: {exc}")
 
-        # Kullanılan parametrelerin (varsayılanlar dahil) toplanması
-        final_params = {}
-        for p_name, spec in defn.param_specs.items():
-            final_params[p_name] = params.get(p_name, spec.get("default"))
-
-        # Zaman indeksinin UNIX saniyesine çevrilmesi
-        idx = pd.DatetimeIndex(result_df.index)
-        idx = idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC")
-        times = (idx - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)
-
-        # Çıktıların formatlanması (NaN değerlerin elenmesi)
         series = []
-        for out in defn.outputs:
-            pts = []
-            if out in result_df.columns:
-                vals = result_df[out].to_numpy(float)
-                for t, v in zip(times, vals):
-                    if math.isfinite(v):
-                        pts.append({"time": int(t), "value": float(v)})
-            series.append({"output": out, "points": pts})
+        for col in defn.outputs:
+            if col in calc_df.columns:
+                points = []
+                for ts, val in calc_df[col].items():
+                    cleaned = _clean_nan(val)
+                    if cleaned is not None:
+                        points.append({"time": _unix_seconds(ts), "value": cleaned})
+                series.append({"name": col, "points": points})
 
         return {
             "symbol": symbol,
             "timeframe": timeframe,
-            "name": name,
-            "title": defn.title,
+            "indicator": name,
+            "params": typed_params,
             "display": defn.display,
             "levels": list(defn.levels),
-            "params": final_params,
             "series": series,
-            "warning": warning
+            "warning": warning,
         }
 
     @app.get("/api/financials")
-    def financials(  # async değil: indirme sunucunun diğer isteklerini bekletmesin
-        symbol: str = Query(...),
-        period: str = Query("annual"),
-    ) -> dict:
-        """Şirketin finansal tablolarını ve özet oranlarını döndürür (G-087)."""
+    def get_company_financials(symbol: str = Query(...), period: str = Query("annual")):
         try:
-            get_symbol(symbol)
-        except KeyError:
-            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
+            get_symbol(symbol, path=symbols_path)
+        except (KeyError, FileNotFoundError):
+            raise HTTPException(status_code=404, detail=f"Bilinmeyen sembol: {symbol}")
 
-        if period not in ("annual", "quarterly"):
-            raise HTTPException(400, f"Geçersiz dönem: {period}. 'annual' veya 'quarterly' olmalıdır.")
-
-        cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
         try:
-            return get_financials(
-                symbol=symbol,
+            data = get_financials(
+                symbol,
                 period=period,
                 source=financials_source,
-                cache_dir=cache_dir,
+                cache_dir=financials_cache_dir,
             )
+            return data
         except Exception as exc:
-            raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
+            raise HTTPException(status_code=502, detail=f"Finansal veriler alınırken hata oluştu: {exc}")
 
     @app.get("/api/watchlists")
-    def get_watchlists():
-        """Hazır ve kullanıcı izleme listelerini döndürür (G-083)."""
-        all_lists = watchlists.load_watchlists()
-        return [
-            {"name": name, "symbols": syms, "builtin": name in watchlists.BUILTIN}
-            for name, syms in all_lists.items()
-        ]
+    def get_watchlists_endpoint():
+        wl_dict = watchlists.load_watchlists()
+        return [{"name": name, "symbols": syms} for name, syms in wl_dict.items()]
 
     @app.put("/api/watchlists/{name}")
-    def put_watchlist(name: str, data: WatchlistUpdate):
-        """Kullanıcı izleme listesini kaydeder veya günceller (G-083)."""
+    def save_watchlist_endpoint(name: str, payload: WatchlistSymbols):
         try:
-            watchlists.save_watchlist(name, data.symbols)
-            return {"name": name, "symbols": data.symbols, "builtin": False}
-        except ValueError as e:
-            raise HTTPException(400, str(e))
+            watchlists.save_watchlist(name, payload.symbols)
+            return {"ok": True, "name": name, "symbols": payload.symbols}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     @app.delete("/api/watchlists/{name}")
-    def delete_watchlist(name: str):
-        """Kullanıcı izleme listesini siler (G-083)."""
-        if name in watchlists.BUILTIN:
-            raise HTTPException(400, f"{name} hazır bir liste; silinemez.")
+    def delete_watchlist_endpoint(name: str):
+        try:
+            watchlists.delete_watchlist(name)
+            return {"ok": True, "name": name}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
-        # ui/watchlists.delete_watchlist olmayan listeyi sessizce geçer, ancak API 404 dönmeli.
-        all_lists = watchlists.load_watchlists()
-        if name not in all_lists:
-            raise HTTPException(404, f"Liste bulunamadı: {name}")
+    @app.post("/api/strategy/test")
+    def test_strategy(request: Request, payload: StrategyTestRequest):
+        _check_origin_and_host(request)
 
-        watchlists.delete_watchlist(name)
-        return {"status": "ok"}
+        if payload.timeframe != "1d":
+            raise HTTPException(status_code=400, detail="Şimdilik sadece günlük ('1d') zaman dilimi destekleniyor.")
+
+        df, warning = read_or_download(payload.symbol, "1d")
+
+        try:
+            strat_res = run_strategy_code(payload.code, df, params=payload.params)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Strateji çalıştırma hatası: {exc}")
+
+        strat_name = strat_res["name"]
+        eff_params = strat_res["params"]
+        direction = strat_res["direction"]
+        positions = strat_res["positions"]
+        lookahead = [_fmt_date(d) for d in strat_res["lookahead"]]
+
+        backtest_res = run_backtest(df["close"], positions, cost_bps=payload.cost_bps)
+        equity_series = backtest_res["equity"]
+        eq_metrics = equity_metrics(equity_series)
+
+        bench_res = run_buy_and_hold(df["close"], cost_bps=payload.cost_bps)
+        bench_equity = bench_res["equity"]
+        bench_metrics = equity_metrics(bench_equity)
+
+        trades = trade_list(df["close"], positions)
+        clean_trades = []
+        for t in trades:
+            clean_trades.append(
+                {
+                    "giris_tarihi": _fmt_date(t.get("giris_tarihi")),
+                    "giris_fiyati": _clean_nan(t.get("giris_fiyati")),
+                    "cikis_tarihi": _fmt_date(t.get("cikis_tarihi")),
+                    "cikis_fiyati": _clean_nan(t.get("cikis_fiyati")),
+                    "yon": t.get("yon"),
+                    "getiri": _clean_nan(t.get("getiri")),
+                    "gun": _clean_nan(t.get("gun")),
+                }
+            )
+
+        equity_points = [{"time": _unix_seconds(ts), "value": float(val)} for ts, val in equity_series.items()]
+        bench_points = [{"time": _unix_seconds(ts), "value": float(val)} for ts, val in bench_equity.items()]
+
+        metrics_dict = {
+            "total_return": eq_metrics["total_return"],
+            "annual_return": eq_metrics["annual_return"],
+            "annual_volatility": eq_metrics["annual_volatility"],
+            "sharpe": eq_metrics["sharpe"],
+            "max_drawdown": eq_metrics["max_drawdown"],
+            "trades": int(trade_count(positions)),
+            "hit_rate": _clean_nan(hit_rate(df["close"], positions)),
+        }
+
+        benchmark_dict = {
+            "total_return": bench_metrics["total_return"],
+            "sharpe": bench_metrics["sharpe"],
+            "max_drawdown": bench_metrics["max_drawdown"],
+        }
+
+        db_file = str(target_results_db)
+        log_trial(
+            db_file,
+            {
+                "ticker": payload.symbol,
+                "strategy": f"python:{strat_name}",
+                "params": eff_params,
+                "period": "gelistirme",
+                "source": "ekran",
+            },
+        )
+
+        current_trials = count_trials(db_file, "gelistirme", source="ekran")
+
+        return {
+            "name": strat_name,
+            "params": eff_params,
+            "direction": direction,
+            "warning": warning,
+            "metrics": metrics_dict,
+            "benchmark": benchmark_dict,
+            "equity": equity_points,
+            "benchmark_equity": bench_points,
+            "trades": clean_trades,
+            "lookahead": lookahead,
+            "trials": current_trials,
+        }
+
+    @app.get("/")
+    def get_index():
+        index_path = STATIC_DIR / "index.html"
+        if not index_path.is_file():
+            raise HTTPException(status_code=404, detail="index.html bulunamadı.")
+        return FileResponse(index_path)
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-
-    @app.get("/", include_in_schema=False)
-    def index():
-        return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
 
     return app

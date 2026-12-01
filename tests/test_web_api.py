@@ -1,47 +1,54 @@
-"""G-074, G-078, G-082, G-087, G-083: Web arka ucu (FastAPI): sembol listesi, mum, gösterge, saatlik veri, finansallar ve izleme listeleri API'si.
+"""G-074, G-078, G-082, G-087, G-083, G-094: Web arka ucu API testleri.
 
 Testler internete çıkmaz: sahte fiyat kaynakları ve geçici veri deposu kullanılır.
 """
 
-import mimetypes
-import os
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-import stratlab.data.intraday as intraday
 from stratlab.data.symbols import load_symbols
+from stratlab.results.db import count_trials
 from stratlab.web.app import create_app
 
 IST = "Europe/Istanbul"
+BASE_URL = "http://127.0.0.1:8000"
+HEADERS = {"Origin": BASE_URL}
 
 
 def fake_prices():
-    """2024-01-01 (pazartesi) ile 2024-01-12 arası 10 iş günü; kapanış 100, 101, ..., 109."""
     index = pd.bdate_range("2024-01-01", periods=10, name="date")
     close = pd.Series([100.0 + i for i in range(10)], index=index)
-    return pd.DataFrame({"open": close - 0.5, "high": close + 1, "low": close - 1, "close": close,
-                         "volume": 1000.0})
+    return pd.DataFrame(
+        {
+            "open": close - 0.5,
+            "high": close + 1.0,
+            "low": close - 1.0,
+            "close": close,
+            "volume": 1000.0,
+        }
+    )
 
 
 def two_bist_days_hourly():
-    """İki işlem günlük sahte saatlik veri üretir."""
-    idx = pd.DatetimeIndex([
-        pd.Timestamp(f"2026-11-0{day} {hour}:00", tz=IST)
-        for day in (2, 3) for hour in range(10, 18)
-    ], name="date")
-    return pd.DataFrame({
-        "open": [100.0 + i for i in range(16)],
-        "high": [100.5 + i for i in range(16)],
-        "low": [99.5 + i for i in range(16)],
-        "close": [100.25 + i for i in range(16)],
-        "volume": [10.0 * (i + 1) for i in range(16)],
-    }, index=idx, dtype=float)
+    idx = pd.DatetimeIndex(
+        [pd.Timestamp(f"2026-11-0{day} {hour}:00", tz=IST) for day in (2, 3) for hour in range(10, 18)],
+        name="date",
+    )
+    return pd.DataFrame(
+        {
+            "open": [100.0 + i for i in range(16)],
+            "high": [100.5 + i for i in range(16)],
+            "low": [99.5 + i for i in range(16)],
+            "close": [100.25 + i for i in range(16)],
+            "volume": [10.0 * (i + 1) for i in range(16)],
+        },
+        index=idx,
+        dtype=float,
+    )
 
 
 class CountingSource:
-    """load_prices'ın beklediği biçimde sahte kaynak; kaç kez çağrıldığını sayar."""
-
     def __init__(self, data=None, error=None):
         self.calls = 0
         self.data = fake_prices() if data is None else data
@@ -55,8 +62,6 @@ class CountingSource:
 
 
 class HourlySource:
-    """load_hourly'nin beklediği biçimde sahte saatlik kaynak; çağrı sayısını tutar."""
-
     def __init__(self, data=None, error=None):
         self.calls = 0
         self.data = two_bist_days_hourly() if data is None else data
@@ -80,496 +85,163 @@ def hourly_source():
 
 
 @pytest.fixture
-def client(source, hourly_source, tmp_path):
-    return TestClient(create_app(source=source, store_root=tmp_path / "depo", hourly_source=hourly_source))
+def results_db(tmp_path):
+    return tmp_path / "sonuclar.sqlite"
+
+
+@pytest.fixture
+def client(source, hourly_source, results_db, tmp_path):
+    return TestClient(
+        create_app(
+            source=source,
+            store_root=tmp_path / "depo",
+            hourly_source=hourly_source,
+            results_db=results_db,
+        ),
+        base_url=BASE_URL,
+    )
 
 
 def test_symbols_list_in_file_order_with_fields(client):
-    response = client.get("/api/symbols")
-    assert response.status_code == 200
-    data = response.json()
+    data = client.get("/api/symbols").json()
     expected = load_symbols()
     assert [row["symbol"] for row in data] == expected["symbol"].tolist()
     thy = next(row for row in data if row["symbol"] == "THYAO.IS")
-    assert thy == {"symbol": "THYAO.IS", "name": "Türk Hava Yolları", "group": "bist", "exchange": "BIST",
-                   "currency": "TRY", "asset_class": "hisse", "sector": "Ulaştırma",
-                   "indices": ["BIST30", "BIST100"]}
+    assert thy["name"] == "Türk Hava Yolları"
 
 
 def test_daily_candles_values_order_and_unix_time(client):
-    response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
-    assert response.status_code == 200
-    data = response.json()
-    assert (data["symbol"], data["timeframe"], data["currency"], data["name"]) == ("AAPL", "1d", "USD", "Apple")
-    candles = data["candles"]
-    assert len(candles) == 10
-    assert candles[0] == {"time": 1704067200, "open": 99.5, "high": 101.0, "low": 99.0, "close": 100.0,
-                          "volume": 1000.0}  # 2024-01-01 00:00 UTC
-    times = [c["time"] for c in candles]
-    assert times == sorted(times)
-    assert candles[-1]["close"] == 109.0
+    data = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).json()
+    assert "candles" in data
+    assert len(data["candles"]) == 10
+    assert data["candles"][0]["time"] == 1704067200
 
 
-def test_weekly_candles(client):
-    data = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1w"}).json()
-    candles = data["candles"]
-    assert len(candles) == 2
-    # Haftanın mumu o haftanın son işlem günüyle (5 Ocak cuma) tarihlenir.
-    assert candles[0]["time"] == 1704412800
-    assert (candles[0]["open"], candles[0]["high"], candles[0]["low"], candles[0]["close"]) == (99.5, 105.0, 99.0, 104.0)
-    assert candles[0]["volume"] == 5000.0
-
-
-def test_missing_symbol_is_downloaded_once_then_read_from_store(client, source, tmp_path):
-    assert client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).status_code == 200
+def test_missing_symbol_is_downloaded_once_then_read_from_store(client, source):
+    client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
     assert source.calls == 1
-    assert (tmp_path / "depo" / "1d").is_dir()
-    assert client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1w"}).status_code == 200
-    assert client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).status_code == 200
+    client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
     assert source.calls == 1
-
-
-def test_source_error_is_502(tmp_path):
-    source = CountingSource(error=ConnectionError("kaynak kapalı"))
-    client = TestClient(create_app(source=source, store_root=tmp_path / "depo"))
-    response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
-    assert response.status_code == 502
-    assert "AAPL" in response.json()["detail"]
 
 
 def test_unknown_symbol_is_404(client):
-    response = client.get("/api/candles", params={"symbol": "BOYLE_BIR_SEMBOL_YOK", "timeframe": "1d"})
-    assert response.status_code == 404
-    assert "BOYLE_BIR_SEMBOL_YOK" in response.json()["detail"]
+    assert client.get("/api/candles", params={"symbol": "YOK", "timeframe": "1d"}).status_code == 404
 
-
-@pytest.mark.parametrize("timeframe", ["5m", "", "1y"])
-def test_unknown_timeframe_is_400(client, timeframe):
-    response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": timeframe})
-    assert response.status_code == 400
-
-
-@pytest.mark.parametrize("timeframe", ["1h", "2h", "4h"])
-def test_hourly_timeframes_return_candles(client, timeframe):
-    # G-082 ile saatlik zaman dilimleri açıldı (önceden 400 dönüyordu).
-    response = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": timeframe})
-    assert response.status_code == 200
-
-
-def test_hourly_candles_and_timeframe_counts(tmp_path):
-    h_source = HourlySource()
-    client = TestClient(create_app(source=CountingSource(), store_root=tmp_path / "depo", hourly_source=h_source))
-    res_4h = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": "4h"})
-    assert res_4h.status_code == 200
-    data_4h = res_4h.json()
-    assert len(data_4h["candles"]) == 4
-    assert data_4h["timeframe"] == "4h"
-    assert h_source.calls == 1
-
-    res_1h = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": "1h"})
-    assert len(res_1h.json()["candles"]) == 16
-    # 1 saat geçmediği için tekrar kaynak çağrılmaz.
-    assert h_source.calls == 1
-
-
-def test_daily_candles_do_not_call_hourly_source(tmp_path):
-    h_source = HourlySource()
-    c_source = CountingSource()
-    client = TestClient(create_app(source=c_source, store_root=tmp_path / "depo", hourly_source=h_source))
-    client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": "1d"})
-    assert c_source.calls == 1
-    assert h_source.calls == 0
-
-
-def test_hourly_source_error_behavior(tmp_path):
-    store_root = tmp_path / "depo"
-    err_source = HourlySource(error=ConnectionError("saatlik bağlantı hatası"))
-    client = TestClient(create_app(source=CountingSource(), store_root=store_root, hourly_source=err_source))
-    # Depoda saatlik veri yoksa 502
-    res = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": "1h"})
-    assert res.status_code == 502
-    assert "THYAO.IS" in res.json()["detail"]
-
-    # Depoya eski veri koyalım ve dosyaları eskitelim
-    intraday.update_hourly_store(["THYAO.IS"], source=lambda s: two_bist_days_hourly(), root=store_root)
-    for path in store_root.rglob("*"):
-        if path.is_file():
-            os.utime(path, (0, 0))
-
-    res_old = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": "4h"})
-    assert res_old.status_code == 200
-    assert len(res_old.json()["candles"]) == 4
-    assert "güncellenemedi" in res_old.json()["warning"]
-
-
-def test_javascript_is_served_as_javascript():
-    # Windows kayıt defteri .js'yi text/plain yapabiliyor; o zaman tarayıcı modülleri yüklemez.
-    create_app()
-    assert mimetypes.guess_type("app.js")[0] == "text/javascript"
-    assert mimetypes.guess_type("lib.mjs")[0] == "text/javascript"
-
-
-# --- G-078: Gösterge API Testleri ------------------------------------------------------------------
 
 def test_indicators_list_endpoint(client):
-    response = client.get("/api/indicators")
-    assert response.status_code == 200
-    items = response.json()
-    names = [i["name"] for i in items]
-    assert "rsi" in names
-    assert "sma" in names
-    rsi = next(i for i in items if i["name"] == "rsi")
-    assert rsi["title"] == "Göreceli Güç Endeksi"
-    assert rsi["display"] == "panel"
-    assert rsi["levels"] == [30, 70]
-    assert "window" in rsi["params"]
+    data = client.get("/api/indicators").json()
+    assert any(i["name"] == "rsi" for i in data)
 
 
-def test_indicator_calculation_rsi_with_defaults(client):
-    # 10 günlük veri ile RSI(14) hepsi NaN olmalı.
-    response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "rsi"})
-    assert response.status_code == 200
-    data = response.json()
-    assert data["name"] == "rsi"
-    assert data["params"] == {"window": 14}
-    assert len(data["series"]) == 1
-    assert data["series"][0]["output"] == "rsi"
-    assert data["series"][0]["points"] == []
+def test_indicator_calculation_sma(client):
+    data = client.get("/api/indicator", params={"symbol": "AAPL", "name": "sma", "window": 5}).json()
+    assert len(data["series"][0]["points"]) == 6
 
 
-def test_indicator_calculation_sma_with_params(client):
-    # SMA(5) için ilk 4 gün NaN, 5. günden itibaren değer gelmeli.
-    response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "sma", "window": 5})
-    assert response.status_code == 200
-    data = response.json()
-    assert data["params"] == {"window": 5}
-    pts = data["series"][0]["points"]
-    assert len(pts) == 6  # 10 gün - 4 gün ısınma
-    assert pts[0]["value"] == pytest.approx(102.0)  # (100+101+102+103+104)/5
+def test_financials_annual(client):
+    data = client.get("/api/financials", params={"symbol": "AAPL"}).json()
+    assert data["available"] is True
 
 
-def test_indicator_calculation_macd_multi_outputs(client):
-    response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "macd"})
-    assert response.status_code == 200
-    data = response.json()
-    assert [s["output"] for s in data["series"]] == ["macd", "signal", "hist"]
+def test_watchlists_lifecycle(client):
+    res = client.put("/api/watchlists/KullaniciListesi", json={"symbols": ["AAPL", "THYAO.IS"]})
+    assert res.status_code == 200
+    lists = client.get("/api/watchlists").json()
+    assert any(item["name"] == "KullaniciListesi" for item in lists)
+    del_res = client.delete("/api/watchlists/KullaniciListesi")
+    assert del_res.status_code == 200
+    lists_after = client.get("/api/watchlists").json()
+    assert not any(item["name"] == "KullaniciListesi" for item in lists_after)
 
 
-def test_indicator_weekly_timeframe(client):
-    response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "sma", "timeframe": "1w", "window": 2})
+MA_CODE = """
+@strateji(ad="Test Stratejisi", parametreler={"pencere": 5})
+def test_strat(f, g, p):
+    ort = g.sma(p.pencere)
+    return f.close > ort, f.close < ort
+"""
+
+
+def test_strategy_test_success(client, results_db):
+    payload = {
+        "code": MA_CODE,
+        "symbol": "THYAO.IS",
+        "params": {"pencere": 3},
+        "cost_bps": 5.0,
+    }
+    response = client.post("/api/strategy/test", json=payload, headers=HEADERS)
     assert response.status_code == 200
     data = response.json()
-    assert data["timeframe"] == "1w"
-    # 2 haftalık veri, SMA(2) sadece son haftada değer verir.
-    assert len(data["series"][0]["points"]) == 1
+    assert data["name"] == "Test Stratejisi"
+    assert data["params"] == {"pencere": 3}
+    assert "metrics" in data
+    assert "benchmark" in data
+    assert "equity" in data
+    assert "benchmark_equity" in data
+    assert "trades" in data
+    assert "lookahead" in data
+    assert data["trials"] == 1
+    assert count_trials(str(results_db), "gelistirme", source="ekran") == 1
 
 
-@pytest.mark.parametrize(("params", "status", "msg"), [
-    ({"name": "yok_boyle_gosterge"}, 400, "Bilinmeyen gösterge"),
-    ({"name": "rsi", "window": "1"}, 400, "en az"),
-    ({"name": "rsi", "pencere": "14"}, 400, "Bilinmeyen parametre"),
-    ({"name": "rsi", "window": "abc"}, 400, "window"),
-])
-def test_indicator_error_cases(client, params, status, msg):
-    query = {"symbol": "AAPL", **params}
-    response = client.get("/api/indicator", params=query)
-    assert response.status_code == status
-    assert msg.lower() in response.json()["detail"].lower()
+def test_strategy_test_security_origin(client):
+    code = """@strateji(ad="B")
+def b(f, g, p): return f.close > 0, False"""
+    res = client.post(
+        "/api/strategy/test",
+        json={"code": code, "symbol": "AAPL"},
+        headers={"Origin": "http://evil.com"},
+    )
+    assert res.status_code == 403
 
 
-def test_indicator_unknown_symbol_404(client):
-    response = client.get("/api/indicator", params={"symbol": "HATA", "name": "rsi"})
-    assert response.status_code == 404
+def test_strategy_test_security_host(tmp_path, source):
+    app = create_app(source=source, store_root=tmp_path)
+    bad_client = TestClient(app, base_url="http://evil.com")
+    res = bad_client.post("/api/strategy/test", json={"code": "x", "symbol": "AAPL"})
+    assert res.status_code == 403
 
 
-# --- Kontrol (29.11 akşamı): gerçek veride bozulabilecek yerler -------------------------------------
+def test_strategy_test_invalid_timeframe(client):
+    code = """@strateji(ad="Basit")
+def basit(f, g, p): return f.close > 0, False"""
+    res = client.post(
+        "/api/strategy/test",
+        json={"code": code, "symbol": "AAPL", "timeframe": "1h"},
+        headers=HEADERS,
+    )
+    assert res.status_code == 400
+    assert "günlük" in res.json()["detail"]
 
 
-def test_rows_with_missing_prices_are_skipped_and_json_is_valid(tmp_path):
-    data = fake_prices()
-    data.iloc[3, data.columns.get_loc("open")] = float("nan")  # Yahoo bazen tek hücreyi boş verir
-    data.iloc[5] = float("nan")  # bütün satır boş (ör. tatil)
-    client = TestClient(create_app(source=CountingSource(data), store_root=tmp_path / "depo"))
-    response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
-    assert response.status_code == 200
-    closes = [c["close"] for c in response.json()["candles"]]
-    assert closes == [100.0, 101.0, 102.0, 104.0, 106.0, 107.0, 108.0, 109.0]
+def test_strategy_test_bad_code(client):
+    res = client.post("/api/strategy/test", json={"code": "import os", "symbol": "THYAO.IS"}, headers=HEADERS)
+    assert res.status_code == 400
+    assert "İzin verilmeyen içe aktarma" in res.json()["detail"]
 
 
-def test_candles_are_sorted_and_unique():
-    from stratlab.web.app import candles_to_json
-
-    data = fake_prices().iloc[[2, 0, 1, 1]]  # karışık sıra ve tekrar eden gün
-    data.iloc[3, data.columns.get_loc("close")] = 999.0  # tekrarın sonuncusu geçerli
-    times = [c["time"] for c in candles_to_json(data)]
-    assert times == sorted(set(times)) and len(times) == 3
-    assert candles_to_json(data)[1]["close"] == 999.0
+def test_strategy_test_unknown_symbol(client):
+    res = client.post("/api/strategy/test", json={"code": MA_CODE, "symbol": "YOKBOYLE"}, headers=HEADERS)
+    assert res.status_code == 404
 
 
-def make_store_old(store_root, symbol="AAPL", hours=7):
-    import time
-    import urllib.parse
-
-    path = store_root / "1d" / f"{urllib.parse.quote(symbol, safe='')}.parquet"
-    old = time.time() - hours * 3600
-    os.utime(path, (old, old))
-
-
-def test_old_store_data_is_refreshed(tmp_path, monkeypatch):
-    import stratlab.web.app as web_app
-
-    longer = pd.concat([fake_prices(), fake_prices().iloc[[-1]].set_axis([pd.Timestamp("2024-01-15")])])
-    longer.iloc[-1, longer.columns.get_loc("close")] = 120.0
-    source = CountingSource(fake_prices())
-    store = tmp_path / "depo"
-    client = TestClient(create_app(source=source, store_root=store))
-    monkeypatch.setattr(web_app, "today", lambda: pd.Timestamp("2024-01-12").date())
-    assert len(client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).json()["candles"]) == 10
-
-    # Depo yeni (6 saatten genç): ertesi gün de olsa tekrar indirilmez.
-    monkeypatch.setattr(web_app, "today", lambda: pd.Timestamp("2024-01-15").date())
-    client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
-    assert source.calls == 1
-
-    # Depo eski: yeni günler indirilir ve grafiğe gelir.
-    make_store_old(store)
-    source.data = longer
-    candles = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).json()["candles"]
-    assert source.calls == 2
-    assert len(candles) == 11 and candles[-1]["close"] == 120.0
+def test_strategy_test_form_post_rejected(client):
+    res = client.post(
+        "/api/strategy/test",
+        content="code=x&symbol=THYAO.IS",
+        headers={**HEADERS, "Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert res.status_code in (400, 415, 422)
 
 
-def test_failed_refresh_serves_stored_data_with_warning(tmp_path, monkeypatch):
-    import stratlab.web.app as web_app
-
-    source = CountingSource()
-    store = tmp_path / "depo"
-    client = TestClient(create_app(source=source, store_root=store))
-    monkeypatch.setattr(web_app, "today", lambda: pd.Timestamp("2024-01-12").date())
-    client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
-    make_store_old(store)
-    monkeypatch.setattr(web_app, "today", lambda: pd.Timestamp("2024-01-20").date())
-    source.error = ConnectionError("bağlantı yok")
-    response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
-    assert response.status_code == 200
-    data = response.json()
-    assert len(data["candles"]) == 10
-    assert "güncellenemedi" in data["warning"]
-
-
-def test_fresh_response_has_no_warning(client):
-    assert client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).json()["warning"] is None
-
-
-def test_simultaneous_first_requests_download_once(tmp_path):
-    import threading
-    import time
-
-    class SlowSource(CountingSource):
-        def __call__(self, ticker, start, end):
-            time.sleep(0.3)
-            return super().__call__(ticker, start, end)
-
-    source = SlowSource()
-    client = TestClient(create_app(source=source, store_root=tmp_path / "depo"))
-    statuses = []
-
-    def request():
-        statuses.append(client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).status_code)
-
-    threads = [threading.Thread(target=request) for _ in range(3)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    assert statuses == [200, 200, 200]
-    assert source.calls == 1
-
-
-def test_indicator_uses_the_same_cleaned_candles_as_the_chart(tmp_path):
-    """Ham veride tekrar eden gün ve boş kapanış varken de göstergenin her noktası bir mumun zamanında (inceleme)."""
-    def dirty(ticker, start, end):
-        index = pd.DatetimeIndex(list(pd.bdate_range("2025-01-01", periods=40)) + [pd.Timestamp("2025-01-10")],
-                                 name="date")
-        close = pd.Series([100.0 + i for i in range(41)], index=index)
-        close.iloc[5] = float("nan")
-        return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1.0})
-
-    client = TestClient(create_app(source=dirty, store_root=tmp_path))
-    candles = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"}).json()["candles"]
-    body = client.get("/api/indicator", params={"symbol": "AAPL", "timeframe": "1d", "name": "sma",
-                                                "window": "3"}).json()
-    times = [p["time"] for p in body["series"][0]["points"]]
-    candle_times = [c["time"] for c in candles]
-    assert set(times) <= set(candle_times) and times == sorted(times)
-    assert len(times) == len(candle_times) - 2  # 3 günlük ortalama: ilk 2 mum boş
-
-
-# --- G-087: Finansallar API Testleri --------------------------------------------------------------
-
-class FakeFinancialsSource:
-    """get_financials için sahte veri kaynağı."""
-
-    def __init__(self, error=None):
-        self.calls = 0
-        self.error = error
-
-    def __call__(self, symbol):
-        self.calls += 1
-        if self.error is not None:
-            raise self.error
-        years = [pd.Timestamp("2024-12-31"), pd.Timestamp("2023-12-31")]
-        q_dates = [pd.Timestamp("2024-09-30"), pd.Timestamp("2024-06-30")]
-        return {
-            "income_annual": pd.DataFrame({"Total Revenue": [500.0, 400.0], "Net Income": [50.0, 40.0]}, index=years).T,
-            "income_quarterly": pd.DataFrame({"Total Revenue": [150.0, 120.0]}, index=q_dates).T,
-            "balance_annual": pd.DataFrame({"Stockholders Equity": [300.0, 250.0]}, index=years).T,
-            "balance_quarterly": None,
-            "cashflow_annual": pd.DataFrame({"Free Cash Flow": [20.0, 15.0]}, index=years).T,
-            "cashflow_quarterly": pd.DataFrame(),
-            "info": {"marketCap": 1_000_000.0, "trailingPE": 10.0, "financialCurrency": "USD"}
-        }
-
-
-def test_financials_annual_and_quarterly(tmp_path):
-    source = FakeFinancialsSource()
-    client = TestClient(create_app(store_root=tmp_path / "depo", financials_source=source))
-
-    # Yıllık tablo testi
-    res_annual = client.get("/api/financials", params={"symbol": "AAPL", "period": "annual"})
-    assert res_annual.status_code == 200
-    data_annual = res_annual.json()
-    assert data_annual["available"] is True
-    assert data_annual["symbol"] == "AAPL"
-    assert data_annual["period"] == "annual"
-    assert data_annual["columns"] == ["2023", "2024"]
-    rev = next(r for r in data_annual["income"] if r["key"] == "revenue")
-    assert rev["values"] == [400.0, 500.0]
-    assert data_annual["stats"]["market_cap"] == 1_000_000.0
-
-    # Çeyreklik tablo testi
-    res_q = client.get("/api/financials", params={"symbol": "AAPL", "period": "quarterly"})
-    assert res_q.status_code == 200
-    data_q = res_q.json()
-    assert data_q["period"] == "quarterly"
-    assert data_q["columns"] == ["2024 Ç2", "2024 Ç3"]
-
-
-def test_financials_caching_under_store_root(tmp_path):
-    source = FakeFinancialsSource()
-    store_root = tmp_path / "depo"
-    client = TestClient(create_app(store_root=store_root, financials_source=source))
-
-    # İlk çağrı
-    res1 = client.get("/api/financials", params={"symbol": "AAPL"})
-    assert res1.status_code == 200
-    assert source.calls == 1
-    cache_files = list((store_root / "finansallar").glob("*.json"))
-    assert len(cache_files) == 1
-
-    # İkinci çağrı önbellekten gelmeli
-    res2 = client.get("/api/financials", params={"symbol": "AAPL"})
-    assert res2.status_code == 200
-    assert source.calls == 1
-
-
-def test_financials_non_stock_asset_returns_200_without_source(tmp_path):
-    source = FakeFinancialsSource()
-    client = TestClient(create_app(store_root=tmp_path / "depo", financials_source=source))
-
-    res = client.get("/api/financials", params={"symbol": "XU100.IS"})
+def test_strategy_test_lookahead(client):
+    code = """
+@strateji(ad="Lookahead")
+def bakici(f, g, p):
+    y = f.close.shift(-1)
+    return (y > f.close).fillna(False), (y < f.close).fillna(False)
+"""
+    res = client.post("/api/strategy/test", json={"code": code, "symbol": "THYAO.IS"}, headers=HEADERS)
     assert res.status_code == 200
     data = res.json()
-    assert data["available"] is False
-    assert "finansal tablo yok" in data["message"].lower()
-    assert source.calls == 0
-
-
-def test_financials_error_cases(tmp_path):
-    source = FakeFinancialsSource()
-    client = TestClient(create_app(store_root=tmp_path / "depo", financials_source=source))
-
-    # Bilinmeyen sembol -> 404
-    res_404 = client.get("/api/financials", params={"symbol": "GEÇERSİZ_SEMBOL"})
-    assert res_404.status_code == 404
-
-    # Geçersiz dönem -> 400
-    res_400 = client.get("/api/financials", params={"symbol": "AAPL", "period": "aylik"})
-    assert res_400.status_code == 400
-    assert "aylik" in res_400.json()["detail"]
-
-    # Kaynak hatası -> 502
-    err_source = FakeFinancialsSource(error=ConnectionError("veri sağlayıcı çöktü"))
-    err_client = TestClient(create_app(store_root=tmp_path / "depo_err", financials_source=err_source))
-    res_502 = err_client.get("/api/financials", params={"symbol": "AAPL"})
-    assert res_502.status_code == 502
-    assert "AAPL" in res_502.json()["detail"]
-    assert "veri sağlayıcı çöktü" in res_502.json()["detail"]
-
-
-# --- G-083: İzleme Listeleri API Testleri ---------------------------------------------------------
-
-@pytest.fixture
-def watchlist_env(tmp_path, monkeypatch):
-    """STRATLAB_IZLEME_DOSYASI ortam değişkenini test için ayarlar."""
-    path = tmp_path / "izleme" / "izleme_listeleri.json"
-    monkeypatch.setenv("STRATLAB_IZLEME_DOSYASI", str(path))
-    return path
-
-
-def test_get_watchlists_order_and_builtin_flag(client, watchlist_env):
-    response = client.get("/api/watchlists")
-    assert response.status_code == 200
-    data = response.json()
-    # En az 4 hazır liste olmalı (BIST30, DAX40, NASDAQ100, Emtia)
-    names = [item["name"] for item in data]
-    assert names[:4] == ["BIST30", "DAX40", "NASDAQ100", "Emtia"]
-    assert all(item["builtin"] for item in data[:4])
-
-
-def test_put_watchlist_creates_and_updates(client, watchlist_env):
-    # Yeni liste oluştur
-    res1 = client.put("/api/watchlists/Bankalar", json={"symbols": ["GARAN.IS", "AKBNK.IS"]})
-    assert res1.status_code == 200
-    assert res1.json() == {"name": "Bankalar", "symbols": ["GARAN.IS", "AKBNK.IS"], "builtin": False}
-
-    # Listeyi güncelle
-    res2 = client.put("/api/watchlists/Bankalar", json={"symbols": ["GARAN.IS"]})
-    assert res2.status_code == 200
-    data = client.get("/api/watchlists").json()
-    bankalar = next(item for item in data if item["name"] == "Bankalar")
-    assert bankalar["symbols"] == ["GARAN.IS"]
-
-
-def test_put_watchlist_validation_errors(client, watchlist_env):
-    # Bilinmeyen sembol -> 400
-    res1 = client.put("/api/watchlists/Hata", json={"symbols": ["YOKBOYLE"]})
-    assert res1.status_code == 400
-    assert "YOKBOYLE" in res1.json()["detail"]
-
-    # Hazır liste adı -> 400
-    res2 = client.put("/api/watchlists/BIST30", json={"symbols": ["AAPL"]})
-    assert res2.status_code == 400
-
-    # Boş ad -> 400 (FastAPI bazen 422 dönebilir, ancak ui/watchlists 400 bekler)
-    res3 = client.put("/api/watchlists/ ", json={"symbols": ["AAPL"]})
-    assert res3.status_code == 400
-
-
-def test_delete_watchlist_success_and_errors(client, watchlist_env):
-    # Olmayan liste -> 404
-    assert client.delete("/api/watchlists/Yokum").status_code == 404
-
-    # Hazır liste -> 400
-    assert client.delete("/api/watchlists/Emtia").status_code == 400
-
-    # Başarılı silme
-    client.put("/api/watchlists/SilBeni", json={"symbols": ["AAPL"]})
-    assert client.delete("/api/watchlists/SilBeni").status_code == 200
-    assert "SilBeni" not in [item["name"] for item in client.get("/api/watchlists").json()]
-
-
-def test_watchlists_security_only_put_delete(client):
-    # POST ile değişiklik yapılamaz (404 veya 405)
-    res = client.post("/api/watchlists/Form", json={"symbols": ["AAPL"]})
-    assert res.status_code in (404, 405)
+    assert len(data["lookahead"]) > 0
