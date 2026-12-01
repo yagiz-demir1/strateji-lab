@@ -29,7 +29,8 @@ const state = {
   timeframe: DEFAULT_TIMEFRAME,
   tab: 'grafik', // 'grafik' ya da 'finansallar' (G-090)
   financialPeriod: 'annual', // 'annual' ya da 'quarterly' (G-091)
-  financialTable: 'gelir', // 'gelir', 'bilanco', 'nakit' (G-092)
+  financialTable: 'gelir', // 'gelir', 'bilanco' ya da 'nakit' (G-092)
+  financialData: null, // son gelen finansal veri: tablo değişince yeniden istenmez (G-092)
   bars: [],
   indexByTime: new Map(),
   decimals: 2,
@@ -119,12 +120,13 @@ function renderLegend(bar) {
   }
 }
 
-// --- Göstergelere (G-081) ----------------------------------------------------
+// --- Göstergeler (G-081) ----------------------------------------------------
 
 function renderIndicatorLegend(index) {
   const list = $('gosterge-listesi');
   if (!list) return;
-
+  // Satırlar sadece gösterge listesi değişince kurulur; artı imleç hareketinde yalnızca değerler yazılır.
+  // Neden: her harekette satırları baştan kurmak × düğmesini sürekli yeniler, tıklanamaz olur.
   const ids = state.indicators.map((ind) => ind.id).join(',');
   if (list.dataset.ids !== ids) {
     list.replaceChildren(...state.indicators.map((ind) => {
@@ -146,7 +148,6 @@ function renderIndicatorLegend(index) {
     }));
     list.dataset.ids = ids;
   }
-
   for (const ind of state.indicators) {
     const row = list.querySelector(`[data-id="${ind.id}"]`);
     if (!row) continue;
@@ -241,7 +242,7 @@ async function updateIndicators() {
     }
     renderIndicatorLegend(state.bars.length - 1);
   }
-  renderIndicatorLegend(state.bars.length - 1);
+  renderIndicatorLegend(state.bars.length - 1); // gösterge kalmadıysa da liste boşalsın
 }
 
 function setupIndicatorMenu() {
@@ -291,10 +292,8 @@ async function loadChart() {
   state.decimals = priceDecimals(info?.asset_class);
   candleSeries.applyOptions({ priceFormat: { type: 'custom', minMove: 10 ** -state.decimals, formatter: (price) => formatPrice(price, state.decimals) } });
   chart.applyOptions({ timeScale: { timeVisible: isIntraday(state.timeframe) } });
-
   setStatus('Yükleniyor…');
   renderLegend(undefined);
-
   try {
     const data = await fetchCandles(state.symbol, state.timeframe);
     if (request !== state.request) return;
@@ -327,8 +326,9 @@ async function loadChart() {
   }
 }
 
-// --- Finansallar (G-090, G-091, G-092) ----------------------------------------
+// --- Finansallar (G-090, G-091, G-092) -----------------------------------------
 
+// Özet kartları: etiket, API'deki `stats` alanı, biçim (financials.js; G-089).
 const SUMMARY_CARDS = [
   ['Piyasa değeri', 'market_cap', 'tutar'],
   ['F/K', 'pe', 'kat'],
@@ -339,12 +339,6 @@ const SUMMARY_CARDS = [
   ['Borç/özsermaye', 'debt_to_equity', 'kat'],
 ];
 
-const TABLE_FIELDS = {
-  gelir: 'income',
-  bilanco: 'balance',
-  nakit: 'cashflow',
-};
-
 function renderFinancialSummary(data) {
   const stats = data.stats || {};
   $('finansal-ozet').replaceChildren(...SUMMARY_CARDS.map(([label, key, kind]) => {
@@ -352,68 +346,44 @@ function renderFinancialSummary(data) {
     const card = document.createElement('div');
     card.className = 'kart';
     card.append(span('etiket', label), span('deger', value));
-    return card;  
+    return card;
   }));
 }
 
+// Tablo düğmesi → API alanı (G-092).
+const TABLE_FIELDS = { gelir: 'income', bilanco: 'balance', nakit: 'cashflow' };
+
+function cell(tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  return el;
+}
+
 function renderFinancialTable(data) {
-  const table = $('finansal-tablo');
-  const unitLabel = $('finansal-birim');
-  const buttonsGroup = $('finansal-secimi');
-  if (!table || !unitLabel || !buttonsGroup) return;
-
-  // Tablo seçim butonlarının seçili durumunu güncelle
-  for (const btn of buttonsGroup.querySelectorAll('button[data-tablo]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.tablo === state.financialTable));
+  for (const button of document.querySelectorAll('#finansal-secimi button[data-tablo]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.tablo === state.financialTable));
   }
-
   const rows = data[TABLE_FIELDS[state.financialTable]] || [];
-  
-  // Birim tespiti: Tüm tablolar için tutarlı bir görünüm olması için varsa Gelir Tablosu'nu anchor olarak kullanıyoruz.
-  // Bu sayede THYAO gibi şirketlerde Bilanço'daki daha büyük rakamlar da milyar bazında kalarak detayı korur.
-  const anchorRows = (data.income && data.income.length > 0) ? data.income : rows;
-  const unit = tableUnit(anchorRows, data.currency);
-  unitLabel.textContent = unit.label;
+  // Birim gelir tablosundan seçilir (varsa): üç tabloda aynı birim olsun; bilançonun büyük kalemleri
+  // (ör. 1.250 milyar) trilyona yuvarlanıp ayrıntı kaybetmesin.
+  const unit = tableUnit(data.income?.length ? data.income : rows, data.currency);
+  $('finansal-birim').textContent = unit.label;
 
-  const thead = document.createElement('thead');
-  const headerRow = document.createElement('tr');
-  const thKalem = document.createElement('th');
-  thKalem.textContent = 'Kalem';
-  headerRow.append(thKalem);
-  
-  (data.columns || []).forEach((col) => {
-    const th = document.createElement('th');
-    th.textContent = col;
-    headerRow.append(th);
-  });
-  thead.append(headerRow);
-
-  const tbody = document.createElement('tbody');
-  rows.forEach((item) => {
+  const header = document.createElement('tr');
+  header.append(cell('th', 'Kalem'), ...(data.columns || []).map((column) => cell('th', column)));
+  const body = rows.map((row) => {
     const tr = document.createElement('tr');
-    tr.dataset.kalem = item.key;
-    
-    const titleCell = document.createElement('td');
-    titleCell.textContent = item.title;
-    tr.append(titleCell);
-    
-    (item.values || []).forEach((val) => {
-      const td = document.createElement('td');
-      if (val === null) {
-        td.textContent = '–';
-      } else if (item.key === 'eps') {
-        // Hisse başı kâr (eps) her zaman 2 ondalıklı ve birimsiz gösterilir.
-        td.textContent = formatPrice(val, 2);
-      } else {
-        // Diğer kalemler seçilen birime (milyar vb.) göre biçimlendirilir.
-        td.textContent = formatInUnit(val, unit.divisor);
-      }
-      tr.append(td);
-    });
-    tbody.append(tr);
+    tr.dataset.kalem = row.key;
+    tr.append(cell('td', row.title), ...(row.values || []).map((value) => cell('td',
+      // Hisse başı kâr birimsiz, 2 ondalık; diğerleri tablonun biriminde.
+      row.key === 'eps' ? formatPrice(value, 2) : formatInUnit(value, unit.divisor))));
+    return tr;
   });
-
-  table.replaceChildren(thead, tbody);
+  const thead = document.createElement('thead');
+  thead.append(header);
+  const tbody = document.createElement('tbody');
+  tbody.append(...body);
+  $('finansal-tablo').replaceChildren(thead, tbody);
 }
 
 function showFinancialContent(visible) {
@@ -429,35 +399,32 @@ function updatePeriodButtons() {
   }
 }
 
+
 async function loadFinancials() {
   const box = $('finansal-mesaj');
   const baslik = $('finansal-baslik');
   if (!box || !baslik) return;
-
   const symbol = state.symbol;
   const info = state.bySymbol.get(symbol);
   baslik.textContent = info ? `${info.name} · ${info.symbol}` : symbol;
-
   if (state.tab !== 'finansallar') return;
-
   const period = state.financialPeriod;
   showFinancialContent(false);
   updatePeriodButtons();
   box.textContent = 'Yükleniyor…';
   box.style.display = 'block';
-
   try {
     const data = await fetchFinancials(symbol, period);
+    // Bu arada başka sembol ya da dönem seçildiyse onun cevabı gelecek.
     if (symbol !== state.symbol || period !== state.financialPeriod) return;
-
     const parts = [info?.name || data.symbol, data.symbol, data.currency].filter(Boolean);
     baslik.textContent = parts.join(' · ');
-
     if (data.available === false) {
       box.textContent = data.message || 'Finansal veriler bu sembol için uygun değil.';
     } else {
       box.textContent = '';
       box.style.display = 'none';
+      state.financialData = data;
       renderFinancialSummary(data);
       renderFinancialTable(data);
       showFinancialContent(true);
@@ -471,6 +438,7 @@ async function loadFinancials() {
 // --- Adres çubuğu ------------------------------------------------------------
 
 function readHash() {
+  // Adres: #SEMBOL/<zaman dilimi> ya da #SEMBOL/finansallar (G-090).
   const [symbol, view] = decodeURIComponent(location.hash.slice(1)).split('/');
   if (symbol && state.bySymbol.has(symbol)) state.symbol = symbol;
   if (view === 'finansallar') {
@@ -494,13 +462,11 @@ function selectSymbol(symbol) {
   state.symbol = symbol;
   const searchInput = $('sembol-ara');
   if (searchInput) searchInput.value = '';
-
   const owner = state.lists.find((l) => l.symbols.some((s) => s.symbol === symbol));
   if (owner) {
     state.list = owner.key;
     renderListChips();
   }
-
   writeHash();
   renderSymbolList();
   loadChart();
@@ -543,10 +509,8 @@ function renderTabs() {
 
   grafikAlani.hidden = !isGrafik;
   finansalAlani.hidden = isGrafik;
-
-  if (isGrafik) {
-    chart.resize(grafikAlani.clientWidth, grafikAlani.clientHeight);
-  }
+  // Grafik gizliyken boyutu 0 olur; görünür olunca yeniden boyutlandır.
+  if (isGrafik) chart.resize(grafikAlani.clientWidth, grafikAlani.clientHeight);
 }
 
 function renderListChips() {
@@ -590,11 +554,9 @@ function setupSearch() {
   if (!options) return;
   options.replaceChildren(...state.symbols.map((s) => {
     const option = document.createElement('option');
-    option.value = s.symbol;
-    option.label = s.name;
+    option.value = s.symbol; option.label = s.name;
     return option;
   }));
-
   const input = $('sembol-ara');
   if (!input) return;
   const submit = () => {
@@ -612,9 +574,7 @@ function setupLogScale() {
   button.addEventListener('click', () => {
     state.logScale = !state.logScale;
     button.setAttribute('aria-pressed', String(state.logScale));
-    chart.priceScale('right').applyOptions({
-      mode: state.logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal,
-    });
+    chart.priceScale('right').applyOptions({ mode: state.logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal });
   });
 }
 
@@ -626,7 +586,6 @@ function setupTabs() {
     renderTabs();
     if (tab === 'finansallar') loadFinancials();
   };
-
   const grafik = $('sekme-grafik');
   const finansallar = $('sekme-finansallar');
   if (grafik) grafik.onclick = (event) => handle(event, 'grafik');
@@ -643,9 +602,8 @@ function setupFinancialControls() {
   }
   for (const button of document.querySelectorAll('#finansal-secimi button[data-tablo]')) {
     button.addEventListener('click', () => {
-      if (button.dataset.tablo === state.financialTable) return;
       state.financialTable = button.dataset.tablo;
-      loadFinancials();
+      if (state.financialData) renderFinancialTable(state.financialData);
     });
   }
 }
@@ -657,7 +615,7 @@ async function start() {
   setupLogScale();
   setupTabs();
   setupFinancialControls();
-  setStatus('Yükleniyor…');
+  setStatus('Yükleniyor…'); 
 
   try {
     const symbols = await fetchSymbols().catch(() => []);
