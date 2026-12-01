@@ -62,9 +62,14 @@ CONDITIONAL_SETUP = {"endeks-guncelle.yml"}
 
 
 def test_package_setup_is_in_one_shared_step_with_pip_cache():
-    """Paket kurulumu tek yerde (.github/actions/kurulum, pip önbelleği); iş akışları bunu çağırır (01.12)."""
+    """Paket kurulumu tek yerde (.github/actions/kurulum, kurulu paketler önbellekte); iş akışları bunu çağırır (01.12)."""
     action = SETUP_ACTION.read_text(encoding="utf-8")
-    assert "cache: pip" in action and "bash setup.sh" in action and 'python-version: "3.12"' in action
+    assert "bash setup.sh" in action and 'python-version: "3.12"' in action
+    # Kurulu paketlerin tamamı önbellekte; anahtar paket listelerine bağlı (liste değişince yeniden kurulur).
+    assert "actions/cache@" in action and "path: ${{ env.pythonLocation }}" in action
+    for name in ("requirements.txt", "requirements-test.txt", "pyproject.toml", "setup.sh"):
+        assert f"'{name}'" in action
+    assert "--no-deps -e ." in action  # önbellekten gelince sadece proje kaydı
     users = []
     for workflow in WORKFLOWS:
         text = workflow.read_text(encoding="utf-8")

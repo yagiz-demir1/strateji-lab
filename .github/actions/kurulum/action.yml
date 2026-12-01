@@ -1,7 +1,8 @@
 name: Kurulum
 description: >-
-  Python 3.12 ve projenin paketleri (setup.sh), pip önbelleğiyle. Bütün iş akışları bunu kullanır
-  (tek yerde; önce actions/checkout gerekir). Paket listesi değişmedikçe paketler önbellekten gelir.
+  Python 3.12 ve projenin paketleri (setup.sh). Bütün iş akışları bunu kullanır (tek yerde; önce
+  actions/checkout gerekir). Kurulu paketlerin tamamı önbellekte tutulur: paket listesi değişmedikçe
+  pip hiç çalışmaz, sadece proje kaydı yenilenir.
 inputs:
   ek-paketler:
     description: "setup.sh'tan sonra kurulacak ek paketler (boşlukla ayrılmış; ör. ajan için ruff)"
@@ -11,20 +12,28 @@ runs:
   using: composite
   steps:
     - uses: actions/setup-python@v5
+      id: python
       with:
         python-version: "3.12"
-        cache: pip
-        cache-dependency-path: |
-          requirements.txt
-          requirements-test.txt
-          pyproject.toml
-    - name: Paketler (setup.sh)
+    - uses: actions/cache@v4
+      id: onbellek
+      with:
+        path: ${{ env.pythonLocation }}
+        key: paketler-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ inputs.ek-paketler }}-${{ hashFiles('requirements.txt', 'requirements-test.txt', 'pyproject.toml', 'setup.sh') }}
+    - name: Paketler
       shell: bash
       env:
         EK_PAKETLER: ${{ inputs.ek-paketler }}
+        ONBELLEKTE: ${{ steps.onbellek.outputs.cache-hit }}
       run: |
-        bash setup.sh
-        if [ -n "$EK_PAKETLER" ]; then
-          # shellcheck disable=SC2086
-          python -m pip install $EK_PAKETLER
+        if [ "$ONBELLEKTE" = "true" ]; then
+          # Paketler önbellekten geldi; sadece proje (src/stratlab) düzenlenebilir modda yeniden kaydedilir.
+          python -m pip install --disable-pip-version-check -q --no-deps -e .
+          echo "Paketler önbellekten geldi."
+        else
+          bash setup.sh
+          if [ -n "$EK_PAKETLER" ]; then
+            # shellcheck disable=SC2086
+            python -m pip install --disable-pip-version-check $EK_PAKETLER
+          fi
         fi
