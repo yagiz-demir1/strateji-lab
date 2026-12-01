@@ -105,6 +105,8 @@ def strategy_weights(
         pos = s_def.func(frame, **params)
         positions[name] = pos
 
-    # Bütün varlıkları birleştirip varlık sayısına böler (eşit sermaye dağılımı)
+    # Bütün varlıkları birleştirip varlık sayısına böler (eşit sermaye dağılımı).
+    # Varlığın tatil gününde (başka piyasa açık) pozisyon korunur (ileri doldurma); yoksa pozisyondan çıkıp ertesi gün
+    # yeniden girilir: iki kez maliyet ve kaçan getiri (Claude incelemesi). İlk verisinden önce pozisyon 0.
     df = pd.DataFrame(positions).sort_index()
-    return df.fillna(0.0) / n
+    return df.ffill().fillna(0.0) / n
