@@ -1945,7 +1945,7 @@ Giriş ve yayın (en son):
 
 **Örnek girdi → çıktı:** `get("formul").func(prices, giris="close > 102", cikis="close < 101")` (kapanış 100, 103, 104, 100, 102, 103) → `[0, 1, 1, 0, 0, 1]`
 
-## [ ] G-070: Atölyenin hesapları: işlem listesi ve strateji kartları
+## [x] G-070: Atölyenin hesapları: işlem listesi ve strateji kartları
 
 **Hedef:** Bir stratejinin işlemleri tek tek listelensin ve formülle yazılan strateji kart olarak kaydedilip yüklensin. (29.11 akşamı daraltıldı: Streamlit sayfası yazılmaz; bu fonksiyonları yeni web arayüzünün strateji testi paneli kullanır. Bkz. KARARLAR, yeni hedef.)
 
