@@ -1433,6 +1433,35 @@ def repair_split_words(text: str, vocabulary: set[str]) -> tuple[str, list[str]]
 
     return SPLIT_CHAIN_RE.sub(chain, text), fixed
 
+
+def js_syntax_errors(root: Path, paths: list[str],
+                     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> list[str]:
+    """Değişen .js dosyalarının sözdizimi hataları, dosya adı ve satırıyla (01.12, G-090).
+
+    Neden: tarayıcı sadece "Unexpected token '}'" diyor, hangi dosyada ve satırda olduğunu söylemiyor; model üç
+    düzeltmede yerini bulamadı. Ön yüz dosyaları ES modülü olduğu için `.mjs` kopyası `node --check` ile denetlenir.
+    node kurulu değilse boş liste.
+    """
+    if shutil.which("node") is None and runner is subprocess.run:
+        return []
+    errors: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for rel in paths:
+            source = root / rel
+            if not rel.endswith(".js") or not source.is_file():
+                continue
+            copy = Path(tmp) / (PurePosixPath(rel).stem + ".mjs")
+            copy.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+            try:
+                proc = runner(["node", "--check", str(copy)], capture_output=True, text=True, timeout=30)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if proc.returncode != 0:
+                lines = [line for line in (proc.stderr or "").splitlines()
+                         if line.strip() and not line.lstrip().startswith("at ") and not line.startswith("Node.js")]
+                errors.append("\n".join(lines).replace(str(copy), rel))
+    return errors
+
 def removed_comments(original: str | None, new: str) -> list[str]:
     """Var olan dosyada bulunup yeni hâlinde artık olmayan yorum satırları (# ...)."""
     if not original:
@@ -1940,6 +1969,14 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
             reinstall_if_needed(root, writer.apply(response.get("files", []), only=set(code)))
             phase = "code"
 
+        def with_js_check(passed: bool, output: str) -> tuple[bool, str]:
+            """Değişen .js dosyalarında sözdizimi hatası varsa testler geçmiş sayılmaz; hata en başta, yeriyle yazılır."""
+            errors = js_syntax_errors(root, sorted(writer.changed))
+            if not errors:
+                return passed, output
+            return False, ("JavaScript sözdizimi hatası (önce bunu düzelt; sayfa bu yüzden açılmıyor):\n"
+                           + "\n\n".join(errors) + "\n\n" + output)
+
         def check_tests_kept(passed: bool, output: str) -> tuple[bool, str]:
             """Testler geçse bile var olan bir test silindiyse öneri açılmaz; düzeltme adımına dönülür."""
             if not passed:
@@ -1952,7 +1989,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
                            "Bu testleri eski hâliyle geri koy (yeni davranış için yeni test ekleyebilirsin):\n- "
                            + "\n- ".join(removed))
 
-        passed, output = check_tests_kept(*run_full_tests(root))
+        passed, output = check_tests_kept(*with_js_check(*run_full_tests(root)))
 
         # 3. Gerekirse düzeltme.
         while not passed and fixes < MAX_FIXES:
@@ -1966,7 +2003,7 @@ def run(root: Path, model_call: Callable[[str], dict], model_name: str, today: s
                 reason = clean_model_text(str(response.get("test_change_reason", "")).strip(),
                                           TEXT_LIMITS["test_change_reason"]) or "(neden yazılmadı)"
                 warnings.append(f"Test dosyası düzeltme sırasında değişti ({', '.join(changed_tests)}). Neden: {reason}")
-            passed, output = check_tests_kept(*run_full_tests(root))
+            passed, output = check_tests_kept(*with_js_check(*run_full_tests(root)))
         if not passed:
             raise StepFailed(f"Testler {fixes} düzeltme denemesinden sonra da geçmedi.\n\n```\n{tail(output, 3000)}\n```")
 
