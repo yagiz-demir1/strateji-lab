@@ -1859,7 +1859,7 @@ Giriş ve yayın (en son):
 - **Gerçek yalıtım:** kullanıcı kodu ağsız, salt okunur, CPU/bellek/süre sınırlı bir konteynerde çalışır. Site açılmadan önce şart.
 - **Barındırma:** seçenekler ve aylık maliyet karşılaştırılır, Yağız seçer. Hesapları Yağız açar.
 
-## [ ] G-069: Formülle strateji
+## [x] G-069: Formülle strateji
 
 Önce G-065 bitmeli.
 

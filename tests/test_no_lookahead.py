@@ -1,13 +1,12 @@
-"""Geleceğe bakma (look-ahead) testi: hiçbir strateji ve gösterge t gününden sonraki veriyi kullanmaz.
+"""Geleceğ e bakma (look-ahead) testi: hiçbir strateji ve gösterge t gününden sonraki veriyi kullanmaz.
 
-Yöntem: veriyi t gününde kesip hesaplanan sonuç, bütün veriyle hesaplanan sonucun ilk t günüyle bit bit
-aynı olmalı. Bir hesap sonraki günlere bakıyorsa (ör. shift(-1), center=True, bütün serinin ortalaması,
-bfill) kesilmiş veride farklı sonuç verir ve bu test başarısız olur.
+Yöntem: veriyi t gününde kesip hesaplanan sonuç, bütün veriyle hesaplanan sonucun ilk t günüyle bit bit aynı olmalı.
+Bir hesap sonraki günlere bakıyorsa (ör. shift(-1), center=True, bütün serinin ortalaması, bfill) kesilmiş veride
+farklı sonuç verir ve bu test baş arısız olur.
 
-Kayıt sistemindeki her strateji (eklentiler dahil) ve kayıt sistemindeki her gösterge (bütün çıktı
-sütunlarıyla) otomatik olarak teste girer. Varsayılan parametreyle çalışamayan yeni bir strateji
-eklenirse EXAMPLE_ARGS'a örnek parametre eklenmelidir.
-(Claude, 2026-11-29)
+Kayıt sistemindeki her strateji (eklentiler dahil) ve kayıt sistemindeki her gösterge (bütün çıktı sütunlarıyla)
+otomatik olarak teste girer. Varsayılan parametreyle çalış amayan yeni bir strateji eklenirse EXAMPLE_ARGS'a
+örnek parametre eklenmelidir. (Claude, 2026-11-29)
 """
 
 import numpy as np
@@ -25,7 +24,7 @@ registry.load_plugins()
 N_DAYS = 700
 CUTS = [260, 333, 480, 699]
 
-# Varsayılan parametreyle çalışamayan stratejiler için örnek parametreler.
+# Varsayılan parametreyle çalış amayan stratejiler için örnek parametreler.
 EXAMPLE_ARGS = {
     "kural": {
         "entry": {"left": {"name": "rsi", "params": {"window": 14}}, "op": "<", "right": 35},
@@ -35,6 +34,10 @@ EXAMPLE_ARGS = {
         "method": "vote",
         "members": [{"name": "macd"}, {"name": "rsi_reversion"}, {"name": "bollinger_breakout"}],
         "gate": {"name": "ma_crossover", "params": {"fast": 20, "slow": 60}},
+    },
+    "formul": {
+        "giris": "crosses_above(close, sma(close, 20)) and rsi(close, 14) < 70",
+        "cikis": "close < sma(close, 20)",
     },
 }
 
@@ -70,7 +73,7 @@ def test_registered_strategy_does_not_look_ahead(name, prices):
     try:
         func(prices, **args)
     except TypeError as exc:  # zorunlu parametre eksik
-        pytest.fail(f"'{name}' varsayılan parametreyle çalışamıyor; EXAMPLE_ARGS'a örnek ekleyin ({exc})")
+        pytest.fail(f"'{name}' varsayılan parametreyle çalış amıyor; EXAMPLE_ARGS'a örnek ekleyin ({exc})")
     _assert_causal(lambda df: func(df, **args), prices)
 
 
@@ -97,7 +100,7 @@ def test_registered_indicator_does_not_look_ahead(name, prices):
 
 
 def test_lookahead_is_detected(prices):
-    """Testin kendisi çalışıyor mu: yarının kapanışına bakan sahte strateji yakalanmalı."""
+    """Testin kendisi çalış ıyor mu: yarının kapanış ına bakan sahte strateji yakalanmalı."""
     def cheating(df):
         return (df["close"].shift(-1) > df["close"]).astype(int)
 
