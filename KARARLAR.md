@@ -619,3 +619,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - Finansallar açıkken grafik verisi arka planda yine yüklenir: tarayıcı testlerinin sayfa-hazır beklemesi (`#mum-bilgisi`)
   doğrudan `#SEMBOL/finansallar` açılışında da çalışsın. Hata mesajı `#durum` yerine `#finansal-mesaj`'da (grafik alanı gizli).
 
+## 2026-12-01 · Finansal sayıların biçimlendirilmesinde JavaScript'in yerleşik 'Intl' (toLocaleString) yeteneklerinden faydalanıldı.
+
+- **Neden:** Türkçe ondalık virgül, binlik nokta ve sayısal kısaltmaların tarayıcı ortamında tutarlı ve performanslı bir şekilde yapılması için en güvenilir yöntem budur.
