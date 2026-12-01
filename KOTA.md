@@ -1,16 +1,16 @@
 # Ajan kotaları
 
-Sıfırlanma: 02.12 09:00 (Berlin) · Son güncelleme: 01.12 23:36
+Sıfırlanma: 02.12 09:00 (Berlin) · Son güncelleme: 01.12 23:54
 
 ```
 Model                     Kullanılan   Oran                         Durum
 gemini-3.8-flash             20 / 20   ████████████████████ %100    DOLDU
-gemini-3-flash-preview       27 / 20   ████████████████████ %100    çalışıyor
+gemini-3-flash-preview       20 / 20   ████████████████████ %100    DOLDU
 Cursor (ücretsiz plan)             —   ████████████████████ %100    DOLDU
 gemini-3.6-flash             20 / 20   ████████████████████ %100    DOLDU
 Mistral (ücretsiz)                 —   ░░░░░░░░░░░░░░░░░░░░    —    kullanılmadı
 OpenRouter (ücretsiz)         0 / 50   ░░░░░░░░░░░░░░░░░░░░   %0    kullanılmadı
-Gemini 3.8 (ücretli)         4 istek   ░░░░░░░░░░░░░░░░░░░░    —    çalışıyor
+Gemini 3.8 (ücretli)         5 istek   ░░░░░░░░░░░░░░░░░░░░    —    çalışıyor
 gemini-3.7-flash             20 / 20   ████████████████████ %100    DOLDU
 gemini-3.5-flash             20 / 20   ████████████████████ %100    DOLDU
 ```
