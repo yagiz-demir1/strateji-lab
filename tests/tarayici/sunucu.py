@@ -1,8 +1,8 @@
-"""Tarayıcı testleri ve ajanın ekran görüntüsü için sahte veriyle çalışan yerel web sunucusu (G-079).
+"""Tarayıcı testleri ve ajanın ekran görüntüsü için sahte veriyle çalışan yerel web sunucusu (G-079, G-082).
 
-İnternete çıkılmaz: her sembol için sabit tohumlu rastgele yürüyüşle günlük mumlar üretilir; aynı sembol her
-seferinde aynı grafiği verir. `FAILING_SYMBOLS`'daki semboller veri hatası verir; hata mesajının ekranda
-göründüğü bununla test edilir.
+İnternete çıkılmaz: her sembol için sabit tohumlu rastgele yürüyüşle günlük ve saatlik mumlar üretilir;
+aynı sembol her seferinde aynı grafiği verir. `FAILING_SYMBOLS`'daki semboller veri hatası verir; hata mesajının
+ekranda göründüğü bununla test edilir.
 
 Kullanım:
     with RunningServer(store_root) as server:
@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 import uvicorn
 
+from stratlab.data.symbols import get_symbol
 from stratlab.web.app import create_app
 
 START, END = "2023-01-02", "2026-11-27"
@@ -38,6 +39,24 @@ def fake_source(ticker: str, start, end) -> pd.DataFrame:
     return pd.DataFrame({"open": open_, "high": high, "low": low, "close": close, "volume": volume}, index=index)
 
 
+def fake_hourly_source(ticker: str) -> pd.DataFrame:
+    """`load_hourly` biçiminde sahte saatlik kaynak: 2–5 Kasım 2026, sembolün saat diliminde 10:00–17:00 mumları."""
+    if ticker in FAILING_SYMBOLS:
+        raise ConnectionError(f"{ticker}: sahte saatlik kaynak hatası (test)")
+    timezone = get_symbol(ticker)["timezone"]
+    index = pd.DatetimeIndex([pd.Timestamp(f"2026-11-0{day} {hour}:00", tz=timezone)
+                              for day in range(2, 6) for hour in range(10, 18)])
+    rng = np.random.default_rng(zlib.crc32((ticker + "_1h").encode("utf-8")))
+    base = 100.0 + np.cumsum(rng.normal(0, 0.5, len(index)))
+    return pd.DataFrame({
+        "open": base,
+        "high": base + 0.5,
+        "low": base - 0.5,
+        "close": base + 0.2,
+        "volume": 1000.0
+    }, index=index)
+
+
 def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -49,7 +68,7 @@ class RunningServer:
 
     def __init__(self, store_root):
         self.port = free_port()
-        app = create_app(source=fake_source, store_root=store_root)
+        app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 

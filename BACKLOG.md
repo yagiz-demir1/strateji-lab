@@ -1602,7 +1602,7 @@ Onaylanan ekran taslağında üç ekran var: grafik ve atölye, yapay zeka araş
 
 **Örnek girdi → çıktı:** Menüden "Göreceli Güç Endeksi" tıklanır → grafiğin altında RSI bölmesi, 30 ve 70'te kesikli çizgi; mum bilgisinin altında "RSI (14) 56,23 ×".
 
-## [ ] G-082: Web: saatlik zaman dilimleri (1s, 2s, 4s)
+## [x] G-082: Web: saatlik zaman dilimleri (1s, 2s, 4s)
 
 Önce G-076 bitmeli.
 

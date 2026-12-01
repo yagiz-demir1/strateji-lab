@@ -1,4 +1,4 @@
-"""G-079: Ana ekranın gerçek tarayıcıda testleri (sahte veriyle).
+"""G-079, G-082: Ana ekranın gerçek tarayıcıda testleri (sahte veriyle).
 
 Her testte sayfada konsol hatası, JavaScript hatası ve 4xx/5xx cevap olmamalı (`app.problems`).
 Arayüze yeni bir parça eklenince onun tarayıcı testi de buraya ya da bu klasörde yeni bir dosyaya yazılır.
@@ -24,8 +24,12 @@ def test_page_opens_with_chart_legend_and_list(app):
 def test_hourly_timeframes_are_disabled_until_hourly_data(app):
     app.open()
     for label in ("1s", "2s", "4s"):
-        assert app.page.get_by_role("button", name=label, exact=True).is_disabled()
-    assert app.page.get_by_role("button", name="1G", exact=True).get_attribute("aria-pressed") == "true"
+        assert not app.page.get_by_role("button", name=label, exact=True).is_disabled()
+    app.page.get_by_role("button", name="4s", exact=True).click()
+    app.wait_for_legend("· 4s ·")
+    assert app.page.evaluate("location.hash") == "#THYAO.IS/4h"
+    assert app.page.get_by_role("button", name="4s", exact=True).get_attribute("aria-pressed") == "true"
+    assert app.problems == []
 
 
 def test_weekly_timeframe(app):
