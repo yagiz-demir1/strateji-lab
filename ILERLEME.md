@@ -177,3 +177,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-11-30 (Claude): Kota tablosu `ajan-kota` deposunun ana sayfasına taşındı (README, 4 saatte bir); Claude'daki sayfa ve Hugging Face yüklemesi kaldırıldı.
 - 2026-11-30 (Claude): Model yoklama iş akışı eklendi; ajanın ana modeli `gemini-3.8-flash` oldu, yedek zinciri uzadı (preview, 3.7, 3.5); günlük kota hatası dolan kotanın adını yazıyor.
 - 2026-11-30 (Claude): Ajana Mistral (ücretsiz), OpenRouter otomatik yedeği ve ücretli Gemini (ayrı anahtar, en sonda) eklendi; Mistral/OpenRouter ölçülene kadar kendiliğinden kullanılmaz. Model yoklama ve kota tablosu yeni kaynakları gösteriyor.
+- 2026-12-01 (Claude): KARARLAR.md onarıldı (#125'te boş metin değiştirilince 25 MB'a çıkmıştı; ajanın istekleri dev boyuta ulaşıyordu); boyut testi eklendi. Mistral'in ücretsiz API planı olmadığı görüldü, kapalı kalıyor.
