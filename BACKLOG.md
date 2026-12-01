@@ -1879,6 +1879,69 @@ def rsi_donus(f, g, p):
 
 **Örnek girdi → çıktı:** NASDAQ'ta X girdi, Y çıktı → "Endeks listeleri güncellendi (NASDAQ-100: +X, −Y)" önerisi
 
+## [ ] G-093: Python stratejisini ayrı süreçte, sınırlarla çalıştırma
+
+**Hedef:** Ekranda yazılan Python stratejisi (G-085) sunucunun kendi sürecinde değil, ayrı bir süreçte; zaman ve bellek sınırıyla ve sadece izinli içe aktarmalarla çalışsın. Sonsuz döngü ya da hatalı kod sunucuyu kilitlemesin. Bu bir kaza önleyicidir, güvenlik değildir (KARARLAR 29.11: gerçek yalıtım sitenin açılış şartı, ayrı iş).
+
+**Bitme şartı (test):**
+- `src/stratlab/strategies/sandbox.py`:
+  - `ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")`.
+  - `check_code(code)`: kod çalıştırılmadan önce `ast` ile denetlenir:
+    - Sözdizimi hatası → `ValueError`, mesajda "satır" ve satır numarası (G-085 ile aynı).
+    - `import x` / `from x import y`: `x`'in ilk parçası izinli değilse → `ValueError("İzin verilmeyen içe aktarma: x (izinli: math, statistics, numpy, pandas)")`.
+    - `__import__`, `eval`, `exec`, `open`, `compile`, `importlib` adı kodda geçerse → `ValueError("İzin verilmeyen ad: …")`.
+  - `run_strategy_code(code, prices, params=None, timeout=10.0, memory_mb=1024) -> dict`:
+    - Önce `check_code`. Sonra kod `multiprocessing`'in `spawn` bağlamıyla ayrı bir süreçte `compile_strategy` (G-085) ile derlenir ve çalışır; fiyat tablosu ve sonuç süreçler arasında `Pipe` ile gider.
+    - Döner: `{"name", "params" (varsayılanlar + verilenler), "direction", "positions" (pd.Series), "lookahead" (lookahead_dates'in sonucu)}`.
+    - `timeout` saniyede cevap yoksa süreç öldürülür → `ValueError("Strateji … saniyede bitmedi (zaman sınırı).")`.
+    - Bellek: alt süreçte `resource.setrlimit(RLIMIT_AS, memory_mb MB)` (pandas ve numpy içe aktarıldıktan sonra). `resource` yoksa (Windows) bellek sınırı uygulanmaz, zaman sınırı uygulanır. Bellek aşılırsa → `ValueError`, mesajda "bellek". Not: `PythonStrategy.signals` hataları `ValueError`'a sarar; `MemoryError` hata zincirinde (`__context__`/`__cause__`) aranmalı.
+    - Stratejinin kendi hataları (bilinmeyen gösterge vb.) aynı Türkçe mesajla `ValueError` olarak döner. Alt süreç beklenmedik kapanırsa `ValueError` (mesajda çıkış kodu).
+    - Bir hatadan sonra sonraki çağrılar normal çalışır.
+- `src/stratlab/web/masaustu.py`: Windows programı (PyInstaller) alt süreç başlatabilsin diye `run()`'ın başında `multiprocessing.freeze_support()`.
+- Testler (`tests/test_sandbox.py`; ayrıca `tests/test_masaustu.py`'ye `freeze_support` çağrısının testi): her madde.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g093.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/sandbox.py`, `src/stratlab/web/masaustu.py`, `tests/test_sandbox.py`, `tests/test_masaustu.py`
+
+**Kapsam dışı:** Web API ve ekran (G-094 ve sonrası). Gerçek yalıtım (ağsız, salt okunur konteyner). `python_strategy.py`'yi değiştirmek.
+
+**Örnek girdi → çıktı:** `run_strategy_code("import os\n…", fiyatlar)` → `ValueError: İzin verilmeyen içe aktarma: os (izinli: math, statistics, numpy, pandas)`; `while True: pass` içeren strateji, `timeout=3` → 3 saniye sonra `ValueError: … (zaman sınırı)`.
+
+## [ ] G-094: Web API: strateji testi
+
+Önce G-093 bitmeli.
+
+**Hedef:** Ekranda yazılan Python stratejisi seçili sembolde test edilsin: metrikler, al-tut karşılaştırması, sermaye eğrileri, işlem listesi ve geleceğe bakma uyarısı tek istekte gelsin; her test deneme olarak sayılsın (aşırı uyum koruması).
+
+**Bitme şartı (test):**
+- `create_app(..., results_db=None)`: deneme veritabanı; verilmezse `STRATLAB_SONUC_DB` ya da `results/sonuclar.sqlite`.
+- `POST /api/strategy/test`, JSON gövde `{"code", "symbol", "timeframe": "1d", "params": {}, "cost_bps": 10.0}`:
+  - Fiyatlar `/api/candles` ile aynı depodan ve aynı yenilemeyle (`read_or_download`). Bilinmeyen sembol → 404. Şimdilik sadece `1d`; başka zaman dilimi → 400, mesajda "günlük".
+  - Strateji `run_strategy_code` (G-093) ile çalışır; `ValueError` → 400, `detail` = mesaj.
+  - Backtest `run_backtest(kapanış, pozisyonlar, cost_bps)`; al-tut aynı maliyetle pozisyon hep 1. Nakit getirisi bu görevde yok.
+  - Cevap:
+    - `name`, `params`, `direction`, `warning` (veri yenilenemediyse, mum API'sindeki gibi).
+    - `metrics`: `total_return`, `annual_return`, `annual_volatility`, `sharpe`, `max_drawdown`, `trades`, `hit_rate` (`stratlab.metrics` fonksiyonlarıyla). `benchmark`: `total_return`, `sharpe`, `max_drawdown`.
+    - `equity` ve `benchmark_equity`: `[{time, value}]`, `time` mum API'sindeki gibi UNIX saniyesi.
+    - `trades`: `workshop.trade_list` (G-070) satırları; tarihler `YYYY-AA-GG`, boş değerler `null`.
+    - `lookahead`: geleceğe bakan günler `YYYY-AA-GG` listesi (boşsa geleceğe bakmıyor).
+    - `trials`: bu test dahil, ekrandan yapılan deneme sayısı.
+  - Her başarılı test `log_trial(..., source="ekran", period="gelistirme", strategy="python:<ad>")` ile kaydedilir.
+- Güvenlik (KARARLAR 29.11, kod çalıştıran istek): istek sadece kendi sayfamızdan kabul edilir, yoksa 403 ve hiçbir şey çalışmaz:
+  - `Host` başlığının adı `127.0.0.1` ya da `localhost` olmalı (DNS yeniden bağlama).
+  - `Origin` varsa `http://127.0.0.1:<aynı port>` ya da `http://localhost:<aynı port>` olmalı; `null` ya da başka site → 403.
+  - JSON olmayan gövde (form) → 400, 415 ya da 422.
+- Testler (`tests/test_web_api.py`'ye; `TestClient(app, base_url="http://127.0.0.1:8000")`, sahte kaynak, geçici veritabanı): her madde.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g094.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/app.py`, `tests/test_web_api.py`
+
+**Kapsam dışı:** Ekran (strateji testi paneli, sonraki görev). Saatlik veride test. Nakit getirisi, deflated Sharpe (panelde deneme sayısıyla uyarı). Kodu kaydetme.
+
+**Örnek girdi → çıktı:** `POST /api/strategy/test` `{"code": "<ortalama üstü stratejisi>", "symbol": "THYAO.IS", "params": {"pencere": 10}}` (kendi sayfamızdan) → 200, `{"name": "Ortalama üstü", "metrics": {...}, "equity": [...], "trades": [...], "lookahead": [], "trials": 1, ...}`; aynı istek `Origin: https://kotu.example` ile → 403.
+
 ## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
 
 Ekranın parçaları:
@@ -1891,8 +1954,7 @@ Ekranın parçaları:
   - Seçme, taşıma, silme; kilitle, gizle, hepsini sil.
 - **Çizim araçları 2:** Fibonacci düzeltme oranları, ölçüm (fiyat farkı, yüzde, mum sayısı), dikdörtgen, metin, paralel kanal, mıknatıs.
 - **Python strateji arayüzü:** çekirdeği G-085 olarak göreve çevrildi (30.11).
-- **Kodu ayrı süreçte çalıştırma (yerel)** (G-085'ten sonra): zaman ve bellek sınırı, izinli içe aktarmalar. Bu bir kaza önleyicidir, güvenlik değildir.
-  - Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir (`Origin`/`Host` kontrolü, KARARLAR 29.11).
+- **Kodu ayrı süreçte çalıştırma ve strateji testi API'si:** G-093, G-094 olarak göreve çevrildi (01.12).
 - **Strateji testi paneli:**
   - Editör, "Test et" düğmesi.
   - Metrikler ve al-tut, deflated Sharpe uyarısı; her test deneme olarak sayılır.
