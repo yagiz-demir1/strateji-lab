@@ -671,5 +671,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
   - Eski kurulumdan kalan ikinci kısayol `kur.bat` ile kaldırılır.
 - **Neden:** İki ayrı kurulum talimatı kafa karıştırıyordu. İleride sunucuya geçilince yerel kurulum gereksizleşeceği için en basit hali yeterli.
 - Deneme verisi kullanıcının `%LOCALAPPDATA%` klasörüne değil depo klasörüne (`.cache/kurulum_denemesi`) yazılır; `kaldir.bat` klasörle birlikte siler.
+- Windows'un kısayol aracı (WScript.Shell) dosya adındaki "ı"yı Windows'un dil ayarına göre "i" yapıyor (GitHub'ın Windows makinesinde görüldü: "Strateji Laboratuvari.lnk"). Kısayol Türkçe harfsiz geçici adla kaydedilip asıl adına taşınır; eski "i"li adlar kurulumda ve `kaldir.bat`'ta da aranır (önceki kaldırıcı bunları bulamıyordu).
 - Test: `tests/test_launcher.py`; gerçek Windows'ta baştan sona: `.github/workflows/windows-kurulum.yml`.
 

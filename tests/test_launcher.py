@@ -50,7 +50,12 @@ def test_installer_installs_tests_and_adds_exactly_one_shortcut():
     shortcuts = (ROOT / "araclar" / "kisayol_olustur.ps1").read_text(encoding="utf-8-sig")
     calls = [line for line in shortcuts.splitlines() if line.startswith("New-Kisayol ")]
     assert len(calls) == 1 and '"Strateji Laboratuvarı"' in calls[0] and "baslat_web.bat" in calls[0]
-    assert "Strateji Laboratuvarı - Sonuçları güncelle.lnk" in shortcuts and "Remove-Item" in shortcuts
+    for old in ("Strateji Laboratuvarı - Sonuçları güncelle", "Strateji Laboratuvari - Sonuçlari güncelle",
+                "Strateji Laboratuvari"):  # ikinci kısayol ve "ı"sı "i" olmuş eski adlar
+        assert f'"{old}"' in shortcuts
+    assert shortcuts.index("Remove-Item -LiteralPath $eski") < shortcuts.index(calls[0])  # eskiler önce silinir
+    # WScript.Shell Türkçe harfi bozabilir: geçici Türkçe harfsiz adla kaydedilip taşınır.
+    assert "Move-Item -LiteralPath $gecici" in shortcuts and "strateji-lab-kisayol.lnk" in shortcuts
 
 
 def test_install_only_mode_stops_before_the_old_screen_and_tests_the_app():
@@ -72,7 +77,9 @@ def test_uninstaller_removes_the_installer_shortcut():
     module = importlib.util.module_from_spec(spec)
     sys.modules.setdefault("kaldir", module)  # dataclass için gerekli
     spec.loader.exec_module(sys.modules["kaldir"])
-    assert "Strateji Laboratuvarı.lnk" in sys.modules["kaldir"].SHORTCUT_NAMES
+    names = sys.modules["kaldir"].SHORTCUT_NAMES
+    assert "Strateji Laboratuvarı.lnk" in names
+    assert "Strateji Laboratuvari.lnk" in names  # eski kurulumlarda "ı" → "i" olmuş ad
 
 
 def test_readme_has_a_single_install_section():

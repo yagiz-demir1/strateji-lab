@@ -44,22 +44,47 @@ jobs:
       - name: kur.bat
         shell: cmd
         run: kur.bat
-      - name: Masaüstünde tek kısayol, yeni ekranı açıyor
+      - name: Masaüstünde tek kısayol, adı doğru, yeni ekranı açıyor
         shell: pwsh
         run: |
           $masaustu = [Environment]::GetFolderPath("Desktop")
           $kisayollar = @(Get-ChildItem -LiteralPath $masaustu -Filter "Strateji Laboratuvar*.lnk")
           if ($kisayollar.Count -ne 1) { throw "Tek kısayol bekleniyordu; bulunan: $($kisayollar.Name -join ', ')" }
+          if (-not [string]::Equals($kisayollar[0].Name, "Strateji Laboratuvarı.lnk", [StringComparison]::Ordinal)) {
+            throw "Kısayolun adı bozuk: $($kisayollar[0].Name)"
+          }
           $hedef = (New-Object -ComObject WScript.Shell).CreateShortcut($kisayollar[0].FullName).TargetPath
           if (-not $hedef.EndsWith("baslat_web.bat")) { throw "Kısayol yanlış dosyayı açıyor: $hedef" }
           Write-Host "Kısayol: $($kisayollar[0].Name) -> $hedef"
-      - name: İkinci kurulum eski kısayolu temizler, yine tek kısayol kalır
+      - name: Eski kurulumun ikinci kısayolu (eski yöntemle, WScript.Shell)
         shell: pwsh
         run: |
           $masaustu = [Environment]::GetFolderPath("Desktop")
-          $eski = Join-Path $masaustu "Strateji Laboratuvarı - Sonuçları güncelle.lnk"
-          $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($eski); $lnk.TargetPath = "$env:GITHUB_WORKSPACE\sonuclari_guncelle.bat"; $lnk.Save()
-          cmd /c kur.bat
-          if ($LASTEXITCODE -ne 0) { throw "İkinci kurulum başarısız" }
+          $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $masaustu "Strateji Laboratuvarı - Sonuçları güncelle.lnk"))
+          $lnk.TargetPath = "$env:GITHUB_WORKSPACE\sonuclari_guncelle.bat"
+          $lnk.Save()
+          Get-ChildItem -LiteralPath $masaustu -Filter "Strateji Laboratuvar*.lnk" | ForEach-Object { Write-Host $_.Name }
+      - name: kur.bat (ikinci kez)
+        shell: cmd
+        run: kur.bat
+      - name: İkinci kurulumdan sonra yine tek kısayol
+        shell: pwsh
+        run: |
+          $masaustu = [Environment]::GetFolderPath("Desktop")
           $kisayollar = @(Get-ChildItem -LiteralPath $masaustu -Filter "Strateji Laboratuvar*.lnk")
           if ($kisayollar.Count -ne 1) { throw "Tek kısayol bekleniyordu; bulunan: $($kisayollar.Name -join ', ')" }
+          if (-not [string]::Equals($kisayollar[0].Name, "Strateji Laboratuvarı.lnk", [StringComparison]::Ordinal)) {
+            throw "Kısayolun adı bozuk: $($kisayollar[0].Name)"
+          }
+      - name: Kaldırıcı bu kısayolu buluyor
+        shell: python
+        run: |
+          import importlib.util, sys
+          spec = importlib.util.spec_from_file_location("kaldir", r"araclar\kaldir.py")
+          kaldir = importlib.util.module_from_spec(spec)
+          sys.modules["kaldir"] = kaldir
+          spec.loader.exec_module(kaldir)
+          desktop = kaldir.desktop_folder()
+          found = sorted(p.name for p in desktop.iterdir() if p.name in kaldir.SHORTCUT_NAMES)
+          assert found == ["Strateji Laboratuvarı.lnk"], ascii(found)
+          print("Kaldırıcı buluyor:", ascii(found))
