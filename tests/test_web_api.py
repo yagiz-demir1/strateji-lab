@@ -1,4 +1,4 @@
-"""G-074, G-078, G-082, G-087: Web arka ucu (FastAPI): sembol listesi, mum, gösterge, saatlik veri ve finansallar API'si.
+"""G-074, G-078, G-082, G-087, G-083: Web arka ucu (FastAPI): sembol listesi, mum, gösterge, saatlik veri, finansallar ve izleme listeleri API'si.
 
 Testler internete çıkmaz: sahte fiyat kaynakları ve geçici veri deposu kullanılır.
 """
@@ -505,3 +505,71 @@ def test_financials_error_cases(tmp_path):
     assert res_502.status_code == 502
     assert "AAPL" in res_502.json()["detail"]
     assert "veri sağlayıcı çöktü" in res_502.json()["detail"]
+
+
+# --- G-083: İzleme Listeleri API Testleri ---------------------------------------------------------
+
+@pytest.fixture
+def watchlist_env(tmp_path, monkeypatch):
+    """STRATLAB_IZLEME_DOSYASI ortam değişkenini test için ayarlar."""
+    path = tmp_path / "izleme" / "izleme_listeleri.json"
+    monkeypatch.setenv("STRATLAB_IZLEME_DOSYASI", str(path))
+    return path
+
+
+def test_get_watchlists_order_and_builtin_flag(client, watchlist_env):
+    response = client.get("/api/watchlists")
+    assert response.status_code == 200
+    data = response.json()
+    # En az 4 hazır liste olmalı (BIST30, DAX40, NASDAQ100, Emtia)
+    names = [item["name"] for item in data]
+    assert names[:4] == ["BIST30", "DAX40", "NASDAQ100", "Emtia"]
+    assert all(item["builtin"] for item in data[:4])
+
+
+def test_put_watchlist_creates_and_updates(client, watchlist_env):
+    # Yeni liste oluştur
+    res1 = client.put("/api/watchlists/Bankalar", json={"symbols": ["GARAN.IS", "AKBNK.IS"]})
+    assert res1.status_code == 200
+    assert res1.json() == {"name": "Bankalar", "symbols": ["GARAN.IS", "AKBNK.IS"], "builtin": False}
+
+    # Listeyi güncelle
+    res2 = client.put("/api/watchlists/Bankalar", json={"symbols": ["GARAN.IS"]})
+    assert res2.status_code == 200
+    data = client.get("/api/watchlists").json()
+    bankalar = next(item for item in data if item["name"] == "Bankalar")
+    assert bankalar["symbols"] == ["GARAN.IS"]
+
+
+def test_put_watchlist_validation_errors(client, watchlist_env):
+    # Bilinmeyen sembol -> 400
+    res1 = client.put("/api/watchlists/Hata", json={"symbols": ["YOKBOYLE"]})
+    assert res1.status_code == 400
+    assert "YOKBOYLE" in res1.json()["detail"]
+
+    # Hazır liste adı -> 400
+    res2 = client.put("/api/watchlists/BIST30", json={"symbols": ["AAPL"]})
+    assert res2.status_code == 400
+
+    # Boş ad -> 400 (FastAPI bazen 422 dönebilir, ancak ui/watchlists 400 bekler)
+    res3 = client.put("/api/watchlists/ ", json={"symbols": ["AAPL"]})
+    assert res3.status_code == 400
+
+
+def test_delete_watchlist_success_and_errors(client, watchlist_env):
+    # Olmayan liste -> 404
+    assert client.delete("/api/watchlists/Yokum").status_code == 404
+
+    # Hazır liste -> 400
+    assert client.delete("/api/watchlists/Emtia").status_code == 400
+
+    # Başarılı silme
+    client.put("/api/watchlists/SilBeni", json={"symbols": ["AAPL"]})
+    assert client.delete("/api/watchlists/SilBeni").status_code == 200
+    assert "SilBeni" not in [item["name"] for item in client.get("/api/watchlists").json()]
+
+
+def test_watchlists_security_only_put_delete(client):
+    # POST ile değişiklik yapılamaz (404 veya 405)
+    res = client.post("/api/watchlists/Form", json={"symbols": ["AAPL"]})
+    assert res.status_code in (404, 405)
