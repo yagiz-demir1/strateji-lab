@@ -622,3 +622,15 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-12-01 · Finansal sayıların biçimlendirilmesinde JavaScript'in yerleşik 'Intl' (toLocaleString) yeteneklerinden faydalanıldı.
 
 - **Neden:** Türkçe ondalık virgül, binlik nokta ve sayısal kısaltmaların tarayıcı ortamında tutarlı ve performanslı bir şekilde yapılması için en güvenilir yöntem budur.
+
+## 2026-12-01 · Başarısız denemeden sonra ajan kendini yeniden başlatır
+
+- **Neden:** G-091'in ilk denemesi 04:02 UTC'de başarısız oldu; ajan sadece öneri açınca kendini yeniden başlatıyordu ve
+  saatlik zamanlanmış çalışma bu depoda gelmediği için 5,5 saat boş kaldı.
+- **Karar:** `ajan.yml`'de `basarisiz_tekrar` işi: deneme başarısızsa (kota dolmadıysa, Google meşgul değilse) ve
+  taslakta bu görev için 3'ten az başarısızlık varsa hemen yeni çalışma başlatır. Sınır görevin kendisi: 3. başarısızlıkta
+  ajan o görevde durur, taslak yazmaz, zincir biter. Ücretsiz modeller doluysa ya da meşgulse yeniden denemeler ücretli
+  yedeğe geçebilir (en fazla görev başına iki ek deneme).
+- Günlük kota türü belli oldu (01.12 gece): `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, yani istek sayısı
+  (token değil); istekleri küçültmek kotayı artırmaz.
+
