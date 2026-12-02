@@ -573,3 +573,148 @@ def test_watchlists_security_only_put_delete(client):
     # POST ile değişiklik yapılamaz (404 veya 405)
     res = client.post("/api/watchlists/Form", json={"symbols": ["AAPL"]})
     assert res.status_code in (404, 405)
+
+
+# --- G-094: strateji testi API'si (Claude yazdı, 02.12) ---
+
+import stratlab.web.app as web_app
+from stratlab.results.db import count_trials
+from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
+
+BASE = "http://127.0.0.1:8000"
+OWN_PAGE = {"Origin": BASE}
+ABOVE_START = '''
+@strateji(ad="Ilk gunden sonra", parametreler={"esik": 100.5})
+def ustunde(f, g, p):
+    return f.close > p.esik, f.close < p.esik
+'''
+NEVER = '''
+@strateji(ad="Hic girmez")
+def hic(f, g, p):
+    return f.close < 0, f.close < 0
+'''
+
+
+def in_process(code, prices, params=None, timeout=10.0, memory_mb=1024):
+    """Testlerde hızlı olsun diye stratejiyi aynı süreçte çalıştırır (ayrı süreç G-093'ün testlerinde)."""
+    strategy = compile_strategy(code)
+    params = params or {}
+    return {"name": strategy.name, "params": {**strategy.params, **params}, "direction": strategy.direction,
+            "positions": strategy.positions(prices, **params), "lookahead": lookahead_dates(strategy, prices, **params)}
+
+
+@pytest.fixture
+def strategy_app(source, tmp_path, monkeypatch):
+    monkeypatch.setattr(web_app, "run_strategy_code", in_process)
+    return create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "sonuclar.sqlite")
+
+
+def post_test(client, headers=OWN_PAGE, **body):
+    return client.post("/api/strategy/test", json={"code": ABOVE_START, "symbol": "THYAO.IS", **body}, headers=headers)
+
+
+def test_strategy_test_returns_metrics_curves_and_trades(strategy_app):
+    data = post_test(TestClient(strategy_app, base_url=BASE), cost_bps=0).json()
+    assert data["name"] == "Ilk gunden sonra" and data["params"] == {"esik": 100.5} and data["warning"] is None
+    assert set(data["metrics"]) == {"total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown",
+                                    "trades", "hit_rate"}
+    assert set(data["benchmark"]) == {"total_return", "sharpe", "max_drawdown"}
+    times = [c["time"] for c in TestClient(strategy_app).get("/api/candles?symbol=THYAO.IS").json()["candles"]]
+    assert [p["time"] for p in data["equity"]] == times == [p["time"] for p in data["benchmark_equity"]]
+    assert data["metrics"]["trades"] == 1
+    # Kapanış 100…109; ilk gün 100 < 100,5: işlem 2. gün (101) açılır, açık kalır (çıkış null; getiri son kapanışa).
+    assert data["trades"] == [{"giris_tarihi": "2024-01-02", "giris_fiyati": 101.0, "cikis_tarihi": None,
+                               "cikis_fiyati": None, "yon": "uzun", "getiri": pytest.approx(109 / 101 - 1), "gun": 8}]
+    assert isinstance(data["trades"][0]["gun"], int)
+    assert data["metrics"]["total_return"] == pytest.approx(109 / 101 - 1)  # maliyet 0
+    assert data["benchmark"]["total_return"] == pytest.approx(109 / 100 - 1)
+    assert data["lookahead"] == [] and data["trials"] == 1
+
+
+def test_values_that_cannot_be_computed_are_null(strategy_app):
+    data = post_test(TestClient(strategy_app, base_url=BASE), code=NEVER).json()
+    assert data["trades"] == [] and data["metrics"]["trades"] == 0
+    assert data["metrics"]["hit_rate"] is None  # işlem yok: isabet oranı hesaplanamaz (NaN → null)
+
+
+def test_trials_are_counted_per_test_with_screen_source(strategy_app, tmp_path):
+    client = TestClient(strategy_app, base_url=BASE)
+    assert [post_test(client).json()["trials"] for _ in range(3)] == [1, 2, 3]
+    assert count_trials(str(tmp_path / "sonuclar.sqlite"), "gelistirme", source="ekran") == 3
+
+
+def test_results_db_defaults_to_environment_variable(source, tmp_path, monkeypatch):
+    monkeypatch.setattr(web_app, "run_strategy_code", in_process)
+    monkeypatch.setenv("STRATLAB_SONUC_DB", str(tmp_path / "ortam.sqlite"))
+    app = create_app(source=source, store_root=tmp_path / "depo")
+    assert post_test(TestClient(app, base_url=BASE)).status_code == 200
+    assert count_trials(str(tmp_path / "ortam.sqlite"), "gelistirme", source="ekran") == 1
+
+
+def test_strategy_errors_become_400_and_are_not_counted(strategy_app, tmp_path, monkeypatch):
+    def fails(*args, **kwargs):
+        raise ValueError("Strateji 10.0 saniyede bitmedi (zaman sınırı).")
+
+    monkeypatch.setattr(web_app, "run_strategy_code", fails)
+    response = post_test(TestClient(strategy_app, base_url=BASE))
+    assert response.status_code == 400 and "zaman sınırı" in response.json()["detail"]
+    assert count_trials(str(tmp_path / "sonuclar.sqlite"), "gelistirme", source="ekran") == 0
+
+
+def test_unknown_symbol_and_non_daily_timeframe(strategy_app):
+    client = TestClient(strategy_app, base_url=BASE)
+    assert post_test(client, symbol="YOKBOYLE").status_code == 404
+    for timeframe in ("1w", "1h"):
+        response = post_test(client, timeframe=timeframe)
+        assert response.status_code == 400 and "günlük" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("base_url, origin, status", [
+    (BASE, None, 200),                                    # Origin yok (ör. komut satırı): kabul
+    (BASE, BASE, 200),
+    ("http://localhost:8000", "http://localhost:8000", 200),
+    (BASE, "http://localhost:8000", 200),                 # aynı bilgisayar, aynı port
+    (BASE, "https://kotu.example", 403),
+    (BASE, "null", 403),
+    (BASE, "http://127.0.0.1:9999", 403),                 # başka port
+    (BASE, "https://127.0.0.1:8000", 403),                # başka şema
+    ("http://kotu.example:8000", "http://kotu.example:8000", 403),  # DNS yeniden bağlama
+    ("http://kotu.example:8000", None, 403),
+])
+def test_code_runs_only_for_requests_from_our_own_page(strategy_app, monkeypatch, base_url, origin, status):
+    calls = []
+    monkeypatch.setattr(web_app, "run_strategy_code", lambda *a, **k: calls.append(1) or in_process(*a, **k))
+    headers = {"Origin": origin} if origin else {}
+    response = post_test(TestClient(strategy_app, base_url=base_url), headers=headers)
+    assert response.status_code == status, response.text
+    assert len(calls) == (1 if status == 200 else 0)  # reddedilen istekte kod hiç çalışmaz
+
+
+def test_form_body_is_refused(strategy_app, monkeypatch):
+    calls = []
+    monkeypatch.setattr(web_app, "run_strategy_code", lambda *a, **k: calls.append(1))
+    response = TestClient(strategy_app, base_url=BASE).post(
+        "/api/strategy/test", content="code=x&symbol=THYAO.IS",
+        headers={**OWN_PAGE, "Content-Type": "application/x-www-form-urlencoded"})
+    assert response.status_code in (400, 415, 422) and calls == []
+
+
+def test_stale_data_warning_is_passed_through(tmp_path, monkeypatch):
+    """Veri yenilenemezse test eski veriyle yapılır ve uyarı mum API'sindeki gibi döner."""
+    monkeypatch.setattr(web_app, "run_strategy_code", in_process)
+    source = CountingSource()
+    store = tmp_path / "depo"
+    client = TestClient(create_app(source=source, store_root=store, results_db=tmp_path / "s.sqlite"), base_url=BASE)
+    monkeypatch.setattr(web_app, "today", lambda: pd.Timestamp("2024-01-12").date())
+    assert post_test(client, symbol="AAPL").json()["warning"] is None
+    make_store_old(store)  # AAPL'nin deposu eskidi
+    monkeypatch.setattr(web_app, "today", lambda: pd.Timestamp("2024-01-20").date())
+    source.error = ConnectionError("bağlantı yok")
+    data = post_test(client, symbol="AAPL").json()
+    assert "güncellenemedi" in data["warning"] and len(data["equity"]) == 10
+
+
+def test_unix_seconds_is_shared_by_candles_and_strategy_curves():
+    index = pd.DatetimeIndex(["2024-01-01", "2024-01-02"])
+    assert web_app.unix_seconds(index) == [1704067200, 1704153600]
+    assert web_app.unix_seconds(index.tz_localize("Europe/Istanbul")) == [1704056400, 1704142800]
