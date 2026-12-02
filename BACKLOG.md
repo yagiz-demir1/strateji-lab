@@ -112,7 +112,7 @@ Sıra (2026-12-01, Yağız: önce gerekli işler): çekirdek doğrulama olduğu 
 
 **Örnek girdi → çıktı:** `run_strategy_code("import os\n…", fiyatlar)` → `ValueError: İzin verilmeyen içe aktarma: os (izinli: math, statistics, numpy, pandas)`; `while True: pass` içeren strateji, `timeout=3` → 3 saniye sonra `ValueError: … (zaman sınırı)`.
 
-## [ ] G-094: Web API: strateji testi
+## [x] G-094: Web API: strateji testi
 
 Önce G-093 bitmeli.
 

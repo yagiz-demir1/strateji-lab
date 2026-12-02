@@ -10,6 +10,8 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/watchlists`: hazır ve kullanıcı izleme listeleri.
 - `PUT /api/watchlists/{ad}`: kullanıcı listesi kaydeder.
 - `DELETE /api/watchlists/{ad}`: kullanıcı listesi siler.
+- `POST /api/strategy/test`: ekranda yazılan Python stratejisini seçili sembolde test eder (G-094). Kod çalıştıran
+  istek sadece kendi sayfamızdan kabul edilir (`check_own_page`, KARARLAR 29.11).
 - `GET /`: ön yüz.
 
 Çekirdek (veri, göstergeler, motor) burada tekrar yazılmaz; sadece çağrılır.
@@ -17,10 +19,12 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 
 import math
 import mimetypes
+import os
 import threading
 import time
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -34,7 +38,12 @@ from stratlab.data.store import read_prices, store_path, update_store
 from stratlab.data.symbols import get_symbol, load_symbols
 import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from stratlab.indicators import registry
+from stratlab.engine.backtest import run_backtest, run_buy_and_hold
+from stratlab.metrics import equity_metrics, hit_rate, trade_count
+from stratlab.results.db import count_trials, log_trial
+from stratlab.strategies.sandbox import run_strategy_code
 import stratlab.ui.watchlists as watchlists
+from stratlab.ui.workshop import trade_list
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -52,6 +61,11 @@ REFRESH_HOURLY_AFTER = timedelta(hours=1)
 
 SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices")
 
+# Kod çalıştıran istekleri kabul eden adlar (sadece bu bilgisayar; KARARLAR 29.11). Sunucuya geçince burası değişir.
+OWN_HOSTS = ("127.0.0.1", "localhost")
+# Deneme kaydı (aşırı uyum koruması, G-039): ekrandan yapılan her strateji testi bir deneme.
+DEFAULT_RESULTS_DB = "results/sonuclar.sqlite"
+
 # Windows'ta kayıt defteri .js dosyalarını "text/plain" yapabiliyor; tarayıcı o zaman JavaScript
 # modüllerini yüklemez ve sayfa boş kalır. Türü burada sabitliyoruz.
 mimetypes.add_type("text/javascript", ".js")
@@ -62,6 +76,15 @@ mimetypes.add_type("text/css", ".css")
 class WatchlistUpdate(BaseModel):
     """İzleme listesi güncelleme verisi (G-083)."""
     symbols: list[str]
+
+
+class StrategyTest(BaseModel):
+    """Strateji testi isteği (G-094). JSON olmalı: başka sitenin formu JSON gönderemez."""
+    code: str
+    symbol: str
+    timeframe: str = "1d"
+    params: dict[str, Any] = {}
+    cost_bps: float = 10.0
 
 
 def today() -> date:
@@ -86,6 +109,64 @@ def clean_candles(df: pd.DataFrame) -> pd.DataFrame:
     return data
 
 
+def unix_seconds(index) -> list[int]:
+    """Zamanlar → UNIX saniyesi (UTC). Saat dilimi olmayan tarihler (günlük veri) UTC gece yarısı sayılır.
+
+    Mumlar, göstergeler ve sermaye eğrileri aynı çeviriyi kullanır; böylece noktalar mumlarla hizalanır.
+    """
+    index = pd.DatetimeIndex(index)
+    index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
+    # asi8 indeksin birimine bağlı (pandas 3'te ns olmayabilir); farkı saniyeye bölmek her birimde doğru.
+    return [int(t) for t in (index - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)]
+
+
+def finite_or_none(value) -> float | None:
+    """JSON'a yazılabilen sayı: NaN ve sonsuz → None (null)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def series_to_points(series: pd.Series) -> list[dict]:
+    """Seri → [{time, value}] (boş değerler atlanır)."""
+    return [{"time": t, "value": v} for t, v in zip(unix_seconds(series.index), map(finite_or_none, series))
+            if v is not None]
+
+
+def trade_to_json(row: dict) -> dict:
+    """İşlem listesi satırı (G-070) → JSON: tarihler YYYY-AA-GG, gün tam sayı, boş değerler null."""
+    out = {}
+    for key, value in row.items():
+        if isinstance(value, pd.Timestamp):
+            out[key] = value.date().isoformat()
+        elif isinstance(value, str):
+            out[key] = value
+        else:
+            number = finite_or_none(value)
+            out[key] = int(number) if key == "gun" and number is not None else number
+    return out
+
+
+def check_own_page(request: Request) -> None:
+    """Kod çalıştıran istek sadece kendi sayfamızdan gelebilir; değilse 403 (KARARLAR 29.11).
+
+    - Host adı 127.0.0.1 ya da localhost olmalı: başka bir ad bu bilgisayarı gösterse bile (DNS yeniden bağlama)
+      kabul edilmez.
+    - Origin varsa aynı bilgisayar ve aynı port (http) olmalı; "null" ya da başka site reddedilir. Origin
+      yoksa (komut satırı) kabul edilir: tarayıcılar POST isteğinde Origin'i her zaman gönderir.
+    """
+    host, port = request.url.hostname, request.url.port
+    if host not in OWN_HOSTS:
+        raise HTTPException(403, "Bu istek sadece bu bilgisayardaki sayfadan kabul edilir.")
+    origin = request.headers.get("origin")
+    if origin is not None:
+        allowed = {f"http://{name}" + (f":{port}" if port else "") for name in OWN_HOSTS}
+        if origin not in allowed:
+            raise HTTPException(403, "Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir.")
+
+
 def candles_to_json(df: pd.DataFrame) -> list[dict]:
     """OHLCV tablosunu grafiğin beklediği listeye çevirir: [{time, open, high, low, close, volume}].
 
@@ -99,22 +180,24 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
     if df.empty:
         return []
     data = clean_candles(df)
-    # asi8 indeksin birimine bağlı (pandas 3'te ns olmayabilir); farkı saniyeye bölmek her birimde doğru.
-    seconds = (data.index - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)
     return [
-        {"time": int(t), "open": o, "high": h, "low": low, "close": c, "volume": v}
-        for t, o, h, low, c, v in zip(seconds, data["open"], data["high"], data["low"], data["close"], data["volume"])
+        {"time": t, "open": o, "high": h, "low": low, "close": c, "volume": v}
+        for t, o, h, low, c, v in zip(unix_seconds(data.index), data["open"], data["high"], data["low"],
+                                      data["close"], data["volume"])
     ]
 
 
-def create_app(source=None, store_root=None, hourly_source=None, financials_source=None) -> FastAPI:
+def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
+               results_db=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
     store_root: veri deposu klasörü; yoksa `STRATLAB_DEPO_DIR` ya da `.cache/depo`.
     hourly_source: saatlik fiyat kaynağı (`load_hourly` biçiminde); testlerde sahte kaynak verilir.
     financials_source: finansal tablo kaynağı (`get_financials` biçiminde); testlerde sahte kaynak verilir.
+    results_db: deneme veritabanı (G-094); yoksa `STRATLAB_SONUC_DB` ya da `results/sonuclar.sqlite`.
     """
+    results_db = str(results_db or os.environ.get("STRATLAB_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="strateji-lab", docs_url=None, redoc_url=None, openapi_url=None)
 
     # Aynı sembol için aynı anda gelen istekler (ör. iki tıklama) birlikte indirmesin: sembol başına kilit.
@@ -260,10 +343,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         for p_name, spec in defn.param_specs.items():
             final_params[p_name] = params.get(p_name, spec.get("default"))
 
-        # Zaman indeksinin UNIX saniyesine çevrilmesi
-        idx = pd.DatetimeIndex(result_df.index)
-        idx = idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC")
-        times = (idx - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)
+        times = unix_seconds(result_df.index)
 
         # Çıktıların formatlanması (NaN değerlerin elenmesi)
         series = []
@@ -273,7 +353,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 vals = result_df[out].to_numpy(float)
                 for t, v in zip(times, vals):
                     if math.isfinite(v):
-                        pts.append({"time": int(t), "value": float(v)})
+                        pts.append({"time": t, "value": float(v)})
             series.append({"output": out, "points": pts})
 
         return {
@@ -344,6 +424,53 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
         watchlists.delete_watchlist(name)
         return {"status": "ok"}
+
+    @app.post("/api/strategy/test")
+    def strategy_test(request: Request, body: StrategyTest) -> dict:  # async değil: test sunucuyu bekletmesin
+        """Python stratejisini seçili sembolün günlük verisinde test eder; her test bir deneme sayılır (G-094)."""
+        check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
+        try:
+            get_symbol(body.symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
+        if body.timeframe != "1d":
+            raise HTTPException(400, "Strateji testi şimdilik sadece günlük (1d) veride yapılır.")
+
+        df, warning = read_or_download(body.symbol, "1d")
+        prices = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlar
+        if prices.empty:
+            raise HTTPException(502, f"{body.symbol} için veri yok.")
+        prices.index = prices.index.tz_localize(None)  # günlük veri: saat dilimsiz tarih (çekirdekteki gibi)
+        try:
+            result = run_strategy_code(body.code, prices, params=body.params)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+
+        close, positions = prices["close"], result["positions"]
+        equity = run_backtest(close, positions, cost_bps=body.cost_bps)["equity"]
+        benchmark = run_buy_and_hold(close, cost_bps=body.cost_bps)["equity"]
+        metrics = {**equity_metrics(equity), "trades": trade_count(positions), "hit_rate": hit_rate(close, positions)}
+        bench = equity_metrics(benchmark)
+        trades = trade_list(prices, positions)
+
+        log_trial(results_db, {
+            "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": result["params"],
+            "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
+            "period": "gelistirme", "source": "ekran",
+        })
+        return {
+            "name": result["name"],
+            "params": result["params"],
+            "direction": result["direction"],
+            "warning": warning,
+            "metrics": {key: (int(value) if key == "trades" else finite_or_none(value)) for key, value in metrics.items()},
+            "benchmark": {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "max_drawdown")},
+            "equity": series_to_points(equity),
+            "benchmark_equity": series_to_points(benchmark),
+            "trades": [trade_to_json(row) for row in trades.to_dict("records")],
+            "lookahead": [pd.Timestamp(day).date().isoformat() for day in result["lookahead"]],
+            "trials": count_trials(results_db, "gelistirme", source="ekran"),
+        }
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

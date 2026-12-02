@@ -700,3 +700,10 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Ölçüm (01.12):** CI "Testler" ~126 sn → ~66 sn (iki paralel iş + kurulu paket önbelleği; kurulum 28 → 9 sn). Ajan görev başına: iş akışındaki tekrar test (~50 sn) ve ajan içindeki ikinci çalıştırmalar (~55 sn × 1–3) kalktı.
 - **Tarayıcı testlerinde bekleme sınırı 10 sn** (Playwright varsayılanı 30 sn; `tests/tarayici/sayfa.py`, `DEFAULT_TIMEOUT`). Ekran bozulunca her test 30 sn bekliyordu: ajanın G-084 denemesi bu yüzden 28 dakika sürdü. Sayfa sahte veriyle yerelde 1–2 sn'de geliyor.
 
+## 2026-12-02 · G-094 Claude'da; kod çalıştıran isteklerin denetimi tek fonksiyonda
+
+- **Karar:** G-094'ü ajan 3 denemede yapamadı (`app.py`'yi baştan yazıp mum, haftalık grafik ve Finansallar API'lerini bozdu); Yağız'ın onayıyla Claude yaptı. Mevcut `app.py`'ye sadece görevin parçaları eklendi.
+- Kod çalıştıran isteklerin denetimi tek fonksiyonda: `check_own_page` (Host 127.0.0.1/localhost; Origin varsa aynı bilgisayar ve port, `http`). İzinli adlar `OWN_HOSTS`. Sunucuya geçişte değişecek yer burası.
+- Zaman → UNIX saniyesi çevirisi tek fonksiyonda (`unix_seconds`): mumlar, göstergeler ve sermaye eğrileri aynı noktalara denk gelir.
+- Durma noktası (01.12): G-093 ve G-094 bitti; bekleyen görev yok, ajan boşta biter.
+
