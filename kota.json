@@ -1,49 +1,13 @@
 {
-  "gun": "2026-12-01",
+  "gun": "2026-12-02",
   "modeller": {
     "cursor": {
       "ok": 0,
       "busy": 0,
       "full": true,
       "last": "full"
-    },
-    "gemini-3.8-flash": {
-      "ok": 0,
-      "busy": 26,
-      "full": true,
-      "last": "full"
-    },
-    "gemini-3-flash-preview": {
-      "ok": 27,
-      "busy": 4,
-      "full": true,
-      "last": "full"
-    },
-    "gemini-3.7-flash": {
-      "ok": 0,
-      "busy": 8,
-      "full": true,
-      "last": "full"
-    },
-    "gemini-3.5-flash": {
-      "ok": 3,
-      "busy": 10,
-      "full": true,
-      "last": "full"
-    },
-    "gemini-3.6-flash": {
-      "ok": 4,
-      "busy": 12,
-      "full": true,
-      "last": "full"
-    },
-    "gemini-3.8-flash (ücretli)": {
-      "ok": 8,
-      "busy": 26,
-      "full": false,
-      "last": "ok"
     }
   },
   "on_kontrol": [],
-  "guncelleme": "2026-12-01T23:12:51.591230+00:00"
+  "guncelleme": "2026-12-02T14:06:12.052511+00:00"
 }
