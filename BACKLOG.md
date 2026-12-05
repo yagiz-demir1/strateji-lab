@@ -21,6 +21,31 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-104: Web ekranı: gösterge ayarları penceresi (parametre, renk, kalınlık)
+
+**Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
+
+**Hedef:** Grafikteki bir göstergenin parametreleri (ör. SMA uzunluğu 20 → 50), çizgi renkleri ve kalınlıkları bir pencereden değiştirilebilsin; ayarlar sayfa yenilenince korunsun.
+
+**Bitme şartı (test):**
+- `indicators.js` (saf mantık, `tests/js/indicators.test.mjs`):
+  - `defaultParams(def)`: tanımdaki varsayılanlar.
+  - `validateParams(def, değerler)` → `{params, errors}`: sayı olmayan, tam sayı beklenirken ondalık ve min–max dışı değer hata verir; hata yoksa sayıya çevrilmiş parametreler.
+  - `outputStyle(def, stil, çıktı, sıra)` → `{color, lineWidth}`: stil yoksa ya da geçersizse (ör. `"red"`, kalınlık 9) varsayılan renk ve 1,5 kalınlık; histogram gri.
+  - `paramLabel(anahtar)`: `window` → "Uzunluk" gibi Türkçe adlar; bilinmeyen anahtar aynen.
+- Tarayıcı (`tests/tarayici/test_gostergeler.py`):
+  - Gösterge satırındaki ⚙ düğmesi pencereyi açar; başlıkta göstergenin adı, alanlarda mevcut değerler.
+  - Geçersiz değer (SMA uzunluğu 0) hata gösterir, pencere açık kalır, gösterge değişmez.
+  - Uzunluk 50 ve renk `#ff0000` → etiket "(50)", değer yeni parametreyle hesaplanır, değer rengi kırmızı; yenileyince ayarlar durur.
+  - "Varsayılanlar" alanları varsayılana döndürür; "İptal" ve Esc değişiklik yapmadan kapatır.
+  - Aynı göstergenin aynı parametrelerle ikinci kopyası yapılamaz (hata).
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/js/indicators.js`, `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `tests/js/indicators.test.mjs`, `tests/tarayici/test_gostergeler.py`.
+
+**Kapsam dışı:** Sunucu tarafı (parametre sınırları zaten `/api/indicators`'tan geliyor ve `/api/indicator` doğruluyor), seviye çizgilerini (RSI 30/70) değiştirme, göstergeyi gizleme.
+
+**Örnek girdi → çıktı:** `validateParams(smaTanımı, {window: "0"})` → `errors: ["Uzunluk 1 ile 500 arasında olmalı."]`
+
 ## [x] G-103: Web ekranı: kayıtlı stratejilerim (Python kodunu kaydetme ve açma)
 
 **Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.

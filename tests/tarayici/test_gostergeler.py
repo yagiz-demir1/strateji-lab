@@ -80,3 +80,100 @@ def test_indicators_are_redrawn_when_the_symbol_changes(app):
         " return t.includes('(14)') && t !== old; }", arg=first)
     assert app.page.locator("#grafik").get_attribute("data-bolme-sayisi") == "2"
     assert app.problems == []
+
+
+# --- G-104: gösterge ayarları penceresi -----------------------------------------------------------
+
+DIALOG = "#gosterge-ayarlari"
+
+
+def add_sma(app):
+    app.page.click("#gostergeler")
+    app.page.click('button[data-gosterge="sma"]')
+
+
+def legend_has(app, text):
+    app.page.wait_for_function("(t) => document.getElementById('gosterge-listesi').innerText.includes(t)", arg=text)
+
+
+def value_color(app, row=0):
+    return app.page.locator("#gosterge-listesi .gosterge-satiri").nth(row).locator(".degerler span").first.evaluate(
+        "(el) => getComputedStyle(el).color")
+
+
+def test_indicator_settings_change_params_and_color(app):
+    app.open()
+    add_sma(app)
+    legend_has(app, "(20)")
+    before = app.page.inner_text("#gosterge-listesi .degerler")
+    assert value_color(app) == "rgb(41, 98, 255)"  # varsayılan mavi (#2962ff)
+
+    app.page.click('button[data-ayar="sma"]')
+    app.page.wait_for_selector(DIALOG, state="visible")
+    assert "Basit Hareketli Ortalama" in app.page.inner_text(f"{DIALOG} h2")
+    assert app.page.input_value(f'{DIALOG} input[data-param="window"]') == "20"
+    assert app.page.input_value(f'{DIALOG} input[data-renk="sma"]') == "#2962ff"
+
+    app.page.fill(f'{DIALOG} input[data-param="window"]', "0")  # geçersiz: pencere açık kalır, gösterge değişmez
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function("() => document.getElementById('gosterge-ayar-hata').innerText.includes('1 ile 500')")
+    assert app.page.is_visible(DIALOG)
+    assert "(20)" in app.page.inner_text("#gosterge-listesi")
+
+    app.page.fill(f'{DIALOG} input[data-param="window"]', "50")
+    app.page.fill(f'{DIALOG} input[data-renk="sma"]', "#ff0000")
+    app.page.select_option(f'{DIALOG} select[data-kalinlik="sma"]', "3")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_selector(DIALOG, state="hidden")
+    legend_has(app, "(50)")
+    app.page.wait_for_function(
+        "(old) => document.querySelector('#gosterge-listesi .degerler').innerText !== old", arg=before)
+    assert value_color(app) == "rgb(255, 0, 0)"
+    saved = app.page.evaluate("() => JSON.parse(localStorage.getItem('stratlab.gostergeler'))")
+    assert saved == [{"name": "sma", "params": {"window": 50}, "style": {"sma": {"color": "#ff0000", "lineWidth": 3}}}]
+
+    app.page.reload()
+    app.wait_until_ready()
+    legend_has(app, "(50)")
+    assert value_color(app) == "rgb(255, 0, 0)"
+    assert app.problems == []
+
+
+def test_indicator_settings_defaults_cancel_and_duplicates(app):
+    app.open()
+    add_sma(app)
+    legend_has(app, "(20)")
+
+    app.page.click('button[data-ayar="sma"]')
+    app.page.fill(f'{DIALOG} input[data-param="window"]', "77")
+    app.page.keyboard.press("Escape")  # Esc: değişiklik yok
+    app.page.wait_for_selector(DIALOG, state="hidden")
+    assert "(77)" not in app.page.inner_text("#gosterge-listesi")
+
+    app.page.click('button[data-ayar="sma"]')
+    assert app.page.input_value(f'{DIALOG} input[data-param="window"]') == "20"
+    app.page.fill(f'{DIALOG} input[data-param="window"]', "30")
+    app.page.fill(f'{DIALOG} input[data-renk="sma"]', "#00ff00")
+    app.page.click("#gosterge-ayar-varsayilan")
+    assert app.page.input_value(f'{DIALOG} input[data-param="window"]') == "20"
+    assert app.page.input_value(f'{DIALOG} input[data-renk="sma"]') == "#2962ff"
+    app.page.fill(f'{DIALOG} input[data-param="window"]', "30")
+    app.page.click("#gosterge-ayar-iptal")  # İptal: değişiklik yok
+    app.page.wait_for_selector(DIALOG, state="hidden")
+    assert "(30)" not in app.page.inner_text("#gosterge-listesi")
+
+    app.page.click('button[data-ayar="sma"]')  # SMA 20 → 50, sonra ikinci SMA (20) eklenir
+    app.page.fill(f'{DIALOG} input[data-param="window"]', "50")
+    app.page.click("#gosterge-ayar-tamam")
+    legend_has(app, "(50)")
+    add_sma(app)
+    legend_has(app, "(20)")
+    app.page.locator('button[data-ayar="sma"]').nth(1).click()
+    app.page.fill(f'{DIALOG} input[data-param="window"]', "50")  # ilkiyle aynı: kabul edilmez
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function("() => document.getElementById('gosterge-ayar-hata').innerText.includes('zaten var')")
+    assert app.page.is_visible(DIALOG)
+    app.page.click("#gosterge-ayar-iptal")
+    text = app.page.inner_text("#gosterge-listesi")
+    assert "(50)" in text and "(20)" in text
+    assert app.problems == []
