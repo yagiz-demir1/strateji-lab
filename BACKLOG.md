@@ -21,6 +21,40 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-097: Araştırma ajanı çekirdeği: aday değerlendirme ve araştırma döngüsü
+
+**Yapan:** Claude (Yağız onayı, 05.12: araştırma bilgisayarda çalışır, adaylar Python kodudur). Ajan bu görevi almaz.
+
+**Hedef:** Bir araştırma isteği için aday Python stratejileri sırayla değerlendirilsin ve kaydedilsin. Her aday bir varlık evreninde (ör. BIST 30) sadece geliştirme döneminde test edilir. Bakılanlar: geleceğe bakma, eşit ağırlıklı portföy olarak al-tut'a karşı sonuç, kayan pencere, iki kat maliyet ve deflated Sharpe (bütün araştırma denemeleri sayılır). Final dönemi her aday için bir kez açılır. Adayları yazan dil modeli bu görevde yok; arayüzü (`Proposer`) ve testler için sahte modeli var.
+
+**Bitme şartı (test):**
+- `sandbox.run_strategy_code_many(kod, {sembol: fiyatlar}, ...)`: kod tek alt süreçte bütün sembollerde çalışır. Döner: `name`, `params`, `direction`, `positions` (sembol başına), `errors` (çalışmayan semboller), `lookahead` (ilk birkaç sembolde geleceğe bakan günler). Derleme hatası ya da hiçbir sembolde çalışmama → `ValueError`.
+- `research.evaluate.evaluate_candidate(frames, positions, cost_bps)`:
+  - Strateji ağırlığı = pozisyon / o gün fiyatı olan varlık sayısı. Al-tut eşit ağırlıklıdır. Motor `run_portfolio`'dur. Her gün tam pozisyonda olan strateji al-tut ile aynı sonucu verir.
+  - Döner:
+    - `metrics`: beş sermaye metriği ve işlem sayısı; `benchmark`;
+    - `stats`: al-tut'a göre fazla günlük getirinin Sharpe'ı, çarpıklığı, basıklığı ve gün sayısı;
+    - `windows`: 3 yıl eğitim, 1 yıl test penceresi; her test yılında strateji ve al-tut getirisi, `beat`;
+    - `cost`: iki kat maliyetle al-tut'a göre fark;
+    - `curves`: haftalık örneklenmiş sermaye eğrileri.
+- `research.store`: `research_sessions` ve `research_candidates` tabloları (sonuç veritabanında). Oturum oluşturma, durum güncelleme, aday ekleme; final sonucu aday başına bir kez yazılır (ikincisi `ValueError`).
+- `research.session.run_session(db, oturum, proposer, frames, stop=None, runner=...)`:
+  - `proposer.propose(istek, geçmiş, adet)` ile adaylar alınır.
+  - Bütçe kadar aday değerlendirilir. Hatalı aday kaydedilir ama bütçeden ve deneme sayısından düşmez; deneme sınırı bütçenin 2 katıdır.
+  - Her değerlendirilen aday `log_trial(..., source="arastirma", period="gelistirme")` ile sayılır.
+  - Geçmiş, sonraki öneriye özetle verilir. `stop` olayı döngüyü durdurur. Durumlar: `calisiyor`, `bitti`, `durduruldu`, `hata`.
+- `research.session.session_summary(db, oturum)`:
+  - Adayların deflated Sharpe'ı, bütün araştırma oturumlarındaki değerlendirilmiş adaylarla hesaplanır (N ve Sharpe varyansı).
+  - Karar: `hata`, `geleceğe bakıyor`, `final testine hazır` (deflated Sharpe ≥ 0,95 ve pencerelerin en az yarısında al-tut'tan iyi), `zayıf`.
+- `research.session.final_test(db, aday, tüm_frames, cutoff, runner=...)`: kod bütün veride çalışır, pozisyonlar final günlerine kesilir, sonuç bir kez kaydedilir ve `period="final"` denemesi sayılır.
+- Testler: `tests/test_research.py`.
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/sandbox.py`, `src/stratlab/research/` (yeni: `__init__.py`, `evaluate.py`, `store.py`, `session.py`), `tests/test_research.py`.
+
+**Kapsam dışı:** Gemini bağlantısı (G-098). Web API'si ve araştırma sayfası (G-099). Parametre optimizasyonu.
+
+**Örnek girdi → çıktı:** Sahte model "her gün tam pozisyon" stratejisi önerir → aday kaydedilir, sonuç al-tut ile aynı, fazla getiri Sharpe'ı 0, karar `zayıf`; `trials` tablosunda 1 `arastirma` denemesi.
+
 ## [x] G-096: Web ekranı: çizim araçları 1 (trend çizgisi, yatay çizgi)
 
 **Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
