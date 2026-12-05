@@ -21,6 +21,33 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-102: Web ekranı: Finansallar grafikleri ve bilgi kutuları
+
+**Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
+
+**Hedef:** Onaylanan Finansallar taslağındaki iki grafik ve sağdaki iki bilgi kutusu eklensin:
+- "Hasılat ve net kâr" grafiği: yıl ya da çeyrek başına iki çubuk.
+- "Serbest nakit akışı" grafiği: değerleri yazılı çubuklar; eksi değer kırmızı ve sıfır çizgisinin altında.
+- Bilgi kutuları: varlık türüne göre bu sekmede ne olduğu; verinin kaynağı.
+
+**Bitme şartı (test):**
+- `financial-charts.js` (saf, Node testleri):
+  - `barChartSvg({categories, series, divisor, valueLabels, signColors})`: bir SVG metni döndürür.
+    - Her eksik olmayan değer için bir çubuk (`rect.cubuk`, `data-seri`, `data-kategori`).
+    - Eksi çubuk sıfır çizgisinin altında. Eksik değerde çubuk yok, `–` etiketi var.
+    - Değer etiketleri tablonun biriminde.
+  - `missingNote(kategoriler, değerler)`: "2020 verisi bulunamadı: çubuk yok, değer –".
+- Ekran:
+  - Grafikler özet kartlarının altında; birim tablonunkiyle aynı (ör. "milyar ₺"). Dönem (yıllık, çeyreklik) değişince grafikler de değişir.
+  - Finansal tablosu olmayan varlıkta (emtia vb.) grafikler gizli, bilgi kutuları görünür.
+- Testler: `tests/js/financial-charts.test.mjs`, `tests/tarayici/test_finansallar.py`'ye ek.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/js/financial-charts.js` (yeni), `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, testler.
+
+**Kapsam dışı:** Endeks bileşenleri ve döviz faizleri (taslaktaki bilgi kutusunda geçiyor; veri yok). Grafiğe tıklayıp ayrıntı.
+
+**Örnek girdi → çıktı:** THYAO yıllık (2022–2024): hasılat ve net kâr için 6 çubuk; serbest nakit akışında "40", "65", "80" etiketli 3 çubuk; birim "milyar ₺".
+
 ## [x] G-101: Web ekranı: tarayıcı sayfası
 
 **Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
@@ -355,7 +382,7 @@ Ekranın parçaları:
 - **Kodu ayrı süreçte çalıştırma ve strateji testi API'si:** G-093, G-094 olarak göreve çevrildi (01.12).
 - **Strateji testi paneli:** G-095 olarak yapıldı (05.12).
 - **Kayıtlı stratejilerim:** kod dosya olarak kaydedilir ve yüklenir. Toplu çalıştırma ve deneylerde kullanılır (G-072 ile).
-- **Finansallar sekmesi:** API G-087, özet ve tablolar G-089 … G-092 (G-088 bölündü, 01.12). Kalan: grafikler (hasılat ve net kâr, serbest nakit akışı), sağdaki bilgi kutuları.
+- **Finansallar sekmesi:** API G-087, özet ve tablolar G-089 … G-092 (G-088 bölündü, 01.12); grafikler ve bilgi kutuları G-102 (05.12).
 - **Tarayıcı sayfası:** G-101 olarak yapıldı (05.12).
 - **Yapay zeka araştırma sayfası:** G-097 … G-099 olarak yapıldı (05.12). Kalan Faz 3: nedensellik kartları, kaynak tarama.
 - **Streamlit arayüzünü kaldırmak:** web uygulaması aynı işleri yapınca.

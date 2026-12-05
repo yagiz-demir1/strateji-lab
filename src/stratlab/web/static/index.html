@@ -72,11 +72,40 @@
         </div>
       </div>
       <div id="finansal-ozet" class="finansal-ozet" hidden></div>
+      <div id="finansal-grafikler" class="finansal-grafikler" hidden>
+        <figure class="grafik-karti">
+          <figcaption><strong>Hasılat ve net kâr</strong><span id="hasilat-birim" class="birim"></span></figcaption>
+          <div id="hasilat-grafigi" class="cubuk-grafik"></div>
+          <div class="lejant"><span class="renk gri"></span>Hasılat <span class="renk yesil"></span>Net kâr</div>
+          <p id="hasilat-notu" class="grafik-notu"></p>
+        </figure>
+        <figure class="grafik-karti">
+          <figcaption><strong>Serbest nakit akışı</strong><span id="nakit-birim" class="birim"></span></figcaption>
+          <div id="nakit-grafigi" class="cubuk-grafik"></div>
+          <p id="nakit-notu" class="grafik-notu"></p>
+        </figure>
+      </div>
       <div id="finansal-tablo-konteyner" class="finansal-tablo-konteyner" hidden>
         <div id="finansal-birim" class="finansal-birim"></div>
         <table id="finansal-tablo" class="finansal-tablo"></table>
       </div>
       <div id="finansal-mesaj" class="finansal-mesaj" role="status"></div>
+      <aside class="finansal-bilgi" aria-label="Finansallar hakkında">
+        <div class="bilgi-kutusu">
+          <strong>Varlık türüne göre bu sekme</strong>
+          <ul>
+            <li><b>Hisse:</b> özet oranlar, grafikler, gelir tablosu, bilanço, nakit akışı.</li>
+            <li><b>Endeks ve fon:</b> finansal tablo yok.</li>
+            <li><b>Emtia:</b> finansal tablo yok.</li>
+            <li><b>Döviz:</b> finansal tablo yok.</li>
+          </ul>
+        </div>
+        <div class="bilgi-kutusu">
+          <strong>Veri</strong>
+          <p>Ücretsiz kaynaktan gelir (Yahoo Finance). Bulunamayan kalem – olarak gösterilir, grafikte boş kalır.</p>
+          <p class="soluk-not">Strateji testlerinde finansal veri kullanılmaz: kaynak açıklanma tarihini vermediği için geleceğe bakma riski var.</p>
+        </div>
+      </aside>
     </section>
     <section id="alt-panel" class="alt-panel" aria-label="Strateji">
       <div class="alt-sekmeler" role="tablist">
