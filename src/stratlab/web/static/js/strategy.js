@@ -329,7 +329,7 @@ async function runTest() {
 const CONFIRM_MS = 3500;
 const savedDate = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
 
-function confirmFirst(button, text) {
+export function confirmFirst(button, text) {
   // İlk basış onay ister (düğme kırmızı, metin değişir); süre dolarsa eski hâline döner. İkinci basışta true.
   if (button.dataset.onay === 'bekliyor') {
     clearTimeout(Number(button.dataset.zamanlayici));

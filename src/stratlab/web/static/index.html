@@ -164,7 +164,14 @@
   </main>
 
   <aside class="izleme" aria-label="Sembol listesi">
-    <div id="liste-secimi" class="liste-secimi" role="group" aria-label="Hazır listeler"></div>
+    <div id="liste-secimi" class="liste-secimi" role="group" aria-label="Listeler"></div>
+    <div id="yeni-liste-kutusu" class="yeni-liste-kutusu" hidden>
+      <input id="yeni-liste-adi" type="text" maxlength="40" placeholder="Listenin adı, Enter ile kaydet" aria-label="Yeni listenin adı" autocomplete="off">
+    </div>
+    <div id="liste-araclari" class="liste-araclari" hidden>
+      <button type="button" id="listeye-ekle" class="dugme">+ Grafikteki sembol</button>
+      <button type="button" id="listeyi-sil" class="dugme">Listeyi sil</button>
+    </div>
     <div class="liste-baslik"><span>Sembol</span><span>Ad</span></div>
     <ul id="sembol-listesi" class="sembol-listesi"></ul>
   </aside>

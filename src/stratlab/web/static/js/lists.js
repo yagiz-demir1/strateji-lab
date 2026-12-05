@@ -1,5 +1,5 @@
 // Sağ paneldeki hazır sembol listeleri ve sembol arama (G-075).
-// Düzenlenebilir izleme listeleri sonraki görevde (G-067 kaydı + web paneli) gelir.
+// G-105: kullanıcının kendi listeleri (sunucuda `/api/watchlists`, G-083) ve hangi listenin seçili kalacağı.
 
 export const LISTS = [
   { key: 'BIST30', label: 'BIST 30', match: (s) => s.indices.includes('BIST30') },
@@ -15,6 +15,46 @@ export const DEFAULT_LIST = 'BIST30';
 /** Sembol listesinden hazır listeler: [{key, label, symbols}], LISTS sırasıyla. */
 export function buildLists(symbols) {
   return LISTS.map((list) => ({ key: list.key, label: list.label, symbols: symbols.filter(list.match) }));
+}
+
+const USER_PREFIX = 'kullanici:';
+const MAX_NAME = 40;
+
+/**
+ * API'deki kullanıcı listeleri (`builtin: false`) → [{key: 'kullanici:<ad>', label, name, user: true, symbols}].
+ * `symbols` sembol nesneleridir; sembol listesinde olmayan (ör. kaldırılmış) sembol atlanır.
+ */
+export function userLists(apiLists, symbols) {
+  const bySymbol = new Map(symbols.map((s) => [s.symbol, s]));
+  return (apiLists || []).filter((list) => list.builtin === false).map((list) => ({
+    key: USER_PREFIX + list.name,
+    label: list.name,
+    name: list.name,
+    user: true,
+    symbols: list.symbols.map((symbol) => bySymbol.get(symbol)).filter(Boolean),
+  }));
+}
+
+/**
+ * Sembol seçilince hangi liste açık kalır: seçili liste sembolü içeriyorsa ya da kullanıcı listesiyse o;
+ * değilse sembolü içeren ilk hazır liste; o da yoksa seçili liste (o da yoksa varsayılan).
+ */
+export function chooseList(lists, currentKey, symbol) {
+  const current = lists.find((list) => list.key === currentKey);
+  if (current && (current.user || current.symbols.some((s) => s.symbol === symbol))) return currentKey;
+  const owner = lists.find((list) => !list.user && list.symbols.some((s) => s.symbol === symbol));
+  if (owner) return owner.key;
+  return current ? currentKey : DEFAULT_LIST;
+}
+
+/** Yeni liste adının hatası (Türkçe) ya da geçerliyse null. */
+export function listNameError(name, lists) {
+  const clean = (name ?? '').trim();
+  if (!clean) return 'Listenin adı boş olamaz.';
+  if (clean.length > MAX_NAME) return `Listenin adı en fazla ${MAX_NAME} karakter olabilir.`;
+  if (clean.includes('/')) return 'Listenin adında "/" olamaz.';
+  if (lists.some((list) => list.user && list.name === clean)) return `Bu adla bir liste var: ${clean}`;
+  return null;
 }
 
 /** Listede gösterilen kısa kod: "THYAO.IS" → "THYAO", "USDTRY=X" → "USDTRY". */

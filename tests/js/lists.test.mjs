@@ -1,7 +1,9 @@
 // G-075: lists.js (node --test): sağ paneldeki hazır listeler ve sembol arama.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLists, DEFAULT_LIST, resolveSymbol, displayCode } from '../../src/stratlab/web/static/js/lists.js';
+import {
+  buildLists, DEFAULT_LIST, resolveSymbol, displayCode, userLists, chooseList, listNameError,
+} from '../../src/stratlab/web/static/js/lists.js';
 
 const SYMBOLS = [
   { symbol: 'THYAO.IS', name: 'Türk Hava Yolları', asset_class: 'hisse', indices: ['BIST30', 'BIST100'] },
@@ -47,4 +49,45 @@ test('displayCode: listede kısa kod', () => {
   assert.equal(displayCode('USDTRY=X'), 'USDTRY');
   assert.equal(displayCode('GC=F'), 'GC=F');
   assert.equal(displayCode('AAPL'), 'AAPL');
+});
+
+// --- G-105: kendi listelerim -------------------------------------------------------------------
+
+const API_LISTS = [
+  { name: 'BIST30', symbols: ['THYAO.IS'], builtin: true },
+  { name: 'Bankalar', symbols: ['ISCTR.IS', 'YOKBOYLE', 'THYAO.IS'], builtin: false },
+  { name: 'Boş', symbols: [], builtin: false },
+];
+
+test('userLists: sadece kullanıcı listeleri, bilinmeyen sembol atlanır', () => {
+  const lists = userLists(API_LISTS, SYMBOLS);
+  assert.deepEqual(lists.map((l) => [l.key, l.label, l.name, l.user]),
+    [['kullanici:Bankalar', 'Bankalar', 'Bankalar', true], ['kullanici:Boş', 'Boş', 'Boş', true]]);
+  assert.deepEqual(lists[0].symbols.map((s) => s.symbol), ['ISCTR.IS', 'THYAO.IS']);
+  assert.equal(lists[0].symbols[0].name, 'Türkiye İş Bankası (C)');
+  assert.deepEqual(userLists(null, SYMBOLS), []);
+});
+
+test('chooseList: seçili liste sembolü içeriyorsa ya da kullanıcı listesiyse değişmez', () => {
+  const lists = [...buildLists(SYMBOLS), ...userLists(API_LISTS, SYMBOLS)];
+  assert.equal(chooseList(lists, 'kullanici:Boş', 'AAPL'), 'kullanici:Boş');
+  assert.equal(chooseList(lists, 'kullanici:Bankalar', 'THYAO.IS'), 'kullanici:Bankalar');
+  assert.equal(chooseList(lists, 'NASDAQ100', 'AAPL'), 'NASDAQ100');
+});
+
+test('chooseList: değilse sembolü içeren ilk hazır liste, o da yoksa seçili ya da varsayılan', () => {
+  const lists = [...buildLists(SYMBOLS), ...userLists(API_LISTS, SYMBOLS)];
+  assert.equal(chooseList(lists, 'BIST30', 'AAPL'), 'NASDAQ100');
+  assert.equal(chooseList(lists, 'kullanici:Silinmiş', 'SAP.DE'), 'DAX40');
+  assert.equal(chooseList(lists, 'BIST30', 'YOKBOYLE'), 'BIST30');
+  assert.equal(chooseList(lists, 'kullanici:Silinmiş', 'YOKBOYLE'), DEFAULT_LIST);
+});
+
+test('listNameError: boş, uzun, "/" içeren ve var olan ad reddedilir', () => {
+  const lists = [...buildLists(SYMBOLS), ...userLists(API_LISTS, SYMBOLS)];
+  assert.equal(listNameError('   ', lists), 'Listenin adı boş olamaz.');
+  assert.equal(listNameError('x'.repeat(41), lists), 'Listenin adı en fazla 40 karakter olabilir.');
+  assert.equal(listNameError('a/b', lists), 'Listenin adında "/" olamaz.');
+  assert.equal(listNameError(' Bankalar ', lists), 'Bu adla bir liste var: Bankalar');
+  assert.equal(listNameError('Teknoloji', lists), null);
 });

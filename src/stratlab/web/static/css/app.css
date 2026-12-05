@@ -316,3 +316,16 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"]) :is(.govde, .arama, .
 .pencere-dugmeleri { display: flex; gap: 8px; align-items: center; }
 .pencere-dugmeleri .bosluk { flex: 1; }
 
+/* Kendi listelerim (G-105) */
+.liste-secimi button.yeni-liste { border-style: dashed; color: var(--soluk); }
+.yeni-liste-kutusu { padding: 0 12px 8px; }
+.yeni-liste-kutusu input { width: 100%; padding: 5px 8px; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; font-size: 12px; }
+.liste-araclari { display: flex; gap: 6px; padding: 0 12px 8px; }
+.liste-araclari .dugme { padding: 3px 9px; font-size: 12px; }
+#listeyi-sil { margin-left: auto; }
+#listeyi-sil[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; border-color: #6b1f1f; }
+.sembol-listesi li { display: flex; align-items: center; }
+.sembol-listesi button.liste-cikar { width: auto; flex: none; padding: 6px 10px; color: var(--soluk); font-size: 14px; }
+.sembol-listesi button.liste-cikar:hover { color: #fff; }
+.sembol-listesi .liste-bos { padding: 10px 12px; color: var(--soluk); font-size: 12px; }
+
