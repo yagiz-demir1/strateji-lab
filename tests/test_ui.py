@@ -1,8 +1,6 @@
-"""Streamlit arayüzü ve mantığı için testler (G-019)."""
+"""Tek varlık çalıştırma mantığı (`run_selected`) testleri (G-019)."""
 
 import pandas as pd
-from pathlib import Path
-from streamlit.testing.v1 import AppTest
 from stratlab.ui.logic import run_selected
 
 
@@ -50,29 +48,3 @@ def test_run_selected_returns_expected_structure(tmp_path):
     ]
     for m in expected_metrics:
         assert m in result["metrics"]
-
-
-def test_ui_app_basic_elements():
-    """Streamlit uygulamasının temel bileşenlerinin varlığını kontrol eder."""
-    app_path = Path(__file__).parent.parent / "src" / "stratlab" / "ui" / "app.py"
-    at = AppTest.from_file(str(app_path))
-    at.run()
-
-    # Kenar çubuğu kontrolleri
-    # selectbox'lar
-    labels = [s.label for s in at.sidebar.selectbox]
-    assert any("Varlık" in l or "Ticker" in l for l in labels)
-    assert any("Strateji" in l for l in labels)
-    
-    # date_input'lar
-    date_labels = [d.label for d in at.sidebar.date_input]
-    assert any("Başlangıç" in l for l in date_labels)
-    
-    # number_input'lar
-    num_labels = [n.label for n in at.sidebar.number_input]
-    assert any("Maliyet" in l or "baz puan" in l for l in num_labels)
-    
-    # Uygulama hatasız açılmalı ve kenar çubuğunda tek bir "Çalıştır" düğmesi olmalı
-    assert not at.exception
-    assert len(at.sidebar.button) == 1
-    assert at.sidebar.button[0].label == "Çalıştır"

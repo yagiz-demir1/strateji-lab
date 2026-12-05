@@ -6,9 +6,7 @@ G-035'ten sonra bu testlerdeki sr_daily tabanlı değerler "DSR (mutlak)" sütun
 import numpy as np
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from stratlab.results.db import save_run
 from stratlab.ui.compare import add_deflated_sharpe, comparison_frame
 from stratlab.validation.dsr import expected_max_sharpe, probabilistic_sharpe
 
@@ -191,46 +189,3 @@ def test_add_deflated_sharpe_deduplicates_runs():
 
     row1 = enriched[enriched["Varlık"] == "TICKER1"].iloc[0]
     assert pytest.approx(row1["DSR (mutlak)"], abs=1e-9) == expected_dsr
-
-
-def test_compare_page_renders_dsr_summary_with_apptest(tmp_path):
-    """Karşılaştırma sayfası açıldığında Deflated Sharpe özet satırı ve sütunları hatasız görünmelidir."""
-    db_file = tmp_path / "test_sonuclar.sqlite"
-    db_path = str(db_file)
-
-    # Veritabanına test kayıtları ekle
-    save_run(db_path, {
-        "ticker": "THYAO.IS",
-        "grp": "bist",
-        "strategy": "ma_crossover",
-        "period": "gelistirme",
-        "total_return": 0.25,
-        "annual_return": 0.20,
-        "annual_volatility": 0.18,
-        "sharpe": 1.4,
-        "max_drawdown": -0.12,
-        "trades": 35,
-        "hit_rate": 0.55,
-        "bench_total_return": 0.10,
-        "bench_sharpe": 0.6,
-        "bench_max_drawdown": -0.20,
-        "n_days": 500,
-        "sr_daily": 0.06,
-        "ret_skew": 0.05,
-        "ret_kurt": 3.1,
-        "error": None,
-    })
-
-    at = AppTest.from_file("../src/stratlab/ui/pages/1_Karsilastirma.py")
-    at.run()
-
-    # db_path girdisini değiştir ve tekrar çalıştır
-    at.text_input(key="db_path_input").set_value(db_path).run()
-
-    assert not at.exception
-
-    # Özet satırının altında 'Deflated Sharpe ≥ 0,95: X / N' kontrolü
-    subheaders = [s.value for s in at.subheader]
-    dsr_summaries = [s for s in subheaders if "Deflated Sharpe ≥ 0,95:" in s]
-    assert len(dsr_summaries) == 1
-    assert "/" in dsr_summaries[0]

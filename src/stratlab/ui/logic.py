@@ -1,4 +1,4 @@
-"""Streamlit arayüzü için arka plan hesaplama mantığı (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049, G-052, G-056, G-057, G-058)."""
+"""Tek varlıkta strateji çalıştırma mantığı; toplu çalıştırma ve deney motoru kullanır (G-019, G-025, G-030, G-036, G-038, G-042, G-045, G-049, G-052, G-056, G-057, G-058)."""
 
 import os
 from stratlab.data.loader import load_prices

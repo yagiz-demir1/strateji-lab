@@ -77,6 +77,8 @@ def test_dependencies_removed_only_when_asked(tmp_path):
                 windows=False)
     assert runner.commands[1][:6] == ["python", "-m", "pip", "uninstall", "-y", "-r"]
     assert runner.commands[1][6].endswith("requirements.txt")
+    # Eski sürümün kurduğu paketler de kaldırılır (G-107: Streamlit arayüzü ve plotly artık requirements.txt'de yok).
+    assert runner.commands[2] == ["python", "-m", "pip", "uninstall", "-y", "streamlit", "plotly"]
 
 
 @pytest.mark.parametrize("answer", ["", "sil", "evet", "H"])

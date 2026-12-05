@@ -1,9 +1,11 @@
 """Strateji Laboratuvarı'nı bilgisayardan kaldırır (Windows'ta `kaldir.bat` çalıştırır).
 
 Silinenler (önce liste gösterilir, "SIL" yazılmadan hiçbir şey silinmez):
-  1. Çalışıyorsa arayüz sunucuları kapatılır: 8501'deki Streamlit ve 8000'deki yeni web arayüzü.
+  1. Çalışıyorsa arayüz sunucuları kapatılır: 8000'deki web arayüzü ve (eski kurulumdan açık kaldıysa) 8501'deki
+     Streamlit ekranı. Streamlit ekranı 05.12.2026'da kaldırıldı (G-107).
   2. Python'daki `stratlab` paket kaydı (`pip uninstall stratlab`).
-     İsteğe bağlı: requirements.txt'deki paketler (pandas, streamlit ...). Başka programlar kullanıyorsa bozulur;
+     İsteğe bağlı: requirements.txt'deki paketler (pandas, fastapi ...) ve eski sürümün kurduğu streamlit ile plotly.
+     Başka programlar kullanıyorsa bozulur;
      bu yüzden ayrıca sorulur, varsayılan "hayır".
   3. Masaüstü kısayolu (`kur.bat`'ın eklediği; eski kurulumdan kalan ikincisi de).
   4. Proje klasörünün tamamı: kod, indirilen fiyatlar (.cache), sonuç veritabanı (results), kaydedilen stratejiler
@@ -35,6 +37,7 @@ SHORTCUT_NAMES = (
 )
 # Port → komut satırında aranan iz. Başka bir programın sunucusu kapatılmasın diye ikisi birlikte aranır.
 SERVERS = {8501: "streamlit", 8000: "stratlab.web"}
+LEGACY_PACKAGES = ("streamlit", "plotly")
 CONFIRM_WORD = "SIL"
 
 
@@ -121,6 +124,8 @@ def pip_commands(python: str, root: Path, with_dependencies: bool) -> list[list[
     commands = [[python, "-m", "pip", "uninstall", "-y", "stratlab"]]
     if with_dependencies and (root / "requirements.txt").is_file():
         commands.append([python, "-m", "pip", "uninstall", "-y", "-r", str(root / "requirements.txt")])
+        # Eski sürümler bu paketleri de kuruyordu (G-107'de requirements.txt'den çıktı); yüklü değilse pip sadece uyarır.
+        commands.append([python, "-m", "pip", "uninstall", "-y", *LEGACY_PACKAGES])
     return commands
 
 
@@ -169,7 +174,7 @@ def main(argv: list[str] | None = None, input_fn: Callable[[str], str] = input,
         print("Vazgeçildi; hiçbir şey silinmedi.")
         input_fn("Kapatmak için Enter'a basın.")
         return 0
-    with_deps = input_fn("Kurulan Python paketleri de (pandas, streamlit ...) kaldırılsın mı? Başka programların kullandığı "
+    with_deps = input_fn("Kurulan Python paketleri de (pandas, fastapi ...) kaldırılsın mı? Başka programların kullandığı "
                          "paketler varsa onlar bozulur. (E/H, varsayılan H): ").strip().lower() in ("e", "evet")
 
     os.chdir(Path.home())  # klasör silinebilsin diye içinden çık

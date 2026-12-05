@@ -81,36 +81,3 @@ def test_run_selected_with_params(tmp_path):
     # İkinci çalıştırma önbellekten okur ve indeks sıklığı (freq) bilgisi eklenir; sadece değerler karşılaştırılır.
     pd.testing.assert_series_equal(res_default["strat_equity"], res_none["strat_equity"], check_freq=False)
     assert not res_default["strat_equity"].equals(res_custom["strat_equity"])
-
-
-def test_ui_parameter_change_changes_result(tmp_path, monkeypatch):
-    """Arayüzde fast 10 yapılıp çalıştırılınca hata yok ve sonuç varsayılan parametreli sonuçtan farklı."""
-    import numpy as np
-    from pathlib import Path
-    from streamlit.testing.v1 import AppTest
-    import stratlab.ui.logic as logic
-
-    def wave_source(ticker, start, end):
-        dates = pd.bdate_range(start, periods=900)
-        close = 100 + 10 * np.sin(np.arange(900) / 15.0) + np.arange(900) * 0.02
-        return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000},
-                            index=dates)
-
-    real_run_selected = logic.run_selected
-    monkeypatch.setattr(logic, "run_selected", lambda **kw: real_run_selected(
-        **kw, source=wave_source, cache_dir=str(tmp_path / "cache")))
-    app_path = Path(__file__).parent.parent / "src" / "stratlab" / "ui" / "app.py"
-
-    def total_return_text(at):
-        return at.table[0].value.iloc[0]["Strateji"]
-
-    at = AppTest.from_file(str(app_path), default_timeout=30)
-    at.run()
-    at.sidebar.button[0].click().run()
-    assert not at.exception and len(at.error) == 0
-    default_text = total_return_text(at)
-
-    at.sidebar.number_input(key="param_ma_crossover_fast").set_value(10).run()
-    at.sidebar.button[0].click().run()
-    assert not at.exception and len(at.error) == 0
-    assert total_return_text(at) != default_text

@@ -34,7 +34,7 @@ def pyinstaller_args() -> list[str]:
         if importlib.util.find_spec(package):
             args += ["--collect-all", package]
     # stratlab.ui dışarıda bırakılmaz: web uygulaması oradaki ortak modülleri (izleme listeleri, atölye) kullanır.
-    # Streamlit ekranının kendisi (stratlab/ui/app.py, pages/) web tarafından içe aktarılmadığı için programa girmez.
+    # Streamlit ve plotly artık kullanılmıyor (G-107); eski bir kurulumda yüklü kalmışlarsa da programa alınmaz.
     for module in ("streamlit", "plotly", "matplotlib", "tkinter", "pytest", "IPython"):
         args += ["--exclude-module", module]
     return args

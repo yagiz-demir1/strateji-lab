@@ -21,6 +21,25 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-107: Eski Streamlit arayüzünü kaldırmak
+
+**Yapan:** Claude (Yağız'ın kararı, 05.12: "Kaldır"). Ajan bu görevi almaz.
+
+**Hedef:** Eski Streamlit ekranı ve sadece onun kullandığı kod, testler ve paketler depodan çıksın; tek arayüz web uygulaması olsun.
+
+**Bitme şartı (test):**
+- `src/stratlab/ui/app.py`, `ui/pages/`, `ui/charts.py`, `ui/tv_chart.py`, `ui/layers.py` yok; ortak mantık (`logic`, `params`, `compare`, `options`, `workshop`, `watchlists`, `drawings`, `saved_strategies`) yerinde (`tests/test_no_streamlit.py`).
+- `src`, `tests`, `araclar` altında hiçbir dosya `streamlit` ya da `plotly` içe aktarmaz; ikisi de `requirements.txt`'de yok.
+- `araclar/baslat.ps1` her zaman web uygulamasını açar (`-Web` anahtarı kabul edilir, etkisizdir); `-m streamlit` ve 8501 yok (`tests/test_launcher.py`).
+- `araclar/kaldir.py` isteğe bağlı paket kaldırmada eski sürümün kurduğu `streamlit` ve `plotly`'yi de kaldırır (`tests/test_kaldir.py`).
+- Streamlit ekranını çalıştıran testler (AppTest) silinir; aynı dosyalardaki mantık testleri kalır.
+
+**Dokunulacak dosyalar:** yukarıdaki `ui/` dosyaları, `requirements.txt`, `araclar/baslat.ps1`, `araclar/kaldir.py`, `araclar/exe_olustur.py` (açıklama), `README.md`, `YOL_HARITASI.md`, `src/stratlab/ui/__init__.py` ve `ui/logic.py` (açıklama), Streamlit testlerini içeren test dosyaları (`tests/kabul/test_kabul_g071.py` dahil), `tests/test_no_streamlit.py`.
+
+**Kapsam dışı:** `HEDEF.md` (Yağız'ın onayıyla ayrıca güncellenir). Streamlit'te olup web ekranında olmayanlar yeniden yazılmaz; liste `KARARLAR.md`'de.
+
+**Örnek girdi → çıktı:** `baslat.bat` → web uygulaması (http://127.0.0.1:8000) açılır.
+
 ## [x] G-106: Web ekranı: tarayıcının geri/ileri tuşları
 
 **Yapan:** Claude (Yağız onayı, 05.12: "ileri/geri tuşunda sayfa güncellenmiyor" hatası). Ajan bu görevi almaz.
@@ -487,7 +506,7 @@ Ekranın parçaları:
 - **Finansallar sekmesi:** API G-087, özet ve tablolar G-089 … G-092 (G-088 bölündü, 01.12); grafikler ve bilgi kutuları G-102 (05.12).
 - **Tarayıcı sayfası:** G-101 olarak yapıldı (05.12).
 - **Yapay zeka araştırma sayfası:** G-097 … G-099 olarak yapıldı (05.12). Kalan Faz 3: nedensellik kartları, kaynak tarama.
-- **Streamlit arayüzünü kaldırmak:** web uygulaması aynı işleri yapınca.
+- **Streamlit arayüzünü kaldırmak:** G-107 olarak yapıldı (05.12, Yağız'ın kararı). Web ekranında karşılığı olmayanlar `KARARLAR.md`'de listeli.
 
 Giriş ve yayın (en son):
 - **Hesaplar ve giriş:**
