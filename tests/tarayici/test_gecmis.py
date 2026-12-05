@@ -1,0 +1,99 @@
+"""G-106: tarayıcının geri/ileri tuşları uygulamanın içinde gezinir (sembol, sekme, sayfa)."""
+
+ROWS = "#sembol-listesi li[data-sembol]"
+
+
+def hash_parts(app) -> list[str]:
+    return app.page.evaluate("() => decodeURIComponent(location.hash.slice(1)).split('/')")
+
+
+def pick_row(app, index: int) -> str:
+    row = app.page.locator(ROWS).nth(index)
+    symbol = row.get_attribute("data-sembol")
+    row.locator("button").first.click()
+    app.wait_for_legend(symbol + " · ")
+    return symbol
+
+
+def current_row(app) -> str:
+    return app.page.get_attribute(f'{ROWS}:has(button[aria-current="true"])', "data-sembol")
+
+
+def test_back_and_forward_move_between_symbols(app):
+    app.open()
+    first = hash_parts(app)[0]
+    second = pick_row(app, 1)
+    third = pick_row(app, 2)
+    assert len({first, second, third}) == 3
+
+    app.page.go_back()
+    app.wait_for_legend(second + " · ")
+    assert hash_parts(app)[0] == second
+    assert current_row(app) == second
+    app.page.go_back()
+    app.wait_for_legend(first + " · ")
+    app.page.go_forward()
+    app.wait_for_legend(second + " · ")
+    app.page.go_forward()
+    app.wait_for_legend(third + " · ")
+    assert app.problems == []
+
+
+def test_timeframe_replaces_and_tabs_push(app):
+    app.open()
+    length = app.page.evaluate("() => history.length")
+    app.page.click("#zaman-dilimleri button:text-is('1H')")
+    app.page.wait_for_function("() => location.hash.endsWith('/1w')")
+    assert app.page.evaluate("() => history.length") == length  # zaman dilimi geçmişe eklenmez
+
+    app.page.click("#sekme-finansallar")
+    app.page.wait_for_selector("#finansallar", state="visible")
+    assert hash_parts(app)[1] == "finansallar"
+    app.page.go_back()
+    app.page.wait_for_selector("#finansallar", state="hidden")
+    assert app.page.is_visible(".grafik-alani")
+    assert hash_parts(app)[1] == "1w"
+    assert app.page.get_attribute("#zaman-dilimleri button:text-is('1H')", "aria-pressed") == "true"
+    app.page.go_forward()
+    app.page.wait_for_selector("#finansallar", state="visible")
+    assert app.problems == []
+
+
+def test_back_and_forward_open_and_close_pages(app):
+    app.open()
+    key_requests = []
+    app.page.on("request", lambda request: key_requests.append(request.url) if "/api/research/keys" in request.url else None)
+
+    app.page.click("#sayfa-tarayici")
+    app.page.wait_for_selector("#tarayici", state="visible")
+    app.page.go_back()
+    app.page.wait_for_selector("#tarayici", state="hidden")
+    assert app.page.evaluate("() => document.body.dataset.sayfa") == ""
+    assert app.page.is_visible(".grafik-alani")
+    app.page.go_forward()
+    app.page.wait_for_selector("#tarayici", state="visible")
+    assert app.page.get_attribute("#sayfa-tarayici", "aria-pressed") == "true"
+
+    app.page.click("#tarama-geri")  # sayfayı düğmeyle kapatmak da geçmişe yazılır
+    app.page.wait_for_selector("#tarayici", state="hidden")
+    app.page.click("#sayfa-arastirma")
+    app.page.wait_for_selector("#arastirma", state="visible")
+    app.page.go_back()
+    app.page.wait_for_selector("#arastirma", state="hidden")
+    opened = len(key_requests)
+    app.page.go_forward()  # geri/ileri ile açılınca da açılış işi çalışır (anahtarlar yeniden okunur)
+    app.page.wait_for_selector("#arastirma", state="visible")
+    app.page.wait_for_function("(n) => performance.getEntriesByType('resource')"
+                               ".filter((e) => e.name.includes('/api/research/keys')).length > n", arg=opened)
+    app.page.go_back()
+    app.page.go_back()
+    app.page.wait_for_selector("#tarayici", state="visible")
+    assert app.problems == []
+
+
+def test_editing_the_address_changes_the_chart(app):
+    app.open()
+    app.page.evaluate("() => { location.hash = '#AAPL/1d'; }")
+    app.wait_for_legend("AAPL · ")
+    assert hash_parts(app) == ["AAPL", "1d"]
+    assert app.problems == []
