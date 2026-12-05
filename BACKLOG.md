@@ -21,6 +21,25 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-106: Web ekranı: tarayıcının geri/ileri tuşları
+
+**Yapan:** Claude (Yağız onayı, 05.12: "ileri/geri tuşunda sayfa güncellenmiyor" hatası). Ajan bu görevi almaz.
+
+**Hedef:** Tarayıcının geri ve ileri tuşları uygulamanın içinde gezinsin: önceki sembole, sekmeye (grafik/finansallar) ya da sayfaya (araştırma/tarayıcı) dönülsün; adres elle değişince ekran da değişsin.
+
+**Bitme şartı (test):**
+- Sembol seçimi, grafik/finansallar sekmesi ve sayfa açma/kapama geçmişe kayıt ekler (`pushState`); zaman dilimi değişikliği eklemez (adres güncellenir, `history.length` aynı kalır).
+- Geri/ileri (`popstate`): adresteki sembol, sekme ve zaman dilimi uygulanır; değişen veri yeniden yüklenir; listede seçili satır güncellenir.
+- Geçmişteki sayfa (`history.state.sayfa`) açılır; sayfanın açılış işi (ör. araştırma sayfasında anahtar ve oturum okuma) geri/ileri ile açılınca da çalışır.
+- Adres elle değişince (`location.hash = "#AAPL/1d"`) grafik o sembole geçer.
+- Tarayıcı testleri `tests/tarayici/test_gecmis.py`; konsol hatası yok.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/pages.js`, `tests/tarayici/test_gecmis.py`.
+
+**Kapsam dışı:** Araştırma oturumu ya da tarama koşulunun adrese yazılması, sayfa adlarının adreste görünmesi.
+
+**Örnek girdi → çıktı:** THYAO → ASELS → KCHOL seçildikten sonra geri → ASELS grafiği; bir daha geri → THYAO.
+
 ## [x] G-105: Web ekranı: sağ panelde kendi listelerim (G-084'ün küçültülmüş hâli)
 
 **Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz. G-084 taslağı kullanılmaz; sunucu tarafı (G-083 `/api/watchlists`) hazır.

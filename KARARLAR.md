@@ -742,3 +742,9 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Seçili liste:** Sembol seçilince açık liste sembolü içeriyorsa ya da kullanıcının listesiyse değişmez; değilse sembolü içeren ilk hazır listeye geçilir. Neden: kullanıcı listesinde gezinirken panel hazır listeye atlamasın.
 - **Kayıt güvenliği:** Liste kaydetme ve silme isteklerine (`PUT/DELETE /api/watchlists`) "kendi sayfamız" denetimi eklenmedi. Neden: istekler JSON gövdeli PUT/DELETE olduğu için başka bir site tarayıcıdan gönderemez (CORS ön isteği reddedilir). Kalan risk (DNS yeniden bağlama) sadece listeleri değiştirir; ayrıca G-083 kabul testi değişmeden kalır. Kod çalıştıran ve dosya yazan istekler (strateji, araştırma, kayıtlı stratejiler) denetimli kalır.
 
+## 2026-12-05 · Tarayıcı geçmişi: neler kayıt açar (G-106)
+
+- **Karar:** Sembol seçimi, grafik/finansallar sekmesi ve sayfa açma/kapama geçmişe yeni kayıt ekler; zaman dilimi eklemez (adres yerinde güncellenir). Açık sayfa adreste değil `history.state.sayfa`'da durur. Tek kullanıcı hareketi en çok bir kayıt açar (ör. tarayıcı sonucuna tıklamak).
+- **Neden:** Geri tuşu "önceki ekrana" dönmeli; zaman dilimi denemeleri geçmişi doldurmamalı. Sayfa adı adrese yazılmadı: adres biçimi (`#SEMBOL/görünüm`) ve eski bağlantılar değişmesin.
+- **Bilinen sınır:** Sayfa yenilenince açık sayfa (araştırma, tarayıcı) geri gelmez, grafik açılır.
+

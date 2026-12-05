@@ -8,6 +8,7 @@
 // G-099: Yapay zeka araştırması sayfası (research.js); dönüşte grafik sekmesi açılır (strateji paneli görünsün).
 // G-101: Tarayıcı sayfası (scanner.js); sayfa geçişi pages.js'de.
 // G-102: Finansallar grafikleri (financial-charts.js).
+// G-106: Tarayıcının geri/ileri tuşları: sembol, sekme ve sayfa geçmişe yazılır; popstate ile geri uygulanır.
 
 import {
   createChart, CandlestickSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode, PriceScaleMode,
@@ -30,7 +31,7 @@ import { setupStrategyPanel, confirmFirst } from './strategy.js';
 import { setupDrawings } from './drawings.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
-import { onPageChange } from './pages.js';
+import { onPageChange, currentPage, showPage } from './pages.js';
 import { barChartSvg, missingNote } from './financial-charts.js';
 
 const UP = '#26a69a';
@@ -598,7 +599,11 @@ async function loadFinancials() {
 
 function readHash() {
   // Adres: #SEMBOL/<zaman dilimi> ya da #SEMBOL/finansallar (G-090).
-  const [symbol, view] = decodeURIComponent(location.hash.slice(1)).split('/');
+  let address = '';
+  try {
+    address = decodeURIComponent(location.hash.slice(1));
+  } catch { /* G-106: elle yazılan bozuk adres (ör. "#%zz") hata vermesin; ekrandaki sembol ve zaman dilimi kalır */ }
+  const [symbol, view] = address.split('/');
   if (symbol && state.bySymbol.has(symbol)) state.symbol = symbol;
   if (view === 'finansallar') {
     state.tab = 'finansallar';
@@ -609,9 +614,52 @@ function readHash() {
   }
 }
 
-function writeHash() {
+// G-106: geçmiş kaydı = adres (sembol + sekme ya da zaman dilimi) + history.state.sayfa (açık sayfa; adreste görünmez).
+let applyingHistory = false; // geri/ileri uygulanırken adres yazılmaz: yazılırsa gezilen kaydın üstüne yazar ya da yeni kayıt açar
+let pushedInThisTask = false; // aynı kullanıcı hareketinde en çok bir yeni kayıt
+
+/** Adresi ve geçmiş kaydını günceller. mode 'push': yeni kayıt (geri tuşu buraya döner); 'replace': kayıt yerinde değişir. */
+function writeHash(mode = 'replace') {
+  if (applyingHistory) return;
   const view = state.tab === 'finansallar' ? 'finansallar' : state.timeframe;
-  history.replaceState(null, '', `#${encodeURIComponent(state.symbol)}/${view}`);
+  const url = `#${encodeURIComponent(state.symbol)}/${view}`;
+  const entry = { sayfa: currentPage() };
+  // Aynı sembole ya da sekmeye yeniden basmak yeni kayıt açmaz; yoksa geri tuşu aynı ekranda kalır.
+  const changed = url !== location.hash || entry.sayfa !== (history.state?.sayfa ?? null);
+  if (mode === 'push' && changed && !pushedInThisTask) {
+    history.pushState(entry, '', url);
+    // Tarayıcı sonucuna tıklamak hem sayfayı kapatır hem sembolü değiştirir: iki ayrı kayıt olursa geri tuşu
+    // önce hiç görülmemiş bir ara ekrana (eski sembolün grafiği) gider. İkinci yazma ilk kaydı günceller.
+    pushedInThisTask = true;
+    queueMicrotask(() => { pushedInThisTask = false; });
+  } else {
+    history.replaceState(entry, '', url);
+  }
+}
+
+/** Geri/ileri tuşu ya da elle değişen adres: geçmiş kaydındaki sayfa ve adresteki sembol, sekme, zaman dilimi uygulanır. */
+function applyHistory() {
+  const before = { page: currentPage(), symbol: state.symbol, tab: state.tab, timeframe: state.timeframe };
+  applyingHistory = true;
+  try {
+    showPage(history.state?.sayfa ?? null); // elle yazılan adresin kaydında sayfa yoktur: grafik açılır
+    readHash();
+  } finally {
+    applyingHistory = false;
+  }
+  const symbolChanged = state.symbol !== before.symbol;
+  const timeframeChanged = state.timeframe !== before.timeframe;
+  const tabChanged = state.tab !== before.tab;
+  // Geri/ileride hem popstate hem hashchange gelir; ikincisinde değişen bir şey yoktur, ekran yeniden kurulmaz.
+  if (symbolChanged || timeframeChanged || tabChanged || currentPage() !== before.page) {
+    renderTabs();
+    renderTimeframes();
+    setList(chooseList(state.lists, state.list, state.symbol));
+    renderSymbolList();
+    if (symbolChanged || timeframeChanged) loadChart();
+    if (state.tab === 'finansallar' && (symbolChanged || tabChanged)) loadFinancials();
+  }
+  writeHash(); // elle yazılan adres geçersizse (bilinmeyen sembol ya da zaman dilimi) ekrandakiyle düzeltilir
 }
 
 // --- Kontroller ---------------------------------------------------------------
@@ -622,7 +670,7 @@ function selectSymbol(symbol) {
   const searchInput = $('sembol-ara');
   if (searchInput) searchInput.value = '';
   setList(chooseList(state.lists, state.list, symbol));
-  writeHash();
+  writeHash('push'); // G-106: geri tuşu önceki sembole döner
   renderSymbolList();
   loadChart();
   if (state.tab === 'finansallar') loadFinancials();
@@ -641,7 +689,7 @@ function renderTimeframes() {
     button.setAttribute('aria-pressed', String(tf.code === state.timeframe));
     button.addEventListener('click', () => {
       state.timeframe = tf.code;
-      writeHash();
+      writeHash(); // G-106: zaman dilimi geçmişe eklenmez (kayıt yerinde değişir); yoksa geri tuşu her denemede bir adım ister
       renderTimeframes();
       loadChart();
     });
@@ -864,7 +912,7 @@ function setupTabs() {
   const handle = (event, tab) => {
     event.preventDefault();
     state.tab = tab;
-    writeHash();
+    writeHash('push'); // G-106: geri tuşu önceki sekmeye döner
     renderTabs();
     if (tab === 'finansallar') loadFinancials();
   };
@@ -901,10 +949,12 @@ async function start() {
   setupResearchPage();
   setupScannerPage({ onOpenSymbol: selectSymbol });
   onPageChange((now) => {
-    if (now !== null || state.tab === 'grafik') return; // grafiğe dönüşte grafik sekmesi (strateji paneli görünür)
-    state.tab = 'grafik';
-    writeHash();
-    renderTabs();
+    if (applyingHistory) return; // G-106: geri/ileride sekmeyi geçmiş kaydı belirler; yeni kayıt da açılmaz
+    if (now === null && state.tab !== 'grafik') { // grafiğe dönüşte grafik sekmesi (strateji paneli görünür)
+      state.tab = 'grafik';
+      renderTabs();
+    }
+    writeHash('push'); // G-106: sayfa açmak ve kapatmak geçmişe yazılır (geri tuşu önceki sayfaya döner)
   });
   setStatus('Yükleniyor…'); 
 
@@ -966,6 +1016,9 @@ async function start() {
   renderSymbolList();
 
   writeHash();
+  // G-106: semboller ve ilk adres hazır olduktan sonra dinlenir. popstate: geri/ileri; hashchange: elle değişen adres.
+  window.addEventListener('popstate', applyHistory);
+  window.addEventListener('hashchange', applyHistory);
   await loadChart();
   if (state.tab === 'finansallar') loadFinancials();
 }
