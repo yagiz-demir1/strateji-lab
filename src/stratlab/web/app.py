@@ -11,7 +11,8 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `PUT /api/watchlists/{ad}`: kullanıcı listesi kaydeder.
 - `DELETE /api/watchlists/{ad}`: kullanıcı listesi siler.
 - `POST /api/strategy/test`: ekranda yazılan Python stratejisini seçili sembolde test eder (G-094). Kod çalıştıran
-  istek sadece kendi sayfamızdan kabul edilir (`check_own_page`, KARARLAR 29.11).
+  istek sadece kendi sayfamızdan kabul edilir (`check_own_page`, KARARLAR 29.11). Test sabit final sınırına uyar:
+  varsayılan geliştirme dönemi, istenirse final dönemi (G-095).
 - `GET /`: ön yüz.
 
 Çekirdek (veri, göstergeler, motor) burada tekrar yazılmaz; sadece çağrılır.
@@ -42,6 +43,8 @@ from stratlab.engine.backtest import run_backtest, run_buy_and_hold
 from stratlab.metrics import equity_metrics, hit_rate, trade_count
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import run_strategy_code
+from stratlab.validation.holdout import holdout_start, split_holdout
+from stratlab.validation.sharpe_test import sharpe_diff_test
 import stratlab.ui.watchlists as watchlists
 from stratlab.ui.workshop import trade_list
 
@@ -85,6 +88,29 @@ class StrategyTest(BaseModel):
     timeframe: str = "1d"
     params: dict[str, Any] = {}
     cost_bps: float = 10.0
+    period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
+
+
+# Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
+PERIODS = ("gelistirme", "final")
+PERIOD_NAMES = {"gelistirme": "geliştirme", "final": "final"}
+
+
+def sharpe_summary(equity: pd.Series, benchmark: pd.Series) -> dict | None:
+    """Strateji ve al-tut günlük getirilerinin Sharpe farkı testi (G-061); 30 günden kısa veride None."""
+    strategy_returns = equity.pct_change().dropna()
+    benchmark_returns = benchmark.pct_change().dropna()
+    if len(strategy_returns) < 30:
+        return None
+    test = sharpe_diff_test(strategy_returns, benchmark_returns)
+    return {"diff": finite_or_none(test["diff"]), "p_value": finite_or_none(test["p_value"])}
+
+
+def period_boundary(cutoff: str | None, final: pd.DataFrame) -> str | None:
+    """Final döneminin başladığı gün (YYYY-AA-GG): sabit sınır, yoksa kayan sınırdaki ilk final günü."""
+    if cutoff:
+        return pd.Timestamp(cutoff).date().isoformat()
+    return final.index[0].date().isoformat() if not final.empty else None
 
 
 def today() -> date:
@@ -435,18 +461,30 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
         if body.timeframe != "1d":
             raise HTTPException(400, "Strateji testi şimdilik sadece günlük (1d) veride yapılır.")
+        if body.period not in PERIODS:
+            raise HTTPException(400, f"Bilinmeyen dönem: {body.period!r}; seçenekler: {', '.join(PERIODS)}.")
 
         df, warning = read_or_download(body.symbol, "1d")
         prices = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlar
         if prices.empty:
             raise HTTPException(502, f"{body.symbol} için veri yok.")
         prices.index = prices.index.tz_localize(None)  # günlük veri: saat dilimsiz tarih (çekirdekteki gibi)
+
+        # Sabit final sınırı (G-045, G-095). Geliştirmede kod final verisini hiç görmez; finalde pozisyonlar
+        # bütün veriden hesaplanır (göstergeler ısınsın), sonra final günlerine kesilir.
+        cutoff = holdout_start()
+        development, final = split_holdout(prices, years=2, cutoff=cutoff)
+        period_prices = development if body.period == "gelistirme" else final
+        if period_prices.empty:
+            raise HTTPException(400, f"{body.symbol} için {PERIOD_NAMES[body.period]} döneminde veri yok.")
         try:
-            result = run_strategy_code(body.code, prices, params=body.params)
+            result = run_strategy_code(body.code, development if body.period == "gelistirme" else prices,
+                                       params=body.params)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
 
-        close, positions = prices["close"], result["positions"]
+        prices = period_prices
+        close, positions = prices["close"], result["positions"].loc[prices.index]
         equity = run_backtest(close, positions, cost_bps=body.cost_bps)["equity"]
         benchmark = run_buy_and_hold(close, cost_bps=body.cost_bps)["equity"]
         metrics = {**equity_metrics(equity), "trades": trade_count(positions), "hit_rate": hit_rate(close, positions)}
@@ -456,7 +494,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         log_trial(results_db, {
             "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": result["params"],
             "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
-            "period": "gelistirme", "source": "ekran",
+            "period": body.period, "source": "ekran",
         })
         return {
             "name": result["name"],
@@ -469,7 +507,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "benchmark_equity": series_to_points(benchmark),
             "trades": [trade_to_json(row) for row in trades.to_dict("records")],
             "lookahead": [pd.Timestamp(day).date().isoformat() for day in result["lookahead"]],
-            "trials": count_trials(results_db, "gelistirme", source="ekran"),
+            "trials": count_trials(results_db, body.period, source="ekran"),
+            "period": body.period,
+            "cutoff": period_boundary(cutoff, final),
+            "sharpe_test": sharpe_summary(equity, benchmark),
         }
 
     if STATIC_DIR.is_dir():

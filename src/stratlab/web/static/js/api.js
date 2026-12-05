@@ -40,3 +40,27 @@ export function fetchFinancials(symbol, period = 'annual') {
   const query = new URLSearchParams({ symbol, period });
   return getJson(`/api/financials?${query}`);
 }
+
+function errorMessage(body, status) {
+  // FastAPI doğrulama hataları (422) liste döndürür; diğerleri metin.
+  const detail = body?.detail;
+  if (Array.isArray(detail)) return detail.map((item) => item.msg ?? String(item)).join('; ');
+  return detail ?? `Sunucu hatası (${status})`;
+}
+
+export async function postStrategyTest(payload) {
+  // G-095: kod çalıştıran istek JSON olmalı (G-094 güvenlik kuralı); hata mesajı sunucunun Türkçe metnidir.
+  const response = await fetch('/api/strategy/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) throw new Error(errorMessage(body, response.status));
+  return body;
+}

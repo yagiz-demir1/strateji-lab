@@ -707,3 +707,10 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - Zaman → UNIX saniyesi çevirisi tek fonksiyonda (`unix_seconds`): mumlar, göstergeler ve sermaye eğrileri aynı noktalara denk gelir.
 - Durma noktası (01.12): G-093 ve G-094 bitti; bekleyen görev yok, ajan boşta biter.
 
+## 2026-12-05 · Web ekranındaki strateji testi sabit final sınırına uyar (G-095)
+
+- **Karar:** `POST /api/strategy/test` varsayılan olarak sadece geliştirme dönemini kullanır; kod final verisini hiç görmez. Final dönemi panelde uyarıyla seçilir ve "final" denemesi olarak kaydedilir. Streamlit ekranındaki kuralla (G-039, G-045) aynı.
+- **Neden:** G-094'te test bütün veride yapılıp "geliştirme" denemesi sayılıyordu. Ekranda kod değiştirip tekrar tekrar test etmek, final dönemine göre aşırı uyuma (final verisinin sızmasına) yol açar ve deneme sayıları yanlış olurdu.
+- **Finalde:** Pozisyonlar bütün veriden hesaplanır (göstergeler ısınsın), sonra final günlerine kesilir.
+- **Ek:** Panel, al-tut'a göre Sharpe farkını ve p değerini (G-061) gösterir. Deflated Sharpe ekranda yok: ekran denemelerinin Sharpe'ları saklanmıyor; yerine deneme sayısı uyarısı var.
+
