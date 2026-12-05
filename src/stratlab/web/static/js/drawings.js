@@ -1,4 +1,5 @@
-// Çizim araçları 1 (G-096): trend çizgisi ve yatay çizgi; seçme, taşıma, silme; kilitle, gizle, hepsini sil.
+// Çizim araçları (G-096, G-100): trend çizgisi, yatay çizgi, paralel kanal, Fibonacci, ölçüm, dikdörtgen, metin;
+// seçme, taşıma, silme; kilitle, gizle, hepsini sil; mıknatıs.
 //
 // Çizimler mum serisine bağlı bir "series primitive" ile çizilir (Lightweight Charts v5). Fare etkileşimini bu
 // modül yönetir: çizim aracı seçiliyken ya da imleç bir çizimin üstündeyken basış grafiğe iletilmez (grafik
@@ -7,21 +8,39 @@
 //
 // Testler için #grafik üzerinde: data-cizim-sayisi, data-secili-cizim, data-cizim-araci, data-cizimler-gizli.
 
-import { timeToLogical, logicalToTime, hitTest } from './drawing-geometry.js';
+import {
+  timeToLogical, logicalToTime, hitTest, fibLevels, measure, channelLines, snapToBar,
+} from './drawing-geometry.js';
 import { fetchDrawings, saveDrawings } from './api.js';
 
 const TOLERANCE = 6;
 const DRAG_THRESHOLD = 3;
-const COLORS = { trend: '#2962ff', yatay: '#f5d27a' };
 const CONFIRM_MS = 3000;
 const SETTINGS_KEY = 'stratlab.cizim.ayarlar';
+const FONT = '13px Inter, system-ui, sans-serif';
+const LABEL_FONT = '11px Inter, system-ui, sans-serif';
+
+// Araç → nokta sayısı ve renk. Yeni araç buraya ve drawShape'e eklenir (sunucuda: stratlab/ui/drawings.py).
+const TOOLS = {
+  trend: { points: 2, color: '#2962ff' },
+  yatay: { points: 1, color: '#f5d27a' },
+  kanal: { points: 3, color: '#2962ff' },
+  fib: { points: 2, color: '#b3b3b3' },
+  olcum: { points: 2, color: '#26a69a' },
+  dikdortgen: { points: 2, color: '#9c27b0' },
+  metin: { points: 1, color: '#d6d6d6' },
+};
+
+const ratioFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 });
+const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const measureContext = document.createElement('canvas').getContext('2d');
 
 function readSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-    return { locked: saved.locked === true, hidden: saved.hidden === true };
+    return { locked: saved.locked === true, hidden: saved.hidden === true, magnet: saved.magnet === true };
   } catch {
-    return { locked: false, hidden: false };
+    return { locked: false, hidden: false, magnet: false };
   }
 }
 
@@ -41,24 +60,32 @@ function isTyping(target) {
   return Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"]'));
 }
 
+function withAlpha(hex, alpha) {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+}
+
 export function setupDrawings({ chart, series, container, formatPrice }) {
   const settings = readSettings();
   const state = {
     symbol: null,
     times: [],
+    bars: [],
     drawings: [],
     tool: 'imlec',
     selected: null,
-    pending: null, // trend çizilirken: { points: [ilk], preview }
+    pending: null, // çizilirken: { type, points: [...], preview }
     drag: null,
     locked: settings.locked,
     hidden: settings.hidden,
+    magnet: settings.magnet,
     loadToken: 0,
   };
   let shapes = []; // ekran koordinatlarında çizimler (her çizimde yeniden hesaplanır)
   let requestUpdate = () => {};
   let ownsGesture = false;
   let saving = Promise.resolve();
+  let textEditor = null;
 
   const timeScale = () => chart.timeScale();
   const find = (id) => state.drawings.find((drawing) => drawing.id === id);
@@ -73,44 +100,148 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     return x === null || y === null ? null : { x, y };
   }
 
-  function fromScreen(x, y) {
+  function fromScreen(x, y, snap = true) {
     const logical = timeScale().coordinateToLogical(x);
-    const price = series.coordinateToPrice(y);
+    let price = series.coordinateToPrice(y);
     if (logical === null || price === null || state.times.length === 0) return null;
-    return { time: logicalToTime(state.times, Math.round(logical)), price }; // zaman mumun zamanına oturur
+    const index = Math.round(logical);
+    if (snap && state.magnet) price = snapToBar(price, state.bars[index]);
+    return { time: logicalToTime(state.times, index), price }; // zaman mumun zamanına oturur
+  }
+
+  function barsBetween(point0, point1) {
+    return timeToLogical(state.times, point1.time) - timeToLogical(state.times, point0.time);
+  }
+
+  function textBox(text, at) {
+    measureContext.font = FONT;
+    const width = measureContext.measureText(text).width;
+    return { x: at.x, y: at.y - 14, width, height: 18 };
+  }
+
+  function computeShape(drawing) {
+    const points = drawing.points.map(toScreen);
+    if (points.some((point) => point === null)) return null;
+    let type = drawing.type;
+    const shape = { id: drawing.id, color: drawing.color, points, source: drawing };
+    if (type === 'kanal' && points.length === 3) shape.lines = channelLines(points[0], points[1], points[2]);
+    else if (type === 'kanal') type = 'trend'; // çizilirken ilk iki nokta: taban çizgisi
+    if (type === 'fib') {
+      shape.levels = fibLevels(drawing.points[0].price, drawing.points[1].price)
+        .map((level) => ({ ...level, y: series.priceToCoordinate(level.price) }))
+        .filter((level) => level.y !== null);
+    }
+    if (type === 'olcum') shape.info = measure(drawing.points[0], drawing.points[1], barsBetween(drawing.points[0], drawing.points[1]));
+    if (type === 'metin') shape.box = textBox(drawing.text ?? '', points[0]);
+    shape.type = type;
+    return shape;
   }
 
   function computeShapes() {
     const list = state.hidden ? [] : [...state.drawings];
     if (state.pending) {
-      list.push({ id: '__onizleme', type: 'trend', color: COLORS.trend, points: [state.pending.points[0], state.pending.preview] });
+      const { type, points, preview } = state.pending;
+      list.push({ id: '__onizleme', type, color: TOOLS[type].color, points: [...points, preview] });
     }
-    shapes = [];
-    for (const drawing of list) {
-      const points = drawing.points.map(toScreen);
-      if (points.some((point) => point === null)) continue;
-      shapes.push({ id: drawing.id, type: drawing.type, color: drawing.color, price: drawing.points[0].price, points });
-    }
+    shapes = list.map(computeShape).filter((shape) => shape !== null);
   }
 
   // --- Çizim (series primitive) ------------------------------------------------
+
+  function line(context, a, b) {
+    context.beginPath();
+    context.moveTo(a.x, a.y);
+    context.lineTo(b.x, b.y);
+    context.stroke();
+  }
+
+  function label(context, text, x, y, color, background) {
+    context.font = LABEL_FONT;
+    const width = context.measureText(text).width + 10;
+    if (background) {
+      context.fillStyle = background;
+      context.fillRect(x, y - 15, width, 18);
+    }
+    context.fillStyle = color;
+    context.fillText(text, x + 5, y - 2);
+  }
+
+  function drawShape(context, shape, width) {
+    const [a, b] = shape.points;
+    context.strokeStyle = shape.color;
+    switch (shape.type) {
+      case 'yatay':
+        line(context, { x: 0, y: a.y }, { x: width, y: a.y });
+        break;
+      case 'trend':
+        line(context, a, b);
+        break;
+      case 'kanal': {
+        const { base, parallel } = shape.lines;
+        context.fillStyle = withAlpha(shape.color, 0.08);
+        context.beginPath();
+        context.moveTo(base[0].x, base[0].y);
+        context.lineTo(base[1].x, base[1].y);
+        context.lineTo(parallel[1].x, parallel[1].y);
+        context.lineTo(parallel[0].x, parallel[0].y);
+        context.closePath();
+        context.fill();
+        line(context, base[0], base[1]);
+        line(context, parallel[0], parallel[1]);
+        break;
+      }
+      case 'fib': {
+        const left = Math.min(a.x, b.x);
+        const right = Math.max(a.x, b.x);
+        context.save();
+        context.setLineDash([4, 3]);
+        line(context, a, b);
+        context.restore();
+        for (const level of shape.levels) {
+          line(context, { x: left, y: level.y }, { x: right, y: level.y });
+          label(context, `${ratioFormat.format(level.ratio)} (${formatPrice(level.price)})`, left, level.y, shape.color);
+        }
+        break;
+      }
+      case 'dikdortgen':
+      case 'olcum': {
+        const up = shape.type === 'olcum' ? shape.info.diff >= 0 : true;
+        const color = shape.type === 'olcum' ? (up ? '#26a69a' : '#ef5350') : shape.color;
+        context.strokeStyle = color;
+        context.fillStyle = withAlpha(color, 0.15);
+        context.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+        context.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+        if (shape.type === 'olcum') {
+          const { diff, percent, bars } = shape.info;
+          const sign = diff > 0 ? '+' : '';
+          const text = `${sign}${formatPrice(diff)} (${sign}${percentFormat.format(percent)}) · ${bars} mum`;
+          label(context, text, Math.min(a.x, b.x), Math.min(a.y, b.y) - 4, '#ffffff', withAlpha(color, 0.85));
+        }
+        break;
+      }
+      case 'metin':
+        context.font = FONT;
+        context.fillStyle = shape.color;
+        context.fillText(shape.source.text ?? '', a.x, a.y);
+        break;
+      default:
+        break;
+    }
+  }
 
   function drawAll(context, width) {
     for (const shape of shapes) {
       const selected = shape.id === state.selected || shape.id === '__onizleme';
       context.save();
-      context.strokeStyle = shape.color;
-      context.lineWidth = selected ? 2.5 : 2;
-      context.beginPath();
-      if (shape.type === 'yatay') {
-        context.moveTo(0, shape.points[0].y);
-        context.lineTo(width, shape.points[0].y);
-      } else {
-        context.moveTo(shape.points[0].x, shape.points[0].y);
-        context.lineTo(shape.points[1].x, shape.points[1].y);
-      }
-      context.stroke();
-      if (selected && shape.type === 'trend') {
+      context.lineWidth = selected ? 2.5 : (shape.type === 'fib' ? 1 : 2);
+      drawShape(context, shape, width);
+      if (selected && shape.type === 'metin') {
+        const box = shape.box;
+        context.strokeStyle = '#8f8f8f';
+        context.lineWidth = 1;
+        context.strokeRect(box.x - 3, box.y - 2, box.width + 6, box.height + 4);
+      } else if (selected && shape.type !== 'yatay') {
+        context.strokeStyle = shape.color;
         for (const point of shape.points) {
           context.beginPath();
           context.arc(point.x, point.y, 4.5, 0, 2 * Math.PI);
@@ -133,13 +264,15 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   function axisViews() {
     return shapes.filter((shape) => shape.type === 'yatay').map((shape) => ({
       coordinate: () => shape.points[0].y,
-      text: () => formatPrice(shape.price),
+      text: () => formatPrice(shape.source.points[0].price),
       textColor: () => '#0b0b0b',
       backColor: () => shape.color,
       visible: () => true,
       tickVisible: () => true,
     }));
   }
+
+  const savedShapes = () => shapes.filter((shape) => shape.id !== '__onizleme');
 
   series.attachPrimitive({
     attached: (param) => {
@@ -154,7 +287,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     priceAxisViews: axisViews,
     hitTest: (x, y) => {
       if (state.hidden || state.tool !== 'imlec') return null;
-      const hit = hitTest(shapes, x, y, TOLERANCE);
+      const hit = hitTest(savedShapes(), x, y, TOLERANCE);
       if (!hit) return null;
       const cursorStyle = state.locked ? 'default' : (hit.part === 'body' ? 'move' : 'pointer');
       return { cursorStyle, externalId: hit.id, zOrder: 'top' };
@@ -175,12 +308,17 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     requestUpdate();
   }
 
+  function payload() {
+    return state.drawings.map(({ id, type, color, points, text }) => (
+      type === 'metin' ? { id, type, color, points, text } : { id, type, color, points }));
+  }
+
   function save() {
     const symbol = state.symbol;
-    const payload = state.drawings.map(({ id, type, color, points }) => ({ id, type, color, points }));
+    const drawings = payload();
     refresh();
     saving = saving
-      .then(() => saveDrawings(symbol, payload))
+      .then(() => saveDrawings(symbol, drawings))
       .then(() => { delete container.dataset.cizimHatasi; })
       .catch((error) => { container.dataset.cizimHatasi = error.message; });
   }
@@ -190,6 +328,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     state.drawings = [];
     state.selected = null;
     state.pending = null;
+    closeTextEditor(false);
     refresh();
     try {
       const data = await fetchDrawings(symbol);
@@ -219,11 +358,49 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     save();
   }
 
+  // --- Metin girişi ----------------------------------------------------------------
+
+  function closeTextEditor(commit) {
+    if (!textEditor) return;
+    const { input, onCommit } = textEditor;
+    textEditor = null;
+    const text = input.value.trim();
+    input.remove();
+    if (commit && text) onCommit(text.slice(0, 200));
+    refresh();
+  }
+
+  function openTextEditor(x, y, value, onCommit) {
+    closeTextEditor(false);
+    const input = document.createElement('input');
+    input.id = 'cizim-metin-girisi';
+    input.className = 'cizim-metin-girisi';
+    input.maxLength = 200;
+    input.value = value;
+    input.placeholder = 'Metin yaz, Enter';
+    input.style.left = `${x}px`;
+    input.style.top = `${y - 16}px`;
+    container.parentElement.append(input);
+    textEditor = { input, onCommit };
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        closeTextEditor(true);
+      } else if (event.key === 'Escape') {
+        closeTextEditor(false);
+        if (state.tool === 'metin') setTool('imlec'); // yeni metin iptal: imlece dön
+      }
+      event.stopPropagation();
+    });
+    input.addEventListener('blur', () => closeTextEditor(true));
+    setTimeout(() => input.focus(), 0);
+  }
+
   // --- Araçlar -----------------------------------------------------------------
 
   const toolButtons = [...document.querySelectorAll('#cizim-araclari [data-arac]')];
   const lockButton = document.getElementById('cizim-kilit');
   const hideButton = document.getElementById('cizim-gizle');
+  const magnetButton = document.getElementById('cizim-miknatis');
   const clearButton = document.getElementById('cizim-hepsini-sil');
   let clearTimer = null;
 
@@ -238,11 +415,17 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     refresh();
   }
 
+  function storeSettings() {
+    writeSettings({ locked: state.locked, hidden: state.hidden, magnet: state.magnet });
+  }
+
   function renderToggles() {
     lockButton.setAttribute('aria-pressed', String(state.locked));
     lockButton.title = state.locked ? 'Çizimlerin kilidini aç' : 'Çizimleri kilitle';
     hideButton.setAttribute('aria-pressed', String(state.hidden));
     hideButton.title = state.hidden ? 'Çizimleri göster' : 'Çizimleri gizle';
+    magnetButton.setAttribute('aria-pressed', String(state.magnet));
+    magnetButton.title = state.magnet ? 'Mıknatısı kapat' : 'Mıknatıs: noktalar mumun açılış, yüksek, düşük ya da kapanışına oturur';
   }
 
   function resetClear() {
@@ -254,16 +437,21 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   for (const button of toolButtons) button.addEventListener('click', () => setTool(button.dataset.arac));
   lockButton.addEventListener('click', () => {
     state.locked = !state.locked;
-    writeSettings({ locked: state.locked, hidden: state.hidden });
+    storeSettings();
     renderToggles();
     refresh();
   });
   hideButton.addEventListener('click', () => {
     state.hidden = !state.hidden;
     if (state.hidden) state.selected = null;
-    writeSettings({ locked: state.locked, hidden: state.hidden });
+    storeSettings();
     renderToggles();
     refresh();
+  });
+  magnetButton.addEventListener('click', () => {
+    state.magnet = !state.magnet;
+    storeSettings();
+    renderToggles();
   });
   clearButton.addEventListener('click', () => {
     if (state.locked || state.drawings.length === 0) return;
@@ -297,27 +485,40 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     ownsGesture = true;
     event.stopPropagation();
     event.preventDefault();
-    if (isTyping(document.activeElement)) document.activeElement.blur();
+    if (isTyping(document.activeElement) && document.activeElement.id !== 'cizim-metin-girisi') {
+      document.activeElement.blur();
+    }
+  }
+
+  function samePoint(a, b) {
+    return a.time === b.time && Math.abs(a.price - b.price) < 1e-12;
+  }
+
+  function finish(type, points, extra = {}) {
+    state.pending = null;
+    add({ id: newId(), type, color: TOOLS[type].color, points, ...extra });
+    setTool('imlec');
   }
 
   function toolClick(position) {
     const point = fromScreen(position.x, position.y);
     if (!point) return;
-    if (state.tool === 'yatay') {
-      add({ id: newId(), type: 'yatay', color: COLORS.yatay, points: [point] });
-      setTool('imlec');
+    const tool = state.tool;
+    if (tool === 'metin') {
+      openTextEditor(position.x, position.y, '', (text) => finish('metin', [point], { text }));
       return;
     }
-    if (!state.pending) {
-      state.pending = { points: [point], preview: point };
-      requestUpdate();
+    const pending = state.pending ?? { type: tool, points: [], preview: point };
+    const last = pending.points.at(-1);
+    if (last && samePoint(last, point)) return; // aynı yere ikinci tıklama
+    pending.points.push(point);
+    pending.preview = point;
+    if (pending.points.length === TOOLS[tool].points) {
+      finish(tool, pending.points);
       return;
     }
-    const first = state.pending.points[0];
-    if (first.time === point.time && Math.abs(first.price - point.price) < 1e-12) return; // aynı yere ikinci tıklama
-    state.pending = null;
-    add({ id: newId(), type: 'trend', color: COLORS.trend, points: [first, point] });
-    setTool('imlec');
+    state.pending = pending;
+    requestUpdate();
   }
 
   function onDragMove(event) {
@@ -364,7 +565,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       toolClick(position);
       return;
     }
-    const hit = state.hidden ? null : hitTest(shapes, position.x, position.y, TOLERANCE);
+    const hit = state.hidden ? null : hitTest(savedShapes(), position.x, position.y, TOLERANCE);
     if (!hit) {
       if (state.selected) select(null);
       return; // boş yer: grafik kayar
@@ -385,9 +586,26 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     event.preventDefault();
   }, true);
 
+  // Metne çift tıklayınca yazı düzenlenir (kilitli değilse); grafiğin çift tıklaması çalışmaz.
+  container.addEventListener('dblclick', (event) => {
+    if (state.tool !== 'imlec' || state.hidden || state.locked) return;
+    const position = local(event);
+    const hit = hitTest(savedShapes(), position.x, position.y, TOLERANCE);
+    const drawing = hit && find(hit.id);
+    if (!drawing || drawing.type !== 'metin') return;
+    event.stopPropagation();
+    event.preventDefault();
+    const shape = savedShapes().find((item) => item.id === drawing.id);
+    openTextEditor(shape.points[0].x, shape.points[0].y, drawing.text ?? '', (text) => {
+      drawing.text = text;
+      save();
+    });
+  }, true);
+
   container.addEventListener('pointermove', (event) => {
     if (!state.pending) return;
-    const point = fromScreen(local(event).x, local(event).y);
+    const position = local(event);
+    const point = fromScreen(position.x, position.y);
     if (!point) return;
     state.pending.preview = point;
     requestUpdate();
@@ -413,6 +631,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     /** Grafiğe yeni mumlar yüklenince çağrılır; sembol değiştiyse o sembolün çizimleri yüklenir. */
     setBars(symbol, bars) {
       state.times = bars.map((bar) => bar.time);
+      state.bars = bars;
       if (symbol !== state.symbol) {
         state.symbol = symbol;
         load(symbol);

@@ -251,4 +251,8 @@ body[data-sayfa="arastirma"] #log-olcek { display: none; }
 .denetimler .bekliyor .isaret { color: var(--soluk); }
 .detay-dugmeleri { display: flex; gap: 8px; flex-wrap: wrap; }
 #final-test-et[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; border-color: #6b1f1f; }
+.cizim-metin-girisi {
+  position: absolute; z-index: 6; min-width: 160px; padding: 3px 6px; color: #fff; background: var(--kontrol);
+  border: 1px solid #5a5a5a; border-radius: 4px; font: 13px Inter, system-ui, sans-serif; outline: none;
+}
 

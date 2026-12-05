@@ -62,3 +62,56 @@ test('hitTest: önce uçlar, sonra gövde; yatay çizgi bütün genişlikte; en 
   assert.strictEqual(hitTest(shapes, 600, 140, 6), null);
   assert.strictEqual(hitTest([], 1, 1, 6), null);
 });
+
+// --- G-100 ---------------------------------------------------------------------------------------
+import { fibLevels, measure, channelLines, snapToBar } from '../../src/stratlab/web/static/js/drawing-geometry.js';
+
+test('fibLevels: 0 ikinci noktanın, 1 ilk noktanın fiyatı', () => {
+  const levels = fibLevels(279.07, 301.44); // dipten tepeye çizilmiş
+  assert.deepStrictEqual(levels.map((l) => l.ratio), [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]);
+  assert.strictEqual(levels[0].price, 301.44);
+  assert.strictEqual(levels[6].price, 279.07);
+  assert.ok(Math.abs(levels[4].price - (301.44 - 0.618 * (301.44 - 279.07))) < 1e-9); // 287,62
+});
+
+test('measure: fiyat farkı, yüzde, mum sayısı', () => {
+  const result = measure({ price: 100 }, { price: 103.87 }, 14);
+  assert.ok(Math.abs(result.diff - 3.87) < 1e-12);
+  assert.ok(Math.abs(result.percent - 0.0387) < 1e-12);
+  assert.strictEqual(result.bars, 14);
+  assert.strictEqual(measure({ price: 50 }, { price: 45 }, -3).bars, 3); // sola çizilse de mum sayısı pozitif
+});
+
+test('channelLines: üçüncü noktadan geçen paralel çizgi', () => {
+  const lines = channelLines({ x: 0, y: 100 }, { x: 100, y: 50 }, { x: 50, y: 95 });
+  // Taban çizgisi x=50'de y=75; üçüncü nokta 20 piksel aşağıda.
+  assert.deepStrictEqual(lines.parallel, [{ x: 0, y: 120 }, { x: 100, y: 70 }]);
+  assert.deepStrictEqual(lines.base, [{ x: 0, y: 100 }, { x: 100, y: 50 }]);
+});
+
+test('snapToBar: en yakın açılış, yüksek, düşük ya da kapanış', () => {
+  const bar = { open: 10, high: 12, low: 9, close: 11 };
+  assert.strictEqual(snapToBar(11.9, bar), 12);
+  assert.strictEqual(snapToBar(9.2, bar), 9);
+  assert.strictEqual(snapToBar(10.4, bar), 10);
+  assert.strictEqual(snapToBar(10.4, undefined), 10.4); // mum yoksa (gelecek) fiyat aynen
+});
+
+test('hitTest: yeni türler', () => {
+  const shapes = [
+    { id: 'f', type: 'fib', points: [{ x: 100, y: 300 }, { x: 300, y: 100 }], levels: [{ y: 100 }, { y: 200 }, { y: 300 }] },
+    { id: 'd', type: 'dikdortgen', points: [{ x: 400, y: 100 }, { x: 500, y: 200 }] },
+    { id: 'm', type: 'metin', points: [{ x: 600, y: 100 }], box: { x: 600, y: 86, width: 80, height: 18 } },
+    { id: 'k', type: 'kanal', points: [{ x: 700, y: 300 }, { x: 900, y: 200 }, { x: 800, y: 290 }],
+      lines: channelLines({ x: 700, y: 300 }, { x: 900, y: 200 }, { x: 800, y: 290 }) },
+  ];
+  assert.deepStrictEqual(hitTest(shapes, 200, 201, 6), { id: 'f', part: 'body' }); // fib seviyesi
+  assert.strictEqual(hitTest(shapes, 200, 150, 6), null); // seviyeler arası boş
+  assert.deepStrictEqual(hitTest(shapes, 300, 101, 6), { id: 'f', part: 1 }); // fib ucu
+  assert.deepStrictEqual(hitTest(shapes, 450, 150, 6), { id: 'd', part: 'body' }); // dikdörtgenin içi
+  assert.deepStrictEqual(hitTest(shapes, 500, 200, 6), { id: 'd', part: 1 }); // köşe
+  assert.deepStrictEqual(hitTest(shapes, 640, 95, 6), { id: 'm', part: 'body' }); // metin kutusu
+  assert.deepStrictEqual(hitTest(shapes, 800, 290, 6), { id: 'k', part: 2 }); // kanalın üçüncü noktası
+  assert.deepStrictEqual(hitTest(shapes, 750, 315, 6), { id: 'k', part: 'body' }); // paralel çizgi (y=315)
+  assert.strictEqual(hitTest(shapes, 750, 300, 6), null); // iki çizginin arası
+});
