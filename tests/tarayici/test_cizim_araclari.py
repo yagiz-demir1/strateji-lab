@@ -219,11 +219,16 @@ def test_fib_measure_and_rectangle_need_two_clicks(app):
     assert app.problems == []
 
 
+def wait_text_box(app):
+    """Metin kutusu açılıp odağı alana kadar bekler (odaktan önce yazılan harf kaybolur)."""
+    app._wait("() => document.activeElement?.id === 'cizim-metin-girisi'", None, 5_000, "Metin kutusu odak almadı")
+
+
 def test_text_tool_enter_saves_escape_cancels_and_double_click_edits(app):
     app.open()
     app.page.click('[data-arac="metin"]')
     click(app, 400, 200)
-    app.page.wait_for_selector("#cizim-metin-girisi")
+    wait_text_box(app)
     app.page.keyboard.type("Destek")
     app.page.keyboard.press("Enter")
     wait_count(app, 1)
@@ -232,7 +237,7 @@ def test_text_tool_enter_saves_escape_cancels_and_double_click_edits(app):
 
     app.page.click('[data-arac="metin"]')
     click(app, 400, 300)
-    app.page.wait_for_selector("#cizim-metin-girisi")
+    wait_text_box(app)
     app.page.keyboard.type("iptal")
     app.page.keyboard.press("Escape")
     app.page.wait_for_timeout(200)
@@ -241,7 +246,7 @@ def test_text_tool_enter_saves_escape_cancels_and_double_click_edits(app):
 
     app.page.wait_for_timeout(600)  # önceki tıklamayla çift tıklama sayılmasın
     app.page.mouse.dblclick(*at(app, 410, 195))  # metnin kutusu
-    app.page.wait_for_selector("#cizim-metin-girisi")
+    wait_text_box(app)
     assert app.page.input_value("#cizim-metin-girisi") == "Destek"
     app.page.fill("#cizim-metin-girisi", "Direnç")
     app.page.keyboard.press("Enter")

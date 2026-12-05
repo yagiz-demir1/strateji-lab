@@ -392,7 +392,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       event.stopPropagation();
     });
     input.addEventListener('blur', () => closeTextEditor(true));
-    setTimeout(() => input.focus(), 0);
+    input.focus(); // hemen: hızlı yazılan ilk harfler kaybolmasın (basışın varsayılanı engellendiği için odak kalır)
   }
 
   // --- Araçlar -----------------------------------------------------------------
