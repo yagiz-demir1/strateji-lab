@@ -39,6 +39,13 @@ def source(ticker, start, end):
     return prices()
 
 
+@pytest.fixture(autouse=True)
+def all_data_in_development_period(monkeypatch):
+    """G-095: strateji testi sabit final sınırına uyar. Bu dosyanın verisi (2024–2025) bütünüyle geliştirme
+    dönemi sayılsın diye sınır verinin sonrasına alınır; dönem davranışı tests/test_web_api.py'de test edilir."""
+    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2030-01-01")
+
+
 @pytest.fixture
 def app(tmp_path):
     # Önce yolun var olup olmadığına bakılır; results_db parametresi G-094 ile gelir.

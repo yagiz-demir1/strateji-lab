@@ -13,6 +13,7 @@ import socket
 import threading
 import time
 import zlib
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -109,8 +110,9 @@ class RunningServer:
 
     def __init__(self, store_root):
         self.port = free_port()
+        # Ekrandan yapılan strateji testleri geçici veritabanına yazılır (G-095), depodaki results/ dosyasına değil.
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
-                         financials_source=fake_financials_source)
+                         financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite")
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 

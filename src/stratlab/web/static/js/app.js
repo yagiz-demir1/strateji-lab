@@ -3,6 +3,7 @@
 // G-090: Finansallar sekmesi.
 // G-091: Finansal özet kartları ve dönem düğmeleri.
 // G-092: Finansal tablolar (gelir, bilanço, nakit akışı).
+// G-095: Strateji testi paneli (strategy.js); Finansallar sekmesinde gizlenir.
 
 import {
   createChart, CandlestickSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode, PriceScaleMode,
@@ -13,6 +14,7 @@ import { TIMEFRAMES, DEFAULT_TIMEFRAME, timeframeByCode, isIntraday } from './ti
 import { buildLists, DEFAULT_LIST, displayCode, resolveSymbol } from './lists.js';
 import { fetchCandles, fetchSymbols, fetchIndicators, fetchIndicatorData, fetchFinancials } from './api.js';
 import { alignToBars, indicatorLabel, paneLayout } from './indicators.js';
+import { setupStrategyPanel } from './strategy.js';
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
@@ -509,6 +511,8 @@ function renderTabs() {
 
   grafikAlani.hidden = !isGrafik;
   finansalAlani.hidden = isGrafik;
+  const altPanel = $('alt-panel');
+  if (altPanel) altPanel.hidden = !isGrafik;
   // Grafik gizliyken boyutu 0 olur; görünür olunca yeniden boyutlandır.
   if (isGrafik) chart.resize(grafikAlani.clientWidth, grafikAlani.clientHeight);
 }
@@ -615,6 +619,7 @@ async function start() {
   setupLogScale();
   setupTabs();
   setupFinancialControls();
+  setupStrategyPanel({ getSymbol: () => state.symbol });
   setStatus('Yükleniyor…'); 
 
   try {

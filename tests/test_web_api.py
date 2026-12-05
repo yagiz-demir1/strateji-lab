@@ -595,6 +595,13 @@ def hic(f, g, p):
 '''
 
 
+@pytest.fixture(autouse=True)
+def all_data_in_development_period(monkeypatch):
+    """G-095: strateji testi sabit final sınırına uyar. Bu dosyadaki kısa veriler bütünüyle geliştirme dönemi
+    sayılsın diye sınır verinin sonrasına alınır; dönem testleri (aşağıda) kendi sınırını koyar."""
+    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2030-01-01")
+
+
 def in_process(code, prices, params=None, timeout=10.0, memory_mb=1024):
     """Testlerde hızlı olsun diye stratejiyi aynı süreçte çalıştırır (ayrı süreç G-093'ün testlerinde)."""
     strategy = compile_strategy(code)
@@ -718,3 +725,104 @@ def test_unix_seconds_is_shared_by_candles_and_strategy_curves():
     index = pd.DatetimeIndex(["2024-01-01", "2024-01-02"])
     assert web_app.unix_seconds(index) == [1704067200, 1704153600]
     assert web_app.unix_seconds(index.tz_localize("Europe/Istanbul")) == [1704056400, 1704142800]
+
+
+# --- G-095: dönem (sabit final sınırı, G-045) ve Sharpe farkı testi (G-061) ------------------------------------
+
+from stratlab.engine.backtest import run_backtest  # noqa: E402
+from stratlab.results.db import count_trials  # noqa: E402
+
+CUTOFF = "2024-04-01"
+MA_CODE = '''
+@strateji(ad="Ortalama üstü", parametreler={"pencere": 10})
+def ortalama(f, g, p):
+    ort = g.sma(p.pencere)
+    return f.close > ort, f.close < ort
+'''
+
+
+def wave_prices():
+    """2024-01-01'den 120 iş günü, dalgalı kapanış; final sınırı (2024-04-01) verinin ortasında."""
+    import numpy as np
+
+    index = pd.bdate_range("2024-01-01", periods=120, name="date")
+    close = pd.Series(100 + 5 * np.sin(np.arange(120) / 6) + np.arange(120) * 0.05, index=index)
+    return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000.0})
+
+
+@pytest.fixture
+def period_app(tmp_path, monkeypatch):
+    """Final sınırı 2024-04-01; stratejiye verilen fiyat tabloları `seen`'e yazılır."""
+    seen = []
+
+    def recording(code, prices, params=None, timeout=10.0, memory_mb=1024):
+        seen.append(prices)
+        return in_process(code, prices, params)
+
+    monkeypatch.setattr(web_app, "run_strategy_code", recording)
+    monkeypatch.setenv("STRATLAB_HOLDOUT_START", CUTOFF)
+    app = create_app(source=lambda ticker, start, end: wave_prices(), store_root=tmp_path / "depo",
+                     results_db=tmp_path / "sonuclar.sqlite")
+    app.seen = seen
+    return app
+
+
+def candle_times(app):
+    return [c["time"] for c in TestClient(app).get("/api/candles?symbol=THYAO.IS").json()["candles"]]
+
+
+def cutoff_time():
+    return int(pd.Timestamp(CUTOFF, tz="UTC").timestamp())
+
+
+def test_development_period_is_default_and_code_never_sees_final_data(period_app, tmp_path):
+    data = post_test(TestClient(period_app, base_url=BASE), code=MA_CODE).json()
+    assert data["period"] == "gelistirme" and data["cutoff"] == CUTOFF
+    assert [p["time"] for p in data["equity"]] == [t for t in candle_times(period_app) if t < cutoff_time()]
+    assert all(p["time"] < cutoff_time() for p in data["benchmark_equity"])
+    assert period_app.seen[-1].index.max() < pd.Timestamp(CUTOFF)  # kod final verisini hiç görmedi
+    db = str(tmp_path / "sonuclar.sqlite")
+    assert count_trials(db, "gelistirme", source="ekran") == 1 and count_trials(db, "final") == 0
+    assert data["trials"] == 1
+
+
+def test_final_period_uses_history_for_warmup_and_is_counted_as_final(period_app, tmp_path):
+    data = post_test(TestClient(period_app, base_url=BASE), code=MA_CODE, period="final", cost_bps=10).json()
+    assert data["period"] == "final"
+    final_times = [t for t in candle_times(period_app) if t >= cutoff_time()]
+    assert [p["time"] for p in data["equity"]] == final_times
+
+    # Pozisyonlar bütün veriden (ortalamanın ısınması için), sonra final günlerine kesilir.
+    full = wave_prices()
+    final = full[full.index >= pd.Timestamp(CUTOFF)]
+    positions = compile_strategy(MA_CODE).positions(full).loc[final.index]
+    expected = run_backtest(final["close"], positions, cost_bps=10)["equity"]
+    assert data["equity"][-1]["value"] == pytest.approx(float(expected.iloc[-1]), rel=1e-9)
+
+    db = str(tmp_path / "sonuclar.sqlite")
+    assert count_trials(db, "final", source="ekran") == 1 and count_trials(db, "gelistirme") == 0
+    assert data["trials"] == 1
+
+
+def test_unknown_period_is_400_and_not_counted(period_app, tmp_path):
+    response = post_test(TestClient(period_app, base_url=BASE), code=MA_CODE, period="test")
+    assert response.status_code == 400 and "dönem" in response.json()["detail"].lower()
+    assert period_app.seen == [] and count_trials(str(tmp_path / "sonuclar.sqlite"), "gelistirme") == 0
+
+
+def test_empty_period_is_400(period_app, monkeypatch):
+    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2023-01-01")  # bütün veri final: geliştirme dönemi boş
+    response = post_test(TestClient(period_app, base_url=BASE), code=MA_CODE)
+    assert response.status_code == 400 and "veri yok" in response.json()["detail"]
+    assert period_app.seen == []
+
+
+def test_sharpe_difference_test_is_in_the_response(period_app):
+    data = post_test(TestClient(period_app, base_url=BASE), code=MA_CODE).json()
+    assert set(data["sharpe_test"]) == {"diff", "p_value"}
+    assert 0.0 <= data["sharpe_test"]["p_value"] <= 1.0 and isinstance(data["sharpe_test"]["diff"], float)
+
+
+def test_no_sharpe_difference_test_on_short_data(strategy_app):
+    """10 günlük veri: 30 günden kısa, test yapılmaz."""
+    assert post_test(TestClient(strategy_app, base_url=BASE)).json()["sharpe_test"] is None

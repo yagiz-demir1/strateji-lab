@@ -21,6 +21,31 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-095: Web ekranı: strateji testi paneli
+
+**Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
+
+**Hedef:** Ekranın altındaki panelde Python stratejisi yazılıp seçili sembolde test edilsin: metrikler ve al-tut karşılaştırması, Sharpe farkı testi (G-061), deneme sayısı uyarısı, sermaye eğrileri ve işlem listesi. Test, sabit final sınırına (G-045) uyar: varsayılan geliştirme dönemi; final dönemi uyarıyla seçilir ve "final" denemesi sayılır.
+
+**Bitme şartı (test):**
+- API (`POST /api/strategy/test`, G-094'e ek):
+  - Gövdede `period`: `"gelistirme"` (varsayılan) ya da `"final"`; başka değer → 400.
+  - Dönem `split_holdout(fiyatlar, cutoff=holdout_start())` ile ayrılır. Geliştirmede kod sadece geliştirme verisinde çalışır. Finalde pozisyonlar bütün veriden hesaplanır (göstergelerin ısınması için), sonra final günlerine kesilir. Dönemde veri yoksa → 400.
+  - Deneme `period` ile kaydedilir; `trials` o dönemin ekran denemesi sayısıdır.
+  - Cevaba eklenenler: `period`, `cutoff` (final sınırı, YYYY-AA-GG), `sharpe_test` (strateji ve al-tut günlük getirileriyle `sharpe_diff_test`: `diff`, `p_value`; 30 günden kısa veride `null`).
+- Ekran (`strategy.js`):
+  - "Python kodu" sekmesi: kod alanı (örnek stratejiyle açılır, Tab dört boşluk ekler, kod tarayıcıda saklanır), dönem seçimi (finalde uyarı), maliyet (bps), "Test et".
+  - "Strateji testi" sekmesi: metrik tablosu (strateji ve al-tut), Sharpe farkı ve p değeri, deneme sayısı uyarısı, geleceğe bakma uyarısı, sermaye eğrileri (strateji ve al-tut).
+  - "İşlem listesi" sekmesi: işlemler tablosu. Grafikte al/sat işareti yok (Yağız, 29.11).
+  - Hata (ör. sözdizimi) panelde Türkçe mesajla görünür; sayfa çökmez.
+- Testler: `tests/test_web_api.py` (API maddeleri), `tests/tarayici/test_strateji_paneli.py` (ekran maddeleri).
+
+**Dokunulacak dosyalar:** `src/stratlab/web/app.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/app.js` (sadece paneli başlatan satırlar), `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/strategy.js` (yeni), `tests/test_web_api.py`, `tests/kabul/test_kabul_g094.py` (final sınırı ayarı), `tests/tarayici/sunucu.py` (geçici deneme veritabanı), `tests/tarayici/test_strateji_paneli.py` (yeni).
+
+**Kapsam dışı:** Kodu dosya olarak kaydetme ("Kayıtlı stratejilerim"). Saatlik veride test. Parametre giriş kutuları. Grafikte işlem işaretleri.
+
+**Örnek girdi → çıktı:** Örnek stratejiyle "Test et" → "Strateji testi" sekmesi açılır; tabloda Sharpe satırında strateji ve al-tut değerleri, altında "Al-tut'a göre Sharpe farkı … (p = 0,43)" ve "Bu dönemde ekrandan 3 deneme yapıldı" yazar.
+
 ## [ertelendi] G-084: Web ekranı: sağ panelde kendi listelerim
 
 Ertelendi (2026-12-01, Claude; Yağız: önce gerekli işler): ajan taslakta (taslak/G-084) `app.js`'yi baştan yazıp var olan web ekranı özelliklerini bozdu (finansal tablolar ve gösterge menüsü tarayıcı testleri düştü). Yeniden açılırken görev küçültülmeli ve `app.js`'de sadece liste paneli değişmeli; taslak kullanılmamalı.
@@ -159,11 +184,7 @@ Ekranın parçaları:
 - **Çizim araçları 2:** Fibonacci düzeltme oranları, ölçüm (fiyat farkı, yüzde, mum sayısı), dikdörtgen, metin, paralel kanal, mıknatıs.
 - **Python strateji arayüzü:** çekirdeği G-085 olarak göreve çevrildi (30.11).
 - **Kodu ayrı süreçte çalıştırma ve strateji testi API'si:** G-093, G-094 olarak göreve çevrildi (01.12).
-- **Strateji testi paneli:**
-  - Editör, "Test et" düğmesi.
-  - Metrikler ve al-tut, deflated Sharpe uyarısı; her test deneme olarak sayılır.
-  - İşlem listesi (G-070), sermaye eğrisi.
-  - Grafikte al/sat işareti yok (Yağız, 29.11); işlemler "İşlem listesi" sekmesinde.
+- **Strateji testi paneli:** G-095 olarak yapıldı (05.12).
 - **Kayıtlı stratejilerim:** kod dosya olarak kaydedilir ve yüklenir. Toplu çalıştırma ve deneylerde kullanılır (G-072 ile).
 - **Finansallar sekmesi:** API G-087, özet ve tablolar G-089 … G-092 (G-088 bölündü, 01.12). Kalan: grafikler (hasılat ve net kâr, serbest nakit akışı), sağdaki bilgi kutuları.
 - **Tarayıcı sayfası:** formül koşuluyla bütün sembollerde arama (G-068 çekirdeği).
