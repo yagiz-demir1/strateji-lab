@@ -15,13 +15,18 @@ import {
 import { formatPrice, legendParts, priceDecimals } from './format.js';
 import { formatAmount, formatRatio, tableUnit, formatInUnit } from './financials.js';
 import { TIMEFRAMES, DEFAULT_TIMEFRAME, timeframeByCode, isIntraday } from './timeframes.js';
-import { buildLists, DEFAULT_LIST, displayCode, resolveSymbol } from './lists.js';
-import { fetchCandles, fetchSymbols, fetchIndicators, fetchIndicatorData, fetchFinancials } from './api.js';
+import {
+  buildLists, DEFAULT_LIST, displayCode, resolveSymbol, userLists, chooseList, listNameError,
+} from './lists.js';
+import {
+  fetchCandles, fetchSymbols, fetchIndicators, fetchIndicatorData, fetchFinancials, fetchWatchlists, saveWatchlist,
+  deleteWatchlist,
+} from './api.js';
 import {
   alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, outputStyle, paramLabel, outputLabel,
   LINE_WIDTHS,
 } from './indicators.js';
-import { setupStrategyPanel } from './strategy.js';
+import { setupStrategyPanel, confirmFirst } from './strategy.js';
 import { setupDrawings } from './drawings.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
@@ -616,11 +621,7 @@ function selectSymbol(symbol) {
   state.symbol = symbol;
   const searchInput = $('sembol-ara');
   if (searchInput) searchInput.value = '';
-  const owner = state.lists.find((l) => l.symbols.some((s) => s.symbol === symbol));
-  if (owner) {
-    state.list = owner.key;
-    renderListChips();
-  }
+  setList(chooseList(state.lists, state.list, symbol));
   writeHash();
   renderSymbolList();
   loadChart();
@@ -669,6 +670,98 @@ function renderTabs() {
   if (isGrafik) chart.resize(grafikAlani.clientWidth, grafikAlani.clientHeight);
 }
 
+// --- Listeler (G-075 hazır listeler, G-105 kendi listelerim) ---------------------------
+
+const LIST_KEY = 'stratlab.secili_liste';
+
+function setList(key) {
+  const changed = key !== state.list;
+  state.list = key;
+  try { localStorage.setItem(LIST_KEY, key); } catch { /* tarayıcı saklamaya izin vermiyorsa seçim sadece bu oturumda */ }
+  if (changed) renderListChips();
+}
+
+function currentList() {
+  return state.lists.find((l) => l.key === state.list);
+}
+
+/** Kullanıcı listelerini sunucudan yeniden okur; seçili liste silindiyse grafikteki sembole uygun listeye geçer. */
+async function reloadUserLists() {
+  const apiLists = await fetchWatchlists().catch((error) => {
+    setStatus(`Listeler okunamadı: ${error.message}`, true);
+    return null;
+  });
+  if (apiLists) state.lists = [...buildLists(state.symbols), ...userLists(apiLists, state.symbols)];
+  setList(chooseList(state.lists, state.list, state.symbol));
+  renderListChips();
+  renderSymbolList();
+}
+
+/** Kullanıcı listesini kaydeder; hata olursa mesaj verir. Her durumda liste sunucudaki hâliyle yeniden çizilir. */
+async function storeUserList(name, symbols) {
+  try {
+    await saveWatchlist(name, symbols);
+    return true;
+  } catch (error) {
+    setStatus(`Liste kaydedilemedi: ${error.message}`, true);
+    return false;
+  } finally {
+    await reloadUserLists();
+  }
+}
+
+async function createUserList() {
+  const input = $('yeni-liste-adi');
+  const error = listNameError(input.value, state.lists);
+  if (error) {
+    setStatus(error, true);
+    return;
+  }
+  const name = input.value.trim();
+  try {
+    await saveWatchlist(name, []);
+  } catch (failure) {
+    setStatus(`Liste oluşturulamadı: ${failure.message}`, true);
+    return;
+  }
+  $('yeni-liste-kutusu').hidden = true;
+  input.value = '';
+  setStatus('');
+  state.list = `kullanici:${name}`;
+  await reloadUserLists();
+}
+
+function setupUserLists() {
+  const input = $('yeni-liste-adi');
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') createUserList();
+    if (event.key === 'Escape') {
+      $('yeni-liste-kutusu').hidden = true;
+      input.value = '';
+    }
+  });
+  $('listeye-ekle').addEventListener('click', () => {
+    const list = currentList();
+    if (!list?.user) return;
+    const symbols = list.symbols.map((s) => s.symbol);
+    if (symbols.includes(state.symbol)) {
+      setStatus(`${displayCode(state.symbol)} zaten listede.`);
+      return;
+    }
+    storeUserList(list.name, [...symbols, state.symbol]);
+  });
+  $('listeyi-sil').addEventListener('click', async () => {
+    const list = currentList();
+    if (!list?.user || !confirmFirst($('listeyi-sil'), 'Emin misin?')) return;
+    try {
+      await deleteWatchlist(list.name);
+    } catch (error) {
+      setStatus(`Liste silinemedi: ${error.message}`, true);
+    }
+    await reloadUserLists();
+  });
+}
+
 function renderListChips() {
   const group = $('liste-secimi');
   if (!group) return;
@@ -679,21 +772,42 @@ function renderListChips() {
     button.textContent = list.label;
     button.setAttribute('aria-pressed', String(list.key === state.list));
     button.addEventListener('click', () => {
-      state.list = list.key;
+      setList(list.key);
       renderListChips();
       renderSymbolList();
     });
     group.append(button);
   }
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.id = 'yeni-liste';
+  add.className = 'yeni-liste';
+  add.textContent = '+ Liste';
+  add.title = 'Yeni liste oluştur';
+  add.addEventListener('click', () => {
+    $('yeni-liste-kutusu').hidden = false;
+    $('yeni-liste-adi').focus();
+  });
+  group.append(add);
+  const editable = Boolean(currentList()?.user);
+  $('liste-araclari').hidden = !editable;
+  if (!editable && $('listeyi-sil').dataset.onay) confirmFirst($('listeyi-sil')); // bekleyen silme onayı iptal
 }
 
 function renderSymbolList() {
   const ul = $('sembol-listesi');
   if (!ul) return;
   ul.replaceChildren();
-  const list = state.lists.find((l) => l.key === state.list);
+  const list = currentList();
+  if (list?.user && list.symbols.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'liste-bos';
+    empty.textContent = 'Liste boş. Grafikteki sembolü eklemek için "+ Grafikteki sembol"e bas.';
+    ul.append(empty);
+  }
   for (const item of list?.symbols ?? []) {
     const li = document.createElement('li');
+    li.dataset.sembol = item.symbol;
     const button = document.createElement('button');
     button.type = 'button';
     button.title = `${item.symbol} · ${item.name}`;
@@ -701,6 +815,18 @@ function renderSymbolList() {
     button.append(span('kod', displayCode(item.symbol)), span('ad', item.name));
     button.addEventListener('click', () => selectSymbol(item.symbol));
     li.append(button);
+    if (list.user) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'liste-cikar';
+      remove.dataset.cikar = item.symbol;
+      remove.textContent = '×';
+      remove.title = 'Listeden çıkar';
+      remove.addEventListener('click', () => {
+        storeUserList(list.name, list.symbols.map((s) => s.symbol).filter((s) => s !== item.symbol));
+      });
+      li.append(remove);
+    }
     ul.append(li);
   }
 }
@@ -786,7 +912,12 @@ async function start() {
     const symbols = await fetchSymbols().catch(() => []);
     state.symbols = symbols || [];
     state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
-    state.lists = buildLists(state.symbols);
+    const apiLists = await fetchWatchlists().catch(() => []);
+    state.lists = [...buildLists(state.symbols), ...userLists(apiLists, state.symbols)];
+    try {
+      const saved = localStorage.getItem(LIST_KEY);
+      if (saved && state.lists.some((l) => l.key === saved)) state.list = saved;
+    } catch { /* saklama kapalı: varsayılan liste */ }
 
     const indicatorList = await fetchIndicators().catch(() => []);
     const indicatorArr = Array.isArray(indicatorList) ? indicatorList : [];
@@ -795,6 +926,7 @@ async function start() {
     setupSearch();
     setupIndicatorMenu();
     setupIndicatorSettings();
+    setupUserLists();
     renderListChips();
     renderSymbolList();
     
@@ -830,9 +962,9 @@ async function start() {
 
   readHash();
   renderTabs();
-  const current = state.lists.find((l) => l.symbols.some((s) => s.symbol === state.symbol));
-  if (current) state.list = current.key;
-  
+  setList(chooseList(state.lists, state.list, state.symbol));
+  renderSymbolList();
+
   writeHash();
   await loadChart();
   if (state.tab === 'finansallar') loadFinancials();

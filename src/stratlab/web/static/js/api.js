@@ -128,3 +128,8 @@ export const fetchSavedStrategy = (file) => getJson(`/api/strategies/${encodeURI
 export const saveStrategy = (code, overwrite = false) => sendJson('POST', '/api/strategies', { code, overwrite });
 export const deleteSavedStrategy = (file) => sendJson('DELETE', `/api/strategies/${encodeURIComponent(file)}`);
 
+// G-105: kullanıcının izleme listeleri (G-083 API'si).
+export const fetchWatchlists = () => getJson('/api/watchlists');
+export const saveWatchlist = (name, symbols) => sendJson('PUT', `/api/watchlists/${encodeURIComponent(name)}`, { symbols });
+export const deleteWatchlist = (name) => sendJson('DELETE', `/api/watchlists/${encodeURIComponent(name)}`);
+

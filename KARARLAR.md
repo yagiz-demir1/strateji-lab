@@ -737,3 +737,8 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Neden:** Dosya olarak saklanan kod okunabilir, git'le izlenebilir ve ileride toplu deneylerde ya da araştırma ajanında aynen kullanılabilir. Kaydederken kod çalıştırılmaz, sadece `check_code` ile denetlenir.
 - **Not:** G-070 formül kartları aynı klasörde `.json` olarak durur; listede sadece `.py` dosyaları görünür.
 
+## 2026-12-05 · Kendi listelerim: seçili liste kuralı ve kayıt güvenliği (G-105)
+
+- **Seçili liste:** Sembol seçilince açık liste sembolü içeriyorsa ya da kullanıcının listesiyse değişmez; değilse sembolü içeren ilk hazır listeye geçilir. Neden: kullanıcı listesinde gezinirken panel hazır listeye atlamasın.
+- **Kayıt güvenliği:** Liste kaydetme ve silme isteklerine (`PUT/DELETE /api/watchlists`) "kendi sayfamız" denetimi eklenmedi. Neden: istekler JSON gövdeli PUT/DELETE olduğu için başka bir site tarayıcıdan gönderemez (CORS ön isteği reddedilir). Kalan risk (DNS yeniden bağlama) sadece listeleri değiştirir; ayrıca G-083 kabul testi değişmeden kalır. Kod çalıştıran ve dosya yazan istekler (strateji, araştırma, kayıtlı stratejiler) denetimli kalır.
+

@@ -1,0 +1,120 @@
+"""G-105: sağ panelde kendi listelerim (oluştur, grafikteki sembolü ekle, çıkar, sil, yenileyince dursun)."""
+
+import json
+
+CHIPS = "#liste-secimi"
+ROWS = "#sembol-listesi li[data-sembol]"
+
+
+def chart_symbol(app) -> str:
+    return app.page.evaluate("() => decodeURIComponent(location.hash.slice(1).split('/')[0])")
+
+
+def selected_chip(app) -> str:
+    return app.page.inner_text(f'{CHIPS} button[aria-pressed="true"]')
+
+
+def row_symbols(app) -> list[str]:
+    return app.page.eval_on_selector_all(ROWS, "(rows) => rows.map((row) => row.dataset.sembol)")
+
+
+def create_list(app, name: str) -> None:
+    app.page.click("#yeni-liste")
+    app.page.wait_for_selector("#yeni-liste-adi", state="visible")
+    app.page.fill("#yeni-liste-adi", name)
+    app.page.press("#yeni-liste-adi", "Enter")
+    app._wait("(n) => document.querySelector('#liste-secimi button[aria-pressed=\"true\"]')?.innerText === n",
+              name, 10_000, f"{name} listesi seçilmedi")
+
+
+def status_has(app, text: str) -> None:
+    app._wait("(t) => document.getElementById('durum').innerText.includes(t)", text, 10_000, f"Durumda {text!r} yok")
+
+
+def server_lists(app) -> dict:
+    lists = app.page.evaluate("() => fetch('/api/watchlists').then((r) => r.json())")
+    return {item["name"]: item["symbols"] for item in lists if not item["builtin"]}
+
+
+def test_create_add_remove_and_reload(app):
+    app.open()
+    first = chart_symbol(app)
+    assert app.page.is_hidden("#liste-araclari")  # hazır listede düzenleme düğmeleri yok
+    assert app.page.locator("[data-cikar]").count() == 0
+
+    create_list(app, "Bankalar")
+    assert app.page.is_hidden("#yeni-liste-adi")
+    assert row_symbols(app) == []
+    assert "Liste boş" in app.page.inner_text("#sembol-listesi")
+
+    app.page.click("#listeye-ekle")
+    app.page.wait_for_selector(f'{ROWS}[data-sembol="{first}"]')
+    app.page.fill("#sembol-ara", "GARAN")  # başka sembole geç: kullanıcı listesi seçili kalır
+    app.page.press("#sembol-ara", "Enter")
+    app.wait_for_legend("GARAN.IS · ")
+    assert selected_chip(app) == "Bankalar"
+    app.page.click("#listeye-ekle")
+    app.page.wait_for_selector(f'{ROWS}[data-sembol="GARAN.IS"]')
+    app.page.click("#listeye-ekle")  # ikinci kez eklemez
+    status_has(app, "zaten listede")
+    assert row_symbols(app) == [first, "GARAN.IS"]
+
+    app.page.click(f'button[data-cikar="{first}"]')
+    app.page.wait_for_selector(f'{ROWS}[data-sembol="{first}"]', state="detached")
+    assert server_lists(app) == {"Bankalar": ["GARAN.IS"]}
+
+    app.page.reload()
+    app.wait_until_ready()
+    assert selected_chip(app) == "Bankalar"
+    assert row_symbols(app) == ["GARAN.IS"]
+    assert app.page.evaluate("() => localStorage.getItem('stratlab.secili_liste')") == "kullanici:Bankalar"
+    assert app.problems == []
+
+
+def test_new_list_name_is_checked_and_escape_closes(app):
+    app.open()
+    app.page.click("#yeni-liste")
+    app.page.press("#yeni-liste-adi", "Enter")  # boş ad
+    status_has(app, "boş olamaz")
+    assert app.page.is_visible("#yeni-liste-adi")
+    app.page.fill("#yeni-liste-adi", "a/b")
+    app.page.press("#yeni-liste-adi", "Enter")
+    status_has(app, '"/" olamaz')
+    app.page.press("#yeni-liste-adi", "Escape")
+    app.page.wait_for_selector("#yeni-liste-adi", state="hidden")
+    assert server_lists(app) == {}
+    assert selected_chip(app) == "BIST 30"
+    assert app.problems == []
+
+
+def test_delete_needs_two_presses(app):
+    app.open()
+    create_list(app, "Silinecek")
+    app.page.click("#listeyi-sil")
+    assert app.page.inner_text("#listeyi-sil") == "Emin misin?"
+    assert server_lists(app) == {"Silinecek": []}  # ilk basış silmez
+    app.page.click("#listeyi-sil")
+    app.page.wait_for_selector(f"{CHIPS} button:text-is('Silinecek')", state="detached")
+    assert server_lists(app) == {}
+    assert selected_chip(app) == "BIST 30"
+    assert app.page.is_hidden("#liste-araclari")
+    assert app.problems == []
+
+
+def test_save_error_keeps_server_state(app):
+    app.open()
+    create_list(app, "Hatalı")
+
+    def fail(route):
+        if route.request.method == "PUT":
+            route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "Disk dolu"}))
+        else:
+            route.continue_()
+
+    app.page.route("**/api/watchlists/**", fail)
+    app.page.click("#listeye-ekle")
+    status_has(app, "Disk dolu")
+    assert row_symbols(app) == []
+    app.page.unroute("**/api/watchlists/**")
+    assert server_lists(app) == {"Hatalı": []}
+    assert all(problem.startswith("500 ") or "500" in problem for problem in app.problems), app.problems

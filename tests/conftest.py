@@ -33,6 +33,8 @@ def temporary_results_db(tmp_path, monkeypatch):
     monkeypatch.setenv("STRATLAB_ANAHTAR_DOSYASI", str(tmp_path / "anahtarlar.env"))
     # G-103: kaydedilen stratejiler depodaki veri/stratejiler'e değil geçici klasöre yazılır.
     monkeypatch.setenv("STRATLAB_STRATEJI_DIR", str(tmp_path / "stratejiler"))
+    # G-105: izleme listeleri depodaki veri/izleme_listeleri.json'a değil geçici dosyaya yazılır.
+    monkeypatch.setenv("STRATLAB_IZLEME_DOSYASI", str(tmp_path / "izleme_listeleri.json"))
     return db_path
 
 

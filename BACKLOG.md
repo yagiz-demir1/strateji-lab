@@ -21,6 +21,32 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-105: Web ekranı: sağ panelde kendi listelerim (G-084'ün küçültülmüş hâli)
+
+**Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz. G-084 taslağı kullanılmaz; sunucu tarafı (G-083 `/api/watchlists`) hazır.
+
+**Hedef:** Sağ panelde hazır listelerin yanında kendi listeler oluşturulsun; grafikteki sembol eklensin, sembol çıkarılsın, liste silinsin; seçili liste sayfa yenilenince dursun.
+
+**Bitme şartı (test):**
+- `lists.js` (`tests/js/lists.test.mjs`):
+  - `userLists(apiListeleri, semboller)`: sadece `builtin: false` listeler; anahtar `kullanici:<ad>`; sembol listesinde olmayan sembol atlanır.
+  - `chooseList(listeler, seçili, sembol)`: seçili liste sembolü içeriyorsa ya da kullanıcı listesiyse değişmez; değilse sembolü içeren ilk hazır liste; o da yoksa seçili (yoksa varsayılan).
+  - `listNameError(ad, listeler)`: boş, 40 karakterden uzun, "/" içeren ya da var olan ad → Türkçe hata; geçerliyse `null`.
+- Tarayıcı (`tests/tarayici/test_listelerim.py`):
+  - "+ Liste" (`#yeni-liste`) → ad alanı (`#yeni-liste-adi`); Enter kaydeder ve listeyi seçer, Esc kapatır, boş ad reddedilir (`#durum`). `prompt`/`alert`/`confirm` yok.
+  - Kullanıcı listesinde `#listeye-ekle` grafikteki sembolü ekler (ikinci kez eklemez); satırdaki `button[data-cikar]` çıkarır; başka sembole geçince liste seçili kalır.
+  - `#listeyi-sil` iki basışla siler; sonra varsayılan liste seçilir.
+  - Hazır listede bu düğmeler yok.
+  - Kayıt hatasında `#durum`'da mesaj, liste sunucudaki hâliyle kalır.
+  - Sayfa yenilenince liste, içeriği ve seçim durur (`stratlab.secili_liste`).
+- `tests/conftest.py`: her test geçici izleme dosyası kullanır (`STRATLAB_IZLEME_DOSYASI`).
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/js/lists.js`, `src/stratlab/web/static/js/app.js` (sadece liste paneli), `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/strategy.js` (iki basışlı onay işlevi paylaşılır), `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `tests/js/lists.test.mjs`, `tests/conftest.py`, `tests/tarayici/test_listelerim.py`.
+
+**Kapsam dışı:** Sunucu tarafı, sürükleyerek sıralama, liste adını değiştirme, son fiyat ve günlük değişim sütunları.
+
+**Örnek girdi → çıktı:** "+ Liste" → "Bankalar" + Enter → panelde "Bankalar" seçili ve boş; GARAN grafikteyken "+ Grafikteki sembol" → listede GARAN.
+
 ## [x] G-104: Web ekranı: gösterge ayarları penceresi (parametre, renk, kalınlık)
 
 **Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
@@ -304,7 +330,7 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 
 ## [ertelendi] G-084: Web ekranı: sağ panelde kendi listelerim
 
-Ertelendi (2026-12-01, Claude; Yağız: önce gerekli işler): ajan taslakta (taslak/G-084) `app.js`'yi baştan yazıp var olan web ekranı özelliklerini bozdu (finansal tablolar ve gösterge menüsü tarayıcı testleri düştü). Yeniden açılırken görev küçültülmeli ve `app.js`'de sadece liste paneli değişmeli; taslak kullanılmamalı.
+Yerine küçültülmüş G-105 yapıldı (2026-12-05). Ertelendi (2026-12-01, Claude; Yağız: önce gerekli işler): ajan taslakta (taslak/G-084) `app.js`'yi baştan yazıp var olan web ekranı özelliklerini bozdu (finansal tablolar ve gösterge menüsü tarayıcı testleri düştü). Yeniden açılırken görev küçültülmeli ve `app.js`'de sadece liste paneli değişmeli; taslak kullanılmamalı.
 
 Önce G-083 bitmeli.
 
