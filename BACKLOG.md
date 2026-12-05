@@ -21,6 +21,34 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-100: Web ekranı: çizim araçları 2 (Fibonacci, ölçüm, dikdörtgen, metin, paralel kanal, mıknatıs)
+
+**Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
+
+**Hedef:** G-096'daki çizim araçlarına onaylanan taslaktaki diğer araçlar eklensin. Yeni araçlar da aynı şekilde seçilir, taşınır, silinir, kilitlenir, gizlenir ve sembol başına kaydedilir.
+
+**Bitme şartı (test):**
+- Veri biçimi (`stratlab/ui/drawings.py`): yeni türler ve nokta sayıları:
+  - `fib` 2, `olcum` 2, `dikdortgen` 2, `kanal` 3, `metin` 1.
+  - `metin` 1–200 karakterlik `text` ister; diğer türlerde `text` olamaz.
+- Saf fonksiyonlar (`drawing-geometry.js`, Node testleri):
+  - `fibLevels(fiyat0, fiyat1)`: oranlar 0, 0,236, 0,382, 0,5, 0,618, 0,786, 1. Oran 0 ikinci noktanın, 1 ilk noktanın fiyatıdır.
+  - `measure(nokta0, nokta1, mum farkı)`: fiyat farkı, yüzde, mum sayısı.
+  - `channelLines`: üçüncü noktadan geçen paralel çizgi.
+  - `snapToBar`: mıknatıs; fiyat, mumun açılış, yüksek, düşük ve kapanışından en yakınına oturur.
+  - `hitTest`: yeni türler için (Fibonacci seviyeleri, dikdörtgen ve ölçüm içi, metin kutusu, kanalın iki çizgisi).
+- Ekran:
+  - **Araç çubuğu:** Paralel kanal (3 tıklama), Fibonacci, Ölçüm, Dikdörtgen (2 tıklama), Metin (tıkla, yaz, Enter; Esc iptal; çift tıklayınca düzenlenir), Mıknatıs düğmesi.
+  - **Fibonacci:** seviyeler fiyatlarıyla yazılır.
+  - **Ölçüm:** "+3,87 (+%1,30) · 14 mum" biçiminde etiket.
+- Testler: `tests/test_drawings.py`, `tests/js/drawings.test.mjs`, `tests/tarayici/test_cizim_araclari.py`.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/drawings.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/drawings.js`, `src/stratlab/web/static/js/drawing-geometry.js`, testler.
+
+**Kapsam dışı:** Renk ve kalınlık seçimi. Geri al. Dokunmatik ekran. Göstergelerin alt bölmelerine çizim.
+
+**Örnek girdi → çıktı:** Ölçüm aracı, 100 ile 103,87 arası, 14 mum → etiket "+3,87 (+%3,87) · 14 mum".
+
 ## [x] G-099: Yapay zeka araştırma sayfası ve API'si
 
 **Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
@@ -297,7 +325,7 @@ Ekranın parçaları:
 - **Gösterge parametre penceresi** (G-081'den sonra): göstergenin parametreleri düzenlenir, renk seçilir.
 - **İzleme listesi 2** (G-084'ten sonra): sürükleyerek sıralama, bölüm başlıkları, son fiyat ve günlük değişim.
 - **Çizim araçları 1:** G-096 olarak yapıldı (05.12).
-- **Çizim araçları 2:** Fibonacci düzeltme oranları, ölçüm (fiyat farkı, yüzde, mum sayısı), dikdörtgen, metin, paralel kanal, mıknatıs.
+- **Çizim araçları 2:** G-100 olarak yapıldı (05.12).
 - **Python strateji arayüzü:** çekirdeği G-085 olarak göreve çevrildi (30.11).
 - **Kodu ayrı süreçte çalıştırma ve strateji testi API'si:** G-093, G-094 olarak göreve çevrildi (01.12).
 - **Strateji testi paneli:** G-095 olarak yapıldı (05.12).

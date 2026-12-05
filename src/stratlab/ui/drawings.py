@@ -3,8 +3,11 @@
 Çizimler `veri/cizimler.json` dosyasında `{sembol: [çizim, ...]}` olarak tutulur (`STRATLAB_CIZIM_DOSYASI` ile
 değişir). Bir çizim:
 
-    {"id": "a1", "type": "trend" | "yatay", "color": "#2962ff",
-     "points": [{"time": <UNIX saniyesi>, "price": <fiyat>}, ...]}   # trend 2 nokta, yatay 1 nokta
+    {"id": "a1", "type": "trend", "color": "#2962ff",
+     "points": [{"time": <UNIX saniyesi>, "price": <fiyat>}, ...]}
+
+Türler ve nokta sayıları: trend 2, yatay 1 (G-096); fib 2, olcum 2, dikdortgen 2, kanal 3, metin 1 (G-100).
+Sadece `metin` bir `text` alanı taşır (1–200 karakter).
 
 Noktalar mumun zamanına ve serbest fiyata bağlıdır; böylece çizim başka zaman diliminde de aynı yerde durur.
 """
@@ -18,8 +21,9 @@ import threading
 from pathlib import Path
 
 DEFAULT_PATH = Path("veri") / "cizimler.json"
-POINT_COUNTS = {"trend": 2, "yatay": 1}
-FIELDS = {"id", "type", "color", "points"}
+POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "kanal": 3, "metin": 1}
+FIELDS = {"id", "type", "color", "points", "text"}
+MAX_TEXT = 200
 MAX_DRAWINGS = 500
 MAX_ID_LENGTH = 64
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -88,7 +92,15 @@ def validate_drawing(drawing) -> dict:
         if time != int(time):
             raise ValueError(f"Noktanın zamanı tam sayı (UNIX saniyesi) olmalı: {time!r}")
         clean_points.append({"time": int(time), "price": float(_number(point["price"], "Noktanın fiyatı"))})
-    return {"id": identifier, "type": kind, "color": color, "points": clean_points}
+    clean = {"id": identifier, "type": kind, "color": color, "points": clean_points}
+    if kind == "metin":
+        text = drawing.get("text")
+        if not isinstance(text, str) or not 0 < len(text.strip()) <= MAX_TEXT:
+            raise ValueError(f"Metin çiziminin yazısı 1–{MAX_TEXT} karakter olmalı.")
+        clean["text"] = text.strip()
+    elif "text" in drawing:
+        raise ValueError(f"{kind} çiziminde yazı (text) olamaz.")
+    return clean
 
 
 def load_drawings(symbol: str) -> list[dict]:

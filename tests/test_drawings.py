@@ -110,3 +110,36 @@ def test_api_put_only_from_our_own_page(client, headers):
     response = client.put("/api/drawings?symbol=THYAO.IS", json={"drawings": [TREND]}, headers=headers)
     assert response.status_code == 403
     assert load_drawings("THYAO.IS") == []
+
+
+# --- G-100: yeni çizim türleri --------------------------------------------------------------------
+
+P1, P2, P3 = ({"time": 1710201600, "price": 140.0}, {"time": 1718668800, "price": 150.0},
+              {"time": 1714521600, "price": 152.0})
+
+
+@pytest.mark.parametrize("kind, points", [("fib", [P1, P2]), ("olcum", [P1, P2]), ("dikdortgen", [P1, P2]),
+                                          ("kanal", [P1, P2, P3])])
+def test_new_drawing_types_round_trip(kind, points):
+    drawing = {"id": f"x-{kind}", "type": kind, "color": "#9c27b0", "points": points}
+    save_drawings("THYAO.IS", [drawing])
+    assert load_drawings("THYAO.IS") == [drawing]
+
+
+def test_text_drawing_needs_text_and_only_text_drawings_have_text():
+    text = {"id": "m1", "type": "metin", "color": "#d6d6d6", "points": [P1], "text": "  Destek bölgesi  "}
+    save_drawings("THYAO.IS", [text])
+    assert load_drawings("THYAO.IS")[0]["text"] == "Destek bölgesi"  # baştaki ve sondaki boşluk atılır
+    for bad in ({**text, "text": "   "}, {**text, "text": "x" * 201}, {**text, "text": 5},
+                {k: v for k, v in text.items() if k != "text"}, {**TREND, "text": "trende metin olmaz"}):
+        with pytest.raises(ValueError):
+            save_drawings("THYAO.IS", [bad])
+
+
+@pytest.mark.parametrize("kind, count", [("fib", 1), ("olcum", 3), ("dikdortgen", 1), ("kanal", 2), ("metin", 2)])
+def test_new_types_check_point_counts(kind, count):
+    drawing = {"id": "y", "type": kind, "color": "#9c27b0", "points": [P1, P2, P3][:count] if count <= 3 else []}
+    if kind == "metin":
+        drawing["text"] = "not"
+    with pytest.raises(ValueError):
+        save_drawings("THYAO.IS", [drawing])

@@ -189,3 +189,86 @@ def test_dragging_a_drawing_does_not_pan_but_empty_area_still_pans(app):
     drag(app, (400, 100), (700, 100))  # boş yer: grafik kayar
     assert chart_picture(app) != before
     assert app.problems == []
+
+
+# --- G-100: çizim araçları 2 ----------------------------------------------------------------------
+
+def test_channel_needs_three_clicks(app):
+    app.open()
+    app.page.click('[data-arac="kanal"]')
+    click(app, 300, 300)
+    click(app, 600, 200)
+    wait_count(app, 0)  # iki tıklama: taban çizgisi, kanal henüz bitmedi
+    click(app, 450, 330)
+    wait_count(app, 1)
+    assert tool(app) == "imlec"
+    [drawing] = saved(app, count=1)
+    assert drawing["type"] == "kanal" and len(drawing["points"]) == 3
+    assert app.problems == []
+
+
+def test_fib_measure_and_rectangle_need_two_clicks(app):
+    app.open()
+    for number, kind in enumerate(("fib", "olcum", "dikdortgen"), 1):
+        app.page.click(f'[data-arac="{kind}"]')
+        click(app, 250 + 100 * number, 320)
+        click(app, 320 + 100 * number, 180)
+        wait_count(app, number)
+    kinds = [d["type"] for d in saved(app, count=3)]
+    assert kinds == ["fib", "olcum", "dikdortgen"]
+    assert app.problems == []
+
+
+def wait_text_box(app):
+    """Metin kutusu açılıp odağı alana kadar bekler (odaktan önce yazılan harf kaybolur)."""
+    app._wait("() => document.activeElement?.id === 'cizim-metin-girisi'", None, 5_000, "Metin kutusu odak almadı")
+
+
+def test_text_tool_enter_saves_escape_cancels_and_double_click_edits(app):
+    app.open()
+    app.page.click('[data-arac="metin"]')
+    click(app, 400, 200)
+    wait_text_box(app)
+    app.page.keyboard.type("Destek")
+    app.page.keyboard.press("Enter")
+    wait_count(app, 1)
+    assert saved(app, count=1)[0]["text"] == "Destek"
+    assert app.page.locator("#cizim-metin-girisi").count() == 0
+
+    app.page.click('[data-arac="metin"]')
+    click(app, 400, 300)
+    wait_text_box(app)
+    app.page.keyboard.type("iptal")
+    app.page.keyboard.press("Escape")
+    app.page.wait_for_timeout(200)
+    wait_count(app, 1)  # Esc: kaydedilmedi
+    assert tool(app) == "imlec"  # Esc araçtan da çıkar
+
+    app.page.wait_for_timeout(600)  # önceki tıklamayla çift tıklama sayılmasın
+    app.page.mouse.dblclick(*at(app, 410, 195))  # metnin kutusu
+    wait_text_box(app)
+    assert app.page.input_value("#cizim-metin-girisi") == "Destek"
+    app.page.fill("#cizim-metin-girisi", "Direnç")
+    app.page.keyboard.press("Enter")
+    for _ in range(50):
+        if saved(app, count=1)[0]["text"] == "Direnç":
+            break
+        app.page.wait_for_timeout(100)
+    assert saved(app, count=1)[0]["text"] == "Direnç"
+    assert app.problems == []
+
+
+def test_magnet_snaps_price_to_open_high_low_or_close(app):
+    app.open()
+    app.page.click("#cizim-miknatis")
+    assert app.page.get_attribute("#cizim-miknatis", "aria-pressed") == "true"
+    app.page.click('[data-arac="yatay"]')
+    click(app, 640, 237)
+    wait_count(app, 1)
+    [drawing] = saved(app, count=1)
+    point = drawing["points"][0]
+    candles = app.page.evaluate("async () => (await (await fetch('/api/candles?symbol=THYAO.IS')).json()).candles")
+    bar = next(c for c in candles if c["time"] == point["time"])
+    assert point["price"] in (bar["open"], bar["high"], bar["low"], bar["close"])
+    app.page.click("#cizim-miknatis")  # kapat (ayar bu tarayıcıda saklanır)
+    assert app.problems == []
