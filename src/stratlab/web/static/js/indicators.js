@@ -1,4 +1,5 @@
 // Gösterge arayüz mantığı (G-081): etiketleme ve bölme yerleşimi.
+// G-104: ayar penceresi için varsayılanlar, parametre doğrulama ve çizgi stili.
 
 /**
  * Göstergenin adını ve parametrelerini kullanıcı dostu bir etikete dönüştürür.
@@ -52,3 +53,77 @@ export function alignToBars(series, times) {
   }
   return rows;
 }
+
+// --- Ayar penceresi (G-104) -------------------------------------------------------------------
+
+/** Çizgi renkleri: çıktının sırasına göre. Histogram gri çizilir. */
+export const PALETTE = ['#2962ff', '#ff6d00', '#9c27b0', '#00897b', '#e91e63', '#795548'];
+export const HISTOGRAM_COLOR = '#787b86';
+export const LINE_WIDTHS = [1, 1.5, 2, 3, 4];
+const DEFAULT_WIDTH = 1.5;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+const PARAM_LABELS = {
+  window: 'Uzunluk', fast: 'Hızlı', slow: 'Yavaş', signal: 'Sinyal', k: 'Çarpan',
+  d: 'D uzunluğu', atr_window: 'ATR uzunluğu', mult: 'Çarpan',
+};
+// Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
+const PARAM_LABELS_BY_INDICATOR = { stochastic: { k: 'K uzunluğu' } };
+
+/** Parametre anahtarının Türkçe adı; bilinmeyen anahtar aynen döner. */
+export function paramLabel(key, indicatorName = '') {
+  return PARAM_LABELS_BY_INDICATOR[indicatorName]?.[key] ?? PARAM_LABELS[key] ?? key;
+}
+
+/** Tanımdaki varsayılan parametreler: `{anahtar: varsayılan}`. */
+export function defaultParams(def) {
+  return Object.fromEntries(Object.entries(def?.params || {}).map(([key, spec]) => [key, spec.default]));
+}
+
+/**
+ * Pencereden gelen değerleri (metin ya da sayı) tanıma göre doğrular.
+ * Hata yoksa `{params: sayılar, errors: []}`; varsa `{params: null, errors: [mesajlar]}`.
+ */
+export function validateParams(def, values) {
+  const params = {};
+  const errors = [];
+  for (const [key, spec] of Object.entries(def?.params || {})) {
+    const label = paramLabel(key, def.name);
+    const raw = values?.[key];
+    const value = typeof raw === 'string' ? (raw.trim() === '' ? NaN : Number(raw)) : Number(raw ?? NaN);
+    if (!Number.isFinite(value)) {
+      errors.push(`${label} bir sayı olmalı.`);
+    } else if (spec.type === 'int' && !Number.isInteger(value)) {
+      errors.push(`${label} tam sayı olmalı.`);
+    } else if ((spec.min !== undefined && value < spec.min) || (spec.max !== undefined && value > spec.max)) {
+      errors.push(`${label} ${spec.min} ile ${spec.max} arasında olmalı.`);
+    } else {
+      params[key] = value;
+    }
+  }
+  return errors.length ? { params: null, errors } : { params, errors };
+}
+
+/** Çıktının çizgi rengi ve kalınlığı: geçerli stil varsa o, yoksa varsayılan. */
+export function outputStyle(def, style, output, index) {
+  const isHistogram = output === 'hist' || output === 'histogram';
+  const fallback = { color: isHistogram ? HISTOGRAM_COLOR : PALETTE[index % PALETTE.length], lineWidth: DEFAULT_WIDTH };
+  const own = style && typeof style === 'object' ? style[output] : null;
+  if (!own || typeof own !== 'object') return fallback;
+  return {
+    color: HEX.test(own.color ?? '') ? own.color.toLowerCase() : fallback.color,
+    lineWidth: LINE_WIDTHS.includes(own.lineWidth) ? own.lineWidth : fallback.lineWidth,
+  };
+}
+
+const OUTPUT_LABELS = {
+  mid: 'Orta', middle: 'Orta', upper: 'Üst', lower: 'Alt', signal: 'Sinyal', hist: 'Histogram', histogram: 'Histogram',
+  k: '%K', d: '%D', williams_r: 'Williams %R', plus_di: '+DI', minus_di: '−DI',
+  tenkan: 'Tenkan', kijun: 'Kijun', senkou_a: 'Senkou A', senkou_b: 'Senkou B',
+};
+
+/** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */
+export function outputLabel(output) {
+  return OUTPUT_LABELS[output] ?? output.toUpperCase();
+}
+
