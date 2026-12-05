@@ -1,5 +1,7 @@
 """Performans metrikleri modülü."""
 
+import math
+
 from stratlab.metrics.basic import (
     total_return,
     annual_return,
@@ -33,6 +35,15 @@ def equity_metrics(equity, cash_returns=None) -> dict[str, float]:
     }
 
 
+def finite_or_none(value) -> float | None:
+    """JSON'a yazılabilen sayı: NaN, sonsuz ve sayı olmayan değer → None (null). Tek kopya burada (G-109)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 __all__ = [
     "total_return",
     "annual_return",
@@ -43,4 +54,5 @@ __all__ = [
     "hit_rate",
     "METRIC_LABELS",
     "equity_metrics",
+    "finite_or_none",
 ]

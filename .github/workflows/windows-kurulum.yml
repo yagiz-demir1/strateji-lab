@@ -64,7 +64,7 @@ jobs:
         run: |
           $masaustu = [Environment]::GetFolderPath("Desktop")
           $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $masaustu "Strateji Laboratuvarı - Sonuçları güncelle.lnk"))
-          $lnk.TargetPath = "$env:GITHUB_WORKSPACE\sonuclari_guncelle.bat"
+          $lnk.TargetPath = "$env:GITHUB_WORKSPACE\baslat.bat" # eski ikinci kısayolun hedefi artık yok (G-109); kısayolun silinmesi sınanır
           $lnk.Save()
           Get-ChildItem -LiteralPath $masaustu -Filter "Strateji Laboratuvar*.lnk" | ForEach-Object { Write-Host $_.Name }
       - name: kur.bat (ikinci kez)

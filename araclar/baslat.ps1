@@ -5,15 +5,13 @@
 #   2. Çalışan bir Python bulur (önce 3.12 / 3.13).
 #   3. Depo Git ile indirildiyse kodu günceller (git pull).
 #   4. requirements.txt ya da pyproject.toml değiştiyse paketleri kurar.
-#   5. Sonuç veritabanı yoksa (ya da -SonuclariGuncelle verildiyse) toplu çalıştırmayı yapar.
-#   6. Arayüzü başlatır ve Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
+#   5. Arayüzü başlatır ve Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
 # Pencere kapatılınca arayüz de kapanır.
 # Arayüz web uygulamasıdır (python -m stratlab.web). Eski Streamlit ekranı kaldırıldı (G-107).
 # -Web: eski kısayollar ve kur.ps1 bu anahtarı verir; artık bir şey değiştirmez.
 # -SadeceKur: kurulum (kur.bat): 2–4. adımlardan sonra uygulamayı bir kez dener ve ekran açmadan çıkar.
 
 param(
-    [switch]$SonuclariGuncelle,
     [switch]$SadecePencere,
     [switch]$SadeceKur,
     [switch]$Web
@@ -50,7 +48,7 @@ if ($SadecePencere) {
     exit 1
 }
 
-if (-not $SonuclariGuncelle -and -not $SadeceKur -and (Test-Arayuz)) {
+if (-not $SadeceKur -and (Test-Arayuz)) {
     Write-Host "Arayüz zaten açık; pencere açılıyor."
     Open-UygulamaPenceresi
     exit 0
@@ -115,16 +113,7 @@ if ($SadeceKur) {
     exit 0
 }
 
-# 5. Toplu sonuç veritabanı: sadece istenince (sonuclari_guncelle.bat). Web arayüzü açılırken hesaplanmaz.
-if ($SonuclariGuncelle) {
-    Write-Host "Karşılaştırma sonuçları hesaplanıyor (fiyatlar indirilir; birkaç dakika sürebilir)..."
-    & $PyExe @PyArgs -m stratlab.batch --start 2015-01-01
-    Write-Host "Sonuçlar güncellendi."
-    Read-Host "Kapatmak için Enter"
-    exit 0
-}
-
-# 6. Arayüz: pencere arka planda, sunucu bu pencerede
+# 5. Arayüz: pencere arka planda, sunucu bu pencerede
 Write-Host ""
 Write-Host "Strateji Laboratuvarı açılıyor: $Url" -ForegroundColor Green
 Write-Host "Kapatmak için bu pencereyi kapatın."

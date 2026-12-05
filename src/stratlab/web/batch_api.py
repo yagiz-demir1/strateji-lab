@@ -9,7 +9,6 @@ sembollerinde çalıştırır; sembol başına sonucu al-tut'la yan yana döndü
 - Her sembol bir deneme sayılır (kaynak "ekran"): deflated Sharpe eşiği denenen her şeyi görsün.
 """
 
-import math
 import statistics
 from typing import Callable
 
@@ -20,7 +19,7 @@ from pydantic import BaseModel, Field
 import stratlab.ui.watchlists as watchlists
 from stratlab.data.symbols import get_symbol
 from stratlab.engine.backtest import run_backtest, run_buy_and_hold
-from stratlab.metrics import equity_metrics, trade_count
+from stratlab.metrics import equity_metrics, finite_or_none, trade_count
 from stratlab.research.evaluate import evaluate_candidate
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import check_code, run_strategy_code_many
@@ -39,15 +38,6 @@ class StrategyBatch(BaseModel):
     params: dict | None = None
 
 
-def _finite(value) -> float | None:
-    """JSON'a yazılabilen sayı: NaN ve sonsuz → None."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    return number if math.isfinite(number) else None
-
-
 def _display_name(symbol: str) -> str:
     try:
         return str(get_symbol(symbol)["name"])
@@ -61,15 +51,15 @@ def symbol_row(symbol: str, prices: pd.DataFrame, positions: pd.Series, cost_bps
     positions = positions.loc[close.index]
     strategy = equity_metrics(run_backtest(close, positions, cost_bps=cost_bps)["equity"])
     benchmark = equity_metrics(run_buy_and_hold(close, cost_bps=cost_bps)["equity"])
-    sharpe, bench_sharpe = _finite(strategy["sharpe"]), _finite(benchmark["sharpe"])
+    sharpe, bench_sharpe = finite_or_none(strategy["sharpe"]), finite_or_none(benchmark["sharpe"])
     return {
         "symbol": symbol,
         "name": _display_name(symbol),
-        "total_return": _finite(strategy["total_return"]),
+        "total_return": finite_or_none(strategy["total_return"]),
         "sharpe": sharpe,
-        "max_drawdown": _finite(strategy["max_drawdown"]),
+        "max_drawdown": finite_or_none(strategy["max_drawdown"]),
         "trades": int(trade_count(positions)),
-        "bench_total_return": _finite(benchmark["total_return"]),
+        "bench_total_return": finite_or_none(benchmark["total_return"]),
         "bench_sharpe": bench_sharpe,
         "beat": sharpe is not None and bench_sharpe is not None and sharpe > bench_sharpe,
     }
@@ -157,8 +147,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 "median_sharpe": statistics.median(sharpes) if sharpes else None,
                 "median_bench_sharpe": statistics.median(bench_sharpes) if bench_sharpes else None,
                 # Eşit ağırlıklı portföy: her gün pozisyonda olan sembollere eşit pay (araştırma ajanıyla aynı hesap).
-                "portfolio": {key: _finite(portfolio["metrics"][key]) for key in SUMMARY_KEYS},
-                "benchmark": {key: _finite(portfolio["benchmark"][key]) for key in SUMMARY_KEYS},
+                "portfolio": {key: finite_or_none(portfolio["metrics"][key]) for key in SUMMARY_KEYS},
+                "benchmark": {key: finite_or_none(portfolio["benchmark"][key]) for key in SUMMARY_KEYS},
             },
             "errors": dict(result.get("errors") or {}),
             "failed": failed,

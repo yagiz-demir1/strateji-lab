@@ -46,7 +46,7 @@ from stratlab.data.symbols import get_symbol, load_symbols
 import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from stratlab.indicators import registry
 from stratlab.engine.backtest import run_backtest, run_buy_and_hold
-from stratlab.metrics import equity_metrics, hit_rate, trade_count
+from stratlab.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import run_strategy_code
 from stratlab.validation.holdout import holdout_start, split_holdout
@@ -160,15 +160,6 @@ def unix_seconds(index) -> list[int]:
     index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
     # asi8 indeksin birimine bağlı (pandas 3'te ns olmayabilir); farkı saniyeye bölmek her birimde doğru.
     return [int(t) for t in (index - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)]
-
-
-def finite_or_none(value) -> float | None:
-    """JSON'a yazılabilen sayı: NaN ve sonsuz → None (null)."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    return number if math.isfinite(number) else None
 
 
 def series_to_points(series: pd.Series) -> list[dict]:
