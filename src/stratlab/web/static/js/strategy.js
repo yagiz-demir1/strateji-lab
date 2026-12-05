@@ -2,11 +2,13 @@
 // ve işlem listesi. Grafikte al/sat işareti yok (Yağız, 29.11); işlemler "İşlem listesi" sekmesinde.
 // Test sabit final sınırına uyar (G-045): varsayılan geliştirme dönemi; final uyarıyla seçilir.
 // G-103: Kaydet ve "Kayıtlı stratejilerim" sekmesi (aç, sil).
+// G-108: "Toplu test" sekmesi ayrı modülde (strategy-batch.js); buradan sadece bağlanır.
 
 import { createChart, LineSeries, ColorType } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   postStrategyTest, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
 } from './api.js';
+import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 
 const CODE_KEY = 'stratlab.strateji.kod';
 const INDENT = '    ';
@@ -116,7 +118,7 @@ function setupEditor() {
 
 // --- Sekmeler ------------------------------------------------------------------
 
-const TABS = { kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler', kayitli: 'alt-kayitli' };
+const TABS = { kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler', kayitli: 'alt-kayitli', toplu: 'alt-toplu' };
 
 function showTab(name) {
   for (const button of document.querySelectorAll('[data-alt-sekme]')) {
@@ -127,6 +129,7 @@ function showTab(name) {
   for (const [key, id] of Object.entries(TABS)) $(id).hidden = key !== name;
   if (name === 'sonuc') renderEquityChart();
   if (name === 'kayitli') loadSaved();
+  if (name === 'toplu') showBatchTab();
 }
 
 function setupTabs() {
@@ -433,9 +436,10 @@ function setupControls() {
   });
 }
 
-export function setupStrategyPanel({ getSymbol }) {
+export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   panel.getSymbol = getSymbol;
   setupEditor();
   setupTabs();
   setupControls();
+  setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
 }

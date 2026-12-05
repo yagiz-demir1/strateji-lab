@@ -761,3 +761,10 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Not:** `HEDEF.md`'de "Eski Streamlit arayüzü, web uygulaması aynı işleri yapana kadar kalır" cümlesi ve dizin listesindeki "eski arayüz (Streamlit)" satırı bu kararla eskidi; `HEDEF.md` Yağız'ın onayıyla güncellenecek.
 - **Kabul testi:** `tests/kabul/test_kabul_g071.py`'den Streamlit ekranını çalıştıran iki test çıkarıldı; seçeneklerin mantığını sınayan üç test kaldı.
 
+## 2026-12-05 · Toplu test sadece geliştirme döneminde (G-108)
+
+- **Karar:** `POST /api/strategy/batch` final dönemini hiç açmaz; kod sabit final sınırından sonraki veriyi görmez. Final testi tek sembolde, uyarıyla kalır. Toplu testte her sembol ayrı bir deneme olarak kaydedilir (kaynak "ekran").
+- **Neden:** Otuz sembolde birden final açmak ayrılmış veriyi tek tıklamayla tüketir ve "en iyi çıkan sembolü seçme" yanlılığına kapı açar. Denemelerin hepsini saymak deflated Sharpe eşiğini dürüst tutar.
+- **"Al-tut'tan iyi" tanımı:** Sharpe oranı o sembolün al-tut Sharpe'ından büyük (karşılaştırma tablosundaki `beat_count` ile aynı).
+- **Portföy özeti:** araştırma ajanıyla aynı hesap (`evaluate_candidate`): her gün pozisyondaki sembollere eşit pay; karşılaştırma bütün sembollere eşit paylı al-tut.
+

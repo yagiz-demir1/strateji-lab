@@ -21,6 +21,27 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-108: Toplu test: Python stratejisini bir listenin bütün sembollerinde çalıştırma
+
+**Yapan:** Claude (Yağız onayı, 05.12: "Evet, yap"). Ajan bu görevi almaz.
+
+**Hedef:** Strateji panelindeki (ya da kayıtlı) Python stratejisi tek sembol yerine bir listenin (BIST30, kendi listem…) bütün sembollerinde test edilsin; sembol başına sonuç ve al-tut karşılaştırması tek tabloda görülsün.
+
+**Bitme şartı (test):**
+- API `POST /api/strategy/batch` `{code, universe, cost_bps}` (`src/stratlab/web/batch_api.py`, `tests/test_batch_api.py`):
+  - Sadece kendi sayfamızdan (değilse 403). Bilinmeyen ya da boş liste 400; hatalı kod 400.
+  - **Sadece geliştirme dönemi:** kod sabit final sınırından (G-045) sonraki veriyi görmez. Final testi tek sembolde kalır.
+  - Cevap: `rows` (sembol, ad, getiri, Sharpe, en büyük düşüş, işlem sayısı, al-tut getirisi ve Sharpe'ı, `beat`: Sharpe al-tut'tan büyük mü), Sharpe'a göre büyükten küçüğe; `summary` (sembol sayısı, al-tut'u geçen sayısı, medyan Sharpe, eşit ağırlıklı portföy ve eşit ağırlıklı al-tut); `errors`, `failed` (veri yok), `lookahead` (geleceğe bakıyor mu), `cutoff`, `start`, `end`, `trials`.
+  - Her sembol bir deneme sayılır (`log_trial`, kaynak "ekran", dönem "gelistirme").
+  - Bir sembolde hata olursa diğerleri yine raporlanır.
+- Ekran (`tests/tarayici/test_strateji_paneli.py`): alt panelde "Toplu test" sekmesi: liste seçimi, "Toplu test et", özet kartları, sonuç tablosu; satıra tıklayınca o sembolün grafiği açılır; hata mesajı Türkçe.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/batch_api.py` (yeni), `src/stratlab/web/app.py` (bağlama), `src/stratlab/web/static/js/strategy-batch.js` (yeni), `src/stratlab/web/static/js/strategy.js` (sekme), `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/app.js` (satır tıklaması için tek satır), `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, testler.
+
+**Kapsam dışı:** Final döneminde toplu test, parametre taraması, sonuçların kaydedilip karşılaştırılması (karşılaştırma sayfası), birden fazla stratejiyi aynı anda çalıştırma.
+
+**Örnek girdi → çıktı:** "Ortalama kesişimi" kodu + BIST30 → 30 satırlık tablo; üstte "18 / 30 sembolde al-tut'tan iyi" ve portföy özeti.
+
 ## [x] G-107: Eski Streamlit arayüzünü kaldırmak
 
 **Yapan:** Claude (Yağız'ın kararı, 05.12: "Kaldır"). Ajan bu görevi almaz.
@@ -502,7 +523,7 @@ Ekranın parçaları:
 - **Python strateji arayüzü:** çekirdeği G-085 olarak göreve çevrildi (30.11).
 - **Kodu ayrı süreçte çalıştırma ve strateji testi API'si:** G-093, G-094 olarak göreve çevrildi (01.12).
 - **Strateji testi paneli:** G-095 olarak yapıldı (05.12).
-- **Kayıtlı stratejilerim:** kod dosya olarak kaydedilir ve yüklenir. Toplu çalıştırma ve deneylerde kullanılır (G-072 ile).
+- **Kayıtlı stratejilerim:** G-103 olarak yapıldı (05.12); bir listenin bütün sembollerinde toplu test G-108 (05.12).
 - **Finansallar sekmesi:** API G-087, özet ve tablolar G-089 … G-092 (G-088 bölündü, 01.12); grafikler ve bilgi kutuları G-102 (05.12).
 - **Tarayıcı sayfası:** G-101 olarak yapıldı (05.12).
 - **Yapay zeka araştırma sayfası:** G-097 … G-099 olarak yapıldı (05.12). Kalan Faz 3: nedensellik kartları, kaynak tarama.
@@ -514,6 +535,26 @@ Giriş ve yayın (en son):
   - Her kullanıcının kendi listeleri, çizimleri ve stratejileri.
 - **Gerçek yalıtım:** kullanıcı kodu ağsız, salt okunur, CPU/bellek/süre sınırlı bir konteynerde çalışır. Site açılmadan önce şart.
 - **Barındırma:** seçenekler ve aylık maliyet karşılaştırılır, Yağız seçer. Hesapları Yağız açar.
+
+## Faz 3 – Nedensellik kartları (taslak, 2026-12-05; Yağız onaylayınca göreve çevrilir, ajan bunları almaz)
+
+Kaynak: `HEDEF.md` Faz 3. Araştırma ajanı (planlayıcı) G-097 … G-099 ile yapıldı; kalan: nedensellik kartı ve kaynak tarama.
+Sınır: Faz 3 kartı sadece **yazar ve saklar**. Kartın veriyle sınanması (olay çalışması, gecikmeli ilişki, kontrol değişkenleri) Faz 4'tür.
+
+Önerilen parçalar (sırayla; her biri tek öneri):
+
+1. **Kart veri modeli ve saklama** (saf Python): `stratlab/causal/cards.py`.
+   - Alanlar: neden, sonuç, beklenen yön (artırır / azaltır), beklenen gecikme (gün aralığı), mekanizma (neden böyle olmalı), kaynak, oluşturan (insan / model), durum (taslak / onaylı), tarih.
+   - Neden ve sonuç sembol listesinden seçilir (ör. `CL=F` → `THYAO.IS`); böylece Faz 4'te veriyle sınanabilir. Listede olmayan neden (ör. ECB faizi) serbest metin olarak yazılır ve "verisi yok" diye işaretlenir.
+   - Saklama `veri/nedensellik/<ad>.json`; doğrulama, listeleme, kaydetme, silme. Durum "destekleniyor / desteklenmiyor / belirsiz" Faz 4'te eklenir.
+2. **API**: `GET/POST/PUT/DELETE /api/causal/cards`; yazan istekler sadece kendi sayfamızdan.
+3. **Web sayfası "Nedensellik"** (Tarayıcı ve Yapay zeka araştırması yanında üçüncü sayfa): kart listesi ve kart formu. `HEDEF.md`'deki örnekler (petrol → THYAO, USD/TRY → ihracatçılar, ECB faizi → bankalar, altın ↔ reel faiz) "örnek kart" olarak sunulur; kullanıcı seçip düzenler.
+4. **Kaynak tarama** (isteğe bağlı, en son): arXiv q-fin özetleri → Gemini kart taslağı çıkarır (durum: taslak, oluşturan: model) → insan sayfada onaylar ya da siler. Model karar vermez; onaysız kart hiçbir yerde kullanılmaz.
+
+Yağız'ın karar vereceği noktalar:
+- 1. ve 2. parçayı ajan mı yazsın (saf Python'da güvenilir; ücretsiz Gemini kotası harcar), Claude mu?
+- Kaynak tarama şimdi mi, Faz 4'ün ilk testi yazıldıktan sonra mı? (Öneri: sonra; sınanamayan kart birikmesin.)
+- Listede olmayan nedenler (faiz, enflasyon) için makro veri Faz 4'ün işi; Faz 3'te serbest metin yeterli mi?
 
 ## Faz 2 – Sonraki görevler (taslak, ajan bunları almaz; şablona çevrilecek)
 

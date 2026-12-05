@@ -133,3 +133,6 @@ export const fetchWatchlists = () => getJson('/api/watchlists');
 export const saveWatchlist = (name, symbols) => sendJson('PUT', `/api/watchlists/${encodeURIComponent(name)}`, { symbols });
 export const deleteWatchlist = (name) => sendJson('DELETE', `/api/watchlists/${encodeURIComponent(name)}`);
 
+// G-108: Python stratejisini bir listenin bütün sembollerinde test eder.
+export const postStrategyBatch = (code, universe, costBps) => sendJson('POST', '/api/strategy/batch', { code, universe, cost_bps: costBps });
+

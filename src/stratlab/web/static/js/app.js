@@ -945,7 +945,7 @@ async function start() {
   setupLogScale();
   setupTabs();
   setupFinancialControls();
-  setupStrategyPanel({ getSymbol: () => state.symbol });
+  setupStrategyPanel({ getSymbol: () => state.symbol, onOpenSymbol: selectSymbol }); // G-108: toplu test satırı grafiği açar
   setupResearchPage();
   setupScannerPage({ onOpenSymbol: selectSymbol });
   onPageChange((now) => {

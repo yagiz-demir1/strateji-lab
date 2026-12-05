@@ -113,6 +113,7 @@
         <button type="button" role="tab" id="sekme-sonuc" aria-controls="alt-sonuc" aria-selected="false" class="alt-sekme" data-alt-sekme="sonuc">Strateji testi</button>
         <button type="button" role="tab" id="sekme-islemler" aria-controls="alt-islemler" aria-selected="false" class="alt-sekme" data-alt-sekme="islemler">İşlem listesi</button>
         <button type="button" role="tab" id="sekme-kayitli" aria-controls="alt-kayitli" aria-selected="false" class="alt-sekme" data-alt-sekme="kayitli">Kayıtlı stratejilerim</button>
+        <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme" data-alt-sekme="toplu">Toplu test</button>
         <span class="bosluk"></span>
         <label class="alan-etiketi">Dönem
           <select id="strateji-donem" class="kucuk-kontrol" aria-label="Test dönemi">
@@ -144,6 +145,27 @@
           </table>
         </div>
         <div id="sermaye-grafigi" class="sermaye-grafigi" aria-label="Sermaye eğrileri"></div>
+      </div>
+      <div id="alt-toplu" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-toplu" hidden>
+        <div class="toplu-sol">
+          <div class="toplu-kontroller">
+            <label class="alan-etiketi">Liste
+              <select id="toplu-evren" class="kucuk-kontrol" aria-label="Toplu test listesi"></select>
+            </label>
+            <button type="button" id="toplu-test-et" class="dugme birincil">▶ Toplu test et</button>
+          </div>
+          <p id="toplu-aciklama" class="soluk-not" title="Editördeki kod, listedeki her sembolde ayrı ayrı test edilir.">Sadece geliştirme dönemi; her sembol bir deneme sayılır.</p>
+          <div id="toplu-durum" class="strateji-durum" role="status" data-durum="bos"></div>
+          <div id="toplu-baslik" class="toplu-baslik"></div>
+          <div id="toplu-ozet" class="kartlar"></div>
+          <div id="toplu-notlar" class="strateji-notlar"></div>
+        </div>
+        <div class="tablo-kaydirma">
+          <table id="toplu-tablosu" class="veri-tablosu">
+            <thead><tr><th>Sembol</th><th>Ad</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
+            <tbody><tr><td class="soluk-not" colspan="8">Henüz toplu test yapılmadı.</td></tr></tbody>
+          </table>
+        </div>
       </div>
       <div id="alt-kayitli" class="alt-icerik" role="tabpanel" aria-labelledby="sekme-kayitli" hidden>
         <div class="tablo-kaydirma">
