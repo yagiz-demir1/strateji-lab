@@ -291,3 +291,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"]) :is(.govde, .arama, .
 .bilgi-kutusu li { margin-bottom: 4px; }
 .bilgi-kutusu p { margin: 8px 0 0; }
 
+/* Kayıtlı stratejilerim (G-103) */
+#strateji-kaydet[data-onay="bekliyor"], #kayitli-tablosu button[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; border-color: #6b1f1f; }
+#kayitli-tablosu td:last-child { display: flex; gap: 6px; justify-content: flex-end; }
+#kayitli-tablosu .dugme { padding: 3px 9px; font-size: 12px; }
+.strateji-durum[data-durum="bilgi"] { color: var(--ikincil); }
+

@@ -12,6 +12,7 @@ import pandas as pd
 
 ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
 FORBIDDEN_NAMES = ("__import__", "eval", "exec", "open", "compile", "importlib")
+ALLOWED_ATTRIBUTES = ("open",)  # f.open (açılış fiyatı) bir nitelik; open() çağrısı yine yasak (G-103 düzeltmesi)
 
 def check_code(code: str) -> None:
     """Strateji kodunu ast ile denetler; izin verilmeyen içe aktarma veya ad varsa ValueError fırlatır."""
@@ -42,7 +43,8 @@ def check_code(code: str) -> None:
             if node.id in FORBIDDEN_NAMES:
                 raise ValueError(f"İzin verilmeyen ad: {node.id}")
         elif isinstance(node, ast.Attribute):
-            if node.attr in FORBIDDEN_NAMES:
+            # f.open açılış fiyatıdır (G-085): nitelik olarak serbest; dosya açan open(...) çağrısı yukarıda yasak.
+            if node.attr in FORBIDDEN_NAMES and node.attr not in ALLOWED_ATTRIBUTES:
                 raise ValueError(f"İzin verilmeyen ad: {node.attr}")
 
 

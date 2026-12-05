@@ -92,3 +92,57 @@ def test_tab_inserts_spaces_and_code_is_kept_after_reload(app):
     app.open()
     assert app.page.input_value("#strateji-kodu") == "# kendi stratejim    "
     assert app.problems == []
+
+
+# --- G-103: kayıtlı stratejilerim -----------------------------------------------------------------
+
+SAVED_CODE = '''@strateji(ad="Kayıt denemesi")
+def k(f, g, p):
+    return f.open < f.close, f.open > f.close
+'''
+
+
+def status_text(app, text):
+    app._wait("(t) => document.getElementById('strateji-durum').innerText.includes(t)", text, 10_000,
+              f"Durumda {text!r} görünmedi")
+
+
+def test_save_overwrite_open_and_delete(app):
+    app.open()
+    app.page.fill("#strateji-kodu", SAVED_CODE)
+    app.page.click("#strateji-kaydet")
+    status_text(app, "Kaydedildi: Kayıt denemesi")
+
+    app.page.click("#strateji-kaydet")  # aynı ad: önce onay ister
+    status_text(app, "Üstüne yazmak için tekrar bas")
+    assert app.page.get_attribute("#strateji-kaydet", "data-onay") == "bekliyor"
+    app.page.click("#strateji-kaydet")
+    status_text(app, "Kaydedildi")
+
+    app.page.fill("#strateji-kodu", "# başka kod")  # editördeki kod değişir; "Aç" kayıtlı kodu geri getirmeli
+    app.page.click('[data-alt-sekme="kayitli"]')
+    row = '#kayitli-tablosu tbody tr[data-dosya="kayit-denemesi"]'
+    app.page.wait_for_selector(row)
+    assert "kayit-denemesi.py" in app.page.inner_text(row)
+
+    app.page.click(f'{row} button[data-islem="ac"]')
+    status_text(app, "Açıldı: Kayıt denemesi")
+    assert app.page.is_visible("#alt-kod") and app.page.input_value("#strateji-kodu") == SAVED_CODE
+
+    app.page.click('[data-alt-sekme="kayitli"]')
+    app.page.wait_for_selector(row)
+    app.page.click(f'{row} button[data-islem="sil"]')
+    assert app.page.locator(row).count() == 1  # ilk basış silmez
+    app.page.click(f'{row} button[data-islem="sil"]')
+    app.page.wait_for_selector(row, state="detached")
+    assert "Kayıtlı strateji yok" in app.page.inner_text("#kayitli-tablosu")
+    assert all("409" in problem for problem in app.problems), app.problems  # sadece beklenen "aynı ad" cevabı
+
+
+def test_code_without_strategy_name_is_not_saved(app):
+    app.open()
+    app.page.fill("#strateji-kodu", "def x(f, g, p):\n    return f.close > 0, f.close < 0\n")
+    app.page.click("#strateji-kaydet")
+    status_text(app, "@strateji")
+    assert app.page.get_attribute("#strateji-durum", "data-durum") == "hata"
+    assert all("400" in problem for problem in app.problems), app.problems

@@ -731,3 +731,9 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Deflated Sharpe:** Bütün araştırma oturumlarındaki değerlendirilmiş adaylarla hesaplanır (N ve Sharpe varyansı); deneme arttıkça eşik yükselir. Hatalı (derlenmeyen) aday deneme sayılmaz, çünkü sonucu görülmedi.
 - **Final:** Final dönemi aday başına bir kez açılır ve "final" denemesi olarak sayılır.
 
+## 2026-12-05 · Kayıtlı Python stratejileri dosya olarak saklanır (G-103)
+
+- **Karar:** Paneldeki kod `veri/stratejiler/<dosya>.py` olarak kaydedilir; dosya adı `@strateji(ad=...)` adından üretilir (Türkçe harfler sadeleşir). Aynı ad üstüne yazmayı onayla ister.
+- **Neden:** Dosya olarak saklanan kod okunabilir, git'le izlenebilir ve ileride toplu deneylerde ya da araştırma ajanında aynen kullanılabilir. Kaydederken kod çalıştırılmaz, sadece `check_code` ile denetlenir.
+- **Not:** G-070 formül kartları aynı klasörde `.json` olarak durur; listede sadece `.py` dosyaları görünür.
+

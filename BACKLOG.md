@@ -21,6 +21,38 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-103: Web ekranı: kayıtlı stratejilerim (Python kodunu kaydetme ve açma)
+
+**Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
+
+**Hedef:** Strateji panelinde yazılan Python stratejisi bir adla kaydedilsin. Kaydedilenler "Kayıtlı stratejilerim" sekmesinde listelensin, açılsın ve silinsin. Kod kaydedilirken çalıştırılmaz: adı ve geçerliliği koddan ayrıştırılarak (AST) okunur.
+
+**Bitme şartı (test):**
+- `stratlab/ui/saved_strategies.py`:
+  - Kod `veri/stratejiler/<dosya>.py` olarak kaydedilir (`STRATLAB_STRATEJI_DIR`; formül kartlarıyla aynı klasör).
+  - `strategy_name(kod)`: `@strateji(ad=...)` ya da ilk argümandan okunur; yoksa `ValueError`.
+  - `slugify(ad)`: Türkçe harfler sadeleştirilir ("Ortalama üstü" → `ortalama-ustu`).
+  - `save_strategy(kod, overwrite)`:
+    - `check_code` (G-093) geçmeli;
+    - aynı dosya varsa ve `overwrite` yoksa `FileExistsError`;
+    - kod en fazla 50 000 karakter.
+  - `list_strategies()`: ad, dosya, son değişiklik; en yeni önce. `load_strategy(dosya)`, `delete_strategy(dosya)`: geçersiz ya da olmayan dosya → `KeyError` (klasör dışına çıkılamaz).
+- API (`stratlab/web/strategies_api.py`):
+  - `GET /api/strategies`, `GET /api/strategies/{dosya}`.
+  - `POST /api/strategies` `{"code", "overwrite"}`: 409 aynı ad, 400 hatalı kod.
+  - `DELETE /api/strategies/{dosya}`.
+  - Yazan ve silen istekler sadece kendi sayfamızdan.
+- Ekran:
+  - "Kaydet" düğmesi. Aynı adlı strateji varsa ikinci basış üzerine yazar.
+  - "Kayıtlı stratejilerim" sekmesinde tablo: Aç (kodu Python kodu sekmesine yükler) ve Sil (iki basış).
+- Testler: `tests/test_saved_strategies.py`, `tests/tarayici/test_strateji_paneli.py`'ye ek.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/saved_strategies.py` (yeni), `src/stratlab/web/strategies_api.py` (yeni), `src/stratlab/web/app.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/strategy.js`, `tests/conftest.py` (geçici strateji klasörü), `src/stratlab/strategies/sandbox.py` (hata düzeltmesi: `f.open` reddediliyordu), testler.
+
+**Kapsam dışı:** Kayıtlı Python stratejilerini toplu çalıştırmada ve deneylerde kullanmak (sonraki görev; formül kartları G-072'de zaten kullanılıyor). Sürüm geçmişi.
+
+**Örnek girdi → çıktı:** `@strateji(ad="Ortalama üstü")` kodu "Kaydet" → `veri/stratejiler/ortalama-ustu.py`; listede "Ortalama üstü".
+
 ## [x] G-102: Web ekranı: Finansallar grafikleri ve bilgi kutuları
 
 **Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.

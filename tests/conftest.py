@@ -31,6 +31,8 @@ def temporary_results_db(tmp_path, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_UCRETLI_API_KEY", raising=False)
     monkeypatch.setenv("STRATLAB_ANAHTAR_DOSYASI", str(tmp_path / "anahtarlar.env"))
+    # G-103: kaydedilen stratejiler depodaki veri/stratejiler'e değil geçici klasöre yazılır.
+    monkeypatch.setenv("STRATLAB_STRATEJI_DIR", str(tmp_path / "stratejiler"))
     return db_path
 
 
