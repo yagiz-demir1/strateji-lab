@@ -21,6 +21,31 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-098: Araştırma ajanı: Gemini ile aday önerme
+
+**Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
+
+**Hedef:** Araştırma döngüsünün (G-097) `Proposer`'ı Gemini olsun. Önce ücretsiz anahtarla model sırası denenir; günlük kotalar dolunca ücretli anahtara geçilir (Yağız, 05.12). Ücretli kredi bitince araştırma durur. Anahtarlar Yağız'ın bilgisayarındaki dosyadan ya da ortam değişkeninden okunur; koda, depoya ve mesajlara yazılmaz.
+
+**Bitme şartı (test):**
+- `research.keys.load_keys()`:
+  - Önce `GEMINI_API_KEY` ve `GEMINI_UCRETLI_API_KEY` ortam değişkenleri okunur. Yoksa `anahtarlar.env` dosyası (`STRATLAB_ANAHTAR_DOSYASI` ile değişir) `AD=değer` satırlarıyla okunur; `#` yorum satırıdır.
+  - Ücretsiz anahtar yoksa ücretli de olmaz.
+  - Dosya `.gitignore`'da.
+- `research.gemini.GeminiProposer(keys, ...)`:
+  - **Model sırası:** ücretsiz anahtarla model sırası denenir; günlük kota (429, `PerDay`) ya da 404 olunca sıradaki modele geçilir. Dakikalık kotada beklenir; 5xx ve bağlantı hatasında tekrar denenir.
+  - **Ücretli anahtar:** ücretsiz modeller bitince ücretli anahtara geçilir. Kredi bitti cevabında ya da ücretli anahtar yoksa `QuotaExhausted` Türkçe mesajla oluşur. Hiçbir mesajda anahtar görünmez.
+  - **İstem:** isteği, kod biçimini, kayıtlı göstergelerin listesini (kayıttan, parametre ve çıktılarıyla), yasakları ve geçmişi (ad, Sharpe, getiri ve al-tut, pencereler, hata) içerir.
+  - **Cevap:** içindeki ```python bloklarından `@strateji` içerenler döner.
+  - `usage`: model başına istek sayısı ve ücretli istek sayısı.
+- Testler: `tests/test_research_gemini.py` (sahte HTTP; ağa çıkılmaz).
+
+**Dokunulacak dosyalar:** `src/stratlab/research/keys.py`, `src/stratlab/research/gemini.py` (yeni), `.gitignore`, `tests/test_research_gemini.py`, `tests/conftest.py` (testlerde anahtar dosyası yok).
+
+**Kapsam dışı:** Web API'si ve sayfa (G-099). Gemini dışında sağlayıcı.
+
+**Örnek girdi → çıktı:** İstek "BIST30'da trendi takip eden stratejiler bul", 3 aday → Gemini'ye bir istek; cevaptaki üç ```python bloğu → üç kod metni.
+
 ## [x] G-097: Araştırma ajanı çekirdeği: aday değerlendirme ve araştırma döngüsü
 
 **Yapan:** Claude (Yağız onayı, 05.12: araştırma bilgisayarda çalışır, adaylar Python kodudur). Ajan bu görevi almaz.
