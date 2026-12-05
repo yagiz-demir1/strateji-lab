@@ -100,7 +100,11 @@ async function sendJson(method, url, payload) {
   } catch {
     body = null;
   }
-  if (!response.ok) throw new Error(errorMessage(body, response.status));
+  if (!response.ok) {
+    const error = new Error(errorMessage(body, response.status));
+    error.status = response.status; // ör. 409: aynı adla kayıt var (G-103)
+    throw error;
+  }
   return body;
 }
 
@@ -117,3 +121,10 @@ export function runScan(condition, universe) {
   // G-101: formül koşuluyla evren taraması.
   return getJson(`/api/scan?${new URLSearchParams({ condition, universe })}`);
 }
+
+// G-103: kayıtlı Python stratejileri.
+export const fetchSavedStrategies = () => getJson('/api/strategies');
+export const fetchSavedStrategy = (file) => getJson(`/api/strategies/${encodeURIComponent(file)}`);
+export const saveStrategy = (code, overwrite = false) => sendJson('POST', '/api/strategies', { code, overwrite });
+export const deleteSavedStrategy = (file) => sendJson('DELETE', `/api/strategies/${encodeURIComponent(file)}`);
+

@@ -35,6 +35,14 @@ def test_check_code_disallows_forbidden_names():
             sandbox.check_code(code)
 
 
+def test_check_code_allows_open_price_attribute_but_not_open_call():
+    """f.open açılış fiyatıdır (G-085); sadece open(...) çağrısı yasak (G-103'te bulunan hata)."""
+    sandbox.check_code("@strateji(ad='Boşluk')\ndef b(f, g, p):\n    return f.open > f.close.shift(1), f.close < f.open")
+    for code in ("x = open('dosya.txt')", "x = f.eval('1')", "x = pd.io.common.__import__"):
+        with pytest.raises(ValueError, match="İzin verilmeyen ad"):
+            sandbox.check_code(f"@strateji(ad='t')\ndef s(f, g, p):\n    {code}\n    return f.close > 0, f.close < 0")
+
+
 def test_check_code_reports_syntax_error():
     code = "@strateji(ad='test')\ndef s(f, g, p):\n    return f.close >\n"
     with pytest.raises(ValueError, match="satır 3"):

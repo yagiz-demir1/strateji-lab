@@ -1,9 +1,12 @@
 // Strateji testi paneli (G-095): Python kodu, "Test et", özet kartları, notlar, metrik tablosu, sermaye eğrileri
 // ve işlem listesi. Grafikte al/sat işareti yok (Yağız, 29.11); işlemler "İşlem listesi" sekmesinde.
 // Test sabit final sınırına uyar (G-045): varsayılan geliştirme dönemi; final uyarıyla seçilir.
+// G-103: Kaydet ve "Kayıtlı stratejilerim" sekmesi (aç, sil).
 
 import { createChart, LineSeries, ColorType } from '../vendor/lightweight-charts.standalone.production.mjs';
-import { postStrategyTest } from './api.js';
+import {
+  postStrategyTest, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
+} from './api.js';
 
 const CODE_KEY = 'stratlab.strateji.kod';
 const INDENT = '    ';
@@ -113,7 +116,7 @@ function setupEditor() {
 
 // --- Sekmeler ------------------------------------------------------------------
 
-const TABS = { kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler' };
+const TABS = { kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler', kayitli: 'alt-kayitli' };
 
 function showTab(name) {
   for (const button of document.querySelectorAll('[data-alt-sekme]')) {
@@ -123,6 +126,7 @@ function showTab(name) {
   }
   for (const [key, id] of Object.entries(TABS)) $(id).hidden = key !== name;
   if (name === 'sonuc') renderEquityChart();
+  if (name === 'kayitli') loadSaved();
 }
 
 function setupTabs() {
@@ -320,8 +324,109 @@ async function runTest() {
   }
 }
 
+// --- Kayıtlı stratejilerim (G-103) ------------------------------------------------
+
+const CONFIRM_MS = 3500;
+const savedDate = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+
+function confirmFirst(button, text) {
+  // İlk basış onay ister (düğme kırmızı, metin değişir); süre dolarsa eski hâline döner. İkinci basışta true.
+  if (button.dataset.onay === 'bekliyor') {
+    clearTimeout(Number(button.dataset.zamanlayici));
+    delete button.dataset.onay;
+    button.textContent = button.dataset.eskiMetin;
+    return true;
+  }
+  button.dataset.eskiMetin = button.textContent;
+  button.dataset.onay = 'bekliyor';
+  button.textContent = text;
+  button.dataset.zamanlayici = String(setTimeout(() => {
+    delete button.dataset.onay;
+    button.textContent = button.dataset.eskiMetin;
+  }, CONFIRM_MS));
+  return false;
+}
+
+async function saveCurrent() {
+  const button = $('strateji-kaydet');
+  const overwrite = button.dataset.onay === 'bekliyor';
+  if (overwrite) confirmFirst(button);
+  try {
+    const result = await saveStrategy($('strateji-kodu').value, overwrite);
+    setStatus(`Kaydedildi: ${result.name} (${result.file}.py)`, 'bilgi');
+    if (!$('alt-kayitli').hidden) loadSaved();
+  } catch (error) {
+    if (error.status === 409) {
+      confirmFirst(button, 'Üstüne yaz?');
+      setStatus(`${error.message}. Üstüne yazmak için tekrar bas.`, 'bilgi');
+    } else {
+      setStatus(error.message, 'hata');
+    }
+  }
+}
+
+async function openSaved(file) {
+  try {
+    const strategy = await fetchSavedStrategy(file);
+    const editor = $('strateji-kodu');
+    editor.value = strategy.code;
+    saveCode(strategy.code);
+    showTab('kod');
+    setStatus(`Açıldı: ${strategy.name}`, 'bilgi');
+  } catch (error) {
+    setStatus(error.message, 'hata');
+  }
+}
+
+async function loadSaved() {
+  const body = $('kayitli-tablosu').querySelector('tbody');
+  let strategies;
+  try {
+    strategies = await fetchSavedStrategies();
+  } catch (error) {
+    body.replaceChildren(element('tr'));
+    setStatus(error.message, 'hata');
+    return;
+  }
+  const rows = strategies.map((strategy) => {
+    const row = element('tr');
+    row.dataset.dosya = strategy.file;
+    const open = element('button', 'dugme', 'Aç');
+    open.type = 'button';
+    open.dataset.islem = 'ac';
+    open.addEventListener('click', () => openSaved(strategy.file));
+    const remove = element('button', 'dugme', 'Sil');
+    remove.type = 'button';
+    remove.dataset.islem = 'sil';
+    remove.addEventListener('click', async () => {
+      if (!confirmFirst(remove, 'Emin misin?')) return;
+      try {
+        await deleteSavedStrategy(strategy.file);
+        setStatus(`Silindi: ${strategy.name}`, 'bilgi');
+      } catch (error) {
+        setStatus(error.message, 'hata');
+      }
+      loadSaved();
+    });
+    const actions = element('td');
+    actions.append(open, remove);
+    row.append(element('td', '', strategy.name), element('td', 'soluk-not', `${strategy.file}.py`),
+      element('td', '', savedDate.format(new Date(strategy.updated_at))), actions);
+    return row;
+  });
+  if (rows.length === 0) {
+    const row = element('tr');
+    const cell = element('td', 'soluk-not', 'Kayıtlı strateji yok. Python kodu sekmesinde "Kaydet"e bas.');
+    cell.colSpan = 4;
+    row.append(cell);
+    rows.push(row);
+  }
+  body.replaceChildren(...rows);
+}
+
 function setupControls() {
   $('strateji-test-et').addEventListener('click', runTest);
+  $('strateji-kaydet').addEventListener('click', saveCurrent);
   const period = $('strateji-donem');
   period.addEventListener('change', () => {
     $('final-uyarisi').hidden = period.value !== 'final';
