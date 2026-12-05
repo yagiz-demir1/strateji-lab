@@ -329,3 +329,24 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"]) :is(.govde, .arama, .
 .sembol-listesi button.liste-cikar:hover { color: #fff; }
 .sembol-listesi .liste-bos { padding: 10px 12px; color: var(--soluk); font-size: 12px; }
 
+/* Toplu test (G-108) */
+.alt-icerik.toplu { display: flex; }
+.alt-icerik.toplu[hidden] { display: none; }
+.toplu-sol { flex: 0 0 340px; display: flex; flex-direction: column; gap: 6px; padding: 8px 14px; overflow-y: auto; border-right: 1px solid var(--izgara); }
+.toplu-sol .soluk-not { margin: 0; font-size: 12px; }
+.toplu-kontroller { display: flex; align-items: center; gap: 10px; }
+.toplu-baslik { color: var(--soluk); font-size: 12px; }
+.toplu-baslik:empty { display: none; }
+.alt-icerik.toplu .tablo-kaydirma { flex: 1; min-width: 0; }
+#toplu-tablosu tbody tr[data-sembol] { cursor: pointer; }
+#toplu-tablosu tbody tr[data-sembol]:hover { background: var(--kontrol); }
+#toplu-tablosu td.iyi { color: var(--yukari); }
+.toplu-sol .uyari-kutusu { margin: 0; }
+.toplu-sol .kart { padding: 4px 6px; }
+.toplu-sol .soluk-not[hidden] { display: none; }
+.toplu-sol .kart .deger { font-size: 15px; }
+.toplu-sol .kartlar { gap: 6px; }
+.alt-icerik.toplu .tablo-kaydirma { padding: 0 10px 6px; }
+#toplu-tablosu th, #toplu-tablosu td { padding: 5px 8px; }
+#toplu-tablosu th:nth-child(2), #toplu-tablosu td:nth-child(2) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; text-align: left; color: var(--ikincil); }
+

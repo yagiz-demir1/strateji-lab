@@ -1,0 +1,144 @@
+"""G-108: toplu test API'si (kod aynı süreçte çalıştırılır; ağa çıkılmaz)."""
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from stratlab.results.db import count_trials
+from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
+from stratlab.ui import watchlists
+from stratlab.web.app import create_app
+
+BASE = "http://127.0.0.1:8000"
+OWN = {"Origin": BASE}
+MA = '@strateji(ad="Ortalama üstü", parametreler={"n": 20})\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'
+PEEK = '@strateji(ad="Yarını gören")\ndef y(f, g, p):\n    return f.close.shift(-1) > f.close, f.close.shift(-1) < f.close\n'
+SYMBOLS = ["GARAN.IS", "AKBNK.IS", "ISCTR.IS"]
+
+
+def source(ticker, start, end):
+    """2016–2025 arası iş günleri; her sembol farklı (sembol adından tohum)."""
+    rng = np.random.default_rng(sum(map(ord, ticker)))
+    index = pd.bdate_range("2016-01-01", "2025-12-31", name="date")
+    close = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, len(index))))
+    return pd.DataFrame({"open": close, "high": close * 1.005, "low": close * 0.995, "close": close,
+                         "volume": 1000.0}, index=index)
+
+
+@pytest.fixture
+def make(tmp_path, monkeypatch):
+    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2024-01-01")
+    watchlists.save_watchlist("Bankalar", SYMBOLS)
+    seen = {}
+
+    def runner(code, frames, params=None, **kwargs):
+        seen["last_date"] = max(df.index.max() for df in frames.values())
+        seen["symbols"] = sorted(frames)
+        strategy = compile_strategy(code)
+        positions, errors = {}, {}
+        for symbol, df in frames.items():
+            if symbol == seen.get("fail"):
+                errors[symbol] = "ZeroDivisionError: division by zero"
+            else:
+                positions[symbol] = strategy.positions(df)
+        return {"name": strategy.name, "params": strategy.params, "direction": strategy.direction,
+                "positions": positions, "errors": errors,
+                "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(positions)[:1]}}
+
+    def _make(data=source):
+        db = tmp_path / "sonuc.sqlite"
+        app = create_app(source=data, store_root=tmp_path / "depo", results_db=db, research_runner=runner)
+        return TestClient(app, base_url=BASE), seen, db
+
+    return _make
+
+
+def post(client, **body):
+    return client.post("/api/strategy/batch", json={"code": MA, "universe": "Bankalar", **body}, headers=OWN)
+
+
+def test_batch_reports_every_symbol_against_buy_and_hold(make):
+    client, seen, db = make()
+    response = post(client, cost_bps=10)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["name"] == "Ortalama üstü" and body["universe"] == "Bankalar" and body["period"] == "gelistirme"
+    rows = body["rows"]
+    assert sorted(row["symbol"] for row in rows) == sorted(SYMBOLS)
+    for row in rows:
+        assert set(row) == {"symbol", "name", "total_return", "sharpe", "max_drawdown", "trades",
+                            "bench_total_return", "bench_sharpe", "beat"}
+        assert row["beat"] == (row["sharpe"] > row["bench_sharpe"])
+        assert row["trades"] > 0 and row["max_drawdown"] <= 0
+    assert [row["sharpe"] for row in rows] == sorted((row["sharpe"] for row in rows), reverse=True)
+    assert rows[0]["name"] != rows[0]["symbol"]  # sembolün adı sembol listesinden gelir (ör. "Garanti BBVA")
+
+    summary = body["summary"]
+    assert summary["tested"] == 3 and summary["beat"] == sum(row["beat"] for row in rows)
+    assert summary["median_sharpe"] == pytest.approx(float(np.median([row["sharpe"] for row in rows])))
+    assert set(summary["portfolio"]) == set(summary["benchmark"]) == {"total_return", "sharpe", "max_drawdown"}
+    assert body["errors"] == {} and body["failed"] == [] and body["lookahead"] is False
+
+
+def test_batch_only_sees_the_development_period_and_counts_trials(make):
+    client, seen, db = make()
+    body = post(client).json()
+    assert seen["last_date"] < pd.Timestamp("2024-01-01")  # kod final verisini hiç görmez
+    assert body["cutoff"] == "2024-01-01" and body["start"] == "2016-01-01" and body["end"] == "2023-12-29"
+    assert body["trials"] == count_trials(str(db), "gelistirme", source="ekran") == 3  # her sembol bir deneme
+    assert post(client).json()["trials"] == 6
+    assert count_trials(str(db), "final") == 0
+
+
+def test_batch_matches_the_single_symbol_test(make):
+    """Aynı kod, aynı sembol, aynı dönem: toplu testteki satır tek sembol testiyle aynı sonucu verir."""
+    client, seen, db = make()
+    row = next(r for r in post(client, cost_bps=10).json()["rows"] if r["symbol"] == "GARAN.IS")
+    single = client.post("/api/strategy/test", headers=OWN, json={
+        "symbol": "GARAN.IS", "timeframe": "1d", "code": MA, "cost_bps": 10, "period": "gelistirme"})
+    assert single.status_code == 200, single.text
+    single = single.json()
+    assert row["total_return"] == pytest.approx(single["metrics"]["total_return"])
+    assert row["sharpe"] == pytest.approx(single["metrics"]["sharpe"])
+    assert row["trades"] == single["metrics"]["trades"]
+    assert row["bench_total_return"] == pytest.approx(single["benchmark"]["total_return"])
+
+
+def test_one_failing_symbol_does_not_hide_the_others(make):
+    client, seen, db = make()
+    seen["fail"] = "AKBNK.IS"
+    body = post(client).json()
+    assert sorted(row["symbol"] for row in body["rows"]) == ["GARAN.IS", "ISCTR.IS"]
+    assert body["errors"] == {"AKBNK.IS": "ZeroDivisionError: division by zero"}
+    assert body["summary"]["tested"] == 2 and body["trials"] == 2
+
+
+def test_symbols_without_data_are_listed_as_failed(make):
+    def partial(ticker, start, end):
+        if ticker == "ISCTR.IS":
+            raise RuntimeError("veri yok")
+        return source(ticker, start, end)
+
+    client, seen, db = make(partial)
+    body = post(client).json()
+    assert body["failed"] == ["ISCTR.IS"] and seen["symbols"] == ["AKBNK.IS", "GARAN.IS"]
+    assert len(body["rows"]) == 2
+
+
+def test_lookahead_is_flagged(make):
+    client, seen, db = make()
+    assert post(client, code=PEEK).json()["lookahead"] is True
+
+
+def test_bad_requests(make):
+    client, seen, db = make()
+    assert post(client, universe="Yok").status_code == 400
+    bad = post(client, code="import os\n" + MA)
+    assert bad.status_code == 400 and "os" in bad.json()["detail"]
+    assert post(client, code="x = 1").status_code == 400  # strateji yok
+    assert post(client, cost_bps=-1).status_code == 422
+    foreign = client.post("/api/strategy/batch", json={"code": MA, "universe": "Bankalar"},
+                          headers={"Origin": "http://kotu.example"})
+    assert foreign.status_code == 403
+    assert count_trials(str(db), "gelistirme") == 0  # reddedilen istek deneme sayılmaz

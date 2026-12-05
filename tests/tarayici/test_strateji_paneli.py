@@ -146,3 +146,50 @@ def test_code_without_strategy_name_is_not_saved(app):
     status_text(app, "@strateji")
     assert app.page.get_attribute("#strateji-durum", "data-durum") == "hata"
     assert all("400" in problem for problem in app.problems), app.problems
+
+
+# --- G-108: toplu test ------------------------------------------------------------------------------
+
+BATCH_ROWS = "#toplu-tablosu tbody tr[data-sembol]"
+
+
+def run_batch(app, universe="Emtia", expect="tamam"):
+    app.page.click('[data-alt-sekme="toplu"]')
+    app.page.wait_for_function("() => document.querySelectorAll('#toplu-evren option').length > 1")
+    app.page.select_option("#toplu-evren", universe)
+    app.page.click("#toplu-test-et")
+    app._wait("(state) => document.getElementById('toplu-durum').dataset.durum === state", expect, 60_000,
+              f"Toplu test '{expect}' durumuna gelmedi")
+
+
+def test_batch_test_shows_every_symbol_and_opens_the_chart(app):
+    app.open()
+    run_batch(app)
+    rows = app.page.locator(BATCH_ROWS)
+    count = rows.count()
+    expected = app.page.evaluate(
+        "() => fetch('/api/research/universes').then((r) => r.json()).then((l) => l.find((u) => u.name === 'Emtia').count)")
+    assert count == expected >= 3
+
+    summary = app.page.inner_text("#toplu-ozet")
+    assert f"/ {count}" in summary and "Al-tut'tan iyi" in summary
+    assert "Portföy" in summary and "Medyan Sharpe" in summary
+    assert "Ortalama kesişimi" in app.page.inner_text("#toplu-baslik") and "Emtia" in app.page.inner_text("#toplu-baslik")
+    sharpes = app.page.eval_on_selector_all(BATCH_ROWS, "(rows) => rows.map((row) => Number(row.dataset.sharpe))")
+    assert sharpes == sorted(sharpes, reverse=True)  # Sharpe'a göre büyükten küçüğe
+    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 8
+
+    symbol = rows.nth(1).get_attribute("data-sembol")
+    rows.nth(1).click()  # satır o sembolün grafiğini açar; sekme açık kalır
+    app.wait_for_legend(symbol + " · ")
+    assert app.page.is_visible("#alt-toplu")
+    assert app.problems == []
+
+
+def test_batch_test_reports_bad_code_in_turkish(app):
+    app.open()
+    app.page.fill("#strateji-kodu", "import os\n" + SAVED_CODE)
+    run_batch(app, expect="hata")
+    assert "İzin verilmeyen içe aktarma: os" in app.page.inner_text("#toplu-durum")
+    assert app.page.locator(BATCH_ROWS).count() == 0
+    assert all("400" in problem for problem in app.problems), app.problems
