@@ -21,6 +21,40 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-099: Yapay zeka araştırma sayfası ve API'si
+
+**Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
+
+**Hedef:** Onaylanan taslaktaki "Yapay zeka araştırması" sayfası çalışsın. Akış:
+- İstek yazılır; evren, bütçe ve maliyet seçilir; araştırma başlatılır.
+- Adaylar geldikçe tabloda görünür (Sharpe, al-tut'a fark, kayan pencere, deflated Sharpe, karar).
+- Seçilen adayın kodu, sermaye eğrisi ve denetimleri sağda görünür.
+- Final testi aday başına bir kez yapılır. Aday "Atölyede aç" ile strateji paneline taşınır.
+
+**Bitme şartı (test):**
+- API (`stratlab/web/research_api.py`, `create_app`'e bağlı):
+  - `GET /api/research/keys`: `{"free", "paid", "required"}` anahtar var mı (değerler asla dönmez).
+  - `GET /api/research/universes`: izleme listeleri ve sembol sayıları.
+  - `POST /api/research/start`: `{"request", "universe", "budget" 1–100, "cost_bps"}`, sadece kendi sayfamızdan.
+    - Veri ve döngü arka planda çalışır. Aynı anda tek araştırma olur, ikincisi 409.
+    - Bilinmeyen evren 400; anahtar yoksa 400 ("anahtar").
+    - Final sınırı: sabit sınır, yoksa evrenin son tarihinden 2 yıl önce. Döngü sadece geliştirme verisini görür.
+  - `GET /api/research/sessions`: oturumlar, en yeni önce. `GET /api/research/{id}`: özet (G-097), dönem bilgisi, model ve kullanım; bilinmeyen oturum 404.
+  - `POST /api/research/{id}/stop` ve `POST /api/research/candidates/{id}/final`: sadece kendi sayfamızdan. Final ikinci kez → 400.
+- Sayfa (`research.js`): üstteki "Yapay zeka araştırması" düğmesi sayfayı açar, "Grafik" geri döner.
+  - Anahtar yoksa nasıl ekleneceği yazılır.
+  - Çalışırken durum "çalışıyor · n / bütçe deneme" olarak görünür ve birkaç saniyede bir yenilenir. "Durdur" vardır.
+  - Aday tablosundan seçilen aday sağda görünür: kod, sermaye eğrisi (strateji ve al-tut), denetim listesi (geleceğe bakma, kayan pencere, deflated Sharpe ve deneme sayısı, iki kat maliyet, final).
+  - "Final dönemde bir kez test et" iki basış ister; sonuç adayda görünür.
+  - "Atölyede aç" kodu strateji paneline koyar ve grafiğe döner.
+- Testler: `tests/test_research_api.py` (sahte model, aynı süreçte çalıştırma), `tests/tarayici/test_arastirma.py` (sahte model).
+
+**Dokunulacak dosyalar:** `src/stratlab/web/research_api.py` (yeni), `src/stratlab/web/app.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/app.js` (başlatma), `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/research.js` (yeni), `tests/tarayici/sunucu.py` (sahte model), testler.
+
+**Kapsam dışı:** Nedensellik kartları (Faz 3–4). Oturum geçmişini silme. Birden fazla eşzamanlı araştırma.
+
+**Örnek girdi → çıktı:** "BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul", evren BIST30, bütçe 40 → durum "çalışıyor · 23 / 40 deneme"; tabloda adaylar; seçili aday "Final testine hazır" ise final düğmesi açık.
+
 ## [x] G-098: Araştırma ajanı: Gemini ile aday önerme
 
 **Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
@@ -270,7 +304,7 @@ Ekranın parçaları:
 - **Kayıtlı stratejilerim:** kod dosya olarak kaydedilir ve yüklenir. Toplu çalıştırma ve deneylerde kullanılır (G-072 ile).
 - **Finansallar sekmesi:** API G-087, özet ve tablolar G-089 … G-092 (G-088 bölündü, 01.12). Kalan: grafikler (hasılat ve net kâr, serbest nakit akışı), sağdaki bilgi kutuları.
 - **Tarayıcı sayfası:** formül koşuluyla bütün sembollerde arama (G-068 çekirdeği).
-- **Yapay zeka araştırma sayfası:** aday stratejiler, deflated Sharpe, kayan pencere, final testine bir kez gönderme. Araştırma ajanı Faz 3.
+- **Yapay zeka araştırma sayfası:** G-097 … G-099 olarak yapıldı (05.12). Kalan Faz 3: nedensellik kartları, kaynak tarama.
 - **Streamlit arayüzünü kaldırmak:** web uygulaması aynı işleri yapınca.
 
 Giriş ve yayın (en son):

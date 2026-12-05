@@ -94,6 +94,20 @@ python -m stratlab.web          # http://127.0.0.1:8000 açılır; sadece bu bil
 
 Windows'ta masaüstündeki kısayol aynı işi yapar.
 
+### Yapay zeka araştırması
+
+Üstteki "Yapay zeka araştırması" düğmesi araştırma sayfasını açar. İsteği yazarsın (ör. "BIST30'da trendi takip eden
+stratejiler bul"); Gemini aday stratejiler yazar. Her aday sadece geliştirme döneminde test edilir. Final dönemi
+her aday için bir kez açılır.
+
+Gemini anahtarını sen eklersin; anahtar sadece bilgisayarında kalır ve depoya girmez:
+
+1. `anahtarlar.env` adlı bir metin dosyası oluştur. Yeri: kaynak koddan çalışırken `strateji-lab` klasörü; paketlenmiş
+   programda `%LOCALAPPDATA%\StratejiLab`. Anahtar yokken araştırma sayfası dosyanın tam yolunu gösterir.
+2. İçine şu satırı yaz: `GEMINI_API_KEY=...` (Google AI Studio'daki ücretsiz anahtarın).
+3. İsteğe bağlı: ücretsiz kota dolunca ücretli anahtara geçilsin diye `GEMINI_UCRETLI_API_KEY=...` satırını da ekle.
+4. Uygulamayı yeniden başlat.
+
 ---
 
 Daha fazla bilgi için `HEDEF.md` dosyasını inceleyebilirsiniz.

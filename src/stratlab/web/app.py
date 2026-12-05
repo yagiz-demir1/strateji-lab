@@ -12,6 +12,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `DELETE /api/watchlists/{ad}`: kullanıcı listesi siler.
 - `GET /api/drawings?symbol=`: sembolün grafikteki çizimleri (G-096).
 - `PUT /api/drawings?symbol=`: sembolün bütün çizimlerini kaydeder; sadece kendi sayfamızdan (G-096).
+- `/api/research/...`: yapay zeka araştırması (G-099, `research_api.py`).
 - `POST /api/strategy/test`: ekranda yazılan Python stratejisini seçili sembolde test eder (G-094). Kod çalıştıran
   istek sadece kendi sayfamızdan kabul edilir (`check_own_page`, KARARLAR 29.11). Test sabit final sınırına uyar:
   varsayılan geliştirme dönemi, istenirse final dönemi (G-095).
@@ -46,6 +47,7 @@ from stratlab.metrics import equity_metrics, hit_rate, trade_count
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import run_strategy_code
 from stratlab.validation.holdout import holdout_start, split_holdout
+from stratlab.web.research_api import register_research_routes
 from stratlab.validation.sharpe_test import sharpe_diff_test
 import stratlab.ui.drawings as drawings
 import stratlab.ui.watchlists as watchlists
@@ -222,7 +224,7 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
 
 
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
-               results_db=None) -> FastAPI:
+               results_db=None, research_proposer=None, research_runner=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
@@ -230,6 +232,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     hourly_source: saatlik fiyat kaynağı (`load_hourly` biçiminde); testlerde sahte kaynak verilir.
     financials_source: finansal tablo kaynağı (`get_financials` biçiminde); testlerde sahte kaynak verilir.
     results_db: deneme veritabanı (G-094); yoksa `STRATLAB_SONUC_DB` ya da `results/sonuclar.sqlite`.
+    research_proposer, research_runner: araştırmanın modeli ve kod çalıştırıcısı (G-099); testlerde sahte,
+    yoksa Gemini ve ayrı süreç.
     """
     results_db = str(results_db or os.environ.get("STRATLAB_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="strateji-lab", docs_url=None, redoc_url=None, openapi_url=None)
@@ -543,6 +547,17 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "cutoff": period_boundary(cutoff, final),
             "sharpe_test": sharpe_summary(equity, benchmark),
         }
+
+    def read_daily(symbol: str) -> pd.DataFrame:
+        """Araştırma için günlük mumlar: grafiğin gördüğü mumlar, saat dilimsiz tarih (G-099)."""
+        df, _ = read_or_download(symbol, "1d")
+        prices = clean_candles(df) if not df.empty else df
+        if not prices.empty:
+            prices.index = prices.index.tz_localize(None)
+        return prices
+
+    register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
+                             proposer_factory=research_proposer, runner=research_runner)
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

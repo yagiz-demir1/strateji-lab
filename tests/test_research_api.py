@@ -1,0 +1,162 @@
+"""G-099: Araştırma API'si (sahte model ve aynı süreçte çalıştırma; ağa çıkılmaz)."""
+
+import threading
+import time
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from stratlab.research.store import list_candidates
+from stratlab.results.db import count_trials
+from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
+from stratlab.web.app import create_app
+
+BASE = "http://127.0.0.1:8000"
+OWN = {"Origin": BASE}
+MA = '@strateji(ad="Ortalama üstü", parametreler={"n": 20})\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'
+ALWAYS = '@strateji(ad="Hep içeride")\ndef h(f, g, p):\n    return f.close > 0, f.close < 0\n'
+
+
+def source(ticker, start, end):
+    """2016–2025 arası iş günleri; her sembol farklı (sembol adından tohum)."""
+    rng = np.random.default_rng(sum(map(ord, ticker)))
+    index = pd.bdate_range("2016-01-01", "2025-12-31", name="date")
+    close = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, len(index))))
+    return pd.DataFrame({"open": close, "high": close * 1.005, "low": close * 0.995, "close": close,
+                         "volume": 1000.0}, index=index)
+
+
+def in_process(code, frames, params=None, timeout=None, memory_mb=1024, lookahead_symbols=2):
+    strategy = compile_strategy(code)
+    return {"name": strategy.name, "params": strategy.params, "direction": strategy.direction,
+            "positions": {s: strategy.positions(df) for s, df in frames.items()}, "errors": {},
+            "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(frames)[:1]}}
+
+
+class Proposer:
+    def __init__(self, batches, gate=None):
+        self.batches, self.gate, self.model, self.usage, self.seen_frames = list(batches), gate, "sahte", {}, None
+
+    def propose(self, request, history, count):
+        if self.gate is not None:
+            self.gate.wait(10)
+        return self.batches.pop(0)[:count] if self.batches else []
+
+
+@pytest.fixture
+def make(tmp_path, monkeypatch):
+    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2024-01-01")
+    seen = {}
+
+    def runner(code, frames, **kwargs):
+        seen["last_date"] = max(df.index.max() for df in frames.values())
+        return in_process(code, frames)
+
+    def _make(batches=([MA, ALWAYS],), gate=None, proposer=None):
+        factory = proposer or (lambda keys: Proposer(batches, gate))
+        app = create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "sonuc.sqlite",
+                         research_proposer=factory, research_runner=runner)
+        app.seen = seen
+        return TestClient(app, base_url=BASE)
+
+    return _make
+
+
+def start(client, **body):
+    return client.post("/api/research/start", json={"request": "Trend stratejileri bul", "universe": "Emtia",
+                                                    "budget": 2, "cost_bps": 10, **body}, headers=OWN)
+
+
+def wait_done(client, session_id, timeout=30):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        data = client.get(f"/api/research/{session_id}").json()
+        if data["session"]["status"] != "calisiyor":
+            return data
+        time.sleep(0.05)
+    raise AssertionError("Araştırma bitmedi")
+
+
+def test_keys_endpoint_never_returns_values(make, tmp_path, monkeypatch):
+    key_path = str((tmp_path / "anahtarlar.env").resolve())  # tests/conftest.py: STRATLAB_ANAHTAR_DOSYASI
+    client = make(proposer=None)
+    assert client.get("/api/research/keys").json() == {"free": False, "paid": False, "required": False,
+                                                       "file": key_path}
+    real = TestClient(create_app(source=source, store_root=tmp_path / "d2", results_db=tmp_path / "s2.sqlite"),
+                      base_url=BASE)
+    assert real.get("/api/research/keys").json() == {"free": False, "paid": False, "required": True,
+                                                     "file": key_path}
+    (tmp_path / "anahtarlar.env").write_text("GEMINI_API_KEY=gizli-1\nGEMINI_UCRETLI_API_KEY=gizli-2\n",
+                                             encoding="utf-8")
+    response = real.get("/api/research/keys")
+    assert response.json() == {"free": True, "paid": True, "required": True, "file": key_path}
+    assert "gizli" not in response.text
+
+
+def test_without_key_start_is_400(tmp_path):
+    real = TestClient(create_app(source=source, store_root=tmp_path / "d", results_db=tmp_path / "s.sqlite"),
+                      base_url=BASE)
+    response = start(real)
+    assert response.status_code == 400 and "anahtar" in response.json()["detail"].lower()
+
+
+def test_universes_are_watchlists(make):
+    universes = {u["name"]: u["count"] for u in make().get("/api/research/universes").json()}
+    assert universes["BIST30"] == 30 and universes["Emtia"] == 9
+
+
+def test_research_runs_in_background_on_development_data_and_is_summarised(make, tmp_path):
+    client = make()
+    response = start(client)
+    assert response.status_code == 200
+    data = wait_done(client, response.json()["session_id"])
+    assert data["session"]["status"] == "bitti" and data["session"]["universe_name"] == "Emtia"
+    assert [c["name"] for c in data["candidates"]] == ["Ortalama üstü", "Hep içeride"]
+    assert all(c["decision"] in {"zayıf", "final testine hazır", "geleceğe bakıyor"} for c in data["candidates"])
+    assert data["period"] == {"cutoff": "2024-01-01", "start": "2016-01-01", "end": "2023-12-29"}
+    assert client.app.seen["last_date"] < pd.Timestamp("2024-01-01")  # model ve kod final verisini görmedi
+    assert data["model"] == "sahte"
+    assert count_trials(str(tmp_path / "sonuc.sqlite"), "gelistirme", source="arastirma") == 2
+    assert client.get("/api/research/sessions").json()[0]["id"] == data["session"]["id"]
+
+
+def test_one_research_at_a_time_and_stop(make):
+    gate = threading.Event()
+    client = make(batches=[[MA]] * 5, gate=gate)
+    first = start(client, budget=5).json()["session_id"]
+    assert start(client).status_code == 409
+    assert client.post(f"/api/research/{first}/stop", headers=OWN).status_code == 200
+    gate.set()
+    assert wait_done(client, first)["session"]["status"] == "durduruldu"
+    assert start(client).status_code == 200  # durunca yenisi başlar
+
+
+def test_validation_and_security(make):
+    client = make()
+    assert start(client, universe="YOK").status_code == 400
+    assert start(client, budget=0).status_code in (400, 422)
+    assert start(client, budget=101).status_code in (400, 422)
+    assert start(client, request="  ").status_code in (400, 422)
+    other = client.post("/api/research/start", json={"request": "x", "universe": "Emtia", "budget": 2},
+                        headers={"Origin": "https://kotu.example"})
+    assert other.status_code == 403
+    assert client.get("/api/research/99999").status_code == 404
+    assert client.post("/api/research/99999/stop", headers={"Origin": "https://kotu.example"}).status_code == 403
+
+
+def test_final_test_once_and_counted(make, tmp_path):
+    client = make()
+    session_id = start(client).json()["session_id"]
+    wait_done(client, session_id)
+    candidate = list_candidates(str(tmp_path / "sonuc.sqlite"), session_id)[0]["id"]
+    url = f"/api/research/candidates/{candidate}/final"
+    assert client.post(url, headers={"Origin": "https://kotu.example"}).status_code == 403
+    response = client.post(url, headers=OWN)
+    assert response.status_code == 200 and response.json()["first_date"] >= "2024-01-01"
+    again = client.post(url, headers=OWN)
+    assert again.status_code == 400 and "bir kez" in again.json()["detail"]
+    assert count_trials(str(tmp_path / "sonuc.sqlite"), "final", source="arastirma") == 1
+    summary = client.get(f"/api/research/{session_id}").json()
+    assert summary["candidates"][0]["final"] is not None

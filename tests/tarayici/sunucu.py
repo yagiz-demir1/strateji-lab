@@ -99,6 +99,27 @@ def fake_financials_source(ticker: str) -> dict:
     }
 
 
+# Araştırma sayfası (G-099) için sahte model: her istekte aynı üç aday (biri geleceğe bakıyor).
+RESEARCH_CODES = [
+    '@strateji(ad="Ortalama üstü", parametreler={"n": 50})\ndef o(f, g, p):\n'
+    '    ort = g.sma(p.n)\n    return f.close > ort, f.close < ort\n',
+    '@strateji(ad="RSI dönüşü", parametreler={"n": 14})\ndef r(f, g, p):\n'
+    '    rsi = g.rsi(p.n)\n    return rsi < 35, rsi > 60\n',
+    '@strateji(ad="Yarını bilen")\ndef y(f, g, p):\n'
+    '    yarin = f.close.shift(-1)\n    return yarin > f.close, yarin < f.close\n',
+]
+
+
+class FakeResearchProposer:
+    """Gemini'nin yerine: ağa çıkmaz, anahtar istemez."""
+
+    model = "sahte model"
+    usage = {}
+
+    def propose(self, request, history, count):
+        return RESEARCH_CODES[:count]
+
+
 def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -112,7 +133,8 @@ class RunningServer:
         self.port = free_port()
         # Ekrandan yapılan strateji testleri geçici veritabanına yazılır (G-095), depodaki results/ dosyasına değil.
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
-                         financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite")
+                         financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
+                         research_proposer=lambda keys: FakeResearchProposer())
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 
