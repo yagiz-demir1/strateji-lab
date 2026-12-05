@@ -1,0 +1,167 @@
+"""Araştırma döngüsü, özet ve final testi (G-097).
+
+Döngü: dil modeli (`Proposer`) aday kodları önerir → kod ayrı süreçte bütün evrende çalışır → aday değerlendirilir
+ve kaydedilir → deneme olarak sayılır → özet sonraki öneriye verilir. Bütçe dolunca, model öneri vermeyince ya da
+durdurulunca biter. Adaylar sadece geliştirme döneminde denenir; final dönemi her aday için bir kez açılır.
+"""
+
+import threading
+from typing import Callable, Protocol
+
+import numpy as np
+import pandas as pd
+
+from stratlab.research import store
+from stratlab.research.evaluate import evaluate_candidate
+from stratlab.results.db import log_trial
+from stratlab.strategies.sandbox import run_strategy_code_many
+from stratlab.validation.dsr import expected_max_sharpe, probabilistic_sharpe
+
+DSR_THRESHOLD = 0.95
+ATTEMPT_FACTOR = 2  # hatalı adaylar dahil deneme sınırı = bütçe × 2
+BATCH = 5
+DECISIONS = ("hata", "geleceğe bakıyor", "final testine hazır", "zayıf")
+
+
+class Proposer(Protocol):
+    """Aday kod öneren dil modeli. `history`: önceki adayların özetleri (`candidate_brief`)."""
+
+    def propose(self, request: str, history: list[dict], count: int) -> list[str]: ...
+
+
+def candidate_brief(candidate: dict) -> dict:
+    """Modele verilen geçmiş satırı: ad, kod, hata ya da ana sonuçlar."""
+    brief = {"name": candidate["name"], "code": candidate["code"], "error": candidate["error"]}
+    result = candidate["result"]
+    if result:
+        windows = result["windows"]
+        brief.update({
+            "sharpe": result["metrics"]["sharpe"],
+            "total_return": result["metrics"]["total_return"],
+            "benchmark_return": result["benchmark"]["total_return"],
+            "trades": result["metrics"]["trades"],
+            "windows_beaten": f"{sum(w['beat'] for w in windows)}/{len(windows)}",
+            "lookahead": bool(result["lookahead"]),
+        })
+    return brief
+
+
+def _evaluate_code(code: str, frames: dict, cost_bps: float, runner: Callable) -> tuple[str, dict]:
+    run = runner(code, frames)
+    result = evaluate_candidate(frames, run["positions"], cost_bps)
+    lookahead = sorted({pd.Timestamp(day).date().isoformat() for days in run["lookahead"].values() for day in days})
+    result.update({"params": run["params"], "direction": run["direction"], "lookahead": lookahead,
+                   "symbol_errors": run["errors"]})
+    return run["name"], result
+
+
+def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[str, pd.DataFrame],
+                stop: threading.Event | None = None, runner: Callable = run_strategy_code_many,
+                batch: int = BATCH) -> None:
+    """Oturumu bütçe dolana kadar yürütür ve durumunu yazar. `frames`: evrenin geliştirme dönemi verisi."""
+    session = store.get_session(db_path, session_id)
+    budget, cost_bps = session["budget"], session["cost_bps"]
+    history = [candidate_brief(c) for c in store.list_candidates(db_path, session_id)]
+    evaluated = sum(1 for c in history if not c["error"])
+    attempts = len(history)
+    message = ""
+    try:
+        while evaluated < budget and attempts < ATTEMPT_FACTOR * budget:
+            if stop is not None and stop.is_set():
+                store.update_session(db_path, session_id, "durduruldu", "Kullanıcı durdurdu.")
+                return
+            codes = proposer.propose(session["request"], history, min(batch, budget - evaluated))
+            if not codes:
+                message = "Model yeni öneri vermedi."
+                break
+            for code in codes:
+                if stop is not None and stop.is_set():
+                    store.update_session(db_path, session_id, "durduruldu", "Kullanıcı durdurdu.")
+                    return
+                attempts += 1
+                try:
+                    name, result = _evaluate_code(code, frames, cost_bps, runner)
+                except ValueError as exc:  # derleme, kural ya da çalışma hatası: kaydedilir, sayılmaz
+                    store.add_candidate(db_path, session_id, None, code, error=str(exc))
+                    history.append(candidate_brief({"name": None, "code": code, "error": str(exc), "result": None}))
+                else:
+                    store.add_candidate(db_path, session_id, name, code, result=result)
+                    log_trial(db_path, {
+                        "ticker": session["universe_name"], "strategy": f"python:{name}", "params": result["params"],
+                        "start": result["first_date"], "end": result["last_date"],
+                        "period": "gelistirme", "source": "arastirma",
+                    })
+                    evaluated += 1
+                    history.append(candidate_brief({"name": name, "code": code, "error": None, "result": result}))
+                if evaluated >= budget or attempts >= ATTEMPT_FACTOR * budget:
+                    break
+        if not message and evaluated < budget:
+            message = f"Çok fazla hatalı aday: {attempts} denemede {evaluated} aday değerlendirilebildi."
+    except Exception as exc:  # model bağlantısı, kota vb.: oturum hata ile biter, sonuçlar kalır
+        store.update_session(db_path, session_id, "hata", str(exc))
+        return
+    store.update_session(db_path, session_id, "bitti", message or f"{evaluated} aday değerlendirildi.")
+
+
+def _deflated(stats: dict, n_trials: int, variance: float) -> float:
+    return float(probabilistic_sharpe(stats["ex_sr_daily"], expected_max_sharpe(n_trials, variance),
+                                      stats["n_days"], stats["ex_skew"], stats["ex_kurt"]))
+
+
+def decide(result: dict | None, error: str | None, deflated_sharpe: float | None) -> str:
+    """Adayın kararı (DECISIONS)."""
+    if error or result is None:
+        return "hata"
+    if result["lookahead"]:
+        return "geleceğe bakıyor"
+    windows = result["windows"]
+    beaten = sum(window["beat"] for window in windows)
+    if deflated_sharpe is not None and deflated_sharpe >= DSR_THRESHOLD and windows and 2 * beaten >= len(windows):
+        return "final testine hazır"
+    return "zayıf"
+
+
+def session_summary(db_path: str, session_id: int) -> dict:
+    """Oturum ve adayları; deflated Sharpe bütün araştırma oturumlarındaki değerlendirilmiş adaylarla hesaplanır."""
+    session = store.get_session(db_path, session_id)
+    every = [c for c in store.list_candidates(db_path) if c["result"]]
+    sharpes = [c["result"]["stats"]["ex_sr_daily"] for c in every]
+    n_trials = len(sharpes)
+    variance = float(np.var(sharpes, ddof=1)) if n_trials > 1 else 0.0
+    candidates = []
+    for candidate in store.list_candidates(db_path, session_id):
+        result = candidate["result"]
+        dsr = _deflated(result["stats"], n_trials, variance) if result else None
+        candidates.append({**candidate, "deflated_sharpe": dsr,
+                           "decision": decide(result, candidate["error"], dsr)})
+    return {"session": session, "candidates": candidates, "trials": n_trials,
+            "evaluated": sum(1 for c in candidates if c["result"])}
+
+
+def final_test(db_path: str, candidate_id: int, frames: dict[str, pd.DataFrame], cutoff: str,
+               runner: Callable = run_strategy_code_many) -> dict:
+    """Adayı final döneminde bir kez test eder (G-045).
+
+    Kod bütün veride çalışır (göstergeler ısınsın), pozisyonlar ve fiyatlar final günlerine (cutoff ve sonrası)
+    kesilir. Sonuç kaydedilir ve `period="final"` denemesi sayılır. İkinci çağrı → ValueError.
+    """
+    candidate = store.get_candidate(db_path, candidate_id)
+    if candidate["final"] is not None:
+        raise ValueError("Final dönemi bu aday için zaten açıldı; her aday için bir kez açılır.")
+    if candidate["result"] is None:
+        raise ValueError("Hatalı aday final testine gönderilemez.")
+    boundary = pd.Timestamp(cutoff)
+    run = runner(candidate["code"], frames)
+    final_frames = {s: df[df.index >= boundary] for s, df in frames.items() if (df.index >= boundary).any()}
+    if not final_frames:
+        raise ValueError(f"Final döneminde ({cutoff} ve sonrası) veri yok.")
+    positions = {s: run["positions"][s].loc[final_frames[s].index] for s in final_frames if s in run["positions"]}
+    session = store.get_session(db_path, candidate["session_id"])
+    result = evaluate_candidate(final_frames, positions, session["cost_bps"])
+    result["cutoff"] = boundary.date().isoformat()
+    store.set_final(db_path, candidate_id, result)
+    log_trial(db_path, {
+        "ticker": session["universe_name"], "strategy": f"python:{candidate['name']}", "params": run["params"],
+        "start": result["first_date"], "end": result["last_date"], "period": "final", "source": "arastirma",
+    })
+    return result

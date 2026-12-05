@@ -720,3 +720,14 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Neden:** Zamana bağlı nokta, çizimin günlük, haftalık ve saatlik grafikte aynı tarihte durmasını sağlar; sıra numarasıyla saklamak zaman dilimi değişince çizimi kaydırırdı. Dosya, hesaplar ve sunucu gelene kadar yeterli; o zaman kullanıcı başına veritabanına taşınır.
 - **Etkileşim:** Çizim aracı seçiliyken ya da çizimin üstüne basılınca basış grafiğe iletilmez (grafik kaymaz); boş yerde grafik eskisi gibi kayar. Bunu ölçen tarayıcı testi, engelleme kapatılınca düştüğü doğrulanarak yazıldı.
 
+## 2026-12-05 · Araştırma ajanı: bilgisayarda, Python adaylarıyla, bütün denemeler sayılır (G-097)
+
+- **Karar (Yağız, 05.12):** Araştırma ajanı Yağız'ın bilgisayarında, web ekranından çalışır. Önce ücretsiz Gemini kullanılır, kotası dolunca ücretli Gemini'ye geçilir. Model adayları Python koduyla yazar (G-085 biçimi) ve kod ayrı süreçte çalışır (G-093). Gemini anahtarlarını Yağız bilgisayarına kendisi yazar.
+- **Değişen ilke:** YOL_HARITASI'ndaki "araştırma ajanı kod yazmaz, JSON tanım yazar" ilkesinin yerini bu karar alır. Onaylanan araştırma ekranı taslağında adaylar Python kodu.
+- **Değerlendirme:**
+  - Adaylar sadece geliştirme döneminde denenir. Evren eşit ağırlıklı portföy olarak al-tut'la karşılaştırılır.
+  - Ek denetimler: 3/1 yıl kayan pencere, iki kat maliyet, geleceğe bakma.
+- **Karar kuralı:** "Final testine hazır" için üç şart: geleceğe bakmıyor, deflated Sharpe ≥ 0,95, pencerelerin en az yarısında al-tut'tan iyi.
+- **Deflated Sharpe:** Bütün araştırma oturumlarındaki değerlendirilmiş adaylarla hesaplanır (N ve Sharpe varyansı); deneme arttıkça eşik yükselir. Hatalı (derlenmeyen) aday deneme sayılmaz, çünkü sonucu görülmedi.
+- **Final:** Final dönemi aday başına bir kez açılır ve "final" denemesi olarak sayılır.
+
