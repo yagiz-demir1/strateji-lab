@@ -1,0 +1,214 @@
+"""Araştırma ajanı için Gemini önericisi (G-098): istek ve geçmişten aday Python stratejileri ister.
+
+Model sırası kodlama ajanınınkiyle aynıdır (`.github/ajan/ajan.py`); günlük kota dolunca sıradaki modele, ücretsiz
+modeller bitince ücretli anahtara geçilir (Yağız, 05.12). Ücretli kredi bitince `QuotaExhausted`. Hiçbir mesajda
+anahtar yer almaz.
+"""
+
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+
+import stratlab.indicators.builtin  # noqa: F401  (göstergeler kayıt sistemine eklenir)
+from stratlab.indicators import registry
+from stratlab.strategies.sandbox import ALLOWED_IMPORTS, FORBIDDEN_NAMES
+
+API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-3.7-flash", "gemini-3.5-flash"]
+DEFAULT_PAID_MODEL = "gemini-3.8-flash"
+BILLING_WORDS = ("billing", "prepay", "credit")
+MAX_ATTEMPTS = 8
+RETRY_WAIT = 5.0
+REQUEST_TIMEOUT = 180
+CODE_BLOCK = re.compile(r"```(?:python|py)?[ \t]*\n(.*?)```", re.S)
+
+
+class QuotaExhausted(RuntimeError):
+    """Kullanılabilir model ya da kredi kalmadı (araştırma durur)."""
+
+
+class ModelError(RuntimeError):
+    """Model cevap vermedi ya da cevap kullanılamaz."""
+
+
+def extract_codes(text: str) -> list[str]:
+    """Cevaptaki kod bloklarından `@strateji` içerenler."""
+    return [block.strip() for block in CODE_BLOCK.findall(text) if "@strateji" in block]
+
+
+def indicator_guide() -> str:
+    """Kayıtlı göstergelerin kısa tarifi: çağrı biçimi, varsayılanlar ve çıktılar."""
+    lines = []
+    for name in registry.names():
+        definition = registry.get(name)
+        params = ", ".join(f"{key}={spec.get('default')}" for key, spec in definition.param_specs.items())
+        outputs = definition.outputs
+        result = "seri" if len(outputs) == 1 else f"tablo; sütunlar: {', '.join(outputs)}"
+        lines.append(f"- g.{name}({params}) → {result}" + (f"  ({definition.title})" if definition.title else ""))
+    return "\n".join(lines)
+
+
+FORMAT = '''Kod biçimi (başka biçim kabul edilmez):
+
+```python
+@strateji(ad="Kısa açıklayıcı ad", parametreler={"pencere": 20}, yon="uzun")
+def kurallar(f, g, p):
+    ort = g.sma(p.pencere)
+    giris = f.close > ort
+    cikis = f.close < ort
+    return giris, cikis
+```
+
+- f: fiyatlar (f.open, f.high, f.low, f.close, f.volume; günlük pandas serileri).
+- g: göstergeler (aşağıdaki liste; fiyat tablosundan hesaplanır, parametreler sırayla ya da adıyla verilir).
+- p: parametreler (`parametreler` sözlüğündeki adlarla, ör. p.pencere).
+- Fonksiyon (giriş, çıkış) döndürür: ikisi de fiyatla aynı uzunlukta True/False (bool) pandas serisi.
+  Giriş günü pozisyon açılır, çıkış günü kapanır; ikisi aynı gün True ise giriş geçerlidir.
+- yon: "uzun" (alım) ya da "kisa" (açığa satış).
+- İzinli içe aktarmalar: {imports}. Yasak adlar: {forbidden}.
+- Geleceğe bakma yasak: shift(-1) gibi ileri kaydırma, center=True pencere, bütün seriyi kullanan ölçek (ör. tüm
+  verinin ortalaması) kullanma. Her gün sadece o güne kadarki veriyi kullan. Bu, ayrıca otomatik test edilir.
+'''
+
+
+def _history_lines(history: list[dict]) -> str:
+    if not history:
+        return "Henüz aday yok."
+    lines = []
+    for number, item in enumerate(history, 1):
+        if item.get("error"):
+            lines.append(f"{number}. HATA ({item.get('name') or 'adsız'}): {item['error']}")
+            continue
+        lines.append(
+            f"{number}. {item['name']}: Sharpe {item['sharpe']}, toplam getiri {item['total_return']} "
+            f"(al-tut {item['benchmark_return']}), işlem {item['trades']}, kayan pencerede al-tut'tan iyi "
+            f"{item['windows_beaten']}" + (", GELECEĞE BAKIYOR (geçersiz)" if item.get("lookahead") else ""))
+    return "\n".join(lines)
+
+
+def build_prompt(request: str, history: list[dict], count: int) -> str:
+    """Modelin göreceği istem (Türkçe)."""
+    guide = FORMAT.replace("{imports}", ", ".join(ALLOWED_IMPORTS)).replace("{forbidden}", ", ".join(FORBIDDEN_NAMES))
+    return f"""Sen bir nicel strateji araştırmacısısın. Kullanıcının araştırma isteğine uygun, günlük veride işlem yapan
+alım-satım stratejileri yazıyorsun. Her strateji bir varlık evreninde eşit ağırlıklı portföy olarak, eşit ağırlıklı
+al-tut'la karşılaştırılır; sadece geliştirme döneminde test edilir. Çok deneme yapıldığı için sonuçlar deflated
+Sharpe ile düzeltilir: az sayıda, gerekçesi olan, birbirinden farklı fikirler dene; parametre ince ayarıyla aynı fikri
+tekrarlama.
+
+Araştırma isteği: {request}
+
+{guide}
+Kullanılabilir göstergeler:
+{indicator_guide()}
+
+Şimdiye kadarki adaylar ve sonuçları:
+{_history_lines(history)}
+
+Görev: Bu sonuçlardan öğrenerek {count} yeni ve birbirinden farklı strateji yaz. Hatalı adaylardaki hatayı
+tekrarlama. Her stratejiyi ayrı bir ```python bloğunda ver; bloğun ilk satırı fikri anlatan tek satırlık bir # yorum
+olsun. Bloklar dışında kısa açıklama yazabilirsin.
+"""
+
+
+def _classify_quota(body: str) -> tuple[bool, float]:
+    """429 cevabı: (günlük mü, kaç saniye beklenmeli)."""
+    daily, delay = False, 60.0
+    try:
+        details = json.loads(body)["error"].get("details", [])
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return daily, delay
+    for item in details:
+        kind = item.get("@type", "")
+        if kind.endswith("QuotaFailure"):
+            daily = daily or any("PerDay" in v.get("quotaId", "") for v in item.get("violations", []))
+        elif kind.endswith("RetryInfo"):
+            match = re.match(r"([\d.]+)s", item.get("retryDelay", ""))
+            if match:
+                delay = float(match.group(1))
+    return daily, delay
+
+
+def _text(data: dict) -> str:
+    candidates = data.get("candidates") or []
+    if not candidates:
+        raise ModelError("Modelden cevap gelmedi.")
+    parts = candidates[0].get("content", {}).get("parts", [])
+    return "".join(part.get("text", "") for part in parts if not part.get("thought"))
+
+
+class GeminiProposer:
+    """`Proposer` (G-097): Gemini'den aday kodlar ister.
+
+    keys: `load_keys()` sonucu. models: ücretsiz anahtarla denenecek modeller (sırayla). paid_model: ücretli
+    anahtarla kullanılan model. opener ve sleep testlerde değiştirilir.
+    """
+
+    def __init__(self, keys: dict, models: list[str] | None = None, paid_model: str | None = None,
+                 opener=urllib.request.urlopen, sleep=time.sleep):
+        if not keys.get("free"):
+            raise QuotaExhausted("Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.")
+        env_models = [m.strip() for m in os.environ.get("STRATLAB_ARASTIRMA_MODELLERI", "").split(",") if m.strip()]
+        self._routes = [(model, keys["free"], False) for model in (models or env_models or DEFAULT_MODELS)]
+        if keys.get("paid"):
+            self._routes.append((paid_model or DEFAULT_PAID_MODEL, keys["paid"], True))
+        self._route = 0
+        self._opener = opener
+        self._sleep = sleep
+        self.usage = {"paid_requests": 0}
+
+    @property
+    def model(self) -> str:
+        """Şu an kullanılan model; ücretli anahtarla ise "(ücretli)" eki."""
+        model, _, paid = self._routes[min(self._route, len(self._routes) - 1)]
+        return f"{model} (ücretli)" if paid else model
+
+    def _next_route(self) -> None:
+        self._route += 1
+        if self._route >= len(self._routes):
+            raise QuotaExhausted("Gemini'nin günlük ücretsiz kotası doldu ve ücretli anahtar yok; araştırma "
+                                 "yarın devam edebilir.")
+
+    def _generate(self, prompt: str) -> str:
+        payload = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                              "generationConfig": {"temperature": 0.9, "maxOutputTokens": 8192}}).encode("utf-8")
+        for _ in range(MAX_ATTEMPTS):
+            if self._route >= len(self._routes):
+                raise QuotaExhausted("Kullanılabilir Gemini modeli kalmadı.")
+            model, key, paid = self._routes[self._route]
+            request = urllib.request.Request(API_URL.format(model=model), data=payload,
+                                             headers={"Content-Type": "application/json", "x-goog-api-key": key})
+            label = f"{model} (ücretli)" if paid else model
+            self.usage[label] = self.usage.get(label, 0) + 1
+            if paid:
+                self.usage["paid_requests"] += 1
+            try:
+                with self._opener(request, timeout=REQUEST_TIMEOUT) as response:
+                    return _text(json.load(response))
+            except urllib.error.HTTPError as error:
+                detail = error.read().decode("utf-8", "replace")
+                if error.code == 429:
+                    daily, delay = _classify_quota(detail)
+                    if daily:
+                        self._next_route()
+                    else:
+                        self._sleep(min(delay + 2, 120))
+                    continue
+                if error.code == 404:
+                    self._next_route()
+                    continue
+                if error.code in (400, 402, 403) and any(word in detail.lower() for word in BILLING_WORDS):
+                    raise QuotaExhausted("Ücretli Gemini kredisi bitti; araştırma durdu.") from None
+                if error.code >= 500:
+                    self._sleep(RETRY_WAIT)
+                    continue
+                raise ModelError(f"Gemini hatası (HTTP {error.code}, {model}): {detail[:300]}") from None
+            except (urllib.error.URLError, TimeoutError, OSError):
+                self._sleep(RETRY_WAIT)
+                continue
+        raise ModelError("Gemini birkaç denemede cevap vermedi; bağlantıyı kontrol et.")
+
+    def propose(self, request: str, history: list[dict], count: int) -> list[str]:
+        return extract_codes(self._generate(build_prompt(request, history, count)))

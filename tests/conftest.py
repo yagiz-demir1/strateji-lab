@@ -27,6 +27,10 @@ def temporary_results_db(tmp_path, monkeypatch):
     monkeypatch.setenv("STRATLAB_CACHE_DIR", str(cache_dir))
     # G-096: grafikteki çizimler depodaki veri/cizimler.json'a değil geçici dosyaya yazılır.
     monkeypatch.setenv("STRATLAB_CIZIM_DOSYASI", str(tmp_path / "cizimler.json"))
+    # G-098: testler gerçek Gemini anahtarlarını görmez (ortam değişkeni ya da depodaki anahtarlar.env).
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_UCRETLI_API_KEY", raising=False)
+    monkeypatch.setenv("STRATLAB_ANAHTAR_DOSYASI", str(tmp_path / "anahtarlar.env"))
     return db_path
 
 
