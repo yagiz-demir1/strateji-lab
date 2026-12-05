@@ -21,6 +21,32 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-096: Web ekranı: çizim araçları 1 (trend çizgisi, yatay çizgi)
+
+**Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
+
+**Hedef:** Grafiğe trend çizgisi ve yatay çizgi çizilebilsin; çizimler seçilip taşınabilsin, silinebilsin; hepsi kilitlenip gizlenebilsin, hepsi silinebilsin. Çizimler sembol başına kaydedilir ve sayfa yeniden açılınca, başka zaman diliminde de yerinde durur.
+
+**Bitme şartı (test):**
+- Veri biçimi ve kayıt (`stratlab/ui/drawings.py`):
+  - Çizim: `{"id", "type": "trend" | "yatay", "points": [{"time": UNIX saniyesi, "price"}], "color": "#rrggbb"}`; trend 2, yatay 1 nokta.
+  - `load_drawings(sembol)` ve `save_drawings(sembol, çizimler)`: `veri/cizimler.json` (`STRATLAB_CIZIM_DOSYASI` ile değişir), sembol başına liste. Hatalı çizim → `ValueError`; en fazla 500 çizim; boş liste sembolü dosyadan siler.
+- API: `GET /api/drawings?symbol=` → `{"symbol", "drawings"}`; `PUT /api/drawings?symbol=` gövde `{"drawings": [...]}`; bilinmeyen sembol 404, hatalı çizim 400; `PUT` sadece kendi sayfamızdan (`check_own_page`).
+- Ekran (`drawings.js`, `drawing-geometry.js`):
+  - Sol araç çubuğunda İmleç, Trend çizgisi, Yatay çizgi; altta Kilitle, Gizle, Hepsini sil (iki kez basınca).
+  - Trend: iki tıklama (ilki başlangıç, ikincisi bitiş; arada önizleme). Yatay: tek tıklama. Çizimden sonra araç İmleç'e döner. Noktalar mumun zamanına oturur, fiyat serbest. Esc çizimi iptal eder.
+  - İmleçle çizime tıklayınca seçilir (uçlarında tutamaçlar). Gövdesinden sürükleyince taşınır, ucundan sürükleyince o uç taşınır. Delete ya da Backspace seçili çizimi siler. Çizim sürüklerken grafik kaymaz; boş yerde grafik eskisi gibi kayar.
+  - Kilitliyken çizimler taşınmaz ve silinmez; gizliyken görünmez ve seçilmez.
+  - Yatay çizginin fiyatı fiyat ekseninde etiketle görünür.
+  - Zaman ↔ grafik konumu dönüşümü saf fonksiyonlardır (`timeToLogical`, `logicalToTime`; verinin dışındaki zamanlar son adımla uzatılır) ve Node ile test edilir.
+- Testler: `tests/test_drawings.py`, `tests/js/drawings.test.mjs`, `tests/tarayici/test_cizim_araclari.py`.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/drawings.py` (yeni), `src/stratlab/web/app.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/app.js` (sadece başlatma ve veri yüklenince bildirme satırları), `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/drawings.js` (yeni), `src/stratlab/web/static/js/drawing-geometry.js` (yeni), `tests/conftest.py` (geçici çizim dosyası), testler.
+
+**Kapsam dışı:** Çizim araçları 2 (Fibonacci, ölçüm, dikdörtgen, metin, paralel kanal, mıknatıs). Renk ve kalınlık seçimi. Göstergelerin alt bölmelerine çizim. Dokunmatik ekran. Geri al.
+
+**Örnek girdi → çıktı:** Trend çizgisi aracı, 12.03.2024 mumunda 140 ve 18.06.2024 mumunda 150'ye tıklama → `PUT /api/drawings?symbol=THYAO.IS` `{"drawings": [{"type": "trend", "points": [{"time": 1710201600, "price": 140}, {"time": 1718668800, "price": 150}], ...}]}`; sayfa yeniden açılınca çizgi aynı yerde.
+
 ## [x] G-095: Web ekranı: strateji testi paneli
 
 **Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
@@ -177,10 +203,7 @@ Ekranın parçaları:
 - Göstergeler (G-078, G-081), saatlik zaman dilimleri (G-082) ve kendi listelerim (G-083, G-084) göreve çevrildi (30.11).
 - **Gösterge parametre penceresi** (G-081'den sonra): göstergenin parametreleri düzenlenir, renk seçilir.
 - **İzleme listesi 2** (G-084'ten sonra): sürükleyerek sıralama, bölüm başlıkları, son fiyat ve günlük değişim.
-- **Çizim araçları 1:**
-  - Çizimlerin veri biçimi ve sembol başına kaydı (API).
-  - İmleç, trend çizgisi, yatay çizgi.
-  - Seçme, taşıma, silme; kilitle, gizle, hepsini sil.
+- **Çizim araçları 1:** G-096 olarak yapıldı (05.12).
 - **Çizim araçları 2:** Fibonacci düzeltme oranları, ölçüm (fiyat farkı, yüzde, mum sayısı), dikdörtgen, metin, paralel kanal, mıknatıs.
 - **Python strateji arayüzü:** çekirdeği G-085 olarak göreve çevrildi (30.11).
 - **Kodu ayrı süreçte çalıştırma ve strateji testi API'si:** G-093, G-094 olarak göreve çevrildi (01.12).

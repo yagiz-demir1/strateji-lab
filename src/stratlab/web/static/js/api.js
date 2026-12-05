@@ -64,3 +64,26 @@ export async function postStrategyTest(payload) {
   if (!response.ok) throw new Error(errorMessage(body, response.status));
   return body;
 }
+
+export function fetchDrawings(symbol) {
+  // G-096: sembolün grafikteki çizimleri.
+  return getJson(`/api/drawings?${new URLSearchParams({ symbol })}`);
+}
+
+export async function saveDrawings(symbol, drawings) {
+  // G-096: sembolün bütün çizimleri yazılır (sunucu biçimi denetler).
+  const response = await fetch(`/api/drawings?${new URLSearchParams({ symbol })}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ drawings }),
+  });
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) throw new Error(errorMessage(body, response.status));
+  return body;
+}
+

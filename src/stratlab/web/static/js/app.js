@@ -4,6 +4,7 @@
 // G-091: Finansal özet kartları ve dönem düğmeleri.
 // G-092: Finansal tablolar (gelir, bilanço, nakit akışı).
 // G-095: Strateji testi paneli (strategy.js); Finansallar sekmesinde gizlenir.
+// G-096: Çizim araçları (drawings.js): trend ve yatay çizgi, sembol başına kayıt.
 
 import {
   createChart, CandlestickSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode, PriceScaleMode,
@@ -15,6 +16,7 @@ import { buildLists, DEFAULT_LIST, displayCode, resolveSymbol } from './lists.js
 import { fetchCandles, fetchSymbols, fetchIndicators, fetchIndicatorData, fetchFinancials } from './api.js';
 import { alignToBars, indicatorLabel, paneLayout } from './indicators.js';
 import { setupStrategyPanel } from './strategy.js';
+import { setupDrawings } from './drawings.js';
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
@@ -78,6 +80,10 @@ const volumeSeries = chart.addSeries(HistogramSeries, {
   priceLineVisible: false,
 });
 chart.priceScale('hacim').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+
+const drawings = setupDrawings({
+  chart, series: candleSeries, container: $('grafik'), formatPrice: (price) => formatPrice(price, state.decimals),
+});
 
 chart.subscribeCrosshairMove((param) => {
   const index = param.time !== undefined ? state.indexByTime.get(param.time) : undefined;
@@ -303,6 +309,7 @@ async function loadChart() {
     state.bars = data.candles || [];
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     candleSeries.setData(state.bars);
+    drawings.setBars(state.symbol, state.bars);
     volumeSeries.setData(state.bars.map((bar, i) => ({
       time: bar.time,
       value: bar.volume,
@@ -323,6 +330,7 @@ async function loadChart() {
     candleSeries.setData([]);
     volumeSeries.setData([]);
     state.bars = [];
+    drawings.setBars(state.symbol, []);
     state.indexByTime = new Map();
     setStatus(error.message, true);
   }

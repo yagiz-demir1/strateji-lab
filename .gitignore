@@ -8,3 +8,6 @@ __pycache__/
 /results/
 /build/
 /dist/
+# Kullanıcının kendi verisi (G-083 izleme listeleri, G-096 çizimler): depoya girmez.
+/veri/izleme_listeleri.json
+/veri/cizimler.json

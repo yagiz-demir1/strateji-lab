@@ -25,6 +25,8 @@ def temporary_results_db(tmp_path, monkeypatch):
     cache_dir = tmp_path / "test_cache"
     cache_dir.mkdir(exist_ok=True)
     monkeypatch.setenv("STRATLAB_CACHE_DIR", str(cache_dir))
+    # G-096: grafikteki çizimler depodaki veri/cizimler.json'a değil geçici dosyaya yazılır.
+    monkeypatch.setenv("STRATLAB_CIZIM_DOSYASI", str(tmp_path / "cizimler.json"))
     return db_path
 
 

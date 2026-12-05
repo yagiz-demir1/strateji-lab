@@ -714,3 +714,9 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Finalde:** Pozisyonlar bütün veriden hesaplanır (göstergeler ısınsın), sonra final günlerine kesilir.
 - **Ek:** Panel, al-tut'a göre Sharpe farkını ve p değerini (G-061) gösterir. Deflated Sharpe ekranda yok: ekran denemelerinin Sharpe'ları saklanmıyor; yerine deneme sayısı uyarısı var.
 
+## 2026-12-05 · Çizimler sembol başına dosyada, noktalar mum zamanında (G-096)
+
+- **Karar:** Grafik çizimleri `veri/cizimler.json`'da sembol başına tutulur (izleme listeleriyle aynı yol; dosya depoya girmez). Bir nokta `{time: mumun UNIX saniyesi, price}`; ekrandaki konum mumların sıra numarasından hesaplanır, verinin dışı (gelecek) tipik mum aralığıyla uzatılır.
+- **Neden:** Zamana bağlı nokta, çizimin günlük, haftalık ve saatlik grafikte aynı tarihte durmasını sağlar; sıra numarasıyla saklamak zaman dilimi değişince çizimi kaydırırdı. Dosya, hesaplar ve sunucu gelene kadar yeterli; o zaman kullanıcı başına veritabanına taşınır.
+- **Etkileşim:** Çizim aracı seçiliyken ya da çizimin üstüne basılınca basış grafiğe iletilmez (grafik kaymaz); boş yerde grafik eskisi gibi kayar. Bunu ölçen tarayıcı testi, engelleme kapatılınca düştüğü doğrulanarak yazıldı.
+
