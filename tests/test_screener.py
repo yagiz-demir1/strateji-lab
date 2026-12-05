@@ -96,32 +96,3 @@ def test_non_boolean_condition_raises(mock_store):
     """İnceleme (Claude, 29.11): "close + 1" her sembolde doğru sayılıyordu."""
     with pytest.raises(ValueError, match="mantıksal"):
         scan(["A", "B", "C"], "close + 1", root=mock_store)
-
-
-def test_scanner_page_shows_result_table(tmp_path, monkeypatch):
-    """AppTest: geçici depoyla sayfa açılır, tarama sonuç tablosunu gösterir (görevdeki AppTest şartı)."""
-    import os
-
-    from streamlit.testing.v1 import AppTest
-
-    index = pd.bdate_range("2024-01-01", periods=30)
-    for symbol, last in (("THYAO.IS", 120.0), ("SAP.DE", 80.0), ("AAPL", 130.0)):
-        close = [100.0] * 29 + [last]
-        write_prices(symbol, pd.DataFrame({"open": close, "high": close, "low": close, "close": close,
-                                           "volume": 1000.0}, index=index), root=tmp_path)
-    monkeypatch.setenv("STRATLAB_DEPO_DIR", str(tmp_path))
-    path = os.path.join(os.path.dirname(__file__), "../src/stratlab/ui/pages/3_Tarayici.py")
-    at = AppTest.from_file(path, default_timeout=30)
-    at.run()
-    assert not at.exception
-    at.text_area(key="condition_input").input("close > sma(close, 5)")
-    at.text_area(key="columns_input").input('{"SMA5": "sma(close, 5)"}')
-    at.date_input(key="asof_input").set_value(index[-1].date())
-    at.button(key="scan_button").click()
-    at.run()
-    assert not at.exception
-    assert not at.error, [e.value for e in at.error]
-    table = at.dataframe[0].value
-    assert table["symbol"].tolist() == ["AAPL", "THYAO.IS"]  # SAP.DE düştü; diğer 18 sembol depoda yok
-    assert table["SMA5"].tolist() == pytest.approx([106.0, 104.0])
-

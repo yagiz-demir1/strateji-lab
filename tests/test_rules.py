@@ -1,7 +1,5 @@
 """Kural kurucu (özel strateji) testleri (G-042)."""
 
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -86,40 +84,3 @@ def test_run_selected_with_rules_respects_period(tmp_path):
     assert len(res["strat_equity"]) == len(dev)
     expected = rsi_reversion_positions(close, 14, 30.0, 70.0).loc[dev.index]
     assert res["positions"].tolist() == expected.tolist()
-
-
-def test_ui_custom_strategy_runs_and_logs_rules(tmp_path, monkeypatch):
-    """Arayüzde özel strateji kurulup çalıştırılınca hata yok, grafik var ve deneme kurallarıyla kaydedilir."""
-    import json
-    import sqlite3
-    from streamlit.testing.v1 import AppTest
-    import stratlab.ui.logic as logic
-
-    def wave_source(ticker, start, end):
-        dates = pd.bdate_range(start, periods=900)
-        close = 100 + 10 * np.sin(np.arange(900) / 15.0)
-        return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000},
-                            index=dates)
-
-    real_run_selected = logic.run_selected
-    monkeypatch.setattr(logic, "run_selected", lambda **kw: real_run_selected(
-        **kw, source=wave_source, cache_dir=str(tmp_path / "cache")))
-    db_path = str(tmp_path / "sonuclar.sqlite")
-    app_path = Path(__file__).parent.parent / "src" / "stratlab" / "ui" / "app.py"
-    at = AppTest.from_file(str(app_path), default_timeout=30)
-    at.run()
-    at.sidebar.text_input(key="db_path_input").set_value(db_path).run()
-    at.sidebar.selectbox(key="strategy_select").set_value("ozel").run()
-    at.sidebar.selectbox(key="exit_side").set_value("Gösterge").run()
-    at.sidebar.selectbox(key="exit_op").set_value("crosses_below").run()
-    at.sidebar.button[0].click().run()
-
-    assert not at.exception
-    assert len(at.error) == 0
-    assert len(at.get("plotly_chart")) == 1
-    with sqlite3.connect(db_path) as conn:
-        strategy, params = conn.execute("SELECT strategy, params FROM trials").fetchone()
-    assert strategy == "ozel"
-    logged = json.loads(params)
-    assert logged["giris"]["op"] == "<" and logged["giris"]["right"] == 30.0
-    assert logged["cikis"]["op"] == "crosses_below" and logged["cikis"]["right"]["name"] == "sma"

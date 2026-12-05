@@ -35,7 +35,7 @@ Kapatmak için görev çubuğundaki "Strateji Laboratuvarı" komut penceresini k
 
 - Silinenler: masaüstü kısayolu, Python'daki `stratlab` paket kaydı ve **bu klasörün tamamı** (kod, indirilen fiyatlar,
   sonuç veritabanı, kaydettiğiniz stratejiler ve izleme listeleri). Saklamak istediklerinizi önce başka bir yere kopyalayın.
-- Kurulan Python paketlerinin (pandas, streamlit ...) de kaldırılması ayrıca sorulur. Varsayılan "hayır": başka
+- Kurulan Python paketlerinin (pandas, fastapi ...) de kaldırılması ayrıca sorulur. Varsayılan "hayır": başka
   programlar kullanıyorsa bozulabilir.
 - Python'un kendisi kaldırılmaz (Windows Ayarlar → Uygulamalar'dan kaldırılabilir).
 

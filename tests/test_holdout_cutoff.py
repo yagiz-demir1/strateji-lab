@@ -63,37 +63,3 @@ def test_split_holdout_without_cutoff_keeps_rolling_behaviour(monkeypatch):
     dates = pd.bdate_range("2015-01-01", "2024-12-31")
     _, final = split_holdout(pd.DataFrame({"close": range(len(dates))}, index=dates), years=2)
     assert final.index[0] == pd.Timestamp("2023-01-02")
-
-
-def test_ui_final_uses_configured_cutoff_and_shows_count(tmp_path, monkeypatch):
-    """Final seçilip çalıştırılınca run_selected'e ortamdaki sınır gider ve sayfada '1 kez' yazar."""
-    import numpy as np
-    from pathlib import Path
-    from streamlit.testing.v1 import AppTest
-    import stratlab.ui.logic as logic
-
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2016-06-01")
-
-    def source(ticker, start, end):
-        dates = pd.bdate_range(start, periods=900)
-        close = 100 + 10 * np.sin(np.arange(900) / 15.0)
-        return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000},
-                            index=dates)
-
-    calls = []
-    real_run_selected = logic.run_selected
-
-    def offline_run_selected(**kwargs):
-        calls.append(kwargs)
-        return real_run_selected(**kwargs, source=source, cache_dir=str(tmp_path / "cache"))
-
-    monkeypatch.setattr(logic, "run_selected", offline_run_selected)
-    app_path = Path(__file__).parent.parent / "src" / "stratlab" / "ui" / "app.py"
-    at = AppTest.from_file(str(app_path), default_timeout=30)
-    at.run()
-    at.sidebar.selectbox(key="period_select").set_value("final").run()
-    at.sidebar.button[0].click().run()
-
-    assert not at.exception and len(at.error) == 0
-    assert calls[-1]["cutoff"] == "2016-06-01"
-    assert any("1 kez" in info.value for info in at.info)

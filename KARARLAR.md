@@ -748,3 +748,16 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Neden:** Geri tuşu "önceki ekrana" dönmeli; zaman dilimi denemeleri geçmişi doldurmamalı. Sayfa adı adrese yazılmadı: adres biçimi (`#SEMBOL/görünüm`) ve eski bağlantılar değişmesin.
 - **Bilinen sınır:** Sayfa yenilenince açık sayfa (araştırma, tarayıcı) geri gelmez, grafik açılır.
 
+## 2026-12-05 · Eski Streamlit arayüzü kaldırıldı (G-107, Yağız'ın kararı)
+
+- **Karar:** Streamlit ekranı (`ui/app.py`, `ui/pages/`), sadece onun kullandığı grafik yardımcıları (`ui/charts.py`, `ui/tv_chart.py`, `ui/layers.py`), Streamlit ekranını çalıştıran testler ve `streamlit` ile `plotly` paketleri depodan çıkarıldı. Tek arayüz web uygulamasıdır.
+- **Neden:** Yağız'ın kararı ("Kaldır", 05.12). İki arayüzü birlikte sürdürmek her değişiklikte çift iş ve yavaş test demekti.
+- **Kalanlar:** Ekrandan bağımsız mantık yerinde: `ui/logic.py` (toplu çalıştırma ve deney motoru kullanır), `ui/params.py`, `ui/compare.py` (karşılaştırma tablosu ve deflated Sharpe hesabı), `ui/options.py`, `ui/workshop.py`. Bunların mantık testleri de kaldı.
+- **Web ekranında henüz karşılığı olmayanlar** (Yağız biliyor; gerekirse ayrı görev olur):
+  - Karşılaştırma sayfası: toplu sonuçlarda strateji × varlık tablosu, "kaç varlıkta al-tut'u geçti", Sharpe farkı tablosu, deflated Sharpe, dönem seçimi. Hesap mantığı `ui/compare.py`'de duruyor.
+  - Kayıtlı hazır stratejileri (ortalama kesişimi, RSI…) menüden seçip parametreyle çalıştırma ve strateji kartını gösterme. Web ekranında strateji Python koduyla yazılır.
+  - Kural kurucu (gösterge A, gösterge B'yi yukarı keser…) ile kod yazmadan strateji.
+  - İşlem seçenekleri (ertesi gün açılışında işlem, nakit getirisi, para birimi) ekrandan seçimi.
+- **Not:** `HEDEF.md`'de "Eski Streamlit arayüzü, web uygulaması aynı işleri yapana kadar kalır" cümlesi ve dizin listesindeki "eski arayüz (Streamlit)" satırı bu kararla eskidi; `HEDEF.md` Yağız'ın onayıyla güncellenecek.
+- **Kabul testi:** `tests/kabul/test_kabul_g071.py`'den Streamlit ekranını çalıştıran iki test çıkarıldı; seçeneklerin mantığını sınayan üç test kaldı.
+

@@ -19,10 +19,14 @@ def test_bat_files_call_existing_scripts():
 
 
 def test_launcher_points_to_existing_app_and_files():
-    """Başlatıcının kullandığı arayüz dosyası, paket dosyaları ve toplu çalıştırma modülü var."""
+    """Başlatıcının açtığı web uygulaması, paket dosyaları ve toplu çalıştırma modülü var; Streamlit yok (G-107)."""
     text = (ROOT / "araclar" / "baslat.ps1").read_text(encoding="utf-8-sig")
-    assert "src\\stratlab\\ui\\app.py" in text
-    assert (ROOT / "src" / "stratlab" / "ui" / "app.py").is_file()
+    assert "-m stratlab.web --tarayici-acma" in text
+    assert (ROOT / "src" / "stratlab" / "web" / "__main__.py").is_file()
+    assert "-m streamlit" not in text and "8501" not in text
+    assert not (ROOT / "src" / "stratlab" / "ui" / "app.py").exists()
+    assert "streamlit" not in (ROOT / "requirements.txt").read_text(encoding="utf-8")
+    assert "[switch]$Web" in text  # eski kısayollar ve kur.ps1 -Web verir; anahtar kabul edilmeye devam eder
     assert "-m stratlab.batch" in text and (ROOT / "src" / "stratlab" / "batch.py").is_file()
     for name in ["requirements.txt", "pyproject.toml"]:
         assert name in text and (ROOT / name).is_file()

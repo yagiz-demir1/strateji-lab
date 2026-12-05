@@ -1,21 +1,13 @@
-"""G-071 kabul testi: işlem seçenekleri arayüzde (Claude yazdı, 29.11).
+"""G-071 kabul testi: işlem seçenekleri (Claude yazdı, 29.11).
 
 Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
 `ui/options.py` yazılana kadar bütün dosya atlanır.
+Streamlit ekranını çalıştıran iki test, Streamlit arayüzü kaldırılınca çıkarıldı (G-107, 05.12, Yağız'ın kararı).
 """
 
-from pathlib import Path
-
 import pytest
-from streamlit.testing.v1 import AppTest
 
 options = pytest.importorskip("stratlab.ui.options")
-
-APP = Path(__file__).resolve().parents[2] / "src" / "stratlab" / "ui" / "app.py"
-
-
-class Captured(Exception):
-    """run_selected'e verilen argümanları yakalayıp çalışmayı durdurmak için."""
 
 
 def test_run_options_defaults_and_validation():
@@ -42,37 +34,3 @@ def test_options_note_describes_the_run():
     assert "TRY" in missing and "%0" in missing  # faiz verisi yoksa nakit getirisi 0 sayılır, bu söylenmeli
     off = options.options_note(options.run_options(cash=False), cash_currency="TRY", rates_found=True)
     assert "kapalı" in off.lower()
-
-
-def test_app_shows_option_widgets_with_defaults():
-    at = AppTest.from_file(str(APP))
-    at.run()
-    assert not at.exception
-    assert at.sidebar.selectbox(key="execution_select").value == "close"
-    assert at.sidebar.number_input(key="borrow_bps_input").value == 0.0
-    assert at.sidebar.selectbox(key="currency_select").value == "local"
-    assert at.sidebar.checkbox(key="cash_checkbox").value is True
-
-
-def test_app_passes_chosen_options_to_run_selected(monkeypatch):
-    import stratlab.ui.logic as logic
-
-    captured = {}
-
-    def spy(**kwargs):
-        captured.update(kwargs)
-        raise Captured("durdu")
-
-    monkeypatch.setattr(logic, "run_selected", spy)
-    at = AppTest.from_file(str(APP))
-    at.run()
-    at.sidebar.selectbox(key="execution_select").set_value("next_open")
-    at.sidebar.number_input(key="borrow_bps_input").set_value(75.0)
-    at.sidebar.selectbox(key="currency_select").set_value("USD")
-    at.sidebar.checkbox(key="cash_checkbox").uncheck()
-    at.sidebar.button(key="run_button").click()
-    at.run()
-    assert captured["execution"] == "next_open"
-    assert captured["borrow_bps"] == 75.0
-    assert captured["base_currency"] == "USD"
-    assert captured["cash"] is False
