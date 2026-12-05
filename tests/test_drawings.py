@@ -1,0 +1,112 @@
+"""G-096: Grafikteki çizimlerin veri biçimi, dosyaya kaydı ve API'si.
+
+Çizim dosyası testlerde geçicidir (`STRATLAB_CIZIM_DOSYASI`, tests/conftest.py).
+"""
+
+import json
+import os
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from stratlab.ui.drawings import MAX_DRAWINGS, load_drawings, save_drawings
+from stratlab.web.app import create_app
+
+BASE = "http://127.0.0.1:8000"
+OWN_PAGE = {"Origin": BASE}
+
+TREND = {"id": "a1", "type": "trend", "color": "#2962ff",
+         "points": [{"time": 1710201600, "price": 140.0}, {"time": 1718668800, "price": 150.5}]}
+LEVEL = {"id": "b2", "type": "yatay", "color": "#f5d27a", "points": [{"time": 1710201600, "price": 145}]}
+
+
+def drawings_file():
+    return os.environ["STRATLAB_CIZIM_DOSYASI"]
+
+
+# --- Kayıt ---------------------------------------------------------------------------------------
+
+def test_missing_file_means_no_drawings():
+    assert load_drawings("THYAO.IS") == []
+
+
+def test_save_and_load_round_trip_per_symbol():
+    save_drawings("THYAO.IS", [TREND, LEVEL])
+    save_drawings("AAPL", [LEVEL])
+    assert load_drawings("THYAO.IS") == [TREND, {**LEVEL, "points": [{"time": 1710201600, "price": 145.0}]}]
+    assert load_drawings("AAPL")[0]["id"] == "b2"
+    with open(drawings_file(), encoding="utf-8") as handle:
+        assert set(json.load(handle)) == {"THYAO.IS", "AAPL"}
+
+
+def test_empty_list_removes_the_symbol_from_the_file():
+    save_drawings("THYAO.IS", [TREND])
+    save_drawings("AAPL", [LEVEL])
+    save_drawings("THYAO.IS", [])
+    with open(drawings_file(), encoding="utf-8") as handle:
+        assert set(json.load(handle)) == {"AAPL"}
+    assert load_drawings("THYAO.IS") == []
+
+
+@pytest.mark.parametrize("bad", [
+    {**TREND, "type": "daire"},                                              # bilinmeyen tür
+    {**TREND, "points": TREND["points"][:1]},                                # trend tek nokta
+    {**LEVEL, "points": LEVEL["points"] * 2},                                # yatay iki nokta
+    {**TREND, "points": [{"time": "dün", "price": 1}, TREND["points"][1]]},  # zaman sayı değil
+    {**TREND, "points": [{"time": 1, "price": float("nan")}, TREND["points"][1]]},  # fiyat NaN
+    {**TREND, "points": [{"time": 1, "price": True}, TREND["points"][1]]},   # bool sayı sayılmaz
+    {**TREND, "color": "mavi"},                                              # renk biçimi
+    {**TREND, "id": ""},                                                     # boş kimlik
+    {**TREND, "id": "x" * 65},                                               # çok uzun kimlik
+    {**TREND, "kalinlik": 3},                                                # bilinmeyen alan
+    "çizgi",                                                                 # sözlük değil
+])
+def test_invalid_drawing_raises(bad):
+    with pytest.raises(ValueError):
+        save_drawings("THYAO.IS", [bad])
+    assert load_drawings("THYAO.IS") == []  # hiçbir şey yazılmadı
+
+
+def test_duplicate_ids_and_too_many_drawings_raise():
+    with pytest.raises(ValueError):
+        save_drawings("THYAO.IS", [TREND, TREND])
+    many = [{**LEVEL, "id": f"c{i}"} for i in range(MAX_DRAWINGS + 1)]
+    with pytest.raises(ValueError):
+        save_drawings("THYAO.IS", many)
+    save_drawings("THYAO.IS", many[:MAX_DRAWINGS])  # sınırda kabul edilir
+    assert len(load_drawings("THYAO.IS")) == MAX_DRAWINGS
+
+
+# --- API -----------------------------------------------------------------------------------------
+
+@pytest.fixture
+def client(tmp_path):
+    def source(ticker, start, end):
+        index = pd.bdate_range("2024-01-01", periods=10, name="date")
+        return pd.DataFrame({"open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0}, index=index)
+
+    return TestClient(create_app(source=source, store_root=tmp_path / "depo"), base_url=BASE)
+
+
+def test_api_get_put_round_trip(client):
+    assert client.get("/api/drawings?symbol=THYAO.IS").json() == {"symbol": "THYAO.IS", "drawings": []}
+    response = client.put("/api/drawings?symbol=THYAO.IS", json={"drawings": [TREND]}, headers=OWN_PAGE)
+    assert response.status_code == 200
+    assert client.get("/api/drawings?symbol=THYAO.IS").json()["drawings"] == [TREND]
+    assert client.get("/api/drawings?symbol=AAPL").json()["drawings"] == []
+
+
+def test_api_errors(client):
+    assert client.get("/api/drawings?symbol=YOKBOYLE").status_code == 404
+    assert client.put("/api/drawings?symbol=YOKBOYLE", json={"drawings": []}, headers=OWN_PAGE).status_code == 404
+    bad = client.put("/api/drawings?symbol=THYAO.IS", json={"drawings": [{**TREND, "type": "daire"}]},
+                     headers=OWN_PAGE)
+    assert bad.status_code == 400 and "daire" in bad.json()["detail"]
+
+
+@pytest.mark.parametrize("headers", [{"Origin": "https://kotu.example"}, {"Origin": "null"}])
+def test_api_put_only_from_our_own_page(client, headers):
+    response = client.put("/api/drawings?symbol=THYAO.IS", json={"drawings": [TREND]}, headers=headers)
+    assert response.status_code == 403
+    assert load_drawings("THYAO.IS") == []

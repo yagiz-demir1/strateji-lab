@@ -1,0 +1,120 @@
+"""Grafikteki çizimler (G-096): veri biçimi ve sembol başına kayıt.
+
+Çizimler `veri/cizimler.json` dosyasında `{sembol: [çizim, ...]}` olarak tutulur (`STRATLAB_CIZIM_DOSYASI` ile
+değişir). Bir çizim:
+
+    {"id": "a1", "type": "trend" | "yatay", "color": "#2962ff",
+     "points": [{"time": <UNIX saniyesi>, "price": <fiyat>}, ...]}   # trend 2 nokta, yatay 1 nokta
+
+Noktalar mumun zamanına ve serbest fiyata bağlıdır; böylece çizim başka zaman diliminde de aynı yerde durur.
+"""
+
+import json
+import math
+import os
+import re
+import tempfile
+import threading
+from pathlib import Path
+
+DEFAULT_PATH = Path("veri") / "cizimler.json"
+POINT_COUNTS = {"trend": 2, "yatay": 1}
+FIELDS = {"id", "type", "color", "points"}
+MAX_DRAWINGS = 500
+MAX_ID_LENGTH = 64
+_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+_LOCK = threading.Lock()  # aynı anda iki kayıt dosyayı bozmasın (oku-değiştir-yaz)
+
+
+def _path() -> Path:
+    return Path(os.environ.get("STRATLAB_CIZIM_DOSYASI") or DEFAULT_PATH)
+
+
+def _read_all() -> dict[str, list[dict]]:
+    path = _path()
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_all(data: dict[str, list[dict]]) -> None:
+    """Atomik kayıt: geçici dosyaya yazılır, sonra adı değiştirilir (yarım dosya kalmaz)."""
+    path = _path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=1)
+        os.replace(temp, path)
+    except BaseException:
+        Path(temp).unlink(missing_ok=True)
+        raise
+
+
+def _number(value, what: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{what} sonlu bir sayı olmalı: {value!r}")
+    return value
+
+
+def validate_drawing(drawing) -> dict:
+    """Çizimi denetler ve tek biçime getirir (zaman tam sayı, fiyat ondalık). Hatalıysa ValueError."""
+    if not isinstance(drawing, dict):
+        raise ValueError("Çizim bir sözlük olmalı.")
+    unknown = set(drawing) - FIELDS
+    if unknown:
+        raise ValueError(f"Çizimde bilinmeyen alan: {', '.join(sorted(unknown))}")
+    kind = drawing.get("type")
+    if kind not in POINT_COUNTS:
+        raise ValueError(f"Bilinmeyen çizim türü: {kind!r} (seçenekler: {', '.join(POINT_COUNTS)})")
+    identifier = drawing.get("id")
+    if not isinstance(identifier, str) or not 0 < len(identifier) <= MAX_ID_LENGTH:
+        raise ValueError(f"Çizim kimliği 1–{MAX_ID_LENGTH} karakterlik bir metin olmalı.")
+    color = drawing.get("color", "#2962ff")
+    if not isinstance(color, str) or not _COLOR.match(color):
+        raise ValueError(f"Renk #rrggbb biçiminde olmalı: {color!r}")
+    points = drawing.get("points")
+    if not isinstance(points, list) or len(points) != POINT_COUNTS[kind]:
+        raise ValueError(f"{kind} çizimi {POINT_COUNTS[kind]} nokta ister.")
+    clean_points = []
+    for point in points:
+        if not isinstance(point, dict) or set(point) != {"time", "price"}:
+            raise ValueError("Her nokta {'time', 'price'} alanlarını içermeli.")
+        time = _number(point["time"], "Noktanın zamanı")
+        if time != int(time):
+            raise ValueError(f"Noktanın zamanı tam sayı (UNIX saniyesi) olmalı: {time!r}")
+        clean_points.append({"time": int(time), "price": float(_number(point["price"], "Noktanın fiyatı"))})
+    return {"id": identifier, "type": kind, "color": color, "points": clean_points}
+
+
+def load_drawings(symbol: str) -> list[dict]:
+    """Sembolün çizimleri (yoksa boş liste)."""
+    drawings = _read_all().get(symbol, [])
+    return drawings if isinstance(drawings, list) else []
+
+
+def save_drawings(symbol: str, drawings: list) -> list[dict]:
+    """Sembolün bütün çizimlerini yazar ve kaydedilen hâlini döndürür; boş liste sembolü dosyadan siler.
+
+    Hatalı çizim, tekrar eden kimlik ya da MAX_DRAWINGS'ten fazla çizim → ValueError (hiçbir şey yazılmaz).
+    """
+    if not isinstance(drawings, list):
+        raise ValueError("Çizimler bir liste olmalı.")
+    if len(drawings) > MAX_DRAWINGS:
+        raise ValueError(f"Bir sembolde en fazla {MAX_DRAWINGS} çizim olabilir.")
+    clean = [validate_drawing(drawing) for drawing in drawings]
+    ids = [drawing["id"] for drawing in clean]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Çizim kimlikleri tekrar edemez.")
+    with _LOCK:
+        data = _read_all()
+        if clean:
+            data[symbol] = clean
+        else:
+            data.pop(symbol, None)
+        _write_all(data)
+    return clean

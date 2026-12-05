@@ -192,3 +192,10 @@ a:hover { color: #ffffff; }
 .veri-tablosu thead th { position: sticky; top: 0; color: var(--soluk); font-weight: 500; background: var(--zemin); }
 .sermaye-grafigi { position: relative; min-height: 0; border-left: 1px solid var(--kenar); }
 
+/* Çizim araçları (G-096) */
+.arac:not(:disabled) { cursor: pointer; }
+.arac:not(:disabled):hover { color: #fff; background: var(--kontrol); }
+.arac[aria-pressed="true"] { color: #fff; background: var(--kenar); }
+.arac-ayirici { flex: 1; }
+#cizim-hepsini-sil[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; }
+

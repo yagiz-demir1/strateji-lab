@@ -10,6 +10,8 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/watchlists`: hazır ve kullanıcı izleme listeleri.
 - `PUT /api/watchlists/{ad}`: kullanıcı listesi kaydeder.
 - `DELETE /api/watchlists/{ad}`: kullanıcı listesi siler.
+- `GET /api/drawings?symbol=`: sembolün grafikteki çizimleri (G-096).
+- `PUT /api/drawings?symbol=`: sembolün bütün çizimlerini kaydeder; sadece kendi sayfamızdan (G-096).
 - `POST /api/strategy/test`: ekranda yazılan Python stratejisini seçili sembolde test eder (G-094). Kod çalıştıran
   istek sadece kendi sayfamızdan kabul edilir (`check_own_page`, KARARLAR 29.11). Test sabit final sınırına uyar:
   varsayılan geliştirme dönemi, istenirse final dönemi (G-095).
@@ -45,6 +47,7 @@ from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import run_strategy_code
 from stratlab.validation.holdout import holdout_start, split_holdout
 from stratlab.validation.sharpe_test import sharpe_diff_test
+import stratlab.ui.drawings as drawings
 import stratlab.ui.watchlists as watchlists
 from stratlab.ui.workshop import trade_list
 
@@ -79,6 +82,11 @@ mimetypes.add_type("text/css", ".css")
 class WatchlistUpdate(BaseModel):
     """İzleme listesi güncelleme verisi (G-083)."""
     symbols: list[str]
+
+
+class DrawingsUpdate(BaseModel):
+    """Sembolün bütün çizimleri (G-096); her çizimin biçimi `stratlab.ui.drawings` içinde denetlenir."""
+    drawings: list[Any]
 
 
 class StrategyTest(BaseModel):
@@ -450,6 +458,29 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
         watchlists.delete_watchlist(name)
         return {"status": "ok"}
+
+    def known_symbol(symbol: str) -> None:
+        try:
+            get_symbol(symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
+
+    @app.get("/api/drawings")
+    def get_drawings(symbol: str = Query(...)) -> dict:
+        """Sembolün grafikteki çizimleri (G-096)."""
+        known_symbol(symbol)
+        return {"symbol": symbol, "drawings": drawings.load_drawings(symbol)}
+
+    @app.put("/api/drawings")
+    def put_drawings(request: Request, body: DrawingsUpdate, symbol: str = Query(...)) -> dict:
+        """Sembolün bütün çizimlerini kaydeder (G-096). Dosyaya yazan istek sadece kendi sayfamızdan."""
+        check_own_page(request)
+        known_symbol(symbol)
+        try:
+            saved = drawings.save_drawings(symbol, body.drawings)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return {"symbol": symbol, "drawings": saved}
 
     @app.post("/api/strategy/test")
     def strategy_test(request: Request, body: StrategyTest) -> dict:  # async değil: test sunucuyu bekletmesin
