@@ -112,3 +112,8 @@ export const startResearch = (payload) => sendJson('POST', '/api/research/start'
 export const stopResearch = (id) => sendJson('POST', `/api/research/${encodeURIComponent(id)}/stop`);
 export const runFinalTest = (candidateId) => sendJson('POST', `/api/research/candidates/${encodeURIComponent(candidateId)}/final`);
 
+
+export function runScan(condition, universe) {
+  // G-101: formül koşuluyla evren taraması.
+  return getJson(`/api/scan?${new URLSearchParams({ condition, universe })}`);
+}

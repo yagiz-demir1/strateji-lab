@@ -21,6 +21,31 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-101: Web ekranı: tarayıcı sayfası
+
+**Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
+
+**Hedef:** Üstteki "Tarayıcı" düğmesi bir sayfa açsın. Sayfada bir formül koşuluyla (G-065 formül dili) seçilen evrendeki bütün semboller taranır (G-068 çekirdeği); koşulu son mumda sağlayanlar tabloda listelenir. Satıra tıklayınca o sembolün grafiği açılır.
+
+**Bitme şartı (test):**
+- API (`stratlab/web/scan_api.py`): `GET /api/scan?condition=&universe=`.
+  - Evrenin sembolleri önce güncellenir (grafikteki yenileme), sonra `scan` çalışır.
+  - Döner: `results` (sembol, ad, tarih, kapanış, günlük değişim, RSI 14, SMA 200'e uzaklık; hesaplanamayan değer `null`), `errors` (sembol: mesaj), `count`, `total`.
+  - Formül hatası ya da mantıksal olmayan koşul → 400 ve Türkçe mesaj. Bilinmeyen evren → 400.
+- Sayfa geçişi (`pages.js`): grafik, araştırma ve tarayıcı sayfalarından aynı anda biri açıktır. Araştırma sayfası da bu modülü kullanır.
+- Sayfa (`scanner.js`):
+  - Koşul alanı, evren seçimi, "Tara" (Enter da çalışır).
+  - Örnek koşul düğmeleri; kısa formül yardımı.
+  - Durum: "Emtia: koşulu son mumda sağlayan 4 / 9 sembol". Hatalı semboller sayılır.
+  - Sonuç tablosu; satıra tıklayınca o sembolün grafiği açılır. Hatalı formülde mesaj görünür.
+- Testler: `tests/test_scan_api.py`, `tests/tarayici/test_tarayici.py`.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/scan_api.py` (yeni), `src/stratlab/web/app.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/pages.js` (yeni), `src/stratlab/web/static/js/scanner.js` (yeni), `src/stratlab/web/static/js/research.js` (sayfa geçişi), testler.
+
+**Kapsam dışı:** Taramayı kaydetme ve zamanlama. Kendi sütunlarını ekleme. Saatlik veride tarama.
+
+**Örnek girdi → çıktı:** Koşul `close > sma(close, 200) and rsi(close, 14) < 40`, evren BIST30 → bu iki şartı son mumda sağlayan hisseler; THYAO satırına tıklayınca THYAO grafiği.
+
 ## [x] G-100: Web ekranı: çizim araçları 2 (Fibonacci, ölçüm, dikdörtgen, metin, paralel kanal, mıknatıs)
 
 **Yapan:** Claude (Yağız onayı, 05.12). Ajan bu görevi almaz.
@@ -331,7 +356,7 @@ Ekranın parçaları:
 - **Strateji testi paneli:** G-095 olarak yapıldı (05.12).
 - **Kayıtlı stratejilerim:** kod dosya olarak kaydedilir ve yüklenir. Toplu çalıştırma ve deneylerde kullanılır (G-072 ile).
 - **Finansallar sekmesi:** API G-087, özet ve tablolar G-089 … G-092 (G-088 bölündü, 01.12). Kalan: grafikler (hasılat ve net kâr, serbest nakit akışı), sağdaki bilgi kutuları.
-- **Tarayıcı sayfası:** formül koşuluyla bütün sembollerde arama (G-068 çekirdeği).
+- **Tarayıcı sayfası:** G-101 olarak yapıldı (05.12).
 - **Yapay zeka araştırma sayfası:** G-097 … G-099 olarak yapıldı (05.12). Kalan Faz 3: nedensellik kartları, kaynak tarama.
 - **Streamlit arayüzünü kaldırmak:** web uygulaması aynı işleri yapınca.
 

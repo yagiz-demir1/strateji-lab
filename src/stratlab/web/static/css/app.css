@@ -200,12 +200,8 @@ a:hover { color: #ffffff; }
 #cizim-hepsini-sil[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; }
 
 /* Yapay zeka araştırması sayfası (G-099) */
-body[data-sayfa="arastirma"] .govde,
-body[data-sayfa="arastirma"] .arama,
-body[data-sayfa="arastirma"] .sekmeler,
-body[data-sayfa="arastirma"] #zaman-dilimleri,
-body[data-sayfa="arastirma"] .menulu-dugme,
-body[data-sayfa="arastirma"] #log-olcek { display: none; }
+/* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme, #log-olcek) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -256,3 +252,17 @@ body[data-sayfa="arastirma"] #log-olcek { display: none; }
   border: 1px solid #5a5a5a; border-radius: 4px; font: 13px Inter, system-ui, sans-serif; outline: none;
 }
 
+/* Tarayıcı sayfası (G-101) */
+.istek-alani.formul { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 13px; }
+.ornekler { display: flex; flex-wrap: wrap; gap: 6px; }
+.ornek {
+  padding: 3px 9px; color: var(--ikincil); background: transparent; border: 1px solid var(--kenar);
+  border-radius: 12px; font-size: 12px; cursor: pointer;
+}
+.ornek:hover { color: #fff; border-color: #5a5a5a; }
+.formul-yardimi code { color: var(--ikincil); font-size: 12px; }
+#tarama-durum[data-durum="hata"] { color: #ffb4b4; }
+#tarama-sonuclari td.sembol-hucresi { color: #fff; font-weight: 600; }
+#tarama-sonuclari td.ad-hucresi { color: var(--ikincil); text-align: left; }
+
+#tarama-sonuclari th:nth-child(2) { text-align: left; }

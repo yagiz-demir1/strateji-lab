@@ -5,6 +5,7 @@ import { createChart, LineSeries, ColorType } from '../vendor/lightweight-charts
 import {
   fetchResearchKeys, fetchUniverses, fetchResearchSessions, fetchResearch, startResearch, stopResearch, runFinalTest,
 } from './api.js';
+import { bindPageButton, onPageChange, showPage } from './pages.js';
 
 const POLL_MS = 2000;
 const CONFIRM_MS = 4000;
@@ -47,22 +48,9 @@ function element(tag, className, text) {
   return node;
 }
 
-// --- Sayfa geçişi --------------------------------------------------------------
-
-let leaveCallback = () => {};
-
-function showPage(visible) {
-  document.body.dataset.sayfa = visible ? 'arastirma' : '';
-  $('arastirma').hidden = !visible;
-  $('sayfa-arastirma').setAttribute('aria-pressed', String(visible));
-  if (!visible) {
-    stopPolling();
-    leaveCallback();
-  }
-}
+// --- Sayfa geçişi (pages.js) -----------------------------------------------------
 
 async function openPage() {
-  showPage(true);
   await Promise.all([loadKeys(), loadUniverses()]);
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
@@ -247,7 +235,7 @@ function checks(candidate, trials) {
     list.append(check('dikkat', '!', 'Kayan pencere: geliştirme dönemi kısa (3 yıl eğitim + 1 yıl test gerekir)'));
   } else {
     list.append(check(2 * beaten >= windows.length ? 'tamam' : 'dikkat', 2 * beaten >= windows.length ? '✓' : '!',
-      `Kayan pencere: ${windows.length} pencerenin ${beaten}'inde al-tut'tan iyi`));
+      `Kayan pencere: al-tut'tan iyi ${beaten} / ${windows.length} pencere`));
   }
   const dsr = candidate.deflated_sharpe;
   list.append(check(dsr >= DSR_THRESHOLD ? 'tamam' : 'dikkat', dsr >= DSR_THRESHOLD ? '✓' : '!',
@@ -412,16 +400,15 @@ function openInWorkshop(code) {
     editor.value = code;
     editor.dispatchEvent(new Event('input')); // strateji paneli kodu saklar (G-095)
   }
-  showPage(false);
+  showPage(null);
 }
 
-export function setupResearchPage({ onLeave } = {}) {
-  leaveCallback = onLeave ?? (() => {});
-  $('sayfa-arastirma').addEventListener('click', () => {
-    if (document.body.dataset.sayfa === 'arastirma') showPage(false);
-    else openPage();
+export function setupResearchPage() {
+  bindPageButton('arastirma', openPage);
+  onPageChange((now, previous) => {
+    if (previous === 'arastirma') stopPolling(); // sayfadan çıkınca yoklama durur
   });
-  $('arastirma-geri').addEventListener('click', () => showPage(false));
+  $('arastirma-geri').addEventListener('click', () => showPage(null));
   $('arastirma-baslat').addEventListener('click', start);
   $('arastirma-durdur').addEventListener('click', stop);
   $('arastirma-istegi').addEventListener('keydown', (event) => {
