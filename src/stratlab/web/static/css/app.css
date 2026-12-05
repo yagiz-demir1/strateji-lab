@@ -98,7 +98,12 @@ a:hover { color: #ffffff; }
 .durum:empty { display: none; }
 
 /* Finansallar sekmesi (G-090) */
-.finansallar { flex: 1; display: flex; flex-direction: column; padding: 30px; overflow-y: auto; background: var(--zemin); }
+.finansallar {
+  flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 16px; align-content: start;
+  padding: 30px; overflow-y: auto; background: var(--zemin);
+}
+.finansallar[hidden] { display: none; }
+.finansallar > * { grid-column: 1; }
 .finansal-baslik { font-size: 20px; font-weight: 600; color: #fff; margin-bottom: 24px; }
 .finansal-mesaj { padding: 40px; text-align: center; color: var(--soluk); border: 1px solid var(--kenar); border-radius: 12px; font-size: 14px; }
 .finansal-mesaj:empty { display: none; }
@@ -266,3 +271,23 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"]) :is(.govde, .arama, .
 #tarama-sonuclari td.ad-hucresi { color: var(--ikincil); text-align: left; }
 
 #tarama-sonuclari th:nth-child(2) { text-align: left; }
+
+/* Finansallar grafikleri ve bilgi kutuları (G-102) */
+.finansal-grafikler { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.finansal-grafikler[hidden] { display: none; }
+.grafik-karti { margin: 0; padding: 12px 14px; border: 1px solid var(--kenar); border-radius: 8px; background: var(--panel); }
+.grafik-karti figcaption { display: flex; justify-content: space-between; color: #fff; margin-bottom: 6px; }
+.grafik-karti .birim { color: var(--soluk); font-size: 12px; }
+.lejant { display: flex; align-items: center; gap: 6px; color: var(--ikincil); font-size: 12px; }
+.lejant .renk { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-left: 6px; }
+.lejant .renk.gri { background: #8f8f8f; }
+.lejant .renk.yesil { background: #26a69a; }
+.grafik-notu { margin: 6px 0 0; color: var(--soluk); font-size: 12px; }
+.grafik-notu:empty { display: none; }
+.finansal-bilgi { grid-column: 2; grid-row: 2 / span 6; display: flex; flex-direction: column; gap: 12px; }
+.bilgi-kutusu { padding: 14px 16px; border: 1px solid var(--kenar); border-radius: 8px; background: var(--panel); color: var(--yazi); }
+.bilgi-kutusu strong { color: #fff; }
+.bilgi-kutusu ul { margin: 8px 0 0; padding-left: 18px; }
+.bilgi-kutusu li { margin-bottom: 4px; }
+.bilgi-kutusu p { margin: 8px 0 0; }
+

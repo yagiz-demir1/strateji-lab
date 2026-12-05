@@ -176,3 +176,38 @@ def test_no_summary_cards_or_period_buttons_for_index(app):
     assert not app.page.locator("button[data-donem='annual']").is_visible()
     assert not app.page.locator("#finansal-tablo-konteyner").is_visible()
     assert app.problems == []
+
+
+# --- G-102: grafikler ve bilgi kutuları -----------------------------------------------------------
+
+def wait_charts(app):
+    app._wait("() => document.querySelectorAll('#hasilat-grafigi rect.cubuk').length > 0", None, 20_000,
+              "Finansal grafikler çizilmedi")
+
+
+def test_revenue_and_free_cash_flow_charts(app):
+    app.open("#THYAO.IS/finansallar")
+    wait_charts(app)
+    assert app.page.is_visible("#finansal-grafikler")
+    assert app.page.locator("#hasilat-grafigi rect.cubuk").count() == 6  # 2022–2024, hasılat ve net kâr
+    assert app.page.locator('#hasilat-grafigi rect.cubuk[data-seri="Net kâr"]').count() == 3
+    assert app.page.inner_text("#hasilat-birim") == app.page.inner_text("#finansal-birim")  # tabloyla aynı birim
+    labels = app.page.locator("#nakit-grafigi text.deger").all_text_contents()
+    assert labels == ["40", "65", "80"]  # serbest nakit akışı, milyar
+    assert app.page.inner_text("#nakit-notu") == ""  # eksik yıl yok
+
+    app.page.click('#finansal-kontroller button[data-donem="quarterly"]')
+    app._wait("() => document.querySelectorAll('#hasilat-grafigi rect.cubuk').length === 4", None, 20_000,
+              "Çeyreklik grafik çizilmedi")
+    assert app.page.locator("#nakit-grafigi text.deger").all_text_contents() == ["21", "30"]
+    assert app.problems == []
+
+
+def test_info_boxes_are_shown_and_charts_hidden_without_statements(app):
+    app.open("#XU100.IS/finansallar")
+    app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText;"
+                               " return t && t !== 'Yükleniyor…'; }")
+    assert not app.page.is_visible("#finansal-grafikler")
+    info = app.page.inner_text(".finansal-bilgi")
+    assert "Varlık türüne göre bu sekme" in info and "Yahoo Finance" in info
+    assert app.problems == []

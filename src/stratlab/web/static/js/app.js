@@ -7,6 +7,7 @@
 // G-096: Çizim araçları (drawings.js): trend ve yatay çizgi, sembol başına kayıt.
 // G-099: Yapay zeka araştırması sayfası (research.js); dönüşte grafik sekmesi açılır (strateji paneli görünsün).
 // G-101: Tarayıcı sayfası (scanner.js); sayfa geçişi pages.js'de.
+// G-102: Finansallar grafikleri (financial-charts.js).
 
 import {
   createChart, CandlestickSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode, PriceScaleMode,
@@ -22,6 +23,7 @@ import { setupDrawings } from './drawings.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { onPageChange } from './pages.js';
+import { barChartSvg, missingNote } from './financial-charts.js';
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
@@ -401,8 +403,31 @@ function renderFinancialTable(data) {
   $('finansal-tablo').replaceChildren(thead, tbody);
 }
 
+// Hasılat ve net kâr; serbest nakit akışı (G-102). Birim tablonunkiyle aynı.
+function renderFinancialCharts(data) {
+  const row = (rows, key) => (rows || []).find((item) => item.key === key)?.values ?? [];
+  const categories = data.columns || [];
+  const unit = tableUnit(data.income?.length ? data.income : data.cashflow || [], data.currency);
+  const revenue = row(data.income, 'revenue');
+  const netIncome = row(data.income, 'net_income');
+  const freeCash = row(data.cashflow, 'free_cash_flow');
+  $('hasilat-birim').textContent = unit.label;
+  $('nakit-birim').textContent = unit.label;
+  $('hasilat-grafigi').innerHTML = barChartSvg({
+    categories, divisor: unit.divisor,
+    series: [{ name: 'Hasılat', color: '#8f8f8f', values: revenue }, { name: 'Net kâr', color: '#26a69a', values: netIncome }],
+  });
+  $('hasilat-notu').textContent = missingNote(categories, revenue);
+  $('nakit-grafigi').innerHTML = barChartSvg({
+    categories, divisor: unit.divisor, valueLabels: true,
+    signColors: { positive: '#26a69a', negative: '#ef5350' },
+    series: [{ name: 'Serbest nakit akışı', values: freeCash }],
+  });
+  $('nakit-notu').textContent = missingNote(categories, freeCash);
+}
+
 function showFinancialContent(visible) {
-  for (const id of ['finansal-kontroller', 'finansal-ozet', 'finansal-tablo-konteyner']) {
+  for (const id of ['finansal-kontroller', 'finansal-ozet', 'finansal-grafikler', 'finansal-tablo-konteyner']) {
     const el = $(id);
     if (el) el.hidden = !visible;
   }
@@ -441,6 +466,7 @@ async function loadFinancials() {
       box.style.display = 'none';
       state.financialData = data;
       renderFinancialSummary(data);
+      renderFinancialCharts(data);
       renderFinancialTable(data);
       showFinancialContent(true);
     }
