@@ -87,3 +87,28 @@ export async function saveDrawings(symbol, drawings) {
   return body;
 }
 
+async function sendJson(method, url, payload) {
+  // G-099: JSON gövdeli istek; hata mesajı sunucunun Türkçe metnidir.
+  const response = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) throw new Error(errorMessage(body, response.status));
+  return body;
+}
+
+export const fetchResearchKeys = () => getJson('/api/research/keys');
+export const fetchUniverses = () => getJson('/api/research/universes');
+export const fetchResearchSessions = () => getJson('/api/research/sessions');
+export const fetchResearch = (id) => getJson(`/api/research/${encodeURIComponent(id)}`);
+export const startResearch = (payload) => sendJson('POST', '/api/research/start', payload);
+export const stopResearch = (id) => sendJson('POST', `/api/research/${encodeURIComponent(id)}/stop`);
+export const runFinalTest = (candidateId) => sendJson('POST', `/api/research/candidates/${encodeURIComponent(candidateId)}/final`);
+

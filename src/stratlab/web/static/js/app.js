@@ -5,6 +5,7 @@
 // G-092: Finansal tablolar (gelir, bilanço, nakit akışı).
 // G-095: Strateji testi paneli (strategy.js); Finansallar sekmesinde gizlenir.
 // G-096: Çizim araçları (drawings.js): trend ve yatay çizgi, sembol başına kayıt.
+// G-099: Yapay zeka araştırması sayfası (research.js); dönüşte grafik sekmesi açılır (strateji paneli görünsün).
 
 import {
   createChart, CandlestickSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode, PriceScaleMode,
@@ -17,6 +18,7 @@ import { fetchCandles, fetchSymbols, fetchIndicators, fetchIndicatorData, fetchF
 import { alignToBars, indicatorLabel, paneLayout } from './indicators.js';
 import { setupStrategyPanel } from './strategy.js';
 import { setupDrawings } from './drawings.js';
+import { setupResearchPage } from './research.js';
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
@@ -628,6 +630,14 @@ async function start() {
   setupTabs();
   setupFinancialControls();
   setupStrategyPanel({ getSymbol: () => state.symbol });
+  setupResearchPage({
+    onLeave: () => {
+      if (state.tab === 'grafik') return;
+      state.tab = 'grafik';
+      writeHash();
+      renderTabs();
+    },
+  });
   setStatus('Yükleniyor…'); 
 
   try {
