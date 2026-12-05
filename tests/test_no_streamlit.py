@@ -36,9 +36,9 @@ def test_requirements_do_not_list_streamlit_or_plotly():
 
 def test_streamlit_screen_files_are_gone_but_shared_logic_stays():
     ui = ROOT / "src" / "stratlab" / "ui"
-    for gone in ("app.py", "pages", "charts.py", "tv_chart.py", "layers.py"):
+    for gone in ("app.py", "pages", "charts.py", "tv_chart.py", "layers.py", "options.py"):  # options: G-109
         assert not (ui / gone).exists(), gone
     # Web uygulamasının, toplu çalıştırmanın ve deney motorunun kullandığı ortak modüller yerinde.
-    for kept in ("logic.py", "params.py", "compare.py", "options.py", "workshop.py", "watchlists.py",
+    for kept in ("logic.py", "params.py", "compare.py", "workshop.py", "watchlists.py",
                  "drawings.py", "saved_strategies.py"):
         assert (ui / kept).is_file(), kept

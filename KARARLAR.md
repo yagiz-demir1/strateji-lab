@@ -768,3 +768,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **"Al-tut'tan iyi" tanımı:** Sharpe oranı o sembolün al-tut Sharpe'ından büyük (karşılaştırma tablosundaki `beat_count` ile aynı).
 - **Portföy özeti:** araştırma ajanıyla aynı hesap (`evaluate_candidate`): her gün pozisyondaki sembollere eşit pay; karşılaştırma bütün sembollere eşit paylı al-tut.
 
+## 2026-12-06 · Sınırlı sadeleştirme turu: ne silindi, ne silinmedi (G-109, Yağız'ın kararı)
+
+- **Karar:** Yağız sınırlı bir sadeleştirme turu istedi ("sistemi değiştirdikten sonra yine optimize etmek gerekecek; gereksiz olanları sil"). Kapsam ölçümle belirlendi: içe aktarma grafiği (giriş noktalarından ulaşılamayan modüller), hiçbir yerde çağrılmayan fonksiyonlar, kullanılmayan JS dışa aktarımları ve CSS kuralları.
+- **Silinenler:** `ui/options.py` ve iki test dosyası (kabul testi G-071 dahil; seçenekleri sadece Streamlit ekranı kullanıyordu), `sonuclari_guncelle.bat` ve `baslat.ps1`'deki toplu sonuç yolu (yerelde bu sonuçları gösteren ekran kalmadı), iki CSS kuralı, `_finite`'in iki kopyası.
+- **Bilerek silinmeyenler:** ekrana henüz bağlanmamış ama `HEDEF.md`'de planlı çekirdek işlevler (`validation/sweep.py` parametre taraması, `engine/portfolio.strategy_weights`, formül kartları `ui/workshop.save_card`, `experiments/run.py`); `ui/compare.py` (GitHub'daki `karsilastirma_ozeti.py` kullanıyor); `baslat.bat` ve `baslat_web.bat` (aynı işi yapıyorlar ama biri kurulu kısayolların hedefi, diğeri kaldırıcının proje işareti; birini silmek kurulu bilgisayarda kısayolu bozar).
+- **Yağız'a bırakılan:** Windows programı (exe: `windows-exe.yml`, `araclar/exe_olustur.py`) README'de yok ve kullanılmıyor; kaldırılması ayrı karar. `src/stratlab/ui/` adı artık yanıltıcı (ortak mantık); yeniden adlandırma çok dosyaya dokunduğu için yapılmadı.
+- **Sonuç:** büyük bir sorun bulunmadı; ölü kod azdı. Asıl kazanç ön yüzde (G-110).
+

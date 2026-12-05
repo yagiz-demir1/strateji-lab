@@ -11,8 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_bat_files_call_existing_scripts():
     """.bat dosyaları var olan PowerShell betiklerini çağırır."""
-    for bat, script in [("baslat.bat", "baslat.ps1"), ("baslat_web.bat", "baslat.ps1"),
-                        ("sonuclari_guncelle.bat", "baslat.ps1"), ("kur.bat", "kur.ps1")]:
+    for bat, script in [("baslat.bat", "baslat.ps1"), ("baslat_web.bat", "baslat.ps1"), ("kur.bat", "kur.ps1")]:
         text = (ROOT / bat).read_text(encoding="ascii")
         assert f"araclar\\{script}" in text
         assert (ROOT / "araclar" / script).is_file()
@@ -27,7 +26,9 @@ def test_launcher_points_to_existing_app_and_files():
     assert not (ROOT / "src" / "stratlab" / "ui" / "app.py").exists()
     assert "streamlit" not in (ROOT / "requirements.txt").read_text(encoding="utf-8")
     assert "[switch]$Web" in text  # eski kısayollar ve kur.ps1 -Web verir; anahtar kabul edilmeye devam eder
-    assert "-m stratlab.batch" in text and (ROOT / "src" / "stratlab" / "batch.py").is_file()
+    # G-109: yerelde toplu sonuç hesaplama yolu kalktı (sonuçları gösteren ekran yok; GitHub'da gercek-veri.yml sürer).
+    assert "stratlab.batch" not in text and "SonuclariGuncelle" not in text
+    assert not (ROOT / "sonuclari_guncelle.bat").exists()
     for name in ["requirements.txt", "pyproject.toml"]:
         assert name in text and (ROOT / name).is_file()
 

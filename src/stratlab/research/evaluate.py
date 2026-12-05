@@ -5,23 +5,17 @@ aynı varlıklarda eşit ağırlıklı portföydür; böylece her gün tam pozis
 Motor `run_portfolio` (ağırlık t kapanışında belirlenir, t+1 getirisine uygulanır).
 """
 
-import math
 
 import numpy as np
 import pandas as pd
 
 from stratlab.engine.portfolio import align_closes, equal_weight, run_portfolio
-from stratlab.metrics import equity_metrics, trade_count
+from stratlab.metrics import equity_metrics, finite_or_none, trade_count
 from stratlab.validation.walkforward import walk_forward_splits
 
 TRAIN_YEARS = 3
 TEST_YEARS = 1
 COST_MULTIPLIER = 2
-
-
-def _finite(value) -> float | None:
-    value = float(value)
-    return value if math.isfinite(value) else None
 
 
 def portfolio_weights(closes: pd.DataFrame, positions: dict[str, pd.Series]) -> pd.DataFrame:
@@ -60,9 +54,9 @@ def evaluate_candidate(frames: dict[str, pd.DataFrame], positions: dict[str, pd.
     strategy = run_portfolio(closes, weights, cost_bps=cost_bps)
     benchmark = run_portfolio(closes, equal_weight(closes), cost_bps=cost_bps)
 
-    metrics = {key: _finite(value) for key, value in equity_metrics(strategy["equity"]).items()}
+    metrics = {key: finite_or_none(value) for key, value in equity_metrics(strategy["equity"]).items()}
     metrics["trades"] = int(sum(trade_count(series) for series in positions.values()))
-    bench = {key: _finite(value) for key, value in equity_metrics(benchmark["equity"]).items()}
+    bench = {key: finite_or_none(value) for key, value in equity_metrics(benchmark["equity"]).items()}
 
     excess = (strategy["returns"] - benchmark["returns"]).iloc[1:]
     std = float(excess.std())
@@ -88,8 +82,8 @@ def evaluate_candidate(frames: dict[str, pd.DataFrame], positions: dict[str, pd.
     benchmark_double = equity_metrics(run_portfolio(closes, equal_weight(closes), cost_bps=double)["equity"])[
         "total_return"]
     cost = {"cost_bps": cost_bps, "double_cost_bps": double,
-            "excess": _finite(metrics["total_return"] - bench["total_return"]),
-            "excess_at_double": _finite(strategy_double - benchmark_double)}
+            "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),
+            "excess_at_double": finite_or_none(strategy_double - benchmark_double)}
 
     return {
         "metrics": metrics,
