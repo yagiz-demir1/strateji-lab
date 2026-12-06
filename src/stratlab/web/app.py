@@ -81,6 +81,8 @@ HISTORY_START = "2000-01-01"
 # Depodaki veri bundan eskiyse istenince yenilenir (önbellek sadece eksik günleri indirir).
 # Not: gün içinde açılan mum, o günün ilk indirmesindeki hâliyle kalır; ertesi günkü yenilemede düzelir.
 REFRESH_AFTER = timedelta(hours=6)
+# Aynı sembolün süren indirmesi en fazla bu kadar beklenir (indirme takılırsa istekler sonsuza kadar beklemesin).
+LOCK_WAIT_SECONDS = 120
 REFRESH_HOURLY_AFTER = timedelta(hours=1)
 
 SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices")
@@ -269,30 +271,49 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         return result["hatalar"].get(symbol)
 
     def read_or_download(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
-        """Depodaki mumlar ve varsa uyarı. Depoda yoksa indirir; eskiyse yeniler."""
-        with symbol_lock(symbol):
-            warning = None
-            if timeframe in HOURLY_TIMEFRAMES:
-                if not is_hourly_fresh(symbol):
-                    error = None
-                    try:
-                        result = intraday.update_hourly_store([symbol], source=hourly_source, root=store_root)
-                        error = result.get("hatalar", {}).get(symbol)
-                    except Exception as exc:
-                        error = str(exc)
-                    if error is not None:
-                        if not store_path(symbol, "1h", root=store_root).is_file():
-                            raise HTTPException(502, f"{symbol} için saatlik veri alınamadı: {error}")
-                        warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
-                return intraday.read_hourly(symbol, timeframe, root=store_root), warning
-            else:
-                if not is_fresh(symbol):
-                    error = download(symbol)
-                    if error is not None:
-                        if not store_path(symbol, "1d", root=store_root).is_file():
-                            raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
-                        warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
-                return read_prices(symbol, timeframe=timeframe, root=store_root), warning
+        """Depodaki mumlar ve varsa uyarı. Depoda yoksa indirir; eskiyse yeniler.
+
+        Aynı sembolün indirmesi başka bir istekte sürüyorsa en fazla LOCK_WAIT_SECONDS beklenir: takılan bir
+        indirme (gerçek veri denemesi, 06.12) bütün listeyi kilitlemesin. Süre dolunca kayıtlı veri varsa o
+        gösterilir, yoksa 503.
+        """
+        lock = symbol_lock(symbol)
+        if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
+            hourly = timeframe in HOURLY_TIMEFRAMES
+            if store_path(symbol, "1h" if hourly else "1d", root=store_root).is_file():
+                data = intraday.read_hourly(symbol, timeframe, root=store_root) if hourly else \
+                    read_prices(symbol, timeframe=timeframe, root=store_root)
+                return data, "Veri şu an başka bir istekte güncelleniyor; son kaydedilen veri gösteriliyor."
+            raise HTTPException(503, f"{symbol} verisi şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.")
+        try:
+            return _read_or_download_locked(symbol, timeframe)
+        finally:
+            lock.release()
+
+    def _read_or_download_locked(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
+        """Kilit alınmışken: depodaki mumlar ve varsa uyarı."""
+        warning = None
+        if timeframe in HOURLY_TIMEFRAMES:
+            if not is_hourly_fresh(symbol):
+                error = None
+                try:
+                    result = intraday.update_hourly_store([symbol], source=hourly_source, root=store_root)
+                    error = result.get("hatalar", {}).get(symbol)
+                except Exception as exc:
+                    error = str(exc)
+                if error is not None:
+                    if not store_path(symbol, "1h", root=store_root).is_file():
+                        raise HTTPException(502, f"{symbol} için saatlik veri alınamadı: {error}")
+                    warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
+            return intraday.read_hourly(symbol, timeframe, root=store_root), warning
+        else:
+            if not is_fresh(symbol):
+                error = download(symbol)
+                if error is not None:
+                    if not store_path(symbol, "1d", root=store_root).is_file():
+                        raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
+                    warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
+            return read_prices(symbol, timeframe=timeframe, root=store_root), warning
 
     @app.get("/api/symbols")
     def symbols() -> list[dict]:

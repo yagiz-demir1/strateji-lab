@@ -119,6 +119,11 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     """
     notes: list[str] = []
     close, open_prices = prices["close"], prices["open"]
+    bad_close = ~(close > 0)
+    if bad_close.any():  # ör. CL=F 20.04.2020 (-37,63 $): günlük getiri tanımsız, sonuçlar anlamsız olurdu
+        first = close.index[bad_close.to_numpy()][0]
+        raise ValueError(f"{int(bad_close.sum())} günde kapanış fiyatı sıfır ya da negatif "
+                         f"(ilki {first.date().isoformat()}); getiri hesaplanamaz. Daha sonraki bir dönemi deneyin.")
     if assumptions.execution == "next_open":
         # Gerçek veride açılış ara sıra boş ya da 0 gelir (özellikle eski BIST verisi): önceki kapanış kullanılır.
         bad_open = ~(open_prices > 0)

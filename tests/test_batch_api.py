@@ -143,3 +143,38 @@ def test_bad_requests(make):
                           headers={"Origin": "http://kotu.example"})
     assert foreign.status_code == 403
     assert count_trials(str(db), "gelistirme") == 0  # reddedilen istek deneme sayılmaz
+
+
+def test_failed_symbols_say_why(make):
+    """Gerçek veri denemesi (06.12): indirilemeyen ve geliştirme döneminden sonra başlayan semboller nedeniyle yazılır."""
+    def mixed(ticker, start, end):
+        if ticker == "ISCTR.IS":
+            raise RuntimeError("veri yok")
+        frame = source(ticker, start, end)
+        return frame[frame.index >= "2024-03-01"] if ticker == "AKBNK.IS" else frame  # sınırdan sonra halka arz
+
+    client, seen, db = make(mixed)
+    body = post(client).json()
+    assert sorted(body["failed"]) == ["AKBNK.IS", "ISCTR.IS"]
+    reasons = body["failed_reasons"]
+    assert "yüklenemedi" in reasons["ISCTR.IS"]
+    assert "2024-03-01" in reasons["AKBNK.IS"] and "2024-01-01" in reasons["AKBNK.IS"]
+
+
+@pytest.mark.parametrize("execution", ["close", "next_open"])
+def test_zero_or_negative_prices_fail_one_symbol_not_the_whole_test(make, execution):
+    """CL=F 2020'de negatif, eski BIST verisinde açılış 0: toplu test 500 veriyordu (gerçek veri denemesi, 06.12)."""
+    def broken(ticker, start, end):
+        frame = source(ticker, start, end)
+        if ticker == "AKBNK.IS":
+            frame.loc["2020-04-20", ["open", "close", "low"]] = [-5.0, -37.6, -40.0]
+        if ticker == "GARAN.IS":
+            frame.loc[:"2017-01-01", "open"] = 0.0
+        return frame
+
+    client, seen, db = make(broken)
+    response = post(client, assumptions={"execution": execution})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert sorted(row["symbol"] for row in body["rows"]) == ["GARAN.IS", "ISCTR.IS"]
+    assert "sıfır ya da negatif" in body["errors"]["AKBNK.IS"] and "2020-04-20" in body["errors"]["AKBNK.IS"]

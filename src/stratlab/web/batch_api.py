@@ -97,14 +97,17 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if len(symbols) > MAX_SYMBOLS:
             raise HTTPException(400, f"Toplu test en fazla {MAX_SYMBOLS} sembolle yapılır ({body.universe}: {len(symbols)}).")
 
-        frames, failed = {}, []
+        frames, failed, failed_reasons = {}, [], {}
         for symbol in symbols:
             try:
                 frame = read_daily(symbol)
-            except Exception:  # indirilemeyen sembol atlanır; cevapta listelenir
+                reason = "Veri yüklenemedi."
+            except Exception as exc:  # indirilemeyen sembol atlanır; cevapta nedeniyle listelenir
                 frame = pd.DataFrame()
+                reason = f"Veri yüklenemedi: {getattr(exc, 'detail', None) or exc}"
             if frame.empty:
                 failed.append(symbol)
+                failed_reasons[symbol] = reason
             else:
                 frames[symbol] = frame
         if not frames:
@@ -115,7 +118,9 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         for symbol, frame in frames.items():
             part = frame[frame.index < boundary]
             if part.empty:
-                failed.append(symbol)  # sembolün bütün verisi final döneminde
+                failed.append(symbol)  # sembolün bütün verisi final döneminde (ör. yeni halka arz)
+                failed_reasons[symbol] = (f"Verisi {frame.index[0].date().isoformat()} tarihinde başlıyor; geliştirme "
+                                          f"dönemi {boundary.date().isoformat()} tarihinde bitti.")
             else:
                 development[symbol] = part
         if not development:
@@ -138,7 +143,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         for symbol, series in list(positions.items()):
             try:
                 close, options, risk_free, symbol_notes = measured(development[symbol], symbol, body.assumptions, read_daily)
-            except ValueError as exc:
+                row = symbol_row(symbol, close, series, body.cost_bps, options, risk_free, None)
+            except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
                 errors[symbol] = str(exc)
                 del positions[symbol]
                 continue
@@ -148,8 +154,10 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             info, real_note = inflations[key]
             if info is None:
                 real_missing.append((symbol, real_note))
-            rows.append(symbol_row(symbol, close, series, body.cost_bps, options, risk_free,
-                                   info["inflation"] if info else None))
+            else:
+                row["real_total_return"] = real_return(row["total_return"], info["inflation"])
+                row["bench_real_total_return"] = real_return(row["bench_total_return"], info["inflation"])
+            rows.append(row)
             measured_frames[symbol] = development[symbol].assign(close=close)
             notes += [f"{symbol}: {text}" for text in symbol_notes if "açılış fiyatı yoktu" in text]
             notes += [text for text in symbol_notes if "faiz verisi" in text and text not in notes]  # para başına bir kez
@@ -228,6 +236,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "notes": notes,
             "history_id": history_id,
             "failed": failed,
+            "failed_reasons": failed_reasons,  # sembol → neden (indirilemedi, geliştirme döneminden sonra başlıyor)
             "lookahead": any(len(days) > 0 for days in looked),
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
         }
