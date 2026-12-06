@@ -826,3 +826,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karşılaştırma (Yağız'ın isteği):** her aday öteki nakit varsayımıyla da ölçülür (faizli ↔ faizsiz) ve tabloda asıl satırın altında gösterilir. Bu **ayrı deneme sayılmaz** (aynı strateji, başka ölçüm) ve kararı değiştirmez: "final testine hazır" oturumun kendi varsayımına göre verilir. Karşılaştırmanın deflated Sharpe'ı aynı deneme sayısıyla, kendi Sharpe'larının varyansıyla hesaplanır.
 - **Eski oturumlar:** varsayımı kayıtlı olmayan oturumlar eski hesapla kalır (final testleri de); ekranda "eski hesap" yazar.
 - **Bilinen sınır:** modele verilen istek metni varsayımları anlatmıyor; model faizli ortamda "nakde geçmenin" ödüllendirildiğini sonuçlardan öğrenir.
+
+## 2026-12-06 · Faz 3 öncesi turu: bugünkü durum, hazır stratejiler, kural kurucu, karşılaştırma (G-129 … G-131)
+
+- **Bugünkü durum final dönemini de kullanır (G-130):** takip için son günün sinyali gerekir. Getiri ölçülmez (sadece girişten beri fiyat değişimi), deneme sayılmaz, geçmişe yazılmaz; böylece ayrılmış dönem strateji seçiminde kullanılmış olmaz. Sinyal günün kapanışına göredir; "bugün değişti" ertesi gün açılışta işlem demektir.
+- **Hazır stratejiler ve kural kurucu kod üretir (G-129):** ayrı bir strateji türü yerine editöre Python kodu yazılır; test, toplu test, tarama, kaydetme ve geçmiş aynen çalışır. Şablonların yerleşik stratejilerle aynı sonucu verdiği testle sınanır. Kod tarayıcının metin ekleme komutuyla yazılır (Ctrl+Z eski kodu getirir).
+- **Karşılaştırma ayrı API değil (G-131):** her strateji var olan toplu test yoluyla çalışır; deneme sayımı, geçmiş kaydı ve varsayımlar toplu testle aynı kalır. Strateji başına deflated Sharpe gösterilmez (toplu kayıtta günlük istatistik yok).
+- **Web ekranında karşılığı olmayanlar listesi (2026-12-06 · G-107) kapandı:** karşılaştırma G-131, hazır stratejiler ve kural kurucu G-129, işlem seçenekleri G-111/G-122.
+
