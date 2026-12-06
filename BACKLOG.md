@@ -230,7 +230,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Örnek girdi → çıktı:** 3 Kasım'da kurulan "THYAO.IS 103 üstüne", kapanışlar 4–13 Kasım `99, 102, 105, 104, 98, 97, 103, 106` → `["2026-11-06", "2026-11-13"]`.
 
-## [ ] G-134: Piyasa özeti hesapları (`data/market_summary.py`)
+## [x] G-134: Piyasa özeti hesapları (`data/market_summary.py`)
 
 **Hedef:** Piyasa özeti sayfası için dönem değişimleri, küçük grafik noktaları ve faiz özeti tek yerden hesaplansın. API ve sayfa Claude'da.
 
