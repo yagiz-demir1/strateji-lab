@@ -97,3 +97,19 @@ def test_editing_the_address_changes_the_chart(app):
     app.wait_for_legend("AAPL · ")
     assert hash_parts(app) == ["AAPL", "1d"]
     assert app.problems == []
+
+
+def test_reload_keeps_the_open_page(app):
+    app.open()
+    app.page.click("#sayfa-gecmis")
+    app.page.wait_for_selector("#gecmis", state="visible")
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.wait_for_selector("#gecmis", state="visible")
+    assert app.page.get_attribute("#sayfa-gecmis", "aria-pressed") == "true"
+    app.page.click("#sayfa-gecmis")  # aynı düğme grafiğe döndürür; yenileyince grafik kalır
+    app.page.wait_for_selector("#gecmis", state="hidden")
+    app.page.reload()
+    app.wait_until_ready()
+    assert app.page.evaluate("() => document.body.dataset.sayfa") == ""
+    assert app.problems == []

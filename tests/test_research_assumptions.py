@@ -200,3 +200,23 @@ def test_old_database_and_old_sessions_still_work(tmp_path):
     summary = session_summary(db, 1)
     assert summary["candidates"][0]["decision"] in DECISIONS
     assert summary["candidates"][0]["alt_decision"] is None and summary["candidates"][0]["alt_deflated_sharpe"] is None
+
+
+def test_candidates_carry_the_real_return_like_the_batch_test(client):
+    from tests.test_cash_assumption import write_inflation
+    write_inflation(0.02)
+    write_rates(TRY=40.0)
+    data = research(client, assumptions=REALISTIC)
+    result = next(c for c in data["candidates"] if c["name"] == "Ortalama üstü")["result"]
+    summary = batch(client, MA, REALISTIC)
+    assert result["real"]["series"] == "tufe_tr"
+    assert result["metrics"]["real_total_return"] == pytest.approx(summary["portfolio"]["real_total_return"])
+    assert result["benchmark"]["real_total_return"] == pytest.approx(summary["benchmark"]["real_total_return"])
+    assert result["alt"]["metrics"]["real_total_return"] is not None
+
+
+def test_missing_inflation_data_is_noted_and_real_return_is_none(client):
+    data = research(client, assumptions=REALISTIC)
+    result = data["candidates"][0]["result"]
+    assert result["real"] is None and result["metrics"]["real_total_return"] is None
+    assert any("enflasyon" in note.lower() or "reel" in note.lower() for note in result["notes"])

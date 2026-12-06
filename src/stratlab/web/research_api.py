@@ -24,7 +24,7 @@ from stratlab.research.keys import key_file, load_keys
 from stratlab.research.session import final_test, run_session, session_summary
 from stratlab.research.evaluate import evaluate_candidate
 from stratlab.strategies.sandbox import run_strategy_code_many
-from stratlab.web.assumptions import Assumptions
+from stratlab.web.assumptions import Assumptions, describe_for_model
 from stratlab.web.portfolio_measure import evaluate_universe
 from stratlab.validation.holdout import holdout_start
 
@@ -152,6 +152,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             proposer = factory(load_keys())
         except QuotaExhausted as exc:
             raise HTTPException(400, str(exc)) from None
+        if hasattr(proposer, "conditions"):  # modele test koşulları da anlatılır (Gemini)
+            proposer.conditions = describe_for_model(body.assumptions, body.cost_bps)
         with guard:
             if active["session"] is not None:
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")

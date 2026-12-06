@@ -43,6 +43,34 @@ class Measure(NamedTuple):
     notes: list[str]
 
 
+def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
+    """Araştırmada modele verilen istemde test koşulları (madde madde, Türkçe).
+
+    Model adayları bu koşullara göre tasarlasın: ör. faizli hesapta sürekli piyasada kalan strateji faizi kaçırır.
+    """
+    lines = []
+    if assumptions.execution == "next_open":
+        lines.append("- İşlem zamanı: sinyal günün kapanışıyla hesaplanır, pozisyon bir gün sonra değişir "
+                     "(aynı gün kapanışında işlem yapılamaz).")
+    else:
+        lines.append("- İşlem zamanı: sinyal günün kapanışında işlem yapılır.")
+    if assumptions.cash == "rate":
+        lines.append("- Boştaki para: piyasada olmayan para politika faizini kazanır (TRY'de yüksek) ve Sharpe faizin "
+                     "üstündeki getiriye göre ölçülür. Sürekli piyasada kalan strateji bu faizi kaçırır.")
+    else:
+        lines.append("- Boştaki para: getiri kazanmaz; Sharpe faiz düşülmeden ölçülür.")
+    if assumptions.currency == "USD":
+        lines.append("- Para birimi: sonuçlar USD'ye çevrilerek ölçülür; sinyaller yerel fiyattan hesaplanır.")
+    else:
+        lines.append("- Para birimi: sonuçlar her sembolün kendi para biriminde ölçülür.")
+    lines.append(f"- İşlem maliyeti: her alım ve satımda işlem tutarının {cost_bps:g} baz puanı.")
+    if assumptions.borrow_bps:
+        lines.append("- Açığa satışın ödünç maliyeti portföy hesabına girmez.")
+    lines.append("- Sonuç ayrıca enflasyondan arındırılarak (reel getiri) raporlanır; karar Sharpe ve deflated "
+                 "Sharpe'a göre verilir.")
+    return "\n".join(lines)
+
+
 def symbol_currency(symbol: str) -> str:
     try:
         return str(get_symbol(symbol)["currency"])

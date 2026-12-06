@@ -23,14 +23,19 @@ def settle(app):
     Makine yoğunken (CI) tıklama bu yerleşmeden önce gelirse piksel → fiyat dönüşümü eski ölçekle yapılır ve
     çizim sonradan başka bir yüksekliğe kayar; aynı pikselden tutma denemesi boşa düşer (06.12'de görüldü).
     """
+    # Kutu boyutu ve tuvallerin içeriği (fiyat ekseni ölçeği dahil) art arda 3 karede aynı kalana kadar beklenir;
+    # en çok ~5 sn (sonra yine devam edilir, test kendi bekleyişleriyle sürer).
     app.page.evaluate("""() => new Promise((resolve) => {
-      let last = null, stable = 0;
+      let last = null, stable = 0, frames = 0;
       const check = () => {
-        const box = document.getElementById('grafik').getBoundingClientRect();
-        const now = `${box.width}x${box.height}`;
+        const root = document.getElementById('grafik');
+        const box = root.getBoundingClientRect();
+        const pictures = [...root.querySelectorAll('canvas')].map((c) => `${c.width}x${c.height}:${c.toDataURL()}`);
+        const now = `${box.width}x${box.height}|${pictures.join('|')}`;
         stable = now === last ? stable + 1 : 0;
         last = now;
-        if (stable >= 3) resolve(); else requestAnimationFrame(check);
+        frames += 1;
+        if (stable >= 3 || frames > 300) resolve(); else requestAnimationFrame(check);
       };
       requestAnimationFrame(check);
     })""")
@@ -192,7 +197,7 @@ def test_delete_all_needs_two_presses_and_drawings_are_per_symbol(app):
 
 def chart_picture(app):
     app.page.mouse.move(5, 5)  # imleç grafiğin dışında: artı imleci çizilmez
-    app.page.wait_for_timeout(150)
+    settle(app)  # sabit bekleme yerine: görüntü yerleşene kadar
     return app.page.locator("#grafik").screenshot()
 
 

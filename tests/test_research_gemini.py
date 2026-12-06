@@ -4,6 +4,7 @@ import io
 import json
 import urllib.error
 
+import pandas as pd
 import pytest
 
 from stratlab.research.gemini import GeminiProposer, QuotaExhausted, build_prompt, extract_codes
@@ -150,3 +151,45 @@ def test_paid_credit_exhausted_stops():
 def test_missing_free_key_is_a_clear_error():
     with pytest.raises(QuotaExhausted, match="anahtar"):
         GeminiProposer({"free": None, "paid": None})
+
+
+def test_prompt_describes_the_test_conditions_only_when_given():
+    from stratlab.web.assumptions import Assumptions, describe_for_model
+    realistic = describe_for_model(Assumptions(execution="next_open", cash="rate", currency="USD"), 10)
+    prompt = build_prompt("Trend", [], count=2, conditions=realistic)
+    assert "Test koşulları:" in prompt
+    for text in ("bir gün sonra", "politika faizini", "USD", "10 baz puanı", "reel getiri"):
+        assert text in prompt, text
+    plain = describe_for_model(Assumptions(), 5)
+    assert "kapanışında işlem yapılır" in plain and "getiri kazanmaz" in plain and "kendi para biriminde" in plain
+    assert "Test koşulları:" not in build_prompt("Trend", [], count=2)
+
+
+def test_research_start_gives_the_session_conditions_to_the_model(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from stratlab.ui import watchlists
+    from stratlab.web.app import create_app
+
+    class Recording:
+        model, usage, conditions = "sahte", {}, ""
+
+        def propose(self, request, history, count):
+            seen.append(self.conditions)
+            return []
+
+    seen: list[str] = []
+    watchlists.save_watchlist("Bankalar", ["GARAN.IS"])
+    index = pd.bdate_range("2020-01-01", "2021-12-31", name="date")
+    frame = pd.DataFrame({"open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0}, index=index)
+    app = create_app(source=lambda *a: frame, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite",
+                     research_proposer=lambda keys: Recording())
+    client = TestClient(app, base_url="http://127.0.0.1:8000")
+    body = {"request": "Trend", "universe": "Bankalar", "budget": 1, "cost_bps": 7,
+            "assumptions": {"execution": "next_open", "borrow_bps": 0, "currency": "local", "cash": "rate"}}
+    response = client.post("/api/research/start", json=body, headers={"Origin": "http://127.0.0.1:8000"})
+    assert response.status_code == 200, response.text
+    import time
+    deadline = time.monotonic() + 20
+    while not seen and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert seen and "politika faizini" in seen[0] and "7 baz puanı" in seen[0]
