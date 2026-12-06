@@ -37,16 +37,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: Teşhis (geçici)
         run: |
-          dene() { echo "=== $1"; shift; curl -sS -m 40 -o /tmp/t.txt -w "http=%{http_code} sure=%{time_total}s boyut=%{size_download}\n" "$@" || true; head -c 600 /tmp/t.txt; echo; echo "..."; tail -n 3 /tmp/t.txt; echo; rm -f /tmp/t.txt; }
-          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-          dene "FRED curl" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL&cosd=2025-01-01"
-          dene "FRED tarayici UA" -A "$UA" -H "Accept: text/csv,*/*" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL&cosd=2025-01-01"
-          dene "FRED http1.1" --http1.1 -A "$UA" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=TURCPIALLMINMEI&cosd=2024-06-01"
+          set +e
+          dene() { echo "=== $1"; shift; rm -f /tmp/t.txt; curl -sS -m 40 -o /tmp/t.txt -w "http=%{http_code} sure=%{time_total}s boyut=%{size_download}\n" "$@"; if [ -f /tmp/t.txt ]; then head -c 700 /tmp/t.txt; echo; echo "..."; tail -n 3 /tmp/t.txt; echo; fi; }
+          dene "FRED http1.1 curl UA" --http1.1 "https://fred.stlouisfed.org/graph/fredgraph.csv?id=TURCPIALLMINMEI&cosd=2024-06-01"
+          python3 - <<'PY'
+          import time, urllib.request
+          for ua in (None, "curl/8.5.0", "strateji-lab"):
+              t = time.time()
+              try:
+                  req = urllib.request.Request("https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL&cosd=2026-06-01", headers={"User-Agent": ua} if ua else {})
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      print("=== python UA", ua, r.status, round(time.time() - t, 2), repr(r.read()[:80]))
+              except Exception as e:
+                  print("=== python UA", ua, "HATA", type(e).__name__, e, round(time.time() - t, 2))
+          PY
           O="https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0"
           dene "OECD TUR" "$O/TUR.M.N.CPI.IX._T.N._Z?startPeriod=2025-06&format=csvfile"
           dene "OECD USA" "$O/USA.M.N.CPI.IX._T.N._Z?startPeriod=2025-06&format=csvfile"
           dene "OECD EA20+DEU+GBR" "$O/EA20+DEU+GBR.M.N.CPI.IX._T.N._Z?startPeriod=2026-06&format=csvfile"
-          dene "OECD TUR hepsi (boyut)" "$O/TUR.M.N.CPI.IX._T.N._Z?format=csvfile"
+          dene "OECD TUR hepsi" "$O/TUR.M.N.CPI.IX._T.N._Z?format=csvfile"
+          exit 0
 
       - uses: ./.github/actions/kurulum
 
