@@ -79,12 +79,24 @@ def test_build_script_bundles_page_files_and_symbols_and_leaves_out_streamlit():
     args = _build_script().pyinstaller_args()
     data = [args[i + 1] for i, a in enumerate(args) if a == "--add-data"]
     sources = [Path(d.rsplit(os.pathsep, 1)[0]) for d in data]
-    assert all(source.exists() for source in sources), sources
-    assert {source.name for source in sources} == {"static", "semboller.csv"}
+    built = {"surum.json"}  # derleme sırasında yazılır (write_version)
+    assert all(source.exists() for source in sources if source.name not in built), sources
+    assert {source.name for source in sources} == {"static", "semboller.csv", "surum.json"}
     assert (sources[0] / "index.html").exists() or (sources[1] / "index.html").exists()
     excluded = {args[i + 1] for i, a in enumerate(args) if a == "--exclude-module"}
     assert {"streamlit", "plotly"} <= excluded
     assert args[0].endswith("masaustu.py") and "--onefile" in args
+    # Uygulama gibi (06.12): siyah pencere yok, açılırken logo.
+    assert "--windowed" in args and "--console" not in args
+    assert Path(args[args.index("--splash") + 1]).is_file()
+
+
+def test_build_writes_the_release_tag_into_the_program(tmp_path, monkeypatch):
+    module = _build_script()
+    monkeypatch.setattr(module, "VERSION_FILE", tmp_path / "surum.json")
+    info = module.write_version({"VELA_SURUM": "v2026.12.07-abc1234", "GITHUB_SHA": "abc1234def"})
+    assert info["tag"] == "v2026.12.07-abc1234" and info["sha"] == "abc1234def"
+    assert '"v2026.12.07-abc1234"' in (tmp_path / "surum.json").read_text(encoding="utf-8")
 
 
 def test_self_test_can_also_check_real_candles_for_one_symbol(monkeypatch):

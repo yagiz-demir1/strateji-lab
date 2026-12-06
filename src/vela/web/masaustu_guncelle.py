@@ -1,0 +1,183 @@
+"""Vela.exe'nin uygulama davranışları (06.12, Yağız): her açılışta güncelleme, kendini kurma, eski kurulumdan veri.
+
+- Güncelleme: GitHub'daki son sürüm (Releases, `Vela.exe`) programın içindeki sürümden farklıysa indirilir.
+  Çalışan exe silinemez ama adı değişebilir: eski dosya `Vela.eski.exe` olur, yenisi `Vela.exe` adını alır,
+  program yeniden başlar; eski dosya bir sonraki açılışta silinir. İndirme eksikse hiçbir şey değişmez.
+- Kurulum: exe ilk kez başka bir yerden (ör. İndirilenler) açılırsa kendini `%LOCALAPPDATA%\\Programs\\Vela`'ya
+  kopyalar, masaüstüne ve Başlat menüsüne "Vela" kısayolu ekler.
+- Veri taşıma: kaynak koddan kurulan eski Vela'nın izleme listeleri, çizimleri, stratejileri ve anahtar dosyası
+  bir kez exe'nin veri klasörüne kopyalanır; exe'de zaten olan dosyaya dokunulmaz.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+from typing import Callable, Iterable, MutableMapping
+
+RELEASES_URL = "https://api.github.com/repos/yagiz-demir1/vela/releases/latest"
+EXE_NAME = "Vela.exe"
+OLD_SUFFIX = ".eski.exe"
+NEW_SUFFIX = ".yeni.exe"
+MIGRATED_MARK = ".eski_kurulumdan_tasindi"
+SOURCE_POINTER = "kaynak_klasoru.txt"  # kaynak kurulumun başlatıcısı (baslat.ps1) kendi klasörünü buraya yazar
+# Kaynak kurulumdan taşınan kullanıcı verisi (dosya ya da klasör, kurulum köküne göre).
+USER_DATA = ("veri/izleme_listeleri.json", "veri/cizimler.json", "veri/alarmlar.json", "veri/stratejiler",
+             "veri/gostergeler", "anahtarlar.env")
+# Eski kurulumun bilinen yerleri (ev klasörüne göre); asıl kaynak SOURCE_POINTER.
+KNOWN_FOLDERS = ("Projeler/strateji-lab", "Projeler/vela", "Desktop/strateji-lab", "Desktop/strateji-lab-main",
+                 "Desktop/vela-main", "Downloads/strateji-lab", "Downloads/strateji-lab-main", "Downloads/vela-main")
+
+
+def bundle_version(bundle: Path | None) -> str | None:
+    """Programın içindeki sürüm etiketi (exe_olustur.py `surum.json` yazar); kaynak koddan çalışırken None."""
+    if bundle is None:
+        return None
+    try:
+        return str(json.loads((bundle / "surum.json").read_text(encoding="utf-8"))["tag"]) or None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def check_for_update(current: str | None, fetch_json: Callable[[str], dict]) -> dict | None:
+    """Yeni sürüm varsa {"tag", "url", "size"}; güncelse, sürüm bilinmiyorsa ya da GitHub'a ulaşılamazsa None."""
+    if not current:
+        return None
+    try:
+        release = fetch_json(RELEASES_URL)
+        tag = str(release["tag_name"])
+        asset = next((a for a in release.get("assets", []) if a.get("name") == EXE_NAME), None)
+    except Exception:
+        return None
+    if asset is None or tag == current:
+        return None
+    return {"tag": tag, "url": str(asset["browser_download_url"]), "size": int(asset["size"])}
+
+
+def apply_update(exe: Path, release: dict, download: Callable[[str, Path], None]) -> Path:
+    """Yeni exe'yi indirir ve çalışan exe'nin yerine koyar. İndirme eksikse ValueError ve hiçbir şey değişmez."""
+    new = exe.with_name(exe.stem + NEW_SUFFIX)
+    old = exe.with_name(exe.stem + OLD_SUFFIX)
+    try:
+        download(release["url"], new)
+        if not new.is_file() or new.stat().st_size != release["size"]:
+            raise ValueError("İndirilen sürüm eksik; mevcut sürümle devam ediliyor.")
+    except BaseException:
+        new.unlink(missing_ok=True)
+        raise
+    old.unlink(missing_ok=True)
+    exe.rename(old)  # Windows'ta çalışan dosyanın adı değişebilir
+    try:
+        new.rename(exe)
+    except OSError:
+        old.rename(exe)
+        raise
+    return exe
+
+
+def cleanup_old(exe: Path) -> None:
+    """Önceki güncellemeden kalan eski exe'yi siler (hâlâ açıksa sonra)."""
+    try:
+        exe.with_name(exe.stem + OLD_SUFFIX).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def install_target(env: MutableMapping[str, str]) -> Path:
+    base = env.get("LOCALAPPDATA")
+    return (Path(base) if base else Path.home() / ".local" / "share") / "Programs" / "Vela" / EXE_NAME
+
+
+def install_self(exe: Path, target: Path) -> bool:
+    """Exe kurulu yerde değilse oraya kopyalanır (varsa üzerine). Döner: kopyalandı mı."""
+    try:
+        if exe.resolve() == target.resolve():
+            return False
+    except OSError:
+        pass
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(exe, target)
+    return True
+
+
+def shortcut_command(target: Path) -> list[str]:
+    """Masaüstüne ve Başlat menüsüne "Vela" kısayolu ekleyen PowerShell komutu."""
+    exe = str(target).replace("'", "''")
+    script = (
+        "$s = New-Object -ComObject WScript.Shell; "
+        "foreach ($d in @([Environment]::GetFolderPath('Desktop'), "
+        "(Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))) { "
+        "$l = $s.CreateShortcut((Join-Path $d 'Vela.lnk')); "
+        f"$l.TargetPath = '{exe}'; $l.WorkingDirectory = (Split-Path '{exe}'); $l.IconLocation = '{exe},0'; "
+        "$l.Description = 'Vela'; $l.Save() }"
+    )
+    return ["powershell", "-NoProfile", "-Command", script]
+
+
+def source_candidates(data: Path, home: Path | None = None) -> list[Path]:
+    """Eski kaynak kurulumun olası klasörleri: önce başlatıcının bıraktığı not, sonra bilinen yerler."""
+    found: list[Path] = []
+    try:
+        pointer = (data / SOURCE_POINTER).read_text(encoding="utf-8-sig").strip()
+        if pointer:
+            found.append(Path(pointer))
+    except OSError:
+        pass
+    home = home or Path.home()
+    found += [home / folder for folder in KNOWN_FOLDERS]
+    return found
+
+
+def _is_source_install(root: Path) -> bool:
+    return (root / "kur.bat").is_file() and (root / "veri").is_dir()
+
+
+def migrate_data(data: Path, candidates: Iterable[Path]) -> list[str]:
+    """İlk bulunan eski kurulumdan kullanıcı verisini bir kez kopyalar. Döner: kopyalanan dosyalar (göreli)."""
+    mark = data / MIGRATED_MARK
+    if mark.exists():
+        return []
+    source = next((root for root in candidates if _is_source_install(root)), None)
+    if source is None:
+        return []
+    copied: list[str] = []
+    for item in USER_DATA:
+        origin = source / item
+        files = sorted(p for p in origin.rglob("*") if p.is_file()) if origin.is_dir() else [origin]
+        for path in files:
+            if not path.is_file():
+                continue
+            relative = path.relative_to(source).as_posix()
+            target = data / relative
+            if target.exists():
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
+            copied.append(relative)
+    data.mkdir(parents=True, exist_ok=True)
+    mark.write_text(str(source), encoding="utf-8")
+    return copied
+
+
+LOGO_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="96" height="96">'
+            '<rect width="64" height="64" rx="14" fill="#121212"/>'
+            '<path d="M32 9v40" stroke="#d6d6d6" stroke-width="2.5" stroke-linecap="round"/>'
+            '<path d="M35 11l17 34H35z" fill="#26a69a"/><path d="M29 18L14 45h15z" fill="#b3b3b3"/>'
+            '<path d="M10 50h44l-6 6H16z" fill="#d6d6d6"/></svg>')
+
+
+def loading_html(status: str = "Açılıyor…") -> str:
+    """Açılış ekranı: logo, ad ve durum satırı (`#durum`; başlatıcı `window.evaluate_js` ile günceller)."""
+    return (
+        "<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'><title>Vela</title><style>"
+        "html,body{height:100%;margin:0;background:#0b0b0b;color:#d6d6d6;font-family:'Segoe UI',sans-serif}"
+        "body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}"
+        "h1{font-weight:600;letter-spacing:.12em;margin:0;font-size:28px}"
+        "#durum{color:#8a8a8a;font-size:14px;min-height:1.2em}"
+        ".cubuk{width:160px;height:3px;background:#222;overflow:hidden;border-radius:2px}"
+        ".cubuk i{display:block;width:40%;height:100%;background:#26a69a;animation:k 1.2s ease-in-out infinite}"
+        "@keyframes k{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}"
+        f"</style></head><body>{LOGO_SVG}<h1>VELA</h1><div class='cubuk'><i></i></div>"
+        f'<div id="durum">{status}</div></body></html>'
+    )

@@ -6,31 +6,58 @@ GitHub'da `.github/workflows/windows-exe.yml` çalıştırır. Elle (Windows'ta,
 Çıktı: dist/Vela.exe. Deneme: dist/Vela.exe --test
 
 Web arayüzünün kullanmadığı ağır paketler (Streamlit, plotly …) programa alınmaz.
+
+Uygulama gibi (06.12, Yağız): siyah pencere yok (--windowed), açılırken logolu açılış ekranı (--splash), program
+kendi sürümünü bilir (`surum.json`: `VELA_SURUM` etiketi, commit, tarih); her açılışta GitHub'daki son sürümle
+karşılaştırır (`vela.web.masaustu_guncelle`).
 """
 
 import importlib.util
+import json
 import os
+import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "Vela"
 ICON = ROOT / "araclar" / "vela.ico"
+SPLASH = ROOT / "araclar" / "vela_acilis.png"
+VERSION_FILE = ROOT / "build" / "surum.json"
+
+
+def write_version(env=os.environ) -> dict:
+    """Programa konacak sürüm bilgisi. Etiket `VELA_SURUM` (GitHub iş akışı); yoksa yerel derleme (güncelleme yok)."""
+    sha = env.get("GITHUB_SHA") or ""
+    if not sha:
+        try:
+            sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                 timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            sha = ""
+    info = {"tag": env.get("VELA_SURUM", ""), "sha": sha, "date": date.today().isoformat()}
+    VERSION_FILE.parent.mkdir(parents=True, exist_ok=True)
+    VERSION_FILE.write_text(json.dumps(info), encoding="utf-8")
+    return info
 
 
 def pyinstaller_args() -> list[str]:
     sep = os.pathsep  # --add-data "kaynak<ayraç>hedef": Windows'ta ";" , diğerlerinde ":"
     args = [
         str(ROOT / "src" / "vela" / "web" / "masaustu.py"),
-        "--name", NAME, "--icon", str(ICON), "--onefile", "--console", "--noconfirm", "--clean",
+        "--name", NAME, "--icon", str(ICON), "--onefile", "--windowed", "--splash", str(SPLASH),
+        "--noconfirm", "--clean",
         "--paths", str(ROOT / "src"),
         "--add-data", f"{ROOT / 'src' / 'vela' / 'web' / 'static'}{sep}vela/web/static",
         "--add-data", f"{ROOT / 'veri' / 'semboller.csv'}{sep}veri",
+        "--add-data", f"{VERSION_FILE}{sep}.",
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build"),
     ]
     # Kayıt sistemleri ve eklentiler içe aktarmayla dolduğu için bu paketlerin bütün modülleri alınır.
     for package in ("vela.web", "vela.data", "vela.indicators", "vela.strategies", "uvicorn"):
         args += ["--collect-submodules", package]
+    args += ["--collect-data", "webview"]  # uygulama penceresi (pywebview): JS ve yerel kütüphaneleri
     for package in ("certifi", "curl_cffi", "yfinance"):  # sertifikalar ve yerel kütüphaneler
         if importlib.util.find_spec(package):
             args += ["--collect-all", package]
@@ -47,6 +74,7 @@ def main() -> int:
     for stream in (sys.stdout, sys.stderr):  # Windows günlüğü (cp1252) Türkçe harfte çökmesin
         stream.reconfigure(errors="replace")
 
+    print("Sürüm:", write_version())
     PyInstaller.__main__.run(pyinstaller_args())
     exe = ROOT / "dist" / (NAME + (".exe" if sys.platform == "win32" else ""))
     print(f"Oluşturuldu: {exe} ({exe.stat().st_size / 1e6:.0f} MB)")

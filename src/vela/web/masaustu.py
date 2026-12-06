@@ -9,6 +9,12 @@ Python kurmaya gerek yok: program Python'u ve bütün kütüphaneleri içinde ta
    Fiyatlar ilk açılışta Yahoo'dan indirilir (internet gerekir).
 Siyah pencere kapatılınca program da kapanır.
 
+Paketlenmiş Windows programında (06.12, Yağız: "uygulama gibi") siyah pencere yoktur; Vela kendi penceresinde
+açılır (pywebview, Windows'un Edge WebView2'si). Açılış ekranında logo ve durum satırı görünür; her açılışta
+GitHub'daki son sürüme bakılır, varsa indirilip program yeniden başlar (`masaustu_guncelle`). Pencere kapanınca
+program kapanır. İlk açılışta kendini `%LOCALAPPDATA%\\Programs\\Vela`'ya kurar, masaüstüne kısayol ekler ve eski
+kaynak kurulumun verilerini taşır.
+
 Sunucu sadece 127.0.0.1'i dinler: aynı ağdaki başka bir cihaz bağlanamaz.
 `--test`: sunucuyu başlatır, ana sayfayı ve sembol listesini dener, kapanır (GitHub'daki derlemede kullanılır).
 """
@@ -184,17 +190,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--test", action="store_true", help="sunucuyu başlat, dene ve kapat")
     parser.add_argument("--canli", metavar="SEMBOL", help="--test ile: bu sembolün gerçek fiyatlarını da indir")
     parser.add_argument("--tarayici-acma", action="store_true", help="tarayıcıyı kendiliğinden açma")
+    parser.add_argument("--pencere", action="store_true", help="kaynak koddan da uygulama penceresiyle aç (pywebview)")
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # Windows konsolu/CI günlüğü Türkçe harfte çökmesin
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
 
+    if args.test:
+        close_splash()
     if move_old_data():
         print("Eski veri klasörü (StratejiLab) Vela adıyla taşındı.")
     data = data_dir()
-    prepare_environment(data, bundle_dir())
+    bundle = bundle_dir()
+    prepare_environment(data, bundle)
     port, running = choose_port(PORTS)
     url = f"http://{HOST}:{port}/"
+    if not args.test and (args.pencere or (bundle is not None and sys.platform == "win32")):
+        return run_app(data, bundle, url, port, running)
     if running and not args.test:
         print(f"Vela zaten açık: {url}")
         open_window(url)
@@ -225,9 +237,141 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def close_splash() -> None:
+    """PyInstaller'ın açılış resmini kapatır (exe açılırken görünür); kaynak koddan çalışırken bir şey yapmaz."""
+    try:
+        import pyi_splash  # type: ignore[import-not-found]
+
+        pyi_splash.close()
+    except Exception:
+        pass
+
+
+def fetch_json(url: str) -> dict:
+    request = urllib.request.Request(url, headers={"User-Agent": "Vela", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(request, timeout=10) as response:
+        return json.loads(response.read())
+
+
+def download(url: str, dest: Path) -> None:
+    request = urllib.request.Request(url, headers={"User-Agent": "Vela"})
+    with urllib.request.urlopen(request, timeout=60) as response, open(dest, "wb") as out:
+        while chunk := response.read(1 << 20):
+            out.write(chunk)
+
+
+def _hidden(command: list[str], **kwargs) -> subprocess.Popen:
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return subprocess.Popen(command, creationflags=flags, **kwargs)
+
+
+def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool) -> int:
+    """Uygulama penceresi: açılış ekranı → güncelleme → veri taşıma → sunucu → Vela. Pencere kapanınca biter."""
+    from vela.web import masaustu_guncelle as mg
+
+    exe = Path(sys.executable)
+    # GitHub'daki deneme (windows-exe.yml): pencere açılır, Vela yüklenince kapanır; kurulum ve kısayol yapılmaz.
+    window_test = bool(os.environ.get("VELA_PENCERE_TEST"))
+    if bundle is not None and sys.platform == "win32" and not window_test:
+        mg.cleanup_old(exe)
+        target = mg.install_target(os.environ)
+        try:
+            installed = mg.install_self(exe, target)
+        except OSError as error:  # ör. kurulu kopya şu an açık: buradan çalışmaya devam
+            print(f"Kurulum yapılamadı: {error}")
+            installed = False
+        if installed:
+            try:
+                _hidden(mg.shortcut_command(target)).wait(60)
+            except (OSError, subprocess.SubprocessError) as error:
+                print(f"Kısayol eklenemedi: {error}")
+            _hidden([str(target)])
+            return 0
+
+    import webview  # sadece pencere modunda (requirements-exe.txt)
+
+    window = webview.create_window("Vela", html=mg.loading_html(), width=1440, height=900, min_size=(960, 600),
+                                   background_color="#0B0B0B", text_select=True, zoomable=True)
+    state: dict = {}
+
+    def status(text: str) -> None:
+        print(text)
+        try:
+            window.evaluate_js(f"document.getElementById('durum').textContent = {json.dumps(text)}")
+        except Exception:
+            pass
+
+    def background() -> None:
+        close_splash()  # pencere açıldı: logo artık pencerede
+        try:
+            if bundle is not None:
+                status("Güncelleme kontrol ediliyor…")
+                release = mg.check_for_update(mg.bundle_version(bundle), fetch_json)
+                if release:
+                    status(f"Yeni sürüm indiriliyor ({release['tag']})…")
+                    try:
+                        mg.apply_update(exe, release, download)
+                    except Exception as error:
+                        status(f"Güncelleme yapılamadı ({error}); bu sürümle açılıyor…")
+                    else:
+                        status("Yeni sürüm açılıyor…")
+                        _hidden([str(exe)])
+                        window.destroy()
+                        return
+            copied = mg.migrate_data(data, mg.source_candidates(data))
+            if copied:
+                status(f"Eski kurulumdan {len(copied)} dosya taşındı.")
+            if not running:
+                status("Başlatılıyor…")
+                import uvicorn
+
+                from vela.web.app import create_app
+
+                server = uvicorn.Server(uvicorn.Config(create_app(), host=HOST, port=port, log_level="warning"))
+                state["server"] = server
+                threading.Thread(target=server.run, daemon=True).start()
+                if not wait_until_up(url + "api/symbols", timeout=120):
+                    status("Vela başlatılamadı. Ayrıntı: " + str(data / "vela_gunluk.txt"))
+                    return
+            window.load_url(url)
+            if window_test:
+                time.sleep(8)
+                loaded = window.evaluate_js("document.getElementById('grafik') !== null")
+                print(f"PENCERE TESTİ: adres {window.get_current_url()}, grafik {'var' if loaded else 'YOK'}")
+                state["ok"] = bool(loaded)
+                window.destroy()
+        except Exception:
+            traceback.print_exc()
+            status("Bir hata oldu. Ayrıntı: " + str(data / "vela_gunluk.txt"))
+
+    webview.start(background)
+    if state.get("server"):
+        state["server"].should_exit = True
+    if window_test:
+        print("PENCERE TESTİ: tamam" if state.get("ok") else "PENCERE TESTİ: BAŞARISIZ")
+        return 0 if state.get("ok") else 1
+    return 0
+
+
+def _log_to_file_when_windowed() -> None:
+    """Pencereli programda konsol yok (sys.stdout None): çıktı ve hatalar veri klasöründeki günlüğe yazılır."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    try:
+        folder = data_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        log = open(folder / "vela_gunluk.txt", "a", encoding="utf-8", errors="replace", buffering=1)
+    except OSError:
+        return
+    log.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n")
+    sys.stdout = sys.stdout or log
+    sys.stderr = sys.stderr or log
+
+
 def run() -> int:
     """Çift tıklamayla açılan pencerede hata olursa pencere hemen kapanmasın, hata okunabilsin."""
     multiprocessing.freeze_support()
+    _log_to_file_when_windowed()
     try:
         return main()
     except KeyboardInterrupt:
