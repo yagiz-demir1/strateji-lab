@@ -4,6 +4,20 @@ import json
 from typing import Any, Dict, List, Union
 from stratlab.indicators import registry as indicator_registry
 
+OPERATOR_TEXT = {">": "büyüktür", "<": "küçüktür", "crosses_above": "yukarı keser", "crosses_below": "aşağı keser"}
+
+
+def _describe(rule: dict) -> str:
+    """Kuralın okunur hâli (üretilen kodun başındaki yorum için), ör. "sma(window=20) yukarı keser sma(window=50)"."""
+    def part(spec):
+        if not isinstance(spec, dict):
+            return f"{spec:g}" if isinstance(spec, (int, float)) else str(spec)
+        params = ", ".join(f"{k}={v}" for k, v in (spec.get("params") or {}).items())
+        text = spec["name"] if spec["name"] == "close" and not params else f"{spec['name']}({params})"
+        return f"{text}[{spec['column']}]" if spec.get("column") else text
+    return " ".join([part(rule["left"]), OPERATOR_TEXT.get(rule["op"], str(rule["op"])), part(rule["right"])])
+
+
 def rules_to_code(name: str, entry: List[dict], exit: List[dict], 
                   entry_join: str = "ve", exit_join: str = "veya", 
                   direction: str = "uzun") -> str:
@@ -57,6 +71,12 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
                     raise ValueError(f"göstergede ({ind_name}) olmayan çıktı sütunu: {col}")
                 
                 p_dict = spec.get("params") or {}
+                # Parametre adları koda yazılır: sadece göstergenin kendi parametreleri ve sayı değerleri kabul edilir.
+                for pk, pv in p_dict.items():
+                    if pk not in defn.param_specs:
+                        raise ValueError(f"{ind_name} göstergesinde bilinmeyen parametre: {pk}")
+                    if isinstance(pv, bool) or not isinstance(pv, (int, float)):
+                        raise ValueError(f"{ind_name} göstergesinin {pk} parametresi sayı olmalı: {pv!r}")
                 if p_dict:
                     p_items = tuple(sorted(p_dict.items()))
                     key = (ind_name, p_items)
@@ -72,6 +92,8 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
                         unique_indicator_defs[key] = mapping
             
             if not isinstance(r["right"], dict):
+                if isinstance(r["right"], bool) or not isinstance(r["right"], (int, float)):
+                    raise ValueError(f"eşik sayı olmalı: {r['right']!r}")
                 p_name = f"esik_{threshold_counter}"
                 threshold_counter += 1
                 strat_params[p_name] = float(r["right"])
@@ -159,8 +181,13 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
     entry_expr = build_expr(entry, entry_join)
     exit_expr = build_expr(exit, exit_join)
 
-    header = f"@strateji(ad={json.dumps(name)}, parametreler={json.dumps(strat_params)}, yon={json.dumps(direction)})"
+    # Türkçe karakterler kodda okunur kalsın (ensure_ascii=False); tırnak ve satır sonu yine kaçışlı yazılır.
+    header = (f"@strateji(ad={json.dumps(name, ensure_ascii=False)}, "
+              f"parametreler={json.dumps(strat_params, ensure_ascii=False)}, yon={json.dumps(direction)})")
     lines = [
+        "# Kural kurucu ile oluşturuldu (değiştirilebilir).",
+        f"# Giriş ({entry_join}): " + "; ".join(_describe(r) for r in entry),
+        f"# Çıkış ({exit_join}): " + "; ".join(_describe(r) for r in exit),
         header,
         "def strategy(f, g, p):",
     ] + var_lines + [

@@ -99,3 +99,16 @@ def test_errors():
     # Geçersiz yön
     with pytest.raises(ValueError, match="yön"):
         rule_code.rules_to_code("T", [valid_r], [valid_r], direction="flat")
+
+
+def test_unknown_parameter_names_and_non_numbers_are_rejected():
+    """Parametre adı ve değeri koda yazılır: göstergenin parametresi ve sayı olmayan girdi reddedilir (Claude, inceleme)."""
+    close = {"name": "close", "params": {}, "column": None}
+    bad_key = {"name": "sma", "params": {"window=1); x = (1": 5}, "column": None}
+    with pytest.raises(ValueError, match="bilinmeyen parametre"):
+        rule_code.rules_to_code("x", [{"left": bad_key, "op": ">", "right": 1}], [{"left": close, "op": "<", "right": 1}])
+    bad_value = {"name": "sma", "params": {"window": "20"}, "column": None}
+    with pytest.raises(ValueError, match="sayı olmalı"):
+        rule_code.rules_to_code("x", [{"left": bad_value, "op": ">", "right": 1}], [{"left": close, "op": "<", "right": 1}])
+    with pytest.raises(ValueError, match="eşik"):
+        rule_code.rules_to_code("x", [{"left": close, "op": ">", "right": "1; import os"}], [{"left": close, "op": "<", "right": 1}])
