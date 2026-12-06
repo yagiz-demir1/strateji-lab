@@ -171,3 +171,69 @@ def test_run_calls_freeze_support(monkeypatch):
     monkeypatch.setattr(masaustu, "main", lambda argv=None: 0)
     assert masaustu.run() == 0
     assert called == [True]
+
+
+def test_stale_symbols_path_from_another_copy_is_replaced(tmp_path, monkeypatch):
+    """06.12 hatası: kurulumdan sonra açılan kopya, kapanmış ilk kopyanın silinen geçici klasörünü gösteriyordu."""
+    monkeypatch.chdir(tmp_path)
+    bundle = tmp_path / "yeni_paket"
+    (bundle / "veri").mkdir(parents=True)
+    (bundle / "veri" / "semboller.csv").write_text("x", encoding="utf-8")
+    env = {"VELA_SEMBOL_DOSYASI": str(tmp_path / "_MEI_eski" / "veri" / "semboller.csv")}  # yok
+    masaustu.prepare_environment(tmp_path / "v", bundle, env)
+    assert env["VELA_SEMBOL_DOSYASI"] == str(bundle / "veri" / "semboller.csv")
+    own = tmp_path / "benim.csv"
+    own.write_text("x", encoding="utf-8")
+    env = {"VELA_SEMBOL_DOSYASI": str(own)}  # kullanıcının var olan dosyası korunur
+    masaustu.prepare_environment(tmp_path / "v", bundle, env)
+    assert env["VELA_SEMBOL_DOSYASI"] == str(own)
+
+
+def test_new_copy_starts_as_an_independent_program(tmp_path):
+    bundle = tmp_path / "_MEI123"
+    env = {"PATH": "x", "VELA_SEMBOL_DOSYASI": str(bundle / "veri" / "semboller.csv"),
+           "VELA_DEPO_DIR": "D:/depo", "VELA_PENCERE_TEST": "1"}
+    child = masaustu.independent_env(env, bundle)
+    assert child["PYINSTALLER_RESET_ENVIRONMENT"] == "1"  # PyInstaller dosyaları yeniden açar
+    assert "VELA_SEMBOL_DOSYASI" not in child  # eski geçici klasörü göstermesin
+    assert child["VELA_DEPO_DIR"] == "D:/depo" and child["PATH"] == "x"
+    assert "PYINSTALLER_RESET_ENVIRONMENT" not in env  # asıl ortam değişmez
+
+
+def test_launches_after_install_and_update_use_the_independent_env():
+    source = Path(masaustu.__file__).read_text(encoding="utf-8")
+    assert source.count("env=independent_env(os.environ, bundle)") == 1  # güncelleme sonrası açılış
+    assert "child_env = independent_env(os.environ, bundle)" in source  # kurulum sonrası açılış
+    assert "_hidden([str(target)], env=child_env)" in source
+
+
+def test_waiting_stops_at_once_when_the_server_answers_with_an_error():
+    import http.server
+    import threading
+    import time as clock
+
+    class Failing(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(500)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Failing)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        errors: list[str] = []
+        start = clock.monotonic()
+        url = f"http://127.0.0.1:{server.server_address[1]}/api/symbols"
+        assert masaustu.wait_until_up(url, timeout=30, errors=errors) is False
+        assert clock.monotonic() - start < 5 and errors == ["sunucu hata verdi (500)"]
+    finally:
+        server.shutdown()
+
+
+def test_github_tries_the_real_install_path():
+    root = Path(masaustu.__file__).resolve().parents[3]
+    workflow = (root / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
+    assert 'VELA_KURULUM_TESTI: "1"' in workflow and r"Programs\Vela\Vela.exe" in workflow
+    assert "VELA_KURULUM_TESTI" in Path(masaustu.__file__).read_text(encoding="utf-8")

@@ -80,6 +80,26 @@ jobs:
           $p = Start-Process -FilePath .\dist\Vela.exe -Wait -PassThru
           Get-Content "$env:LOCALAPPDATA\Vela\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
           if ($p.ExitCode -ne 0) { throw "Pencere testi başarısız: $($p.ExitCode)" }
+      # 06.12 hatası: kurulumdan sonra açılan kopya, kapanan ilk kopyanın silinen geçici klasörünü kullanıyordu.
+      # Burada gerçek yol denenir: exe kendini kurar ve kapanır; kurulu kopya pencere testiyle açılıp kapanır.
+      - name: Kurulum sonrası açılan kopya çalışıyor
+        shell: pwsh
+        env:
+          VELA_KURULUM_TESTI: "1"
+        run: |
+          $log = "$env:LOCALAPPDATA\Vela\vela_gunluk.txt"
+          $once = if (Test-Path $log) { (Get-Content $log -Encoding utf8).Count } else { 0 }
+          $p = Start-Process -FilePath .\dist\Vela.exe -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Kurulum başarısız: $($p.ExitCode)" }
+          $kurulu = "$env:LOCALAPPDATA\Programs\Vela\Vela.exe"
+          if (-not (Test-Path $kurulu)) { throw "Kurulu Vela.exe yok" }
+          $son = (Get-Date).AddMinutes(4)
+          Start-Sleep -Seconds 5
+          while ((Get-Process Vela -ErrorAction SilentlyContinue) -and (Get-Date) -lt $son) { Start-Sleep -Seconds 2 }
+          $yeni = Get-Content $log -Encoding utf8 | Select-Object -Skip $once
+          $yeni | Select-Object -Last 30
+          if (Get-Process Vela -ErrorAction SilentlyContinue) { Stop-Process -Name Vela -Force; throw "Kurulu kopya kapanmadı" }
+          if (-not ($yeni -match "PENCERE TEST.: tamam")) { throw "Kurulu kopya açılmadı" }
       - name: Çalışan program dosyası yenisiyle değiştirilebiliyor (güncelleme)
         shell: python
         run: |
