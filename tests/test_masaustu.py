@@ -45,7 +45,7 @@ def test_port_choice_prefers_a_running_copy_then_the_first_free_port():
 
 def test_self_test_starts_the_server_and_checks_page_and_api(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    for key in ("VELA_DEPO_DIR", "VELA_CACHE_DIR"):
+    for key in ("VELA_DEPO_DIR", "VELA_CACHE_DIR", "VELA_FAIZ_DIR"):  # faiz: depodaki gerçek veri/faiz (06.12)
         monkeypatch.delenv(key, raising=False)
     monkeypatch.chdir(tmp_path)
     assert masaustu.main(["--test"]) == 0
@@ -81,7 +81,7 @@ def test_build_script_bundles_page_files_and_symbols_and_leaves_out_streamlit():
     sources = [Path(d.rsplit(os.pathsep, 1)[0]) for d in data]
     built = {"surum.json"}  # derleme sırasında yazılır (write_version)
     assert all(source.exists() for source in sources if source.name not in built), sources
-    assert {source.name for source in sources} == {"static", "semboller.csv", "surum.json"}
+    assert {source.name for source in sources} == {"static", "semboller.csv", "surum.json", "faiz", "makro"}
     assert (sources[0] / "index.html").exists() or (sources[1] / "index.html").exists()
     excluded = {args[i + 1] for i, a in enumerate(args) if a == "--exclude-module"}
     assert {"streamlit", "plotly"} <= excluded
@@ -105,6 +105,7 @@ def test_self_test_can_also_check_real_candles_for_one_symbol(monkeypatch):
         "http://x/": b'<div id="grafik"></div>',
         "http://x/static/js/app.js": b"", "http://x/static/css/app.css": b"",
         "http://x/api/symbols": b"[" + b",".join([b"{}"] * 150) + b"]",
+        "http://x/api/market-summary/rates": b'[{"rate": 1}, {"rate": 2}, {"rate": 3}]',
         "http://x/api/candles?symbol=AAPL": b'{"candles": [' + b",".join([b"{}"] * 300) + b"]}",
         "http://x/api/candles?symbol=BOS": b'{"candles": []}',
     }
@@ -126,6 +127,8 @@ def test_self_test_can_also_check_real_candles_for_one_symbol(monkeypatch):
     assert masaustu.self_test("http://x/") is True
     assert masaustu.self_test("http://x/", live_symbol="AAPL") is True
     assert masaustu.self_test("http://x/", live_symbol="BOS") is False
+    answers["http://x/api/market-summary/rates"] = b'[{"rate": null}, {"rate": 2}, {"rate": 3}]'
+    assert masaustu.self_test("http://x/") is False  # faiz serisi pakette yoksa deneme başarısız (06.12)
 
 
 def test_web_app_starts_without_the_modules_left_out_of_the_program():
@@ -237,3 +240,18 @@ def test_github_tries_the_real_install_path():
     workflow = (root / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
     assert 'VELA_KURULUM_TESTI: "1"' in workflow and r"Programs\Vela\Vela.exe" in workflow
     assert "VELA_KURULUM_TESTI" in Path(masaustu.__file__).read_text(encoding="utf-8")
+
+
+def test_rates_and_macro_series_come_from_the_bundle(tmp_path, monkeypatch):
+    """06.12: exe'de veri/faiz ve veri/makro yoktu; nakit faizi ve reel getiri hesaplanamıyordu."""
+    monkeypatch.chdir(tmp_path)
+    bundle = tmp_path / "paket"
+    for folder in ("faiz", "makro"):
+        (bundle / "veri" / folder).mkdir(parents=True)
+    env: dict[str, str] = {"VELA_MAKRO_DIR": str(tmp_path / "silinmis")}
+    masaustu.prepare_environment(tmp_path / "v", bundle, env)
+    assert env["VELA_FAIZ_DIR"] == str(bundle / "veri" / "faiz")
+    assert env["VELA_MAKRO_DIR"] == str(bundle / "veri" / "makro")  # var olmayan eski yol değişir
+    root = Path(masaustu.__file__).resolve().parents[3]
+    build = (root / "araclar" / "exe_olustur.py").read_text(encoding="utf-8")
+    assert "veri/faiz" in build and "veri/makro" in build

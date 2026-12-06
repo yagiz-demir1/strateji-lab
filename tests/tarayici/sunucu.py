@@ -126,6 +126,21 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
+def fake_journal() -> str:
+    """İleri test günlüğü (06.12): iki varlık, iki strateji, üç gün; internete çıkılmaz."""
+    lines = ["asof,ticker,strategy,params,position,close,prev_date,prev_close,code_version,recorded_at"]
+    days = ["2026-11-25", "2026-11-26", "2026-11-27"]
+    closes = {"AAPL": [100.0, 110.0, 121.0], "THYAO.IS": [300.0, 297.0, 303.0]}
+    positions = {("AAPL", "ma_crossover"): [1, 1, 1], ("AAPL", "rsi_reversion"): [0, 0, 1],
+                 ("THYAO.IS", "ma_crossover"): [1, 0, 0], ("THYAO.IS", "rsi_reversion"): [0, 1, 1]}
+    for i, day in enumerate(days):
+        for (ticker, strategy), held in positions.items():
+            previous = (days[i - 1], closes[ticker][i - 1]) if i else ("", "")
+            lines.append(f'{day},{ticker},{strategy},"{{}}",{held[i]}.0,{closes[ticker][i]},'
+                         f"{previous[0]},{previous[1]},v,t")
+    return "\n".join(lines) + "\n"
+
+
 class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
@@ -134,7 +149,7 @@ class RunningServer:
         # Ekrandan yapılan strateji testleri geçici veritabanına yazılır (G-095), depodaki results/ dosyasına değil.
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
-                         research_proposer=lambda keys: FakeResearchProposer())
+                         research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 

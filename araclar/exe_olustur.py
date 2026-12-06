@@ -17,7 +17,7 @@ import json
 import os
 import subprocess
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +36,9 @@ def write_version(env=os.environ) -> dict:
                                  timeout=10).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             sha = ""
-    info = {"tag": env.get("VELA_SURUM", ""), "sha": sha, "date": date.today().isoformat()}
+    # built_at: güncelleme denetimi, yayımlanan sürümün bu derlemeden yeni olup olmadığına bununla bakar.
+    info = {"tag": env.get("VELA_SURUM", ""), "sha": sha, "date": date.today().isoformat(),
+            "built_at": datetime.now(UTC).isoformat(timespec="seconds")}
     VERSION_FILE.parent.mkdir(parents=True, exist_ok=True)
     VERSION_FILE.write_text(json.dumps(info), encoding="utf-8")
     return info
@@ -51,6 +53,8 @@ def pyinstaller_args() -> list[str]:
         "--paths", str(ROOT / "src"),
         "--add-data", f"{ROOT / 'src' / 'vela' / 'web' / 'static'}{sep}vela/web/static",
         "--add-data", f"{ROOT / 'veri' / 'semboller.csv'}{sep}veri",
+        "--add-data", f"{ROOT / 'veri' / 'faiz'}{sep}veri/faiz",  # politika faizleri (nakit faizi, piyasa özeti)
+        "--add-data", f"{ROOT / 'veri' / 'makro'}{sep}veri/makro",  # enflasyon serileri (reel getiri)
         "--add-data", f"{VERSION_FILE}{sep}.",
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build"),
     ]

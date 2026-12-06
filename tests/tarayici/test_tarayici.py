@@ -60,7 +60,7 @@ def test_clicking_a_result_opens_its_chart(app):
 
 def test_only_one_page_is_open_at_a_time(app):
     open_scanner(app)
-    app.page.click("#sayfa-arastirma")
+    app.open_workshop("arastirma")
     assert app.page.is_visible("#arastirma") and not app.page.is_visible("#tarayici")
     assert app.page.get_attribute("#sayfa-tarayici", "aria-pressed") == "false"
     app.page.click("#sayfa-arastirma")  # açık sayfanın düğmesi grafiğe döndürür

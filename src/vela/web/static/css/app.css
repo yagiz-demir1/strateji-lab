@@ -238,7 +238,7 @@ a:hover { color: #ffffff; }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme, #log-olcek) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="alarmlar"], [data-sayfa="piyasa"], [data-sayfa="ileri"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme, #log-olcek) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -486,3 +486,54 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #karsilastirma-matrisi td:nth-child(2) { max-width: 140px; overflow: hidden; text-overflow: ellipsis; text-align: left; color: var(--ikincil); }
 .toplu-kontroller { flex-wrap: wrap; row-gap: 6px; }
 .toplu-kontroller .dugme { white-space: nowrap; }
+
+/* Alarmlar sayfası (06.12) */
+.rozet { display: inline-block; min-width: 16px; margin-left: 4px; padding: 0 5px; border-radius: 8px; color: #fff; background: var(--asagi); font-size: 11px; line-height: 16px; text-align: center; }
+.rozet[hidden] { display: none; }
+.alarm-formu { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.alarm-formu label { display: flex; flex-direction: column; gap: 3px; color: var(--soluk); font-size: 12px; }
+.alarm-formu label[hidden] { display: none; }
+.alarm-formu label.kutu-etiketi { flex-direction: row; align-items: center; }
+.alarm-formu :is(input[type="text"], input[type="number"], select) { padding: 5px 8px; color: #fff; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; }
+#alarm-olaylari tr.yeni td { color: #fff; font-weight: 600; }
+
+/* Kendi göstergesi editörü (06.12) */
+.pencere.genis-pencere { max-width: 760px; width: min(760px, 92vw); }
+.genis-pencere .kod-alani { width: 100%; box-sizing: border-box; min-height: 260px; }
+.editor-ust { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.editor-ust select { padding: 5px 8px; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; }
+.menu .menu-ayirici { height: 1px; margin: 4px 0; background: var(--kenar); }
+.menu button.menu-ozel { color: var(--ikincil); }
+
+/* Piyasa özeti sayfası (06.12) */
+.faiz-kartlari { display: flex; flex-wrap: wrap; gap: 8px; }
+.faiz-karti { min-width: 170px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--kenar); border-radius: 6px; }
+.faiz-karti .ad { color: var(--soluk); font-size: 11px; }
+.faiz-karti .oran { color: #fff; font-size: 18px; font-weight: 600; }
+.faiz-karti .ayrinti { color: var(--ikincil); font-size: 11px; }
+#piyasa-gruplari { gap: 14px; }
+.piyasa-tablosu tbody tr[data-sembol] { cursor: pointer; }
+.piyasa-tablosu td.ad { color: var(--ikincil); }
+.piyasa-tablosu svg.kivilcim { width: 110px; height: 26px; display: block; }
+.piyasa-tablosu svg.kivilcim polyline { fill: none; stroke-width: 1.4; }
+
+/* İleri test günlüğü sayfası (06.12) */
+#ileri-stratejiler tbody tr[data-strateji] { cursor: pointer; }
+#ileri-stratejiler tbody tr.secili td { background: var(--kontrol); }
+.piyasa-tablosu svg.kivilcim polyline.kiyas { stroke: #787b86; stroke-dasharray: 3 2; }
+
+/* Üst çubuk (06.12): yeni sayfa düğmeleriyle metinler iki satıra bölünmesin; dar pencerede düğmeler alt satıra geçer. */
+.ust { flex-wrap: wrap; row-gap: 6px; }
+.ust .dugme, .ust .kullanici, .ust .sekme { white-space: nowrap; }
+.ust .arama { min-width: 130px; flex: 0 1 200px; }
+@media (max-width: 1500px) { .ust .kullanici { display: none; } }
+/* Bir sayfada birden çok tablo (alarmlar, piyasa, ileri test): tablolar sıkışmaz, sütun kayar. */
+:is(#alarmlar, #piyasa, #ileri) .aday-kolonu > * { flex: none; }
+/* Strateji paneli (06.12): sekmede kullanılmayan ayarlar gizlenir. */
+.alt-sekmeler .alan-etiketi[hidden], .alt-sekmeler .dugme[hidden] { display: none; }
+
+/* Strateji atölyesi alt başlık şeridi (06.12) */
+.alt-baslik { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--kenar); background: var(--panel); }
+.alt-baslik[hidden] { display: none; }
+.alt-baslik .kucuk-baslik { margin-right: 6px; }
+.alt-baslik .dugme { white-space: nowrap; padding: 4px 10px; }

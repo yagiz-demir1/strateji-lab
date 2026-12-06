@@ -1,0 +1,125 @@
+"""Alarmlar API'si (06.12; kayıt ve tetiklenme `vela.ui.alarms`, G-133).
+
+- `GET /api/alarms`: alarmlar (id sırasıyla, `text` açıklamasıyla) ve okunmamış olay sayısı (`unseen`).
+- `POST /api/alarms`: yeni alarm (`fiyat`: op + level; `kosul`: formula; `strateji`: kayıtlı strateji dosyası).
+- `POST /api/alarms/{id}/active` `{"active": bool}`, `DELETE /api/alarms/{id}`.
+- `POST /api/alarms/check`: açık alarmların sembollerinin günlük verisi okunur, yeni tetiklenen günler olay olur.
+  Ekran sayfa açıkken birkaç dakikada bir çağırır. Veri gün sonu (Yahoo, gecikmeli): alarm kapanışa göredir.
+- `GET /api/alarms/events`, `POST /api/alarms/events/seen`.
+Değiştiren istekler sadece kendi sayfamızdan (`check_own_page`). Alarmlar bu bilgisayarda kalır
+(`veri/alarmlar.json`; depo herkese açık olduğu için .gitignore'da).
+"""
+
+from datetime import date
+from typing import Callable, Literal
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from vela.data.symbols import get_symbol
+from vela.strategies.sandbox import run_strategy_code
+from vela.ui import alarms, saved_strategies
+
+
+class AlarmSpec(BaseModel):
+    symbol: str = Field(min_length=1, max_length=40)
+    kind: Literal["fiyat", "kosul", "strateji"]
+    op: Literal["ustune", "altina"] | None = None
+    level: float | None = None
+    formula: str | None = Field(default=None, max_length=500)
+    strategy: str | None = Field(default=None, max_length=120)
+    note: str = Field(default="", max_length=200)
+    repeat: Literal["her_sefer", "bir_kez"] = "her_sefer"
+    created: date | None = None  # alarm bu günden SONRAKİ kapanışlara bakar; verilmezse bugün
+
+
+class Active(BaseModel):
+    active: bool
+
+
+def _with_text(alarm: dict) -> dict:
+    return {**alarm, "text": alarms.describe(alarm)}
+
+
+def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
+                          check_own_page: Callable[[Request], None]) -> None:
+    @app.get("/api/alarms")
+    def alarm_list() -> dict:
+        return {"alarms": [_with_text(a) for a in alarms.list_alarms()], "unseen": alarms.unseen_count()}
+
+    @app.post("/api/alarms")
+    def alarm_add(request: Request, body: AlarmSpec) -> dict:
+        check_own_page(request)
+        try:
+            get_symbol(body.symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
+        spec = body.model_dump(exclude={"created"}, exclude_none=True)
+        if body.kind == "strateji":
+            try:
+                saved = saved_strategies.load_strategy(body.strategy or "")
+            except (KeyError, OSError, ValueError):
+                raise HTTPException(404, f"Kayıtlı strateji bulunamadı: {body.strategy}") from None
+            spec["strategy_name"] = saved["name"]
+        created = pd.Timestamp(body.created).to_pydatetime() if body.created else None
+        try:
+            alarm = alarms.add_alarm(spec, now=created)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return _with_text(alarm)
+
+    @app.post("/api/alarms/check")
+    def alarm_check(request: Request) -> dict:  # async değil: veri okuma sunucuyu bekletmesin
+        check_own_page(request)
+        active = [a for a in alarms.list_alarms() if a.get("active")]
+        frames: dict[str, pd.DataFrame] = {}
+        errors: dict[str, str] = {}
+        new_events = 0
+        for alarm in active:
+            symbol = alarm["symbol"]
+            try:
+                if symbol not in frames:
+                    frames[symbol] = read_daily(symbol)
+                prices = frames[symbol]
+                if prices.empty:
+                    raise ValueError("veri yok")
+                positions = None
+                if alarm["kind"] == "strateji":
+                    code = saved_strategies.load_strategy(alarm["strategy"])["code"]
+                    positions = run_strategy_code(code, prices)["positions"]
+                triggers = alarms.trigger_dates(alarm, prices, positions)
+            except Exception as exc:  # bir sembolün hatası ötekileri durdurmaz
+                errors[symbol] = f"{getattr(exc, 'detail', None) or exc}"
+                continue
+            alarms.record_check(alarm["id"], prices.index[-1].date().isoformat(), triggers)
+            new_events += len(triggers)
+        return {"checked": len(active) - len(errors), "new_events": new_events, "errors": errors,
+                "unseen": alarms.unseen_count()}
+
+    @app.get("/api/alarms/events")
+    def alarm_events(limit: int = 50) -> list[dict]:
+        return alarms.list_events(limit=max(1, min(limit, 200)))
+
+    @app.post("/api/alarms/events/seen")
+    def alarm_events_seen(request: Request) -> dict:
+        check_own_page(request)
+        alarms.mark_events_seen()
+        return {"unseen": alarms.unseen_count()}
+
+    @app.post("/api/alarms/{alarm_id}/active")
+    def alarm_active(request: Request, alarm_id: int, body: Active) -> dict:
+        check_own_page(request)
+        try:
+            return _with_text(alarms.set_active(alarm_id, body.active))
+        except KeyError:
+            raise HTTPException(404, f"Alarm bulunamadı: {alarm_id}") from None
+
+    @app.delete("/api/alarms/{alarm_id}")
+    def alarm_delete(request: Request, alarm_id: int) -> dict:
+        check_own_page(request)
+        try:
+            alarms.delete_alarm(alarm_id)
+        except KeyError:
+            raise HTTPException(404, f"Alarm bulunamadı: {alarm_id}") from None
+        return {"deleted": alarm_id}

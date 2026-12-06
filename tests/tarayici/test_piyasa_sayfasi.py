@@ -1,0 +1,24 @@
+"""Piyasa özeti sayfası (06.12): gruplar, dönem değişimleri, küçük grafik, faiz kartları, satırdan grafiğe geçiş."""
+
+
+def test_market_page_shows_groups_and_opens_a_symbol(app):
+    app.open()
+    app.page.click("#sayfa-piyasa")
+    app.page.wait_for_selector("#piyasa", state="visible")
+    app.page.wait_for_function("() => document.querySelectorAll('#piyasa-gruplari table').length === 3",
+                               timeout=60_000)
+    assert app.page.is_hidden("#grafik")
+    groups = app.page.locator("#piyasa-gruplari table")
+    assert [groups.nth(i).get_attribute("data-grup") for i in range(3)] == ["endeksler", "doviz", "emtia"]
+    row = app.page.locator('tr[data-sembol="XU100.IS"]')
+    text = row.inner_text()
+    assert "BIST 100" in text and "%" in text
+    assert row.locator("svg.kivilcim polyline").count() == 1
+    assert app.page.locator('#piyasa-gruplari tr[data-sembol]').count() == 19  # 5 endeks, 5 döviz, 9 emtia
+    assert app.page.locator("#piyasa-faizler .faiz-karti").count() == 3
+    row.click()
+    app.page.wait_for_selector("#piyasa", state="hidden")
+    app.wait_until_ready()
+    assert "XU100.IS" in app.page.inner_text("#mum-bilgisi") if app.page.query_selector("#mum-bilgisi") else True
+    assert "XU100" in app.page.evaluate("() => location.hash")
+    assert app.problems == []

@@ -9,7 +9,7 @@ RESEARCH_TIMEOUT = 90_000
 
 def open_research(app):
     app.open()
-    app.page.click("#sayfa-arastirma")
+    app.open_workshop("arastirma")
     assert app.page.is_visible("#arastirma") and not app.page.is_visible("#grafik")
     app._wait("() => document.querySelectorAll('#arastirma-evren option').length > 0", None, 10_000,
               "Evren listesi gelmedi")

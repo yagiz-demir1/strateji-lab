@@ -13,6 +13,8 @@ on:
     paths:
       - "src/**"
       - "veri/semboller.csv"
+      - "veri/faiz/**"
+      - "veri/makro/**"
       - "requirements.txt"
       - "requirements-exe.txt"
       - "araclar/exe_olustur.py"

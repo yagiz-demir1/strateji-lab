@@ -141,6 +141,7 @@ def add_alarm(spec: dict[str, Any], user: str = "ben", now: datetime | None = No
             "symbol": str(symbol),
             "kind": "strateji",
             "strategy": str(strategy),
+            "strategy_name": str(spec.get("strategy_name") or strategy),  # ekranda görünen ad (dosya adı değil)
             "note": str(note),
             "repeat": repeat,
             "active": True,
@@ -204,7 +205,7 @@ def describe(alarm: dict[str, Any]) -> str:
         formula = alarm.get("formula", "")
         return f"{symbol}: {formula} doğru oldu"
     if kind == "strateji":
-        strategy = alarm.get("strategy", "")
+        strategy = alarm.get("strategy_name") or alarm.get("strategy", "")
         return f"{symbol}: {strategy} stratejisinin sinyali değişti"
     return f"{symbol} alarmı"
 

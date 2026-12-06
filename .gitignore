@@ -11,5 +11,8 @@ __pycache__/
 # Kullanıcının kendi verisi (G-083 izleme listeleri, G-096 çizimler): depoya girmez.
 /veri/izleme_listeleri.json
 /veri/cizimler.json
+/veri/alarmlar.json
+/veri/gostergeler/
+/veri/ileri/
 # Gemini anahtarları (G-098): Yağız'ın bilgisayarında kalır, depoya girmez.
 /anahtarlar.env

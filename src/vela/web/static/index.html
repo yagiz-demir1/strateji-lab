@@ -27,11 +27,19 @@
   </div>
   <button type="button" id="log-olcek" class="dugme" aria-pressed="false">Log ölçek</button>
   <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false">Tarayıcı</button>
-  <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Geçmiş</button>
-  <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false">Yapay zeka araştırması</button>
+  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, yapay zeka araştırması">Strateji atölyesi</button>
+  <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Piyasa</button>
+  <button type="button" id="sayfa-alarmlar" class="dugme" aria-pressed="false" title="Fiyat, koşul ve strateji alarmları">Alarmlar <span id="alarm-sayisi" class="rozet" hidden></span></button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
 </header>
+
+<nav id="atolye-sekmeleri" class="alt-baslik" aria-label="Strateji atölyesi" hidden>
+  <span class="kucuk-baslik">Strateji atölyesi</span>
+  <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Sonuç geçmişi</button>
+  <button type="button" id="sayfa-ileri" class="dugme" aria-pressed="false" title="Stratejilerin her gün kaydedilen gerçek zamanlı sonucu">İleri test</button>
+  <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Model strateji önerir, program test eder">Yapay zeka araştırması</button>
+</nav>
 
 <div class="govde">
   <nav id="cizim-araclari" class="araclar" aria-label="Çizim araçları">
@@ -359,6 +367,97 @@
   </div>
 </section>
 
+<section id="piyasa" class="arastirma" aria-label="Piyasa özeti" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="piyasa-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Piyasa özeti</span>
+      <span class="bosluk"></span>
+      <button type="button" id="piyasa-yenile" class="dugme">Yenile</button>
+    </div>
+    <p class="soluk-not">Son günlük kapanışa göre (gecikmeli veri). 1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: bir hafta, ay, üç ay, yıl öncesine göre; YBB: yıl başından beri. Küçük grafik son 90 gün. Satıra tıklayınca grafiği açılır.</p>
+    <div id="piyasa-faizler" class="faiz-kartlari"></div>
+    <div id="piyasa-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div id="piyasa-gruplari" class="aday-kolonu"></div>
+</section>
+
+<section id="ileri" class="arastirma" aria-label="İleri test günlüğü" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="ileri-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">İleri test günlüğü</span>
+      <span id="ileri-ozet" class="soluk-not"></span>
+      <span class="bosluk"></span>
+      <button type="button" id="ileri-yenile" class="dugme">Yenile</button>
+    </div>
+    <p class="soluk-not">Beş klasik stratejinin sinyali her iş günü akşamı o gün bilinen fiyatla kaydedilir ve sonradan değiştirilmez (GitHub'da kendiliğinden). Geriye dönük testten farkı: geçmişe bakarak ayar yapılamaz, sonuç gerçek zamanlıdır. Getiriler günlüğün ilk gününden beridir, maliyet düşülmez; süre kısayken sonuçlar anlam taşımaz. Stratejiye tıklayınca aşağıdaki liste süzülür.</p>
+    <div id="ileri-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <div class="tablo-cercevesi">
+      <table id="ileri-stratejiler" class="veri-tablosu aday-tablosu piyasa-tablosu">
+        <thead><tr><th>Strateji</th><th title="Varlıkların ortalaması">Getiri (ort.)</th><th title="Aynı varlıkları alıp tutmanın ortalaması">Al-tut (ort.)</th><th>Fark</th><th>Pozisyonda</th><th>Seyir</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="6">Yükleniyor…</td></tr></tbody>
+      </table>
+    </div>
+    <span id="ileri-liste-basligi" class="kucuk-baslik">Bütün kayıtlar</span>
+    <div class="tablo-cercevesi">
+      <table id="ileri-satirlar" class="veri-tablosu aday-tablosu piyasa-tablosu">
+        <thead><tr><th>Sembol</th><th>Ad</th><th>Strateji</th><th>Bugünkü pozisyon</th><th>Getiri</th><th>Al-tut</th><th>Son kapanış</th><th>Gün</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="alarmlar" class="arastirma" aria-label="Alarmlar" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="alarmlar-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Alarmlar</span>
+      <span class="bosluk"></span>
+      <button type="button" id="alarm-kontrol" class="dugme">Şimdi kontrol et</button>
+    </div>
+    <p class="soluk-not">Alarm günlük kapanışa bakar (veri gün sonu, gecikmeli). Program açıkken 10 dakikada bir kendiliğinden kontrol edilir; tetiklenince üstteki düğmede sayı çıkar. Alarm sadece kurulduğu günden sonraki kapanışlara bakar. Emir gönderilmez.</p>
+    <form id="alarm-formu" class="alarm-formu" novalidate>
+      <label>Sembol <input id="alarm-sembol" type="text" maxlength="40" autocomplete="off" required></label>
+      <label>Tür
+        <select id="alarm-tur">
+          <option value="fiyat">Fiyat seviyesi</option>
+          <option value="kosul">Koşul (formül)</option>
+          <option value="strateji">Kayıtlı strateji sinyali</option>
+        </select>
+      </label>
+      <label data-alan="fiyat">Yön
+        <select id="alarm-yon"><option value="ustune">kapanış üstüne çıkınca</option><option value="altina">kapanış altına inince</option></select>
+      </label>
+      <label data-alan="fiyat">Seviye <input id="alarm-seviye" type="number" step="any" min="0"></label>
+      <label data-alan="kosul" hidden>Koşul <input id="alarm-formul" type="text" maxlength="500" placeholder="rsi(14) < 30" autocomplete="off"></label>
+      <label data-alan="strateji" hidden>Strateji <select id="alarm-strateji"></select></label>
+      <label>Not <input id="alarm-not" type="text" maxlength="200" autocomplete="off"></label>
+      <label class="kutu-etiketi"><input id="alarm-bir-kez" type="checkbox"> Bir kez çalsın</label>
+      <button type="submit" id="alarm-ekle" class="dugme birincil">Alarm kur</button>
+    </form>
+    <div id="alarm-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <div class="tablo-cercevesi">
+      <table id="alarm-tablosu" class="veri-tablosu aday-tablosu">
+        <thead><tr><th>Alarm</th><th>Not</th><th>Tekrar</th><th>Son kontrol</th><th>Açık</th><th></th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="6">Yükleniyor…</td></tr></tbody>
+      </table>
+    </div>
+    <span class="kucuk-baslik">Tetiklenmeler</span>
+    <div class="tablo-cercevesi">
+      <table id="alarm-olaylari" class="veri-tablosu aday-tablosu">
+        <thead><tr><th>Tarih</th><th>Sembol</th><th>Alarm</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="3">Henüz tetiklenme yok.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 <dialog id="varsayim-penceresi" class="pencere" aria-labelledby="varsayim-baslik">
   <form id="varsayim-formu" novalidate>
     <h2 id="varsayim-baslik">Test varsayımları</h2>
@@ -454,6 +553,26 @@
       <span class="bosluk"></span>
       <button type="button" id="gosterge-ayar-iptal" class="dugme">İptal</button>
       <button type="submit" id="gosterge-ayar-tamam" class="dugme birincil">Tamam</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="gosterge-editoru" class="pencere genis-pencere" aria-labelledby="gosterge-editor-baslik">
+  <form id="gosterge-editor-formu" novalidate>
+    <h2 id="gosterge-editor-baslik">Kendi göstergen</h2>
+    <div class="editor-ust">
+      <select id="gosterge-editor-kayitli" aria-label="Kayıtlı göstergeler"></select>
+      <span class="bosluk"></span>
+      <button type="button" id="gosterge-editor-sil" class="dugme" hidden>Sil</button>
+    </div>
+    <textarea id="gosterge-kodu" class="kod-alani" rows="14" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Python göstergesi"></textarea>
+    <p class="pencere-not">Fonksiyon <code>(f, g, p)</code> alır: <code>f</code> fiyatlar (f.close, f.high…), <code>g</code> hazır göstergeler (g.rsi(14), g.sma(20)…), <code>p</code> parametreler. Bir seri ya da <code>{"ad": seri}</code> sözlüğü döndürür. <code>panel="fiyat"</code> fiyatın üstüne, <code>"alt"</code> ayrı panele çizer. Kod ayrı süreçte, sınırlı izinle çalışır.</p>
+    <p id="gosterge-editor-durum" class="durum-satiri" role="status" data-durum="bos"></p>
+    <div class="pencere-dugmeleri">
+      <button type="button" id="gosterge-editor-dene" class="dugme">Dene</button>
+      <span class="bosluk"></span>
+      <button type="button" id="gosterge-editor-kapat" class="dugme">Kapat</button>
+      <button type="submit" id="gosterge-editor-kaydet" class="dugme birincil">Kaydet ve grafiğe ekle</button>
     </div>
   </form>
 </dialog>

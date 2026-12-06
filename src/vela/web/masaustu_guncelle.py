@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
@@ -40,17 +41,44 @@ def bundle_version(bundle: Path | None) -> str | None:
         return None
 
 
-def check_for_update(current: str | None, fetch_json: Callable[[str], dict]) -> dict | None:
-    """Yeni sürüm varsa {"tag", "url", "size"}; güncelse, sürüm bilinmiyorsa ya da GitHub'a ulaşılamazsa None."""
+def bundle_built_at(bundle: Path | None) -> str | None:
+    """Programın derlendiği an (ISO, UTC; `surum.json`'daki `built_at`). Eski derlemelerde yok: None."""
+    if bundle is None:
+        return None
+    try:
+        return str(json.loads((bundle / "surum.json").read_text(encoding="utf-8"))["built_at"]) or None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _moment(text: str | None) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(text).replace("Z", "+00:00")) if text else None
+    except ValueError:
+        return None
+
+
+def check_for_update(current: str | None, fetch_json: Callable[[str], dict],
+                     built_at: str | None = None) -> dict | None:
+    """Yeni sürüm varsa {"tag", "url", "size"}; güncelse, sürüm bilinmiyorsa ya da GitHub'a ulaşılamazsa None.
+
+    Yayımlanan sürüm bu programdan ESKİYSE güncelleme değildir (06.12 hatası: yeni derlenen program, GitHub'daki
+    bir önceki sürümü "yeni" sanıp kendini ona indiriyordu). Karşılaştırma: sürümün yayımlanma anı
+    (`published_at`) ile programın derlenme anı (`built_at`). İkisinden biri bilinmiyorsa etiket farkı yeter.
+    """
     if not current:
         return None
     try:
         release = fetch_json(RELEASES_URL)
         tag = str(release["tag_name"])
         asset = next((a for a in release.get("assets", []) if a.get("name") == EXE_NAME), None)
+        published = _moment(release.get("published_at"))
     except Exception:
         return None
     if asset is None or tag == current:
+        return None
+    built = _moment(built_at)
+    if built and published and (built.tzinfo is None) == (published.tzinfo is None) and published <= built:
         return None
     return {"tag": tag, "url": str(asset["browser_download_url"]), "size": int(asset["size"])}
 

@@ -161,3 +161,26 @@ export const fetchQuotes = (symbols) => getJson(`/api/quotes?symbols=${encodeURI
 export function fetchVersion() {
   return getJson('/api/surum');
 }
+
+// 06.12: alarmlar (G-133 kaydı; kontrol gün sonu verisiyle).
+export const fetchAlarms = () => getJson('/api/alarms');
+export const addAlarm = (spec) => sendJson('POST', '/api/alarms', spec);
+export const checkAlarms = () => sendJson('POST', '/api/alarms/check');
+export const setAlarmActive = (id, active) => sendJson('POST', `/api/alarms/${id}/active`, { active });
+export const deleteAlarm = (id) => sendJson('DELETE', `/api/alarms/${id}`);
+export const fetchAlarmEvents = () => getJson('/api/alarms/events');
+export const markAlarmEventsSeen = () => sendJson('POST', '/api/alarms/events/seen');
+
+// 06.12: kendi göstergeleri (G-132 hesabı; kod sunucuda ayrı süreçte çalışır).
+export const fetchCustomIndicators = () => getJson('/api/custom-indicators');
+export const fetchCustomIndicator = (file) => getJson(`/api/custom-indicators/${encodeURIComponent(file)}`);
+export const saveCustomIndicator = (code, overwrite = false) => sendJson('POST', '/api/custom-indicators', { code, overwrite });
+export const deleteCustomIndicator = (file) => sendJson('DELETE', `/api/custom-indicators/${encodeURIComponent(file)}`);
+export const tryCustomIndicator = (code, symbol, timeframe) => sendJson('POST', '/api/custom-indicators/try', { code, symbol, timeframe });
+
+// 06.12: piyasa özeti (G-134 hesapları).
+export const fetchMarketGroup = (group) => getJson(`/api/market-summary?${new URLSearchParams({ group })}`);
+export const fetchMarketRates = () => getJson('/api/market-summary/rates');
+
+// 06.12: ileri test günlüğü (G-053; GitHub'da her iş günü kaydedilir).
+export const fetchForward = (refresh = false) => getJson(`/api/forward?refresh=${refresh}`);

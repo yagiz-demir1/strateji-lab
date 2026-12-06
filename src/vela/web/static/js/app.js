@@ -29,7 +29,11 @@ import { setupDrawings } from './drawings.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
-import { onPageChange, currentPage, showPage } from './pages.js';
+import { setupAlarmsPage } from './alarms.js';
+import { setupMarketPage } from './market.js';
+import { setupForwardPage } from './forward.js';
+import { setupCustomIndicatorEditor } from './custom-indicators.js';
+import { onPageChange, currentPage, showPage, bindWorkshopButton } from './pages.js';
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
@@ -331,6 +335,10 @@ async function start() {
   setupResearchPage();
   setupScannerPage({ onOpenSymbol: selectSymbol });
   setupHistoryPage(); // G-117
+  bindWorkshopButton(); // 06.12: Strateji atölyesi başlığı
+  setupAlarmsPage(); // 06.12: alarmlar
+  setupMarketPage({ onOpenSymbol: selectSymbol }); // 06.12: piyasa özeti
+  setupForwardPage({ onOpenSymbol: selectSymbol }); // 06.12: ileri test günlüğü
   onPageChange((now) => {
     if (applyingHistory) return; // G-106: geri/ileride sekmeyi geçmiş kaydı belirler; yeni kayıt da açılmaz
     if (now === null && state.tab !== 'grafik') { // grafiğe dönüşte grafik sekmesi (strateji paneli görünür)
@@ -348,6 +356,7 @@ async function start() {
     setupSearch();
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
+    setupCustomIndicatorEditor(); // 06.12: kendi göstergesi
   } catch (error) {
     console.error('Start error', error);
     setStatus('Başlatma hatası: ' + error.message, true);

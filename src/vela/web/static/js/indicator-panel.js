@@ -72,7 +72,7 @@ export function renderIndicatorLegend(index) {
   }
 }
 
-async function addIndicator(name, params = null) {
+export async function addIndicator(name, params = null) {
   const def = state.indicatorDefs.get(name);
   if (!def) return;
   const currentParams = params || defaultParams(def);
@@ -119,6 +119,8 @@ export async function updateIndicators() {
     try {
       if (!ind.data || ind.symbol !== state.symbol || ind.timeframe !== state.timeframe) {
         const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params);
+        // Kendi göstergelerinde (06.12) çıktı adları ancak kod çalışınca bilinir: cevaptan alınır.
+        if (Array.isArray(result.outputs)) ind.def.outputs = result.outputs;
         ind.data = alignToBars(result.series, state.bars.map((bar) => bar.time));
         ind.symbol = state.symbol;
         ind.timeframe = state.timeframe;
@@ -145,7 +147,7 @@ export async function updateIndicators() {
       }
     } catch (error) {
       console.error(`Gösterge hatası (${ind.name}):`, error);
-      setStatus(`${ind.def.title} verisi alınamadı.`, true);
+      setStatus(ind.def.custom ? `${ind.def.title}: ${error.message}` : `${ind.def.title} verisi alınamadı.`, true);
     }
     renderIndicatorLegend(state.bars.length - 1);
   }
@@ -162,23 +164,69 @@ function setupIndicatorMenu() {
     menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
   };
 
-  const defs = Array.from(state.indicatorDefs.values());
-  menu.replaceChildren(...defs.map((def) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = def.title;
-    b.dataset.gosterge = def.name;
-    b.onclick = () => {
-      addIndicator(def.name);
-      menu.style.display = 'none';
-    };
-    return b;
-  }));
+  renderIndicatorMenu();
 
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.style.display = 'none'; });
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#gosterge-menusu') && !e.target.closest('#gostergeler')) menu.style.display = 'none';
   });
+}
+
+let openCustomEditor = null; // custom-indicators.js verir (06.12)
+
+/** Menüdeki "Kendi göstergeni yaz" düğmesinin açacağı editör. */
+export function setCustomEditorOpener(open) {
+  openCustomEditor = open;
+}
+
+function renderIndicatorMenu() {
+  const menu = $('gosterge-menusu');
+  const item = (text, onClick, className = '') => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = className;
+    b.textContent = text;
+    b.onclick = () => {
+      menu.style.display = 'none';
+      onClick();
+    };
+    return b;
+  };
+  const defs = Array.from(state.indicatorDefs.values());
+  const builtin = defs.filter((def) => !def.custom).map((def) => {
+    const b = item(def.title, () => addIndicator(def.name));
+    b.dataset.gosterge = def.name;
+    return b;
+  });
+  const custom = defs.filter((def) => def.custom).map((def) => {
+    const b = item(`★ ${def.title}`, () => addIndicator(def.name));
+    b.dataset.gosterge = def.name;
+    return b;
+  });
+  const divider = document.createElement('div');
+  divider.className = 'menu-ayirici';
+  const write = item('✎ Kendi göstergeni yaz…', () => openCustomEditor?.(), 'menu-ozel');
+  write.id = 'gosterge-yaz';
+  menu.replaceChildren(...builtin, divider, ...custom, write);
+}
+
+/** Gösterge tanımlarını yeniden okur (kendi göstergesi kaydedilince ya da silinince, 06.12). */
+export async function reloadIndicatorDefs() {
+  const list = await fetchIndicators().catch(() => null);
+  if (!Array.isArray(list)) return;
+  state.indicatorDefs = new Map(list.map((d) => [d.name, d]));
+  for (const ind of [...state.indicators]) {
+    if (!ind.def?.custom) continue;
+    const def = state.indicatorDefs.get(ind.name);
+    if (def) {
+      ind.def = def;
+      ind.data = null; // kod değişmiş olabilir
+    } else {
+      removeIndicator(ind.id); // silindi
+    }
+  }
+  renderIndicatorMenu();
+  await updateIndicators();
 }
 
 // --- Gösterge ayarları penceresi (G-104) ---------------------------------------
