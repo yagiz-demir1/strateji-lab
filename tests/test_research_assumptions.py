@@ -1,0 +1,202 @@
+"""G-123: yapay zeka araştırması ekrandaki testlerle aynı varsayımları kullanır (işlem zamanı, nakit faizi, para
+birimi) ve her adayı faizli ve faizsiz iki hesapla karşılaştırır. Sahte model; ağa çıkılmaz."""
+
+import os
+import sqlite3
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from stratlab.research import store
+from stratlab.research.session import DECISIONS, session_summary
+from stratlab.results.db import count_trials
+from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
+from stratlab.ui import watchlists
+from stratlab.web.app import create_app
+
+BASE = "http://127.0.0.1:8000"
+OWN = {"Origin": BASE}
+MA = '@strateji(ad="Ortalama üstü", parametreler={"n": 20})\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'
+ALWAYS = '@strateji(ad="Hep içeride")\ndef h(f, g, p):\n    return f.close > 0, f.close < 0\n'
+SYMBOLS = ["GARAN.IS", "AKBNK.IS", "ISCTR.IS"]
+INDEX = pd.bdate_range("2016-01-01", "2025-12-31", name="date")
+REALISTIC = {"execution": "next_open", "borrow_bps": 0.0, "currency": "local", "cash": "rate"}
+
+
+def source(ticker, start, end):
+    rng = np.random.default_rng(sum(map(ord, ticker)))
+    close = 100 * np.exp(np.cumsum(rng.normal(0.0006, 0.012, len(INDEX))))
+    if ticker == "USDTRY=X":
+        close = np.linspace(3.0, 30.0, len(INDEX))
+    return pd.DataFrame({"open": close, "high": close * 1.005, "low": close * 0.995, "close": close,
+                         "volume": 1000.0}, index=INDEX)
+
+
+def runner(code, frames, params=None, **kwargs):
+    strategy = compile_strategy(code)
+    positions = {symbol: strategy.positions(df) for symbol, df in frames.items()}
+    return {"name": strategy.name, "params": strategy.params, "direction": strategy.direction, "positions": positions,
+            "errors": {}, "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(positions)[:1]}}
+
+
+class Proposer:
+    model, usage = "sahte", {}
+
+    def __init__(self):
+        self.batches = [[MA, ALWAYS]]
+
+    def propose(self, request, history, count):
+        return self.batches.pop(0)[:count] if self.batches else []
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2024-01-01")
+    watchlists.save_watchlist("Bankalar", SYMBOLS)
+    app = create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite",
+                     research_proposer=lambda keys: Proposer(), research_runner=runner)
+    app.db = str(tmp_path / "s.sqlite")
+    return TestClient(app, base_url=BASE)
+
+
+def write_rates(**annual_pct) -> None:
+    for currency, rate in annual_pct.items():
+        (Path(os.environ["STRATLAB_FAIZ_DIR"]) / f"{currency}.csv").write_text(
+            f"date,annual_pct\n2010-01-01,{rate}\n", encoding="utf-8")
+
+
+def research(client, **body):
+    response = client.post("/api/research/start", json={"request": "Trend stratejileri bul", "universe": "Bankalar",
+                                                        "budget": 2, "cost_bps": 10, **body}, headers=OWN)
+    assert response.status_code == 200, response.text
+    session_id = response.json()["session_id"]
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        data = client.get(f"/api/research/{session_id}").json()
+        if data["session"]["status"] != "calisiyor":
+            assert data["session"]["status"] == "bitti", data["session"]["message"]
+            return data
+        time.sleep(0.05)
+    raise AssertionError("Araştırma bitmedi")
+
+
+def batch(client, code, assumptions):
+    response = client.post("/api/strategy/batch", json={"code": code, "universe": "Bankalar", "cost_bps": 10,
+                                                        "assumptions": assumptions}, headers=OWN)
+    assert response.status_code == 200, response.text
+    return response.json()["summary"]
+
+
+def test_research_uses_the_given_assumptions_like_the_batch_test(client):
+    write_rates(TRY=40.0)
+    data = research(client, assumptions=REALISTIC)
+    assert data["session"]["assumptions"] == REALISTIC
+    by_name = {c["name"]: c for c in data["candidates"]}
+    assert set(by_name) == {"Ortalama üstü", "Hep içeride"}
+    for name, code in (("Ortalama üstü", MA), ("Hep içeride", ALWAYS)):
+        result = by_name[name]["result"]
+        assert result["assumptions"] == REALISTIC
+        summary = batch(client, code, REALISTIC)  # toplu testin portföy özeti: aynı hesap, aynı sayı
+        assert result["metrics"]["total_return"] == pytest.approx(summary["portfolio"]["total_return"])
+        assert result["metrics"]["sharpe"] == pytest.approx(summary["portfolio"]["sharpe"])
+        assert result["benchmark"]["sharpe"] == pytest.approx(summary["benchmark"]["sharpe"])
+        assert any("ertesi günün kapanışında" in note for note in result["notes"])  # portföyde açılış fiyatı yok
+
+
+def test_each_candidate_is_also_measured_without_interest(client):
+    write_rates(TRY=40.0)
+    data = research(client, assumptions=REALISTIC)
+    by_name = {c["name"]: c for c in data["candidates"]}
+    ma = by_name["Ortalama üstü"]
+    alt = ma["result"]["alt"]
+    assert alt["cash"] == "none" and set(alt) >= {"metrics", "benchmark", "stats", "windows", "cost"}
+    plain = batch(client, MA, {**REALISTIC, "cash": "none"})
+    assert alt["metrics"]["total_return"] == pytest.approx(plain["portfolio"]["total_return"])
+    assert alt["metrics"]["sharpe"] == pytest.approx(plain["portfolio"]["sharpe"])
+    assert ma["result"]["metrics"]["total_return"] > alt["metrics"]["total_return"]  # boştaki para faiz kazandı
+    always = by_name["Hep içeride"]["result"]
+    # Hep içeride: boşta para yok (ilk birkaç gün hariç: ertesi gün girildiği için o günlerde para faizde) → getiri ~aynı
+    assert always["metrics"]["total_return"] == pytest.approx(always["alt"]["metrics"]["total_return"], rel=0.01)
+    assert always["metrics"]["sharpe"] < always["alt"]["metrics"]["sharpe"]                              # Sharpe faize göre
+    for candidate in data["candidates"]:
+        assert candidate["alt_decision"] in DECISIONS
+        assert candidate["alt_deflated_sharpe"] is None or 0 <= candidate["alt_deflated_sharpe"] <= 1
+    assert count_trials(client.app.db, "gelistirme", source="arastirma") == 2  # karşılaştırma ayrı deneme sayılmaz
+
+
+def test_default_request_keeps_the_old_calculation_and_compares_with_interest(client):
+    write_rates(TRY=40.0)
+    data = research(client)  # varsayım verilmedi: kapanışta işlem, faizsiz (eski davranış)
+    assert data["session"]["assumptions"] == {"execution": "close", "borrow_bps": 0.0, "currency": "local", "cash": "none"}
+    ma = {c["name"]: c for c in data["candidates"]}["Ortalama üstü"]["result"]
+    plain = batch(client, MA, {"execution": "close", "cash": "none"})
+    assert ma["metrics"]["total_return"] == pytest.approx(plain["portfolio"]["total_return"])
+    assert ma["alt"]["cash"] == "rate" and ma["alt"]["metrics"]["total_return"] > ma["metrics"]["total_return"]
+    assert not any("kapanışında" in note for note in ma["notes"])
+
+
+def test_missing_rate_data_is_noted(client):
+    data = research(client, assumptions=REALISTIC)  # faiz klasörü boş
+    result = data["candidates"][0]["result"]
+    assert "TRY için faiz verisi yok; nakit getirisi 0 sayıldı." in result["notes"]
+    assert result["metrics"]["total_return"] == pytest.approx(result["alt"]["metrics"]["total_return"])
+
+
+def test_usd_measurement(client):
+    write_rates(TRY=40.0, USD=5.0)
+    usd = {**REALISTIC, "currency": "USD"}
+    data = research(client, assumptions=usd)
+    result = {c["name"]: c for c in data["candidates"]}["Hep içeride"]["result"]
+    local = batch(client, ALWAYS, REALISTIC)
+    assert result["metrics"]["total_return"] < local["portfolio"]["total_return"]  # TL değer kaybetti: dolar bazında daha az
+    assert result["metrics"]["total_return"] == pytest.approx(batch(client, ALWAYS, usd)["portfolio"]["total_return"])
+    assert any("USD bazında" in note for note in result["notes"])
+
+
+def test_final_test_uses_the_session_assumptions(client):
+    write_rates(TRY=40.0)
+    data = research(client, assumptions=REALISTIC)
+    candidate = {c["name"]: c for c in data["candidates"]}["Ortalama üstü"]
+    response = client.post(f"/api/research/candidates/{candidate['id']}/final", headers=OWN)
+    assert response.status_code == 200, response.text
+    final = response.json()
+    assert final["assumptions"] == REALISTIC and final["alt"]["cash"] == "none"
+    assert final["metrics"]["total_return"] > final["alt"]["metrics"]["total_return"]
+    assert final["first_date"] >= "2024-01-01"
+    assert client.post(f"/api/research/candidates/{candidate['id']}/final", headers=OWN).status_code == 400
+
+
+def test_invalid_assumptions_are_rejected(client):
+    response = client.post("/api/research/start", json={"request": "x", "universe": "Bankalar", "budget": 1,
+                                                        "assumptions": {"cash": "bedava"}}, headers=OWN)
+    assert response.status_code == 422
+
+
+def test_old_database_and_old_sessions_still_work(tmp_path):
+    """Eski veritabanında `assumptions` sütunu yok: sütun eklenir, eski oturumlar varsayımsız (None) okunur."""
+    db = str(tmp_path / "eski.sqlite")
+    with sqlite3.connect(db) as conn:
+        conn.executescript("""
+            CREATE TABLE research_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, finished_at TEXT,
+                request TEXT, universe TEXT, universe_name TEXT, budget INTEGER, cost_bps REAL, status TEXT, message TEXT);
+            INSERT INTO research_sessions (created_at, request, universe, universe_name, budget, cost_bps, status, message)
+                VALUES ('2026-11-30T10:00:00+00:00', 'eski istek', '["GARAN.IS"]', 'Bankalar', 5, 10.0, 'bitti', '');
+        """)
+    old = store.get_session(db, 1)
+    assert old["request"] == "eski istek" and old["assumptions"] is None
+    new_id = store.create_session(db, "yeni", ["GARAN.IS"], "Bankalar", 3, 10.0, assumptions=REALISTIC)
+    assert store.get_session(db, new_id)["assumptions"] == REALISTIC
+    assert [s["assumptions"] for s in store.list_sessions(db)] == [REALISTIC, None]
+
+    legacy = {"metrics": {"total_return": 0.2, "sharpe": 0.8, "max_drawdown": -0.1, "trades": 4},
+              "benchmark": {"total_return": 0.1, "sharpe": 0.5, "max_drawdown": -0.2},
+              "stats": {"ex_sr_daily": 0.02, "ex_skew": 0.0, "ex_kurt": 3.0, "n_days": 900},
+              "windows": [], "lookahead": [], "cost": {}, "params": {}}
+    store.add_candidate(db, 1, "Eski aday", "kod", result=legacy)  # karşılaştırması (alt) olmayan eski sonuç
+    summary = session_summary(db, 1)
+    assert summary["candidates"][0]["decision"] in DECISIONS
+    assert summary["candidates"][0]["alt_decision"] is None and summary["candidates"][0]["alt_deflated_sharpe"] is None

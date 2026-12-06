@@ -39,7 +39,7 @@ def test_research_runs_and_shows_candidates_and_details(app):
 
     status = app.page.inner_text("#arastirma-durum")
     assert "3 / 3 deneme" in status and "geliştirme" in status and "sahte model" in status
-    rows = app.page.locator("#aday-tablosu tbody tr")
+    rows = app.page.locator("#aday-tablosu tbody tr[data-aday]")  # karşılaştırma satırları (G-123) ayrı sayılır
     assert rows.count() == 3
     header = app.page.inner_text("#aday-tablosu thead")
     for text in ("Aday strateji", "Sharpe", "Al-tut'a fark", "Kayan pencere", "Deflated Sharpe", "Karar"):
@@ -91,4 +91,56 @@ def test_back_button_returns_to_chart(app):
     open_research(app)
     app.page.click("#arastirma-geri")
     assert app.page.is_visible("#grafik") and not app.page.is_visible("#arastirma")
+    assert app.problems == []
+
+
+def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(app):
+    """G-123: araştırma strateji panelinin varsayımlarını kullanır; her adayın faizsiz hesabı alt satırda görünür."""
+    import os
+    from pathlib import Path
+
+    (Path(os.environ["STRATLAB_FAIZ_DIR"]) / "USD.csv").write_text("date,annual_pct\n2010-01-01,5.0\n", encoding="utf-8")
+    bodies = []
+    app.page.on("request", lambda request: bodies.append(request.post_data_json)
+                if request.url.endswith("/api/research/start") else None)
+    open_research(app)
+    app.page.click("#arastirma-ayarlar-dugmesi")
+    assert "ertesi gün açılışı" in app.page.inner_text("#arastirma-varsayim-ozeti")
+    assert "nakit faizli" in app.page.inner_text("#arastirma-varsayim-ozeti")
+    app.page.click("#arastirma-ayarlar-dugmesi")  # run_research ayarları yeniden açar
+    run_research(app)
+    assert bodies[-1]["assumptions"] == {"execution": "next_open", "borrow_bps": 0, "currency": "local", "cash": "rate"}
+    status = app.page.inner_text("#arastirma-durum")
+    assert "Varsayımlar: ertesi gün açılışı · nakit faizli" in status
+
+    evaluated = app.page.locator("#aday-tablosu tbody tr[data-aday]").count()
+    compared = app.page.locator("#aday-tablosu tbody tr.karsilastirma-satiri")
+    assert evaluated == 3 and compared.count() >= 2  # hatalı ya da geleceğe bakan adayın da hesabı varsa satırı olur
+    assert "faizsiz hesap" in compared.first.inner_text()
+
+    select_row(app, "Ortalama üstü")
+    detail = app.page.inner_text("#aday-detay")
+    assert "Faizsiz hesapla: getiri" in detail and "ertesi günün kapanışında" in detail
+
+    app.page.uncheck("#arastirma-karsilastir")
+    assert app.page.locator("#aday-tablosu tbody tr.karsilastirma-satiri").count() == 0
+    assert app.page.locator("#aday-tablosu tbody tr[data-aday]").count() == 3
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.click("#sayfa-arastirma")
+    app._wait("() => document.querySelectorAll('#aday-tablosu tbody tr[data-aday]').length === 3", None, 15_000,
+              "Son araştırma yeniden yüklenmedi")
+    assert not app.page.is_checked("#arastirma-karsilastir")  # seçim tarayıcıda saklanır
+    assert app.page.locator("#aday-tablosu tbody tr.karsilastirma-satiri").count() == 0
+    app.page.check("#arastirma-karsilastir")
+    assert app.page.locator("#aday-tablosu tbody tr.karsilastirma-satiri").count() >= 2
+
+    # Varsayım araştırma sayfasından da değiştirilebilir (aynı pencere); özet güncellenir.
+    app.page.click("#arastirma-ayarlar-dugmesi")
+    app.page.click("#arastirma-varsayimlar")
+    app.page.wait_for_selector("#varsayim-penceresi", state="visible")
+    app.page.select_option("#varsayim-nakit", "none")
+    app.page.click("#varsayim-tamam")
+    app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
+    assert "nakit faizli" not in app.page.inner_text("#arastirma-varsayim-ozeti")
     assert app.problems == []

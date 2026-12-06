@@ -818,3 +818,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Eksik faiz verisi sessizce 0 sayılmaz:** para biriminin dosyası yoksa ya da test daha erken başlıyorsa sonuçta not çıkar (GBP için dosya yok).
 - **Bilinen sınırlar:** faiz dosyaları elle güncelleniyor (her faiz kararından sonra); politika faizi bir yatırımcının gerçekten aldığı getiriden biraz farklıdır (`veri/faiz/README.md`). Araştırma ajanının değerlendirmesi hâlâ faizsiz. Portföy özeti ertesi gün açılışını ve ödünç maliyetini zaten yaklaşık hesaplıyordu; nakit faizi bunlara eklenir.
 - **Reel getiri** artık toplu testte (satırlar, portföy), taramada (en iyi ve al-tut) ve geçmiş kayıtlarında da var: nominal toplam getiri, dönemin başındaki ve sonundaki (o gün yayımlanmış) endeks değerleriyle arındırılır; tek sembol testindeki hesapla aynı sonucu verir.
+
+## 2026-12-06 · Araştırma ekrandaki testlerle aynı varsayımlarla; faizli ve faizsiz karşılaştırma (G-123)
+
+- **Sorun:** yapay zeka araştırması adayları kapanışta işlem ve faizsiz nakitle değerlendiriyordu; strateji paneli ise ertesi gün açılışı ve faizli nakitle. Aynı strateji iki sayfada farklı sonuç veriyordu.
+- **Karar:** araştırma oturumu strateji panelindeki varsayımlarla başlar ve onları saklar. Hesap toplu testin portföy özetiyle ortaktır (`web/portfolio_measure.py`), böylece iki sayfa aynı sayıyı verir.
+- **Karşılaştırma (Yağız'ın isteği):** her aday öteki nakit varsayımıyla da ölçülür (faizli ↔ faizsiz) ve tabloda asıl satırın altında gösterilir. Bu **ayrı deneme sayılmaz** (aynı strateji, başka ölçüm) ve kararı değiştirmez: "final testine hazır" oturumun kendi varsayımına göre verilir. Karşılaştırmanın deflated Sharpe'ı aynı deneme sayısıyla, kendi Sharpe'larının varyansıyla hesaplanır.
+- **Eski oturumlar:** varsayımı kayıtlı olmayan oturumlar eski hesapla kalır (final testleri de); ekranda "eski hesap" yazar.
+- **Bilinen sınır:** modele verilen istek metni varsayımları anlatmıyor; model faizli ortamda "nakde geçmenin" ödüllendirildiğini sonuçlardan öğrenir.

@@ -330,6 +330,28 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Örnek girdi → çıktı:** TRY faizi %40 iken yılın yarısında nakitte duran strateji: `cash: "none"` ile o yarıda getiri 0; `cash: "rate"` ile yaklaşık +%18.
 
+## [x] G-123: Yapay zeka araştırması ekrandaki testlerle aynı varsayımlarla; faizli ve faizsiz karşılaştırma
+
+**Yapan:** Claude (Yağız onayı, 06.12: "bir faizli bir de faizsiz şekilde karşılaştırma seçeneği koyalım"). Ajan bu görevi almaz.
+
+Önce G-122 bitmeli.
+
+**Hedef:** Araştırma sayfası adayları strateji paneliyle aynı test varsayımlarıyla (işlem zamanı, para birimi, nakit faizi) değerlendirsin ve her adayın faizli ve faizsiz sonucu yan yana görülebilsin.
+
+**Bitme şartı (test):**
+- `/api/research/start` isteğinde `assumptions` (G-111/G-122 ile aynı model); verilmezse eski hesap (kapanışta işlem, faizsiz). Oturumla birlikte saklanır (`research_sessions.assumptions`; eski veritabanına sütun eklenir, eski oturumlarda boş kalır ve eski hesap kullanılır).
+- Adayın sonucu toplu testin portföy özetiyle aynı hesaptan çıkar (`web/portfolio_measure.py`; toplu test de bunu kullanır): aynı kod, evren, maliyet ve varsayımla `metrics.total_return` ve `metrics.sharpe` eşittir.
+- Her aday ayrıca öteki nakit varsayımıyla da ölçülür: `result.alt` (`cash`, `metrics`, `benchmark`, `stats`, `windows`, `cost`). Özet her aday için `alt_deflated_sharpe` ve `alt_decision` verir. Karşılaştırma ayrı deneme sayılmaz; "final testine hazır" kararı oturumun kendi varsayımına göre verilir.
+- Final testi oturumun varsayımlarıyla yapılır ve o da `alt` içerir.
+- Eksik faiz verisi ve portföy yaklaşımları sonucun `notes` alanında yazar.
+- Ekran: araştırma ayarlarında "⚙ Varsayımlar" (strateji panelindeki pencereyi açar) ve seçimin özeti; durum satırında oturumun varsayımları; "Faizli ve faizsiz hesabı karşılaştır" kutusu (açıkken her adayın altında öteki hesabın satırı; seçim saklanır); aday ayrıntısında karşılaştırma ve notlar.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/portfolio_measure.py`, `src/stratlab/web/research_api.py`, `src/stratlab/web/batch_api.py`, `src/stratlab/research/session.py`, `src/stratlab/research/store.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/research.js`, `src/stratlab/web/static/js/assumptions.js`, `tests/test_research_assumptions.py`, `tests/tarayici/test_arastirma.py`
+
+**Kapsam dışı:** Modele verilen istek metni (`research/gemini.py`); adayların reel getirisi; portföy motorunda açılış fiyatı ve ödünç maliyeti.
+
+**Örnek girdi → çıktı:** TRY faizi %40, "ortalama üstü" adayı: faizli hesapta toplam getiri faizsiz hesaptakinden yüksek (nakitteki günler faiz kazanır); "hep içeride" adayında getiri aynı, Sharpe faizli hesapta düşük.
+
 ## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
 
 Ekranın parçaları:

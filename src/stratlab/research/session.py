@@ -46,19 +46,25 @@ def candidate_brief(candidate: dict) -> dict:
     return brief
 
 
-def _evaluate_code(code: str, frames: dict, cost_bps: float, runner: Callable) -> tuple[str, dict]:
+def _evaluate_code(code: str, frames: dict, cost_bps: float, runner: Callable,
+                   evaluator: Callable = evaluate_candidate) -> tuple[str, dict]:
     run = runner(code, frames)
-    result = evaluate_candidate(frames, run["positions"], cost_bps)
+    result = evaluator(frames, run["positions"], cost_bps)
     lookahead = sorted({pd.Timestamp(day).date().isoformat() for days in run["lookahead"].values() for day in days})
+    # conversion_errors (G-123): ölçüm para birimine çevrilemeyen semboller; kodun hata verdikleriyle birlikte gösterilir.
     result.update({"params": run["params"], "direction": run["direction"], "lookahead": lookahead,
-                   "symbol_errors": run["errors"]})
+                   "symbol_errors": {**run["errors"], **result.pop("conversion_errors", {})}})
     return run["name"], result
 
 
 def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[str, pd.DataFrame],
                 stop: threading.Event | None = None, runner: Callable = run_strategy_code_many,
-                batch: int = BATCH) -> None:
-    """Oturumu bütçe dolana kadar yürütür ve durumunu yazar. `frames`: evrenin geliştirme dönemi verisi."""
+                batch: int = BATCH, evaluator: Callable = evaluate_candidate) -> None:
+    """Oturumu bütçe dolana kadar yürütür ve durumunu yazar. `frames`: evrenin geliştirme dönemi verisi.
+
+    `evaluator(frames, positions, cost_bps)`: adayın sonucunu hesaplar; verilmezse eski hesap (`evaluate_candidate`).
+    Web uygulaması oturumun test varsayımlarını uygulayan hesabı verir (G-123).
+    """
     session = store.get_session(db_path, session_id)
     budget, cost_bps = session["budget"], session["cost_bps"]
     history = [candidate_brief(c) for c in store.list_candidates(db_path, session_id)]
@@ -80,7 +86,7 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
                     return
                 attempts += 1
                 try:
-                    name, result = _evaluate_code(code, frames, cost_bps, runner)
+                    name, result = _evaluate_code(code, frames, cost_bps, runner, evaluator)
                 except ValueError as exc:  # derleme, kural ya da çalışma hatası: kaydedilir, sayılmaz
                     store.add_candidate(db_path, session_id, None, code, error=str(exc))
                     history.append(candidate_brief({"name": None, "code": code, "error": str(exc), "result": None}))
@@ -128,18 +134,26 @@ def session_summary(db_path: str, session_id: int) -> dict:
     sharpes = [c["result"]["stats"]["ex_sr_daily"] for c in every]
     n_trials = len(sharpes)
     variance = float(np.var(sharpes, ddof=1)) if n_trials > 1 else 0.0
+    # G-123: karşılaştırma hesabı (faizli ↔ faizsiz) için aynı düzeltme; varyansı kendi Sharpe'larından (yeterli değilse
+    # asıl hesabınkinden). Karşılaştırma ayrı deneme sayılmaz: aynı strateji, başka ölçüm.
+    alt_sharpes = [c["result"]["alt"]["stats"]["ex_sr_daily"] for c in every if c["result"].get("alt")]
+    alt_variance = float(np.var(alt_sharpes, ddof=1)) if len(alt_sharpes) > 1 else variance
     candidates = []
     for candidate in store.list_candidates(db_path, session_id):
         result = candidate["result"]
         dsr = _deflated(result["stats"], n_trials, variance) if result else None
+        alt = result.get("alt") if result else None
+        alt_dsr = _deflated(alt["stats"], n_trials, alt_variance) if alt else None
+        alt_decision = decide({**result, "windows": alt["windows"]}, candidate["error"], alt_dsr) if alt else None
         candidates.append({**candidate, "deflated_sharpe": dsr,
-                           "decision": decide(result, candidate["error"], dsr)})
+                           "decision": decide(result, candidate["error"], dsr),
+                           "alt_deflated_sharpe": alt_dsr, "alt_decision": alt_decision})
     return {"session": session, "candidates": candidates, "trials": n_trials,
             "evaluated": sum(1 for c in candidates if c["result"])}
 
 
 def final_test(db_path: str, candidate_id: int, frames: dict[str, pd.DataFrame], cutoff: str,
-               runner: Callable = run_strategy_code_many) -> dict:
+               runner: Callable = run_strategy_code_many, evaluator: Callable = evaluate_candidate) -> dict:
     """Adayı final döneminde bir kez test eder (G-045).
 
     Kod bütün veride çalışır (göstergeler ısınsın), pozisyonlar ve fiyatlar final günlerine (cutoff ve sonrası)
@@ -157,7 +171,8 @@ def final_test(db_path: str, candidate_id: int, frames: dict[str, pd.DataFrame],
         raise ValueError(f"Final döneminde ({cutoff} ve sonrası) veri yok.")
     positions = {s: run["positions"][s].loc[final_frames[s].index] for s in final_frames if s in run["positions"]}
     session = store.get_session(db_path, candidate["session_id"])
-    result = evaluate_candidate(final_frames, positions, session["cost_bps"])
+    result = evaluator(final_frames, positions, session["cost_bps"])  # geliştirme dönemiyle aynı varsayımlar (G-123)
+    result["symbol_errors"] = {**run["errors"], **result.pop("conversion_errors", {})}
     result["cutoff"] = boundary.date().isoformat()
     store.set_final(db_path, candidate_id, result)
     log_trial(db_path, {
