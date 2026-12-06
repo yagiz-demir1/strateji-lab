@@ -9,6 +9,7 @@ import {
   postStrategyTest, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
 } from './api.js';
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
+import { setupSweep, showSweepTab } from './strategy-sweep.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card, confirmFirst } from './dom.js';
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
@@ -86,7 +87,7 @@ function setupEditor() {
 
 // --- Sekmeler ------------------------------------------------------------------
 
-const TABS = { kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler', kayitli: 'alt-kayitli', toplu: 'alt-toplu' };
+const TABS = { kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param' };
 
 function showTab(name) {
   for (const button of document.querySelectorAll('[data-alt-sekme]')) {
@@ -98,6 +99,7 @@ function showTab(name) {
   if (name === 'sonuc') renderEquityChart();
   if (name === 'kayitli') loadSaved();
   if (name === 'toplu') showBatchTab();
+  if (name === 'param') showSweepTab();
 }
 
 function setupTabs() {
@@ -389,4 +391,5 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupControls();
   setupAssumptions();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
+  setupSweep({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol });
 }

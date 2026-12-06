@@ -60,7 +60,7 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 **Örnek girdi → çıktı:** iki kombinasyon (hep içeride, hep dışarıda) + yükselen 6 yıllık seri → `combos[0]["params"]` hep içeride olan; `walk_forward["count"]` → `3`; `deflated_sharpe` 0 ile 1 arasında.
 
-## [ ] G-116: Web ekranı: parametre taraması sekmesi
+## [x] G-116: Web ekranı: parametre taraması sekmesi
 
 **Yapan:** Claude (Yağız onayı, 06.12). Ajan bu görevi almaz.
 

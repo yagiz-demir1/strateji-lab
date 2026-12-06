@@ -138,3 +138,6 @@ export const postStrategyBatch = (code, universe, costBps, assumptions) => sendJ
   code, universe, cost_bps: costBps, assumptions,
 });
 
+// G-116: parametre taraması (sadece geliştirme dönemi; her kombinasyon bir deneme sayılır).
+export const postStrategySweep = (payload) => sendJson('POST', '/api/strategy/sweep', payload);
+
