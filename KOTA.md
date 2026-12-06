@@ -1,10 +1,10 @@
 # Ajan kotaları
 
-Sıfırlanma: 06.12 09:00 (Berlin) · Son güncelleme: 06.12 02:19
+Sıfırlanma: 07.12 09:00 (Berlin) · Son güncelleme: 06.12 10:26
 
 ```
 Model                     Kullanılan   Oran                         Durum
-gemini-3.8-flash              4 / 20   ████░░░░░░░░░░░░░░░░  %20    çalışıyor
+gemini-3.8-flash              0 / 20   ░░░░░░░░░░░░░░░░░░░░   %0    kullanılmadı
 gemini-3-flash-preview        0 / 20   ░░░░░░░░░░░░░░░░░░░░   %0    kullanılmadı
 Cursor (ücretsiz plan)             —   ████████████████████ %100    DOLDU
 gemini-3.6-flash              0 / 20   ░░░░░░░░░░░░░░░░░░░░   %0    kullanılmadı
