@@ -79,7 +79,7 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 
 **Örnek girdi → çıktı:** dosya `2026-06-17,2.25`; kaynak `2026-06-17,2.25`, `2026-09-16,2.5`, `2026-12-10,2.5` → `2026-06-17,2.25`, `2026-09-16,2.5`; not yok.
 
-## [ ] G-125: Stratejinin bugünkü durumu (`results/status.py`)
+## [x] G-125: Stratejinin bugünkü durumu (`results/status.py`)
 
 **Hedef:** Bir stratejinin pozisyon serisinden "şu an içeride mi, ne zamandan beri, girişten bu yana ne oldu" özeti çıksın; izleme listesindeki her sembol için ekranda gösterilecek (API ve ekran Claude'da).
 
