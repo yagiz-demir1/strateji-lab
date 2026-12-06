@@ -1,6 +1,8 @@
-name: Makro veri (aylık)
+name: Makro veri ve faizler
 
 # Enflasyon serileri FRED ve OECD'den indirilir (python -m stratlab.data.macro_update, G-118) ve veri/makro/ altına yazılır.
+# Politika faizleri FRED ve BIS'ten indirilir (python -m stratlab.data.rates_fetch, G-128); veri/faiz/ dosyalarına sadece
+# son tarihten sonraki kararlar eklenir.
 # Fark varsa altyapi/makro-<tarih> dalında öneri açılır; kendiliğinden birleştirilmez.
 # Kaynak okunamaz ya da akıl kontrolünden geçmezse (boş, kısalmış, pozitif olmayan veri) o serinin dosyası değişmez;
 # öteki seriler yine önerilir ve iş akışı sonunda kırmızı olur (hangi serinin kaldığı özette yazar).
@@ -10,12 +12,16 @@ on:
   schedule:
     # Her ayın 20'si 06:23 UTC. Ülkeler TÜFE'yi ayın 3–18'i arasında açıklar; 20'sinde yeni ay kaynaklarda olur.
     - cron: "23 6 20 * *"
+    # Her pazartesi 06:23 UTC: faiz kararları için (enflasyon dosyaları değişmezse sadece faiz önerilir).
+    - cron: "23 6 * * 1"
   workflow_dispatch:
   pull_request:
     paths:
       - "src/stratlab/data/macro_update.py"
       - "src/stratlab/data/macro.py"
       - "veri/makro/seriler.csv"
+      - "src/stratlab/data/rates_fetch.py"
+      - "src/stratlab/data/rates_update.py"
       - ".github/workflows/makro-veri.yml"
 
 permissions:
@@ -55,6 +61,9 @@ jobs:
           set +e
           python -u -m stratlab.data.macro_update > /tmp/makro.log 2>&1
           kod=$?
+          python -u -m stratlab.data.rates_fetch >> /tmp/makro.log 2>&1
+          kod_faiz=$?
+          if [ "$kod" = "0" ]; then kod=$kod_faiz; fi
           cat /tmp/makro.log
           {
             echo "### Makro seriler"
@@ -63,7 +72,7 @@ jobs:
             echo '```'
             echo "### Değişen dosyalar"
             echo '```'
-            git status --short veri/makro
+            git status --short veri/makro veri/faiz
             echo '```'
             echo "### Her serinin son 3 satırı (dönem, değer, yayın günü)"
             echo '```'
@@ -71,24 +80,27 @@ jobs:
               [ "$(basename "$f")" = "seriler.csv" ] && continue
               echo "$f ($(($(wc -l < "$f") - 1)) satır)"; tail -n 3 "$f"
             done
+            for f in veri/faiz/*.csv; do
+              echo "$f ($(($(wc -l < "$f") - 1)) satır)"; tail -n 3 "$f"
+            done
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ -n "$(git status --porcelain veri/makro)" ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$(git status --porcelain veri/makro veri/faiz)" ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
           echo "kod=$kod" >> "$GITHUB_OUTPUT"
 
       - name: Öneri aç
         if: env.ONERI == 'true' && steps.indir.outputs.degisti == 'true' && steps.acik.outputs.sayi == '0'
         run: |
-          baslik="Makro veri güncellemesi ($(date -u +%Y-%m-%d))"
+          baslik="Makro veri ve faiz güncellemesi ($(date -u +%Y-%m-%d))"
           dal="altyapi/makro-$(date -u +%Y-%m-%d)-${{ github.run_id }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$dal"
-          git add veri/makro
+          git add veri/makro veri/faiz
           git commit -m "$baslik"
           git push origin "$dal"
           {
-            echo "Enflasyon serileri kaynaklardan indirildi (\`python -m stratlab.data.macro_update\`)."
+            echo "Enflasyon serileri ve politika faizleri kaynaklardan indirildi (\`python -m stratlab.data.macro_update\`, \`python -m stratlab.data.rates_fetch\`)."
             echo ""
             echo '```'
             cat /tmp/makro.log
