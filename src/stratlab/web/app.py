@@ -55,6 +55,8 @@ from stratlab.strategies.sandbox import run_strategy_code
 from stratlab.validation.holdout import holdout_start, split_holdout
 from stratlab.web.assumptions import Assumptions, measure_currency, measured
 from stratlab.web.batch_api import register_batch_routes
+from stratlab.web.builder_api import register_builder_routes
+from stratlab.web.status_api import register_status_routes
 from stratlab.web.history_api import register_history_routes, remember
 from stratlab.web.quotes_api import register_quote_routes
 from stratlab.web.real_returns import real_summary
@@ -595,6 +597,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_sweep_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page)
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily)
+    register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
+    register_status_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # G-130: bugünkü durum
+                           runner=research_runner)
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

@@ -1,0 +1,122 @@
+"""G-129 … G-131: hazır stratejiler, kural kurucu, bugünkü durum ve strateji karşılaştırması (tarayıcıda).
+
+Sahte sunucunun verisi 2023-01-02 … 2026-11-27 (bkz. test_strateji_paneli.py). Kod ayrı süreçte çalışır; beklemeler uzun.
+"""
+
+TIMEOUT = 90_000
+
+
+def code(app):
+    return app.page.input_value("#strateji-kodu")
+
+
+def test_template_menu_writes_a_strategy_and_undo_restores_the_old_code(app):
+    app.open()
+    app.page.fill("#strateji-kodu", "# benim kodum")
+    app.page.click("#hazir-stratejiler")
+    items = app.page.locator("#hazir-menusu [data-hazir]")
+    items.first.wait_for()
+    assert items.count() == 5
+    assert app.page.get_attribute("#hazir-stratejiler", "aria-expanded") == "true"
+    app.page.click('#hazir-menusu [data-hazir="rsi-donusu"]')
+    assert app.page.is_hidden("#hazir-menusu")
+    assert '@strateji(ad="RSI dönüşü"' in code(app)
+    assert "RSI dönüşü" in app.page.inner_text("#strateji-durum")
+    app.page.focus("#strateji-kodu")
+    app.page.keyboard.press("Control+z")  # tarayıcının geri alması: önceki kod geri gelir
+    assert code(app) == "# benim kodum"
+    app.page.keyboard.press("Control+Shift+z")
+    assert "RSI dönüşü" in code(app)
+    app.page.reload()
+    app.wait_until_ready()
+    assert "RSI dönüşü" in code(app)  # editördeki kod saklanır
+    assert app.problems == []
+
+
+def test_rule_builder_turns_rules_into_code_that_runs(app):
+    app.open()
+    app.page.click("#kural-kurucu")
+    app.page.wait_for_selector("#kural-penceresi[open]")
+    assert app.page.locator("#kural-giris-satirlari .kural-satiri").count() == 1  # örnek: SMA(20) SMA(50)'yi keser
+    app.page.fill("#kural-adi", "Kesişim ve RSI")
+    app.page.click("#kural-giris-ekle")  # yeni koşul: RSI(14) < 30
+    entry_rows = app.page.locator("#kural-giris-satirlari .kural-satiri")
+    assert entry_rows.count() == 2
+    entry_rows.nth(1).locator("input.esik").fill("60")
+    app.page.select_option("#kural-giris-bag", "veya")
+    # Boş eşik Türkçe hatayla reddedilir; pencere açık kalır.
+    entry_rows.nth(1).locator("input.esik").fill("")
+    app.page.click("#kural-tamam")
+    assert "Eşik" in app.page.inner_text("#kural-hata")
+    assert app.page.is_visible("#kural-penceresi")
+    entry_rows.nth(1).locator("input.esik").fill("60")
+    app.page.click("#kural-tamam")
+    app.page.wait_for_selector("#kural-penceresi", state="hidden")
+    text = code(app)
+    assert '@strateji(ad="Kesişim ve RSI"' in text and "esik_1" in text and "rsi_window" in text
+    app.page.click("#strateji-test-et")
+    app._wait("() => document.getElementById('strateji-test-et').disabled === false"
+              " && document.getElementById('strateji-durum').dataset.durum !== 'calisiyor'",
+              None, TIMEOUT, "Strateji testi bitmedi")
+    assert "Kesişim ve RSI" in app.page.inner_text("#strateji-ozet")
+    assert app.problems == []
+
+
+def test_status_tab_shows_where_the_strategy_is_in_today(app):
+    app.open()
+    app.page.click('#hazir-stratejiler')
+    app.page.click('#hazir-menusu [data-hazir="ortalama-kesisimi"]')
+    app.page.click('[data-alt-sekme="bugun"]')
+    app.page.wait_for_function("() => document.querySelectorAll('#bugun-evren option').length > 1")
+    assert app.page.locator("#bugun-strateji option").first.inner_text() == "Editördeki kod"
+    app.page.select_option("#bugun-evren", "Emtia")
+    app.page.click("#bugun-goster")
+    app._wait("() => document.getElementById('bugun-mesaj').dataset.durum === 'tamam'", None, TIMEOUT,
+              "Durum gelmedi")
+    rows = app.page.locator("#bugun-tablosu tbody tr[data-sembol]")
+    assert rows.count() >= 3
+    states = app.page.eval_on_selector_all("#bugun-tablosu tbody tr[data-durum]", "(rows) => rows.map((r) => r.dataset.durum)")
+    assert set(states) <= {"uzun", "kisa", "nakit"} and len(states) == rows.count()
+    assert "Ortalama kesişimi" in app.page.inner_text("#bugun-baslik")
+    assert "27.11.2026" in app.page.inner_text("#bugun-baslik")  # final dönemi dahil son gün
+    assert "Nakitte" in app.page.inner_text("#bugun-ozet")
+    # Durum geçmişe yazılmaz.
+    assert app.page.evaluate("() => fetch('/api/history').then((r) => r.json())"
+                             ".then((rows) => rows.filter((r) => r.target === 'Emtia' && r.kind === 'durum').length)") == 0
+    symbol = rows.nth(0).get_attribute("data-sembol")
+    rows.nth(0).click()
+    app.wait_for_legend(symbol + " · ")
+    assert app.problems == []
+
+
+def test_compare_strategies_side_by_side(app):
+    app.open()
+    app.page.click('[data-alt-sekme="toplu"]')
+    app.page.wait_for_function("() => document.querySelectorAll('#toplu-evren option').length > 1")
+    app.page.select_option("#toplu-evren", "Emtia")
+    app.page.click("#toplu-karsilastir")
+    app.page.wait_for_selector("#karsilastir-penceresi[open]")
+    boxes = app.page.locator("#karsilastir-secenekleri input[type=checkbox]")
+    assert boxes.count() >= 6  # editör + 5 hazır strateji
+    for index in range(boxes.count()):
+        boxes.nth(index).set_checked(False)
+    boxes.nth(0).check()
+    app.page.click("#karsilastir-tamam")
+    assert "En az iki" in app.page.inner_text("#karsilastir-hata")
+    app.page.locator('#karsilastir-secenekleri input[value="hazir:macd"]').check()
+    app.page.click("#karsilastir-tamam")
+    app._wait("() => document.getElementById('toplu-durum').dataset.durum === 'tamam'", None, TIMEOUT,
+              "Karşılaştırma bitmedi")
+    assert app.page.is_visible("#karsilastirma-matrisi") and app.page.is_hidden("#toplu-tablosu")
+    headers = app.page.locator("#karsilastirma-matrisi thead th").all_inner_texts()
+    assert len(headers) == 4 and "MACD" in headers[3] and "al-tut'tan iyi" in headers[3]
+    rows = app.page.locator("#karsilastirma-matrisi tbody tr[data-sembol]")
+    assert rows.count() >= 3
+    assert "Karşılaştırma · Emtia" in app.page.inner_text("#toplu-baslik")
+    # Her strateji Geçmiş'e yazıldı; normal toplu test yine sembol tablosunu gösterir.
+    assert app.page.evaluate("() => fetch('/api/history').then((r) => r.json())"
+                             ".then((rows) => rows.some((r) => r.kind === 'toplu' && r.strategy === 'MACD'))")
+    app.page.click("#toplu-test-et")
+    app._wait("() => document.getElementById('toplu-durum').dataset.durum === 'tamam'", None, TIMEOUT, "Toplu test bitmedi")
+    assert app.page.is_hidden("#karsilastirma-matrisi") and app.page.is_visible("#toplu-tablosu")
+    assert app.problems == []

@@ -141,6 +141,13 @@ export const postStrategyBatch = (code, universe, costBps, assumptions) => sendJ
 // G-116: parametre taraması (sadece geliştirme dönemi; her kombinasyon bir deneme sayılır).
 export const postStrategySweep = (payload) => sendJson('POST', '/api/strategy/sweep', payload);
 
+// G-129: hazır stratejiler ve kural kurucu (kod üretir, çalıştırmaz).
+export const fetchStrategyTemplates = () => getJson('/api/strategy/templates');
+export const postRulesCode = (body) => sendJson('POST', '/api/strategy/rules-code', body);
+
+// G-130: stratejinin bugünkü durumu (listedeki her sembolde; deneme sayılmaz).
+export const postStrategyStatus = (code, universe) => sendJson('POST', '/api/strategy/status', { code, universe });
+
 // G-117: sonuç geçmişi ve karşılaştırma.
 export const fetchHistory = () => getJson('/api/history');
 export const fetchHistoryItem = (id) => getJson(`/api/history/${id}`);

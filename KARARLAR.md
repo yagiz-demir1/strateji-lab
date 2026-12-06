@@ -830,3 +830,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 ## 2026-12-06 · Faiz değişim noktaları hesaplanırken 4 ondalık hassasiyet seçildi.
 
 - **Neden:** Politika faizleri genellikle 0.25 (25 baz puan) veya 0.10 adımlarla değişir; 4 ondalık (baz puanın yüzde biri) gürültüyü temizlemek için yeterli bir eşiktir.
+
+## 2026-12-06 · Faz 3 öncesi turu: bugünkü durum, hazır stratejiler, kural kurucu, karşılaştırma (G-129 … G-131)
+
+- **Bugünkü durum final dönemini de kullanır (G-130):** takip için son günün sinyali gerekir. Getiri ölçülmez (sadece girişten beri fiyat değişimi), deneme sayılmaz, geçmişe yazılmaz; böylece ayrılmış dönem strateji seçiminde kullanılmış olmaz. Sinyal günün kapanışına göredir; "bugün değişti" ertesi gün açılışta işlem demektir.
+- **Hazır stratejiler ve kural kurucu kod üretir (G-129):** ayrı bir strateji türü yerine editöre Python kodu yazılır; test, toplu test, tarama, kaydetme ve geçmiş aynen çalışır. Şablonların yerleşik stratejilerle aynı sonucu verdiği testle sınanır. Kod tarayıcının metin ekleme komutuyla yazılır (Ctrl+Z eski kodu getirir).
+- **Karşılaştırma ayrı API değil (G-131):** her strateji var olan toplu test yoluyla çalışır; deneme sayımı, geçmiş kaydı ve varsayımlar toplu testle aynı kalır. Strateji başına deflated Sharpe gösterilmez (toplu kayıtta günlük istatistik yok).
+- **Web ekranında karşılığı olmayanlar listesi (2026-12-06 · G-107) kapandı:** karşılaştırma G-131, hazır stratejiler ve kural kurucu G-129, işlem seçenekleri G-111/G-122.
+

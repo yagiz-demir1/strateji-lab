@@ -116,6 +116,7 @@
         <button type="button" role="tab" id="sekme-kayitli" aria-controls="alt-kayitli" aria-selected="false" class="alt-sekme" data-alt-sekme="kayitli" title="Kayıtlı stratejilerim">Kayıtlılar</button>
         <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme" data-alt-sekme="toplu">Toplu test</button>
         <button type="button" role="tab" id="sekme-param" aria-controls="alt-param" aria-selected="false" class="alt-sekme" data-alt-sekme="param" title="Parametre taraması">Tarama</button>
+        <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
         <span class="bosluk"></span>
         <label class="alan-etiketi">Dönem
           <select id="strateji-donem" class="kucuk-kontrol" aria-label="Test dönemi">
@@ -131,7 +132,18 @@
         <button type="button" id="strateji-test-et" class="dugme birincil">▶ Test et</button>
       </div>
       <div id="alt-kod" class="alt-icerik iki-kolon" role="tabpanel" aria-labelledby="sekme-kod">
-        <textarea id="strateji-kodu" class="kod-alani" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Python stratejisi"></textarea>
+        <div class="kod-kolonu">
+          <div class="kod-araclari">
+            <div class="menulu-dugme">
+              <button type="button" id="hazir-stratejiler" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Klasik bir stratejiyi editöre yaz">Hazır stratejiler ▾</button>
+              <div id="hazir-menusu" class="menu" role="menu"></div>
+            </div>
+            <button type="button" id="kural-kurucu" class="dugme kucuk-dugme" title="Kod yazmadan, göstergelerden giriş ve çıkış kuralı kur">Kural kurucu…</button>
+            <span class="bosluk"></span>
+            <span class="soluk-not kod-ipucu">Editöre yazılan kod Ctrl+Z ile geri alınır.</span>
+          </div>
+          <textarea id="strateji-kodu" class="kod-alani" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Python stratejisi"></textarea>
+        </div>
         <div class="ozet-kolonu">
           <div id="strateji-ozet" class="strateji-ozet">
             <p class="soluk-not">Kodu yazıp <strong>Test et</strong>'e bas: seçili sembolün günlük verisinde test edilir, sonuç burada görünür.</p>
@@ -156,6 +168,7 @@
               <select id="toplu-evren" class="kucuk-kontrol" aria-label="Toplu test listesi"></select>
             </label>
             <button type="button" id="toplu-test-et" class="dugme birincil">▶ Toplu test et</button>
+            <button type="button" id="toplu-karsilastir" class="dugme" title="Birkaç stratejiyi aynı listede yan yana: strateji × sembol tablosu">Karşılaştır…</button>
           </div>
           <p id="toplu-aciklama" class="soluk-not" title="Editördeki kod, listedeki her sembolde ayrı ayrı test edilir.">Sadece geliştirme dönemi; her sembol bir deneme sayılır.</p>
           <div id="toplu-durum" class="strateji-durum" role="status" data-durum="bos"></div>
@@ -164,6 +177,7 @@
           <div id="toplu-notlar" class="strateji-notlar"></div>
         </div>
         <div class="tablo-kaydirma">
+          <table id="karsilastirma-matrisi" class="veri-tablosu" hidden></table>
           <table id="toplu-tablosu" class="veri-tablosu">
             <thead><tr><th>Sembol</th><th>Ad</th><th>Getiri</th><th title="Enflasyondan arındırılmış getiri">Reel</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
             <tbody><tr><td class="soluk-not" colspan="9">Henüz toplu test yapılmadı.</td></tr></tbody>
@@ -187,6 +201,32 @@
           <table id="param-tablosu" class="veri-tablosu">
             <thead></thead>
             <tbody><tr><td class="soluk-not">Henüz tarama yapılmadı.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="alt-bugun" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-bugun" hidden>
+        <div class="toplu-sol">
+          <div class="toplu-kontroller">
+            <label class="alan-etiketi">Strateji
+              <select id="bugun-strateji" class="kucuk-kontrol" aria-label="Durumu gösterilecek strateji"></select>
+            </label>
+          </div>
+          <div class="toplu-kontroller">
+            <label class="alan-etiketi">Liste
+              <select id="bugun-evren" class="kucuk-kontrol" aria-label="Durum listesi"></select>
+            </label>
+            <button type="button" id="bugun-goster" class="dugme birincil">▶ Durumu göster</button>
+          </div>
+          <p class="soluk-not">Strateji listedeki her sembolde son güne kadar çalıştırılır: şu an içeride mi, ne zamandan beri. Takip içindir; deneme sayılmaz, geçmişe yazılmaz.</p>
+          <div id="bugun-mesaj" class="strateji-durum" role="status" data-durum="bos"></div>
+          <div id="bugun-baslik" class="toplu-baslik"></div>
+          <div id="bugun-ozet" class="kartlar"></div>
+          <div id="bugun-notlar" class="strateji-notlar"></div>
+        </div>
+        <div class="tablo-kaydirma">
+          <table id="bugun-tablosu" class="veri-tablosu">
+            <thead><tr><th>Sembol</th><th>Ad</th><th>Durum</th><th title="Bu duruma geçilen gün">Başlangıç</th><th title="Bu durumda geçen işlem günü">Gün</th><th title="Başlangıç günündeki kapanış">Giriş</th><th title="Giriş günündeki kapanıştan son kapanışa">Girişten beri</th><th>Son veri</th></tr></thead>
+            <tbody><tr><td class="soluk-not" colspan="8">Henüz bakılmadı. Strateji ve liste seçip "Durumu göster"e bas.</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -341,6 +381,54 @@
       <span class="bosluk"></span>
       <button type="button" id="varsayim-iptal" class="dugme">İptal</button>
       <button type="submit" id="varsayim-tamam" class="dugme birincil">Tamam</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="kural-penceresi" class="pencere" aria-labelledby="kural-baslik">
+  <form id="kural-formu" novalidate>
+    <h2 id="kural-baslik">Kural kurucu</h2>
+    <fieldset>
+      <label class="ayar-satiri genis">Strateji adı
+        <input id="kural-adi" type="text" maxlength="80" value="Kural stratejisi" autocomplete="off">
+      </label>
+      <label class="ayar-satiri genis">Yön
+        <select id="kural-yon">
+          <option value="uzun">Uzun: kural doğruysa al</option>
+          <option value="kisa">Kısa: kural doğruysa açığa sat</option>
+        </select>
+      </label>
+    </fieldset>
+    <fieldset id="kural-giris" class="kural-grubu">
+      <legend>Giriş <select id="kural-giris-bag" class="kucuk-kontrol" aria-label="Giriş koşullarının bağlacı"><option value="ve">hepsi doğruysa (ve)</option><option value="veya">biri doğruysa (veya)</option></select></legend>
+      <div id="kural-giris-satirlari" class="kural-satirlari"></div>
+      <button type="button" id="kural-giris-ekle" class="dugme kucuk-dugme">+ Koşul</button>
+    </fieldset>
+    <fieldset id="kural-cikis" class="kural-grubu">
+      <legend>Çıkış <select id="kural-cikis-bag" class="kucuk-kontrol" aria-label="Çıkış koşullarının bağlacı"><option value="veya">biri doğruysa (veya)</option><option value="ve">hepsi doğruysa (ve)</option></select></legend>
+      <div id="kural-cikis-satirlari" class="kural-satirlari"></div>
+      <button type="button" id="kural-cikis-ekle" class="dugme kucuk-dugme">+ Koşul</button>
+    </fieldset>
+    <p class="pencere-not">Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. "Yukarı keser": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur ("Tarama" sekmesinde denenebilir). Kod editöre yazılır; test etmek için "Test et"e bas.</p>
+    <p id="kural-hata" class="pencere-hata" role="alert"></p>
+    <div class="pencere-dugmeleri">
+      <span class="bosluk"></span>
+      <button type="button" id="kural-iptal" class="dugme">İptal</button>
+      <button type="submit" id="kural-tamam" class="dugme birincil">Koda çevir</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="karsilastir-penceresi" class="pencere" aria-labelledby="karsilastir-baslik">
+  <form id="karsilastir-formu" novalidate>
+    <h2 id="karsilastir-baslik">Stratejileri karşılaştır</h2>
+    <fieldset id="karsilastir-secenekleri" class="secim-listesi"></fieldset>
+    <p class="pencere-not">Seçilen her strateji Toplu test sekmesindeki listede ayrı ayrı toplu test edilir (geliştirme dönemi, aynı varsayımlar ve maliyet). Her strateji × sembol bir deneme sayılır; her stratejinin portföy özeti Geçmiş'e yazılır. Tabloda hücre: stratejinin Sharpe'ı eksi o sembolü alıp tutmanın Sharpe'ı.</p>
+    <p id="karsilastir-hata" class="pencere-hata" role="alert"></p>
+    <div class="pencere-dugmeleri">
+      <span class="bosluk"></span>
+      <button type="button" id="karsilastir-iptal" class="dugme">İptal</button>
+      <button type="submit" id="karsilastir-tamam" class="dugme birincil">Karşılaştır</button>
     </div>
   </form>
 </dialog>

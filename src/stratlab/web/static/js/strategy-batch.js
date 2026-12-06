@@ -138,6 +138,8 @@ async function run() {
   }
   const costBps = batch.getCost();
   const button = $('toplu-test-et');
+  $('karsilastirma-matrisi').hidden = true; // G-131: karşılaştırma tablosu yerine yine sembol tablosu
+  $('toplu-tablosu').hidden = false;
   batch.running = true;
   button.disabled = true;
   setStatus('Toplu test çalışıyor… (ilk seferde listedeki sembollerin verisi indirilir)', 'calisiyor');

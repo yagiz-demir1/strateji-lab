@@ -60,6 +60,54 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 
 **Örnek girdi → çıktı:** dosyanın son satırı `2026-10-23,36.00`, BIS'te 2026-12-12'den 34,5 → `2026-12-12,34.50` eklenir.
 
+## [x] G-129: Hazır stratejiler ve kural kurucu (web)
+
+**Yapan:** Claude. Ajan bu görevi almaz. Önce G-126 bitmeli.
+
+**Hedef:** Kod yazmadan strateji başlatılabilsin: beş klasik strateji menüden editöre, kural kurucu kurallardan koda.
+
+**Bitme şartı (test):**
+- `src/stratlab/strategies/templates.py`: beş şablon; her biri yerleşik stratejiyle (`ui.params.build_strategy`, varsayılan parametreler) aynı pozisyonları verir, geleceğe bakmaz (`tests/test_templates.py`).
+- `GET /api/strategy/templates`, `POST /api/strategy/rules-code` (`web/builder_api.py`; hatalı kural 400/422) (`tests/test_builder_api.py`).
+- Kod sekmesinde "Hazır stratejiler ▾" menüsü ve "Kural kurucu…" penceresi; kod editöre tarayıcının metin ekleme komutuyla yazılır (Ctrl+Z eski kodu getirir) (`tests/tarayici/test_strateji_kurma.py`).
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/templates.py`, `src/stratlab/web/builder_api.py`, `src/stratlab/web/app.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/js/strategy-builder.js`, testler.
+
+**Kapsam dışı:** Koddan kurallara geri çevirme; kural kurucuda NOT ve iç içe gruplar.
+
+**Örnek girdi → çıktı:** "Hazır stratejiler ▾" → "RSI dönüşü (30/70)" → editörde `@strateji(ad="RSI dönüşü", …)`.
+
+## [x] G-130: Stratejinin bugünkü durumu (web)
+
+**Yapan:** Claude. Ajan bu görevi almaz. Önce G-125 bitmeli.
+
+**Hedef:** Bir stratejinin (editördeki ya da kayıtlı) bir listenin her sembolünde şu an içeride mi, ne zamandan beri olduğu görülsün.
+
+**Bitme şartı (test):**
+- `POST /api/strategy/status` (`web/status_api.py`): bütün veri (final dönemi dahil) kullanılır; deneme sayılmaz, geçmişe yazılmaz; verisi olmayan sembol hata satırı olur (`tests/test_status_api.py`).
+- Alt panelde "Durum" sekmesi: strateji ve liste seçimi, özet kartları, tablo (bugün değişenler üstte); satır grafiği açar (`tests/tarayici/test_strateji_kurma.py`).
+
+**Dokunulacak dosyalar:** `src/stratlab/web/status_api.py`, `src/stratlab/web/app.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/js/strategy-status.js`, testler.
+
+**Kapsam dışı:** Getiri ölçümü, bildirim, zamanlanmış takip.
+
+**Örnek girdi → çıktı:** "Ortalama kesişimi" + Emtia → her sembolde Uzun / Nakit, başlangıç günü, girişten beri değişim.
+
+## [x] G-131: Strateji karşılaştırması: strateji × sembol tablosu (web)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Eski Streamlit karşılaştırma sayfasının karşılığı: birkaç strateji aynı listede yan yana, her sembolde Sharpe farkı ve "kaç sembolde al-tut'u geçti".
+
+**Bitme şartı (test):**
+- Toplu test sekmesinde "Karşılaştır…" penceresi (editördeki kod, hazır ve kayıtlı stratejiler); seçilen her strateji var olan toplu test yoluyla çalışır (her biri Geçmiş'e yazılır, her strateji × sembol bir deneme); sonuç strateji × sembol tablosu (`tests/tarayici/test_strateji_kurma.py`).
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/js/strategy-batch.js`, `src/stratlab/web/static/js/strategy-compare.js`, testler.
+
+**Kapsam dışı:** Final dönemi (tek sembolde yapılır), strateji başına deflated Sharpe (toplu kayıtta günlük istatistik yok).
+
+**Örnek girdi → çıktı:** Editördeki kod + MACD, Emtia → 2 sütunlu tablo; başlıkta "al-tut'tan iyi 3/6".
+
 ## [x] G-124: Faiz kararları dosyası için değişim noktaları ve birleştirme (`data/rates_update.py`)
 
 **Hedef:** Günlük politika faizi serisi (FRED, BIS) `veri/faiz/<PARA>.csv` biçimine (sadece faizin değiştiği günler) çevrilsin ve var olan dosyaya güvenle eklensin. İndirme ve kaynak ayrıştırma Claude'da; bu görev sadece hesap.
