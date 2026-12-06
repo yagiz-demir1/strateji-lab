@@ -207,7 +207,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Örnek girdi → çıktı:** `@gosterge(ad="Yumuşak RSI", parametreler={"n": 14, "yumusatma": 3}, panel="alt", seviyeler=[30, 70])` + `return g.rsi(p.n).rolling(p.yumusatma).mean()` → tek sütun `deger`, `levels == (30.0, 70.0)`.
 
-## [ ] G-133: Alarmlar: kayıt ve tetiklenme (`ui/alarms.py`)
+## [x] G-133: Alarmlar: kayıt ve tetiklenme (`ui/alarms.py`)
 
 **Hedef:** Fiyat, koşul ve strateji alarmları saklansın; yeni fiyat verisinde hangi günlerde tetiklendikleri hesaplansın, olaylar listelensin. API, ekran ve kontrol zamanlaması Claude'da.
 
