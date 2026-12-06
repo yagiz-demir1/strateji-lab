@@ -56,7 +56,12 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
     @app.post("/api/history/compare")
     def history_compare(body: Compare) -> list[dict]:
         try:
-            return history.comparison(results_db, body.ids)
+            rows = history.comparison(results_db, body.ids)
+            for row in rows:  # reel getiri (G-118, G-122) kayıttan eklenir; eski kayıtta ya da veri eksikse None
+                record = history.get_result(results_db, row["id"])
+                row["real_total_return"] = record["metrics"].get("real_total_return")
+                row["bench_real_total_return"] = record["benchmark"].get("real_total_return")
+            return rows
         except KeyError:
             raise HTTPException(404, "Seçilen kayıtlardan biri artık yok; listeyi yenile.") from None
 
