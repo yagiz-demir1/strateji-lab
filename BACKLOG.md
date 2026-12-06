@@ -185,7 +185,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
-## [ ] G-132: Kendi göstergesini Python'la yazmak: derleme ve hesap (`indicators/custom.py`)
+## [x] G-132: Kendi göstergesini Python'la yazmak: derleme ve hesap (`indicators/custom.py`)
 
 **Hedef:** Kullanıcı ekranda strateji gibi Python koduyla gösterge yazabilsin; bu modül kodu derler, hesaplar ve geleceğe bakmayı yakalar. Kodu ayrı süreçte çalıştırma, kayıt ve ekran Claude'da.
 
