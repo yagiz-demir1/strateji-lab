@@ -107,3 +107,11 @@ def test_root_has_one_installer_and_one_uninstaller():
     scripts = sorted(p.name for p in ROOT.iterdir() if p.is_file() and p.suffix.lower() in {".bat", ".cmd", ".ps1", ".sh", ".exe"})
     assert scripts == ["baslat_web.bat", "kaldir.bat", "kur.bat"], scripts
     assert (ROOT / "araclar" / "gelistirme_kurulum.sh").is_file()  # geliştirme ortamı (GitHub, ajan) araçlarda
+
+
+def test_chart_attribution_stays_in_the_page_footer():
+    """Lightweight Charts lisansı: atıf metni ve tradingview.com bağlantısı sayfada kalmalı (grafikte logo yok, 06.12)."""
+    static = ROOT / "src" / "stratlab" / "web" / "static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    assert 'href="https://www.tradingview.com/"' in html and "Copyright © TradingView, Inc." in html
+    assert (static / "vendor" / "NOTICE.txt").is_file() and (static / "vendor" / "LIGHTWEIGHT-CHARTS-LICENSE.txt").is_file()
