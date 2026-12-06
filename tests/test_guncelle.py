@@ -30,7 +30,7 @@ def make_zip(sha, files):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         for name, text in files.items():
-            archive.writestr(f"strateji-lab-{sha}/{name}", text)
+            archive.writestr(f"vela-{sha}/{name}", text)
     return buffer.getvalue()
 
 
@@ -39,11 +39,11 @@ class GitHub:
         self.sha, self.files, self.date, self.downloads = sha, files, date, 0
 
     def json(self, url):
-        assert url == "https://api.github.com/repos/yagiz-demir1/strateji-lab/commits/main"
+        assert url == "https://api.github.com/repos/yagiz-demir1/vela/commits/main"
         return {"sha": self.sha, "commit": {"committer": {"date": self.date}}}
 
     def bytes(self, url):
-        assert url == f"https://codeload.github.com/yagiz-demir1/strateji-lab/zip/{self.sha}"
+        assert url == f"https://codeload.github.com/yagiz-demir1/vela/zip/{self.sha}"
         self.downloads += 1
         return make_zip(self.sha, self.files)
 

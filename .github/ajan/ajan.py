@@ -1231,7 +1231,7 @@ class OpenRouterClient(ChatClient):
     DEFAULT_MODEL = OPENROUTER_DEFAULT_MODEL
 
     def _headers(self) -> dict:
-        return {**super()._headers(), "X-Title": "strateji-lab ajan"}
+        return {**super()._headers(), "X-Title": "vela ajan"}
 
     def _classify_429(self, detail: str, headers) -> str:
         remaining = headers.get("X-RateLimit-Remaining") if headers else None

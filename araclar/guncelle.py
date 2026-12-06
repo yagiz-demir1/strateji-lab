@@ -22,7 +22,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-REPO = "yagiz-demir1/strateji-lab"
+REPO = "yagiz-demir1/vela"
 LATEST_URL = f"https://api.github.com/repos/{REPO}/commits/main"
 ZIP_URL = "https://codeload.github.com/" + REPO + "/zip/{sha}"
 STAMP = Path(".cache") / "surum.json"
@@ -60,7 +60,7 @@ def _protected(name: str) -> bool:
 
 
 def _read_archive(data: bytes) -> dict[str, bytes]:
-    """ZIP → {göreli yol: içerik}. Üst klasör (strateji-lab-<sha>/) atılır; güvensiz yol varsa ValueError."""
+    """ZIP → {göreli yol: içerik}. Üst klasör (vela-<sha>/) atılır; güvensiz yol varsa ValueError."""
     files = {}
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         for info in archive.infolist():

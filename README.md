@@ -2,7 +2,7 @@
 
 ![Vela logosu](src/vela/web/static/logo.svg)
 
-Eski adı Strateji Laboratuvarı (depo adı `strateji-lab` olarak kaldı). Yatırım stratejilerini toplayan, kaydeden ve geçmiş veride test eden bir araştırma sistemi.
+Eski adı Strateji Laboratuvarı (depo adı `vela`; eski `strateji-lab` adresi GitHub tarafından yönlendirilir). Yatırım stratejilerini toplayan, kaydeden ve geçmiş veride test eden bir araştırma sistemi.
 
 ## Özellikler (Faz 1)
 

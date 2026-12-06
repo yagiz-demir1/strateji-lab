@@ -1,6 +1,6 @@
 """Programın adı Vela (06.12, Yağız): sayfa, sekme simgesi, masaüstü kısayolu ve Windows programı aynı adı taşır.
 
-Depo (`strateji-lab`), Python paketi (`vela`) ve kurulum klasörü değişmez: kurulumlar ve iş akışları bozulmasın.
+Depo `vela` (eski adı `strateji-lab`, GitHub yönlendirir), Python paketi `vela`; kullanıcının kurulum klasörü adı değişmez.
 """
 
 import struct
