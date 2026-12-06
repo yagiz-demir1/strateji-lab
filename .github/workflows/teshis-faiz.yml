@@ -1,0 +1,23 @@
+name: Teşhis faiz kaynakları (geçici)
+on:
+  pull_request:
+    paths: [".github/workflows/teshis-faiz.yml"]
+jobs:
+  dene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Kaynaklar
+        run: |
+          UA="strateji-lab/1.0 (+https://github.com/yagiz-demir1/strateji-lab)"
+          try() { echo "=== $1"; code=$(curl -sS -L -A "$UA" -o /tmp/out -w "%{http_code} %{content_type}" --max-time 40 "$2"); echo "HTTP $code bytes=$(wc -c </tmp/out)"; head -c 600 /tmp/out; echo; echo "--- son satırlar"; tail -n 4 /tmp/out | cut -c1-300; echo; }
+          try FRED_ECBDFR "https://fred.stlouisfed.org/graph/fredgraph.csv?id=ECBDFR"
+          try FRED_DFEDTARU "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFEDTARU"
+          try FRED_DFEDTARL "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFEDTARL"
+          try BIS_v2_TR "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/D.TR?format=csv"
+          try BIS_v1_TR "https://stats.bis.org/api/v1/data/WS_CBPOL/D.TR?format=csv"
+          try BIS_v1_TR_detail "https://stats.bis.org/api/v1/data/WS_CBPOL/D.TR?format=csv&startPeriod=2024-01-01&detail=dataonly"
+          try BIS_v1_XM "https://stats.bis.org/api/v1/data/WS_CBPOL/D.XM?format=csv&startPeriod=2025-01-01&detail=dataonly"
+          try BIS_v1_US "https://stats.bis.org/api/v1/data/WS_CBPOL/D.US?format=csv&startPeriod=2025-01-01&detail=dataonly"
+          try TCMB_repo "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Temel+Faaliyetler/Para+Politikasi/Merkez+Bankasi+Faiz+Oranlari/1+Hafta+Repo"
+          try ECB_DFR "https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata&startPeriod=2025-01-01"
