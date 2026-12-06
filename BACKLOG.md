@@ -232,7 +232,7 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz düşülmeden ölçülüyor. Faiz yüksekken (TRY) bu, çoğu zaman nakitte duran stratejileri olduğundan kötü, Sharpe'ı ise olduğundan iyi gösterir. Çekirdekte karşılığı var (`run_backtest(cash_returns=…)`, `sharpe(cash_returns=…)`, `data/rates.py`; G-051, G-052); bu tur onu ekrandaki bütün testlere bağlar ve reel getiriyi toplu test, tarama ve geçmişe taşır. Sıra: G-119, G-120, G-121 (ajan; birbirinden bağımsız saf Python) → G-122 (Claude; API ve ekran).
 
-## [ ] G-119: Nakit getirisi serileri (`data/cash.py`)
+## [x] G-119: Nakit getirisi serileri (`data/cash.py`)
 
 **Hedef:** Bir test için iki günlük seri tek çağrıyla hazırlansın: boşta duran paranın kazandığı getiri (ölçüm para biriminde) ve Sharpe'ın ölçüleceği risksiz getiri. Faiz verisi eksikse sessizce 0 sayılmasın, not düşülsün.
 
