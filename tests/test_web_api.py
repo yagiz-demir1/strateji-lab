@@ -5,6 +5,7 @@ Testler internete çıkmaz: sahte fiyat kaynakları ve geçici veri deposu kulla
 
 import mimetypes
 import os
+import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -293,7 +294,9 @@ def test_rows_with_missing_prices_are_skipped_and_json_is_valid(tmp_path):
     response = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1d"})
     assert response.status_code == 200
     closes = [c["close"] for c in response.json()["candles"]]
-    assert closes == [100.0, 101.0, 102.0, 104.0, 106.0, 107.0, 108.0, 109.0]
+    # Sadece açılışı boş gün kalır: açılış önceki kapanıştan doldurulur (veri temizliği, 06.12); boş satır atlanır.
+    assert closes == [100.0, 101.0, 102.0, 103.0, 104.0, 106.0, 107.0, 108.0, 109.0]
+    assert response.json()["candles"][3]["open"] == 102.0
 
 
 def test_candles_are_sorted_and_unique():
@@ -826,3 +829,54 @@ def test_sharpe_difference_test_is_in_the_response(period_app):
 def test_no_sharpe_difference_test_on_short_data(strategy_app):
     """10 günlük veri: 30 günden kısa, test yapılmaz."""
     assert post_test(TestClient(strategy_app, base_url=BASE)).json()["sharpe_test"] is None
+
+
+def test_a_stuck_download_does_not_block_the_symbol_forever(tmp_path, monkeypatch):
+    """Gerçek veri denemesi (06.12): takılan bir indirme sembol kilidini bırakmıyor, aynı sembolü isteyen her
+    istek (toplu test, tarama, liste fiyatları) sonsuza kadar bekliyordu. Bekleme süresi sınırlı."""
+    import threading
+
+    import stratlab.web.app as app_module
+
+    monkeypatch.setattr(app_module, "LOCK_WAIT_SECONDS", 0.3)
+    started, release = threading.Event(), threading.Event()
+
+    def stuck(ticker, start, end):
+        started.set()
+        release.wait(10)
+        return fake_prices()
+
+    client = TestClient(create_app(source=stuck, store_root=tmp_path / "depo", hourly_source=HourlySource()))
+    first = threading.Thread(target=lambda: client.get("/api/candles", params={"symbol": "AAPL"}))
+    first.start()
+    try:
+        assert started.wait(5)
+        response = client.get("/api/candles", params={"symbol": "AAPL"})
+        assert response.status_code == 503
+        assert "AAPL" in response.json()["detail"] and "indiriliyor" in response.json()["detail"]
+    finally:
+        release.set()
+        first.join(10)
+    assert client.get("/api/candles", params={"symbol": "AAPL"}).status_code == 200
+
+
+def broken_unit_prices():
+    """THYAO.IS benzeri: 2005-01-03'te fiyat birimi değişmiş (×1000), eski günlerde açılış 0."""
+    index = pd.bdate_range("2004-12-01", "2005-02-28", name="date")
+    close = pd.Series(5.0 + 0.01 * np.arange(len(index)), index=index)
+    close[index < "2005-01-03"] /= 1000
+    open_ = close.shift(1).fillna(close)
+    open_[index < "2004-12-10"] = 0.0
+    return pd.DataFrame({"open": open_, "high": np.maximum(open_, close) * 1.01, "low": np.minimum(open_, close) * 0.99,
+                         "close": close, "volume": 1000.0})
+
+
+@pytest.mark.parametrize("timeframe", ["1d", "1w", "1mo"])
+def test_candles_are_cleaned_and_the_chart_says_so(tmp_path, timeframe):
+    client = TestClient(create_app(source=CountingSource(broken_unit_prices()), store_root=tmp_path / "depo",
+                                   hourly_source=HourlySource()))
+    data = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": timeframe}).json()
+    closes = [candle["close"] for candle in data["candles"]]
+    assert max(closes) / min(closes) < 1.5  # birim kırılması düzeltildi (yoksa ×1000)
+    assert all(candle["open"] > 0 for candle in data["candles"])
+    assert "Veri uyarısı" in data["warning"] and "fiyat birimi" in data["warning"]

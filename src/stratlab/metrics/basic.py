@@ -18,7 +18,10 @@ def annual_return(equity: pd.Series) -> float:
     total_days = len(equity) - 1
     if total_days == 0:
         return 0.0
-    return float((equity.iloc[-1] / equity.iloc[0]) ** (252 / total_days) - 1.0)
+    ratio = equity.iloc[-1] / equity.iloc[0]
+    if not ratio > 0:  # eğri sıfıra ya da altına indi: para bitti, kök alınamaz (gerçek veri denemesi, 06.12)
+        return -1.0
+    return float(ratio ** (252 / total_days) - 1.0)
 
 
 def annual_volatility(equity: pd.Series) -> float:

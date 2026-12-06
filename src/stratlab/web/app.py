@@ -44,7 +44,8 @@ from pydantic import BaseModel
 
 from stratlab.data.fundamentals import get_financials
 import stratlab.data.intraday as intraday
-from stratlab.data.store import read_prices, store_path, update_store
+from stratlab.data.quality import clean_prices
+from stratlab.data.store import read_prices, resample_prices, store_path, update_store
 from stratlab.data.symbols import get_symbol, load_symbols
 import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from stratlab.indicators import registry
@@ -64,6 +65,7 @@ from stratlab.web.research_api import register_research_routes
 from stratlab.web.scan_api import register_scan_routes
 from stratlab.web.strategies_api import register_strategy_routes
 from stratlab.web.sweep_api import register_sweep_routes
+from stratlab.web.version import installed_version
 from stratlab.validation.sharpe_test import sharpe_diff_test
 import stratlab.ui.drawings as drawings
 import stratlab.ui.watchlists as watchlists
@@ -81,6 +83,8 @@ HISTORY_START = "2000-01-01"
 # Depodaki veri bundan eskiyse istenince yenilenir (önbellek sadece eksik günleri indirir).
 # Not: gün içinde açılan mum, o günün ilk indirmesindeki hâliyle kalır; ertesi günkü yenilemede düzelir.
 REFRESH_AFTER = timedelta(hours=6)
+# Aynı sembolün süren indirmesi en fazla bu kadar beklenir (indirme takılırsa istekler sonsuza kadar beklemesin).
+LOCK_WAIT_SECONDS = 120
 REFRESH_HOURLY_AFTER = timedelta(hours=1)
 
 SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices")
@@ -269,30 +273,67 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         return result["hatalar"].get(symbol)
 
     def read_or_download(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
-        """Depodaki mumlar ve varsa uyarı. Depoda yoksa indirir; eskiyse yeniler."""
-        with symbol_lock(symbol):
-            warning = None
-            if timeframe in HOURLY_TIMEFRAMES:
-                if not is_hourly_fresh(symbol):
-                    error = None
-                    try:
-                        result = intraday.update_hourly_store([symbol], source=hourly_source, root=store_root)
-                        error = result.get("hatalar", {}).get(symbol)
-                    except Exception as exc:
-                        error = str(exc)
-                    if error is not None:
-                        if not store_path(symbol, "1h", root=store_root).is_file():
-                            raise HTTPException(502, f"{symbol} için saatlik veri alınamadı: {error}")
-                        warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
-                return intraday.read_hourly(symbol, timeframe, root=store_root), warning
-            else:
-                if not is_fresh(symbol):
-                    error = download(symbol)
-                    if error is not None:
-                        if not store_path(symbol, "1d", root=store_root).is_file():
-                            raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
-                        warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
-                return read_prices(symbol, timeframe=timeframe, root=store_root), warning
+        """Depodaki mumlar ve varsa uyarı. Depoda yoksa indirir; eskiyse yeniler.
+
+        Aynı sembolün indirmesi başka bir istekte sürüyorsa en fazla LOCK_WAIT_SECONDS beklenir: takılan bir
+        indirme (gerçek veri denemesi, 06.12) bütün listeyi kilitlemesin. Süre dolunca kayıtlı veri varsa o
+        gösterilir, yoksa 503.
+        """
+        lock = symbol_lock(symbol)
+        if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
+            hourly = timeframe in HOURLY_TIMEFRAMES
+            if store_path(symbol, "1h" if hourly else "1d", root=store_root).is_file():
+                busy = "Veri şu an başka bir istekte güncelleniyor; son kaydedilen veri gösteriliyor."
+                if hourly:
+                    return intraday.read_hourly(symbol, timeframe, root=store_root), busy
+                return checked_daily(symbol, timeframe, busy)
+            raise HTTPException(503, f"{symbol} verisi şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.")
+        try:
+            return _read_or_download_locked(symbol, timeframe)
+        finally:
+            lock.release()
+
+    def _read_or_download_locked(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
+        """Kilit alınmışken: depodaki mumlar ve varsa uyarı."""
+        warning = None
+        if timeframe in HOURLY_TIMEFRAMES:
+            if not is_hourly_fresh(symbol):
+                error = None
+                try:
+                    result = intraday.update_hourly_store([symbol], source=hourly_source, root=store_root)
+                    error = result.get("hatalar", {}).get(symbol)
+                except Exception as exc:
+                    error = str(exc)
+                if error is not None:
+                    if not store_path(symbol, "1h", root=store_root).is_file():
+                        raise HTTPException(502, f"{symbol} için saatlik veri alınamadı: {error}")
+                    warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
+            return intraday.read_hourly(symbol, timeframe, root=store_root), warning
+        else:
+            if not is_fresh(symbol):
+                error = download(symbol)
+                if error is not None:
+                    if not store_path(symbol, "1d", root=store_root).is_file():
+                        raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
+                    warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
+            return checked_daily(symbol, timeframe, warning)
+
+    def checked_daily(symbol: str, timeframe: str, warning: str | None) -> tuple[pd.DataFrame, str | None]:
+        """Günlük veri temizlenir (`data.quality`); haftalık ve aylık mumlar temizlenmiş günlükten üretilir.
+
+        Notlar uyarıya "Veri uyarısı:" diye eklenir ve `attrs["veri_uyarilari"]`da durur (toplu test sembolüyle gösterir).
+        """
+        daily, notes = clean_prices(read_prices(symbol, timeframe="1d", root=store_root))
+        data = daily if timeframe == "1d" else resample_prices(daily, timeframe)
+        data.attrs["veri_uyarilari"] = notes
+        if notes:
+            warning = " ".join(filter(None, [warning, "Veri uyarısı: " + " ".join(notes)]))
+        return data, warning
+
+    @app.get("/api/surum")
+    def version() -> dict:
+        """Kurulu sürüm (06.12): ekranın altında gösterilir."""
+        return installed_version()
 
     @app.get("/api/symbols")
     def symbols() -> list[dict]:
@@ -586,6 +627,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         prices = clean_candles(df) if not df.empty else df
         if not prices.empty:
             prices.index = prices.index.tz_localize(None)
+        prices.attrs["veri_uyarilari"] = list(df.attrs.get("veri_uyarilari", []))
         return prices
 
     register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
