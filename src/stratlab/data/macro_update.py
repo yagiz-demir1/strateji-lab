@@ -31,6 +31,9 @@ FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
 OECD_URL = "https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,{flow},1.0/{key}?format=csvfile"
 PROVIDERS = ("fred", "oecd")
 TIMEOUT_SECONDS = 60
+# Kendini tanıtan ajan adı ve Accept başlığı. İkisi de gerekli (06.12.2026'da GitHub makinesinden ölçüldü):
+# OECD Python'ın varsayılan ajan adına 403 veriyor; FRED Accept başlığı olmayan kısa ajan adını cevapsız bırakıyor.
+HEADERS = {"User-Agent": "strateji-lab/1.0 (+https://github.com/yagiz-demir1/strateji-lab)", "Accept": "text/csv"}
 ATTEMPTS = 3
 # OECD çıktısında tek seri beklenir: bu sütunların hepsi bütün satırlarda aynı olmalı (iki seri karışmasın).
 OECD_SERIES_COLUMNS = ("REF_AREA", "FREQ", "METHODOLOGY", "MEASURE", "UNIT_MEASURE", "EXPENDITURE", "ADJUSTMENT",
@@ -49,16 +52,12 @@ def source_url(provider: str, code: str) -> str:
 
 
 def fetch_source(provider: str, code: str) -> str:
-    """Kaynaktan serinin CSV metni. Geçici hatada birkaç kez dener.
-
-    Özel bir User-Agent verilmez: FRED tanımadığı ajan adlarını cevapsız bırakıyor (06.12.2026'da ölçüldü:
-    Python'ın varsayılanı 0,2 sn'de cevap aldı, "strateji-lab" adı zaman aşımına düştü).
-    """
-    url = source_url(provider, code)
+    """Kaynaktan serinin CSV metni. Geçici hatada birkaç kez dener."""
+    request = urllib.request.Request(source_url(provider, code), headers=HEADERS)
     last_error: Exception | None = None
     for attempt in range(ATTEMPTS):
         try:
-            with urllib.request.urlopen(url, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https adresi)
+            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https adresi)
                 return response.read().decode("utf-8-sig")
         except OSError as exc:  # ağ hatası, zaman aşımı, HTTP hatası
             last_error = exc

@@ -36,29 +36,6 @@ jobs:
       ONERI: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Teşhis (geçici)
-        run: |
-          python3 - <<'PY'
-          import time, urllib.request
-          URLS = {"FRED": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL&cosd=2026-06-01",
-                  "OECD": "https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/DEU.M.N.CPI.IX._T.N._Z?startPeriod=2026-08&format=csvfile"}
-          AGENTS = [None, "python-httpx/0.29.0", "python-requests/2.34.2", "strateji-lab/1.0 (+https://github.com/yagiz-demir1/strateji-lab)",
-                    "strateji-lab/1.0", "curl/8.5.0"]
-          for name, url in URLS.items():
-              for ua in AGENTS:
-                  for accept in (None, "text/csv"):
-                      headers = {}
-                      if ua: headers["User-Agent"] = ua
-                      if accept: headers["Accept"] = accept
-                      t = time.time()
-                      try:
-                          with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=15) as r:
-                              print("===", name, "| UA", ua, "| Accept", accept, "|", r.status, round(time.time() - t, 2), repr(r.read()[:40]))
-                      except Exception as e:
-                          print("===", name, "| UA", ua, "| Accept", accept, "| HATA", type(e).__name__, e, round(time.time() - t, 2))
-                      time.sleep(1)
-          PY
-
       - uses: ./.github/actions/kurulum
 
       - name: Açık makro önerisi var mı?
