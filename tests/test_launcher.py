@@ -115,3 +115,19 @@ def test_chart_attribution_stays_in_the_page_footer():
     html = (static / "index.html").read_text(encoding="utf-8")
     assert 'href="https://www.tradingview.com/"' in html and "Copyright © TradingView, Inc." in html
     assert (static / "vendor" / "NOTICE.txt").is_file() and (static / "vendor" / "LIGHTWEIGHT-CHARTS-LICENSE.txt").is_file()
+
+
+def test_launcher_reinstalls_when_the_package_cannot_be_imported():
+    """Bozuk kurulum (06.12 gerçek veri denemesi): damga aynı olsa da 'import stratlab' başarısızsa paketler yeniden kurulur.
+
+    Gerçek deneme: .github/workflows/windows-kurulum.yml (paket silinir, kur.bat yeniden çalışır).
+    """
+    text = (ROOT / "araclar" / "baslat.ps1").read_text(encoding="utf-8-sig")
+    packages = text[text.index("# 4. Paketler"):text.index("if ($SadeceKur) {")]
+    check = packages.index("import stratlab.web")
+    assert check < packages.index("-m pip install")  # kontrol kurulumdan önce
+    assert "$LASTEXITCODE" in packages[check:packages.index("-m pip install")]
+    workflow = (ROOT / ".github" / "workflows" / "windows-kurulum.yml").read_text(encoding="utf-8")
+    assert "pip uninstall -y stratlab" in workflow
+    step = workflow[workflow.index("pip uninstall -y stratlab"):]
+    assert "kur.bat" in step[:step.index("- name:")]  # paket silindikten sonra kurulum yeniden çalışır

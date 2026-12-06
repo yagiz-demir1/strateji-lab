@@ -4,7 +4,7 @@
 #   1. Arayüz zaten açıksa sadece uygulama penceresini açar.
 #   2. Çalışan bir Python bulur (önce 3.12 / 3.13).
 #   3. Güncelleme: Git ile indirildiyse git pull, ZIP ile indirildiyse araclar\guncelle.py (GitHub'daki son sürüm).
-#   4. requirements.txt ya da pyproject.toml değiştiyse paketleri kurar.
+#   4. requirements.txt ya da pyproject.toml değiştiyse ya da kurulum bozuksa paketleri kurar.
 #   5. Arayüzü başlatır ve Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
 # Pencere kapatılınca arayüz de kapanır.
 # Arayüz web uygulamasıdır (python -m stratlab.web). Eski Streamlit ekranı kaldırıldı (G-107).
@@ -93,7 +93,13 @@ New-Item -ItemType Directory -Force -Path ".cache" | Out-Null
 $damga = ".cache\kurulum_damgasi.txt"
 $parmakIzi = ((Get-FileHash requirements.txt).Hash + (Get-FileHash pyproject.toml).Hash + ($Py -join ' '))
 $eski = if (Test-Path $damga) { Get-Content $damga -Raw } else { "" }
-if ($eski.Trim() -ne $parmakIzi) {
+# Bozuk kurulum (06.12): damga aynı olsa da paket açılamıyorsa (silinmiş, yarım kalmış kurulum) yeniden kurulur.
+$acilabiliyor = $false
+if ($eski.Trim() -eq $parmakIzi) {
+    & $PyExe @PyArgs -c "import stratlab.web" 2>$null
+    if ($LASTEXITCODE -eq 0) { $acilabiliyor = $true } else { Write-Host "Kurulum bozuk görünüyor; paketler yeniden kuruluyor." -ForegroundColor Yellow }
+}
+if (-not $acilabiliyor) {
     Write-Host "Paketler kuruluyor (ilk çalışmada birkaç dakika sürebilir)..."
     # Tek pip çağrısı: paketler ve projenin kendisi (paketler bir kez çözülür).
     & $PyExe @PyArgs -m pip install --disable-pip-version-check -r requirements.txt -e .
