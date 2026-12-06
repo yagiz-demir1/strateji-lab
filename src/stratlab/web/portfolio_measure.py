@@ -14,7 +14,7 @@ import pandas as pd
 from stratlab.data.cash import cash_series
 from stratlab.engine.portfolio import align_closes
 from stratlab.research.evaluate import evaluate_candidate
-from stratlab.web.assumptions import Assumptions, measure_currency, measured, symbol_currency, usd_per_unit
+from stratlab.web.assumptions import Assumptions, measure_currency, measured, symbol_currency, usd_per_unit, usd_window
 from stratlab.web.real_returns import inflation_between, real_return
 
 ALT_KEYS = ("metrics", "benchmark", "stats", "windows", "cost")  # karşılaştırma hesabından saklananlar (eğriler hariç)
@@ -72,17 +72,23 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     notes: list[str] = []
     errors: dict[str, str] = {}
     measured_frames, kept = {}, {}
+    late = 0  # USD ölçümünde dönemi kurun başladığı güne kısalan semboller
     per_symbol = assumptions.model_copy(update={"cash": "none"})  # sembol başına nakit serisi gerekmez (portföyde hesaplanır)
     for symbol, series in positions.items():
         try:
-            measure = measured(frames[symbol], symbol, per_symbol, read_daily)
+            frame, window_note = usd_window(frames[symbol], symbol, per_symbol, read_daily)
+            measure = measured(frame, symbol, per_symbol, read_daily)
         except ValueError as exc:
             errors[symbol] = str(exc)
             continue
-        measured_frames[symbol] = frames[symbol].assign(close=measure.close)
-        kept[symbol] = series
+        if window_note:
+            late += 1
+        measured_frames[symbol] = frame.assign(close=measure.close)
+        kept[symbol] = series.loc[frame.index]
     if not measured_frames:
         raise ValueError("Hiçbir sembol ölçülemedi: " + "; ".join(errors.values()))
+    if late:
+        notes.append(f"USD ölçümü {late} sembolde kurun başladığı günden başladı; önceki günler USD'ye çevrilemez.")
     portfolio_positions, lag_notes = lag_for_execution(kept, assumptions)
     notes += lag_notes
     if assumptions.currency == "USD":

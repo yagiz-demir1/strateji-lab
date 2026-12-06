@@ -24,7 +24,7 @@ from stratlab.research.evaluate import evaluate_candidate
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import check_code, run_strategy_code_many
 from stratlab.ui.saved_strategies import MAX_CODE
-from stratlab.web.assumptions import Assumptions, measure_currency, measured
+from stratlab.web.assumptions import FX_SYMBOLS, Assumptions, measure_currency, measured, symbol_currency, usd_window
 from stratlab.web.history_api import remember
 from stratlab.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from stratlab.web.real_returns import inflation_between, real_return
@@ -142,9 +142,12 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         rows, measured_frames = [], {}
         inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
         real_missing: list[tuple[str, str]] = []
+        late_fx: list[tuple[str, pd.Timestamp]] = []  # USD ölçümünde dönemi kurun başladığı güne kısalan semboller
         for symbol, series in list(positions.items()):
             try:
-                close, options, risk_free, symbol_notes = measured(development[symbol], symbol, body.assumptions, read_daily)
+                # USD ölçümünde sembolün dönemi kurun ilk gününden başlar (gerçek veri 06.12: BIST 2000, USDTRY 2005).
+                window, window_note = usd_window(development[symbol], symbol, body.assumptions, read_daily)
+                close, options, risk_free, symbol_notes = measured(window, symbol, body.assumptions, read_daily)
                 row = symbol_row(symbol, close, series, body.cost_bps, options, risk_free, None)
             except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
                 errors[symbol] = str(exc)
@@ -160,11 +163,19 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 row["real_total_return"] = real_return(row["total_return"], info["inflation"])
                 row["bench_real_total_return"] = real_return(row["bench_total_return"], info["inflation"])
             rows.append(row)
+            if window_note:
+                late_fx.append((FX_SYMBOLS[symbol_currency(symbol)][0], window.index[0]))
+                development[symbol], positions[symbol] = window, series.loc[window.index]
             measured_frames[symbol] = development[symbol].assign(close=close)
             notes += [f"{symbol}: {text}" for text in symbol_notes if "açılış fiyatı yoktu" in text]
             notes += [text for text in symbol_notes if "faiz verisi" in text and text not in notes]  # para başına bir kez
         if not rows:
             raise HTTPException(400, "Hiçbir sembol test edilemedi: " + "; ".join(errors.values()))
+        if late_fx:
+            fx_names = ", ".join(sorted({name for name, _ in late_fx}))
+            latest = max(day for _, day in late_fx).date().isoformat()
+            notes.append(f"USD ölçümü {len(late_fx)} sembolde kurun başladığı günden başladı ({fx_names}; en geç "
+                         f"{latest}); önceki günler USD'ye çevrilemez.")
         if real_missing and len(real_missing) == len(rows):
             notes.append(real_missing[0][1])
         elif real_missing:

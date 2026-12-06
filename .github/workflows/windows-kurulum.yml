@@ -83,6 +83,15 @@ jobs:
           if (-not [string]::Equals($kisayollar[0].Name, "Vela.lnk", [StringComparison]::Ordinal)) {
             throw "Kısayolun adı bozuk: $($kisayollar[0].Name)"
           }
+      - name: Bozuk kurulum (paket silinmiş) kur.bat ile onarılır
+        shell: cmd
+        run: |
+          python -m pip uninstall -y stratlab
+          python -c "import stratlab.web" && exit 1
+          kur.bat
+      - name: Onarılan kurulum açılıyor
+        shell: cmd
+        run: python -c "import stratlab.web"
       - name: Kaldırıcı bu kısayolu buluyor
         shell: python
         run: |
