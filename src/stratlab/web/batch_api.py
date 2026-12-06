@@ -97,10 +97,12 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if len(symbols) > MAX_SYMBOLS:
             raise HTTPException(400, f"Toplu test en fazla {MAX_SYMBOLS} sembolle yapılır ({body.universe}: {len(symbols)}).")
 
-        frames, failed, failed_reasons = {}, [], {}
+        frames, failed, failed_reasons, data_warnings = {}, [], {}, {}
         for symbol in symbols:
             try:
                 frame = read_daily(symbol)
+                if frame.attrs.get("veri_uyarilari"):  # veri temizliğinin notları (data.quality)
+                    data_warnings[symbol] = list(frame.attrs["veri_uyarilari"])
                 reason = "Veri yüklenemedi."
             except Exception as exc:  # indirilemeyen sembol atlanır; cevapta nedeniyle listelenir
                 frame = pd.DataFrame()
@@ -236,7 +238,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "notes": notes,
             "history_id": history_id,
             "failed": failed,
-            "failed_reasons": failed_reasons,  # sembol → neden (indirilemedi, geliştirme döneminden sonra başlıyor)
+            "failed_reasons": failed_reasons,
+            "data_warnings": data_warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)  # sembol → neden (indirilemedi, geliştirme döneminden sonra başlıyor)
             "lookahead": any(len(days) > 0 for days in looked),
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
         }

@@ -97,7 +97,8 @@ def test_missing_open_prices_fall_back_to_previous_close(make):
         return data
 
     body = run(make(with_gaps), execution="next_open").json()
-    assert any("3 günde açılış fiyatı yoktu" in note for note in body["notes"])
+    # 06.12'den beri veri temizliği doldurur; not grafikteki gibi "Veri uyarısı" olarak gelir.
+    assert "3 günde açılış fiyatı yoktu" in body["warning"]
     assert body["metrics"]["total_return"] is not None
 
 
