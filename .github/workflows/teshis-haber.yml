@@ -1,0 +1,38 @@
+name: Teşhis haber kaynakları (geçici)
+on:
+  pull_request:
+    paths: [".github/workflows/teshis-haber.yml"]
+jobs:
+  dene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Kaynaklar
+        run: |
+          UA="strateji-lab/1.0 (+https://github.com/yagiz-demir1/strateji-lab)"
+          try() { echo "=== $1"; code=$(curl -sS -L -A "$UA" -o /tmp/out -w "%{http_code} %{content_type}" --max-time 40 "$2"); echo "HTTP $code bytes=$(wc -c </tmp/out)"; head -c 500 /tmp/out | tr '\n' ' '; echo; }
+          try FED_RSS "https://www.federalreserve.gov/feeds/press_all.xml"
+          try FED_FOMC_TAKVIM "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          try ECB_RSS "https://www.ecb.europa.eu/rss/press.html"
+          try TCMB_BASIN "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin"
+          try TCMB_PPK_TAKVIM "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Temel+Faaliyetler/Para+Politikasi/PPK"
+          try KAP_ANA "https://www.kap.org.tr/tr/"
+          try KAP_RSS "https://www.kap.org.tr/tr/rss"
+          try KAP_API "https://www.kap.org.tr/tr/api/disclosure/list/main"
+          try YAHOO_TAKVIM "https://query1.finance.yahoo.com/v10/finance/quoteSummary/THYAO.IS?modules=calendarEvents"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: yfinance takvim
+        run: |
+          pip install -q yfinance
+          python - <<'PY'
+          import yfinance as yf
+          for s in ["THYAO.IS", "SAP.DE", "AAPL"]:
+              t = yf.Ticker(s)
+              try: print(s, "calendar:", t.calendar)
+              except Exception as e: print(s, "calendar hata:", e)
+              try: print(s, "earnings_dates:", t.earnings_dates.head(3) if t.earnings_dates is not None else None)
+              except Exception as e: print(s, "earnings_dates hata:", e)
+              try: print(s, "dividends son:", t.dividends.tail(2).to_dict())
+              except Exception as e: print(s, "dividends hata:", e)
+          PY
