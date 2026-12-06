@@ -25,7 +25,7 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 
 Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji testi. Sıra: G-111 test varsayımları → G-112 parametre taraması → G-113 sonuçları saklama ve karşılaştırma → G-114 izleme listesinde son fiyat ve günlük değişim → G-115 dış veri katmanı (faiz, enflasyon, kur). İş bölümü (Yağız, 06.12: "Gemini'yi kullan; kilit kısımları sen yaz ve tasarla"): Claude tasarımı, kabul testlerini, güvenlik ve final dönemi korumasını, kod çalıştıran bölümü ve web ekranını yazar; saf Python hesapları ve veri katmanı ajana (Gemini) görev olarak verilir.
 
-## [ ] G-112: Parametre taraması hesabı (`sweep_report`)
+## [x] G-112: Parametre taraması hesabı (`sweep_report`)
 
 **Hedef:** Bir Python stratejisinin parametre kombinasyonlarının sonuçlarından tarama raporu çıkaran saf fonksiyon: kombinasyon tablosu, en iyinin deflated Sharpe'ı ve kayan pencere (eğitimde seç, sonraki yılda ölç). API yolu (`web/sweep_api.py`), kodu çalıştıran `run_strategy_code_grid` ve güvenlik hazır (Claude yazdı); bu görev sadece hesabı yazar.
 
