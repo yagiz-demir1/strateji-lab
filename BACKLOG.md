@@ -79,6 +79,51 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 **Örnek girdi → çıktı:** `hizli=10,20,30; yavas=50,100` → 6 satır; üstte "En iyi Sharpe 1,12 · Deflated Sharpe 0,71 · Kayan pencere: 3 / 5 yılda al-tut'tan iyi".
 
+## [ ] G-113: Sonuç geçmişi ve karşılaştırma (`results/history.py`)
+
+**Hedef:** Ekrandan yapılan testlerin sonuçları (tek sembol, toplu, tarama) kalıcı olarak saklansın ve seçilen sonuçlar yan yana, deflated Sharpe ile karşılaştırılabilsin. Bu görev saf Python kaydı ve hesabı yazar; API yolları ve ekran ayrı görevde (G-117, Claude).
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/results/history.py`. Kayıtlar deneme veritabanındaki (`results/db.py` ile aynı SQLite dosyası) yeni `history` tablosunda durur; `trials` ve `runs` tablolarına dokunulmaz. Sözlük alanları JSON metni olarak saklanır ve okurken sözlüğe çevrilir.
+- `record_result(db_path, entry) -> int` (yeni kaydın `id`'si). `entry` anahtarları:
+  - zorunlu: `kind` (`"tek"` | `"toplu"` | `"tarama"`), `strategy` (boş olmayan metin), `target` (sembol ya da liste adı), `period` (`"gelistirme"` | `"final"`), `cost_bps` (≥ 0), `assumptions` (sözlük), `params` (sözlük), `metrics` (sözlük: `total_return`, `sharpe`, `max_drawdown`, `trades`), `benchmark` (sözlük: `total_return`, `sharpe`, `max_drawdown`), `start`, `end` (YYYY-AA-GG);
+  - isteğe bağlı: `stats` (sözlük `sr_daily`, `skew`, `kurt`, `n_days` ya da `None`), `code` (metin ya da `None`), `created_at` (ISO; verilmezse şimdiki UTC zamanı, saat dilimiyle).
+  - Eksik zorunlu anahtar, geçersiz `kind`/`period`, boş `strategy`, negatif `cost_bps`, sözlük olmayan `metrics` → `ValueError`; mesajda alanın adı geçer; hiçbir şey kaydedilmez. Veritabanının klasörü yoksa oluşturulur.
+- `list_results(db_path, kind=None, strategy=None, target=None, limit=200) -> list[dict]`: en yeni önce (`created_at`, eşitlikte `id` büyükten küçüğe); filtreler tam eşleşme; her satırda `id` ve `code` dışındaki bütün alanlar. Veritabanı dosyası yoksa `[]` döner ve dosya **oluşturulmaz**.
+- `get_result(db_path, id) -> dict`: `code` dahil bütün alanlar; yoksa (ya da dosya yoksa) `KeyError`.
+- `delete_result(db_path, id)`: siler; yoksa `KeyError`.
+- `daily_stats(equity) -> dict | None`: sermaye eğrisinin günlük getirilerinden (`pct_change().dropna()`) `sr_daily` (ortalama / standart sapma), `skew`, `kurt` (`kurt() + 3`), `n_days`; 30 günden az getiri ya da standart sapma 0 ise `None`. Değerler Python `float`/`int` (numpy türü değil).
+- `comparison(db_path, ids) -> list[dict]`: verilen sırada satırlar; her satır tam olarak şu anahtarlar: `id`, `created_at`, `kind`, `strategy`, `target`, `period`, `params`, `cost_bps`, `assumptions`, `start`, `end`, `total_return`, `sharpe`, `max_drawdown`, `trades`, `bench_total_return`, `bench_sharpe`, `excess_return` (= `total_return − bench_total_return`), `beat` (`sharpe > bench_sharpe`, Python `bool`; biri `None` ise `False`), `deflated_sharpe`, `n_trials`. Olmayan `id` → `KeyError`.
+  - `n_trials` = `max(count_trials(db_path, dönem), o dönemdeki geçmiş kaydı sayısı)` (dönem: satırın `period`'u; `count_trials` bütün kaynakları sayar).
+  - `deflated_sharpe`: satırın `stats`'ı yoksa `None`. Aynı dönemdeki `stats`'lı kayıt sayısı 2'den azsa `None`. Değilse `probabilistic_sharpe(sr_daily, expected_max_sharpe(n_trials, var_sr), n_days, skew, kurt)`; `var_sr` = aynı dönemdeki bütün `stats`'lı kayıtların `sr_daily` değerlerinin `numpy.var(..., ddof=1)`'i. Sonuç `float`.
+- Kendi testlerin `tests/test_history.py`'de: her madde; ayrıca iki ayrı veritabanı dosyasının birbirini etkilemediği ve aynı dosyaya art arda 50 kaydın sırasının korunduğu.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g113.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/results/history.py`, `tests/test_history.py`
+
+**Kapsam dışı:** `src/stratlab/results/db.py` (değişmez; `count_trials` oradan içe aktarılır), `src/stratlab/web/` altındaki her şey, ekran, sonuçların otomatik kaydı (G-117), sermaye eğrisinin saklanması.
+
+**Örnek girdi → çıktı:** `record_result(db, {...})` → `1`; `list_results(db)[0]["strategy"]` → `"Ortalama kesişimi"`; `comparison(db, [1])[0]["excess_return"]` → `0.12`.
+
+## [ ] G-117: Web ekranı: sonuç geçmişi ve karşılaştırma
+
+**Yapan:** Claude (Yağız onayı, 06.12). Ajan bu görevi almaz.
+
+Önce G-113 bitmeli.
+
+**Hedef:** Tek sembol, toplu test ve tarama sonuçları kendiliğinden geçmişe kaydedilsin; "Geçmiş" sayfasında listelensin, seçilenler yan yana (deflated Sharpe ile) karşılaştırılsın, silinebilsin.
+
+**Bitme şartı (test):**
+- API (`src/stratlab/web/history_api.py`): `GET /api/history`, `GET /api/history/{id}`, `DELETE /api/history/{id}` (kendi sayfamızdan), `POST /api/history/compare`. Test, toplu test ve tarama yolları başarılı sonucu `record_result` ile kaydeder.
+- Ekran: üst çubukta "Geçmiş" sayfası; tablo (tarih, strateji, hedef, dönem, getiri, Sharpe, al-tut); satır seçip "Karşılaştır"; "Kodu aç" stratejiyi editöre yükler; iki basışla silme.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/history_api.py`, `src/stratlab/web/app.py`, `src/stratlab/web/batch_api.py`, `src/stratlab/web/sweep_api.py`, `src/stratlab/web/static/js/history.js`, `src/stratlab/web/static/js/pages.js`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `tests/test_history_api.py`, `tests/tarayici/test_gecmis_sayfasi.py`
+
+**Kapsam dışı:** Sermaye eğrilerini saklama ve üst üste çizme, dışa aktarma.
+
+**Örnek girdi → çıktı:** iki test yap → "Geçmiş"te iki satır → ikisini seç, "Karşılaştır" → yan yana tablo.
+
 ## [x] G-111: Test varsayımları: ertesi gün açılışı, ödünç maliyeti, USD bazında ölçüm
 
 **Yapan:** Claude (Yağız onayı, 06.12). Ajan bu görevi almaz.
