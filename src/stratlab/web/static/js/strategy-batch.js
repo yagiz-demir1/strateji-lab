@@ -83,8 +83,16 @@ function renderNotes(result) {
   if (result.assumptions?.cash === 'rate') {
     notes.push(element('p', 'not', 'Nakit faizli: pozisyonda olmayan para faiz kazanır; Sharpe oranları faizin üstündeki getiriyle ölçüldü.'));
   }
+  const dataWarnings = Object.entries(result.data_warnings || {});
+  if (dataWarnings.length) {
+    // Veri temizliğinin notları (birim kırılması düzeltildi, şüpheli günler …): sonuçları yorumlarken önemli.
+    notes.push(element('p', 'uyari-kutusu', `Veri uyarısı (${dataWarnings.length} sembol): `
+      + dataWarnings.map(([symbol, texts]) => `${symbol}: ${texts.join(' ')}`).join(' · ')));
+  }
   if (result.failed.length) {
-    notes.push(element('p', 'not', `Geliştirme döneminde verisi olmayan semboller: ${result.failed.join(', ')}`));
+    const reasons = result.failed_reasons || {};
+    const listed = result.failed.map((symbol) => (reasons[symbol] ? `${symbol} (${reasons[symbol]})` : symbol));
+    notes.push(element('p', 'not', `Test edilemeyen semboller: ${listed.join('; ')}`));
   }
   notes.push(
     element('p', 'not', '"Al-tut\'tan iyi": Sharpe oranı o sembolü alıp tutmaktan yüksek. Portföy: her gün pozisyondaki '
