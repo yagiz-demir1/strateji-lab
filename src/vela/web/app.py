@@ -19,6 +19,8 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `POST /api/strategy/sweep`: Python stratejisinin parametre taraması (G-112, `sweep_api.py`).
 - `GET /api/quotes`: izleme listesi için son kapanış ve günlük değişim (G-114, `quotes_api.py`).
 - `/api/alarms...`: fiyat, koşul ve strateji alarmları (06.12, `alarms_api.py`).
+- `/api/custom-indicators...`: kendi göstergeleri (06.12, `custom_indicators_api.py`); `/api/indicators` ve
+  `/api/indicator` onları `ozel:<dosya>` adıyla da verir.
 - `/api/history...`: sonuç geçmişi ve karşılaştırma (G-117, `history_api.py`); test yolları sonucu kendiliğinden kaydeder.
 - `POST /api/strategy/test`: ekranda yazılan Python stratejisini seçili sembolde test eder (G-094). Kod çalıştıran
   istek sadece kendi sayfamızdan kabul edilir (`check_own_page`, KARARLAR 29.11). Test sabit final sınırına uyar:
@@ -57,6 +59,9 @@ from vela.strategies.sandbox import run_strategy_code
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.web.assumptions import Assumptions, measure_currency, measured, usd_window
 from vela.web.alarms_api import register_alarm_routes
+from vela.web.custom_indicators_api import (
+    custom_definitions, custom_indicator_response, register_custom_indicator_routes,
+)
 from vela.web.batch_api import register_batch_routes
 from vela.web.builder_api import register_builder_routes
 from vela.web.status_api import register_status_routes
@@ -295,6 +300,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         finally:
             lock.release()
 
+    def read_clean_candles(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
+        """Grafiğin gördüğü mumlar (göstergeler bunlarla hesaplanır, G-078) ve varsa uyarı."""
+        df, warning = read_or_download(symbol, timeframe)
+        return (clean_candles(df) if not df.empty else df), warning
+
     def _read_or_download_locked(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
         """Kilit alınmışken: depodaki mumlar ve varsa uyarı."""
         warning = None
@@ -374,7 +384,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             }
             for name in registry.names()
             for defn in [registry.get(name)]
-        ]
+        ] + custom_definitions()  # 06.12: kendi göstergeleri
 
     @app.get("/api/indicator")
     def indicator(  # async değil: indirme ve hesap sunucunun diğer isteklerini bekletmesin
@@ -391,6 +401,12 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
         if timeframe not in VALID_TIMEFRAMES:
             raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(VALID_TIMEFRAMES)}")
+
+        if name.startswith("ozel:"):  # 06.12: kayıtlı kendi göstergesi (kod ayrı süreçte çalışır)
+            check_own_page(request)
+            query = {k: v for k, v in request.query_params.items() if k not in ("symbol", "timeframe", "name")}
+            return custom_indicator_response(name, symbol, timeframe, query, read_candles=read_clean_candles,
+                                             unix_seconds=unix_seconds)
 
         try:
             defn = registry.get(name)
@@ -647,6 +663,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_quote_routes(app, read_daily=read_daily)
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
     register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page)  # 06.12: alarmlar
+    register_custom_indicator_routes(app, check_own_page=check_own_page, read_candles=read_clean_candles,
+                                     valid_timeframes=VALID_TIMEFRAMES)  # 06.12: kendi göstergeleri
     register_status_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # G-130: bugünkü durum
                            runner=research_runner)
 

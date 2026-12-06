@@ -506,6 +506,26 @@
   </form>
 </dialog>
 
+<dialog id="gosterge-editoru" class="pencere genis-pencere" aria-labelledby="gosterge-editor-baslik">
+  <form id="gosterge-editor-formu" novalidate>
+    <h2 id="gosterge-editor-baslik">Kendi göstergen</h2>
+    <div class="editor-ust">
+      <select id="gosterge-editor-kayitli" aria-label="Kayıtlı göstergeler"></select>
+      <span class="bosluk"></span>
+      <button type="button" id="gosterge-editor-sil" class="dugme" hidden>Sil</button>
+    </div>
+    <textarea id="gosterge-kodu" class="kod-alani" rows="14" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Python göstergesi"></textarea>
+    <p class="pencere-not">Fonksiyon <code>(f, g, p)</code> alır: <code>f</code> fiyatlar (f.close, f.high…), <code>g</code> hazır göstergeler (g.rsi(14), g.sma(20)…), <code>p</code> parametreler. Bir seri ya da <code>{"ad": seri}</code> sözlüğü döndürür. <code>panel="fiyat"</code> fiyatın üstüne, <code>"alt"</code> ayrı panele çizer. Kod ayrı süreçte, sınırlı izinle çalışır.</p>
+    <p id="gosterge-editor-durum" class="durum-satiri" role="status" data-durum="bos"></p>
+    <div class="pencere-dugmeleri">
+      <button type="button" id="gosterge-editor-dene" class="dugme">Dene</button>
+      <span class="bosluk"></span>
+      <button type="button" id="gosterge-editor-kapat" class="dugme">Kapat</button>
+      <button type="submit" id="gosterge-editor-kaydet" class="dugme birincil">Kaydet ve grafiğe ekle</button>
+    </div>
+  </form>
+</dialog>
+
 <footer class="atif"><span id="surum" class="surum"></span>Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. · Veriler: Yahoo Finance (gecikmeli, kişisel kullanım)</footer>
 </body>
 </html>

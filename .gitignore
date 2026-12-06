@@ -12,5 +12,6 @@ __pycache__/
 /veri/izleme_listeleri.json
 /veri/cizimler.json
 /veri/alarmlar.json
+/veri/gostergeler/
 # Gemini anahtarları (G-098): Yağız'ın bilgisayarında kalır, depoya girmez.
 /anahtarlar.env

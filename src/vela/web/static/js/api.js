@@ -170,3 +170,10 @@ export const setAlarmActive = (id, active) => sendJson('POST', `/api/alarms/${id
 export const deleteAlarm = (id) => sendJson('DELETE', `/api/alarms/${id}`);
 export const fetchAlarmEvents = () => getJson('/api/alarms/events');
 export const markAlarmEventsSeen = () => sendJson('POST', '/api/alarms/events/seen');
+
+// 06.12: kendi göstergeleri (G-132 hesabı; kod sunucuda ayrı süreçte çalışır).
+export const fetchCustomIndicators = () => getJson('/api/custom-indicators');
+export const fetchCustomIndicator = (file) => getJson(`/api/custom-indicators/${encodeURIComponent(file)}`);
+export const saveCustomIndicator = (code, overwrite = false) => sendJson('POST', '/api/custom-indicators', { code, overwrite });
+export const deleteCustomIndicator = (file) => sendJson('DELETE', `/api/custom-indicators/${encodeURIComponent(file)}`);
+export const tryCustomIndicator = (code, symbol, timeframe) => sendJson('POST', '/api/custom-indicators/try', { code, symbol, timeframe });

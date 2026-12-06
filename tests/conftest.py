@@ -39,6 +39,7 @@ def temporary_results_db(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_MAKRO_DIR", str(tmp_path / "makro"))
     # G-133: alarmlar depodaki veri/alarmlar.json'a değil geçici dosyaya yazılır.
     monkeypatch.setenv("VELA_ALARM_DOSYASI", str(tmp_path / "alarmlar.json"))
+    monkeypatch.setenv("VELA_GOSTERGE_DIR", str(tmp_path / "gostergeler"))  # 06.12: kendi göstergeleri
     return db_path
 
 

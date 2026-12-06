@@ -342,3 +342,52 @@ def run_strategy_code_grid(
         raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
     return {key: msg[key] for key in ("name", "direction", "params", "results", "lookahead")}
 
+
+
+def _worker_indicator(conn, code: str, prices: pd.DataFrame, params: Optional[Dict[str, Any]],
+                      memory_mb: Optional[int], check_lookahead: bool) -> None:
+    """Ayrı süreçte: kullanıcının göstergesi (G-132 `compile_indicator`) derlenir ve hesaplanır (06.12)."""
+    try:
+        import vela.indicators.builtin  # noqa: F401
+        from vela.indicators.custom import compile_indicator, lookahead_dates
+
+        _apply_memory_limit(memory_mb)
+        indicator = compile_indicator(code)
+        user_params = params or {}
+        values = indicator.compute(prices, **user_params)
+        lookahead = lookahead_dates(indicator, prices, **user_params) if check_lookahead else []
+        conn.send({"ok": True, "name": indicator.name, "panel": indicator.panel, "levels": list(indicator.levels),
+                   "params": {**indicator.params, **user_params}, "param_specs": indicator.param_specs(),
+                   "values": values, "lookahead": lookahead})
+    except BaseException as exc:
+        message, is_memory = _error_text(exc)
+        try:
+            conn.send({"ok": False, "error": message, "is_memory": is_memory})
+        except Exception:
+            pass
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def run_indicator_code(
+    code: str,
+    prices: pd.DataFrame,
+    params: Optional[Dict[str, Any]] = None,
+    timeout: float = 10.0,
+    memory_mb: int = 1024,
+    check_lookahead: bool = True,
+) -> dict[str, Any]:
+    """Kullanıcının gösterge kodunu ayrı süreçte, zaman ve bellek sınırlarıyla çalıştırır (06.12).
+
+    Döner: `name`, `panel` ("alt" | "fiyat"), `levels`, `params` (geçerli değerler), `param_specs`,
+    `values` (DataFrame: fiyat indeksiyle, her çıktı bir sütun), `lookahead` (geleceğe bakan günler).
+    İzin verilmeyen kod, derleme ya da hesap hatası → ValueError (Türkçe mesaj).
+    """
+    check_code(code)
+    msg = _run_in_subprocess(_worker_indicator, (code, prices, params, memory_mb, check_lookahead), timeout)
+    if not msg.get("ok"):
+        raise ValueError(msg.get("error", "Bilinmeyen gösterge hatası"))
+    return {key: msg[key] for key in ("name", "panel", "levels", "params", "param_specs", "values", "lookahead")}

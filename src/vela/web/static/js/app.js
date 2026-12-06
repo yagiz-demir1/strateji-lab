@@ -30,6 +30,7 @@ import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
 import { setupAlarmsPage } from './alarms.js';
+import { setupCustomIndicatorEditor } from './custom-indicators.js';
 import { onPageChange, currentPage, showPage } from './pages.js';
 
 const UP = '#26a69a';
@@ -350,6 +351,7 @@ async function start() {
     setupSearch();
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
+    setupCustomIndicatorEditor(); // 06.12: kendi göstergesi
   } catch (error) {
     console.error('Start error', error);
     setStatus('Başlatma hatası: ' + error.message, true);
