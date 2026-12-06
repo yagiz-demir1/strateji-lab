@@ -42,6 +42,13 @@ function renderButton() {
   if (current.borrow_bps > 0) parts.push(`ödünç ${current.borrow_bps}`);
   if (current.cash === 'none') parts.push('faizsiz'); // varsayılan (faizli) yazılmaz: araç çubuğu dar
   $('varsayimlar').textContent = `⚙ ${parts.join(' · ')}`; // kısa: araç çubuğu dar; tam ad düğmenin ipucunda
+  // Başka sayfalardaki özetler (ör. araştırma ayarları, G-123): seçimin tam adı.
+  for (const summary of document.querySelectorAll('[data-varsayim-ozeti]')) summary.textContent = assumptionsLabel();
+}
+
+function openDialog() {
+  fillForm(); // her açılışta kayıtlı seçim: iptal edilen değişiklik geri alınmış olur
+  $('varsayim-penceresi').showModal();
 }
 
 function fillForm() {
@@ -74,10 +81,9 @@ export function setupAssumptions() {
     }
   } catch { /* bozuk kayıt: varsayılanlar */ }
   renderButton();
-  $('varsayimlar').addEventListener('click', () => {
-    fillForm(); // her açılışta kayıtlı seçim: iptal edilen değişiklik geri alınmış olur
-    $('varsayim-penceresi').showModal();
-  });
+  $('varsayimlar').addEventListener('click', openDialog);
+  // Aynı pencereyi açan başka düğmeler (araştırma sayfasındaki "Varsayımlar", G-123).
+  for (const button of document.querySelectorAll('[data-varsayim-ac]')) button.addEventListener('click', openDialog);
   $('varsayim-formu').addEventListener('submit', (event) => {
     event.preventDefault();
     apply();

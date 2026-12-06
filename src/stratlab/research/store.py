@@ -36,17 +36,23 @@ def _connect(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    # G-123: eski veritabanlarında oturumun test varsayımları sütunu yok; eklenir (eski oturumlarda NULL kalır).
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(research_sessions)")}
+    if "assumptions" not in columns:
+        conn.execute("ALTER TABLE research_sessions ADD COLUMN assumptions TEXT")
+        conn.commit()
     return conn
 
 
 def create_session(db_path: str, request: str, universe: list[str], universe_name: str, budget: int,
-                   cost_bps: float) -> int:
-    """Yeni oturum (`calisiyor`) ve id'si."""
+                   cost_bps: float, assumptions: dict | None = None) -> int:
+    """Yeni oturum (`calisiyor`) ve id'si. `assumptions`: test varsayımları (G-123); None = eski hesap."""
     with closing(_connect(db_path)) as conn:
         cursor = conn.execute(
             "INSERT INTO research_sessions (created_at, request, universe, universe_name, budget, cost_bps, status,"
-            " message) VALUES (?, ?, ?, ?, ?, ?, 'calisiyor', '')",
-            (_now(), request, json.dumps(universe, ensure_ascii=False), universe_name, int(budget), float(cost_bps)))
+            " message, assumptions) VALUES (?, ?, ?, ?, ?, ?, 'calisiyor', '', ?)",
+            (_now(), request, json.dumps(universe, ensure_ascii=False), universe_name, int(budget), float(cost_bps),
+             json.dumps(assumptions) if assumptions is not None else None))
         conn.commit()
         return cursor.lastrowid
 
@@ -62,6 +68,7 @@ def update_session(db_path: str, session_id: int, status: str, message: str = ""
 def _session_row(row: sqlite3.Row) -> dict:
     data = dict(row)
     data["universe"] = json.loads(data["universe"] or "[]")
+    data["assumptions"] = json.loads(data["assumptions"]) if data.get("assumptions") else None
     return data
 
 

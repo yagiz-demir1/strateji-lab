@@ -234,6 +234,16 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .aday-tablosu tbody tr.secili { background: var(--kenar); }
 .aday-tablosu td:first-child { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .karar { font-size: 12px; }
+/* G-123: adayın öteki nakit varsayımıyla (faizli ↔ faizsiz) sonucu; asıl satırın altında, soluk */
+.aday-tablosu tr.karsilastirma-satiri td { color: var(--soluk); font-size: 12px; padding-top: 0; border-top: 0; }
+.aday-tablosu tr.karsilastirma-satiri td:first-child { padding-left: 22px; }
+.karsilastirma-secimi { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+/* Araştırma ayarları yan yana dizilir: .ayar-satiri adı aşağıda gösterge penceresinin ızgarası için de kullanılıyor ve
+   o kural burayı da eziyordu (evren kutusu satırı kaplıyor, sayı kutuları sıkışıyordu). */
+#arastirma-ayarlar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12px; }
+#arastirma-ayarlar[hidden] { display: none; }
+#arastirma-ayarlar select, #arastirma-ayarlar input[type="number"] { width: auto; }
+#arastirma-ayarlar .kucuk-kontrol.sayi { width: 56px; }
 .karar.hazir { color: var(--yukari); }
 .karar.ciddi { color: #ff8a80; }
 .karar.zayif, .karar.hata { color: var(--soluk); }
@@ -253,6 +263,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .denetimler .dikkat .isaret { color: #f5d27a; }
 .denetimler .olumsuz .isaret { color: var(--asagi); }
 .denetimler .bekliyor .isaret { color: var(--soluk); }
+.denetimler .bilgi .isaret, .denetimler .bilgi { color: var(--soluk); }
 .detay-dugmeleri { display: flex; gap: 8px; flex-wrap: wrap; }
 #final-test-et[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; border-color: #6b1f1f; }
 .cizim-metin-girisi {

@@ -10,7 +10,6 @@ sembollerinde çalıştırır; sembol başına sonucu al-tut'la yan yana döndü
 """
 
 import statistics
-from collections import Counter
 from typing import Callable
 
 import pandas as pd
@@ -18,17 +17,16 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import stratlab.ui.watchlists as watchlists
-from stratlab.data.cash import cash_series
 from stratlab.data.symbols import get_symbol
 from stratlab.engine.backtest import run_backtest, run_buy_and_hold
-from stratlab.engine.portfolio import align_closes
 from stratlab.metrics import equity_metrics, finite_or_none, trade_count
 from stratlab.research.evaluate import evaluate_candidate
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import check_code, run_strategy_code_many
 from stratlab.ui.saved_strategies import MAX_CODE
-from stratlab.web.assumptions import Assumptions, measure_currency, measured, symbol_currency, usd_per_unit
+from stratlab.web.assumptions import Assumptions, measure_currency, measured
 from stratlab.web.history_api import remember
+from stratlab.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from stratlab.web.real_returns import inflation_between, real_return
 from stratlab.web.research_api import final_boundary
 
@@ -172,32 +170,17 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 "period": "gelistirme", "source": "ekran",
             })
 
-        # Portföy özeti kapanış fiyatlarıyla hesaplanır. Ertesi gün açılışı seçiliyse pozisyonlar bir gün
-        # geciktirilir (işlem ertesi günün kapanışında): portföy motorunda açılış fiyatı yok, bu en yakın temkinli hesap.
-        portfolio_positions = positions
-        if body.assumptions.execution == "next_open":
-            portfolio_positions = {symbol: series.shift(1).fillna(0) for symbol, series in positions.items()}
-            notes.append("Portföy özeti: işlemler ertesi günün kapanışında varsayıldı (portföy hesabında açılış fiyatı yok).")
+        # Portföy özeti (G-123: araştırmayla ortak hesap, `portfolio_measure`): kapanış fiyatıyla; ertesi gün açılışı
+        # seçiliyse pozisyonlar bir gün geciktirilir; boştaki para faiz kazanır, Sharpe ölçüm parasının faizine göre.
+        portfolio_positions, lag_notes = lag_for_execution(positions, body.assumptions)
+        notes += lag_notes
         if body.assumptions.currency == "USD":
             notes.append("Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.")
         if body.assumptions.borrow_bps:
             notes.append("Portföy özeti ödünç maliyetini içermez; sembol satırları içerir.")
-        # G-122: portföyde boştaki para da faiz kazanır; Sharpe ölçüm parasının faizine göre. Para birimi: sembollerin
-        # çoğunluğununki (evrenler genelde tek para birimlidir).
-        aligned = align_closes(measured_frames).index
-        majority = Counter(symbol_currency(symbol) for symbol in measured_frames).most_common(1)[0][0]
-        sample = next(symbol for symbol in measured_frames if symbol_currency(symbol) == majority)
-        portfolio_currency = measure_currency(sample, body.assumptions)
-        cash_returns = risk_free = None
-        if body.assumptions.cash == "rate":
-            try:
-                rate = usd_per_unit(sample, aligned, read_daily) if portfolio_currency != majority else None
-                cash = cash_series(aligned, majority, portfolio_currency, usd_per_unit=rate)
-                cash_returns, risk_free = cash["idle"], cash["risk_free"]
-            except ValueError as exc:
-                notes.append(f"Portföy özeti nakit faizi olmadan hesaplandı: {exc}")
-            if len({symbol_currency(symbol) for symbol in measured_frames}) > 1:
-                notes.append(f"Portföy özeti: semboller farklı para birimlerinde; nakit faizi {majority} üzerinden hesaplandı.")
+        portfolio_currency = portfolio_currencies(measured_frames, body.assumptions)[1]
+        cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, body.assumptions, read_daily)
+        notes += [text for text in cash_notes if text not in notes]  # faiz verisi notu satırlardan gelmiş olabilir
         portfolio = evaluate_candidate(measured_frames, portfolio_positions, body.cost_bps,
                                        cash_returns=cash_returns, risk_free=risk_free)
         portfolio_info, portfolio_real_note = inflation_between(portfolio["first_date"], portfolio["last_date"],

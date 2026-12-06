@@ -22,7 +22,10 @@ from stratlab.research import store
 from stratlab.research.gemini import GeminiProposer, QuotaExhausted
 from stratlab.research.keys import key_file, load_keys
 from stratlab.research.session import final_test, run_session, session_summary
+from stratlab.research.evaluate import evaluate_candidate
 from stratlab.strategies.sandbox import run_strategy_code_many
+from stratlab.web.assumptions import Assumptions
+from stratlab.web.portfolio_measure import evaluate_universe
 from stratlab.validation.holdout import holdout_start
 
 FINAL_YEARS = 2
@@ -34,6 +37,8 @@ class ResearchStart(BaseModel):
     universe: str
     budget: int = Field(default=40, ge=1, le=100)
     cost_bps: float = Field(default=10.0, ge=0, le=500)
+    # G-123: ekrandaki testlerle aynı varsayımlar; verilmezse eski hesap (kapanışta işlem, faizsiz).
+    assumptions: Assumptions = Field(default_factory=Assumptions)
 
 
 def final_boundary(frames: dict[str, pd.DataFrame]) -> pd.Timestamp:
@@ -82,6 +87,17 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 frames[symbol] = frame
         return frames, failed
 
+    def evaluator_for(session: dict) -> Callable:
+        """Oturumun varsayımlarıyla aday hesabı; her aday ayrıca öteki nakit varsayımıyla da ölçülür (karşılaştırma).
+
+        Varsayımı kayıtlı olmayan eski oturumlarda eski hesap (`evaluate_candidate`) kullanılır.
+        """
+        if not session.get("assumptions"):
+            return evaluate_candidate
+        assumptions = Assumptions(**session["assumptions"])
+        return lambda frames, positions, cost_bps: evaluate_universe(
+            frames, positions, cost_bps, assumptions, read_daily, compare_cash=True)
+
     def background(session_id: int, symbols: list[str], proposer, stop: threading.Event) -> None:
         try:
             frames, failed = load_frames(symbols, session_id)
@@ -92,7 +108,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             development = {s: df[df.index < boundary] for s, df in frames.items() if (df.index < boundary).any()}
             note = f"Yüklenemeyen semboller: {', '.join(failed)}. " if failed else ""
             store.update_session(results_db, session_id, "calisiyor", f"{note}Adaylar isteniyor…")
-            run_session(results_db, session_id, proposer, development, stop=stop, runner=run_code)
+            run_session(results_db, session_id, proposer, development, stop=stop, runner=run_code,
+                        evaluator=evaluator_for(store.get_session(results_db, session_id)))
         except Exception as exc:  # beklenmeyen hata da oturumda görünsün
             store.update_session(results_db, session_id, "hata", str(exc))
         finally:
@@ -138,7 +155,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         with guard:
             if active["session"] is not None:
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")
-            session_id = store.create_session(results_db, text, symbols, body.universe, body.budget, body.cost_bps)
+            session_id = store.create_session(results_db, text, symbols, body.universe, body.budget, body.cost_bps,
+                                              assumptions=body.assumptions.model_dump())
             stop = threading.Event()
             thread = threading.Thread(target=background, args=(session_id, symbols, proposer, stop), daemon=True)
             active.update(session=session_id, stop=stop, thread=thread)
@@ -190,6 +208,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             raise HTTPException(502, "Evrendeki sembollerin verisi yüklenemedi.")
         boundary = final_boundary(frames).date().isoformat()
         try:
-            return final_test(results_db, candidate_id, frames, boundary, runner=run_code)
+            return final_test(results_db, candidate_id, frames, boundary, runner=run_code,
+                              evaluator=evaluator_for(session))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None

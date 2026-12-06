@@ -8,10 +8,13 @@ import {
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { percent, decimal, isoDay } from './format.js';
 import { $, element } from './dom.js';
+import { getAssumptions, assumptionsLabel } from './assumptions.js';
 
 const POLL_MS = 2000;
 const CONFIRM_MS = 4000;
 const DSR_THRESHOLD = 0.95;
+const COMPARE_KEY = 'stratlab.arastirma.karsilastir'; // "0" ise faizli/faizsiz karşılaştırma satırları gizli
+const CASH_NAMES = { rate: 'faizli', none: 'faizsiz' };
 const STATUS_NAMES = { calisiyor: 'çalışıyor', bitti: 'bitti', durduruldu: 'durduruldu', hata: 'hata' };
 const DECISION_CLASSES = {
   'final testine hazır': 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata',
@@ -127,6 +130,10 @@ function renderStatus(data) {
       + `(${isoDay(data.period.cutoff)} ve sonrası final, kilitli)`));
   }
   items.push(statusItem('Yöntem', 'kayan pencere 3/1 yıl, deflated Sharpe, geleceğe bakma testi'));
+  // G-123: oturumun test varsayımları; kayıtlı değilse eski hesap (kapanışta işlem, faizsiz).
+  items.push(statusItem('Varsayımlar', session.assumptions
+    ? `${assumptionsLabel(session.assumptions)}${session.assumptions.cash === 'rate' ? '' : ' · nakit faizsiz'}`
+    : 'eski hesap (kapanışta işlem, nakit faizsiz)'));
   if (data.model) items.push(statusItem('Model', data.model));
   if (session.message) items.push(element('span', '', session.message));
   status.replaceChildren(...items);
@@ -143,9 +150,26 @@ function windowsText(result) {
   return `${windows.filter((w) => w.beat).length}/${windows.length}`;
 }
 
+/** Adayın öteki nakit varsayımıyla (faizli ↔ faizsiz) satırı; asıl satırın hemen altında (G-123). */
+function comparisonRow(candidate) {
+  const alt = candidate.result.alt;
+  const row = element('tr', `karsilastirma-satiri${candidate.id === page.selected ? ' secili' : ''}`);
+  row.dataset.karsilastirma = String(candidate.id);
+  row.append(
+    element('td', '', `↳ ${CASH_NAMES[alt.cash]} hesap`),
+    element('td', '', decimal(alt.metrics.sharpe)),
+    element('td', '', percent(alt.metrics.total_return - alt.benchmark.total_return, true)),
+    element('td', '', windowsText(alt)),
+    element('td', '', decimal(candidate.alt_deflated_sharpe)),
+    element('td', 'karar', capital(candidate.alt_decision ?? '–')),
+  );
+  return row;
+}
+
 function renderTable(candidates) {
   const body = $('aday-tablosu').querySelector('tbody');
-  const rows = candidates.map((candidate) => {
+  const compare = $('arastirma-karsilastir').checked;
+  const rows = candidates.flatMap((candidate) => {
     const row = element('tr', candidate.id === page.selected ? 'secili' : '');
     row.dataset.aday = String(candidate.id);
     const result = candidate.result;
@@ -160,11 +184,14 @@ function renderTable(candidates) {
       element('td', '', decimal(candidate.deflated_sharpe)),
       element('td', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)),
     );
-    row.addEventListener('click', () => {
-      page.selected = candidate.id;
-      render();
-    });
-    return row;
+    const pair = compare && result?.alt ? [row, comparisonRow(candidate)] : [row];
+    for (const item of pair) {
+      item.addEventListener('click', () => {
+        page.selected = candidate.id;
+        render();
+      });
+    }
+    return pair;
   });
   if (rows.length === 0) {
     const row = element('tr');
@@ -222,11 +249,21 @@ function checks(candidate, trials) {
   list.append(check(cost.excess_at_double > 0 ? 'tamam' : 'dikkat', cost.excess_at_double > 0 ? '✓' : '!',
     `İşlem maliyeti ${cost.double_cost_bps} bps olunca al-tut'a fark ${percent(cost.excess, true)} → `
     + `${percent(cost.excess_at_double, true)}`));
+  if (result.alt) { // G-123: aynı adayın öteki nakit varsayımıyla sonucu (karar asıl hesaba göre verilir)
+    const { alt } = result;
+    list.append(check('bilgi', '≈', `${capital(CASH_NAMES[alt.cash])} hesapla: getiri ${percent(alt.metrics.total_return, true)} `
+      + `(asıl hesapta ${percent(result.metrics.total_return, true)}), Sharpe ${decimal(alt.metrics.sharpe)} `
+      + `(asıl ${decimal(result.metrics.sharpe)}), deflated Sharpe ${decimal(candidate.alt_deflated_sharpe)} → ${candidate.alt_decision}`));
+  }
+  for (const text of result.notes ?? []) list.append(check('bilgi', 'i', text));
   if (candidate.final) {
     const final = candidate.final;
+    const altText = final.alt
+      ? `; ${CASH_NAMES[final.alt.cash]} hesapla getiri ${percent(final.alt.metrics.total_return, true)}, Sharpe ${decimal(final.alt.metrics.sharpe)}`
+      : '';
     list.append(check(final.metrics.total_return > final.benchmark.total_return ? 'tamam' : 'olumsuz', '■',
       `Final dönem (${isoDay(final.first_date)} – ${isoDay(final.last_date)}): getiri ${percent(final.metrics.total_return, true)}, `
-      + `al-tut ${percent(final.benchmark.total_return, true)}, Sharpe ${decimal(final.metrics.sharpe)}`));
+      + `al-tut ${percent(final.benchmark.total_return, true)}, Sharpe ${decimal(final.metrics.sharpe)}${altText}`));
   } else {
     list.append(check('bekliyor', '○', 'Final dönem: henüz açılmadı'));
   }
@@ -352,6 +389,7 @@ async function start() {
       universe: $('arastirma-evren').value,
       budget: Number.isFinite(budget) ? budget : 40,
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
+      assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
     });
     page.sessionId = sessionId;
     page.selected = null;
@@ -391,6 +429,12 @@ export function setupResearchPage() {
   $('arastirma-durdur').addEventListener('click', stop);
   $('arastirma-istegi').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') start();
+  });
+  const compare = $('arastirma-karsilastir');
+  try { compare.checked = localStorage.getItem(COMPARE_KEY) !== '0'; } catch { /* saklama kapalı: varsayılan açık */ }
+  compare.addEventListener('change', () => {
+    try { localStorage.setItem(COMPARE_KEY, compare.checked ? '1' : '0'); } catch { /* seçim bu oturumda geçerli */ }
+    if (page.data) renderTable(page.data.candidates);
   });
   const settingsButton = $('arastirma-ayarlar-dugmesi');
   settingsButton.addEventListener('click', () => {
