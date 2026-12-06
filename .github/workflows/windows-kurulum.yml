@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   kurulum:
-    if: github.repository == 'yagiz-demir1/strateji-lab' # yedek deposunda çalışmaz
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

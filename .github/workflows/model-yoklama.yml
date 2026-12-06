@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   yokla:
-    if: github.repository == 'yagiz-demir1/strateji-lab' # yedek deposunda çalışmaz
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -39,7 +39,7 @@ jobs:
         run: python3 .github/ajan/model_yoklama.py "$MODELLER" "$SINIR" | tee -a "$GITHUB_STEP_SUMMARY"
 
   cursor:
-    if: github.repository == 'yagiz-demir1/strateji-lab' # yedek deposunda çalışmaz
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
