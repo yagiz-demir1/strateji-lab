@@ -529,3 +529,5 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 @media (max-width: 1500px) { .ust .kullanici { display: none; } }
 /* Bir sayfada birden çok tablo (alarmlar, piyasa, ileri test): tablolar sıkışmaz, sütun kayar. */
 :is(#alarmlar, #piyasa, #ileri) .aday-kolonu > * { flex: none; }
+/* Strateji paneli (06.12): sekmede kullanılmayan ayarlar gizlenir. */
+.alt-sekmeler .alan-etiketi[hidden], .alt-sekmeler .dugme[hidden] { display: none; }

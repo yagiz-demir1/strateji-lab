@@ -95,7 +95,23 @@ const TABS = {
   bugun: 'alt-bugun', // G-130: bugünkü durum
 };
 
+// Üstteki ayarlardan hangisi hangi sekmede işe yarar (06.12): kullanılmayan ayar o sekmede gösterilmez.
+// Toplu test ve tarama hep geliştirme dönemindedir; Durum ve Kayıtlılar test yapmaz.
+const TAB_SETTINGS = {
+  kod: ['donem', 'maliyet', 'varsayim'], sonuc: ['donem', 'maliyet', 'varsayim'],
+  islemler: ['donem', 'maliyet', 'varsayim'], toplu: ['maliyet', 'varsayim'], param: ['maliyet', 'varsayim'],
+  kayitli: [], bugun: [],
+};
+
+function showTabSettings(name) {
+  const used = TAB_SETTINGS[name] ?? [];
+  $('strateji-donem').closest('label').hidden = !used.includes('donem');
+  $('strateji-maliyet').closest('label').hidden = !used.includes('maliyet');
+  $('varsayimlar').hidden = !used.includes('varsayim');
+}
+
 function showTab(name) {
+  showTabSettings(name);
   for (const button of document.querySelectorAll('[data-alt-sekme]')) {
     const selected = button.dataset.altSekme === name;
     button.classList.toggle('secili', selected);
