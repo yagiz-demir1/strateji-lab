@@ -35,6 +35,19 @@ jobs:
       ONERI: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Teşhis (geçici)
+        run: |
+          dene() { echo "=== $1"; shift; curl -sS -m 40 -o /tmp/t.txt -w "http=%{http_code} sure=%{time_total}s boyut=%{size_download}\n" "$@" || true; head -c 600 /tmp/t.txt; echo; echo "..."; tail -n 3 /tmp/t.txt; echo; rm -f /tmp/t.txt; }
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+          dene "FRED curl" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL&cosd=2025-01-01"
+          dene "FRED tarayici UA" -A "$UA" -H "Accept: text/csv,*/*" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL&cosd=2025-01-01"
+          dene "FRED http1.1" --http1.1 -A "$UA" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=TURCPIALLMINMEI&cosd=2024-06-01"
+          O="https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0"
+          dene "OECD TUR" "$O/TUR.M.N.CPI.IX._T.N._Z?startPeriod=2025-06&format=csvfile"
+          dene "OECD USA" "$O/USA.M.N.CPI.IX._T.N._Z?startPeriod=2025-06&format=csvfile"
+          dene "OECD EA20+DEU+GBR" "$O/EA20+DEU+GBR.M.N.CPI.IX._T.N._Z?startPeriod=2026-06&format=csvfile"
+          dene "OECD TUR hepsi (boyut)" "$O/TUR.M.N.CPI.IX._T.N._Z?format=csvfile"
+
       - uses: ./.github/actions/kurulum
 
       - name: Açık makro önerisi var mı?
