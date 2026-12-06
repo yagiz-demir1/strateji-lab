@@ -238,7 +238,7 @@ a:hover { color: #ffffff; }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme, #log-olcek) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="alarmlar"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme, #log-olcek) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -486,3 +486,13 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #karsilastirma-matrisi td:nth-child(2) { max-width: 140px; overflow: hidden; text-overflow: ellipsis; text-align: left; color: var(--ikincil); }
 .toplu-kontroller { flex-wrap: wrap; row-gap: 6px; }
 .toplu-kontroller .dugme { white-space: nowrap; }
+
+/* Alarmlar sayfası (06.12) */
+.rozet { display: inline-block; min-width: 16px; margin-left: 4px; padding: 0 5px; border-radius: 8px; color: #fff; background: var(--asagi); font-size: 11px; line-height: 16px; text-align: center; }
+.rozet[hidden] { display: none; }
+.alarm-formu { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.alarm-formu label { display: flex; flex-direction: column; gap: 3px; color: var(--soluk); font-size: 12px; }
+.alarm-formu label[hidden] { display: none; }
+.alarm-formu label.kutu-etiketi { flex-direction: row; align-items: center; }
+.alarm-formu :is(input[type="text"], input[type="number"], select) { padding: 5px 8px; color: #fff; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; }
+#alarm-olaylari tr.yeni td { color: #fff; font-weight: 600; }

@@ -161,3 +161,12 @@ export const fetchQuotes = (symbols) => getJson(`/api/quotes?symbols=${encodeURI
 export function fetchVersion() {
   return getJson('/api/surum');
 }
+
+// 06.12: alarmlar (G-133 kaydı; kontrol gün sonu verisiyle).
+export const fetchAlarms = () => getJson('/api/alarms');
+export const addAlarm = (spec) => sendJson('POST', '/api/alarms', spec);
+export const checkAlarms = () => sendJson('POST', '/api/alarms/check');
+export const setAlarmActive = (id, active) => sendJson('POST', `/api/alarms/${id}/active`, { active });
+export const deleteAlarm = (id) => sendJson('DELETE', `/api/alarms/${id}`);
+export const fetchAlarmEvents = () => getJson('/api/alarms/events');
+export const markAlarmEventsSeen = () => sendJson('POST', '/api/alarms/events/seen');

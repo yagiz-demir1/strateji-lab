@@ -29,6 +29,7 @@ import { setupDrawings } from './drawings.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
+import { setupAlarmsPage } from './alarms.js';
 import { onPageChange, currentPage, showPage } from './pages.js';
 
 const UP = '#26a69a';
@@ -331,6 +332,7 @@ async function start() {
   setupResearchPage();
   setupScannerPage({ onOpenSymbol: selectSymbol });
   setupHistoryPage(); // G-117
+  setupAlarmsPage(); // 06.12: alarmlar
   onPageChange((now) => {
     if (applyingHistory) return; // G-106: geri/ileride sekmeyi geçmiş kaydı belirler; yeni kayıt da açılmaz
     if (now === null && state.tab !== 'grafik') { // grafiğe dönüşte grafik sekmesi (strateji paneli görünür)

@@ -1,0 +1,95 @@
+"""Alarmlar sayfası (06.12): kurma, kontrol, tetiklenme listesi ve sayı rozeti, aç/kapa, silme."""
+
+from sunucu import END, START, fake_source
+
+from vela.ui.alarms import trigger_dates
+
+ROWS = "#alarm-tablosu tbody tr[data-id]"
+EVENTS = "#alarm-olaylari tbody tr"
+
+
+def open_alarms(app):
+    app.page.click("#sayfa-alarmlar")
+    app.page.wait_for_selector("#alarmlar", state="visible")
+    app.page.wait_for_function("() => !document.getElementById('alarm-tablosu').innerText.includes('Yükleniyor')")
+
+
+def test_price_alarm_is_added_toggled_and_deleted(app):
+    app.open()
+    open_alarms(app)
+    assert app.page.is_hidden("#grafik")  # ana ekran gizli
+    assert "Henüz alarm yok" in app.page.inner_text("#alarm-tablosu")
+    assert app.page.input_value("#alarm-sembol") == "THYAO.IS"  # grafikteki sembol
+    assert float(app.page.input_value("#alarm-seviye")) > 0  # son kapanış
+
+    app.page.fill("#alarm-seviye", "123.5")
+    app.page.select_option("#alarm-yon", "altina")
+    app.page.fill("#alarm-not", "destek")
+    app.page.click("#alarm-ekle")
+    app.page.wait_for_selector(ROWS)
+    row = app.page.locator(ROWS).nth(0).inner_text()
+    assert "THYAO.IS" in row and "123.5" in row and "destek" in row
+    assert app.page.get_attribute("#alarm-durum", "data-durum") == "tamam"
+
+    app.page.uncheck(f"{ROWS} input[data-islem='ac-kapa']")
+    app.page.wait_for_function("() => fetch('/api/alarms').then(r => r.json()).then(b => !b.alarms[0].active)")
+
+    app.page.click(f"{ROWS} button[data-islem='sil']")
+    app.page.click(f"{ROWS} button[data-islem='sil']")  # iki basışlı onay
+    app.page.wait_for_function("() => document.getElementById('alarm-tablosu').innerText.includes('Henüz alarm yok')")
+    assert app.problems == []
+
+
+def test_form_errors_and_kind_fields(app):
+    app.open()
+    open_alarms(app)
+    assert app.page.is_hidden("#alarm-formul")
+    app.page.select_option("#alarm-tur", "kosul")
+    assert app.page.is_visible("#alarm-formul") and app.page.is_hidden("#alarm-seviye")
+    app.page.click("#alarm-ekle")
+    assert "Koşulu yaz" in app.page.inner_text("#alarm-durum")
+    app.page.fill("#alarm-formul", "rsi(14) <")  # sunucu formülü reddeder (400)
+    app.page.click("#alarm-ekle")
+    app.page.wait_for_function("() => document.getElementById('alarm-durum').innerText.includes('Geçersiz formül')")
+    app.page.select_option("#alarm-tur", "strateji")
+    assert app.page.is_visible("#alarm-strateji")
+    app.page.click("#alarm-ekle")
+    assert "strateji kaydet" in app.page.inner_text("#alarm-durum")
+    # 400 cevabı beklenen; başka sorun olmamalı
+    assert [p for p in app.problems if "/api/alarms" not in p and "400 (Bad Request)" not in p] == []
+
+
+def test_check_shows_events_and_badge(app):
+    app.open()
+    # Geçmiş tarihli koşul alarmı; beklenen günler sahte veriden aynı kuralla hesaplanır.
+    prices = fake_source("AAPL", START, END)
+    level = round(float(prices["close"]["2026-10-01":].median()), 2)
+    expected = trigger_dates({"kind": "kosul", "formula": f"close > {level}", "created_at": "2026-10-01"}, prices)
+    assert expected  # sahte veride en az bir kez kesişir
+    app.page.evaluate("""(level) => fetch('/api/alarms', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: 'AAPL', kind: 'kosul', formula: `close > ${level}`, created: '2026-10-01' }) })""",
+                      level)
+    app.page.click("#sayfa-alarmlar")
+    app.page.wait_for_selector(ROWS)
+    app.page.click("#alarm-kontrol")
+    app.page.wait_for_function("() => document.getElementById('alarm-durum').dataset.durum === 'tamam'")
+    assert f"1 alarm kontrol edildi, {len(expected)} yeni tetiklenme" in app.page.inner_text("#alarm-durum")
+    app.page.wait_for_function("(n) => document.querySelectorAll('#alarm-olaylari tbody tr').length === n",
+                               arg=len(expected))
+    event = app.page.locator(EVENTS).nth(0).inner_text()
+    assert "AAPL" in event and expected[-1] in event  # en yeni üstte
+    assert "2026-11-27" in app.page.locator(ROWS).nth(0).inner_text()  # son kontrol günü
+    # Sayfa açıkken olaylar görüldü sayılır: rozet gizli.
+    app.page.wait_for_function("() => document.getElementById('alarm-sayisi').hidden")
+
+    # Görülmemiş olay varken grafiğe dönülünce yeniden açılışta rozet görünür.
+    app.page.click("#alarmlar-geri")
+    app.page.evaluate("""() => fetch('/api/alarms/1/active', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: false }) })""")
+    app.page.evaluate("""(level) => fetch('/api/alarms', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: 'AAPL', kind: 'kosul', formula: `close > ${level}`, created: '2026-10-01' }) })
+      .then(() => fetch('/api/alarms/check', { method: 'POST' }))""", level)
+    app.page.reload()
+    app.page.wait_for_function("() => !document.getElementById('alarm-sayisi').hidden")
+    assert app.page.inner_text("#alarm-sayisi") == str(len(expected))
+    assert app.problems == []
