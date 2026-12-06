@@ -35,6 +35,10 @@ böylece testler geleceğe bakmaz. Reel getiri (enflasyondan arındırılmış s
   serisinde Türkiye 2025'te bitiyor (TÜİK 2026'da yeni sınıflamaya geçti). Yeni akış aynı baz yılıyla (2015=100) sürüyor.
   Başka bir ülke de eski akışta güncellenmeyi bırakırsa serisi eskir; o zaman reel getiri hesaplanmaz, ekranda not
   düşülür ve katalogdaki kod yeni akışa çevrilir.
+- **Birleşik Krallık serisi CPIH'dir:** OECD'deki `GBR.M.N.CPI.IX._T.N._Z` anahtarı ONS'un konut maliyetlerini
+  (ev sahibinin kira eşdeğeri, belediye vergisi) içeren endeksi CPIH ile örtüşüyor, manşet CPI ile değil.
+  Dosyadaki yıllık oranlar: 2022-12 %9,2, 2023-12 %4,2, 2024-12 %3,5 (CPIH; manşet CPI aynı aylarda %10,5, %4,0, %2,5).
+  Reel getiri GBP varlıklarda bu endeksle hesaplanır; manşet CPI gerekirse katalogdaki kod değiştirilir.
 - **EUR için Almanya:** euro bölgesi ortalaması yerine Almanya TÜFE'si kullanılır (evrendeki EUR varlıklar DAX
   hisseleri; kullanıcı Almanya'da yaşıyor).
 - **Eksik veride hesap yok:** seri testin sonunu kapsamıyorsa son değer ileri taşınıp enflasyon sıfırmış gibi
