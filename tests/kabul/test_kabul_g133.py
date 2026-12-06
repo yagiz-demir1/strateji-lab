@@ -1,6 +1,6 @@
 """G-133 kabul testi: alarmlar, kayıt ve tetiklenme (Claude yazdı, 06.12).
 
-Ajan bu dosyayı değiştiremez. `stratlab/ui/alarms.py` yazılana kadar bütün dosya atlanır.
+Ajan bu dosyayı değiştiremez. `vela/ui/alarms.py` yazılana kadar bütün dosya atlanır.
 """
 
 import json
@@ -9,7 +9,7 @@ from datetime import datetime
 import pandas as pd
 import pytest
 
-alarms = pytest.importorskip("stratlab.ui.alarms")
+alarms = pytest.importorskip("vela.ui.alarms")
 
 CREATED = datetime(2026, 11, 3, 12, 0)
 INDEX = pd.bdate_range("2026-11-02", periods=10)  # 2–6 ve 9–13 Kasım
@@ -19,7 +19,7 @@ CLOSES = [100.0, 101.0, 99.0, 102.0, 105.0, 104.0, 98.0, 97.0, 103.0, 106.0]
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     path = tmp_path / "alarmlar.json"
-    monkeypatch.setenv("STRATLAB_ALARM_DOSYASI", str(path))
+    monkeypatch.setenv("VELA_ALARM_DOSYASI", str(path))
     return path
 
 

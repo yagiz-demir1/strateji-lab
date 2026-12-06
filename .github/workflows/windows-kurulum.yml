@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   kurulum:
-    if: github.repository == 'yagiz-demir1/strateji-lab' # yedek deposunda çalışmaz
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -86,12 +86,12 @@ jobs:
       - name: Bozuk kurulum (paket silinmiş) kur.bat ile onarılır
         shell: cmd
         run: |
-          python -m pip uninstall -y stratlab
-          python -c "import stratlab.web" && exit 1
+          python -m pip uninstall -y vela
+          python -c "import vela.web" && exit 1
           kur.bat
       - name: Onarılan kurulum açılıyor
         shell: cmd
-        run: python -c "import stratlab.web"
+        run: python -c "import vela.web"
       - name: Kaldırıcı bu kısayolu buluyor
         shell: python
         run: |

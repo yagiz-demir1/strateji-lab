@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   formatPrice, formatChange, formatVolume, legendParts, priceDecimals, isMissing, percent, decimal, tone, isoDay,
-} from '../../src/stratlab/web/static/js/format.js';
+} from '../../src/vela/web/static/js/format.js';
 
 test('formatPrice: Türkçe ondalık ve binlik ayırıcı', () => {
   assert.equal(formatPrice(1234.5), '1.234,50');

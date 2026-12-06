@@ -10,9 +10,9 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-import stratlab.data.intraday as intraday
-from stratlab.data.symbols import load_symbols
-from stratlab.web.app import create_app
+import vela.data.intraday as intraday
+from vela.data.symbols import load_symbols
+from vela.web.app import create_app
 
 IST = "Europe/Istanbul"
 
@@ -300,7 +300,7 @@ def test_rows_with_missing_prices_are_skipped_and_json_is_valid(tmp_path):
 
 
 def test_candles_are_sorted_and_unique():
-    from stratlab.web.app import candles_to_json
+    from vela.web.app import candles_to_json
 
     data = fake_prices().iloc[[2, 0, 1, 1]]  # karışık sıra ve tekrar eden gün
     data.iloc[3, data.columns.get_loc("close")] = 999.0  # tekrarın sonuncusu geçerli
@@ -319,7 +319,7 @@ def make_store_old(store_root, symbol="AAPL", hours=7):
 
 
 def test_old_store_data_is_refreshed(tmp_path, monkeypatch):
-    import stratlab.web.app as web_app
+    import vela.web.app as web_app
 
     longer = pd.concat([fake_prices(), fake_prices().iloc[[-1]].set_axis([pd.Timestamp("2024-01-15")])])
     longer.iloc[-1, longer.columns.get_loc("close")] = 120.0
@@ -343,7 +343,7 @@ def test_old_store_data_is_refreshed(tmp_path, monkeypatch):
 
 
 def test_failed_refresh_serves_stored_data_with_warning(tmp_path, monkeypatch):
-    import stratlab.web.app as web_app
+    import vela.web.app as web_app
 
     source = CountingSource()
     store = tmp_path / "depo"
@@ -514,9 +514,9 @@ def test_financials_error_cases(tmp_path):
 
 @pytest.fixture
 def watchlist_env(tmp_path, monkeypatch):
-    """STRATLAB_IZLEME_DOSYASI ortam değişkenini test için ayarlar."""
+    """VELA_IZLEME_DOSYASI ortam değişkenini test için ayarlar."""
     path = tmp_path / "izleme" / "izleme_listeleri.json"
-    monkeypatch.setenv("STRATLAB_IZLEME_DOSYASI", str(path))
+    monkeypatch.setenv("VELA_IZLEME_DOSYASI", str(path))
     return path
 
 
@@ -580,9 +580,9 @@ def test_watchlists_security_only_put_delete(client):
 
 # --- G-094: strateji testi API'si (Claude yazdı, 02.12) ---
 
-import stratlab.web.app as web_app
-from stratlab.results.db import count_trials
-from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
+import vela.web.app as web_app
+from vela.results.db import count_trials
+from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 
 BASE = "http://127.0.0.1:8000"
 OWN_PAGE = {"Origin": BASE}
@@ -602,7 +602,7 @@ def hic(f, g, p):
 def all_data_in_development_period(monkeypatch):
     """G-095: strateji testi sabit final sınırına uyar. Bu dosyadaki kısa veriler bütünüyle geliştirme dönemi
     sayılsın diye sınır verinin sonrasına alınır; dönem testleri (aşağıda) kendi sınırını koyar."""
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2030-01-01")
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
 
 
 def in_process(code, prices, params=None, timeout=10.0, memory_mb=1024):
@@ -655,7 +655,7 @@ def test_trials_are_counted_per_test_with_screen_source(strategy_app, tmp_path):
 
 def test_results_db_defaults_to_environment_variable(source, tmp_path, monkeypatch):
     monkeypatch.setattr(web_app, "run_strategy_code", in_process)
-    monkeypatch.setenv("STRATLAB_SONUC_DB", str(tmp_path / "ortam.sqlite"))
+    monkeypatch.setenv("VELA_SONUC_DB", str(tmp_path / "ortam.sqlite"))
     app = create_app(source=source, store_root=tmp_path / "depo")
     assert post_test(TestClient(app, base_url=BASE)).status_code == 200
     assert count_trials(str(tmp_path / "ortam.sqlite"), "gelistirme", source="ekran") == 1
@@ -732,8 +732,8 @@ def test_unix_seconds_is_shared_by_candles_and_strategy_curves():
 
 # --- G-095: dönem (sabit final sınırı, G-045) ve Sharpe farkı testi (G-061) ------------------------------------
 
-from stratlab.engine.backtest import run_backtest  # noqa: E402
-from stratlab.results.db import count_trials  # noqa: E402
+from vela.engine.backtest import run_backtest  # noqa: E402
+from vela.results.db import count_trials  # noqa: E402
 
 CUTOFF = "2024-04-01"
 MA_CODE = '''
@@ -763,7 +763,7 @@ def period_app(tmp_path, monkeypatch):
         return in_process(code, prices, params)
 
     monkeypatch.setattr(web_app, "run_strategy_code", recording)
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", CUTOFF)
+    monkeypatch.setenv("VELA_HOLDOUT_START", CUTOFF)
     app = create_app(source=lambda ticker, start, end: wave_prices(), store_root=tmp_path / "depo",
                      results_db=tmp_path / "sonuclar.sqlite")
     app.seen = seen
@@ -814,7 +814,7 @@ def test_unknown_period_is_400_and_not_counted(period_app, tmp_path):
 
 
 def test_empty_period_is_400(period_app, monkeypatch):
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2023-01-01")  # bütün veri final: geliştirme dönemi boş
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2023-01-01")  # bütün veri final: geliştirme dönemi boş
     response = post_test(TestClient(period_app, base_url=BASE), code=MA_CODE)
     assert response.status_code == 400 and "veri yok" in response.json()["detail"]
     assert period_app.seen == []
@@ -836,7 +836,7 @@ def test_a_stuck_download_does_not_block_the_symbol_forever(tmp_path, monkeypatc
     istek (toplu test, tarama, liste fiyatları) sonsuza kadar bekliyordu. Bekleme süresi sınırlı."""
     import threading
 
-    import stratlab.web.app as app_module
+    import vela.web.app as app_module
 
     monkeypatch.setattr(app_module, "LOCK_WAIT_SECONDS", 0.3)
     started, release = threading.Event(), threading.Event()

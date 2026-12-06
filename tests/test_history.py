@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.results import history
+from vela.results import history
 
 
 def sample_entry(**overrides) -> dict:

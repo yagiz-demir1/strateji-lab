@@ -8,10 +8,10 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.research.store import list_candidates
-from stratlab.results.db import count_trials
-from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
-from stratlab.web.app import create_app
+from vela.research.store import list_candidates
+from vela.results.db import count_trials
+from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -47,7 +47,7 @@ class Proposer:
 
 @pytest.fixture
 def make(tmp_path, monkeypatch):
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2024-01-01")
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
     seen = {}
 
     def runner(code, frames, **kwargs):
@@ -80,7 +80,7 @@ def wait_done(client, session_id, timeout=30):
 
 
 def test_keys_endpoint_never_returns_values(make, tmp_path, monkeypatch):
-    key_path = str((tmp_path / "anahtarlar.env").resolve())  # tests/conftest.py: STRATLAB_ANAHTAR_DOSYASI
+    key_path = str((tmp_path / "anahtarlar.env").resolve())  # tests/conftest.py: VELA_ANAHTAR_DOSYASI
     client = make(proposer=None)
     assert client.get("/api/research/keys").json() == {"free": False, "paid": False, "required": False,
                                                        "file": key_path}

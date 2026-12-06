@@ -1,7 +1,7 @@
 // G-102: Finansallar sekmesinin çubuk grafikleri (saf SVG üretimi).
 import test from 'node:test';
 import assert from 'node:assert';
-import { barChartSvg, missingNote } from '../../src/stratlab/web/static/js/financial-charts.js';
+import { barChartSvg, missingNote } from '../../src/vela/web/static/js/financial-charts.js';
 
 const count = (svg, pattern) => (svg.match(pattern) || []).length;
 const bars = (svg) => [...svg.matchAll(/<rect class="cubuk"[^>]*>/g)].map((m) => m[0]);

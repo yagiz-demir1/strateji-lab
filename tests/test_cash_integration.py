@@ -4,14 +4,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.batch import main as batch_main
-from stratlab.batch import run_batch
-from stratlab.engine.backtest import run_backtest
-from stratlab.experiments.runner import run_experiment
-from stratlab.experiments.spec import spec_hash, validate_spec
-from stratlab.metrics import sharpe
-from stratlab.results.db import load_runs
-from stratlab.ui.logic import run_selected
+from vela.batch import main as batch_main
+from vela.batch import run_batch
+from vela.engine.backtest import run_backtest
+from vela.experiments.runner import run_experiment
+from vela.experiments.spec import spec_hash, validate_spec
+from vela.metrics import sharpe
+from vela.results.db import load_runs
+from vela.ui.logic import run_selected
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def rates_setup(tmp_path, monkeypatch):
     rates_dir.mkdir()
     # TRY için yıllık %36.5 faiz (günlük approx %0.1 basit, %0.085 bileşik)
     (rates_dir / "TRY.csv").write_text("date,annual_pct\n2015-01-01,36.5")
-    monkeypatch.setenv("STRATLAB_FAIZ_DIR", str(rates_dir))
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(rates_dir))
     return rates_dir
 
 def test_run_selected_cash_integration(rates_setup):

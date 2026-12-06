@@ -16,8 +16,8 @@ SPEC.loader.exec_module(kaldir)
 
 def fake_project(base: Path) -> Path:
     root = base / "strateji-lab"
-    (root / "src" / "stratlab").mkdir(parents=True)
-    (root / "pyproject.toml").write_text('[project]\nname = "stratlab"\n', encoding="utf-8")
+    (root / "src" / "vela").mkdir(parents=True)
+    (root / "pyproject.toml").write_text('[project]\nname = "vela"\n', encoding="utf-8")
     (root / "kur.bat").write_text("@echo off\n", encoding="utf-8")
     (root / "requirements.txt").write_text("pandas\n", encoding="utf-8")
     (root / "veri" / "stratejiler").mkdir(parents=True)
@@ -68,7 +68,7 @@ def test_uninstall_removes_project_shortcuts_and_package(tmp_path):
     assert code == 0
     assert not root.exists()
     assert [p.name for p in desktop.iterdir()] == ["baska_dosya.txt"]  # sadece kendi kısayollarımız silinir
-    assert runner.commands == [["python", "-m", "pip", "uninstall", "-y", "stratlab"]]
+    assert runner.commands == [["python", "-m", "pip", "uninstall", "-y", "vela", "stratlab"]]
 
 
 def test_dependencies_removed_only_when_asked(tmp_path):
@@ -120,8 +120,8 @@ def test_stop_server_only_on_windows():
     assert kaldir.stop_server(runner, windows=False) is None and runner.commands == []
     kaldir.stop_server(runner, windows=True)
     assert runner.commands[0][0] == "powershell" and "8501" in runner.commands[0][-1]
-    # Yeni web arayüzü (8000, stratlab.web) de kapatılır; açık kalan süreç klasörün silinmesini engeller.
-    assert "8000" in runner.commands[0][-1] and "stratlab.web" in runner.commands[0][-1]
+    # Yeni web arayüzü (8000, vela.web) de kapatılır; açık kalan süreç klasörün silinmesini engeller.
+    assert "8000" in runner.commands[0][-1] and "vela.web" in runner.commands[0][-1]
 
 
 def test_bat_file_runs_the_uninstaller_from_outside_the_folder():

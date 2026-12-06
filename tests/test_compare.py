@@ -1,7 +1,7 @@
 '''G-028 karşılaştırma sayfası için otomatik testler.'''
 
 import pandas as pd
-from stratlab.ui.compare import comparison_frame, beat_count, sharpe_diff_pivot
+from vela.ui.compare import comparison_frame, beat_count, sharpe_diff_pivot
 
 
 def test_comparison_frame_filters_and_sorts():

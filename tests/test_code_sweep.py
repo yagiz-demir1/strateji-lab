@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.validation.code_sweep import sweep_report
+from vela.validation.code_sweep import sweep_report
 
 
 def generate_series(years: int = 6) -> pd.Series:

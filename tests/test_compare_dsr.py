@@ -7,8 +7,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.ui.compare import add_deflated_sharpe, comparison_frame
-from stratlab.validation.dsr import expected_max_sharpe, probabilistic_sharpe
+from vela.ui.compare import add_deflated_sharpe, comparison_frame
+from vela.validation.dsr import expected_max_sharpe, probabilistic_sharpe
 
 
 def test_comparison_frame_includes_period_column():

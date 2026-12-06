@@ -3,7 +3,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatAmount, formatRatio, tableUnit, formatInUnit } from '../../src/stratlab/web/static/js/financials.js';
+import { formatAmount, formatRatio, tableUnit, formatInUnit } from '../../src/vela/web/static/js/financials.js';
 
 test('formatAmount: büyüklüğe göre kısaltma ve para simgesi', () => {
   assert.strictEqual(formatAmount(404e9, 'TRY'), '404 mr ₺');

@@ -2,7 +2,7 @@
 
 import pandas as pd
 import pytest
-from stratlab.results.status import position_status, summarize
+from vela.results.status import position_status, summarize
 
 def test_position_status_basic_long():
     """Temel uzun pozisyon durumunu test eder."""

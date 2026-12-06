@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   guncelle:
-    if: github.repository == 'yagiz-demir1/strateji-lab' # yedek deposunda çalışmaz
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -78,7 +78,7 @@ jobs:
         if: env.ONERI == 'true' && steps.guncelle.outputs.degisti == 'true' && steps.acik.outputs.sayi == '0'
         continue-on-error: true # sonuç öneride yazar; öneri yine açılır
         env:
-          STRATLAB_TARAYICI_ZORUNLU: "1"
+          VELA_TARAYICI_ZORUNLU: "1"
         run: |
           bash araclar/gelistirme_kurulum.sh > /tmp/kurulum.txt 2>&1
           set -o pipefail

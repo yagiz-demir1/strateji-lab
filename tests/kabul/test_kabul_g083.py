@@ -9,10 +9,10 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-watchlists = pytest.importorskip("stratlab.ui.watchlists")
+watchlists = pytest.importorskip("vela.ui.watchlists")
 
-from stratlab.data.symbols import select_symbols  # noqa: E402
-from stratlab.web.app import create_app  # noqa: E402
+from vela.data.symbols import select_symbols  # noqa: E402
+from vela.web.app import create_app  # noqa: E402
 
 BUILTIN = ["BIST30", "DAX40", "NASDAQ100", "Emtia"]
 
@@ -20,7 +20,7 @@ BUILTIN = ["BIST30", "DAX40", "NASDAQ100", "Emtia"]
 @pytest.fixture
 def watchlist_file(tmp_path, monkeypatch):
     path = tmp_path / "izleme" / "izleme_listeleri.json"
-    monkeypatch.setenv("STRATLAB_IZLEME_DOSYASI", str(path))
+    monkeypatch.setenv("VELA_IZLEME_DOSYASI", str(path))
     return path
 
 

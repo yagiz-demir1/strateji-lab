@@ -20,14 +20,14 @@ def test_bat_files_call_existing_scripts():
 def test_launcher_points_to_existing_app_and_files():
     """Başlatıcının açtığı web uygulaması, paket dosyaları ve toplu çalıştırma modülü var; Streamlit yok (G-107)."""
     text = (ROOT / "araclar" / "baslat.ps1").read_text(encoding="utf-8-sig")
-    assert "-m stratlab.web --tarayici-acma" in text
-    assert (ROOT / "src" / "stratlab" / "web" / "__main__.py").is_file()
+    assert "-m vela.web --tarayici-acma" in text
+    assert (ROOT / "src" / "vela" / "web" / "__main__.py").is_file()
     assert "-m streamlit" not in text and "8501" not in text
-    assert not (ROOT / "src" / "stratlab" / "ui" / "app.py").exists()
+    assert not (ROOT / "src" / "vela" / "ui" / "app.py").exists()
     assert "streamlit" not in (ROOT / "requirements.txt").read_text(encoding="utf-8")
     assert "[switch]$Web" in text  # eski kısayollar ve kur.ps1 -Web verir; anahtar kabul edilmeye devam eder
     # G-109: yerelde toplu sonuç hesaplama yolu kalktı (sonuçları gösteren ekran yok; GitHub'da gercek-veri.yml sürer).
-    assert "stratlab.batch" not in text and "SonuclariGuncelle" not in text
+    assert "vela.batch" not in text and "SonuclariGuncelle" not in text
     assert not (ROOT / "sonuclari_guncelle.bat").exists()
     for name in ["requirements.txt", "pyproject.toml"]:
         assert name in text and (ROOT / name).is_file()
@@ -70,7 +70,7 @@ def test_install_only_mode_stops_before_the_old_screen_and_tests_the_app():
     only = text.index("if ($SadeceKur) {")
     assert text.index("-m pip install --disable-pip-version-check -r requirements.txt -e .") < only < text.index("# 5.")
     block = text[only:text.index("# 5.")]
-    assert "-m stratlab.web.masaustu --test" in block and "exit 0" in block and "exit 1" in block
+    assert "-m vela.web.masaustu --test" in block and "exit 0" in block and "exit 1" in block
     assert "LOCALAPPDATA" in block  # deneme verisi kullanıcının klasörüne değil, bu klasöre yazılır
 
 
@@ -111,23 +111,23 @@ def test_root_has_one_installer_and_one_uninstaller():
 
 def test_chart_attribution_stays_in_the_page_footer():
     """Lightweight Charts lisansı: atıf metni ve tradingview.com bağlantısı sayfada kalmalı (grafikte logo yok, 06.12)."""
-    static = ROOT / "src" / "stratlab" / "web" / "static"
+    static = ROOT / "src" / "vela" / "web" / "static"
     html = (static / "index.html").read_text(encoding="utf-8")
     assert 'href="https://www.tradingview.com/"' in html and "Copyright © TradingView, Inc." in html
     assert (static / "vendor" / "NOTICE.txt").is_file() and (static / "vendor" / "LIGHTWEIGHT-CHARTS-LICENSE.txt").is_file()
 
 
 def test_launcher_reinstalls_when_the_package_cannot_be_imported():
-    """Bozuk kurulum (06.12 gerçek veri denemesi): damga aynı olsa da 'import stratlab' başarısızsa paketler yeniden kurulur.
+    """Bozuk kurulum (06.12 gerçek veri denemesi): damga aynı olsa da 'import vela' başarısızsa paketler yeniden kurulur.
 
     Gerçek deneme: .github/workflows/windows-kurulum.yml (paket silinir, kur.bat yeniden çalışır).
     """
     text = (ROOT / "araclar" / "baslat.ps1").read_text(encoding="utf-8-sig")
     packages = text[text.index("# 4. Paketler"):text.index("if ($SadeceKur) {")]
-    check = packages.index("import stratlab.web")
+    check = packages.index("import vela.web")
     assert check < packages.index("-m pip install")  # kontrol kurulumdan önce
     assert "$LASTEXITCODE" in packages[check:packages.index("-m pip install")]
     workflow = (ROOT / ".github" / "workflows" / "windows-kurulum.yml").read_text(encoding="utf-8")
-    assert "pip uninstall -y stratlab" in workflow
-    step = workflow[workflow.index("pip uninstall -y stratlab"):]
+    assert "pip uninstall -y vela" in workflow
+    step = workflow[workflow.index("pip uninstall -y vela"):]
     assert "kur.bat" in step[:step.index("- name:")]  # paket silindikten sonra kurulum yeniden çalışır

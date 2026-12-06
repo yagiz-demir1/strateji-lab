@@ -2,7 +2,7 @@
 
 import pandas as pd
 import pytest
-from stratlab.data.cash import cash_series
+from vela.data.cash import cash_series
 
 INDEX = pd.bdate_range("2024-01-01", "2024-01-05")
 

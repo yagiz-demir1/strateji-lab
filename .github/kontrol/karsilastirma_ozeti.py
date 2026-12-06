@@ -6,9 +6,9 @@ Kullanım: python .github/kontrol/karsilastirma_ozeti.py results/sonuclar.sqlite
 
 import sys
 
-from stratlab.reports.format import fmt_num, fmt_pct
-from stratlab.results.db import load_runs
-from stratlab.ui.compare import add_deflated_sharpe, beat_count, comparison_frame, sharpe_diff_pivot
+from vela.reports.format import fmt_num, fmt_pct
+from vela.results.db import load_runs
+from vela.ui.compare import add_deflated_sharpe, beat_count, comparison_frame, sharpe_diff_pivot
 
 
 def main(db_path: str = "results/sonuclar.sqlite") -> int:

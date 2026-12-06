@@ -5,8 +5,8 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.web.app import create_app
-from stratlab.web.quotes_api import MAX_SYMBOLS, quote
+from vela.web.app import create_app
+from vela.web.quotes_api import MAX_SYMBOLS, quote
 
 
 def source(ticker, start, end):
@@ -58,7 +58,7 @@ def test_limits(client):
 def test_successful_quotes_are_cached_but_errors_are_retried(monkeypatch):
     from fastapi import FastAPI
 
-    import stratlab.web.quotes_api as quotes_api
+    import vela.web.quotes_api as quotes_api
 
     calls = []
 

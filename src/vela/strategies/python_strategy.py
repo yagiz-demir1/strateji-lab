@@ -1,0 +1,194 @@
+"""Python ile strateji yazma modülü (G-085).
+
+Kullanıcının yazdığı Python kodunu bir strateji nesnesine dönüştürür,
+pozisyon hesaplar ve geleceğe bakma denetimi yapar.
+"""
+
+from dataclasses import dataclass, field
+from types import SimpleNamespace
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+import numpy as np
+import pandas as pd
+
+from vela.indicators import registry as indicator_registry
+
+
+@dataclass
+class PythonStrategy:
+    """Derlenmiş Python stratejisi nesnesi."""
+
+    name: str
+    func: Callable
+    params: Dict[str, Any] = field(default_factory=dict)
+    direction: str = "uzun"
+
+    def signals(self, prices: pd.DataFrame, **params) -> Tuple[pd.Series, pd.Series]:
+        """Giriş ve çıkış sinyallerini (mantıksal seri) hesaplar."""
+        p_dict = {**self.params, **params}
+        # Bilinmeyen parametre kontrolü
+        allowed = set(self.params.keys())
+        overrides = set(params.keys())
+        if overrides - allowed:
+            unknown = ", ".join(sorted(list(overrides - allowed)))
+            raise ValueError(f"Bilinmeyen parametre: {unknown}")
+
+        p_obj = SimpleNamespace(**p_dict)
+        f = ProxyF(prices)
+        g = ProxyG(prices)
+
+        try:
+            result = self.func(f, g, p_obj)
+        except Exception as exc:
+            raise ValueError(f"Strateji çalışırken hata: {exc}")
+
+        if not isinstance(result, (tuple, list)) or len(result) != 2:
+            raise ValueError("Strateji fonksiyonu iki değer döndürmelidir: (giriş, çıkış).")
+
+        entry, exit = result
+        # Tip ve uzunluk kontrolleri
+        for name, ser in [("Giriş", entry), ("Çıkış", exit)]:
+            if not isinstance(ser, pd.Series):
+                raise ValueError(f"{name} sinyali bir pandas Serisi olmalıdır.")
+            if ser.dtype != bool:
+                raise ValueError(f"{name} sinyali mantıksal (boolean) olmalıdır.")
+            if len(ser) != len(prices):
+                raise ValueError(f"{name} sinyali uzunluğu ({len(ser)}) fiyat verisiyle ({len(prices)}) aynı olmalıdır.")
+            if not ser.index.equals(prices.index):
+                raise ValueError(f"{name} sinyali indeksi fiyat verisiyle aynı olmalıdır.")
+
+        return entry, exit
+
+    def positions(self, prices: pd.DataFrame, **params) -> pd.Series:
+        """Strateji sinyallerini pozisyon serisine (1, -1, 0) çevirir."""
+        entry, exit = self.signals(prices, **params)
+        sign = 1 if self.direction == "uzun" else -1
+
+        # Giriş günü sign, çıkış günü 0; giriş öncelikli. Arada önceki korunur.
+        events = np.where(entry, float(sign), np.where(exit, 0.0, np.nan))
+        return pd.Series(events, index=prices.index).ffill().fillna(0.0).astype(int)
+
+
+class ProxyF:
+    """Fiyat sütunlarına (open, high, low, close, volume) erişim sağlayan yardımcı."""
+
+    def __init__(self, df: pd.DataFrame):
+        self._df = df
+
+    @property
+    def open(self): return self._df["open"]
+    @property
+    def high(self): return self._df["high"]
+    @property
+    def low(self): return self._df["low"]
+    @property
+    def close(self): return self._df["close"]
+    @property
+    def volume(self): return self._df["volume"]
+
+
+class ProxyG:
+    """Kayıt sistemindeki göstergelere (indicator_registry) erişim sağlayan yardımcı."""
+
+    def __init__(self, prices: pd.DataFrame):
+        self._prices = prices
+
+    def __getattr__(self, name: str):
+        if name.startswith("_"):  # Python'un iç adları (kopyalama, hasattr) gösterge sayılmaz
+            raise AttributeError(name)
+        try:
+            defn = indicator_registry.get(name)
+        except ValueError:
+            raise ValueError(f"Bilinmeyen gösterge: {name}")
+
+        def compute_wrapper(*args, **kwargs):
+            # Sıralı argümanları parametre adlarıyla eşle
+            p_specs = list(defn.param_specs.keys())
+            final_kwargs = kwargs.copy()
+            for i, val in enumerate(args):
+                if i < len(p_specs):
+                    final_kwargs[p_specs[i]] = val
+
+            res = indicator_registry.compute(name, self._prices, **final_kwargs)
+            # Tek çıktılı gösterge seri, çok çıktılı tablo döndürür
+            if len(defn.outputs) == 1:
+                return res.iloc[:, 0]
+            return res
+
+        return compute_wrapper
+
+
+def compile_strategy(code: str) -> PythonStrategy:
+    """Metin halindeki kodu derleyip PythonStrategy nesnesi üretir."""
+    collected = []
+
+    def strateji(ad: str, parametreler: Optional[Dict] = None, yon: str = "uzun"):
+        def decorator(f):
+            collected.append((ad, f, parametreler or {}, yon))
+            return f
+        return decorator
+
+    env = {"strateji": strateji, "pd": pd, "np": np}
+
+    try:
+        exec(code, env)
+    except SyntaxError as exc:
+        raise ValueError(f"Sözdizimi hatası: satır {exc.lineno}")
+    except Exception as exc:
+        raise ValueError(f"Kod derlenirken hata: {exc}")
+
+    if not collected:
+        raise ValueError("@strateji ile işaretli bir fonksiyon bulunamadı.")
+    if len(collected) > 1:
+        raise ValueError("Birden fazla @strateji fonksiyonu tanımlanamaz. Sadece bir tane tanımlanabilir.")
+
+    name, func, params, direction = collected[0]
+    if direction not in ("uzun", "kisa"):
+        raise ValueError(f'yon "uzun" ya da "kisa" olmalı, "{direction}" yazılmış.')
+    return PythonStrategy(name, func, params, direction)
+
+
+def lookahead_dates(
+    strategy: PythonStrategy, prices: pd.DataFrame, cuts: Optional[List[int]] = None, **params
+) -> List[pd.Timestamp]:
+    """Geleceğe bakma (look-ahead) hatasını tespit eder."""
+    n = len(prices)
+    if cuts is None:
+        if n < 5:
+            cuts = [n]
+        else:
+            start = int(n * 0.3)
+            # 30% ile 100% arası 20 nokta
+            cuts = np.unique(np.linspace(start, n, 20, dtype=int)).tolist()
+            if n not in cuts:
+                cuts.append(n)
+
+    full_entry, full_exit = strategy.signals(prices, **params)
+    full_pos = strategy.positions(prices, **params)
+
+    diff_days = set()
+    for cut in cuts:
+        if cut == 0: continue
+        part_prices = prices.iloc[:cut]
+        try:
+            part_entry, part_exit = strategy.signals(part_prices, **params)
+            part_pos = strategy.positions(part_prices, **params)
+
+            # Sinyaller ve pozisyonlar karşılaştırılır
+            if not part_entry.equals(full_entry.iloc[:cut]):
+                mismatch = part_entry != full_entry.iloc[:cut]
+                diff_days.update(part_prices.index[mismatch])
+
+            if not part_exit.equals(full_exit.iloc[:cut]):
+                mismatch = part_exit != full_exit.iloc[:cut]
+                diff_days.update(part_prices.index[mismatch])
+
+            if not part_pos.equals(full_pos.iloc[:cut]):
+                mismatch = part_pos != full_pos.iloc[:cut]
+                diff_days.update(part_prices.index[mismatch])
+        except Exception:
+            # Kesilmiş veride çalışamayan strateji denetlenemez; geçmek, geleceğe bakanı (ör. f.close.iloc[299])
+            # gizlerdi. Kesimin son günü bulgu sayılır (inceleme, 30.11).
+            diff_days.add(part_prices.index[-1])
+
+    return sorted(list(diff_days))

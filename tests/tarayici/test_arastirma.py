@@ -99,7 +99,7 @@ def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(
     import os
     from pathlib import Path
 
-    (Path(os.environ["STRATLAB_FAIZ_DIR"]) / "USD.csv").write_text("date,annual_pct\n2010-01-01,5.0\n", encoding="utf-8")
+    (Path(os.environ["VELA_FAIZ_DIR"]) / "USD.csv").write_text("date,annual_pct\n2010-01-01,5.0\n", encoding="utf-8")
     bodies = []
     app.page.on("request", lambda request: bodies.append(request.post_data_json)
                 if request.url.endswith("/api/research/start") else None)

@@ -5,7 +5,7 @@
 - `app`: her test için yeni bir sayfa (`AppPage`): sayfayı açar, mum bilgisini okur, sorunları toplar.
 
 Playwright ya da tarayıcı yoksa testler atlanır (ör. Windows'ta kurulu değil). GitHub'daki testlerde ve ajanın
-çalışmasında `STRATLAB_TARAYICI_ZORUNLU=1` olur: o zaman atlamak yerine hata verilir, testler sessizce kaçmaz.
+çalışmasında `VELA_TARAYICI_ZORUNLU=1` olur: o zaman atlamak yerine hata verilir, testler sessizce kaçmaz.
 """
 
 import os
@@ -16,7 +16,7 @@ from sayfa import PAGE_SIZE, AppPage, launch_browser
 
 
 def skip_or_fail(reason: str) -> None:
-    if os.environ.get("STRATLAB_TARAYICI_ZORUNLU") == "1":
+    if os.environ.get("VELA_TARAYICI_ZORUNLU") == "1":
         pytest.fail(reason)
     pytest.skip(reason)
 

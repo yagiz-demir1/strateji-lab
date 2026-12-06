@@ -2,9 +2,9 @@
 
 import pandas as pd
 
-from stratlab.data.filenames import safe_stem
-from stratlab.data.loader import load_prices
-from stratlab.data.store import store_path, write_prices
+from vela.data.filenames import safe_stem
+from vela.data.loader import load_prices
+from vela.data.store import store_path, write_prices
 
 
 def test_reserved_names_get_a_prefix_others_unchanged():

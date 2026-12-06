@@ -2,8 +2,8 @@
 
 import pandas as pd
 import pytest
-from stratlab.data.store import write_prices
-from stratlab.scan.screener import scan
+from vela.data.store import write_prices
+from vela.scan.screener import scan
 
 
 @pytest.fixture

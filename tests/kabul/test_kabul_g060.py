@@ -10,14 +10,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-sweep = pytest.importorskip("stratlab.validation.sweep")
+sweep = pytest.importorskip("vela.validation.sweep")
 
-import stratlab.strategies  # noqa: E402,F401  (yerleşik stratejiler kayda girer)
-from stratlab.engine.backtest import run_backtest  # noqa: E402
-from stratlab.metrics.basic import sharpe  # noqa: E402
-from stratlab.results.db import count_trials  # noqa: E402
-from stratlab.strategies import registry  # noqa: E402
-from stratlab.validation.walkforward import walk_forward, walk_forward_splits  # noqa: E402
+import vela.strategies  # noqa: E402,F401  (yerleşik stratejiler kayda girer)
+from vela.engine.backtest import run_backtest  # noqa: E402
+from vela.metrics.basic import sharpe  # noqa: E402
+from vela.results.db import count_trials  # noqa: E402
+from vela.strategies import registry  # noqa: E402
+from vela.validation.walkforward import walk_forward, walk_forward_splits  # noqa: E402
 
 SMALL_GRID = {"fast": [8, 12], "slow": [21, 26], "signal": [9]}  # 4 kombinasyon
 

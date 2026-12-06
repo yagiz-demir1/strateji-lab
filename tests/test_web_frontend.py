@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.web.app import STATIC_DIR, create_app
+from vela.web.app import STATIC_DIR, create_app
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 JS_TESTS = sorted((REPO_ROOT / "tests" / "js").glob("*.test.mjs"))

@@ -89,13 +89,13 @@ CONTEXT_SUFFIXES = {".py", ".csv", ".toml", ".txt", ".md", ".json", ".sh", ".cfg
                     ".js", ".mjs", ".css", ".html"}  # web ön yüzü dosyaları (G-079)
 CONTEXT_FILE_MAX = 30_000  # bundan büyük dosyalar bağlama konmaz
 SKIP_DIRS = {".git", ".github", ".ajan", ".venv", "__pycache__", ".pytest_cache", "node_modules"}
-SKIP_TOP_DIRS = {"reports"}  # sadece depo kökündeki çıktı klasörü; src/stratlab/reports paketi gösterilir
+SKIP_TOP_DIRS = {"reports"}  # sadece depo kökündeki çıktı klasörü; src/vela/reports paketi gösterilir
 CONTEXT_DECISIONS = 12  # KARARLAR.md'den tam metniyle gönderilen son karar sayısı (öncekilerin sadece başlığı)
 ALWAYS_RELATED = ("tests/conftest.py", "tests/helpers.py")  # her görevde tam gönderilen test yardımcıları
 # Arayüz görevlerinde ayrıca tam gönderilen tarayıcı testi yardımcıları ve örnek test (G-079).
 UI_RELATED = ("tests/tarayici/conftest.py", "tests/tarayici/sayfa.py", "tests/tarayici/sunucu.py",
               "tests/tarayici/test_ana_ekran.py")
-UI_PREFIXES = ("src/stratlab/web/static/", "tests/tarayici/")  # bu yollara dokunan görev arayüz görevidir
+UI_PREFIXES = ("src/vela/web/static/", "tests/tarayici/")  # bu yollara dokunan görev arayüz görevidir
 SCREENSHOT_SCRIPT = "tests/tarayici/ekran_goruntusu.py"  # sahte veriyle ekran görüntüsü alır
 SCREENSHOT_DIR = ".ajan/ekran"  # görüntüler; iş akışı bunları kayit/ekran dalına koyar
 REFERENCE_DIR = "tests/tarayici/referans"  # onaylı taslağın görüntüleri
@@ -241,8 +241,8 @@ def find_task(backlog: str, busy: set[str] | frozenset[str] = frozenset(),
 # boşa gitti.
 # ---------------------------------------------------------------------------
 
-API_JS = "src/stratlab/web/static/js/api.js"  # sayfanın bütün sunucu istekleri burada
-WEB_APP = "src/stratlab/web/app.py"  # API uçları burada
+API_JS = "src/vela/web/static/js/api.js"  # sayfanın bütün sunucu istekleri burada
+WEB_APP = "src/vela/web/app.py"  # API uçları burada
 API_MENTION = re.compile(r"`(/api/[\w/-]*\w)")
 COMMON_FILE_NAMES = {"__init__.py", "conftest.py", "README.md"}
 
@@ -457,7 +457,7 @@ def recent_decisions(text: str, keep: int = CONTEXT_DECISIONS) -> str:
 
 
 def module_to_path(module: str, files: set[str]) -> str | None:
-    """`stratlab.ui.logic` → `src/stratlab/ui/logic.py` (ya da paketin `__init__.py`'si); yoksa None."""
+    """`vela.ui.logic` → `src/vela/ui/logic.py` (ya da paketin `__init__.py`'si); yoksa None."""
     base = "src/" + module.replace(".", "/")
     for candidate in (base + ".py", base + "/__init__.py"):
         if candidate in files:
@@ -529,7 +529,7 @@ def module_summary(rel: str, text: str) -> tuple[str, list[str]]:
 
 
 PATH_MENTION = re.compile(r"[\w./-]+\.py\b")
-DOTTED_MENTION = re.compile(r"\bstratlab(?:\.\w+)+")
+DOTTED_MENTION = re.compile(r"\bvela(?:\.\w+)+")
 NAME_MENTION = re.compile(r"`([A-Za-z_]\w*)")
 
 

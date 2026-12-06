@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.validation.dsr import (
+from vela.validation.dsr import (
     probabilistic_sharpe,
     expected_max_sharpe,
     deflated_sharpe,

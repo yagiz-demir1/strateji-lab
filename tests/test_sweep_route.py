@@ -3,8 +3,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.web.app import create_app
-from stratlab.web.sweep_api import MAX_COMBOS, grid_combos
+from vela.web.app import create_app
+from vela.web.sweep_api import MAX_COMBOS, grid_combos
 
 BASE = "http://127.0.0.1:8000"
 CODE = '@strateji(ad="K", parametreler={"n": 20})\ndef k(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'

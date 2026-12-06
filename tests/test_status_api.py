@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.strategies.python_strategy import compile_strategy
-from stratlab.ui import watchlists
-from stratlab.web.app import create_app
+from vela.strategies.python_strategy import compile_strategy
+from vela.ui import watchlists
+from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}

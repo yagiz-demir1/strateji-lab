@@ -1,7 +1,7 @@
 """İskeletin çalıştığını gösteren ilk test."""
 
-import stratlab
+import vela
 
 
 def test_paket_yukleniyor():
-    assert stratlab.__version__ == "0.1.0"
+    assert vela.__version__ == "0.1.0"

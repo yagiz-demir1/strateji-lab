@@ -10,12 +10,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.engine.backtest import run_backtest, run_buy_and_hold
-from stratlab.metrics.basic import sharpe
-from stratlab.results.history import daily_stats
-from stratlab.validation.code_sweep import sweep_report
-from stratlab.validation.dsr import deflated_sharpe
-from stratlab.validation.walkforward import walk_forward_splits
+from vela.engine.backtest import run_backtest, run_buy_and_hold
+from vela.metrics.basic import sharpe
+from vela.results.history import daily_stats
+from vela.validation.code_sweep import sweep_report
+from vela.validation.dsr import deflated_sharpe
+from vela.validation.walkforward import walk_forward_splits
 
 if ("risk_free" not in inspect.signature(sweep_report).parameters
         or "risk_free" not in inspect.signature(daily_stats).parameters):

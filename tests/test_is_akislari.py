@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 WORKFLOWS = sorted((Path(__file__).resolve().parents[1] / ".github" / "workflows").glob("*.yml"))
-REPO_GUARD = "github.repository == 'yagiz-demir1/strateji-lab'"
+REPO_GUARD = "github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')"
 
 
 def job_conditions(text: str) -> dict:

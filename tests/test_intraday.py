@@ -2,7 +2,7 @@
 
 import pytest
 import pandas as pd
-from stratlab.data import intraday
+from vela.data import intraday
 
 def create_hourly(times, tz, start_price=100.0):
     """Yardımcı: Saatlik mumlar üretir."""
@@ -84,7 +84,7 @@ def test_resample_invalid_hours():
         intraday.resample_hours(df, 3, "UTC")
 
 def test_update_hourly_store_workflow(tmp_path, mock_symbols_file, monkeypatch):
-    monkeypatch.setenv("STRATLAB_SEMBOL_DOSYASI", str(mock_symbols_file))
+    monkeypatch.setenv("VELA_SEMBOL_DOSYASI", str(mock_symbols_file))
     
     # 1. Gün verisi
     times1 = [f"2026-11-02 {h}:00" for h in range(10, 18)]
@@ -118,7 +118,7 @@ def test_update_hourly_store_workflow(tmp_path, mock_symbols_file, monkeypatch):
     assert len(intraday.read_hourly("THYAO.IS", "4h", root=tmp_path)) == 4
 
 def test_update_hourly_store_errors(tmp_path, mock_symbols_file, monkeypatch):
-    monkeypatch.setenv("STRATLAB_SEMBOL_DOSYASI", str(mock_symbols_file))
+    monkeypatch.setenv("VELA_SEMBOL_DOSYASI", str(mock_symbols_file))
     
     res = intraday.update_hourly_store(["OLMAYAN_SEMBOL", "THYAO.IS"], 
                                        source=lambda s: create_hourly(["2026-11-02 10:00"], "Europe/Istanbul"), 

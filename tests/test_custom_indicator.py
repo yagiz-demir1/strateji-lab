@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from stratlab.indicators.custom import compile_indicator, lookahead_dates
+from vela.indicators.custom import compile_indicator, lookahead_dates
 
 @pytest.fixture
 def sample_prices():

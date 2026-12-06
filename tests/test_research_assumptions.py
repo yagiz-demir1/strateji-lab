@@ -11,12 +11,12 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.research import store
-from stratlab.research.session import DECISIONS, session_summary
-from stratlab.results.db import count_trials
-from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
-from stratlab.ui import watchlists
-from stratlab.web.app import create_app
+from vela.research import store
+from vela.research.session import DECISIONS, session_summary
+from vela.results.db import count_trials
+from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.ui import watchlists
+from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -55,7 +55,7 @@ class Proposer:
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2024-01-01")
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
     watchlists.save_watchlist("Bankalar", SYMBOLS)
     app = create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite",
                      research_proposer=lambda keys: Proposer(), research_runner=runner)
@@ -65,7 +65,7 @@ def client(tmp_path, monkeypatch):
 
 def write_rates(**annual_pct) -> None:
     for currency, rate in annual_pct.items():
-        (Path(os.environ["STRATLAB_FAIZ_DIR"]) / f"{currency}.csv").write_text(
+        (Path(os.environ["VELA_FAIZ_DIR"]) / f"{currency}.csv").write_text(
             f"date,annual_pct\n2010-01-01,{rate}\n", encoding="utf-8")
 
 

@@ -7,7 +7,7 @@ dosyalara güvenle ekleyen fonksiyonları test eder.
 import numpy as np
 import pandas as pd
 import pytest
-from stratlab.data import rates_update as ru
+from vela.data import rates_update as ru
 
 def test_change_points_logic():
     """Temel değişim noktası bulma, yuvarlama ve sıralama testi."""

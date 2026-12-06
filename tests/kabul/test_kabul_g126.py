@@ -1,19 +1,19 @@
 """G-126 kabul testi: kural kurucudan Python strateji kodu (Claude yazdı, 06.12).
 
 Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`stratlab/strategies/rule_code.py` yazılana kadar bütün dosya atlanır.
+`vela/strategies/rule_code.py` yazılana kadar bütün dosya atlanır.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-rule_code = pytest.importorskip("stratlab.strategies.rule_code")
+rule_code = pytest.importorskip("vela.strategies.rule_code")
 
-import stratlab.indicators.builtin  # noqa: E402,F401  (yerleşik göstergeler kayda girer)
-from stratlab.strategies.python_strategy import compile_strategy  # noqa: E402
-from stratlab.strategies.rules import IndicatorSpec, Rule, rule_positions, rule_signal  # noqa: E402
-from stratlab.strategies.sandbox import check_code  # noqa: E402
+import vela.indicators.builtin  # noqa: E402,F401  (yerleşik göstergeler kayda girer)
+from vela.strategies.python_strategy import compile_strategy  # noqa: E402
+from vela.strategies.rules import IndicatorSpec, Rule, rule_positions, rule_signal  # noqa: E402
+from vela.strategies.sandbox import check_code  # noqa: E402
 
 
 @pytest.fixture(scope="module")

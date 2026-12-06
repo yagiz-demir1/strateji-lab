@@ -5,10 +5,10 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.results.db import count_trials
-from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
-from stratlab.ui import watchlists
-from stratlab.web.app import create_app
+from vela.results.db import count_trials
+from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.ui import watchlists
+from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -28,7 +28,7 @@ def source(ticker, start, end):
 
 @pytest.fixture
 def make(tmp_path, monkeypatch):
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2024-01-01")
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
     watchlists.save_watchlist("Bankalar", SYMBOLS)
     seen = {}
 

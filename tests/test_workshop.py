@@ -2,7 +2,7 @@
 
 import pandas as pd
 import pytest
-from stratlab.ui import workshop
+from vela.ui import workshop
 
 def create_prices(closes):
     index = pd.date_range("2024-01-01", periods=len(closes), freq="B")
@@ -64,7 +64,7 @@ def test_trade_list_open_trade():
     assert t["getiri"] == pytest.approx(13/11 - 1)
 
 def test_save_and_load_cards(tmp_path, monkeypatch):
-    monkeypatch.setenv("STRATLAB_STRATEJI_DIR", str(tmp_path))
+    monkeypatch.setenv("VELA_STRATEJI_DIR", str(tmp_path))
     
     # Geçerli kayıt
     workshop.save_card("rsi_70", "rsi(close, 14) > 70", "rsi(close, 14) < 50", "kisa", "Tepeden dönüş")

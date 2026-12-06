@@ -37,7 +37,7 @@ permissions:
 jobs:
   ajan:
     if: >-
-      github.repository == 'yagiz-demir1/strateji-lab' && (
+      github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && (
       github.event_name != 'pull_request' ||
       (github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'ajan/')))
     runs-on: ubuntu-latest
@@ -56,7 +56,7 @@ jobs:
       # İkinci öneri sadece birincisine bağlı olmayan ve aynı dosyalara dokunmayan görevden açılır.
       EN_FAZLA_ACIK: ${{ vars.AJAN_EN_FAZLA_ACIK || '2' }}
       # Tarayıcı testleri (tests/tarayici) burada atlanamaz; Chrome sunucuda kurulu, açılamazsa hata verir (G-079).
-      STRATLAB_TARAYICI_ZORUNLU: "1"
+      VELA_TARAYICI_ZORUNLU: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -319,7 +319,7 @@ jobs:
     # saatlerce gecikebiliyor (30.11: saatlik çalışma 4 saat hiç başlamadı). Bir zincirde en fazla 3 kez.
     # Bu iş "ajan" grubunu tutmaz; beklerken başka çalışmalar engellenmez. Depo herkese açık: bekleme ücretsiz.
     needs: ajan
-    if: github.repository == 'yagiz-demir1/strateji-lab' && always() && needs.ajan.outputs.mesgul == 'true' && fromJSON(inputs.mesgul_denemesi || '0') < 3
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && always() && needs.ajan.outputs.mesgul == 'true' && fromJSON(inputs.mesgul_denemesi || '0') < 3
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
@@ -339,7 +339,7 @@ jobs:
     # çıktısından devam eder. Sınır görevin kendisinde: 3. başarısızlıktan sonra ajan o görevde durur ve taslak yazmaz,
     # bu yüzden zincir kendiliğinden biter. Kota dolduysa ya da Google meşgulse bu iş çalışmaz (onların kendi yolu var).
     needs: ajan
-    if: github.repository == 'yagiz-demir1/strateji-lab' && always() && needs.ajan.outputs.tekrar == 'true'
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && always() && needs.ajan.outputs.tekrar == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:

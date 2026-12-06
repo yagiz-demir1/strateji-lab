@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import {
   barStep, timeToLogical, logicalToTime, distanceToSegment, hitTest, extendSegment,
-} from '../../src/stratlab/web/static/js/drawing-geometry.js';
+} from '../../src/vela/web/static/js/drawing-geometry.js';
 
 const DAY = 86400;
 // Pazartesi–cuma, iki hafta: hafta sonu boşluğu var.
@@ -64,7 +64,7 @@ test('hitTest: önce uçlar, sonra gövde; yatay çizgi bütün genişlikte; en 
 });
 
 // --- G-100 ---------------------------------------------------------------------------------------
-import { fibLevels, measure, channelLines, snapToBar } from '../../src/stratlab/web/static/js/drawing-geometry.js';
+import { fibLevels, measure, channelLines, snapToBar } from '../../src/vela/web/static/js/drawing-geometry.js';
 
 test('fibLevels: 0 ikinci noktanın, 1 ilk noktanın fiyatı', () => {
   const levels = fibLevels(279.07, 301.44); // dipten tepeye çizilmiş

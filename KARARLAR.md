@@ -658,7 +658,7 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-12-01 · İş akışları sadece ana depoda; Windows programına stratlab.ui girer
 
-- **Karar 1:** Her iş akışındaki her işin koşulu `github.repository == 'yagiz-demir1/strateji-lab'` ile başlar (test: `tests/test_is_akislari.py`).
+- **Karar 1:** Her iş akışındaki her işin koşulu `github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')` ile başlar (test: `tests/test_is_akislari.py`).
   - **Neden:** Yedek deposu (strateji-lab-yedek) projenin birebir kopyası; iş akışlarını orada da çalıştırdı. 01.12'de ileri günlük (10:52) ve arşiv (11:10) yedekte ayrıca çalışıp kendi kayıtlarını yazdı; ana deponun kayıtları yedeğe "fetch first" hatasıyla kopyalanamadı. Ana depodaki veri sağlam.
   - Yedekteki iki ayrık dal (`kayit/ileri`, `kayit/arsiv`) bir kez elle silinmeli; sonraki yedek ana deponunkini koyar. Yedek zorla yazmaz (bilerek).
 - **Karar 2:** Windows programından (PyInstaller) sadece Streamlit tarafı ve ağır paketler çıkarılır; `stratlab.ui` paketi çıkarılmaz.
@@ -844,3 +844,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **İstek:** "1 tane kurma, 1 tane de silme olsun." Depo kökünde iki başlatıcı (`baslat.bat`, `baslat_web.bat`) ve bir `setup.sh` vardı; kurulum dosyası gibi görünüp karışıyordu.
 - **Karar:** Windows'ta kök klasörde sadece `kur.bat` (kurma), `kaldir.bat` (kaldırma) ve kısayolun açtığı `baslat_web.bat` kalır. `baslat.bat` silindi (aynı işi yapıyordu; kurulu kısayollar `baslat_web.bat`'ı gösteriyor, o yüzden ona dokunulmadı). Kaldırıcının proje işareti `kur.bat` oldu. `setup.sh` → `araclar/gelistirme_kurulum.sh` (sadece GitHub, ajan ve Mac/Linux geliştirme ortamı; Windows kullanıcısı için değil).
 - **Windows programı (exe)** ayrı bir kurulum değil: GitHub'da üretilir, kurulum gerektirmez, README'de yok.
+
+## 2026-12-06: Kod paketi adı `vela`
+Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `src/vela`, ortam değişkenleri `VELA_*`. `src/stratlab` sadece eski başlatıcı için köprü (`python -m stratlab.web` → `vela.web`); yeni kod oraya eklenmez. Geçmiş kayıtlar (ILERLEME, BACKLOG_ARSIV, KARARLAR) eski adı korur. `HEDEF.md`'deki eski ad Yağız'ın onayıyla değişir.

@@ -13,18 +13,18 @@ import numpy as np
 import pandas as pd
 import pytest
 
-registry = pytest.importorskip("stratlab.indicators.registry")
-pytest.importorskip("stratlab.indicators.builtin")
+registry = pytest.importorskip("vela.indicators.registry")
+pytest.importorskip("vela.indicators.builtin")
 
-from stratlab.indicators.atr import atr  # noqa: E402
-from stratlab.indicators.bollinger import bollinger  # noqa: E402
-from stratlab.indicators.channels import donchian, keltner  # noqa: E402
-from stratlab.indicators.macd import macd  # noqa: E402
-from stratlab.indicators.moving_averages import ema, sma  # noqa: E402
-from stratlab.indicators.oscillators import cci, stochastic, williams_r  # noqa: E402
-from stratlab.indicators.rsi import rsi  # noqa: E402
-from stratlab.indicators.trend import adx, ichimoku  # noqa: E402
-from stratlab.indicators.volume import obv  # noqa: E402
+from vela.indicators.atr import atr  # noqa: E402
+from vela.indicators.bollinger import bollinger  # noqa: E402
+from vela.indicators.channels import donchian, keltner  # noqa: E402
+from vela.indicators.macd import macd  # noqa: E402
+from vela.indicators.moving_averages import ema, sma  # noqa: E402
+from vela.indicators.oscillators import cci, stochastic, williams_r  # noqa: E402
+from vela.indicators.rsi import rsi  # noqa: E402
+from vela.indicators.trend import adx, ichimoku  # noqa: E402
+from vela.indicators.volume import obv  # noqa: E402
 
 PRICE_INPUTS = {"series", "close", "high", "low", "volume"}
 
@@ -118,7 +118,7 @@ def test_compute_with_defaults_is_identical_to_direct_call(name, prices):
 def test_old_rules_without_column_keep_their_meaning(name, column, prices):
     """G-042'deki kural kurucu sütun verilmeyince bu sütunları kullanıyordu; kayıtlı kurallar aynı sonucu vermeli
     (inceleme, 29.11: ADX'in ilk çıktısı plus_di olunca "adx > 25" kuralı sessizce +DI'ya dönüyordu)."""
-    from stratlab.strategies.rules import IndicatorSpec, indicator_series
+    from vela.strategies.rules import IndicatorSpec, indicator_series
 
     assert registry.get(name).outputs[0] == column
     func, inputs = DIRECT[name]
@@ -128,7 +128,7 @@ def test_old_rules_without_column_keep_their_meaning(name, column, prices):
 
 def test_indicator_names_function_and_list_are_plain_lists():
     """Arayüz INDICATOR_NAMES.index("rsi") çağırır; liste içe aktarınca dolu olmalı (inceleme, 29.11)."""
-    from stratlab.strategies import rules
+    from vela.strategies import rules
 
     assert type(rules.INDICATOR_NAMES) is list
     assert rules.INDICATOR_NAMES.index("rsi") > 0
@@ -171,7 +171,7 @@ def test_unknown_indicator_and_bad_params_raise(prices):
 
 
 def test_rule_builder_uses_registry(prices):
-    from stratlab.strategies.rules import INDICATOR_NAMES, IndicatorSpec, indicator_series
+    from vela.strategies.rules import INDICATOR_NAMES, IndicatorSpec, indicator_series
 
     assert INDICATOR_NAMES[0] == "close"
     assert set(DIRECT) <= set(INDICATOR_NAMES)
@@ -189,7 +189,7 @@ def test_plugin_indicator_is_usable_everywhere(tmp_path):
     (pkg / "__init__.py").write_text("", encoding="utf-8")
     (pkg / "iki_kat.py").write_text(textwrap.dedent("""\
         import pandas as pd
-        from stratlab.indicators.registry import IndicatorDef, register
+        from vela.indicators.registry import IndicatorDef, register
 
         def iki_kat(prices, carpan=2.0):
             return pd.DataFrame({"iki_kat": prices["close"] * carpan})
@@ -202,8 +202,8 @@ def test_plugin_indicator_is_usable_everywhere(tmp_path):
         import sys
         sys.path.insert(0, {str(tmp_path)!r})
         import pandas as pd
-        import stratlab.indicators.builtin  # noqa: F401
-        from stratlab.indicators import registry
+        import vela.indicators.builtin  # noqa: F401
+        from vela.indicators import registry
         loaded = registry.load_plugins("kabul_eklentileri")
         assert "iki_kat" in loaded, loaded
         assert "iki_kat" in registry.names()
@@ -216,7 +216,7 @@ def test_plugin_indicator_is_usable_everywhere(tmp_path):
             pass
         else:
             raise AssertionError("max dışı değer kabul edildi")
-        from stratlab.strategies.rules import IndicatorSpec, indicator_series
+        from vela.strategies.rules import IndicatorSpec, indicator_series
         assert indicator_series(prices, IndicatorSpec("iki_kat", {{"carpan": 3.0}})).tolist() == [3.0, 6.0]
         print("tamam")
         """)

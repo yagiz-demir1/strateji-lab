@@ -1,0 +1,82 @@
+"""Sonuç geçmişi API'si (G-117). `create_app` bu yolları bağlar; kayıt ve hesap `vela.results.history`'de (G-113).
+
+- `GET /api/history?kind=&strategy=&target=&limit=`: kayıtlar, en yeni önce (kod hariç).
+- `GET /api/history/{id}`: tek kayıt, kodu dahil.
+- `DELETE /api/history/{id}`: siler; sadece kendi sayfamızdan.
+- `POST /api/history/compare` `{"ids": [...]}`: seçilen kayıtlar yan yana, deflated Sharpe ile.
+
+`remember(...)`: test yollarının (tek sembol, toplu, tarama) başarılı sonucu kaydetmek için kullandığı yardımcı.
+Kayıt başarısız olursa test sonucu yine döner (geçmiş yardımcı bir özelliktir; testi bozmamalı).
+"""
+
+from typing import Callable, Literal
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+
+from vela.results import history
+
+MAX_COMPARE = 20
+# real_total_return (G-122): enflasyondan arındırılmış getiri; hesaplanamadıysa kayıtta None.
+METRIC_KEYS = ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")
+BENCHMARK_KEYS = ("total_return", "sharpe", "max_drawdown", "real_total_return")
+
+
+class Compare(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=MAX_COMPARE)
+
+
+def remember(results_db: str, *, kind: str, strategy: str, target: str, period: str, cost_bps: float,
+             assumptions: dict, params: dict, metrics: dict, benchmark: dict, start: str, end: str,
+             code: str | None, equity: pd.Series | None = None, risk_free: pd.Series | None = None) -> int | None:
+    """Sonucu geçmişe yazar ve kaydın numarasını döndürür; yazılamazsa None (test sonucu yine gösterilir).
+
+    `risk_free` verilirse deflated Sharpe'ın istatistikleri faizin üstündeki fazla getiriden hesaplanır (G-120).
+    """
+    try:
+        return history.record_result(results_db, {
+            "kind": kind, "strategy": strategy, "target": target, "period": period, "cost_bps": float(cost_bps),
+            "assumptions": assumptions, "params": params,
+            "metrics": {key: metrics.get(key) for key in METRIC_KEYS},
+            "benchmark": {key: benchmark.get(key) for key in BENCHMARK_KEYS},
+            "stats": history.daily_stats(equity, risk_free=risk_free) if equity is not None else None,
+            "start": start, "end": end, "code": code,
+        })
+    except Exception:  # disk dolu, kilitli dosya vb.: sonuç ekranda kalsın
+        return None
+
+
+def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Callable[[Request], None]) -> None:
+    @app.get("/api/history")
+    def history_list(kind: Literal["tek", "toplu", "tarama"] | None = None, strategy: str | None = None,
+                     target: str | None = None, limit: int = Query(default=200, ge=1, le=1000)) -> list[dict]:
+        return history.list_results(results_db, kind=kind, strategy=strategy, target=target, limit=limit)
+
+    @app.post("/api/history/compare")
+    def history_compare(body: Compare) -> list[dict]:
+        try:
+            rows = history.comparison(results_db, body.ids)
+            for row in rows:  # reel getiri (G-118, G-122) kayıttan eklenir; eski kayıtta ya da veri eksikse None
+                record = history.get_result(results_db, row["id"])
+                row["real_total_return"] = record["metrics"].get("real_total_return")
+                row["bench_real_total_return"] = record["benchmark"].get("real_total_return")
+            return rows
+        except KeyError:
+            raise HTTPException(404, "Seçilen kayıtlardan biri artık yok; listeyi yenile.") from None
+
+    @app.get("/api/history/{result_id}")
+    def history_get(result_id: int) -> dict:
+        try:
+            return history.get_result(results_db, result_id)
+        except KeyError:
+            raise HTTPException(404, f"Kayıt bulunamadı: {result_id}") from None
+
+    @app.delete("/api/history/{result_id}")
+    def history_delete(request: Request, result_id: int) -> dict:
+        check_own_page(request)
+        try:
+            history.delete_result(results_db, result_id)
+        except KeyError:
+            raise HTTPException(404, f"Kayıt bulunamadı: {result_id}") from None
+        return {"status": "ok"}

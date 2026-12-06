@@ -1,7 +1,7 @@
 name: Makro veri ve faizler
 
-# Enflasyon serileri FRED ve OECD'den indirilir (python -m stratlab.data.macro_update, G-118) ve veri/makro/ altına yazılır.
-# Politika faizleri FRED ve BIS'ten indirilir (python -m stratlab.data.rates_fetch, G-128); veri/faiz/ dosyalarına sadece
+# Enflasyon serileri FRED ve OECD'den indirilir (python -m vela.data.macro_update, G-118) ve veri/makro/ altına yazılır.
+# Politika faizleri FRED ve BIS'ten indirilir (python -m vela.data.rates_fetch, G-128); veri/faiz/ dosyalarına sadece
 # son tarihten sonraki kararlar eklenir.
 # Fark varsa altyapi/makro-<tarih> dalında öneri açılır; kendiliğinden birleştirilmez.
 # Kaynak okunamaz ya da akıl kontrolünden geçmezse (boş, kısalmış, pozitif olmayan veri) o serinin dosyası değişmez;
@@ -17,11 +17,11 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - "src/stratlab/data/macro_update.py"
-      - "src/stratlab/data/macro.py"
+      - "src/vela/data/macro_update.py"
+      - "src/vela/data/macro.py"
       - "veri/makro/seriler.csv"
-      - "src/stratlab/data/rates_fetch.py"
-      - "src/stratlab/data/rates_update.py"
+      - "src/vela/data/rates_fetch.py"
+      - "src/vela/data/rates_update.py"
       - ".github/workflows/makro-veri.yml"
 
 permissions:
@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   guncelle:
-    if: github.repository == 'yagiz-demir1/strateji-lab' # yedek deposunda çalışmaz
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -59,9 +59,9 @@ jobs:
         id: indir
         run: |
           set +e
-          python -u -m stratlab.data.macro_update > /tmp/makro.log 2>&1
+          python -u -m vela.data.macro_update > /tmp/makro.log 2>&1
           kod=$?
-          python -u -m stratlab.data.rates_fetch >> /tmp/makro.log 2>&1
+          python -u -m vela.data.rates_fetch >> /tmp/makro.log 2>&1
           kod_faiz=$?
           if [ "$kod" = "0" ]; then kod=$kod_faiz; fi
           cat /tmp/makro.log
@@ -100,7 +100,7 @@ jobs:
           git commit -m "$baslik"
           git push origin "$dal"
           {
-            echo "Enflasyon serileri ve politika faizleri kaynaklardan indirildi (\`python -m stratlab.data.macro_update\`, \`python -m stratlab.data.rates_fetch\`)."
+            echo "Enflasyon serileri ve politika faizleri kaynaklardan indirildi (\`python -m vela.data.macro_update\`, \`python -m vela.data.rates_fetch\`)."
             echo ""
             echo '```'
             cat /tmp/makro.log

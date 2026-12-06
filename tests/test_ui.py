@@ -1,7 +1,7 @@
 """Tek varlık çalıştırma mantığı (`run_selected`) testleri (G-019)."""
 
 import pandas as pd
-from stratlab.ui.logic import run_selected
+from vela.ui.logic import run_selected
 
 
 def test_run_selected_returns_expected_structure(tmp_path):

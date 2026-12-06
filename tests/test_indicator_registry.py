@@ -4,8 +4,8 @@ import sys
 import pandas as pd
 import numpy as np
 import pytest
-from stratlab.indicators import registry
-import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kaydedilir)
+from vela.indicators import registry
+import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kaydedilir)
 
 @pytest.fixture
 def prices():
@@ -40,7 +40,7 @@ def test_indicator_def_structure():
 
 def test_compute_equivalence(prices):
     """compute sonucunun doğrudan fonksiyon çağrısıyla aynı olduğu doğrulanır."""
-    from stratlab.indicators.rsi import rsi
+    from vela.indicators.rsi import rsi
     # rsi varsayılan 14
     res_compute = registry.compute("rsi", prices)
     res_direct = rsi(prices["close"], window=14)
@@ -71,13 +71,13 @@ def test_get_unknown_indicator():
 
 def test_load_plugins(tmp_path, prices):
     """Dinamik eklenti yükleme doğrulanır."""
-    plugin_dir = tmp_path / "stratlab_test_plugins"
+    plugin_dir = tmp_path / "vela_test_plugins"
     plugin_dir.mkdir()
     (plugin_dir / "__init__.py").touch()
     
     # Test göstergesi dosyası
     plugin_code = """
-from stratlab.indicators.registry import IndicatorDef, register
+from vela.indicators.registry import IndicatorDef, register
 import pandas as pd
 
 def my_ind(prices, constant=1.0):
@@ -95,7 +95,7 @@ register(IndicatorDef(
     
     sys.path.insert(0, str(tmp_path))
     try:
-        registry.load_plugins(package="stratlab_test_plugins")
+        registry.load_plugins(package="vela_test_plugins")
         assert "my_plugin_ind" in registry.names()
         res = registry.compute("my_plugin_ind", prices, constant=2.0)
         pd.testing.assert_series_equal(res["val"], (prices["close"].astype(float) * 2.0).rename("val"))

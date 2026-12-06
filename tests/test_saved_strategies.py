@@ -7,9 +7,9 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.ui.saved_strategies import (MAX_CODE, delete_strategy, list_strategies, load_strategy, save_strategy,
+from vela.ui.saved_strategies import (MAX_CODE, delete_strategy, list_strategies, load_strategy, save_strategy,
                                           slugify, strategy_name)
-from stratlab.web.app import create_app
+from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -18,7 +18,7 @@ POSITIONAL = '@strateji("RSI dönüşü")\ndef r(f, g, p):\n    return g.rsi(14)
 
 
 def folder():
-    return Path(os.environ["STRATLAB_STRATEJI_DIR"])
+    return Path(os.environ["VELA_STRATEJI_DIR"])
 
 
 def test_name_and_slug_are_read_without_running_the_code():

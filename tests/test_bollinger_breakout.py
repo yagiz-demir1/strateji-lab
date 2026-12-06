@@ -4,7 +4,7 @@ Fiyat üst bandı aşınca alım (1), orta bandın altına inince satış (0) ma
 """
 
 import pandas as pd
-from stratlab.strategies.bollinger_breakout import bollinger_breakout_positions
+from vela.strategies.bollinger_breakout import bollinger_breakout_positions
 
 
 def test_bollinger_breakout_returns_series_with_zero_or_one():

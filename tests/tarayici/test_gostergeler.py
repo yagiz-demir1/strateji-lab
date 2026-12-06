@@ -129,7 +129,7 @@ def test_indicator_settings_change_params_and_color(app):
     app.page.wait_for_function(
         "(old) => document.querySelector('#gosterge-listesi .degerler').innerText !== old", arg=before)
     assert value_color(app) == "rgb(255, 0, 0)"
-    saved = app.page.evaluate("() => JSON.parse(localStorage.getItem('stratlab.gostergeler'))")
+    saved = app.page.evaluate("() => JSON.parse(localStorage.getItem('vela.gostergeler'))")
     assert saved == [{"name": "sma", "params": {"window": 50}, "style": {"sma": {"color": "#ff0000", "lineWidth": 3}}}]
 
     app.page.reload()

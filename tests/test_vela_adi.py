@@ -1,15 +1,15 @@
 """Programın adı Vela (06.12, Yağız): sayfa, sekme simgesi, masaüstü kısayolu ve Windows programı aynı adı taşır.
 
-Depo (`strateji-lab`), Python paketi (`stratlab`) ve kurulum klasörü değişmez: kurulumlar ve iş akışları bozulmasın.
+Depo (`strateji-lab`), Python paketi (`vela`) ve kurulum klasörü değişmez: kurulumlar ve iş akışları bozulmasın.
 """
 
 import struct
 from pathlib import Path
 
-from stratlab.web import masaustu
+from vela.web import masaustu
 
 ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "src" / "stratlab" / "web" / "static"
+STATIC = ROOT / "src" / "vela" / "web" / "static"
 
 
 def test_page_title_brand_and_favicon_say_vela():
@@ -93,3 +93,14 @@ def test_user_facing_texts_use_vela():
         text = (ROOT / name).read_text(encoding="utf-8-sig")
         assert "Vela" in text, name
     assert (ROOT / "README.md").read_text(encoding="utf-8").startswith("# Vela")
+
+
+def test_old_package_name_still_starts_the_app():
+    """Kod adı stratlab → vela (06.12). Kendini güncelleyen eski başlatıcı aynı açılışta `-m stratlab.web` çalıştırır."""
+    import subprocess
+    import sys
+
+    out = subprocess.run([sys.executable, "-m", "stratlab.web", "--help"], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and "Vela" in out.stdout
+    bridge = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "src" / "stratlab").rglob("*.py"))
+    assert bridge == ["src/stratlab/__init__.py", "src/stratlab/web/__init__.py", "src/stratlab/web/__main__.py"]

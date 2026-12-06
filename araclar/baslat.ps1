@@ -7,7 +7,7 @@
 #   4. requirements.txt ya da pyproject.toml değiştiyse ya da kurulum bozuksa paketleri kurar.
 #   5. Arayüzü başlatır ve Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
 # Pencere kapatılınca arayüz de kapanır.
-# Arayüz web uygulamasıdır (python -m stratlab.web). Eski Streamlit ekranı kaldırıldı (G-107).
+# Arayüz web uygulamasıdır (python -m vela.web). Eski Streamlit ekranı kaldırıldı (G-107).
 # -Web: eski kısayollar ve kur.ps1 bu anahtarı verir; artık bir şey değiştirmez.
 # -SadeceKur: kurulum (kur.bat): 2–4. adımlardan sonra uygulamayı bir kez dener ve ekran açmadan çıkar.
 
@@ -96,7 +96,7 @@ $eski = if (Test-Path $damga) { Get-Content $damga -Raw } else { "" }
 # Bozuk kurulum (06.12): damga aynı olsa da paket açılamıyorsa (silinmiş, yarım kalmış kurulum) yeniden kurulur.
 $acilabiliyor = $false
 if ($eski.Trim() -eq $parmakIzi) {
-    & $PyExe @PyArgs -c "import stratlab.web" 2>$null
+    & $PyExe @PyArgs -c "import vela.web" 2>$null
     if ($LASTEXITCODE -eq 0) { $acilabiliyor = $true } else { Write-Host "Kurulum bozuk görünüyor; paketler yeniden kuruluyor." -ForegroundColor Yellow }
 }
 if (-not $acilabiliyor) {
@@ -113,7 +113,7 @@ if ($SadeceKur) {
     $eskiYer = $env:LOCALAPPDATA
     # Deneme verisi kullanıcının klasörüne değil bu klasöre yazılır (kaldir.bat bu klasörü siler).
     $env:LOCALAPPDATA = Join-Path $Root ".cache\kurulum_denemesi"
-    try { & $PyExe @PyArgs -m stratlab.web.masaustu --test } finally { $env:LOCALAPPDATA = $eskiYer }
+    try { & $PyExe @PyArgs -m vela.web.masaustu --test } finally { $env:LOCALAPPDATA = $eskiYer }
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Kurulum denemesi başarısız." -ForegroundColor Red
         Read-Host "Kapatmak için Enter"
@@ -129,4 +129,4 @@ Write-Host "Vela açılıyor: $Url" -ForegroundColor Green
 Write-Host "Kapatmak için bu pencereyi kapatın."
 $pencere = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"", "-SadecePencere")
 Start-Process powershell -WindowStyle Hidden -ArgumentList $pencere
-& $PyExe @PyArgs -m stratlab.web --tarayici-acma
+& $PyExe @PyArgs -m vela.web --tarayici-acma

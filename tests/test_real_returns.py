@@ -8,8 +8,8 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.web.app import create_app
-from stratlab.web.real_returns import real_summary
+from vela.web.app import create_app
+from vela.web.real_returns import real_summary
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -20,7 +20,7 @@ CATALOG = "name,title,unit,frequency,source\ntufe_tr,Türkiye TÜFE,endeks,aylik
 
 def write_series(name: str, first: str, last: str, monthly: float) -> None:
     """Aylık endeks: her ay `monthly` kadar artar; dönemden 45 gün sonra yayımlanır."""
-    folder = Path(os.environ["STRATLAB_MAKRO_DIR"])
+    folder = Path(os.environ["VELA_MAKRO_DIR"])
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "seriler.csv").write_text(CATALOG, encoding="utf-8")
     periods = pd.date_range(first, last, freq="MS")
@@ -68,7 +68,7 @@ def source(ticker, start, end):
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2030-01-01")
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
     return TestClient(create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite"),
                       base_url=BASE)
 

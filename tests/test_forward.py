@@ -5,9 +5,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from stratlab.forward import FORWARD_SET
-from stratlab.forward.journal import forward_equity, record_signals
-from stratlab.forward.run import main as forward_run_main
+from vela.forward import FORWARD_SET
+from vela.forward.journal import forward_equity, record_signals
+from vela.forward.run import main as forward_run_main
 
 
 def _create_dummy_df(dates: list[str], price_mult: float = 1.0) -> pd.DataFrame:
@@ -188,7 +188,7 @@ def test_forward_run_main(tmp_path, monkeypatch):
     journal_path = tmp_path / "cli_journal.csv"
     today = pd.Timestamp.now().strftime("%Y-%m-%d")
 
-    import stratlab.forward.journal as journal_mod
+    import vela.forward.journal as journal_mod
 
     calls = []
 
@@ -252,7 +252,7 @@ def test_errors_are_collected_and_cli_reports_them(tmp_path, monkeypatch, capsys
     assert added == 0
     assert errors and errors[0][0] == "T1" and "ağ yok" in errors[0][2]
 
-    import stratlab.forward.journal as journal_mod
+    import vela.forward.journal as journal_mod
 
     def failing_record(asof, journal_path, errors=None, **kwargs):
         errors.append(("AAPL", "macd", "ConnectionError: ağ yok"))

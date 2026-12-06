@@ -27,7 +27,7 @@ runs:
         ONBELLEKTE: ${{ steps.onbellek.outputs.cache-hit }}
       run: |
         if [ "$ONBELLEKTE" = "true" ]; then
-          # Paketler önbellekten geldi; sadece proje (src/stratlab) düzenlenebilir modda yeniden kaydedilir.
+          # Paketler önbellekten geldi; sadece proje (src/vela) düzenlenebilir modda yeniden kaydedilir.
           python -m pip install --disable-pip-version-check -q --no-deps -e .
           echo "Paketler önbellekten geldi."
         else

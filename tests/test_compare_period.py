@@ -1,7 +1,7 @@
 '''Karşılaştırma sayfasında dönem seçimi (G-034) için testler.'''
 
 import pandas as pd
-from stratlab.ui.compare import comparison_frame
+from vela.ui.compare import comparison_frame
 
 
 def test_comparison_frame_period_filtering():

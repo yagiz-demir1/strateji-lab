@@ -2,7 +2,7 @@
 
 import pandas as pd
 import pytest
-from stratlab.strategies.rsi_reversion import threshold_positions, rsi_reversion_positions
+from vela.strategies.rsi_reversion import threshold_positions, rsi_reversion_positions
 
 def test_threshold_positions_hand_calculated_example():
     """Gorev tanimindaki elle hesaplanmis ornek dogrulanmalidir.

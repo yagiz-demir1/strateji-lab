@@ -1,6 +1,6 @@
 # Vela
 
-![Vela logosu](src/stratlab/web/static/logo.svg)
+![Vela logosu](src/vela/web/static/logo.svg)
 
 Eski adı Strateji Laboratuvarı (depo adı `strateji-lab` olarak kaldı). Yatırım stratejilerini toplayan, kaydeden ve geçmiş veride test eden bir araştırma sistemi.
 
@@ -35,7 +35,7 @@ Kapatmak için görev çubuğundaki "Vela" komut penceresini kapatın.
 
 `kaldir.bat` dosyasına çift tıklayın. Önce silinecekler listelenir; onaylamak için `SIL` yazmanız istenir.
 
-- Silinenler: masaüstü kısayolu, Python'daki `stratlab` paket kaydı ve **bu klasörün tamamı** (kod, indirilen fiyatlar,
+- Silinenler: masaüstü kısayolu, Python'daki `vela` paket kaydı ve **bu klasörün tamamı** (kod, indirilen fiyatlar,
   sonuç veritabanı, kaydettiğiniz stratejiler ve izleme listeleri). Saklamak istediklerinizi önce başka bir yere kopyalayın.
 - Kurulan Python paketlerinin (pandas, fastapi ...) de kaldırılması ayrıca sorulur. Varsayılan "hayır": başka
   programlar kullanıyorsa bozulabilir.
@@ -53,7 +53,7 @@ python -m pytest .github/ajan .github/kontrol -q   # ajan ve kontrol betiklerini
 ```
 
 - Tarayıcı testleri (`tests/tarayici/`) Playwright ile bilgisayardaki Chrome'u kullanır (`pip install -r requirements-test.txt`).
-  GitHub'da ve ajanın çalışmasında atlanamaz (`STRATLAB_TARAYICI_ZORUNLU=1`).
+  GitHub'da ve ajanın çalışmasında atlanamaz (`VELA_TARAYICI_ZORUNLU=1`).
 - Kabul testleri (`tests/kabul/`) görevden önce yazılır; görevin kodu yokken kendini atlar.
 
 ## Otomatik işler (GitHub Actions)
@@ -83,7 +83,7 @@ Saatler UTC'dir (Berlin kışın +1, yazın +2). Hiçbiri ana dala doğrudan yaz
 Bir stratejiyi belirli bir varlık için test etmek:
 
 ```bash
-python -m stratlab.run --ticker THYAO.IS --strategy ma_crossover --start 2024-01-01
+python -m vela.run --ticker THYAO.IS --strategy ma_crossover --start 2024-01-01
 ```
 
 ### Arayüz (web)
@@ -91,7 +91,7 @@ python -m stratlab.run --ticker THYAO.IS --strategy ma_crossover --start 2024-01
 Yeni web arayüzü (grafik, izleme listesi; TradingView benzeri):
 
 ```bash
-python -m stratlab.web          # http://127.0.0.1:8000 açılır; sadece bu bilgisayardan erişilir
+python -m vela.web          # http://127.0.0.1:8000 açılır; sadece bu bilgisayardan erişilir
 ```
 
 Windows'ta masaüstündeki kısayol aynı işi yapar.

@@ -1,17 +1,17 @@
 """G-132 kabul testi: kendi göstergesini Python'la yazmak, derleme ve hesap (Claude yazdı, 06.12).
 
-Ajan bu dosyayı değiştiremez. `stratlab/indicators/custom.py` yazılana kadar bütün dosya atlanır.
+Ajan bu dosyayı değiştiremez. `vela/indicators/custom.py` yazılana kadar bütün dosya atlanır.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-custom = pytest.importorskip("stratlab.indicators.custom")
+custom = pytest.importorskip("vela.indicators.custom")
 
-import stratlab.indicators.builtin  # noqa: E402,F401
-from stratlab.indicators import registry  # noqa: E402
-from stratlab.strategies.sandbox import check_code  # noqa: E402
+import vela.indicators.builtin  # noqa: E402,F401
+from vela.indicators import registry  # noqa: E402
+from vela.strategies.sandbox import check_code  # noqa: E402
 
 SMOOTH_RSI = '''@gosterge(ad="Yumuşak RSI", parametreler={"n": 14, "yumusatma": 3}, panel="alt", seviyeler=[30, 70])
 def yumusak_rsi(f, g, p):

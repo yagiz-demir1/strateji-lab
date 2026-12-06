@@ -12,9 +12,9 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-intraday = pytest.importorskip("stratlab.data.intraday")
+intraday = pytest.importorskip("vela.data.intraday")
 
-from stratlab.web.app import create_app  # noqa: E402
+from vela.web.app import create_app  # noqa: E402
 
 IST = "Europe/Istanbul"
 

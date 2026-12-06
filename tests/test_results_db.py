@@ -7,7 +7,7 @@ import pytest
 from datetime import datetime
 
 # Not: Modül henüz yazılmadığı için bu importlar başlangıçta hata verecektir.
-from stratlab.results.db import save_run, load_runs
+from vela.results.db import save_run, load_runs
 
 def test_save_run_creates_database_and_table(tmp_path):
     """Veritabanı yoksa ilk kayıtla birlikte oluşmalı ve tablo şeması doğru olmalıdır."""

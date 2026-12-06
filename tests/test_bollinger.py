@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from stratlab.indicators.bollinger import bollinger
+from vela.indicators.bollinger import bollinger
 
 def test_bollinger_returns_dataframe_with_correct_columns():
     """bollinger fonksiyonu mid, upper, lower sutunlari olan bir DataFrame dondurmelidir."""

@@ -113,7 +113,7 @@ def test_is_test_file():
     assert not ajan.is_test_file("tests/fixtures/test.csv")
     # 01.12 (G-089): JavaScript birim testleri de test dosyası; ekran kodu değil.
     assert ajan.is_test_file("tests/js/financials.test.mjs")
-    assert not ajan.is_test_file("src/stratlab/web/static/js/financials.js")
+    assert not ajan.is_test_file("src/vela/web/static/js/financials.js")
 
 
 def test_js_tests_run_through_their_python_runner():
@@ -823,25 +823,25 @@ def test_escaped_newline_repair_leaves_normal_files_alone():
 
 
 def make_context_repo(tmp_path):
-    """Küçük bir stratlab benzeri depo: içe aktarma zinciri ve yeniden dışa aktaran bir paket."""
+    """Küçük bir vela benzeri depo: içe aktarma zinciri ve yeniden dışa aktaran bir paket."""
     files_ = {
         "AGENTS.md": "# Ajan\n",
         "HEDEF.md": "# Hedef\n",
         "DERSLER.md": "# Dersler\n",
         "KARARLAR.md": "# Kararlar\n\n" + "".join(f"## Karar {i}\n\n- metin {i}\n\n" for i in range(1, 16)),
         "ILERLEME.md": "# İlerleme\n",
-        "src/stratlab/__init__.py": "",
-        "src/stratlab/engine/__init__.py": "",
-        "src/stratlab/engine/backtest.py": '"""Motor."""\n\n\ndef run_backtest(close, positions, cost_bps=0.0):\n    """Backtest yapar."""\n    return close\n',
-        "src/stratlab/metrics/__init__.py": '"""Metrikler."""\n\nfrom stratlab.metrics.basic import sharpe\n',
-        "src/stratlab/metrics/basic.py": '"""Temel metrikler."""\n\nTRADING_DAYS = 252\n\n\ndef sharpe(equity):\n    """Sharpe oranı."""\n    return 0.0\n',
-        "src/stratlab/ui/__init__.py": "",
-        "src/stratlab/ui/logic.py": '"""Arayüz mantığı."""\n\n\ndef run_selected(ticker, strategy):\n    """Seçileni çalıştırır."""\n    return {}\n',
-        "src/stratlab/big.py": '"""Büyük modül."""\n\n' + "# uzun açıklama\n" * 400 + '\nclass Engine:\n    """Motor sınıfı."""\n\n    def run(self, x: int) -> int:\n        return x\n',
-        "src/stratlab/new.py": "from stratlab.engine.backtest import run_backtest\nfrom stratlab.metrics import sharpe\n",
+        "src/vela/__init__.py": "",
+        "src/vela/engine/__init__.py": "",
+        "src/vela/engine/backtest.py": '"""Motor."""\n\n\ndef run_backtest(close, positions, cost_bps=0.0):\n    """Backtest yapar."""\n    return close\n',
+        "src/vela/metrics/__init__.py": '"""Metrikler."""\n\nfrom vela.metrics.basic import sharpe\n',
+        "src/vela/metrics/basic.py": '"""Temel metrikler."""\n\nTRADING_DAYS = 252\n\n\ndef sharpe(equity):\n    """Sharpe oranı."""\n    return 0.0\n',
+        "src/vela/ui/__init__.py": "",
+        "src/vela/ui/logic.py": '"""Arayüz mantığı."""\n\n\ndef run_selected(ticker, strategy):\n    """Seçileni çalıştırır."""\n    return {}\n',
+        "src/vela/big.py": '"""Büyük modül."""\n\n' + "# uzun açıklama\n" * 400 + '\nclass Engine:\n    """Motor sınıfı."""\n\n    def run(self, x: int) -> int:\n        return x\n',
+        "src/vela/new.py": "from vela.engine.backtest import run_backtest\nfrom vela.metrics import sharpe\n",
         "tests/conftest.py": "# ortak test ayarları\n",
         "tests/helpers.py": "# yardımcılar\n",
-        "tests/test_new.py": "from stratlab.new import run_backtest\n",
+        "tests/test_new.py": "from vela.new import run_backtest\n",
     }
     for rel, text in files_.items():
         path = tmp_path / rel
@@ -861,8 +861,8 @@ def test_recent_decisions_keeps_last_full_and_older_titles():
 def test_imported_files_resolves_modules_and_packages(tmp_path):
     root = make_context_repo(tmp_path)
     files_ = set(ajan.list_repo_files(root))
-    found = ajan.imported_files((root / "src/stratlab/new.py").read_text(encoding="utf-8"), files_)
-    assert found == ["src/stratlab/engine/backtest.py", "src/stratlab/metrics/__init__.py"]
+    found = ajan.imported_files((root / "src/vela/new.py").read_text(encoding="utf-8"), files_)
+    assert found == ["src/vela/engine/backtest.py", "src/vela/metrics/__init__.py"]
 
 
 def test_module_summary_lists_signatures_docs_and_constants():
@@ -877,26 +877,26 @@ def test_module_summary_lists_signatures_docs_and_constants():
 def test_related_files_follow_mentions_imports_and_reexports(tmp_path):
     root = make_context_repo(tmp_path)
     all_files = ajan.list_repo_files(root)
-    symbols = {"run_selected": ["src/stratlab/ui/logic.py"]}
-    body = "`run_selected` kullanılır; ayrıca `stratlab.big` modülüne bak."
-    related = ajan.related_files(root, body, ["src/stratlab/new.py", "tests/test_new.py"], all_files, symbols)
-    assert "src/stratlab/ui/logic.py" in related  # fonksiyon adıyla
-    assert "src/stratlab/big.py" in related  # modül adıyla
-    assert "src/stratlab/engine/backtest.py" in related  # görev dosyasının içe aktardığı
-    assert "src/stratlab/metrics/basic.py" in related  # paket __init__'inin yeniden dışa aktardığı
+    symbols = {"run_selected": ["src/vela/ui/logic.py"]}
+    body = "`run_selected` kullanılır; ayrıca `vela.big` modülüne bak."
+    related = ajan.related_files(root, body, ["src/vela/new.py", "tests/test_new.py"], all_files, symbols)
+    assert "src/vela/ui/logic.py" in related  # fonksiyon adıyla
+    assert "src/vela/big.py" in related  # modül adıyla
+    assert "src/vela/engine/backtest.py" in related  # görev dosyasının içe aktardığı
+    assert "src/vela/metrics/basic.py" in related  # paket __init__'inin yeniden dışa aktardığı
     assert "tests/conftest.py" in related and "tests/helpers.py" in related
-    assert "src/stratlab/new.py" not in related  # görev dosyaları ayrıca gönderilir
+    assert "src/vela/new.py" not in related  # görev dosyaları ayrıca gönderilir
 
 
 def test_context_puts_related_files_first_and_maps_the_rest(tmp_path, monkeypatch):
     root = make_context_repo(tmp_path)
     monkeypatch.setattr(ajan, "CONTEXT_LIMIT", 4000)  # ilgili dosyalar ve harita sığar, büyük modül sığmaz
-    context = ajan.build_context(root, exclude=["src/stratlab/new.py", "tests/test_new.py"], task_body="")
+    context = ajan.build_context(root, exclude=["src/vela/new.py", "tests/test_new.py"], task_body="")
     related_part = context.split("## Depo haritası")[0]
-    assert "<<<DOSYA: src/stratlab/engine/backtest.py>>>" in related_part
+    assert "<<<DOSYA: src/vela/engine/backtest.py>>>" in related_part
     assert "## Depo haritası" in context
     assert "class Engine  # Motor sınıfı." in context and "def run(self, x: int) -> int" in context
-    assert "<<<DOSYA: src/stratlab/big.py>>>" not in context  # yer yok; imzası haritada
+    assert "<<<DOSYA: src/vela/big.py>>>" not in context  # yer yok; imzası haritada
     assert "- metin 15" in context and "- metin 1\n" not in context  # KARARLAR kısaltıldı
 
 
@@ -1334,10 +1334,10 @@ UI_BACKLOG = textwrap.dedent("""\
 
     **Hedef:** Göstergeler menüsü.
 
-    **Dokunulacak dosyalar:** `src/stratlab/web/static/js/menu.js`, `tests/test_menu.py`
+    **Dokunulacak dosyalar:** `src/vela/web/static/js/menu.js`, `tests/test_menu.py`
     """)
 MENU_TEST = ('"""Menü testi."""\n\nfrom pathlib import Path\n\n\ndef test_menu():\n'
-             '    path = Path(__file__).resolve().parents[1] / "src/stratlab/web/static/js/menu.js"\n'
+             '    path = Path(__file__).resolve().parents[1] / "src/vela/web/static/js/menu.js"\n'
              '    assert "export" in path.read_text(encoding="utf-8")\n')
 MENU_JS = "export const MENU = ['RSI'];\n"
 MENU_JS_FIXED = "export const MENU = ['RSI', 'SMA'];\n"
@@ -1383,7 +1383,7 @@ def run_ui_agent(root, model, reviewer):
 
 
 def first_ui_reply():
-    return {"files": files(("tests/test_menu.py", MENU_TEST), ("src/stratlab/web/static/js/menu.js", MENU_JS)),
+    return {"files": files(("tests/test_menu.py", MENU_TEST), ("src/vela/web/static/js/menu.js", MENU_JS)),
             "notes": "", "summary": "Menü eklendi."}
 
 
@@ -1407,14 +1407,14 @@ def test_ui_task_screenshot_is_reviewed_and_reported(tmp_path, monkeypatch):
 def test_visual_problems_trigger_one_fix_round(tmp_path, monkeypatch):
     root, shots = make_ui_repo(tmp_path, monkeypatch)
     model = FakeModel([first_ui_reply(),
-                       {"files": files(("src/stratlab/web/static/js/menu.js", MENU_JS_FIXED)),
+                       {"files": files(("src/vela/web/static/js/menu.js", MENU_JS_FIXED)),
                         "notes": "SMA eklendi."}])
     reviewer = FakeReviewer({"ok": False, "problems": ["Menüde SMA yok.", "  "]})
     result = run_ui_agent(root, model, reviewer)
 
     assert result.ok, result.message
     assert len(model.prompts) == 2 and "Menüde SMA yok." in model.prompts[1]
-    assert (root / "src/stratlab/web/static/js/menu.js").read_text(encoding="utf-8") == MENU_JS_FIXED
+    assert (root / "src/vela/web/static/js/menu.js").read_text(encoding="utf-8") == MENU_JS_FIXED
     assert len(shots) == 2  # düzeltmeden sonra yeni ekran görüntüsü
     description = (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
     assert "Menüde SMA yok." in description and "düzeltme turu" in description
@@ -1424,11 +1424,11 @@ def test_visual_problems_trigger_one_fix_round(tmp_path, monkeypatch):
 def test_visual_fix_that_breaks_tests_is_reverted(tmp_path, monkeypatch):
     root, _ = make_ui_repo(tmp_path, monkeypatch)
     model = FakeModel([first_ui_reply(),
-                       {"files": files(("src/stratlab/web/static/js/menu.js", "const MENU = [];\n")), "notes": ""}])
+                       {"files": files(("src/vela/web/static/js/menu.js", "const MENU = [];\n")), "notes": ""}])
     result = run_ui_agent(root, model, FakeReviewer({"ok": False, "problems": ["Menü boş görünüyor."]}))
 
     assert result.ok, result.message
-    assert (root / "src/stratlab/web/static/js/menu.js").read_text(encoding="utf-8") == MENU_JS
+    assert (root / "src/vela/web/static/js/menu.js").read_text(encoding="utf-8") == MENU_JS
     description = (root / ".ajan" / "pr_aciklama.md").read_text(encoding="utf-8")
     assert "geri alındı" in description
 
@@ -1578,31 +1578,31 @@ PRECHECK_BACKLOG = textwrap.dedent("""\
 
     **Hedef:** Menü `/api/indicators` listesini gösterir; tıklanınca `/api/indicator` çizilir. Semboller `/api/symbols`.
 
-    **Dokunulacak dosyalar:** `src/stratlab/web/static/js/app.js`, `tests/tarayici/test_menu.py`
+    **Dokunulacak dosyalar:** `src/vela/web/static/js/app.js`, `tests/tarayici/test_menu.py`
 
     ## [ ] G-011: Depo: yeni okuma
 
-    **Dokunulacak dosyalar:** `src/stratlab/data/yeni.py`, `tests/test_yeni.py`
+    **Dokunulacak dosyalar:** `src/vela/data/yeni.py`, `tests/test_yeni.py`
 
     ## [ ] G-012: Yanlış yol
 
-    **Dokunulacak dosyalar:** `src/stratlab/web/js/app.js`, `tests/test_yol.py`
+    **Dokunulacak dosyalar:** `src/vela/web/js/app.js`, `tests/test_yol.py`
 """)
 
 
 def make_precheck_repo(tmp_path):
     root = make_repo(tmp_path)
     (root / "BACKLOG.md").write_text(PRECHECK_BACKLOG, encoding="utf-8")
-    js = root / "src" / "stratlab" / "web" / "static" / "js"
+    js = root / "src" / "vela" / "web" / "static" / "js"
     js.mkdir(parents=True)
     (js / "app.js").write_text('import { fetchSymbols } from "./api.js";\n', encoding="utf-8")
     (js / "api.js").write_text('export async function fetchSymbols() { return fetch("/api/symbols"); }\n',
                                encoding="utf-8")
-    (root / "src" / "stratlab" / "web" / "app.py").write_text(
+    (root / "src" / "vela" / "web" / "app.py").write_text(
         '@app.get("/api/symbols")\n@app.get("/api/indicators")\n@app.get("/api/indicator")\n', encoding="utf-8")
-    data = root / "src" / "stratlab" / "data"
+    data = root / "src" / "vela" / "data"
     data.mkdir(parents=True)
-    (root / "src" / "stratlab" / "__init__.py").write_text("", encoding="utf-8")
+    (root / "src" / "vela" / "__init__.py").write_text("", encoding="utf-8")
     (data / "__init__.py").write_text("", encoding="utf-8")
     (data / "store.py").write_text("SABIT = 1\n\n\ndef save(df):\n    pass\n\n\nclass Depo:\n    pass\n",
                                    encoding="utf-8")
@@ -1622,8 +1622,8 @@ def test_precheck_flags_new_api_endpoint_when_api_js_is_not_listed(tmp_path):
     assert len(problems) == 1
     assert "api.js" in problems[0] and "/api/indicators" in problems[0] and "/api/indicator`" in problems[0]
     assert "/api/symbols" not in problems[0]  # api.js bu ucu zaten biliyor
-    backlog = PRECHECK_BACKLOG.replace("`src/stratlab/web/static/js/app.js`,",
-                                       "`src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/api.js`,")
+    backlog = PRECHECK_BACKLOG.replace("`src/vela/web/static/js/app.js`,",
+                                       "`src/vela/web/static/js/app.js`, `src/vela/web/static/js/api.js`,")
     (root / "BACKLOG.md").write_text(backlog, encoding="utf-8")
     assert precheck(root, "G-010") == []
 
@@ -1631,8 +1631,8 @@ def test_precheck_flags_new_api_endpoint_when_api_js_is_not_listed(tmp_path):
 def test_precheck_flags_endpoint_missing_from_backend_when_app_py_is_not_listed(tmp_path):
     root = make_precheck_repo(tmp_path)
     backlog = PRECHECK_BACKLOG.replace("`/api/indicators` listesini", "`/api/hisseler` listesini").replace(
-        "`src/stratlab/web/static/js/app.js`,",
-        "`src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/api.js`,")
+        "`src/vela/web/static/js/app.js`,",
+        "`src/vela/web/static/js/app.js`, `src/vela/web/static/js/api.js`,")
     (root / "BACKLOG.md").write_text(backlog, encoding="utf-8")
     problems = precheck(root, "G-010")
     assert len(problems) == 1 and "/api/hisseler" in problems[0] and "app.py" in problems[0]
@@ -1641,15 +1641,15 @@ def test_precheck_flags_endpoint_missing_from_backend_when_app_py_is_not_listed(
 def test_precheck_flags_acceptance_test_names_missing_from_unlisted_modules(tmp_path):
     root = make_precheck_repo(tmp_path)
     kabul = root / "tests" / "kabul" / "test_kabul_g011.py"
-    kabul.write_text("from stratlab.data.store import SABIT, save, Depo\nfrom stratlab.data.yeni import oku\n",
+    kabul.write_text("from vela.data.store import SABIT, save, Depo\nfrom vela.data.yeni import oku\n",
                      encoding="utf-8")
     assert precheck(root, "G-011") == []  # var olan adlar ve listedeki yeni modül sorun değil
-    kabul.write_text("from stratlab.data.store import save, sil\nfrom stratlab.data.eksik import x\n"
-                     "import stratlab.data.yok\n", encoding="utf-8")
+    kabul.write_text("from vela.data.store import save, sil\nfrom vela.data.eksik import x\n"
+                     "import vela.data.yok\n", encoding="utf-8")
     problems = precheck(root, "G-011")
-    assert any("stratlab.data.store" in p and "`sil`" in p and "store.py" in p for p in problems), problems
-    assert any("stratlab.data.eksik" in p for p in problems), problems
-    assert any("stratlab.data.yok" in p for p in problems), problems
+    assert any("vela.data.store" in p and "`sil`" in p and "store.py" in p for p in problems), problems
+    assert any("vela.data.eksik" in p for p in problems), problems
+    assert any("vela.data.yok" in p for p in problems), problems
     assert not any("`save`" in p for p in problems)
 
 
@@ -1657,7 +1657,7 @@ def test_precheck_flags_listed_path_when_the_file_exists_elsewhere(tmp_path):
     root = make_precheck_repo(tmp_path)
     problems = precheck(root, "G-012")
     assert len(problems) == 1
-    assert "src/stratlab/web/js/app.js" in problems[0] and "src/stratlab/web/static/js/app.js" in problems[0]
+    assert "src/vela/web/js/app.js" in problems[0] and "src/vela/web/static/js/app.js" in problems[0]
     assert precheck(root, "G-011") == []  # yeni dosyalar (başka yerde aynı adı olmayan) sorun değil
 
 

@@ -35,7 +35,7 @@ def test_requirements_do_not_list_streamlit_or_plotly():
 
 
 def test_streamlit_screen_files_are_gone_but_shared_logic_stays():
-    ui = ROOT / "src" / "stratlab" / "ui"
+    ui = ROOT / "src" / "vela" / "ui"
     for gone in ("app.py", "pages", "charts.py", "tv_chart.py", "layers.py", "options.py"):  # options: G-109
         assert not (ui / gone).exists(), gone
     # Web uygulamasının, toplu çalıştırmanın ve deney motorunun kullandığı ortak modüller yerinde.

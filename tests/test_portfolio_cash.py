@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.engine.portfolio import run_portfolio, equal_weight
-from stratlab.research.evaluate import evaluate_candidate
+from vela.engine.portfolio import run_portfolio, equal_weight
+from vela.research.evaluate import evaluate_candidate
 
 
 def test_run_portfolio_none_cash_matches_default():

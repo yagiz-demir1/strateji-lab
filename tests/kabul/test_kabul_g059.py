@@ -8,9 +8,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-portfolio = pytest.importorskip("stratlab.engine.portfolio")
+portfolio = pytest.importorskip("vela.engine.portfolio")
 
-from stratlab.engine.backtest import run_backtest  # noqa: E402
+from vela.engine.backtest import run_backtest  # noqa: E402
 
 DAYS = pd.bdate_range("2025-01-06", periods=5, name="date")  # pazartesi … cuma
 
@@ -97,8 +97,8 @@ def test_equal_weight_of_same_asset_twice_equals_buy_and_hold():
 
 
 def test_strategy_weights_divides_registry_positions_by_asset_count():
-    import stratlab.strategies  # noqa: F401
-    from stratlab.strategies import registry
+    import vela.strategies  # noqa: F401
+    from vela.strategies import registry
 
     frames = {"A": frame(random_close(4).to_numpy(), random_close(4).index),
               "B": frame(random_close(5).to_numpy(), random_close(5).index)}

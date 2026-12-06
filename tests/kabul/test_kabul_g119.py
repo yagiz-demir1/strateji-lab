@@ -1,16 +1,16 @@
 """G-119 kabul testi: nakit getirisi serileri (Claude yazdı, 06.12).
 
 Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`stratlab/data/cash.py` yazılana kadar bütün dosya atlanır.
+`vela/data/cash.py` yazılana kadar bütün dosya atlanır.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-cash = pytest.importorskip("stratlab.data.cash")
+cash = pytest.importorskip("vela.data.cash")
 
-from stratlab.data.rates import daily_cash_returns, load_rates  # noqa: E402
+from vela.data.rates import daily_cash_returns, load_rates  # noqa: E402
 
 INDEX = pd.bdate_range("2024-02-26", "2024-03-08")  # 10 işlem günü; 1 Mart Cuma, 4 Mart Pazartesi
 
@@ -91,5 +91,5 @@ def test_notes_for_missing_or_late_rate_data(rates_dir):
 def test_empty_index_and_default_folder(rates_dir, monkeypatch):
     out = cash.cash_series(pd.DatetimeIndex([]), "TRY", rates_dir=rates_dir)
     assert len(out["idle"]) == 0 and len(out["risk_free"]) == 0 and out["notes"] == []
-    monkeypatch.setenv("STRATLAB_FAIZ_DIR", str(rates_dir))  # rates_dir verilmezse varsayılan klasör
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(rates_dir))  # rates_dir verilmezse varsayılan klasör
     assert cash.cash_series(INDEX, "TRY")["idle"].iloc[1] == pytest.approx(1.45 ** (1 / 365) - 1)

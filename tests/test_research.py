@@ -10,13 +10,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.engine.portfolio import align_closes, equal_weight, run_portfolio
-from stratlab.research.evaluate import evaluate_candidate
-from stratlab.research.session import final_test, run_session, session_summary
-from stratlab.research.store import create_session, get_session, list_candidates
-from stratlab.results.db import count_trials
-from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
-from stratlab.strategies.sandbox import run_strategy_code_many
+from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
+from vela.research.evaluate import evaluate_candidate
+from vela.research.session import final_test, run_session, session_summary
+from vela.research.store import create_session, get_session, list_candidates
+from vela.results.db import count_trials
+from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.strategies.sandbox import run_strategy_code_many
 
 ALWAYS = '''
 @strateji(ad="Hep içeride")

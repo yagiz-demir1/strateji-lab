@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.validation.sharpe_test import sharpe_diff_test
+from vela.validation.sharpe_test import sharpe_diff_test
 
 
 def _generate_returns(seed: int, n: int = 1000, mean: float = 0.0003, sd: float = 0.01) -> pd.Series:

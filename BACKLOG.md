@@ -38,9 +38,9 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 - Sayfa yenilenince açık sayfa (araştırma, tarayıcı, geçmiş) geri gelir (`tests/tarayici/test_gecmis.py`).
 - Çizim tarayıcı testleri tıklamadan önce tuvallerin de yerleşmesini bekler; ekran görüntüsü karşılaştırmasında sabit bekleme yok.
 
-**Dokunulacak dosyalar:** `src/stratlab/web/history_api.py`, `src/stratlab/web/portfolio_measure.py`, `src/stratlab/web/assumptions.py`, `src/stratlab/web/research_api.py`, `src/stratlab/research/gemini.py`, `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/history.js`, `src/stratlab/web/static/js/research.js`, testler.
+**Dokunulacak dosyalar:** `src/vela/web/history_api.py`, `src/vela/web/portfolio_measure.py`, `src/vela/web/assumptions.py`, `src/vela/web/research_api.py`, `src/vela/research/gemini.py`, `src/vela/web/static/js/app.js`, `src/vela/web/static/js/history.js`, `src/vela/web/static/js/research.js`, testler.
 
-**Kapsam dışı:** `src/stratlab/results/history.py` (G-113 kabul testi satır alanlarını sabitler; reel getiri API'de eklenir).
+**Kapsam dışı:** `src/vela/results/history.py` (G-113 kabul testi satır alanlarını sabitler; reel getiri API'de eklenir).
 
 **Örnek girdi → çıktı:** Geçmiş sayfasında "Araştırma" açıkken F5 → "Araştırma" sayfası açık kalır.
 
@@ -51,10 +51,10 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 **Hedef:** `veri/faiz/` elle güncellenmesin: yeni politika faizi kararları kaynaklardan gelsin ve öneri olarak eklensin.
 
 **Bitme şartı (test):**
-- `python -m stratlab.data.rates_fetch`: EUR (FRED `ECBDFR`), USD (FRED `DFEDTARU`/`DFEDTARL` orta noktası), TRY (BIS `WS_CBPOL` `D.TR`); kaynaklar 06.12.2026'da GitHub makinesinden denendi. Var olan satırlar ve biçimleri değişmez; sadece son tarihten sonraki kararlar eklenir; kaynak son dosya gününde farklı değer verirse uyarı; boş, 45 günden eski ya da akla yatkın olmayan kaynak yazılmaz; bir paranın hatası diğerlerini durdurmaz (`tests/test_rates_fetch.py`, ağ yok).
+- `python -m vela.data.rates_fetch`: EUR (FRED `ECBDFR`), USD (FRED `DFEDTARU`/`DFEDTARL` orta noktası), TRY (BIS `WS_CBPOL` `D.TR`); kaynaklar 06.12.2026'da GitHub makinesinden denendi. Var olan satırlar ve biçimleri değişmez; sadece son tarihten sonraki kararlar eklenir; kaynak son dosya gününde farklı değer verirse uyarı; boş, 45 günden eski ya da akla yatkın olmayan kaynak yazılmaz; bir paranın hatası diğerlerini durdurmaz (`tests/test_rates_fetch.py`, ağ yok).
 - `makro-veri.yml` faizleri de indirir (her pazartesi ve ayın 20'si), öneriye `veri/faiz` de girer.
 
-**Dokunulacak dosyalar:** `src/stratlab/data/rates_fetch.py`, `.github/workflows/makro-veri.yml`, `veri/faiz/README.md`, `tests/test_rates_fetch.py`.
+**Dokunulacak dosyalar:** `src/vela/data/rates_fetch.py`, `.github/workflows/makro-veri.yml`, `veri/faiz/README.md`, `tests/test_rates_fetch.py`.
 
 **Kapsam dışı:** GBP faizi, geçmiş satırların kaynaktan yeniden yazılması, TCMB sitesinden okuma.
 
@@ -67,11 +67,11 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 **Hedef:** Kod yazmadan strateji başlatılabilsin: beş klasik strateji menüden editöre, kural kurucu kurallardan koda.
 
 **Bitme şartı (test):**
-- `src/stratlab/strategies/templates.py`: beş şablon; her biri yerleşik stratejiyle (`ui.params.build_strategy`, varsayılan parametreler) aynı pozisyonları verir, geleceğe bakmaz (`tests/test_templates.py`).
+- `src/vela/strategies/templates.py`: beş şablon; her biri yerleşik stratejiyle (`ui.params.build_strategy`, varsayılan parametreler) aynı pozisyonları verir, geleceğe bakmaz (`tests/test_templates.py`).
 - `GET /api/strategy/templates`, `POST /api/strategy/rules-code` (`web/builder_api.py`; hatalı kural 400/422) (`tests/test_builder_api.py`).
 - Kod sekmesinde "Hazır stratejiler ▾" menüsü ve "Kural kurucu…" penceresi; kod editöre tarayıcının metin ekleme komutuyla yazılır (Ctrl+Z eski kodu getirir) (`tests/tarayici/test_strateji_kurma.py`).
 
-**Dokunulacak dosyalar:** `src/stratlab/strategies/templates.py`, `src/stratlab/web/builder_api.py`, `src/stratlab/web/app.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/js/strategy-builder.js`, testler.
+**Dokunulacak dosyalar:** `src/vela/strategies/templates.py`, `src/vela/web/builder_api.py`, `src/vela/web/app.py`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/strategy.js`, `src/vela/web/static/js/strategy-builder.js`, testler.
 
 **Kapsam dışı:** Koddan kurallara geri çevirme; kural kurucuda NOT ve iç içe gruplar.
 
@@ -87,7 +87,7 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 - `POST /api/strategy/status` (`web/status_api.py`): bütün veri (final dönemi dahil) kullanılır; deneme sayılmaz, geçmişe yazılmaz; verisi olmayan sembol hata satırı olur (`tests/test_status_api.py`).
 - Alt panelde "Durum" sekmesi: strateji ve liste seçimi, özet kartları, tablo (bugün değişenler üstte); satır grafiği açar (`tests/tarayici/test_strateji_kurma.py`).
 
-**Dokunulacak dosyalar:** `src/stratlab/web/status_api.py`, `src/stratlab/web/app.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/js/strategy-status.js`, testler.
+**Dokunulacak dosyalar:** `src/vela/web/status_api.py`, `src/vela/web/app.py`, `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/js/api.js`, `src/vela/web/static/js/strategy.js`, `src/vela/web/static/js/strategy-status.js`, testler.
 
 **Kapsam dışı:** Getiri ölçümü, bildirim, zamanlanmış takip.
 
@@ -102,7 +102,7 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 **Bitme şartı (test):**
 - Toplu test sekmesinde "Karşılaştır…" penceresi (editördeki kod, hazır ve kayıtlı stratejiler); seçilen her strateji var olan toplu test yoluyla çalışır (her biri Geçmiş'e yazılır, her strateji × sembol bir deneme); sonuç strateji × sembol tablosu (`tests/tarayici/test_strateji_kurma.py`).
 
-**Dokunulacak dosyalar:** `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/js/strategy-batch.js`, `src/stratlab/web/static/js/strategy-compare.js`, testler.
+**Dokunulacak dosyalar:** `src/vela/web/static/index.html`, `src/vela/web/static/css/app.css`, `src/vela/web/static/js/strategy.js`, `src/vela/web/static/js/strategy-batch.js`, `src/vela/web/static/js/strategy-compare.js`, testler.
 
 **Kapsam dışı:** Final dönemi (tek sembolde yapılır), strateji başına deflated Sharpe (toplu kayıtta günlük istatistik yok).
 
@@ -113,7 +113,7 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 **Hedef:** Günlük politika faizi serisi (FRED, BIS) `veri/faiz/<PARA>.csv` biçimine (sadece faizin değiştiği günler) çevrilsin ve var olan dosyaya güvenle eklensin. İndirme ve kaynak ayrıştırma Claude'da; bu görev sadece hesap.
 
 **Bitme şartı (test):**
-- Yeni modül `src/stratlab/data/rates_update.py`, üç dışa açık fonksiyon:
+- Yeni modül `src/vela/data/rates_update.py`, üç dışa açık fonksiyon:
   - `change_points(daily: pd.Series) -> pd.DataFrame`: girdi tarih indeksli yıllık faiz (yüzde), `NaN` olabilir, sırasız olabilir. Çıktı sütunları `date` (metin, `YYYY-AA-GG`), `annual_pct` (float); indeks 0'dan başlar. `NaN` atılır, değerler 4 ondalığa yuvarlanır; ilk geçerli gün ve değerin bir önceki geçerli değerden farklı olduğu her gün bir satır. Boş ya da hepsi `NaN` girdi → aynı sütunlarla boş tablo. Aynı tarih iki kez → `ValueError` (mesajda "tarih").
   - `midpoint(upper: pd.Series, lower: pd.Series) -> pd.Series`: hedef aralığın orta noktası (Fed); iki serinin ortak günleri, `NaN` olan günler düşer.
   - `merge_rates(existing: pd.DataFrame, update: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]`: ikisi de `date,annual_pct`. Dosyadaki satırlar aynen kalır; kaynaktan sadece dosyanın son tarihinden **sonraki** satırlar eklenir ve bir önceki satırla aynı değeri taşıyan satır eklenmez (değişim noktası kalır). Kaynağın dosyanın son tarihindeki değeri (o güne kadarki son satır) dosyadaki son değerden farklıysa bir not: `"Kaynağın {tarih} değeri ({kaynak}) dosyadakinden ({dosya}) farklı."` (sayılar `:g` biçiminde). Kaynakta o güne kadar satır yoksa not yok. Dosya boşsa sonuç kaynağın değişim noktalarıdır. Girdiler değişmez.
@@ -121,9 +121,9 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 
 **Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g124.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
-**Dokunulacak dosyalar:** `src/stratlab/data/rates_update.py`, `tests/test_rates_update.py`
+**Dokunulacak dosyalar:** `src/vela/data/rates_update.py`, `tests/test_rates_update.py`
 
-**Kapsam dışı:** İnternetten indirme ve kaynak biçimlerini (CSV) okumak, `src/stratlab/data/rates.py`, `veri/faiz/` altındaki dosyalar, iş akışları, `src/stratlab/web/` altındaki her şey.
+**Kapsam dışı:** İnternetten indirme ve kaynak biçimlerini (CSV) okumak, `src/vela/data/rates.py`, `veri/faiz/` altındaki dosyalar, iş akışları, `src/vela/web/` altındaki her şey.
 
 **Örnek girdi → çıktı:** dosya `2026-06-17,2.25`; kaynak `2026-06-17,2.25`, `2026-09-16,2.5`, `2026-12-10,2.5` → `2026-06-17,2.25`, `2026-09-16,2.5`; not yok.
 
@@ -132,7 +132,7 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 **Hedef:** Bir stratejinin pozisyon serisinden "şu an içeride mi, ne zamandan beri, girişten bu yana ne oldu" özeti çıksın; izleme listesindeki her sembol için ekranda gösterilecek (API ve ekran Claude'da).
 
 **Bitme şartı (test):**
-- Yeni modül `src/stratlab/results/status.py`, iki dışa açık fonksiyon:
+- Yeni modül `src/vela/results/status.py`, iki dışa açık fonksiyon:
   - `position_status(positions: pd.Series, close: pd.Series) -> dict`: `positions` günlük 1 / 0 / −1 (int ya da float), `close` kapanış; ikisinin indeksi aynı. Döner (bütün değerler düz Python tipi: `str`, `int`, `float`, `bool`, `None`; numpy tipi yok):
     - `state`: son gündeki pozisyon: 1 → `"uzun"`, −1 → `"kisa"`, 0 → `"nakit"`.
     - `since`: son günle aynı pozisyondaki kesintisiz dönemin ilk günü (`YYYY-AA-GG`); `bars`: o dönemin gün sayısı (son gün dahil).
@@ -146,9 +146,9 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 
 **Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g125.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
-**Dokunulacak dosyalar:** `src/stratlab/results/status.py`, `tests/test_status.py`
+**Dokunulacak dosyalar:** `src/vela/results/status.py`, `tests/test_status.py`
 
-**Kapsam dışı:** Stratejiyi çalıştırmak (pozisyonlar dışarıdan gelir), `src/stratlab/forward/`, `src/stratlab/web/` altındaki her şey, işlem maliyeti, ertesi gün açılışı.
+**Kapsam dışı:** Stratejiyi çalıştırmak (pozisyonlar dışarıdan gelir), `src/vela/forward/`, `src/vela/web/` altındaki her şey, işlem maliyeti, ertesi gün açılışı.
 
 **Örnek girdi → çıktı:** pozisyonlar `[0, 0, 1, 1, 1, 1]`, kapanışlar `[100, 102, 101, 105, 110, 99]` → `state "uzun"`, `since` üçüncü gün, `bars 4`, `entry_price 101.0`, `change 99/101 − 1`.
 
@@ -157,11 +157,11 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 **Hedef:** Ekrandaki kural kurucu ("SMA(20) SMA(50)'yi yukarı keser" gibi) kod yazmadan strateji kursun; kurulan kurallar editöre giden, test, toplu test ve taramada aynen çalışan Python koduna çevrilsin.
 
 **Bitme şartı (test):**
-- Yeni modül `src/stratlab/strategies/rule_code.py`, tek dışa açık fonksiyon:
+- Yeni modül `src/vela/strategies/rule_code.py`, tek dışa açık fonksiyon:
   `rules_to_code(name, entry, exit, entry_join="ve", exit_join="veya", direction="uzun") -> str`
-  - `entry`, `exit`: kural sözlüklerinin listesi; biçim `stratlab.strategies.rules.rule_to_dict` çıktısı: `{"left": {"name", "params", "column"}, "op": ">" | "<" | "crosses_above" | "crosses_below", "right": <aynı biçimde gösterge> | sayı}`. `name == "close"` kapanış fiyatıdır (`f.close`); diğerleri gösterge kaydındaki adlar (`g.<ad>(...)`). Çok çıktılı göstergede `column` verilmezse ilk çıktı kullanılır (`rules.indicator_series` gibi).
+  - `entry`, `exit`: kural sözlüklerinin listesi; biçim `vela.strategies.rules.rule_to_dict` çıktısı: `{"left": {"name", "params", "column"}, "op": ">" | "<" | "crosses_above" | "crosses_below", "right": <aynı biçimde gösterge> | sayı}`. `name == "close"` kapanış fiyatıdır (`f.close`); diğerleri gösterge kaydındaki adlar (`g.<ad>(...)`). Çok çıktılı göstergede `column` verilmezse ilk çıktı kullanılır (`rules.indicator_series` gibi).
   - Koşullar `entry_join` / `exit_join` ile birleşir: `"ve"` → `&`, `"veya"` → `|`. Her koşul `rules.rule_signal` ile aynı sonucu verir (kesişimler bir önceki günle karşılaştırılır; `NaN` → `False`).
-  - Çıktı tek `@strateji(ad=..., parametreler={...}, yon=...)` fonksiyonu içeren kod: `stratlab.strategies.sandbox.check_code` ile geçer, `stratlab.strategies.python_strategy.compile_strategy` ile derlenir; `ad` ve `yon` aynen korunur (ad tırnak ve satır sonu içerebilir: güvenli yazılmalı, `json.dumps` gibi).
+  - Çıktı tek `@strateji(ad=..., parametreler={...}, yon=...)` fonksiyonu içeren kod: `vela.strategies.sandbox.check_code` ile geçer, `vela.strategies.python_strategy.compile_strategy` ile derlenir; `ad` ve `yon` aynen korunur (ad tırnak ve satır sonu içerebilir: güvenli yazılmalı, `json.dumps` gibi).
   - Parametreler: kuralda verilen her gösterge parametresi strateji parametresidir, adı `{gösterge}_{parametre}` (ör. `sma_window`); aynı ad başka bir tanım için gerekirse `_2`, `_3`… Aynı gösterge tanımı (aynı ad ve parametreler) tekrar geçerse aynı parametre ve aynı hesap kullanılır. Sayı olan sağ taraflar sırayla `esik_1`, `esik_2`… (önce giriş, sonra çıkış kuralları). Kuralda verilmeyen gösterge parametresi göstergenin varsayılanıyla hesaplanır ve parametre olmaz. `strategy.positions(prices, sma_window=10)` gibi geçersiz kılma çalışır.
   - Aynı girdi aynı kodu üretir.
   - Hatalar (`ValueError`): boş giriş listesi (mesajda "giriş"), boş çıkış listesi ("çıkış"), bilinmeyen işlem (mesajda işlemin kendisi), bilinmeyen gösterge (mesajda adı), göstergede olmayan çıktı (mesajda çıktı adı), bağlaç `ve` / `veya` dışında (mesajda verilen), yön `uzun` / `kisa` dışında (mesajda verilen), boş ad ("ad").
@@ -169,9 +169,9 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 
 **Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g126.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
-**Dokunulacak dosyalar:** `src/stratlab/strategies/rule_code.py`, `tests/test_rule_code.py`
+**Dokunulacak dosyalar:** `src/vela/strategies/rule_code.py`, `tests/test_rule_code.py`
 
-**Kapsam dışı:** `src/stratlab/strategies/rules.py`, `src/stratlab/strategies/python_strategy.py` ve `src/stratlab/strategies/sandbox.py` (değişmez), koddan kurallara geri çevirme, `src/stratlab/web/` altındaki her şey.
+**Kapsam dışı:** `src/vela/strategies/rules.py`, `src/vela/strategies/python_strategy.py` ve `src/vela/strategies/sandbox.py` (değişmez), koddan kurallara geri çevirme, `src/vela/web/` altındaki her şey.
 
 **Örnek girdi → çıktı:** giriş `sma(window=20) crosses_above sma(window=50)`, çıkış `sma(window=20) crosses_below sma(window=50)` → derlenen stratejinin pozisyonları `rules.rule_positions` ile aynı; `parametreler == {"sma_window": 20, "sma_window_2": 50}`.
 
@@ -190,8 +190,8 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Hedef:** Kullanıcı ekranda strateji gibi Python koduyla gösterge yazabilsin; bu modül kodu derler, hesaplar ve geleceğe bakmayı yakalar. Kodu ayrı süreçte çalıştırma, kayıt ve ekran Claude'da.
 
 **Bitme şartı (test):**
-- Yeni modül `src/stratlab/indicators/custom.py`:
-  - `compile_indicator(code: str) -> CustomIndicator`. Kod tam bir fonksiyonu `@gosterge(ad: str, parametreler: dict | None = None, panel: "alt" | "fiyat" = "alt", seviyeler: list[float] | None = None)` ile işaretler; fonksiyon `(f, g, p)` alır (`stratlab.strategies.python_strategy.ProxyF`, `ProxyG` kullanılır; `p` parametrelerin isim alanı). Derleme ortamında `gosterge`, `pd`, `np` vardır (`python_strategy.compile_strategy` gibi).
+- Yeni modül `src/vela/indicators/custom.py`:
+  - `compile_indicator(code: str) -> CustomIndicator`. Kod tam bir fonksiyonu `@gosterge(ad: str, parametreler: dict | None = None, panel: "alt" | "fiyat" = "alt", seviyeler: list[float] | None = None)` ile işaretler; fonksiyon `(f, g, p)` alır (`vela.strategies.python_strategy.ProxyF`, `ProxyG` kullanılır; `p` parametrelerin isim alanı). Derleme ortamında `gosterge`, `pd`, `np` vardır (`python_strategy.compile_strategy` gibi).
   - Derleme hataları (`ValueError`): sözdizimi (mesajda "Sözdizimi hatası: satır N"), işaretli fonksiyon yok ("@gosterge"), birden çok ("Birden fazla"), `panel` geçersiz (mesajda verilen), ad boş ("ad"), parametre değeri sayı değil ya da `bool` ("parametre").
   - `CustomIndicator` (dataclass): `name`, `func`, `params` (dict), `panel`, `levels` (float tuple; verilmezse `()`).
   - `CustomIndicator.compute(prices, **params) -> pd.DataFrame`: dönüş `pd.Series` ise tek sütun `"deger"`; `dict[str, Series]` ise sözlük sırasıyla sütunlar (1–8 çıktı, adlar `^[a-z_][a-z0-9_]*$`). Her çıktı `prices` ile aynı indeks; `bool` seri 0.0/1.0 olur; sütunlar `float64`. Hatalar (`ValueError`): Series ya da sözlük değil ("Series"), indeks/uzunluk farklı ("fiyat verisi"), sayı değil ("sayı"), geçersiz çıktı adı (mesajda ad), 0 ya da 8'den çok çıktı ("çıktı"), fonksiyon hata verirse ("çalışırken"), bilinmeyen parametre ("Bilinmeyen parametre").
@@ -201,9 +201,9 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g132.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
-**Dokunulacak dosyalar:** `src/stratlab/indicators/custom.py`, `tests/test_custom_indicator.py`
+**Dokunulacak dosyalar:** `src/vela/indicators/custom.py`, `tests/test_custom_indicator.py`
 
-**Kapsam dışı:** `src/stratlab/strategies/sandbox.py`, `src/stratlab/strategies/python_strategy.py`, `src/stratlab/indicators/registry.py` (değişmez), kayıt dosyaları, `src/stratlab/web/` altındaki her şey.
+**Kapsam dışı:** `src/vela/strategies/sandbox.py`, `src/vela/strategies/python_strategy.py`, `src/vela/indicators/registry.py` (değişmez), kayıt dosyaları, `src/vela/web/` altındaki her şey.
 
 **Örnek girdi → çıktı:** `@gosterge(ad="Yumuşak RSI", parametreler={"n": 14, "yumusatma": 3}, panel="alt", seviyeler=[30, 70])` + `return g.rsi(p.n).rolling(p.yumusatma).mean()` → tek sütun `deger`, `levels == (30.0, 70.0)`.
 
@@ -212,8 +212,8 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Hedef:** Fiyat, koşul ve strateji alarmları saklansın; yeni fiyat verisinde hangi günlerde tetiklendikleri hesaplansın, olaylar listelensin. API, ekran ve kontrol zamanlaması Claude'da.
 
 **Bitme şartı (test):**
-- Yeni modül `src/stratlab/ui/alarms.py`. Kayıt tek JSON dosyasında: `STRATLAB_ALARM_DOSYASI` ortam değişkeni, yoksa `veri/alarmlar.json` (`ui/watchlists.py` gibi). Alarm numaraları artarak gider, silinen numara tekrar kullanılmaz.
-- `add_alarm(spec: dict, user: str = "ben", now: datetime | None = None) -> dict`. Ortak alanlar: `id`, `user`, `symbol`, `kind`, `note` (varsayılan `""`, en çok 200 karakter), `repeat` (`"her_sefer"` varsayılan ya da `"bir_kez"`), `active` (`True`), `created_at` (`now`, saniye hassasiyetinde ISO), `last_checked` (`None`). Türe göre: `"fiyat"` → `op` (`"ustune"` | `"altina"`), `level` (> 0, float); `"kosul"` → `formula` (tarayıcının formül dili, `stratlab.indicators.formula.parse_formula` ile doğrulanır; hatası `ValueError` olur); `"strateji"` → `strategy` (kayıtlı strateji dosya adı, boş olamaz). Fiyat alarmının anahtarları tam olarak: `id, user, symbol, kind, op, level, note, repeat, active, created_at, last_checked`.
+- Yeni modül `src/vela/ui/alarms.py`. Kayıt tek JSON dosyasında: `VELA_ALARM_DOSYASI` ortam değişkeni, yoksa `veri/alarmlar.json` (`ui/watchlists.py` gibi). Alarm numaraları artarak gider, silinen numara tekrar kullanılmaz.
+- `add_alarm(spec: dict, user: str = "ben", now: datetime | None = None) -> dict`. Ortak alanlar: `id`, `user`, `symbol`, `kind`, `note` (varsayılan `""`, en çok 200 karakter), `repeat` (`"her_sefer"` varsayılan ya da `"bir_kez"`), `active` (`True`), `created_at` (`now`, saniye hassasiyetinde ISO), `last_checked` (`None`). Türe göre: `"fiyat"` → `op` (`"ustune"` | `"altina"`), `level` (> 0, float); `"kosul"` → `formula` (tarayıcının formül dili, `vela.indicators.formula.parse_formula` ile doğrulanır; hatası `ValueError` olur); `"strateji"` → `strategy` (kayıtlı strateji dosya adı, boş olamaz). Fiyat alarmının anahtarları tam olarak: `id, user, symbol, kind, op, level, note, repeat, active, created_at, last_checked`.
 - Doğrulama hataları (`ValueError`, kayıt yazılmaz): sembol yok ("sembol"), bilinmeyen tür (mesajda verilen), geçersiz `op` (mesajda verilen), seviye ≤ 0 ("seviye"), boş koşul ("koşul"), strateji yok ("strateji"), uzun not ("not"), geçersiz `repeat` (mesajda verilen).
 - `list_alarms(user="ben")` (numara sırasıyla), `set_active(id, active) -> dict`, `delete_alarm(id)`; olmayan numara `KeyError`.
 - `trigger_dates(alarm, prices, positions=None) -> list[str]`: tetiklenen günler (`YYYY-AA-GG`, artan). Fiyat: kapanış seviyenin üstüne (ya da altına) **geçtiği** gün (o gün koşul doğru, bir önceki gün yanlış; eşitlik geçmek sayılmaz). Koşul: formülün yanlıştan doğruya döndüğü gün (`formula.evaluate`). Strateji: `positions` değiştiği her gün (ilk gün sayılmaz); `positions` yoksa `ValueError` ("pozisyon"). Sadece `created_at` gününden **sonraki** ve `last_checked`'ten sonraki günler.
@@ -224,9 +224,9 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g133.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
-**Dokunulacak dosyalar:** `src/stratlab/ui/alarms.py`, `tests/test_alarms.py`
+**Dokunulacak dosyalar:** `src/vela/ui/alarms.py`, `tests/test_alarms.py`
 
-**Kapsam dışı:** Fiyat indirmek, stratejiyi çalıştırmak (pozisyonlar dışarıdan gelir), bildirim göndermek, `src/stratlab/indicators/formula.py` (değişmez), `src/stratlab/web/` altındaki her şey.
+**Kapsam dışı:** Fiyat indirmek, stratejiyi çalıştırmak (pozisyonlar dışarıdan gelir), bildirim göndermek, `src/vela/indicators/formula.py` (değişmez), `src/vela/web/` altındaki her şey.
 
 **Örnek girdi → çıktı:** 3 Kasım'da kurulan "THYAO.IS 103 üstüne", kapanışlar 4–13 Kasım `99, 102, 105, 104, 98, 97, 103, 106` → `["2026-11-06", "2026-11-13"]`.
 
@@ -235,7 +235,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Hedef:** Piyasa özeti sayfası için dönem değişimleri, küçük grafik noktaları ve faiz özeti tek yerden hesaplansın. API ve sayfa Claude'da.
 
 **Bitme şartı (test):**
-- Yeni modül `src/stratlab/data/market_summary.py` (bütün dönüş değerleri düz Python tipi):
+- Yeni modül `src/vela/data/market_summary.py` (bütün dönüş değerleri düz Python tipi):
   - `period_changes(close: pd.Series) -> dict`: NaN atılır, tarihe göre sıralanır; boşsa `ValueError` ("boş"). Anahtarlar: `last`, `last_date` (`YYYY-AA-GG`), `"1g"` (bir önceki geçerli kapanışa göre), `"1h"` (7 takvim günü önce), `"1a"` (1 ay), `"3a"` (3 ay), `"ybb"` (önceki yılın 31 Aralık'ı), `"1y"` (1 yıl). Her dönem: `son / (hedef gün ya da öncesindeki son kapanış) − 1`; o güne kadar veri yoksa `None`. Ay ve yıl `pd.DateOffset` ile.
   - `sparkline(close, days=90, points=60) -> list[[str, float]]`: son `days` takvim gününün kapanışları, en çok `points` noktaya eşit aralıkla seyreltilir; son nokta her zaman son kapanış; tarihler artan; boş seri `[]`.
   - `rate_summary(rates: pd.Series, as_of=None) -> dict | None`: `rates` faiz kararları (tarih → yıllık %). `as_of` (verilmezse son karar) gününe kadar: `{"rate", "since" (son kararın günü), "previous" (bir önceki karar ya da None), "change" (rate − previous ya da None)}`; karar yoksa `None`.
@@ -243,9 +243,9 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g134.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
-**Dokunulacak dosyalar:** `src/stratlab/data/market_summary.py`, `tests/test_market_summary.py`
+**Dokunulacak dosyalar:** `src/vela/data/market_summary.py`, `tests/test_market_summary.py`
 
-**Kapsam dışı:** Veri indirmek, enflasyon (G-135), `src/stratlab/web/` altındaki her şey.
+**Kapsam dışı:** Veri indirmek, enflasyon (G-135), `src/vela/web/` altındaki her şey.
 
 **Örnek girdi → çıktı:** faiz kararları `45 (2024-01-26), 50 (2024-03-22), 47.5 (2024-12-27)` → `{"rate": 47.5, "since": "2024-12-27", "previous": 50.0, "change": -2.5}`.
 
@@ -254,20 +254,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Hedef:** Politika faizi, yıllık enflasyon ve reel faiz grafiğin her mum gününde "o gün bilinen" değerle verilsin (geleceğe bakmadan). Grafikte alt panel (Claude) ve ileride strateji kodu bunu kullanacak.
 
 **Bitme şartı (test):**
-- Yeni modül `src/stratlab/data/external.py`:
+- Yeni modül `src/vela/data/external.py`:
   - `available() -> list[dict]`: `{"name", "title", "unit": "%"}`; adlar `faiz:TRY`, `faiz:EUR`, `faiz:USD`, `enflasyon:tufe_tr`, `enflasyon:cpi_us`, `enflasyon:cpi_de`, `enflasyon:cpi_uk`, `reel:TRY`, `reel:EUR`, `reel:USD`; başlıklar Türkçe.
   - `on_bars(name, index, rates_dir=None, macro_dir=None) -> pd.Series` (`float64`, verilen `index` ve sırasıyla):
-    - `faiz:<PARA>`: o gün geçerli politika faizi (`stratlab.data.rates.load_rates`; karar günü dahil); ilk karardan önce NaN; dosya yoksa bütün seri NaN.
-    - `enflasyon:<seri>`: o gün **yayımlanmış** son dönemin yıllık enflasyonu, yüzde: `(değer / 12 ay önceki dönemin değeri − 1) × 100` (`stratlab.data.macro.load_series`; `published` sütunu). Yayın yoksa ya da 12 ay önceki dönem yoksa NaN; dosya yoksa bütün seri NaN.
+    - `faiz:<PARA>`: o gün geçerli politika faizi (`vela.data.rates.load_rates`; karar günü dahil); ilk karardan önce NaN; dosya yoksa bütün seri NaN.
+    - `enflasyon:<seri>`: o gün **yayımlanmış** son dönemin yıllık enflasyonu, yüzde: `(değer / 12 ay önceki dönemin değeri − 1) × 100` (`vela.data.macro.load_series`; `published` sütunu). Yayın yoksa ya da 12 ay önceki dönem yoksa NaN; dosya yoksa bütün seri NaN.
     - `reel:<PARA>`: `((1 + faiz/100) / (1 + enflasyon/100) − 1) × 100`; enflasyon serisi TRY → `tufe_tr`, EUR → `cpi_de`, USD → `cpi_us`; biri NaN ise NaN.
     - Bilinmeyen ad `ValueError` (mesajda ad); boş `index` boş seri.
 - Kendi testlerin `tests/test_external.py`'de.
 
 **Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g135.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
 
-**Dokunulacak dosyalar:** `src/stratlab/data/external.py`, `tests/test_external.py`
+**Dokunulacak dosyalar:** `src/vela/data/external.py`, `tests/test_external.py`
 
-**Kapsam dışı:** `src/stratlab/data/rates.py`, `src/stratlab/data/macro.py`, `veri/` altındaki dosyalar (değişmez), strateji koduna bağlamak, `src/stratlab/web/` altındaki her şey.
+**Kapsam dışı:** `src/vela/data/rates.py`, `src/vela/data/macro.py`, `veri/` altındaki dosyalar (değişmez), strateji koduna bağlamak, `src/vela/web/` altındaki her şey.
 
 **Örnek girdi → çıktı:** TRY kararları `40 (2024-01-01)`, `50 (2024-03-15)` → 14 Mart'ta 40.0, 15 Mart'ta 50.0.
 
@@ -304,7 +304,7 @@ Sınır: Faz 3 kartı sadece **yazar ve saklar**. Kartın veriyle sınanması (o
 
 Önerilen parçalar (sırayla; her biri tek öneri):
 
-1. **Kart veri modeli ve saklama** (saf Python): `stratlab/causal/cards.py`.
+1. **Kart veri modeli ve saklama** (saf Python): `vela/causal/cards.py`.
    - Alanlar: neden, sonuç, beklenen yön (artırır / azaltır), beklenen gecikme (gün aralığı), mekanizma (neden böyle olmalı), kaynak, oluşturan (insan / model), durum (taslak / onaylı), tarih.
    - Neden ve sonuç sembol listesinden seçilir (ör. `CL=F` → `THYAO.IS`); böylece Faz 4'te veriyle sınanabilir. Listede olmayan neden (ör. ECB faizi) serbest metin olarak yazılır ve "verisi yok" diye işaretlenir.
    - Saklama `veri/nedensellik/<ad>.json`; doğrulama, listeleme, kaydetme, silme. Durum "destekleniyor / desteklenmiyor / belirsiz" Faz 4'te eklenir.

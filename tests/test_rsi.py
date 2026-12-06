@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from stratlab.indicators.rsi import rsi
+from vela.indicators.rsi import rsi
 
 
 def test_rsi_returns_series_with_same_length():

@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "stratlab"
+name = "vela"
 version = "0.1.0"
 description = "Vela (eski adı Strateji Laboratuvarı): yatırım stratejilerini kaydeden, test eden ve karşılaştıran araştırma sistemi"
 requires-python = ">=3.11"
@@ -13,7 +13,7 @@ where = ["src"]
 
 # Web arayüzünün dosyaları (G-075) paketle birlikte kurulsun.
 [tool.setuptools.package-data]
-stratlab = ["web/static/*", "web/static/**/*"]
+vela = ["web/static/*", "web/static/**/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

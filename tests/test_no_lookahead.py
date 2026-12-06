@@ -14,10 +14,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import stratlab.strategies  # noqa: F401  (yerleşik stratejiler kayıt sistemine eklenir)
-from stratlab.indicators import registry
-from stratlab.strategies import registry as strategy_registry
-from stratlab.strategies.rules import IndicatorSpec, indicator_series
+import vela.strategies  # noqa: F401  (yerleşik stratejiler kayıt sistemine eklenir)
+from vela.indicators import registry
+from vela.strategies import registry as strategy_registry
+from vela.strategies.rules import IndicatorSpec, indicator_series
 
 strategy_registry.load_plugins()
 registry.load_plugins()

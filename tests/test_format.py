@@ -1,7 +1,7 @@
 """Sayı ve yüzde formatlama fonksiyonları için testler (G-024)."""
 
 import numpy as np
-from stratlab.reports.format import fmt_pct, fmt_num
+from vela.reports.format import fmt_pct, fmt_num
 
 def test_fmt_pct_basic():
     """Pozitif yüzdeyi Türkçe formatta yazmalıdır."""
@@ -52,7 +52,7 @@ def test_cli_report_writes_hit_rate_in_turkish_format(tmp_path):
     """Komut satırı raporunda isabet oranı Türkçe biçimde (ör. %50,00) yazılır."""
     import re
     import pandas as pd
-    from stratlab.run import main
+    from vela.run import main
 
     def wave_source(ticker, start, end):
         dates = pd.bdate_range(start, periods=300)

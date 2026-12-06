@@ -11,10 +11,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-pytest.importorskip("stratlab.strategies.formula_strategy")
+pytest.importorskip("vela.strategies.formula_strategy")
 
-import stratlab.strategies  # noqa: E402,F401
-from stratlab.strategies import registry  # noqa: E402
+import vela.strategies  # noqa: E402,F401
+from vela.strategies import registry  # noqa: E402
 
 GIRIS = "crosses_above(close, sma(close, 20)) and rsi(close, 14) < 70"
 CIKIS = "close < sma(close, 20)"
@@ -51,7 +51,7 @@ def test_entry_wins_when_both_true():
 
 
 def test_same_as_rule_builder_definition():
-    from stratlab.strategies.rules import IndicatorSpec, Rule, rule_positions
+    from vela.strategies.rules import IndicatorSpec, Rule, rule_positions
 
     prices = random_prices()
     expected = rule_positions(prices, Rule(IndicatorSpec("close"), "crosses_above", IndicatorSpec("sma", {"window": 20})),
@@ -83,7 +83,7 @@ def test_no_lookahead():
 
 
 def test_run_selected_with_formula_strategy(tmp_path):
-    from stratlab.ui.logic import run_selected
+    from vela.ui.logic import run_selected
 
     prices = random_prices()
     result = run_selected("DENEME", "formul", "2018-01-01", "2020-01-01", 0.0,
@@ -95,7 +95,7 @@ def test_run_selected_with_formula_strategy(tmp_path):
 
 
 def test_experiment_records_formulas(tmp_path):
-    from stratlab.experiments.runner import run_experiment
+    from vela.experiments.runner import run_experiment
 
     prices = random_prices(n=1600)
     spec = {"asset": "DENEME", "strategy": {"name": "formul", "params": {"giris": GIRIS, "cikis": CIKIS}},

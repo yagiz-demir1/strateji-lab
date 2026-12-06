@@ -121,13 +121,13 @@ def test_launcher_runs_the_updater_before_installing_packages():
 def test_app_shows_the_installed_version(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from stratlab.web.app import create_app
+    from vela.web.app import create_app
 
-    monkeypatch.setenv("STRATLAB_KURULUM_DIR", str(tmp_path))
+    monkeypatch.setenv("VELA_KURULUM_DIR", str(tmp_path))
     (tmp_path / ".cache").mkdir()
     (tmp_path / ".cache" / "surum.json").write_text(json.dumps(
         {"sha": "1234567890abcdef", "date": "2026-12-06", "source": "zip", "files": []}), encoding="utf-8")
     client = TestClient(create_app(store_root=tmp_path / "depo"))
     assert client.get("/api/surum").json() == {"sha": "1234567", "date": "2026-12-06", "source": "zip"}
-    html = (ROOT / "src" / "stratlab" / "web" / "static" / "index.html").read_text(encoding="utf-8")
+    html = (ROOT / "src" / "vela" / "web" / "static" / "index.html").read_text(encoding="utf-8")
     assert 'id="surum"' in html

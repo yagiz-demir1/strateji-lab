@@ -5,11 +5,11 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.engine.backtest import run_backtest
-from stratlab.metrics import equity_metrics
-from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
-from stratlab.ui import watchlists
-from stratlab.web.app import create_app
+from vela.engine.backtest import run_backtest
+from vela.metrics import equity_metrics
+from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.ui import watchlists
+from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -37,7 +37,7 @@ def source(ticker, start, end):
 
 @pytest.fixture
 def make(tmp_path, monkeypatch):
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2030-01-01")  # bütün veri geliştirme dönemi
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")  # bütün veri geliştirme dönemi
 
     def runner(code, frames, params=None, **kwargs):
         strategy = compile_strategy(code)

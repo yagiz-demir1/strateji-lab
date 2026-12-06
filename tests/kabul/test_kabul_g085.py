@@ -8,10 +8,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-ps = pytest.importorskip("stratlab.strategies.python_strategy")
+ps = pytest.importorskip("vela.strategies.python_strategy")
 
-import stratlab.indicators.builtin  # noqa: E402,F401
-from stratlab.indicators import registry  # noqa: E402
+import vela.indicators.builtin  # noqa: E402,F401
+from vela.indicators import registry  # noqa: E402
 
 RSI_CODE = '''
 @strateji(ad="RSI dönüşü", parametreler={"alt": 30, "ust": 70})

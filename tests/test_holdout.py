@@ -3,8 +3,8 @@
 import pandas as pd
 import pytest
 
-from stratlab.validation.holdout import split_holdout
-from stratlab.batch import run_batch
+from vela.validation.holdout import split_holdout
+from vela.batch import run_batch
 
 
 def test_split_holdout_basic():
@@ -56,7 +56,7 @@ def test_run_batch_holdout_periods(tmp_path):
         final=True
     )
     
-    from stratlab.results.db import load_runs
+    from vela.results.db import load_runs
     df_dev = load_runs(db_dev)
     df_final = load_runs(db_final)
     
@@ -67,7 +67,7 @@ def test_run_batch_holdout_periods(tmp_path):
 
 def test_run_batch_n_days_equal_period_lengths(tmp_path):
     """Varsayılan çalışmada n_days geliştirme dönemi, final=True ile final dönemi gün sayısına eşittir."""
-    from stratlab.results.db import load_runs
+    from vela.results.db import load_runs
 
     dates = pd.bdate_range("2020-01-01", "2024-12-31")
     close = pd.Series([100.0 + i * 0.1 for i in range(len(dates))], index=dates)
@@ -89,7 +89,7 @@ def test_run_batch_n_days_equal_period_lengths(tmp_path):
 
 def test_short_data_never_leaks_holdout_into_development(tmp_path):
     """2 yıldan kısa veride geliştirme dönemi boştur; run_selected bütün veriye geri dönmez, hata verir."""
-    from stratlab.ui.logic import run_selected
+    from vela.ui.logic import run_selected
 
     dates = pd.bdate_range("2024-01-01", periods=300)
     close = pd.Series([100.0 + i for i in range(300)], index=dates)

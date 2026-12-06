@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import {
   alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, outputStyle, paramLabel, LINE_WIDTHS,
   outputLabel,
-} from '../../src/stratlab/web/static/js/indicators.js';
+} from '../../src/vela/web/static/js/indicators.js';
 
 test('indicatorLabel formatting', () => {
   const def = { title: 'RSI', params: { window: { default: 14 } } };

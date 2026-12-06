@@ -7,8 +7,8 @@ import urllib.error
 import pandas as pd
 import pytest
 
-from stratlab.research.gemini import GeminiProposer, QuotaExhausted, build_prompt, extract_codes
-from stratlab.research.keys import load_keys
+from vela.research.gemini import GeminiProposer, QuotaExhausted, build_prompt, extract_codes
+from vela.research.keys import load_keys
 
 FREE, PAID = "ucretsiz-anahtar-123", "ucretli-anahtar-456"
 CODE_A = '@strateji(ad="A")\ndef a(f, g, p):\n    return f.close > g.sma(20), f.close < g.sma(20)\n'
@@ -58,7 +58,7 @@ def proposer(responses, paid=PAID, models=("m1", "m2")):
 
 def test_keys_from_file_with_comments_and_environment_first(tmp_path, monkeypatch):
     path = tmp_path / "anahtarlar.env"
-    monkeypatch.setenv("STRATLAB_ANAHTAR_DOSYASI", str(path))
+    monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(path))
     assert load_keys() == {"free": None, "paid": None}
     path.write_text(f"# Gemini anahtarlarım\nGEMINI_API_KEY = {FREE}\nGEMINI_UCRETLI_API_KEY={PAID}\n\n",
                     encoding="utf-8")
@@ -69,7 +69,7 @@ def test_keys_from_file_with_comments_and_environment_first(tmp_path, monkeypatc
 
 def test_paid_key_alone_is_not_used(tmp_path, monkeypatch):
     path = tmp_path / "anahtarlar.env"
-    monkeypatch.setenv("STRATLAB_ANAHTAR_DOSYASI", str(path))
+    monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(path))
     path.write_text(f"GEMINI_UCRETLI_API_KEY={PAID}\n", encoding="utf-8")
     assert load_keys() == {"free": None, "paid": None}
 
@@ -154,7 +154,7 @@ def test_missing_free_key_is_a_clear_error():
 
 
 def test_prompt_describes_the_test_conditions_only_when_given():
-    from stratlab.web.assumptions import Assumptions, describe_for_model
+    from vela.web.assumptions import Assumptions, describe_for_model
     realistic = describe_for_model(Assumptions(execution="next_open", cash="rate", currency="USD"), 10)
     prompt = build_prompt("Trend", [], count=2, conditions=realistic)
     assert "Test koşulları:" in prompt
@@ -167,8 +167,8 @@ def test_prompt_describes_the_test_conditions_only_when_given():
 
 def test_research_start_gives_the_session_conditions_to_the_model(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
-    from stratlab.ui import watchlists
-    from stratlab.web.app import create_app
+    from vela.ui import watchlists
+    from vela.web.app import create_app
 
     class Recording:
         model, usage, conditions = "sahte", {}, ""

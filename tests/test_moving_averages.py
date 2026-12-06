@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from stratlab.indicators.moving_averages import ema, sma
+from vela.indicators.moving_averages import ema, sma
 
 
 def test_sma_returns_series_with_same_length():

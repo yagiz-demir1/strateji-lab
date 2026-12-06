@@ -1,7 +1,7 @@
 // G-075, G-082: timeframes.js (node --test).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIMEFRAMES, DEFAULT_TIMEFRAME, timeframeByCode, isIntraday } from '../../src/stratlab/web/static/js/timeframes.js';
+import { TIMEFRAMES, DEFAULT_TIMEFRAME, timeframeByCode, isIntraday } from '../../src/vela/web/static/js/timeframes.js';
 
 test('taslaktaki altı zaman dilimi sırayla', () => {
   assert.deepEqual(TIMEFRAMES.map((t) => t.label), ['1s', '2s', '4s', '1G', '1H', '1A']);

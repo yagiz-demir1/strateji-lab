@@ -2,7 +2,7 @@
 
 import pandas as pd
 import pytest
-from stratlab.data import fundamentals
+from vela.data import fundamentals
 
 YEARS = ["2024-12-31", "2023-12-31", "2022-12-31", "2021-12-31", "2020-12-31", "2019-12-31"]
 

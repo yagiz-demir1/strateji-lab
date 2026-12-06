@@ -8,7 +8,7 @@ import os
 import pytest
 import pandas as pd
 from pathlib import Path
-from stratlab.run import main
+from vela.run import main
 
 
 def create_fake_source(df: pd.DataFrame):
@@ -140,14 +140,14 @@ def test_main_uses_given_cache_dir(tmp_path, sample_data):
 
 
 def test_module_entry_point_calls_main():
-    """`python -m stratlab.run` komutu main()'i çalıştırır (G-023 incelemesinde silinen giriş bloğu için)."""
+    """`python -m vela.run` komutu main()'i çalıştırır (G-023 incelemesinde silinen giriş bloğu için)."""
     import subprocess
     import sys
 
     src_dir = Path(__file__).resolve().parents[1] / "src"
     env = {**os.environ, "PYTHONPATH": str(src_dir)}
     result = subprocess.run(
-        [sys.executable, "-m", "stratlab.run", "--ticker", "X", "--strategy", "yok", "--start", "2024-01-01"],
+        [sys.executable, "-m", "vela.run", "--ticker", "X", "--strategy", "yok", "--start", "2024-01-01"],
         capture_output=True, text=True, env=env,
     )
     assert result.returncode == 2

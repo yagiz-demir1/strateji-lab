@@ -1,6 +1,6 @@
 """Gerçek veri denemesi (06.12) bulguları: fiyat verisindeki birim kırılmaları, eksik açılışlar ve şüpheli günler.
 
-`stratlab.data.quality.clean_prices(df) -> (df, notlar)`: kesin olan düzeltilir (birim kırılması, eksik açılış,
+`vela.data.quality.clean_prices(df) -> (df, notlar)`: kesin olan düzeltilir (birim kırılması, eksik açılış,
 OHLC sınırları), şüpheli olan sadece notla bildirilir (tek günde büyük hareket, düz mumlar, uzun boşluk).
 """
 
@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.data.quality import clean_prices
+from vela.data.quality import clean_prices
 
 
 def frame(close, start="2004-12-20", open_=None):

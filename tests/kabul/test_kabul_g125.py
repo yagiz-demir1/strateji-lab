@@ -1,14 +1,14 @@
 """G-125 kabul testi: stratejinin bugünkü durumu (Claude yazdı, 06.12).
 
 Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`stratlab/results/status.py` yazılana kadar bütün dosya atlanır.
+`vela/results/status.py` yazılana kadar bütün dosya atlanır.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-status = pytest.importorskip("stratlab.results.status")
+status = pytest.importorskip("vela.results.status")
 
 INDEX = pd.bdate_range("2026-11-02", periods=6)  # 2–6 Kasım (Pzt–Cum), 9 Kasım Pzt
 

@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 
-from stratlab.data.loader import load_prices
+from vela.data.loader import load_prices
 
 
 def _create_dummy_df() -> pd.DataFrame:
@@ -88,7 +88,7 @@ def test_load_prices_raises_value_error_on_empty_data(tmp_path):
 def test_load_prices_uses_yfinance_when_source_is_none(monkeypatch, tmp_path):
     """source verilmediğinde yfinance indirme fonksiyonu kullanılmalıdır."""
     mock_yf_download = MagicMock(return_value=_create_dummy_df())
-    monkeypatch.setattr("stratlab.data.loader._fetch_yfinance", mock_yf_download)
+    monkeypatch.setattr("vela.data.loader._fetch_yfinance", mock_yf_download)
 
     df = load_prices(
         ticker="MSFT",
