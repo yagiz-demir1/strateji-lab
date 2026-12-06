@@ -178,3 +178,17 @@ def test_zero_or_negative_prices_fail_one_symbol_not_the_whole_test(make, execut
     body = response.json()
     assert sorted(row["symbol"] for row in body["rows"]) == ["GARAN.IS", "ISCTR.IS"]
     assert "sıfır ya da negatif" in body["errors"]["AKBNK.IS"] and "2020-04-20" in body["errors"]["AKBNK.IS"]
+
+
+def test_data_warnings_are_listed_per_symbol(make):
+    """Gerçek veri denemesi (06.12): şüpheli veri (ör. tek günde −%98) toplu testte sembolüyle bildirilir."""
+    def crash(ticker, start, end):
+        frame = source(ticker, start, end)
+        if ticker == "ISCTR.IS":
+            frame.loc["2018-06-01":, ["open", "high", "low", "close"]] /= 40
+        return frame
+
+    client, seen, db = make(crash)
+    body = post(client).json()
+    assert list(body["data_warnings"]) == ["ISCTR.IS"]
+    assert "2018-06-01" in body["data_warnings"]["ISCTR.IS"][0]

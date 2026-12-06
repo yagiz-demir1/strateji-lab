@@ -44,7 +44,8 @@ from pydantic import BaseModel
 
 from stratlab.data.fundamentals import get_financials
 import stratlab.data.intraday as intraday
-from stratlab.data.store import read_prices, store_path, update_store
+from stratlab.data.quality import clean_prices
+from stratlab.data.store import read_prices, resample_prices, store_path, update_store
 from stratlab.data.symbols import get_symbol, load_symbols
 import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from stratlab.indicators import registry
@@ -281,9 +282,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
             hourly = timeframe in HOURLY_TIMEFRAMES
             if store_path(symbol, "1h" if hourly else "1d", root=store_root).is_file():
-                data = intraday.read_hourly(symbol, timeframe, root=store_root) if hourly else \
-                    read_prices(symbol, timeframe=timeframe, root=store_root)
-                return data, "Veri şu an başka bir istekte güncelleniyor; son kaydedilen veri gösteriliyor."
+                busy = "Veri şu an başka bir istekte güncelleniyor; son kaydedilen veri gösteriliyor."
+                if hourly:
+                    return intraday.read_hourly(symbol, timeframe, root=store_root), busy
+                return checked_daily(symbol, timeframe, busy)
             raise HTTPException(503, f"{symbol} verisi şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.")
         try:
             return _read_or_download_locked(symbol, timeframe)
@@ -313,7 +315,19 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                     if not store_path(symbol, "1d", root=store_root).is_file():
                         raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
                     warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
-            return read_prices(symbol, timeframe=timeframe, root=store_root), warning
+            return checked_daily(symbol, timeframe, warning)
+
+    def checked_daily(symbol: str, timeframe: str, warning: str | None) -> tuple[pd.DataFrame, str | None]:
+        """Günlük veri temizlenir (`data.quality`); haftalık ve aylık mumlar temizlenmiş günlükten üretilir.
+
+        Notlar uyarıya "Veri uyarısı:" diye eklenir ve `attrs["veri_uyarilari"]`da durur (toplu test sembolüyle gösterir).
+        """
+        daily, notes = clean_prices(read_prices(symbol, timeframe="1d", root=store_root))
+        data = daily if timeframe == "1d" else resample_prices(daily, timeframe)
+        data.attrs["veri_uyarilari"] = notes
+        if notes:
+            warning = " ".join(filter(None, [warning, "Veri uyarısı: " + " ".join(notes)]))
+        return data, warning
 
     @app.get("/api/symbols")
     def symbols() -> list[dict]:
@@ -607,6 +621,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         prices = clean_candles(df) if not df.empty else df
         if not prices.empty:
             prices.index = prices.index.tz_localize(None)
+        prices.attrs["veri_uyarilari"] = list(df.attrs.get("veri_uyarilari", []))
         return prices
 
     register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
