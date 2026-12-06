@@ -1,6 +1,6 @@
 name: Yedek
 
-# Ana daldaki projeyi ayrı bir GitHub deposuna (strateji-lab-yedek) kopyalar.
+# Ana daldaki projeyi ayrı bir GitHub deposuna (vela-yedek) kopyalar.
 # Zorla yazmaz: geçmiş beklenmedik şekilde değişirse kopyalama durur ve hata verir,
 # böylece yedek hiçbir zaman bozuk bir sürümle ezilmez.
 # Gereken: YEDEK_TOKEN gizli değişkeni (sadece yedek deposuna yazma izni olan anahtar).
@@ -28,7 +28,7 @@ jobs:
       - name: Yedek depoya kopyala
         env:
           YEDEK_TOKEN: ${{ secrets.YEDEK_TOKEN }}
-          YEDEK_REPO: ${{ vars.YEDEK_REPO || 'github.com/yagiz-demir1/strateji-lab-yedek.git' }}
+          YEDEK_REPO: ${{ vars.YEDEK_REPO || 'github.com/yagiz-demir1/vela-yedek.git' }}
         run: |
           if [ -z "$YEDEK_TOKEN" ]; then
             echo "YEDEK_TOKEN henüz eklenmemiş; yedek alınmadı." >> "$GITHUB_STEP_SUMMARY"

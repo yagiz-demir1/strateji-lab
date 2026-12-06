@@ -33,7 +33,7 @@ PROVIDERS = ("fred", "oecd")
 TIMEOUT_SECONDS = 60
 # Kendini tanıtan ajan adı ve Accept başlığı. İkisi de gerekli (06.12.2026'da GitHub makinesinden ölçüldü):
 # OECD Python'ın varsayılan ajan adına 403 veriyor; FRED Accept başlığı olmayan kısa ajan adını cevapsız bırakıyor.
-HEADERS = {"User-Agent": "strateji-lab/1.0 (+https://github.com/yagiz-demir1/strateji-lab)", "Accept": "text/csv"}
+HEADERS = {"User-Agent": "vela/1.0 (+https://github.com/yagiz-demir1/vela)", "Accept": "text/csv"}
 ATTEMPTS = 3
 # OECD çıktısında tek seri beklenir: bu sütunların hepsi bütün satırlarda aynı olmalı (iki seri karışmasın).
 OECD_SERIES_COLUMNS = ("REF_AREA", "FREQ", "METHODOLOGY", "MEASURE", "UNIT_MEASURE", "EXPENDITURE", "ADJUSTMENT",

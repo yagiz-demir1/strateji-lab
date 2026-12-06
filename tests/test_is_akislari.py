@@ -42,7 +42,7 @@ def test_workflow_files_are_found():
 
 @pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda p: p.name)
 def test_every_job_runs_only_in_the_main_repository(workflow):
-    """Yedek deposu (strateji-lab-yedek) projenin birebir kopyası; iş akışlarını orada da çalıştırırsa zamanlanmış
+    """Yedek deposu (vela-yedek) projenin birebir kopyası; iş akışlarını orada da çalıştırırsa zamanlanmış
     işler (ileri günlük, arşiv …) kendi kayıtlarını yazar ve yedek kopyalama reddedilir (01.12'de oldu)."""
     jobs = job_conditions(workflow.read_text(encoding="utf-8"))
     assert jobs, workflow.name
