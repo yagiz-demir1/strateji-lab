@@ -1,0 +1,102 @@
+name: Makro veri (aylık)
+
+# Enflasyon serileri FRED'den indirilir (python -m stratlab.data.macro_update, G-118) ve veri/makro/ altına yazılır.
+# Fark varsa altyapi/makro-<tarih> dalında öneri açılır; kendiliğinden birleştirilmez.
+# Kaynak okunamaz ya da akıl kontrolünden geçmezse (boş, kısalmış, pozitif olmayan veri) o serinin dosyası değişmez.
+# Bu dosya ya da betik değişen önerilerde canlı kaynakla denenir; o zaman öneri açılmaz, sadece sonuç gösterilir.
+
+on:
+  schedule:
+    # Her ayın 17'si 06:23 UTC. ABD TÜFE'si ayın 10–15'i arasında açıklanır; 17'sinde yeni ay kaynakta olur.
+    - cron: "23 6 17 * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/stratlab/data/macro_update.py"
+      - "src/stratlab/data/macro.py"
+      - "veri/makro/seriler.csv"
+      - ".github/workflows/makro-veri.yml"
+
+permissions:
+  contents: write # öneri dalını göndermek için
+  pull-requests: write
+
+concurrency:
+  group: makro-veri
+  cancel-in-progress: false
+
+jobs:
+  guncelle:
+    if: github.repository == 'yagiz-demir1/strateji-lab' # yedek deposunda çalışmaz
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ONERI: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+
+      - name: Açık makro önerisi var mı?
+        id: acik
+        if: env.ONERI == 'true'
+        run: |
+          n=$(gh pr list --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("altyapi/makro-"))] | length')
+          echo "sayi=$n" >> "$GITHUB_OUTPUT"
+          if [ "$n" -gt 0 ]; then
+            echo "Açık bir makro veri önerisi var; önce o incelenmeli. Bu çalışmada yeni öneri açılmaz." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Serileri indir
+        id: indir
+        run: |
+          set +e
+          python -u -m stratlab.data.macro_update > /tmp/makro.log 2>&1
+          kod=$?
+          cat /tmp/makro.log
+          {
+            echo "### Makro seriler"
+            echo '```'
+            cat /tmp/makro.log
+            echo '```'
+            echo "### Değişen dosyalar"
+            echo '```'
+            git status --short veri/makro
+            echo '```'
+            echo "### Her serinin son 3 satırı (dönem, değer, yayın günü)"
+            echo '```'
+            for f in veri/makro/*.csv; do
+              [ "$(basename "$f")" = "seriler.csv" ] && continue
+              echo "$f ($(($(wc -l < "$f") - 1)) satır)"; tail -n 3 "$f"
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(git status --porcelain veri/makro)" ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
+          exit $kod
+
+      - name: Öneri aç
+        if: env.ONERI == 'true' && steps.indir.outputs.degisti == 'true' && steps.acik.outputs.sayi == '0'
+        run: |
+          baslik="Makro veri güncellemesi ($(date -u +%Y-%m-%d))"
+          dal="altyapi/makro-$(date -u +%Y-%m-%d)-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$dal"
+          git add veri/makro
+          git commit -m "$baslik"
+          git push origin "$dal"
+          {
+            echo "Enflasyon serileri FRED'den indirildi (\`python -m stratlab.data.macro_update\`)."
+            echo ""
+            echo '```'
+            cat /tmp/makro.log
+            echo '```'
+            echo ""
+            echo "Kontrol: son dönemler ve değerler akla yatkın mı (çalışmanın özetinde her serinin son 3 satırı var)?"
+            echo "Testler bu dosyaları okumaz (testlerde makro klasörü geçicidir); bu yüzden ayrıca test çalıştırılmadı."
+            echo ""
+            echo "---"
+            echo "Çalışma: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } > /tmp/aciklama.md
+          gh pr create --base main --head "$dal" --title "$baslik" --body-file /tmp/aciklama.md
+          echo "Öneri açıldı: $baslik" >> "$GITHUB_STEP_SUMMARY"

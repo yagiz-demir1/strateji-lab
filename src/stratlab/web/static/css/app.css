@@ -181,6 +181,9 @@ a:hover { color: #ffffff; }
 .kart { padding: 6px 10px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 6px; }
 .kart .etiket { display: block; color: var(--soluk); font-size: 11px; }
 .kart .deger { color: #fff; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* G-118: reel getiri, kartların altında tek dar satır (üç sütun üstteki kartlarla hizalı) */
+.kart.reel-satiri { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 4px 10px; }
+.reel-satiri .deger { font-size: 14px; }
 .soluk-not { margin: 0; color: var(--soluk); }
 .uyari-kutusu { padding: 8px 10px; color: #f5d27a; background: #2a2410; border: 1px solid #5c4a12; border-radius: 6px; }
 .uyari-kutusu[hidden] { display: none; }

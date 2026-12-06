@@ -53,10 +53,11 @@ from stratlab.metrics import equity_metrics, finite_or_none, hit_rate, trade_cou
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import run_strategy_code
 from stratlab.validation.holdout import holdout_start, split_holdout
-from stratlab.web.assumptions import Assumptions, measured
+from stratlab.web.assumptions import Assumptions, measured, symbol_currency
 from stratlab.web.batch_api import register_batch_routes
 from stratlab.web.history_api import register_history_routes, remember
 from stratlab.web.quotes_api import register_quote_routes
+from stratlab.web.real_returns import real_summary
 from stratlab.web.research_api import register_research_routes
 from stratlab.web.scan_api import register_scan_routes
 from stratlab.web.strategies_api import register_strategy_routes
@@ -540,6 +541,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
             "period": body.period, "source": "ekran",
         })
+        # G-118: reel getiri, ölçüm para biriminin enflasyonuyla (USD ölçümünde ABD TÜFE, yoksa varlığın parası).
+        measure_currency = "USD" if body.assumptions.currency == "USD" else symbol_currency(body.symbol)
+        real, real_note = real_summary(equity, benchmark, measure_currency)
+        if real_note:
+            notes.append(real_note)
         clean_metrics = {key: (int(value) if key == "trades" else finite_or_none(value)) for key, value in metrics.items()}
         clean_benchmark = {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "max_drawdown")}
         history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
@@ -565,6 +571,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "assumptions": body.assumptions.model_dump(),
             "notes": notes,
             "history_id": history_id,
+            "real": real,
         }
 
     def read_daily(symbol: str) -> pd.DataFrame:

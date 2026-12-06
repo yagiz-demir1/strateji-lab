@@ -319,3 +319,38 @@ def test_sweep_reports_bad_grids_in_turkish_without_sending_a_request(app):
     app.page.click("#param-oner")
     assert app.page.input_value("#param-izgara") == "hizli=10,20,30; yavas=25,50,75"
     assert all("400" in problem for problem in app.problems), app.problems
+
+
+def write_inflation(monthly: float = 0.03) -> None:
+    """G-118: testin geçici makro klasörüne Türkiye TÜFE'si yazar (sunucu aynı süreçte, klasörü istek anında okur)."""
+    import os
+    from pathlib import Path
+
+    import pandas as pd
+
+    folder = Path(os.environ["STRATLAB_MAKRO_DIR"])
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "seriler.csv").write_text(
+        "name,title,unit,frequency,source\ntufe_tr,Türkiye TÜFE,endeks,aylik,OECD\n", encoding="utf-8")
+    periods = pd.date_range("2022-06-01", "2025-01-01", freq="MS")
+    rows = [f"{p.date()},{100 * (1 + monthly) ** i!r},{(p + pd.Timedelta(days=45)).date()}" for i, p in enumerate(periods)]
+    (folder / "tufe_tr.csv").write_text("period,value,published\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+
+def test_real_return_cards_appear_only_with_inflation_data(app):
+    """G-118: enflasyon verisi yoksa not düşülür; varsa reel getiri kartları ve kaynağı görünür."""
+    app.open()
+    run_test(app)
+    assert "Reel getiri" not in app.page.inner_text("#strateji-ozet .kartlar")
+    assert "Reel getiri hesaplanmadı" in app.page.inner_text("#strateji-notlar")
+
+    write_inflation()
+    run_test(app)
+    cards = app.page.inner_text("#strateji-ozet .kartlar")
+    for card in ("Reel getiri", "Reel al-tut", "Enflasyon (dönem)"):
+        assert card in cards
+    notes = app.page.inner_text("#strateji-notlar")
+    assert "Türkiye TÜFE" in notes and "Reel getiri hesaplanmadı" not in notes
+    # Aylık %3 enflasyon ~23 ayda %90'ın üstünde: kartta + işaretli yüzde olarak görünür.
+    assert app.page.locator("#strateji-ozet .reel-oge", has_text="Enflasyon (dönem)").inner_text().count("+") == 1
+    assert app.problems == []

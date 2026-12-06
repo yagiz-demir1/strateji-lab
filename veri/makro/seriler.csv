@@ -1,0 +1,3 @@
+name,title,unit,frequency,source,fred_id,lag_days,currency
+cpi_us,ABD TÜFE (mevsimsellikten arındırılmış),endeks,aylik,BLS (FRED: CPIAUCSL),CPIAUCSL,45,USD
+tufe_tr,Türkiye TÜFE,endeks,aylik,OECD (FRED: TURCPIALLMINMEI),TURCPIALLMINMEI,45,TRY
