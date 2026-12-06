@@ -84,7 +84,9 @@ function renderNotes(result) {
     notes.push(element('p', 'not', 'Nakit faizli: pozisyonda olmayan para faiz kazanır; Sharpe oranları faizin üstündeki getiriyle ölçüldü.'));
   }
   if (result.failed.length) {
-    notes.push(element('p', 'not', `Geliştirme döneminde verisi olmayan semboller: ${result.failed.join(', ')}`));
+    const reasons = result.failed_reasons || {};
+    const listed = result.failed.map((symbol) => (reasons[symbol] ? `${symbol} (${reasons[symbol]})` : symbol));
+    notes.push(element('p', 'not', `Test edilemeyen semboller: ${listed.join('; ')}`));
   }
   notes.push(
     element('p', 'not', '"Al-tut\'tan iyi": Sharpe oranı o sembolü alıp tutmaktan yüksek. Portföy: her gün pozisyondaki '

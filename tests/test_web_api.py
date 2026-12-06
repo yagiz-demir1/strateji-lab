@@ -826,3 +826,32 @@ def test_sharpe_difference_test_is_in_the_response(period_app):
 def test_no_sharpe_difference_test_on_short_data(strategy_app):
     """10 günlük veri: 30 günden kısa, test yapılmaz."""
     assert post_test(TestClient(strategy_app, base_url=BASE)).json()["sharpe_test"] is None
+
+
+def test_a_stuck_download_does_not_block_the_symbol_forever(tmp_path, monkeypatch):
+    """Gerçek veri denemesi (06.12): takılan bir indirme sembol kilidini bırakmıyor, aynı sembolü isteyen her
+    istek (toplu test, tarama, liste fiyatları) sonsuza kadar bekliyordu. Bekleme süresi sınırlı."""
+    import threading
+
+    import stratlab.web.app as app_module
+
+    monkeypatch.setattr(app_module, "LOCK_WAIT_SECONDS", 0.3)
+    started, release = threading.Event(), threading.Event()
+
+    def stuck(ticker, start, end):
+        started.set()
+        release.wait(10)
+        return fake_prices()
+
+    client = TestClient(create_app(source=stuck, store_root=tmp_path / "depo", hourly_source=HourlySource()))
+    first = threading.Thread(target=lambda: client.get("/api/candles", params={"symbol": "AAPL"}))
+    first.start()
+    try:
+        assert started.wait(5)
+        response = client.get("/api/candles", params={"symbol": "AAPL"})
+        assert response.status_code == 503
+        assert "AAPL" in response.json()["detail"] and "indiriliyor" in response.json()["detail"]
+    finally:
+        release.set()
+        first.join(10)
+    assert client.get("/api/candles", params={"symbol": "AAPL"}).status_code == 200
