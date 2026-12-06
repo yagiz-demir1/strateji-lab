@@ -228,6 +228,105 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 **Örnek girdi → çıktı:** `import { $, element } from './dom.js'` her sayfa modülünde aynı.
 
+## Faiz ve reel getiri turu (2026-12-06, Yağız onayı: "şimdi sırayla devam et")
+
+Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz düşülmeden ölçülüyor. Faiz yüksekken (TRY) bu, çoğu zaman nakitte duran stratejileri olduğundan kötü, Sharpe'ı ise olduğundan iyi gösterir. Çekirdekte karşılığı var (`run_backtest(cash_returns=…)`, `sharpe(cash_returns=…)`, `data/rates.py`; G-051, G-052); bu tur onu ekrandaki bütün testlere bağlar ve reel getiriyi toplu test, tarama ve geçmişe taşır. Sıra: G-119, G-120, G-121 (ajan; birbirinden bağımsız saf Python) → G-122 (Claude; API ve ekran).
+
+## [ ] G-119: Nakit getirisi serileri (`data/cash.py`)
+
+**Hedef:** Bir test için iki günlük seri tek çağrıyla hazırlansın: boşta duran paranın kazandığı getiri (ölçüm para biriminde) ve Sharpe'ın ölçüleceği risksiz getiri. Faiz verisi eksikse sessizce 0 sayılmasın, not düşülsün.
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/data/cash.py`, tek dışa açık fonksiyon:
+  `cash_series(index, asset_currency, measure_currency=None, usd_per_unit=None, rates_dir=None) -> dict`
+  - Döner: `{"idle": pd.Series, "risk_free": pd.Series, "notes": list[str]}`; iki serinin indeksi `pd.DatetimeIndex(index)`, `NaN` yok.
+  - `measure_currency` verilmezse `asset_currency` sayılır. `rates_dir` aynen `stratlab.data.rates.load_rates`'e geçer (`None` ise varsayılan klasör).
+  - Yerel nakit getirisi = `stratlab.data.rates.daily_cash_returns(index, load_rates(asset_currency, rates_dir))` (yeniden yazma; bu iki fonksiyonu kullan).
+  - Ölçüm parası varlığın parasıyla aynıysa: `idle` = `risk_free` = yerel nakit getirisi (`usd_per_unit` kullanılmaz).
+  - Ölçüm parası `"USD"`, varlığın parası başka ise: `idle` = `(1 + yerel) × (usd_per_unit / usd_per_unit.shift(1)) − 1` (ilk gün 0); `risk_free` = USD'nin nakit getirisi (`daily_cash_returns(index, load_rates("USD", rates_dir))`). `usd_per_unit`: 1 birim yerel paranın dolar değeri, `index` ile aynı tarihlerde.
+- Hatalar (`ValueError`):
+  - ölçüm parası varlığın parası da `"USD"` de değilse → mesajda "USD";
+  - çevrim gerekirken `usd_per_unit` verilmemişse, tarihleri `index` ile aynı değilse, `NaN` ya da pozitif olmayan değer içeriyorsa → mesajda "usd_per_unit".
+- Notlar (önce varlığın parası, sonra ölçüm parası; aynı para bir kez; `index` boşsa not yok):
+  - faiz dosyası yok ya da boş → `"{PARA} için faiz verisi yok; nakit getirisi 0 sayıldı."`
+  - `index[0]` ilk faiz tarihinden önce → `"{PARA} faiz verisi {YYYY-AA-GG} tarihinde başlıyor; daha eski günlerde nakit getirisi 0 sayıldı."`
+- Kendi testlerin `tests/test_cash.py`'de: aynı para; USD ölçümü (kur sabitken `idle` yerel getiriye eşit); her hata; iki not; boş indeks.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g119.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/cash.py`, `tests/test_cash.py`
+
+**Kapsam dışı:** `src/stratlab/data/rates.py` ve `veri/faiz/` (değişmez), `src/stratlab/web/` altındaki her şey, kur verisini okumak (kur dışarıdan verilir), enflasyon.
+
+**Örnek girdi → çıktı:** TRY faizi %45, ardışık iki işlem günü → `cash_series(index, "TRY")["idle"].iloc[1]` = `1.45 ** (1/365) − 1`.
+
+## [ ] G-120: Tarama raporunda ve sonuç istatistiğinde Sharpe faize göre (`risk_free`)
+
+**Hedef:** Parametre taraması ve sonuç geçmişi, Sharpe'ı risksiz getirinin üstündeki fazla getiriyle ölçebilsin; böylece çoğu zaman nakitte durup faiz toplayan kombinasyon "en iyi" görünmesin.
+
+**Bitme şartı (test):**
+- `src/stratlab/validation/code_sweep.py`: `sweep_report(..., risk_free: pd.Series | None = None)` (yeni, sonda, adla verilen parametre). `None` ise bütün çıktılar bugünküyle aynı.
+- `risk_free` verilmişse (günlük risksiz getiri, `close` ile aynı tarihlerde):
+  - tarihleri `close.index` ile aynı değilse ya da `NaN` içeriyorsa `ValueError` (mesajda "risk_free");
+  - her kombinasyonun ve al-tut'un `sharpe` değeri `stratlab.metrics.equity_metrics(sermaye, risk_free)["sharpe"]` (yani `sharpe(sermaye, cash_returns=risk_free)`); `total_return` ve `max_drawdown` değişmez; sıralama ve `best` bu Sharpe'a göre;
+  - deflated Sharpe: günlük getiri yerine günlük **fazla** getiri (`sermaye.pct_change().dropna() − risk_free`) kullanılır; hem kombinasyonların günlük Sharpe'larında (fazla getirinin ortalaması / fazla getirinin standart sapması) hem `deflated_sharpe`'a verilen en iyi seride;
+  - kayan pencere: eğitim Sharpe'ı `sharpe(sermaye.loc[eğitim], cash_returns=risk_free)`; `test_return` ve `bench_return` hesabı değişmez.
+- `src/stratlab/results/history.py`: `daily_stats(equity, risk_free: pd.Series | None = None)`. Verilmişse dört istatistik (`sr_daily`, `skew`, `kurt`, `n_days`) fazla getiri serisinden (`equity.pct_change().dropna() − risk_free`) hesaplanır; `risk_free` getirinin bütün günlerini kapsamıyorsa ya da `NaN` içeriyorsa `ValueError` (mesajda "risk_free"). `None` döndüren koşullar aynı kalır (30 günden az ya da standart sapma ~0), fazla getiri üzerinden: hep nakitte duran sermaye için `None`.
+- Kendi testlerin `tests/test_code_sweep_risk_free.py`'de: `risk_free=None` ile çıktının değişmediği; sıfırlardan oluşan `risk_free` ile Sharpe'ların aynı kaldığı; hatalar; `daily_stats`'ın iki hali.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g120.py` (parametreler eklenene kadar kendini atlar; görev bitince **atlanmadan** geçmeli).
+
+**Dokunulacak dosyalar:** `src/stratlab/validation/code_sweep.py`, `src/stratlab/results/history.py`, `tests/test_code_sweep_risk_free.py`
+
+**Kapsam dışı:** `src/stratlab/metrics/` (değişmez; `sharpe` ve `equity_metrics` zaten `cash_returns` alıyor), `src/stratlab/validation/dsr.py`, `record_result` ve `comparison` (değişmez), `src/stratlab/web/` altındaki her şey.
+
+**Örnek girdi → çıktı:** günlük %0,06 faizde, on günde bir içeride olan kombinasyonun nominal Sharpe'ı 2,16, faize göre −0,22; hep içeride olanınki 1,73 ve 0,96 → `risk_free` ile `best` hep içeride olandır.
+
+## [ ] G-121: Portföy hesabında nakit getirisi (`run_portfolio`, `evaluate_candidate`)
+
+**Hedef:** Toplu testin portföy özeti de boşta duran paraya faiz işletsin ve Sharpe'ı faize göre ölçsün (tek varlık motoru bunu zaten yapıyor).
+
+**Bitme şartı (test):**
+- `src/stratlab/engine/portfolio.py`: `run_portfolio(closes, weights, cost_bps=0.0, cash_returns: pd.Series | None = None)`.
+  - `None` ise sonuç bugünküyle bit bit aynı.
+  - Verilmişse: gün t (t ≥ 1) getirisine `(1 − Σ|w_{t−1}|) × cash_returns[t]` eklenir (açık pozisyon da sermaye kullanır: mutlak ağırlık). Maliyet hesabı ve çarpanların sırası değişmez.
+  - `cash_returns` tarihleri `closes.index` ile aynı değilse ya da `NaN` içeriyorsa `ValueError` (mesajda "cash_returns").
+  - Tek varlıklı portföy, aynı pozisyonlarla `run_backtest(close, positions, cost_bps, cash_returns=…)` (kapanışta işlem) ile aynı sermayeyi vermeli.
+- `src/stratlab/research/evaluate.py`: `evaluate_candidate(frames, positions, cost_bps, cash_returns: pd.Series | None = None)`.
+  - `None` ise çıktı bugünküyle aynı. Verilmişse dört `run_portfolio` çağrısının hepsine (strateji, eşit ağırlık, iki kat maliyetli ikisi) geçer ve `metrics` ile `benchmark` `equity_metrics(sermaye, cash_returns)` ile hesaplanır (Sharpe faize göre).
+  - `cash_returns` hizalanmış kapanışların (`align_closes(frames)`) tarihleriyle aynı olmalı; değilse `run_portfolio`'nun `ValueError`'u çıkar.
+- Kendi testlerin `tests/test_portfolio_cash.py`'de: `None` ile değişmezlik; tam yatırımlı portföyde fark olmaması; hiç pozisyonsuz portföyün sermayesinin `(1 + cash_returns).cumprod()` olması; hatalar.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g121.py` (parametreler eklenene kadar kendini atlar; görev bitince **atlanmadan** geçmeli).
+
+**Dokunulacak dosyalar:** `src/stratlab/engine/portfolio.py`, `src/stratlab/research/evaluate.py`, `tests/test_portfolio_cash.py`
+
+**Kapsam dışı:** `src/stratlab/engine/backtest.py` ve `src/stratlab/metrics/` (değişmez), `src/stratlab/research/session.py` (araştırma ajanı şimdilik faizsiz çağırır), `src/stratlab/web/` altındaki her şey, ödünç maliyeti.
+
+**Örnek girdi → çıktı:** ağırlıklar hep `{A: 0.5, B: 0}`, günlük nakit getirisi %0,05 → her gün getiriye `0.5 × 0.0005` eklenir.
+
+## [ ] G-122: Web: boştaki nakde faiz, Sharpe faize göre; reel getiri toplu test, tarama ve geçmişte
+
+**Yapan:** Claude (Yağız onayı, 06.12: "şimdi sırayla devam et"). Ajan bu görevi almaz.
+
+Önce G-119, G-120 ve G-121 bitmeli.
+
+**Hedef:** Ekrandaki bütün testlerde (tek sembol, toplu test, tarama) boşta duran para faiz kazansın ve Sharpe faize göre ölçülsün; reel getiri toplu testte, taramada ve geçmiş sayfasında da görünsün.
+
+**Bitme şartı (test):**
+- Test varsayımlarına `cash` eklenir: `"none"` (eski davranış; API'nin varsayılanı) ya da `"rate"` (ekranın varsayılanı). `"rate"`: boştaki nakit varlığın para biriminin faizini kazanır (USD ölçümünde kurla çevrilir); Sharpe ölçüm para biriminin faizine göre ölçülür (`cash_series`, G-119).
+- `/api/strategy/test`, `/api/strategy/batch` (satırlar ve portföy özeti, G-121) ve `/api/strategy/sweep` (G-120) bu varsayımı uygular; faiz verisi eksikse cevabın `notes` alanında yazar.
+- Geçmişe yazılan istatistik (deflated Sharpe için) faize göre hesaplanır (`daily_stats(risk_free=…)`, G-120).
+- Reel getiri: toplu testte sembol satırlarında ve portföy özetinde; taramada en iyi kombinasyon ve al-tut için; geçmiş kayıtlarında (`metrics.real_total_return`) ve geçmiş sayfasında sütun olarak. Veri eksikse boş kalır, nedeni not olur.
+- Ekran: "⚙" penceresinde "Boştaki nakit: faiz kazanır / kazanmaz"; düğme etiketinde görünür; Sharpe kartının açıklamasında "faize göre" yazar.
+- Tarayıcı testleri: varsayım değişince sonuç değişir; faiz verisi yokken not görünür.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/assumptions.py`, `src/stratlab/web/app.py`, `src/stratlab/web/batch_api.py`, `src/stratlab/web/sweep_api.py`, `src/stratlab/web/history_api.py`, `src/stratlab/web/real_returns.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/assumptions.js`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/js/strategy-batch.js`, `src/stratlab/web/static/js/strategy-sweep.js`, `src/stratlab/web/static/js/history.js`, `tests/test_assumptions_api.py`, `tests/test_batch_api.py`, `tests/test_sweep_route.py`, `tests/test_history_api.py`, `tests/test_real_returns.py`, `tests/tarayici/test_strateji_paneli.py`, `tests/tarayici/test_gecmis_sayfasi.py`
+
+**Kapsam dışı:** Faiz dosyalarını kendiliğinden güncellemek (`veri/faiz/` elle güncelleniyor); araştırma ajanının değerlendirmesi (`research/session.py`); reel Sharpe.
+
+**Örnek girdi → çıktı:** TRY faizi %40 iken yılın yarısında nakitte duran strateji: `cash: "none"` ile o yarıda getiri 0; `cash: "rate"` ile yaklaşık +%18.
+
 ## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
 
 Ekranın parçaları:
