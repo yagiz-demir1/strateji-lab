@@ -11,7 +11,7 @@ Silinenler (önce liste gösterilir, "SIL" yazılmadan hiçbir şey silinmez):
   4. Proje klasörünün tamamı: kod, indirilen fiyatlar (.cache), sonuç veritabanı (results), kaydedilen stratejiler
      ve izleme listeleri (veri), Git geçmişi (.git).
 
-Güvenlik: silinecek klasör gerçekten bu proje mi diye bakılır (pyproject.toml'da `name = "stratlab"`, baslat.bat,
+Güvenlik: silinecek klasör gerçekten bu proje mi diye bakılır (pyproject.toml'da `name = "stratlab"`, kur.bat,
 src/stratlab). Değilse ya da klasör ev klasörü, masaüstü, belgeler, indirilenler ya da bir sürücünün kökü ise
 hiçbir şey silinmez.
 
@@ -63,7 +63,7 @@ def check_root(root: Path) -> Path:
     root = root.resolve()
     pyproject = root / "pyproject.toml"
     is_project = (pyproject.is_file() and 'name = "stratlab"' in pyproject.read_text(encoding="utf-8")
-                  and (root / "baslat.bat").is_file() and (root / "src" / "stratlab").is_dir())
+                  and (root / "kur.bat").is_file() and (root / "src" / "stratlab").is_dir())
     if not is_project:
         raise ValueError(f"{root} Strateji Laboratuvarı klasörü gibi görünmüyor; hiçbir şey silinmedi.")
     if root.parent == root or root in protected_folders():
