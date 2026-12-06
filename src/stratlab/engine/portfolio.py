@@ -1,4 +1,4 @@
-"""Çok varlıklı portföy backtest motoru ve ağırlık hesaplama fonksiyonları (G-059)."""
+"""Çok varlıklı portföy backtest motoru ve ağırlık hesaplama fonksiyonları (G-059, G-121)."""
 
 import numpy as np
 import pandas as pd
@@ -20,12 +20,13 @@ def align_closes(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
 
 def run_portfolio(
-    closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: float = 0.0
+    closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: float = 0.0, cash_returns: pd.Series | None = None
 ) -> pd.DataFrame:
     """Çok varlıklı portföy için getiri ve sermaye eğrisi hesaplar.
 
     Ağırlıklar t kapanışında belirlenir ve t+1 getirisine uygulanır.
     Maliyetler ağırlık değişimleri üzerinden hesaplanır.
+    Pozisyonun kullanılmayan kısmı (1 - Σ|w|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır (G-121).
     """
     if not closes.index.equals(weights.index) or not closes.columns.equals(weights.columns):
         raise ValueError("closes ve weights indeks ve sütunları aynı olmalıdır.")
@@ -44,6 +45,12 @@ def run_portfolio(
     # Fiyatı olmayan (NaN) varlığa ağırlık verilmiş mi?
     if ((weights != 0) & closes.isna()).any().any():
         raise ValueError("Fiyatı olmayan (NaN) varlığa ağırlık verilemez.")
+
+    if cash_returns is not None:
+        if not cash_returns.index.equals(closes.index):
+            raise ValueError("cash_returns ile closes aynı tarihlere sahip olmalıdır.")
+        if cash_returns.isna().any():
+            raise ValueError("cash_returns NaN içermemelidir.")
 
     n = len(closes)
     if n == 0:
@@ -68,7 +75,12 @@ def run_portfolio(
     factors = np.empty(2 * n - 1)
     factors[0] = 1.0 - costs[0]
     if n > 1:
-        factors[1::2] = 1.0 + port_returns
+        if cash_returns is not None:
+            cash_v = cash_returns.to_numpy(dtype=float)
+            idle_v = 1.0 - np.sum(np.abs(w_v[:-1]), axis=1)
+            factors[1::2] = 1.0 + port_returns + idle_v * cash_v[1:]
+        else:
+            factors[1::2] = 1.0 + port_returns
         factors[2::2] = 1.0 - costs[1:]
 
     equity_values = np.cumprod(factors)[0::2]

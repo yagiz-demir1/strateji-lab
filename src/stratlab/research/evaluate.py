@@ -1,10 +1,4 @@
-"""Aday stratejinin bir varlık evrenindeki değerlendirmesi (G-097).
-
-Strateji her varlıkta pozisyon üretir. Portföyde ağırlık = pozisyon / o gün fiyatı olan varlık sayısı. Al-tut,
-aynı varlıklarda eşit ağırlıklı portföydür; böylece her gün tam pozisyonda olan strateji al-tut'la aynıdır.
-Motor `run_portfolio` (ağırlık t kapanışında belirlenir, t+1 getirisine uygulanır).
-"""
-
+"""Aday stratejinin bir varlık evrenindeki değerlendirmesi (G-097, G-121)."""
 
 import numpy as np
 import pandas as pd
@@ -42,7 +36,10 @@ def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
     return float(equity.loc[dates[-1]] / start - 1)
 
 
-def evaluate_candidate(frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: float) -> dict:
+def evaluate_candidate(
+    frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: float,
+    cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None
+) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
 
     Döner: `metrics` (beş sermaye metriği ve `trades`), `benchmark`, `stats` (al-tut'a göre fazla günlük
@@ -51,12 +48,14 @@ def evaluate_candidate(frames: dict[str, pd.DataFrame], positions: dict[str, pd.
     """
     closes = align_closes({symbol: frames[symbol] for symbol in frames})
     weights = portfolio_weights(closes, positions)
-    strategy = run_portfolio(closes, weights, cost_bps=cost_bps)
-    benchmark = run_portfolio(closes, equal_weight(closes), cost_bps=cost_bps)
+    
+    sr_base = risk_free if risk_free is not None else cash_returns
+    strategy = run_portfolio(closes, weights, cost_bps=cost_bps, cash_returns=cash_returns)
+    benchmark = run_portfolio(closes, equal_weight(closes), cost_bps=cost_bps, cash_returns=cash_returns)
 
-    metrics = {key: finite_or_none(value) for key, value in equity_metrics(strategy["equity"]).items()}
+    metrics = {key: finite_or_none(value) for key, value in equity_metrics(strategy["equity"], cash_returns=sr_base).items()}
     metrics["trades"] = int(sum(trade_count(series) for series in positions.values()))
-    bench = {key: finite_or_none(value) for key, value in equity_metrics(benchmark["equity"]).items()}
+    bench = {key: finite_or_none(value) for key, value in equity_metrics(benchmark["equity"], cash_returns=sr_base).items()}
 
     excess = (strategy["returns"] - benchmark["returns"]).iloc[1:]
     std = float(excess.std())
@@ -78,8 +77,8 @@ def evaluate_candidate(frames: dict[str, pd.DataFrame], positions: dict[str, pd.
                         "beat": strategy_return > benchmark_return})
 
     double = COST_MULTIPLIER * cost_bps
-    strategy_double = equity_metrics(run_portfolio(closes, weights, cost_bps=double)["equity"])["total_return"]
-    benchmark_double = equity_metrics(run_portfolio(closes, equal_weight(closes), cost_bps=double)["equity"])[
+    strategy_double = equity_metrics(run_portfolio(closes, weights, cost_bps=double, cash_returns=cash_returns)["equity"], cash_returns=sr_base)["total_return"]
+    benchmark_double = equity_metrics(run_portfolio(closes, equal_weight(closes), cost_bps=double, cash_returns=cash_returns)["equity"], cash_returns=sr_base)[
         "total_return"]
     cost = {"cost_bps": cost_bps, "double_cost_bps": double,
             "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),
