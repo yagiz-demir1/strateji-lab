@@ -21,6 +21,25 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-110: Sadeleştirme 2: ön yüzde `app.js`'yi bölmek ve ortak yardımcıları tek yere toplamak
+
+**Yapan:** Claude (Yağız onayı, 06.12: sınırlı sadeleştirme turu). Ajan bu görevi almaz.
+
+**Hedef:** Her web görevinin dokunduğu `app.js` (1026 satır) konu başına modüllere bölünsün; sayfa modüllerinde kopyalanmış yardımcılar tek yerde dursun. Ekranın davranışı değişmez.
+
+**Bitme şartı (test):**
+- Var olan bütün tarayıcı testleri (`tests/tarayici`) **değişmeden** geçer.
+- `app.js` en fazla 550 satır. Yeni modüller: `state.js` (ortak durum), `dom.js` (`$`, `element`, `span`, `card`, durum mesajı), `indicator-panel.js` (grafikteki göstergeler ve ayar penceresi), `financials-view.js` (Finansallar sekmesi), `list-panel.js` (sağ paneldeki listeler).
+- `$` ve `element` sadece `dom.js`'de tanımlı; `isMissing`, `percent`, `decimal`, `tone`, `isoDay` sadece `format.js`'de (`tests/test_web_frontend.py`).
+- `format.js`'ye taşınan biçim fonksiyonlarının birim testleri (`tests/js/format.test.mjs`): `percent(0.123, true)` → `+%12,3`; `decimal(null)` → `–`; `tone(-1)` → `asagi`; `isoDay("2024-11-29")` → `29.11.2024`.
+- Tarayıcı konsolunda hata yok (tarayıcı testleri bunu zaten sınar).
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/js/` altındaki dosyalar, `tests/test_web_frontend.py`, `tests/js/format.test.mjs`.
+
+**Kapsam dışı:** Davranış ya da görünüş değişikliği, `index.html`, `app.css`, sunucu tarafı. Tarayıcı sayfasındaki tek ondalıklı RSI biçimi ve fiyat biçimleri yerel kalır (farklı hane sayısı).
+
+**Örnek girdi → çıktı:** `import { $, element } from './dom.js'` her sayfa modülünde aynı.
+
 ## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
 
 Ekranın parçaları:

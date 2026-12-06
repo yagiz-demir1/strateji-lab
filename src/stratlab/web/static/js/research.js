@@ -6,6 +6,8 @@ import {
   fetchResearchKeys, fetchUniverses, fetchResearchSessions, fetchResearch, startResearch, stopResearch, runFinalTest,
 } from './api.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
+import { percent, decimal, isoDay } from './format.js';
+import { $, element } from './dom.js';
 
 const POLL_MS = 2000;
 const CONFIRM_MS = 4000;
@@ -15,11 +17,6 @@ const DECISION_CLASSES = {
   'final testine hazır': 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata',
 };
 
-const $ = (id) => document.getElementById(id);
-const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const decimalFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
-
 const page = {
   sessionId: null, data: null, selected: null, pollTimer: null, chart: null, strategySeries: null,
   benchmarkSeries: null, confirmTimer: null, keys: null, refreshToken: 0,
@@ -27,26 +24,7 @@ const page = {
 
 // --- Biçim ---------------------------------------------------------------------
 
-const missing = (value) => value === null || value === undefined || Number.isNaN(value);
-const percent = (value, signed = false) => {
-  if (missing(value)) return '–';
-  const text = percentFormat.format(value);
-  return signed && value > 0 ? `+${text}` : text;
-};
-const decimal = (value, signed = false) => {
-  if (missing(value)) return '–';
-  const text = decimalFormat.format(value);
-  return signed && value > 0 ? `+${text}` : text;
-};
-const isoDay = (text) => (text ? dateFormat.format(new Date(`${text}T00:00:00Z`)) : '');
 const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1);
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 // --- Sayfa geçişi (pages.js) -----------------------------------------------------
 
@@ -267,7 +245,7 @@ function renderChart(container, result) {
     grid: { vertLines: { visible: false }, horzLines: { color: '#1c1c1c' } },
     rightPriceScale: { borderVisible: false },
     timeScale: { borderVisible: false },
-    localization: { locale: 'tr-TR', priceFormatter: (value) => decimalFormat.format(value) },
+    localization: { locale: 'tr-TR', priceFormatter: (value) => decimal(value) },
     handleScroll: false,
     handleScale: false,
   });

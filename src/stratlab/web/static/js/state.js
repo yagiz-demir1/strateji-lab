@@ -1,0 +1,29 @@
+// Ana ekranın ortak durumu (G-110): seçili sembol, zaman dilimi, sekme, mumlar, listeler ve göstergeler.
+// Konu modülleri (list-panel.js, indicator-panel.js, financials-view.js) ve app.js aynı nesneyi okur ve yazar.
+// Neden tek nesne: ekranın parçaları aynı seçime bakar (ör. sembol değişince liste, grafik ve finansallar birlikte değişir).
+
+import { DEFAULT_LIST } from './lists.js';
+import { DEFAULT_TIMEFRAME } from './timeframes.js';
+
+export const DEFAULT_SYMBOL = 'THYAO.IS';
+
+export const state = {
+  symbols: [],
+  bySymbol: new Map(),
+  lists: [],
+  list: DEFAULT_LIST,
+  symbol: DEFAULT_SYMBOL,
+  timeframe: DEFAULT_TIMEFRAME,
+  tab: 'grafik', // 'grafik' ya da 'finansallar' (G-090)
+  financialPeriod: 'annual', // 'annual' ya da 'quarterly' (G-091)
+  financialTable: 'gelir', // 'gelir', 'bilanco' ya da 'nakit' (G-092)
+  financialData: null, // son gelen finansal veri: tablo değişince yeniden istenmez (G-092)
+  bars: [],
+  indexByTime: new Map(),
+  decimals: 2,
+  logScale: false,
+  warning: null,
+  request: 0,
+  indicatorDefs: new Map(),
+  indicators: [], // { id, name, params, style, def, data: null, series: [], symbol, timeframe }
+};

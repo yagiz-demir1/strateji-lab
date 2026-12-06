@@ -1,7 +1,9 @@
 // G-075: format.js (node --test). Python'daki tests/test_web_frontend.py bu dosyaları çalıştırır.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPrice, formatChange, formatVolume, legendParts, priceDecimals } from '../../src/stratlab/web/static/js/format.js';
+import {
+  formatPrice, formatChange, formatVolume, legendParts, priceDecimals, isMissing, percent, decimal, tone, isoDay,
+} from '../../src/stratlab/web/static/js/format.js';
 
 test('formatPrice: Türkçe ondalık ve binlik ayırıcı', () => {
   assert.equal(formatPrice(1234.5), '1.234,50');
@@ -44,3 +46,39 @@ test('priceDecimals: dövizde 4, diğerlerinde 2 hane', () => {
   assert.equal(priceDecimals('hisse'), 2);
   assert.equal(priceDecimals(undefined), 2);
 });
+
+// --- G-110: sayfa modüllerinin ortak biçim fonksiyonları ------------------------------------------
+
+test('isMissing: null, undefined ve NaN eksiktir; 0 değildir', () => {
+  for (const value of [null, undefined, Number.NaN]) assert.equal(isMissing(value), true);
+  for (const value of [0, -1, 2.5]) assert.equal(isMissing(value), false);
+});
+
+test('percent: Türkçe yüzde, isteğe bağlı artı işareti, eksik değer çizgi', () => {
+  assert.equal(percent(0.123), '%12,3');
+  assert.equal(percent(0.123, true), '+%12,3');
+  assert.equal(percent(-0.05, true), '-%5,0');
+  assert.equal(percent(0, true), '%0,0');
+  assert.equal(percent(null), '–');
+});
+
+test('decimal: iki ondalık, isteğe bağlı artı işareti', () => {
+  assert.equal(decimal(1.234), '1,23');
+  assert.equal(decimal(0.5, true), '+0,50');
+  assert.equal(decimal(-0.5, true), '-0,50');
+  assert.equal(decimal(undefined), '–');
+});
+
+test('tone: artı yukarı, eksi aşağı, sıfır ve eksik boş', () => {
+  assert.equal(tone(0.1), 'yukari');
+  assert.equal(tone(-1), 'asagi');
+  assert.equal(tone(0), '');
+  assert.equal(tone(null), '');
+});
+
+test('isoDay: YYYY-AA-GG → GG.AA.YYYY; boş metin boş', () => {
+  assert.equal(isoDay('2024-11-29'), '29.11.2024');
+  assert.equal(isoDay(''), '');
+  assert.equal(isoDay(undefined), '');
+});
+
