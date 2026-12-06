@@ -9,6 +9,8 @@ import {
   postStrategyTest, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
 } from './api.js';
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
+import { isMissing, percent, decimal, tone, isoDay } from './format.js';
+import { $, element, card, confirmFirst } from './dom.js';
 
 const CODE_KEY = 'stratlab.strateji.kod';
 const INDENT = '    ';
@@ -29,9 +31,6 @@ def kesisim(f, g, p):
     return hizli > yavas, hizli < yavas
 `;
 
-const $ = (id) => document.getElementById(id);
-const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const decimalFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const priceFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const smallPriceFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
@@ -39,22 +38,6 @@ const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-
 const panel = { result: null, equityChart: null, equitySeries: null, benchmarkSeries: null, getSymbol: () => '' };
 
 // --- Biçimlendirme -------------------------------------------------------------
-
-function isMissing(value) {
-  return value === null || value === undefined || Number.isNaN(value);
-}
-
-function percent(value, signed = false) {
-  if (isMissing(value)) return '–';
-  const text = percentFormat.format(value);
-  return signed && value > 0 ? `+${text}` : text;
-}
-
-function decimal(value, signed = false) {
-  if (isMissing(value)) return '–';
-  const text = decimalFormat.format(value);
-  return signed && value > 0 ? `+${text}` : text;
-}
 
 function price(value) {
   if (isMissing(value)) return '–';
@@ -65,24 +48,8 @@ function whole(value) {
   return isMissing(value) ? '–' : String(value);
 }
 
-function tone(value) {
-  if (isMissing(value) || value === 0) return '';
-  return value > 0 ? 'yukari' : 'asagi';
-}
-
 function day(unixSeconds) {
   return dateFormat.format(new Date(unixSeconds * 1000));
-}
-
-function isoDay(text) {
-  return text ? dateFormat.format(new Date(`${text}T00:00:00Z`)) : '';
-}
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }
 
 // --- Kod alanı -----------------------------------------------------------------
@@ -139,12 +106,6 @@ function setupTabs() {
 }
 
 // --- Sonuçlar ------------------------------------------------------------------
-
-function card(label, value, className = '') {
-  const node = element('div', 'kart');
-  node.append(element('span', 'etiket', label), element('span', `deger ${className}`.trim(), value));
-  return node;
-}
 
 function renderSummary(result, request) {
   const summary = $('strateji-ozet');
@@ -277,7 +238,7 @@ function renderEquityChart() {
       grid: { vertLines: { color: '#1c1c1c' }, horzLines: { color: '#1c1c1c' } },
       rightPriceScale: { borderColor: '#2e2e2e' },
       timeScale: { borderColor: '#2e2e2e' },
-      localization: { locale: 'tr-TR', priceFormatter: (value) => decimalFormat.format(value) },
+      localization: { locale: 'tr-TR', priceFormatter: (value) => decimal(value) },
     });
     panel.benchmarkSeries = panel.equityChart.addSeries(LineSeries, { color: BENCHMARK_COLOR, lineWidth: 1, title: 'Al-tut' });
     panel.equitySeries = panel.equityChart.addSeries(LineSeries, { color: STRATEGY_COLOR, lineWidth: 2, title: 'Strateji' });
@@ -329,26 +290,7 @@ async function runTest() {
 
 // --- Kayıtlı stratejilerim (G-103) ------------------------------------------------
 
-const CONFIRM_MS = 3500;
 const savedDate = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
-
-export function confirmFirst(button, text) {
-  // İlk basış onay ister (düğme kırmızı, metin değişir); süre dolarsa eski hâline döner. İkinci basışta true.
-  if (button.dataset.onay === 'bekliyor') {
-    clearTimeout(Number(button.dataset.zamanlayici));
-    delete button.dataset.onay;
-    button.textContent = button.dataset.eskiMetin;
-    return true;
-  }
-  button.dataset.eskiMetin = button.textContent;
-  button.dataset.onay = 'bekliyor';
-  button.textContent = text;
-  button.dataset.zamanlayici = String(setTimeout(() => {
-    delete button.dataset.onay;
-    button.textContent = button.dataset.eskiMetin;
-  }, CONFIRM_MS));
-  return false;
-}
 
 async function saveCurrent() {
   const button = $('strateji-kaydet');

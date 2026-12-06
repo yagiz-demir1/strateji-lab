@@ -3,6 +3,8 @@
 
 import { fetchUniverses, runScan } from './api.js';
 import { bindPageButton, showPage } from './pages.js';
+import { isMissing, percent, tone } from './format.js';
+import { $, element } from './dom.js';
 
 const EXAMPLES = [
   ['200 günlük ortalamanın üstünde', 'close > sma(close, 200)'],
@@ -13,22 +15,10 @@ const EXAMPLES = [
   ['20 günün zirvesi', 'close >= highest(high, 20)'],
 ];
 
-const $ = (id) => document.getElementById(id);
 const priceFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const decimalFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
-const missing = (value) => value === null || value === undefined;
-const percent = (value) => (missing(value) ? '–' : `${value > 0 ? '+' : ''}${percentFormat.format(value)}`);
-const tone = (value) => (missing(value) || value === 0 ? '' : value > 0 ? 'yukari' : 'asagi');
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 let openSymbol = () => {};
 let universesLoaded = false;
@@ -62,10 +52,10 @@ function renderResults(data) {
       element('td', 'sembol-hucresi', result.symbol),
       element('td', 'ad-hucresi', result.name),
       element('td', '', result.date ? dateFormat.format(new Date(`${result.date}T00:00:00Z`)) : '–'),
-      element('td', '', missing(result.close) ? '–' : priceFormat.format(result.close)),
-      element('td', tone(result.degisim), percent(result.degisim)),
-      element('td', '', missing(result.rsi14) ? '–' : decimalFormat.format(result.rsi14)),
-      element('td', tone(result.sma200_uzaklik), percent(result.sma200_uzaklik)),
+      element('td', '', isMissing(result.close) ? '–' : priceFormat.format(result.close)),
+      element('td', tone(result.degisim), percent(result.degisim, true)),
+      element('td', '', isMissing(result.rsi14) ? '–' : decimalFormat.format(result.rsi14)),
+      element('td', tone(result.sma200_uzaklik), percent(result.sma200_uzaklik, true)),
     );
     row.addEventListener('click', () => {
       showPage(null);

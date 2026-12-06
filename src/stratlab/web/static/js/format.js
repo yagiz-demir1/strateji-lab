@@ -61,3 +61,40 @@ export function legendParts(bar, prevClose, decimals = 2) {
     volume: formatVolume(bar.volume),
   };
 }
+
+// --- Sayfa modüllerinin ortak biçimleri (G-110): strateji testi ve toplu test aynı fonksiyonları kullanır ---
+
+const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const decimalFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dayFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+
+/** Değer yok mu: null, undefined ya da NaN (0 eksik değildir). */
+export function isMissing(value) {
+  return value === null || value === undefined || Number.isNaN(value);
+}
+
+/** 0.123 → "%12,3"; signed ise artı değer "+%12,3". Eksik değer "–". */
+export function percent(value, signed = false) {
+  if (isMissing(value)) return '–';
+  const text = percentFormat.format(value);
+  return signed && value > 0 ? `+${text}` : text;
+}
+
+/** 1.234 → "1,23"; signed ise artı değer "+1,23". Eksik değer "–". */
+export function decimal(value, signed = false) {
+  if (isMissing(value)) return '–';
+  const text = decimalFormat.format(value);
+  return signed && value > 0 ? `+${text}` : text;
+}
+
+/** Renk sınıfı: artı "yukari", eksi "asagi", sıfır ve eksik değer boş. */
+export function tone(value) {
+  if (isMissing(value) || value === 0) return '';
+  return value > 0 ? 'yukari' : 'asagi';
+}
+
+/** "2024-11-29" → "29.11.2024"; boş metin boş döner. */
+export function isoDay(text) {
+  return text ? dayFormat.format(new Date(`${text}T00:00:00Z`)) : '';
+}
+

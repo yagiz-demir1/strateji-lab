@@ -776,3 +776,10 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Yağız'a bırakılan:** Windows programı (exe: `windows-exe.yml`, `araclar/exe_olustur.py`) README'de yok ve kullanılmıyor; kaldırılması ayrı karar. `src/stratlab/ui/` adı artık yanıltıcı (ortak mantık); yeniden adlandırma çok dosyaya dokunduğu için yapılmadı.
 - **Sonuç:** büyük bir sorun bulunmadı; ölü kod azdı. Asıl kazanç ön yüzde (G-110).
 
+## 2026-12-06 · Ön yüz modül düzeni (G-110)
+
+- **Karar:** `app.js` sadece grafik, mum bilgisi, veri yükleme, adres/geçmiş, üst çubuk ve başlangıcı içerir. Her konu kendi modülündedir: `indicator-panel.js`, `financials-view.js`, `list-panel.js`, `strategy.js`, `strategy-batch.js`, `drawings.js`, `research.js`, `scanner.js`. Ortak durum `state.js`'de, ortak yardımcılar `dom.js` (öğe kurma, kart, durum mesajı, iki basışlı onay) ve `format.js`'de (sayı ve tarih biçimleri).
+- **Kural:** Yeni bir konu `app.js`'ye değil kendi modülüne yazılır (`tests/test_web_frontend.py`: `app.js` en fazla 550 satır; ortak yardımcılar tek yerde tanımlı).
+- **Neden:** Her web görevi `app.js`'ye dokunuyordu; dosya büyüdükçe bir değişikliğin başka özelliği bozma riski artıyordu (ajan bu dosyayı iki kez bozdu). Küçük, konu başına dosyalar ajan için de daha güvenli.
+- **Neden ortak durum nesnesi:** kod neredeyse satır satır taşındı (davranış değişmesin diye); ekranın parçaları aynı seçime (sembol, zaman dilimi, liste) bakıyor. Modüller arası çağrılar (`selectSymbol`, grafik nesnesi) kurulum fonksiyonlarıyla verilir.
+

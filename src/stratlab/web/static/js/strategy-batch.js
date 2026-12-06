@@ -3,52 +3,14 @@
 // Sadece geliştirme dönemi (final testi tek sembolde yapılır); her sembol bir deneme sayılır.
 
 import { fetchUniverses, postStrategyBatch } from './api.js';
+import { percent, decimal, tone, isoDay } from './format.js';
+import { $, element, card } from './dom.js';
 
 const UNIVERSE_KEY = 'stratlab.toplu.evren';
 const DEFAULT_UNIVERSE = 'BIST30';
 
-const $ = (id) => document.getElementById(id);
-const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const decimalFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const batch = { getCode: () => '', getCost: () => 10, onOpenSymbol: () => {}, universesLoaded: false, running: false };
-
-function isMissing(value) {
-  return value === null || value === undefined || Number.isNaN(value);
-}
-
-function percent(value, signed = false) {
-  if (isMissing(value)) return '–';
-  const text = percentFormat.format(value);
-  return signed && value > 0 ? `+${text}` : text;
-}
-
-function decimal(value) {
-  return isMissing(value) ? '–' : decimalFormat.format(value);
-}
-
-function tone(value) {
-  if (isMissing(value) || value === 0) return '';
-  return value > 0 ? 'yukari' : 'asagi';
-}
-
-function isoDay(text) {
-  const [year, month, day] = text.split('-');
-  return `${day}.${month}.${year}`;
-}
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function card(label, value, className = '') {
-  const node = element('div', 'kart');
-  node.append(element('span', 'etiket', label), element('span', `deger ${className}`.trim(), value));
-  return node;
-}
 
 function setStatus(text, state) {
   const status = $('toplu-durum');

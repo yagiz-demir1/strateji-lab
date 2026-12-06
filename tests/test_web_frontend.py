@@ -73,3 +73,27 @@ def test_javascript_unit_tests_pass():
     result = subprocess.run(["node", "--test", *map(str, JS_TESTS)], cwd=REPO_ROOT, capture_output=True,
                             text=True, timeout=120, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+# --- G-110: ön yüz sadeleştirmesi ---------------------------------------------------------------
+
+def _definitions(name: str) -> list[str]:
+    """`name` adını (fonksiyon ya da sabit olarak) tanımlayan JS dosyaları."""
+    pattern = re.compile(rf"^(?:export )?(?:async )?(?:function {re.escape(name)}\(|const {re.escape(name)} = )", re.M)
+    return sorted(path.name for path in (STATIC_DIR / "js").glob("*.js") if pattern.search(path.read_text(encoding="utf-8")))
+
+
+def test_shared_helpers_are_defined_once():
+    for name in ("$", "element", "span", "card"):
+        assert _definitions(name) == ["dom.js"], name
+    for name in ("isMissing", "percent", "decimal", "tone", "isoDay"):
+        assert _definitions(name) == ["format.js"], name
+
+
+def test_app_js_is_split_into_topic_modules():
+    js = STATIC_DIR / "js"
+    lines = len((js / "app.js").read_text(encoding="utf-8").splitlines())
+    assert lines <= 550, f"app.js {lines} satır: yeni konu ayrı modüle yazılmalı"
+    for module in ("state.js", "dom.js", "indicator-panel.js", "financials-view.js", "list-panel.js"):
+        assert (js / module).is_file(), module
+
