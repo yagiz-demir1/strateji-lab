@@ -14,6 +14,14 @@
 }
 
 * { box-sizing: border-box; }
+/* Kaydırma çubukları koyu temada (07.12): tutamaç gri, zemin saydam; değer kalıtılır, her sayfada aynı. */
+html { scrollbar-color: #3d3d3d transparent; }
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #3d3d3d; border: 3px solid var(--zemin); border-radius: 6px; }
+  ::-webkit-scrollbar-thumb:hover { background: #555555; }
+}
 html, body { height: 100%; }
 body {
   margin: 0;
