@@ -74,8 +74,10 @@ def test_check_shows_events_and_badge(app):
     app.page.click("#alarm-kontrol")
     app.page.wait_for_function("() => document.getElementById('alarm-durum').dataset.durum === 'tamam'")
     assert f"1 alarm kontrol edildi, {len(expected)} yeni tetiklenme" in app.page.inner_text("#alarm-durum")
-    app.page.wait_for_function("(n) => document.querySelectorAll('#alarm-olaylari tbody tr').length === n",
-                               arg=len(expected))
+    # Boş liste satırı da tek satırdır; gerçek olay satırlarını (üç hücreli) say.
+    app.page.wait_for_function(
+        "(n) => [...document.querySelectorAll('#alarm-olaylari tbody tr')].filter((r) => r.children.length === 3).length === n",
+        arg=len(expected))
     event = app.page.locator(EVENTS).nth(0).inner_text()
     assert "AAPL" in event and expected[-1] in event  # en yeni üstte
     assert "2026-11-27" in app.page.locator(ROWS).nth(0).inner_text()  # son kontrol günü
