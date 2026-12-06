@@ -25,7 +25,7 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 
 Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: küçükler (Claude) → faiz dosyalarının kendiliğinden güncellenmesi → kayıtlı stratejilerin bugünkü durumu → hazır stratejiler ve kural kurucu → ekran denetimi. Portföy düzeyinde stratejiler bu turda yok (Yağız bekleyecek). Ajana üç bağımsız saf Python görevi (G-124, G-125, G-126); indirme betiği, iş akışı, API ve ekran Claude'da.
 
-## [ ] G-124: Faiz kararları dosyası için değişim noktaları ve birleştirme (`data/rates_update.py`)
+## [x] G-124: Faiz kararları dosyası için değişim noktaları ve birleştirme (`data/rates_update.py`)
 
 **Hedef:** Günlük politika faizi serisi (FRED, BIS) `veri/faiz/<PARA>.csv` biçimine (sadece faizin değiştiği günler) çevrilsin ve var olan dosyaya güvenle eklensin. İndirme ve kaynak ayrıştırma Claude'da; bu görev sadece hesap.
 
