@@ -21,6 +21,32 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## Çekirdeği ekrana bağlama turu (2026-12-06, Yağız onayı: "bu adımları uygulayalım")
+
+Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji testi. Sıra: G-111 test varsayımları → G-112 parametre taraması → G-113 sonuçları saklama ve karşılaştırma → G-114 izleme listesinde son fiyat ve günlük değişim → G-115 dış veri katmanı (faiz, enflasyon, kur). Hepsini Claude yapar; G-115'in saf Python kısmı ajana verilebilir.
+
+## [x] G-111: Test varsayımları: ertesi gün açılışı, ödünç maliyeti, USD bazında ölçüm
+
+**Yapan:** Claude (Yağız onayı, 06.12). Ajan bu görevi almaz.
+
+**Hedef:** Strateji testi ve toplu test, geçmişteki varsayılan alım satımı daha gerçekçi hesaplayabilsin. Çekirdek hazır (G-056 … G-058); bu görev ekrana bağlar. Gerçek emir gönderilmez; bunlar sadece testin hesap varsayımlarıdır.
+
+**Bitme şartı (test):**
+- `src/stratlab/web/assumptions.py`: `Assumptions` (`execution`: `close` | `next_open`; `borrow_bps` 0–5000; `currency`: `local` | `USD`), fiyatları ölçüm para birimine çeviren ve motor seçeneklerini üreten yardımcılar.
+- `POST /api/strategy/test` ve `POST /api/strategy/batch` isteğe bağlı `assumptions` alır (`tests/test_assumptions_api.py`):
+  - `next_open`: sonuç, motorun açılış fiyatıyla hesabına eşit ve `close` sonucundan farklı. Açılış fiyatı olmayan günlerde önceki kapanış kullanılır ve not düşülür.
+  - `borrow_bps`: açığa satan stratejide getiriyi düşürür; sadece alan stratejide etkisizdir.
+  - `USD`: TRY varlık USD/TRY, EUR varlık EUR/USD kuruyla çevrilir; strateji kodu yine yerel fiyatı görür (pozisyonlar değişmez). Kur verisi yoksa Türkçe hata (tek sembolde 400, toplu testte o sembol `errors`'ta).
+  - Geçersiz değer 422. Verilmezse eski davranış (kapanış, 0, yerel): var olan testler değişmeden geçer.
+  - Cevapta `assumptions` ve `notes`.
+- Ekran (`tests/tarayici/test_strateji_paneli.py`): "Varsayımlar" düğmesi ve penceresi (işlem zamanı, ödünç maliyeti, ölçüm para birimi); seçim tarayıcıda saklanır; özet başlığında görünür; hem "Test et" hem "Toplu test et" kullanır. Ekranın varsayılanı ertesi gün açılışı.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/assumptions.py` (yeni), `src/stratlab/web/app.py`, `src/stratlab/web/batch_api.py`, `src/stratlab/web/static/js/assumptions.js` (yeni), `strategy.js`, `strategy-batch.js`, `api.js`, `index.html`, `app.css`, testler.
+
+**Kapsam dışı:** Nakit getirisi (faiz) seçeneği: G-115'teki veriyle. Araştırma ajanının değerlendirmesi (kapanışta işlem varsayar; ayrı karar). Saatlik veride test.
+
+**Örnek girdi → çıktı:** `assumptions: {"execution": "next_open", "currency": "USD"}` + THYAO.IS → sonuç USD bazında, işlemler ertesi gün açılışından.
+
 ## [x] G-110: Sadeleştirme 2: ön yüzde `app.js`'yi bölmek ve ortak yardımcıları tek yere toplamak
 
 **Yapan:** Claude (Yağız onayı, 06.12: sınırlı sadeleştirme turu). Ajan bu görevi almaz.

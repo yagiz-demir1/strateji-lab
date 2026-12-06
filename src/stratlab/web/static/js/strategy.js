@@ -11,6 +11,7 @@ import {
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card, confirmFirst } from './dom.js';
+import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
 
 const CODE_KEY = 'stratlab.strateji.kod';
 const INDENT = '    ';
@@ -113,7 +114,8 @@ function renderSummary(result, request) {
   const first = result.equity[0]?.time;
   const last = result.equity.at(-1)?.time;
   const range = first !== undefined ? ` ${day(first)} – ${day(last)}` : '';
-  const header = `${result.name} · ${request.symbol} · ${PERIOD_NAMES[result.period]} dönemi${range} · ${request.cost_bps} bps · günlük`;
+  const header = `${result.name} · ${request.symbol} · ${PERIOD_NAMES[result.period]} dönemi${range} · ${request.cost_bps} bps · `
+    + `${assumptionsLabel(result.assumptions)} · günlük`; // G-111: sonucun hangi varsayımla hesaplandığı
   summary.append(element('div', 'baslik', header));
 
   const { metrics, benchmark } = result;
@@ -137,6 +139,7 @@ function note(text, className = 'not') {
 function renderNotes(result) {
   const notes = $('strateji-notlar');
   notes.replaceChildren();
+  for (const text of result.notes ?? []) notes.append(note(text)); // G-111: varsayım notları (USD çevrimi, eksik açılış)
 
   if (result.lookahead.length > 0) {
     const firstDay = isoDay(result.lookahead[0]);
@@ -269,6 +272,7 @@ async function runTest() {
     timeframe: '1d',
     period: $('strateji-donem').value,
     cost_bps: costBps(),
+    assumptions: getAssumptions(),
   };
   button.disabled = true;
   setStatus(`${request.symbol} test ediliyor… (kod ayrı süreçte çalışıyor)`, 'calisiyor');
@@ -383,5 +387,6 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupEditor();
   setupTabs();
   setupControls();
+  setupAssumptions();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
 }

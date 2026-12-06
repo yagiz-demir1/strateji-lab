@@ -124,6 +124,7 @@
         <label class="alan-etiketi">Maliyet
           <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
         </label>
+        <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi">Varsayımlar</button>
         <button type="button" id="strateji-kaydet" class="dugme" title="Kodu stratejinin adıyla kaydet">Kaydet</button>
         <button type="button" id="strateji-test-et" class="dugme birincil">▶ Test et</button>
       </div>
@@ -261,6 +262,36 @@
     </div>
   </div>
 </section>
+
+<dialog id="varsayim-penceresi" class="pencere" aria-labelledby="varsayim-baslik">
+  <form id="varsayim-formu" novalidate>
+    <h2 id="varsayim-baslik">Test varsayımları</h2>
+    <fieldset>
+      <label class="ayar-satiri genis">İşlem zamanı
+        <select id="varsayim-islem">
+          <option value="next_open">Ertesi gün açılışı (gerçekçi)</option>
+          <option value="close">Aynı gün kapanışı</option>
+        </select>
+      </label>
+      <label class="ayar-satiri genis">Sonuç para birimi
+        <select id="varsayim-para">
+          <option value="local">Varlığın kendi parası</option>
+          <option value="USD">USD</option>
+        </select>
+      </label>
+      <label class="ayar-satiri genis">Ödünç maliyeti (yıllık, bps)
+        <input id="varsayim-odunc" type="number" min="0" max="5000" step="10" value="0">
+      </label>
+    </fieldset>
+    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır.</p>
+    <p id="varsayim-hata" class="pencere-hata" role="alert"></p>
+    <div class="pencere-dugmeleri">
+      <span class="bosluk"></span>
+      <button type="button" id="varsayim-iptal" class="dugme">İptal</button>
+      <button type="submit" id="varsayim-tamam" class="dugme birincil">Tamam</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="gosterge-ayarlari" class="pencere" aria-labelledby="gosterge-ayar-baslik">
   <form id="gosterge-ayar-formu" novalidate>
