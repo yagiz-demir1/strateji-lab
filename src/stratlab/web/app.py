@@ -244,7 +244,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     yoksa Gemini ve ayrı süreç.
     """
     results_db = str(results_db or os.environ.get("STRATLAB_SONUC_DB", DEFAULT_RESULTS_DB))
-    app = FastAPI(title="strateji-lab", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)
 
     # Aynı sembol için aynı anda gelen istekler (ör. iki tıklama) birlikte indirmesin: sembol başına kilit.
     locks: dict[str, threading.Lock] = {}

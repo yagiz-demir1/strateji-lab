@@ -8,7 +8,7 @@ from stratlab.forward import journal
 
 def main(argv: list[str] | None = None) -> int:
     """Sinyalleri kaydetmek için komut satırı arayüzü."""
-    parser = argparse.ArgumentParser(description="Strateji Laboratuvarı Sanal Portföy Günlüğü")
+    parser = argparse.ArgumentParser(description="Vela Sanal Portföy Günlüğü")
     parser.add_argument(
         "--asof", default=date.today().strftime("%Y-%m-%d"), help="Sinyal tarihi (YYYY-AA-GG), varsayılan bugün"
     )

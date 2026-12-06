@@ -1,8 +1,8 @@
 name: Windows programı
 
-# StratejiLab.exe'yi oluşturur: Python ve kütüphaneler içinde, kurulum gerekmez (araclar/exe_olustur.py).
+# Vela.exe'yi oluşturur: Python ve kütüphaneler içinde, kurulum gerekmez (araclar/exe_olustur.py).
 # Program önce GitHub'ın Windows makinesinde denenir: sayfa, sayfanın kodu, semboller ve AAPL'nin gerçek
-# fiyatları. Geçerse çalıştırmanın sayfasında "Artifacts" bölümüne StratejiLab-windows olarak konur
+# fiyatları. Geçerse çalıştırmanın sayfasında "Artifacts" bölümüne Vela-windows olarak konur
 # (30 gün saklanır; indirmek için GitHub girişi gerekir). Herkese açık sürüm (Release) yayımlanmaz.
 
 on:
@@ -50,14 +50,14 @@ jobs:
       - name: Programı oluştur
         run: python araclar/exe_olustur.py
       - name: Programı dene (internetsiz kısım)
-        run: .\dist\StratejiLab.exe --test
+        run: .\dist\Vela.exe --test
       - name: Programı dene (gerçek fiyatlar)
-        run: .\dist\StratejiLab.exe --test --canli AAPL
+        run: .\dist\Vela.exe --test --canli AAPL
       - name: Açıklamayı ekle
         run: Copy-Item araclar\windows_benioku.txt dist\BENIOKU.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: StratejiLab-windows
+          name: Vela-windows
           path: dist/
           retention-days: 30
           if-no-files-found: error

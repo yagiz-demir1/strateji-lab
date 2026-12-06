@@ -1,9 +1,9 @@
-strateji-lab - Windows programı
-================================
+Vela - Windows programı
+=======================
 
 Açmak
 -----
-1. StratejiLab.exe'ye çift tıklayın. Python ya da başka bir şey kurmanız gerekmez.
+1. Vela.exe'ye çift tıklayın. Python ya da başka bir şey kurmanız gerekmez.
 2. Windows "Windows bilgisayarınızı korudu" derse: "Ek bilgi" -> "Yine de çalıştır".
    (Program imzalı değil; bu uyarı imzasız her programda çıkar.)
 3. Siyah bir pencere açılır, birkaç saniye sonra uygulama Chrome'da (yoksa Edge'de) açılır.
@@ -13,12 +13,13 @@ Açmak
 Kapatmak
 --------
 Siyah pencereyi kapatın. (Sadece tarayıcı penceresini kapatırsanız program arkada açık kalır;
-StratejiLab.exe'ye tekrar çift tıklamak yeni kopya açmaz, açık olanı gösterir.)
+Vela.exe'ye tekrar çift tıklamak yeni kopya açmaz, açık olanı gösterir.)
 
 Veriler
 -------
 İndirilen fiyatlar, finansal tablolar ve izleme listeleri burada durur:
-    %LOCALAPPDATA%\StratejiLab
+    %LOCALAPPDATA%\Vela
+(Eski adıyla StratejiLab klasörü varsa program ilk açılışta onu bu ada taşır.)
 Programın yeni sürümünü indirdiğinizde veriler kaybolmaz. Hepsini silmek için bu klasörü silin.
 
 Güvenlik

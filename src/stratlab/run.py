@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None, source=None) -> int:
 
     Başarılı olursa 0, hata durumunda uygun çıkış kodu (bilinmeyen strateji için 2) döndürür.
     """
-    parser = argparse.ArgumentParser(description="Strateji Laboratuvarı Backtest CLI")
+    parser = argparse.ArgumentParser(description="Vela Backtest CLI")
     parser.add_argument("--ticker", required=True, help="Varlık sembolü (örn. THYAO.IS)")
     parser.add_argument("--strategy", required=True, help="Strateji adı")
     parser.add_argument("--start", required=True, help="Başlangıç tarihi (YYYY-AA-GG)")

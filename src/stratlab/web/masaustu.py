@@ -1,8 +1,8 @@
-"""Masaüstü başlatıcısı: Windows programı `StratejiLab.exe` bunu çalıştırır (kaynak koddan da çalışır).
+"""Masaüstü başlatıcısı: Windows programı `Vela.exe` bunu çalıştırır (kaynak koddan da çalışır).
 
 Python kurmaya gerek yok: program Python'u ve bütün kütüphaneleri içinde taşır (PyInstaller,
 `.github/workflows/windows-exe.yml`). Çift tıklayınca:
-1. Veri klasörünü hazırlar: `%LOCALAPPDATA%\\StratejiLab` (fiyatlar, finansal tablolar, izleme listeleri).
+1. Veri klasörünü hazırlar: `%LOCALAPPDATA%\\Vela` (eski adı StratejiLab: varsa taşınır) (fiyatlar, finansal tablolar, izleme listeleri).
    Programın yeni sürümü indirilse de veriler burada kalır.
 2. Program zaten açıksa sadece tarayıcıyı açar; değilse 8000–8010 arasında boş bir port bulur.
 3. Sunucuyu başlatır ve Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
@@ -32,7 +32,8 @@ import webbrowser
 from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
-APP_NAME = "StratejiLab"
+APP_NAME = "Vela"
+OLD_APP_NAME = "StratejiLab"  # 06.12'ye kadarki ad; veri klasörü bir kez taşınır
 HOST = "127.0.0.1"
 PORTS = range(8000, 8011)
 # Yerel sunucuya giden istekler sistemdeki proxy ayarından geçmesin.
@@ -48,10 +49,24 @@ _WINDOWS_BROWSERS = (
 
 
 def data_dir(env: MutableMapping[str, str] | None = None, home: Path | None = None) -> Path:
-    """Verilerin klasörü: Windows'ta %LOCALAPPDATA%\\StratejiLab, diğerlerinde ~/.local/share/StratejiLab."""
+    """Verilerin klasörü: Windows'ta %LOCALAPPDATA%\\Vela, diğerlerinde ~/.local/share/Vela."""
+    return _data_base(env, home) / APP_NAME
+
+
+def _data_base(env: MutableMapping[str, str] | None, home: Path | None) -> Path:
     env = os.environ if env is None else env
     base = env.get("LOCALAPPDATA")
-    return (Path(base) if base else (home or Path.home()) / ".local" / "share") / APP_NAME
+    return Path(base) if base else (home or Path.home()) / ".local" / "share"
+
+
+def move_old_data(env: MutableMapping[str, str] | None = None, home: Path | None = None) -> bool:
+    """Eski adlı veri klasörünü (StratejiLab) yeni ada taşır. Vela klasörü zaten varsa hiçbir şeye dokunmaz."""
+    base = _data_base(env, home)
+    old, new = base / OLD_APP_NAME, base / APP_NAME
+    if not old.is_dir() or new.exists():
+        return False
+    old.rename(new)
+    return True
 
 
 def bundle_dir() -> Path | None:
@@ -81,7 +96,7 @@ def is_free(port: int) -> bool:
 
 
 def is_ours(port: int) -> bool:
-    """Bu portta strateji-lab mı çalışıyor? (sembol listesi JSON liste döndürüyorsa)"""
+    """Bu portta Vela mı çalışıyor? (sembol listesi JSON liste döndürüyorsa)"""
     try:
         with _LOCAL.open(f"http://{HOST}:{port}/api/symbols", timeout=1) as response:
             return response.status == 200 and isinstance(json.loads(response.read()), list)
@@ -165,7 +180,7 @@ def open_window(url: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="strateji-lab masaüstü başlatıcısı")
+    parser = argparse.ArgumentParser(description="Vela masaüstü başlatıcısı")
     parser.add_argument("--test", action="store_true", help="sunucuyu başlat, dene ve kapat")
     parser.add_argument("--canli", metavar="SEMBOL", help="--test ile: bu sembolün gerçek fiyatlarını da indir")
     parser.add_argument("--tarayici-acma", action="store_true", help="tarayıcıyı kendiliğinden açma")
@@ -174,12 +189,14 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
 
+    if move_old_data():
+        print("Eski veri klasörü (StratejiLab) Vela adıyla taşındı.")
     data = data_dir()
     prepare_environment(data, bundle_dir())
     port, running = choose_port(PORTS)
     url = f"http://{HOST}:{port}/"
     if running and not args.test:
-        print(f"strateji-lab zaten açık: {url}")
+        print(f"Vela zaten açık: {url}")
         open_window(url)
         return 0
 
@@ -200,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.tarayici_acma:
         threading.Thread(target=lambda: wait_until_up(url + "api/symbols") and open_window(url),
                          daemon=True).start()
-    print("strateji-lab çalışıyor")
+    print("Vela çalışıyor")
     print(f"  Adres: {url}")
     print(f"  Veriler: {data}")
     print("  Kapatmak için bu pencereyi kapatın.")
