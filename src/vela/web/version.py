@@ -1,7 +1,8 @@
 """Kurulu sürüm (06.12): ekranın altında "Vela · sürüm …" olarak görünür (`GET /api/surum`).
 
 ZIP kurulumunda `araclar/guncelle.py` sürümü `.cache/surum.json`'a yazar; Git kurulumunda son commit okunur.
-Kurulum klasörü `VELA_KURULUM_DIR` ile değişir (testler); paketlenmiş programda sürüm bilinmez.
+Kurulum klasörü `VELA_KURULUM_DIR` ile değişir (testler). Paketlenmiş programda (Vela.exe) sürüm programın
+içindeki `surum.json`'dadır (`araclar/exe_olustur.py` yazar).
 """
 
 from __future__ import annotations
@@ -9,7 +10,13 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
+
+
+def bundle_root() -> Path | None:
+    base = getattr(sys, "_MEIPASS", None)
+    return Path(base) if getattr(sys, "frozen", False) and base else None
 
 
 def install_root() -> Path:
@@ -18,6 +25,13 @@ def install_root() -> Path:
 
 def installed_version(root: Path | None = None) -> dict:
     """{"sha": kısa sha|None, "date": "YYYY-AA-GG"|None, "source": "zip"|"git"|None}."""
+    bundle = bundle_root()
+    if bundle is not None:
+        try:
+            data = json.loads((bundle / "surum.json").read_text(encoding="utf-8"))
+            return {"sha": str(data["sha"])[:7], "date": data.get("date") or None, "source": "exe"}
+        except (OSError, ValueError, KeyError):
+            return {"sha": None, "date": None, "source": "exe"}
     root = root or install_root()
     try:
         data = json.loads((root / ".cache" / "surum.json").read_text(encoding="utf-8"))

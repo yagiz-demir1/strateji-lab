@@ -20,6 +20,12 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+# Vela.exe ilk açılışta bu kurulumun verilerini (izleme listeleri, çizimler, anahtar) taşısın diye yer notu (06.12).
+try {
+    $veriKlasoru = Join-Path $env:LOCALAPPDATA "Vela"
+    New-Item -ItemType Directory -Force -Path $veriKlasoru | Out-Null
+    Set-Content -Path (Join-Path $veriKlasoru "kaynak_klasoru.txt") -Value $Root -Encoding utf8
+} catch { }
 $Url = "http://127.0.0.1:8000"
 $Health = "$Url/api/symbols"
 

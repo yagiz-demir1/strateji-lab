@@ -2,8 +2,9 @@ name: Windows programı
 
 # Vela.exe'yi oluşturur: Python ve kütüphaneler içinde, kurulum gerekmez (araclar/exe_olustur.py).
 # Program önce GitHub'ın Windows makinesinde denenir: sayfa, sayfanın kodu, semboller ve AAPL'nin gerçek
-# fiyatları. Geçerse çalıştırmanın sayfasında "Artifacts" bölümüne Vela-windows olarak konur
-# (30 gün saklanır; indirmek için GitHub girişi gerekir). Herkese açık sürüm (Release) yayımlanmaz.
+# fiyatları. Geçerse çalıştırmanın sayfasında "Artifacts" bölümüne Vela-windows olarak konur (30 gün).
+# Ana dalda (ve elle başlatınca) ayrıca herkese açık sürüm (Release) olarak yayımlanır: Vela.exe her açılışta
+# en son sürüme bakar ve yenisini indirir (06.12, Yağız; vela.web.masaustu_guncelle). Etiket: vYYYY.AA.GG-<sha7>.
 
 on:
   workflow_dispatch:
@@ -20,13 +21,15 @@ on:
   pull_request:
     paths:
       - "src/vela/web/masaustu.py"
+      - "src/vela/web/masaustu_guncelle.py"
+      - "araclar/vela_acilis.png"
       - "requirements.txt"
       - "requirements-exe.txt"
       - "araclar/exe_olustur.py"
       - ".github/workflows/windows-exe.yml"
 
 permissions:
-  contents: read
+  contents: write # sürüm (Release) yayımlamak için; PR'larda yayımlama adımı çalışmaz
 
 concurrency:
   group: windows-exe-${{ github.ref }}
@@ -47,12 +50,55 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-exe.txt
+      - name: Sürüm etiketi
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $etiket = "v$(Get-Date -Format 'yyyy.MM.dd')-$($env:GITHUB_SHA.Substring(0,7))"
+          "VELA_SURUM=$etiket" >> $env:GITHUB_ENV
       - name: Programı oluştur
         run: python araclar/exe_olustur.py
+      # Pencereli program (siyah pencere yok): PowerShell beklemez; Start-Process -Wait ile çıkış kodu okunur.
+      # Çıktı veri klasöründeki günlüğe yazılır (%LOCALAPPDATA%\Vela\vela_gunluk.txt).
       - name: Programı dene (internetsiz kısım)
-        run: .\dist\Vela.exe --test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\dist\Vela.exe -ArgumentList '--test' -Wait -PassThru
+          Get-Content "$env:LOCALAPPDATA\Vela\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          if ($p.ExitCode -ne 0) { throw "Vela.exe --test başarısız: $($p.ExitCode)" }
       - name: Programı dene (gerçek fiyatlar)
-        run: .\dist\Vela.exe --test --canli AAPL
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\dist\Vela.exe -ArgumentList '--test','--canli','AAPL' -Wait -PassThru
+          Get-Content "$env:LOCALAPPDATA\Vela\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          if ($p.ExitCode -ne 0) { throw "Vela.exe --test --canli başarısız: $($p.ExitCode)" }
+      - name: Uygulama penceresi açılıyor ve Vela yükleniyor
+        shell: pwsh
+        env:
+          VELA_PENCERE_TEST: "1"
+        run: |
+          $p = Start-Process -FilePath .\dist\Vela.exe -Wait -PassThru
+          Get-Content "$env:LOCALAPPDATA\Vela\vela_gunluk.txt" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          if ($p.ExitCode -ne 0) { throw "Pencere testi başarısız: $($p.ExitCode)" }
+      - name: Çalışan program dosyası yenisiyle değiştirilebiliyor (güncelleme)
+        shell: python
+        run: |
+          import shutil, subprocess, sys, tempfile, time
+          from pathlib import Path
+          sys.path.insert(0, "src")
+          from vela.web import masaustu_guncelle as mg
+          folder = Path(tempfile.mkdtemp())
+          exe = folder / "Vela.exe"
+          shutil.copy2(r"C:\Windows\System32\PING.EXE", exe)  # tek başına çalışan bir program
+          running = subprocess.Popen([str(exe), "-n", "30", "127.0.0.1"], stdout=subprocess.DEVNULL)
+          time.sleep(2)
+          new = b"yeni" * 1000
+          mg.apply_update(exe, {"url": "u", "size": len(new), "tag": "v"}, lambda url, dest: dest.write_bytes(new))
+          assert exe.read_bytes() == new and (folder / "Vela.eski.exe").exists()
+          running.kill(); running.wait()
+          mg.cleanup_old(exe)
+          assert not (folder / "Vela.eski.exe").exists()
+          print("Guncelleme degisimi calisiyor")
       - name: Açıklamayı ekle
         run: Copy-Item araclar\windows_benioku.txt dist\BENIOKU.txt
       - uses: actions/upload-artifact@v4
@@ -61,3 +107,12 @@ jobs:
           path: dist/
           retention-days: 30
           if-no-files-found: error
+      - name: Sürümü yayımla (herkese açık Vela.exe)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:VELA_SURUM dist\Vela.exe dist\BENIOKU.txt --repo $env:GITHUB_REPOSITORY `
+            --target $env:GITHUB_SHA --title "Vela $env:VELA_SURUM" --latest `
+            --notes "Vela.exe'yi indirip çift tıklayın. Kurulu Vela her açılışta bu sürüme kendiliğinden geçer."

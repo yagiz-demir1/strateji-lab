@@ -66,7 +66,7 @@ def test_windows_program_is_vela_exe_with_the_icon():
     assert args[args.index("--name") + 1] == "Vela"
     assert args[args.index("--icon") + 1].endswith("vela.ico")
     workflow = (ROOT / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
-    assert "Vela.exe --test" in workflow and "StratejiLab.exe" not in workflow
+    assert "Vela.exe -ArgumentList '--test'" in workflow and "StratejiLab.exe" not in workflow
 
 
 def test_data_folder_is_vela_and_old_data_moves_over(tmp_path):

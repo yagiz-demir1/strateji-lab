@@ -6,21 +6,27 @@ Açmak
 1. Vela.exe'ye çift tıklayın. Python ya da başka bir şey kurmanız gerekmez.
 2. Windows "Windows bilgisayarınızı korudu" derse: "Ek bilgi" -> "Yine de çalıştır".
    (Program imzalı değil; bu uyarı imzasız her programda çıkar.)
-3. Siyah bir pencere açılır, birkaç saniye sonra uygulama Chrome'da (yoksa Edge'de) açılır.
-   Açılış 10-30 saniye sürebilir: program her açılışta kendini geçici bir klasöre açar.
-4. Fiyatlar ilk kez açılan her sembolde Yahoo'dan indirilir: internet gerekir.
+3. İlk açılışta program kendini %LOCALAPPDATA%\Programs\Vela klasörüne kurar ve masaüstüne ve
+   Başlat menüsüne "Vela" kısayolunu ekler. Sonra hep bu kısayolla açın; indirdiğiniz dosyayı silebilirsiniz.
+4. Açılırken Vela logosu görünür, sonra Vela kendi penceresinde açılır (siyah pencere yok).
+5. Fiyatlar ilk kez açılan her sembolde Yahoo'dan indirilir: internet gerekir.
+
+Güncelleme
+----------
+Her açılışta GitHub'daki son sürüme bakılır. Yeni sürüm varsa indirilir ve program yeniden açılır.
+İnternet yoksa mevcut sürümle açılır. Kurulu sürüm ekranın altında yazar.
 
 Kapatmak
 --------
-Siyah pencereyi kapatın. (Sadece tarayıcı penceresini kapatırsanız program arkada açık kalır;
-Vela.exe'ye tekrar çift tıklamak yeni kopya açmaz, açık olanı gösterir.)
+Vela penceresini kapatın; program da kapanır.
 
 Veriler
 -------
-İndirilen fiyatlar, finansal tablolar ve izleme listeleri burada durur:
+İndirilen fiyatlar, finansal tablolar, izleme listeleri, çizimler ve stratejiler burada durur:
     %LOCALAPPDATA%\Vela
-(Eski adıyla StratejiLab klasörü varsa program ilk açılışta onu bu ada taşır.)
-Programın yeni sürümünü indirdiğinizde veriler kaybolmaz. Hepsini silmek için bu klasörü silin.
+İlk açılışta eski (klasörden kurulan) Vela'nın izleme listeleri, çizimleri, stratejileri ve anahtar dosyası
+buraya bir kez kopyalanır; eski klasöre dokunulmaz.
+Güncellemelerde veriler kaybolmaz. Sorun olursa ayrıntılar: %LOCALAPPDATA%\Vela\vela_gunluk.txt
 
 Güvenlik
 --------
