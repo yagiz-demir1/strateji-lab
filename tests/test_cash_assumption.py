@@ -174,5 +174,5 @@ def test_history_keeps_real_return_and_excess_statistics(client):
     assert records["rate"]["metrics"]["real_total_return"] == pytest.approx(rate["real"]["total_return"])
     assert records["rate"]["benchmark"]["real_total_return"] == pytest.approx(rate["real"]["benchmark_total_return"])
     assert records["rate"]["stats"]["sr_daily"] < records["plain"]["stats"]["sr_daily"]  # deflated Sharpe faize göre
-    listed = client.get("/api/history").json()["rows"]
+    listed = client.get("/api/history").json()
     assert listed[0]["metrics"]["real_total_return"] == pytest.approx(rate["real"]["total_return"])
