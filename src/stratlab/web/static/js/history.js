@@ -141,7 +141,8 @@ function renderComparison(rows) {
   const table = element('table', 'veri-tablosu');
   table.id = 'karsilastirma-tablosu';
   const head = element('tr');
-  for (const title of ['Strateji', 'Hedef', 'Parametreler', 'Varsayımlar', 'Dönem', 'Getiri', 'Al-tut', 'Fark', 'Sharpe',
+  for (const title of ['Strateji', 'Hedef', 'Parametreler', 'Varsayımlar', 'Dönem', 'Getiri', 'Al-tut', 'Fark', 'Reel',
+    'Al-tut reel', 'Sharpe',
     'Al-tut Sharpe', 'Deflated Sharpe', 'Düşüş', 'İşlem']) head.append(element('th', '', title));
   const thead = element('thead');
   thead.append(head);
@@ -159,6 +160,8 @@ function renderComparison(rows) {
       element('td', tone(row.total_return), percent(row.total_return, true)),
       element('td', tone(row.bench_total_return), percent(row.bench_total_return, true)),
       element('td', tone(row.excess_return), percent(row.excess_return, true)),
+      element('td', tone(row.real_total_return), percent(row.real_total_return, true)), // eski kayıtta yok: "–"
+      element('td', tone(row.bench_real_total_return), percent(row.bench_real_total_return, true)),
       element('td', row.beat ? 'iyi' : '', decimal(row.sharpe)),
       element('td', '', decimal(row.bench_sharpe)),
       element('td', dsr === null ? '' : (dsr >= DSR_GOOD ? 'iyi' : ''), decimal(dsr)),

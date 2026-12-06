@@ -15,6 +15,7 @@ from stratlab.data.cash import cash_series
 from stratlab.engine.portfolio import align_closes
 from stratlab.research.evaluate import evaluate_candidate
 from stratlab.web.assumptions import Assumptions, measure_currency, measured, symbol_currency, usd_per_unit
+from stratlab.web.real_returns import inflation_between, real_return
 
 ALT_KEYS = ("metrics", "benchmark", "stats", "windows", "cost")  # karşılaştırma hesabından saklananlar (eğriler hariç)
 
@@ -63,7 +64,8 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
                       compare_cash: bool = False) -> dict:
     """Adayın evrendeki sonucu, verilen varsayımlarla (`evaluate_candidate` çıktısı + ek alanlar).
 
-    Ek alanlar: `assumptions`, `notes`, `conversion_errors` (USD'ye çevrilemeyen semboller; hesaba girmez).
+    Ek alanlar: `assumptions`, `notes`, `conversion_errors` (USD'ye çevrilemeyen semboller; hesaba girmez),
+    `real` (dönem enflasyonu; veri yoksa None) ve `metrics` / `benchmark` içinde `real_total_return`.
     `compare_cash` ise `alt`: aynı adayın öteki nakit varsayımıyla (faizli ↔ faizsiz) sonucu (`cash` + ALT_KEYS).
     Ölçülebilen sembol kalmazsa ValueError.
     """
@@ -92,11 +94,22 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     notes += cash_notes
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
                                 risk_free=risk_free)
-    result.update({"assumptions": assumptions.model_dump(), "notes": notes, "conversion_errors": errors})
+    # Reel getiri (portföy döneminin enflasyonu, ölçüm para biriminde); veri yoksa None ve not.
+    real_info, real_note = inflation_between(result["first_date"], result["last_date"],
+                                             portfolio_currencies(measured_frames, assumptions)[1])
+    inflation = real_info["inflation"] if real_info else None
+    for key in ("metrics", "benchmark"):
+        result[key]["real_total_return"] = real_return(result[key].get("total_return"), inflation)
+    if real_info is None:
+        notes.append(real_note)
+    result.update({"assumptions": assumptions.model_dump(), "notes": notes, "conversion_errors": errors,
+                   "real": real_info})
     if compare_cash:
         other = assumptions.model_copy(update={"cash": "none" if assumptions.cash == "rate" else "rate"})
         other_cash, other_risk_free, _ = portfolio_cash(measured_frames, other, read_daily)
         alt = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=other_cash,
                                  risk_free=other_risk_free)
+        for key in ("metrics", "benchmark"):
+            alt[key]["real_total_return"] = real_return(alt[key].get("total_return"), inflation)
         result["alt"] = {"cash": other.cash, **{key: alt[key] for key in ALT_KEYS}}
     return result

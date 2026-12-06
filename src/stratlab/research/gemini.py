@@ -89,8 +89,9 @@ def _history_lines(history: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def build_prompt(request: str, history: list[dict], count: int) -> str:
-    """Modelin göreceği istem (Türkçe)."""
+def build_prompt(request: str, history: list[dict], count: int, conditions: str = "") -> str:
+    """Modelin göreceği istem (Türkçe). `conditions`: test koşulları (işlem zamanı, nakit faizi…); boşsa yazılmaz."""
+    condition_text = f"Test koşulları:\n{conditions}\n\n" if conditions else ""
     guide = FORMAT.replace("{imports}", ", ".join(ALLOWED_IMPORTS)).replace("{forbidden}", ", ".join(FORBIDDEN_NAMES))
     return f"""Sen bir nicel strateji araştırmacısısın. Kullanıcının araştırma isteğine uygun, günlük veride işlem yapan
 alım-satım stratejileri yazıyorsun. Her strateji bir varlık evreninde eşit ağırlıklı portföy olarak, eşit ağırlıklı
@@ -100,7 +101,7 @@ tekrarlama.
 
 Araştırma isteği: {request}
 
-{guide}
+{condition_text}{guide}
 Kullanılabilir göstergeler:
 {indicator_guide()}
 
@@ -158,6 +159,7 @@ class GeminiProposer:
         self._opener = opener
         self._sleep = sleep
         self.usage = {"paid_requests": 0}
+        self.conditions = ""  # test koşulları; araştırma başlarken oturumun varsayımlarından yazılır
 
     @property
     def model(self) -> str:
@@ -211,4 +213,4 @@ class GeminiProposer:
         raise ModelError("Gemini birkaç denemede cevap vermedi; bağlantıyı kontrol et.")
 
     def propose(self, request: str, history: list[dict], count: int) -> list[str]:
-        return extract_codes(self._generate(build_prompt(request, history, count)))
+        return extract_codes(self._generate(build_prompt(request, history, count, self.conditions)))

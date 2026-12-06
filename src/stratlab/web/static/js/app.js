@@ -353,6 +353,8 @@ async function start() {
   }
 
   readHash();
+  // Sayfa yenilenince açık sayfa (araştırma, tarayıcı, geçmiş) geri gelir: tarayıcı history.state'i yenilemede saklar.
+  showPage(history.state?.sayfa ?? null);
   renderTabs();
   followSymbol(state.symbol);
   renderSymbolList();
