@@ -1,0 +1,95 @@
+"""Programın adı Vela (06.12, Yağız): sayfa, sekme simgesi, masaüstü kısayolu ve Windows programı aynı adı taşır.
+
+Depo (`strateji-lab`), Python paketi (`stratlab`) ve kurulum klasörü değişmez: kurulumlar ve iş akışları bozulmasın.
+"""
+
+import struct
+from pathlib import Path
+
+from stratlab.web import masaustu
+
+ROOT = Path(__file__).resolve().parents[1]
+STATIC = ROOT / "src" / "stratlab" / "web" / "static"
+
+
+def test_page_title_brand_and_favicon_say_vela():
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert "<title>Vela</title>" in html
+    assert '<link rel="icon" href="/static/logo.svg" type="image/svg+xml">' in html
+    brand = html.split('class="marka"', 1)[1].split("</strong>", 1)[0]
+    assert "/static/logo.svg" in brand and brand.endswith(">Vela")
+    assert "strateji-lab" not in html.lower()
+
+
+def test_logo_is_a_small_self_contained_svg():
+    svg = (STATIC / "logo.svg").read_text(encoding="utf-8")
+    assert svg.startswith("<svg") and 'viewBox="0 0 64 64"' in svg
+    assert "<script" not in svg and "href" not in svg  # dış kaynak ya da kod yok
+    assert len(svg.encode()) < 2000
+
+
+def test_windows_icon_has_the_usual_sizes():
+    data = (ROOT / "araclar" / "vela.ico").read_bytes()
+    reserved, kind, count = struct.unpack("<HHH", data[:6])
+    assert (reserved, kind) == (0, 1)  # ICO dosyası
+    sizes = {data[6 + 16 * i] or 256 for i in range(count)}
+    assert {16, 32, 48, 256} <= sizes
+
+
+def test_desktop_shortcut_is_named_vela_uses_the_icon_and_removes_the_old_one():
+    shortcuts = (ROOT / "araclar" / "kisayol_olustur.ps1").read_text(encoding="utf-8-sig")
+    calls = [line for line in shortcuts.splitlines() if line.startswith("New-Kisayol ")]
+    assert len(calls) == 1 and calls[0].startswith('New-Kisayol "Vela"') and "vela.ico" in calls[0]
+    olds = shortcuts.split("foreach ($eskiAd in @(", 1)[1].split("))", 1)[0]
+    assert '"Strateji Laboratuvarı"' in olds and '"Strateji Laboratuvari"' in olds
+
+
+def test_uninstaller_knows_the_new_and_old_shortcut_names():
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location("kaldir", ROOT / "araclar" / "kaldir.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("kaldir", module)
+    spec.loader.exec_module(sys.modules["kaldir"])
+    names = sys.modules["kaldir"].SHORTCUT_NAMES
+    assert "Vela.lnk" in names and "Strateji Laboratuvarı.lnk" in names
+
+
+def test_windows_program_is_vela_exe_with_the_icon():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("exe_olustur", ROOT / "araclar" / "exe_olustur.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    args = module.pyinstaller_args()
+    assert args[args.index("--name") + 1] == "Vela"
+    assert args[args.index("--icon") + 1].endswith("vela.ico")
+    workflow = (ROOT / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
+    assert "Vela.exe --test" in workflow and "StratejiLab.exe" not in workflow
+
+
+def test_data_folder_is_vela_and_old_data_moves_over(tmp_path):
+    env = {"LOCALAPPDATA": str(tmp_path)}
+    assert masaustu.data_dir(env) == tmp_path / "Vela"
+    old = tmp_path / "StratejiLab"
+    (old / "depo").mkdir(parents=True)
+    (old / "depo" / "x.txt").write_text("veri", encoding="utf-8")
+    assert masaustu.move_old_data(env) is True
+    assert (tmp_path / "Vela" / "depo" / "x.txt").read_text(encoding="utf-8") == "veri"
+    assert not old.exists()
+
+
+def test_old_data_is_not_moved_over_existing_vela_data(tmp_path):
+    env = {"LOCALAPPDATA": str(tmp_path)}
+    (tmp_path / "StratejiLab").mkdir()
+    (tmp_path / "Vela").mkdir()
+    assert masaustu.move_old_data(env) is False
+    assert (tmp_path / "StratejiLab").is_dir()  # hiçbir şey silinmez
+
+
+def test_user_facing_texts_use_vela():
+    for name in ("README.md", "araclar/kur.ps1", "araclar/baslat.ps1", "araclar/windows_benioku.txt"):
+        text = (ROOT / name).read_text(encoding="utf-8-sig")
+        assert "Vela" in text, name
+    assert (ROOT / "README.md").read_text(encoding="utf-8").startswith("# Vela")

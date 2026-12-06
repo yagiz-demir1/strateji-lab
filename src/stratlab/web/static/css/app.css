@@ -1,4 +1,4 @@
-/* strateji-lab web arayüzü (G-075): siyah-gri tema, onaylanan taslaktaki yerleşim. */
+/* Vela (strateji-lab) web arayüzü (G-075): siyah-gri tema, onaylanan taslaktaki yerleşim. */
 :root {
   --zemin: #0b0b0b;
   --panel: #121212;
@@ -30,7 +30,7 @@ a:hover { color: #ffffff; }
   display: flex; align-items: center; gap: 10px; padding: 8px 14px;
   border-bottom: 1px solid var(--kenar); background: var(--panel);
 }
-.marka { color: #fff; font-size: 15px; margin-right: 6px; }
+.marka { display: flex; align-items: center; gap: 7px; color: #fff; font-size: 15px; margin-right: 6px; }
 .arama {
   display: flex; align-items: center; gap: 8px; padding: 5px 10px;
   min-width: 200px; color: var(--soluk); background: var(--kontrol);

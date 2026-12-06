@@ -1,4 +1,4 @@
-"""Masaüstü başlatıcısı (StratejiLab.exe): veri klasörü, ortam ayarları, port seçimi ve kendi kendini deneme."""
+"""Masaüstü başlatıcısı (Vela.exe): veri klasörü, ortam ayarları, port seçimi ve kendi kendini deneme."""
 
 import os
 from pathlib import Path
@@ -9,8 +9,8 @@ from stratlab.web import masaustu
 
 
 def test_data_folder_is_under_localappdata_on_windows(tmp_path):
-    assert masaustu.data_dir({"LOCALAPPDATA": str(tmp_path)}, home=Path("/ev")) == tmp_path / "StratejiLab"
-    assert masaustu.data_dir({}, home=tmp_path) == tmp_path / ".local" / "share" / "StratejiLab"
+    assert masaustu.data_dir({"LOCALAPPDATA": str(tmp_path)}, home=Path("/ev")) == tmp_path / "Vela"
+    assert masaustu.data_dir({}, home=tmp_path) == tmp_path / ".local" / "share" / "Vela"
 
 
 def test_environment_points_every_relative_path_to_the_data_folder(tmp_path, monkeypatch):
@@ -49,7 +49,7 @@ def test_self_test_starts_the_server_and_checks_page_and_api(tmp_path, monkeypat
         monkeypatch.delenv(key, raising=False)
     monkeypatch.chdir(tmp_path)
     assert masaustu.main(["--test"]) == 0
-    assert (tmp_path / "StratejiLab").is_dir()
+    assert (tmp_path / "Vela").is_dir()
     os.chdir(tmp_path)  # başka testler etkilenmesin
 
 

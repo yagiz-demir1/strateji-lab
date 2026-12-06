@@ -14,7 +14,7 @@ from stratlab.experiments.runner import run_experiment
 
 def main(argv: list[str] | None = None, source=None) -> int:
     """JSON deney tanımını okur, çalıştırır ve sonucu JSON olarak yazar. Döner: çıkış kodu (0 başarılı)."""
-    parser = argparse.ArgumentParser(description="Strateji Laboratuvarı deney çalıştırıcısı")
+    parser = argparse.ArgumentParser(description="Vela deney çalıştırıcısı")
     parser.add_argument("--spec", required=True, help="Deney tanımı JSON dosyası")
     parser.add_argument("--db", default="results/sonuclar.sqlite", help="Sonuç veritabanı yolu")
     parser.add_argument("--cache-dir", default=".cache/prices", help="Fiyat önbelleği klasörü")

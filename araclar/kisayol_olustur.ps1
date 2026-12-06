@@ -1,4 +1,4 @@
-﻿# Masaüstüne tek kısayol ekler: "Strateji Laboratuvarı" (yeni web ekranını açar). kur.bat çalıştırır (araclar\kur.ps1).
+﻿# Masaüstüne tek kısayol ekler: "Vela" (yeni web ekranını açar). kur.bat çalıştırır (araclar\kur.ps1).
 $Root = Split-Path -Parent $PSScriptRoot
 $Masaustu = [Environment]::GetFolderPath("Desktop")
 if (-not $Masaustu) { throw "Masaüstü klasörü bulunamadı." }
@@ -24,7 +24,7 @@ function New-Kisayol($ad, $hedef, $aciklama, $ikon) {
 
 # Önce eski kurulumlardan kalanlar silinir: ikinci kısayol ve "ı"sı "i" olmuş adlar.
 # (Windows büyük-küçük harf ayırmadığı için "i"li ad yenisini de gösterebilir; bu yüzden yenisi en son eklenir.)
-foreach ($eskiAd in @("Strateji Laboratuvarı - Sonuçları güncelle", "Strateji Laboratuvari - Sonuçlari güncelle", "Strateji Laboratuvari")) {
+foreach ($eskiAd in @("Strateji Laboratuvarı - Sonuçları güncelle", "Strateji Laboratuvari - Sonuçlari güncelle", "Strateji Laboratuvari", "Strateji Laboratuvarı")) {
     $eski = Join-Path $Masaustu "$eskiAd.lnk"
     if (Test-Path -LiteralPath $eski) {
         Remove-Item -LiteralPath $eski
@@ -32,4 +32,5 @@ foreach ($eskiAd in @("Strateji Laboratuvarı - Sonuçları güncelle", "Stratej
     }
 }
 
-New-Kisayol "Strateji Laboratuvarı" (Join-Path $Root "baslat_web.bat") "Strateji Laboratuvarı'nı açar" "$env:SystemRoot\System32\imageres.dll,144"
+# Program 06.12'de Vela adını aldı: eski adlı kısayol da yukarıda silinir.
+New-Kisayol "Vela" (Join-Path $Root "baslat_web.bat") "Vela'yı açar" (Join-Path $Root "araclar\vela.ico")
