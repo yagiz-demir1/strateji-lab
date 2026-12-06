@@ -222,7 +222,7 @@ a:hover { color: #ffffff; }
 .arac-menu-oge svg { width: 20px; height: 20px; flex: 0 0 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .arac-menu-oge:hover, .arac-menu-oge[aria-pressed="true"] { color: #fff; background: var(--kenar); }
 .cizim-stili {
-  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 6px;
+  position: absolute; top: 8px; right: 72px; z-index: 7; /* sağ üstte: soldaki mum bilgisinin üstüne binmez */ display: flex; align-items: center; gap: 6px;
   padding: 4px 6px; background: var(--kontrol); border: 1px solid #3a3a3a; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 .cizim-stili[hidden] { display: none; }
