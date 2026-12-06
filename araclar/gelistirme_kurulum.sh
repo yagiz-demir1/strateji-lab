@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Ortamı kurar: Python paketlerini yükler.
-# Kullanım: bash setup.sh
+# Sadece geliştirme ortamı (Mac/Linux, GitHub ve ajan); Windows kurulumu kur.bat.
+# Kullanım (depo kökünden): bash araclar/gelistirme_kurulum.sh
 set -euo pipefail
 
 python -m pip install --upgrade pip --disable-pip-version-check -q

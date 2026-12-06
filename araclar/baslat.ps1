@@ -1,4 +1,4 @@
-﻿# Strateji Laboratuvarı başlatıcısı (Windows). baslat.bat bu dosyayı çalıştırır.
+﻿# Strateji Laboratuvarı başlatıcısı (Windows). baslat_web.bat (masaüstü kısayolu) bu dosyayı çalıştırır.
 #
 # Yaptıkları, sırayla:
 #   1. Arayüz zaten açıksa sadece uygulama penceresini açar.

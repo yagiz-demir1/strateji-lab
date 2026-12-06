@@ -1736,8 +1736,8 @@ def run_full_tests(root: Path) -> tuple[bool, str]:
 
 
 def reinstall_if_needed(root: Path, changed: list[str]) -> None:
-    if "requirements.txt" in changed and (root / "setup.sh").is_file():
-        subprocess.run(["bash", "setup.sh"], cwd=root, check=False)
+    if "requirements.txt" in changed and (root / "araclar/gelistirme_kurulum.sh").is_file():
+        subprocess.run(["bash", "araclar/gelistirme_kurulum.sh"], cwd=root, check=False)
 
 
 # ---------------------------------------------------------------------------
@@ -2254,7 +2254,7 @@ def finish(root: Path, task: Task, info: dict, changed: list[str], warnings: lis
         "## Ajan çalışması",
         f"- Görev: {task.task_id}: {task.title}",
         "- Değişen dosyalar: " + ", ".join(f"`{p}`" for p in changed),
-        "- Testler: `bash setup.sh`, sonra `python -m pytest` (iş akışında tekrar çalıştırıldı).",
+        "- Testler: `bash araclar/gelistirme_kurulum.sh`, sonra `python -m pytest` (iş akışında tekrar çalıştırıldı).",
         f"- Model: {usage.model_label(model_name)}; {usage.requests} istek, {usage.prompt_tokens:,} girdi ve {usage.output_tokens:,} çıktı token'ı; {fixes} düzeltme denemesi.",
     ]
     if info.get("new_libraries"):

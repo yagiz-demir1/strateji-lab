@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_bat_files_call_existing_scripts():
     """.bat dosyaları var olan PowerShell betiklerini çağırır."""
-    for bat, script in [("baslat.bat", "baslat.ps1"), ("baslat_web.bat", "baslat.ps1"), ("kur.bat", "kur.ps1")]:
+    for bat, script in [("baslat_web.bat", "baslat.ps1"), ("kur.bat", "kur.ps1")]:
         text = (ROOT / bat).read_text(encoding="ascii")
         assert f"araclar\\{script}" in text
         assert (ROOT / "araclar" / script).is_file()
@@ -100,3 +100,10 @@ def test_readme_has_a_single_install_section():
         assert old not in section, old
     for old in ("masaustu_kisayolu_olustur", "Sonuçları güncelle", "## Windows programı"):
         assert old not in readme, old
+
+
+def test_root_has_one_installer_and_one_uninstaller():
+    """Kök klasörde tek kurma (kur.bat) ve tek kaldırma (kaldir.bat) var; başlatıcı sadece kısayolun açtığı dosya (06.12, Yağız)."""
+    scripts = sorted(p.name for p in ROOT.iterdir() if p.is_file() and p.suffix.lower() in {".bat", ".cmd", ".ps1", ".sh", ".exe"})
+    assert scripts == ["baslat_web.bat", "kaldir.bat", "kur.bat"], scripts
+    assert (ROOT / "araclar" / "gelistirme_kurulum.sh").is_file()  # geliştirme ortamı (GitHub, ajan) araçlarda

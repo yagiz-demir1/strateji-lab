@@ -41,7 +41,7 @@ Kapatmak için görev çubuğundaki "Strateji Laboratuvarı" komut penceresini k
 
 ## Geliştirme ve testler
 
-Geliştirme ortamı (Mac/Linux; ajan da bunu kullanır): `bash setup.sh`.
+Geliştirme ortamı (Mac/Linux; ajan da bunu kullanır): `bash araclar/gelistirme_kurulum.sh`.
 
 Bütün testleri çalıştırmak için:
 
