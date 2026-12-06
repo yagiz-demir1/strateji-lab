@@ -21,6 +21,7 @@ on:
 permissions:
   contents: write # öneri dalını göndermek için
   pull-requests: write
+  actions: write # öneri dalında "Testler" iş akışını başlatmak için
 
 concurrency:
   group: makro-veri
@@ -95,12 +96,14 @@ jobs:
             echo ""
             if [ "${{ steps.indir.outputs.kod }}" != "0" ]; then echo "⚠️ En az bir seri indirilemedi (yukarıda \"hata\" yazan); o serinin dosyası değişmedi."; echo ""; fi
             echo "Kontrol: son dönemler ve değerler akla yatkın mı (çalışmanın özetinde her serinin son 3 satırı var)?"
-            echo "Testler bu dosyaları okumaz (testlerde makro klasörü geçicidir); bu yüzden ayrıca test çalıştırılmadı."
+            echo "Testler dalda ayrıca başlatılır (sonucu öneri sayfasında görünür)."
             echo ""
             echo "---"
             echo "Çalışma: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           } > /tmp/aciklama.md
           gh pr create --base main --head "$dal" --title "$baslik" --body-file /tmp/aciklama.md
+          # Botun açtığı öneride "Testler" kendiliğinden çalışmaz (GitHub onay ister); dalda elle başlatılır.
+          gh workflow run test.yml --ref "$dal" || echo "Testler dalda başlatılamadı." >> "$GITHUB_STEP_SUMMARY"
           echo "Öneri açıldı: $baslik" >> "$GITHUB_STEP_SUMMARY"
 
       - name: İndirilemeyen seri var mı?

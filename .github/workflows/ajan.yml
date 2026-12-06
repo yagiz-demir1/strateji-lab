@@ -276,6 +276,8 @@ jobs:
           gh api -X POST "repos/${{ github.repository }}/statuses/$(git rev-parse HEAD)" \
             -f state=success -f context="Ajan: testler" -f description="Testler ajan çalışmasında geçti" \
             -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > /dev/null
+          # Ayrıca "Testler" dalda elle başlatılır: sonuç öneri sayfasında ayrı bir yeşil/kırmızı işaret olur.
+          gh workflow run test.yml --ref "$dal" || echo "Testler dalda başlatılamadı." >> "$GITHUB_STEP_SUMMARY"
           echo "Öneri açıldı: $baslik" >> "$GITHUB_STEP_SUMMARY"
           # Görev bittiği için varsa taslak dalı silinir.
           git push origin --delete "taslak/${baslik%%:*}" 2>/dev/null || true
