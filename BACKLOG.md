@@ -44,7 +44,7 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 
 **Örnek girdi → çıktı:** Geçmiş sayfasında "Araştırma" açıkken F5 → "Araştırma" sayfası açık kalır.
 
-## [ ] G-124: Faiz kararları dosyası için değişim noktaları ve birleştirme (`data/rates_update.py`)
+## [x] G-124: Faiz kararları dosyası için değişim noktaları ve birleştirme (`data/rates_update.py`)
 
 **Hedef:** Günlük politika faizi serisi (FRED, BIS) `veri/faiz/<PARA>.csv` biçimine (sadece faizin değiştiği günler) çevrilsin ve var olan dosyaya güvenle eklensin. İndirme ve kaynak ayrıştırma Claude'da; bu görev sadece hesap.
 

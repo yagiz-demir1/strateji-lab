@@ -826,3 +826,7 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karşılaştırma (Yağız'ın isteği):** her aday öteki nakit varsayımıyla da ölçülür (faizli ↔ faizsiz) ve tabloda asıl satırın altında gösterilir. Bu **ayrı deneme sayılmaz** (aynı strateji, başka ölçüm) ve kararı değiştirmez: "final testine hazır" oturumun kendi varsayımına göre verilir. Karşılaştırmanın deflated Sharpe'ı aynı deneme sayısıyla, kendi Sharpe'larının varyansıyla hesaplanır.
 - **Eski oturumlar:** varsayımı kayıtlı olmayan oturumlar eski hesapla kalır (final testleri de); ekranda "eski hesap" yazar.
 - **Bilinen sınır:** modele verilen istek metni varsayımları anlatmıyor; model faizli ortamda "nakde geçmenin" ödüllendirildiğini sonuçlardan öğrenir.
+
+## 2026-12-06 · Faiz değişim noktaları hesaplanırken 4 ondalık hassasiyet seçildi.
+
+- **Neden:** Politika faizleri genellikle 0.25 (25 baz puan) veya 0.10 adımlarla değişir; 4 ondalık (baz puanın yüzde biri) gürültüyü temizlemek için yeterli bir eşiktir.
