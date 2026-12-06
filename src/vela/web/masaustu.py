@@ -32,6 +32,7 @@ import sys
 import threading
 import traceback
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -89,7 +90,26 @@ def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str
     env.setdefault("VELA_DEPO_DIR", str(data / "depo"))
     env.setdefault("VELA_CACHE_DIR", str(data / "fiyatlar"))
     if bundle is not None:
-        env.setdefault("VELA_SEMBOL_DOSYASI", str(bundle / "veri" / "semboller.csv"))
+        # Başka bir Vela kopyasından kalmış (artık silinmiş geçici klasörü gösteren) ayar kullanılmaz (06.12).
+        symbols = env.get("VELA_SEMBOL_DOSYASI")
+        if not symbols or not Path(symbols).is_file():
+            env["VELA_SEMBOL_DOSYASI"] = str(bundle / "veri" / "semboller.csv")
+
+
+def independent_env(env: MutableMapping[str, str] | None = None, bundle: Path | None = None) -> dict[str, str]:
+    """Bu programdan sonra da çalışacak yeni bir Vela kopyasının ortamı (kurulum sonrası açılış, güncelleme).
+
+    Tek dosyalı exe açılırken dosyalarını geçici bir klasöre (_MEI…) açar ve kapanınca siler. Ortam
+    sıfırlanmazsa yeni kopya bu klasörü kullanmaya devam eder; klasör silinince sembol listesi gibi dosyalar
+    kaybolur (06.12 hatası: "Vela başlatılamadı"). PyInstaller'ın resmi çözümü PYINSTALLER_RESET_ENVIRONMENT=1.
+    Bu kopyanın geçici klasörünü gösteren Vela ayarları da çıkarılır.
+    """
+    env = dict(os.environ if env is None else env)
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    if bundle is not None:
+        for key in [k for k, v in env.items() if k.startswith("VELA_") and v.startswith(str(bundle))]:
+            del env[key]
+    return env
 
 
 def is_free(port: int) -> bool:
@@ -123,13 +143,19 @@ def choose_port(ports: Iterable[int], is_free: Callable[[int], bool] = is_free,
     raise RuntimeError(f"{ports[0]}–{ports[-1]} arasında boş port yok; başka bir program kullanıyor olabilir.")
 
 
-def wait_until_up(url: str, timeout: float = 60) -> bool:
+def wait_until_up(url: str, timeout: float = 60, errors: list[str] | None = None) -> bool:
+    """Sunucu cevap verene kadar bekler. Sunucu açık ama hata veriyorsa (ör. 500) beklemez: False döner ve
+    hata `errors`'a yazılır (06.12: hata varken 2 dakika "Başlatılıyor…" bekleniyordu)."""
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         try:
             with _LOCAL.open(url, timeout=2) as response:
                 if response.status == 200:
                     return True
+        except urllib.error.HTTPError as error:
+            if errors is not None:
+                errors.append(f"sunucu hata verdi ({error.code})")
+            return False
         except Exception:
             time.sleep(0.3)
     return False
@@ -260,7 +286,7 @@ def download(url: str, dest: Path) -> None:
             out.write(chunk)
 
 
-def _hidden(command: list[str], **kwargs) -> subprocess.Popen:
+def _hidden(command: list[str], **kwargs) -> subprocess.Popen:  # siyah pencere açmadan
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     return subprocess.Popen(command, creationflags=flags, **kwargs)
 
@@ -272,6 +298,8 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
     exe = Path(sys.executable)
     # GitHub'daki deneme (windows-exe.yml): pencere açılır, Vela yüklenince kapanır; kurulum ve kısayol yapılmaz.
     window_test = bool(os.environ.get("VELA_PENCERE_TEST"))
+    # GitHub'daki kurulum denemesi: kurulur, kurulu kopya pencere testiyle açılıp kapanır.
+    install_test = bool(os.environ.get("VELA_KURULUM_TESTI"))
     if bundle is not None and sys.platform == "win32" and not window_test:
         mg.cleanup_old(exe)
         target = mg.install_target(os.environ)
@@ -285,7 +313,10 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
                 _hidden(mg.shortcut_command(target)).wait(60)
             except (OSError, subprocess.SubprocessError) as error:
                 print(f"Kısayol eklenemedi: {error}")
-            _hidden([str(target)])
+            child_env = independent_env(os.environ, bundle)
+            if install_test:
+                child_env["VELA_PENCERE_TEST"] = "1"
+            _hidden([str(target)], env=child_env)
             return 0
 
     import webview  # sadece pencere modunda (requirements-exe.txt)
@@ -315,7 +346,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
                         status(f"Güncelleme yapılamadı ({error}); bu sürümle açılıyor…")
                     else:
                         status("Yeni sürüm açılıyor…")
-                        _hidden([str(exe)])
+                        _hidden([str(exe)], env=independent_env(os.environ, bundle))
                         window.destroy()
                         return
             copied = mg.migrate_data(data, mg.source_candidates(data))
@@ -330,8 +361,10 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
                 server = uvicorn.Server(uvicorn.Config(create_app(), host=HOST, port=port, log_level="warning"))
                 state["server"] = server
                 threading.Thread(target=server.run, daemon=True).start()
-                if not wait_until_up(url + "api/symbols", timeout=120):
-                    status("Vela başlatılamadı. Ayrıntı: " + str(data / "vela_gunluk.txt"))
+                errors: list[str] = []
+                if not wait_until_up(url + "api/symbols", timeout=120, errors=errors):
+                    reason = errors[0] if errors else "sunucu 2 dakikada açılmadı"
+                    status(f"Vela başlatılamadı: {reason}. Ayrıntı: " + str(data / "vela_gunluk.txt"))
                     return
             window.load_url(url)
             if window_test:
