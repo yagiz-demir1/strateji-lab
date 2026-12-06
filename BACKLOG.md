@@ -175,6 +175,102 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 
 **Örnek girdi → çıktı:** giriş `sma(window=20) crosses_above sma(window=50)`, çıkış `sma(window=20) crosses_below sma(window=50)` → derlenen stratejinin pozisyonları `rules.rule_positions` ile aynı; `parametreler == {"sma_window": 20, "sma_window_2": 50}`.
 
+## Genel uygulama turu (2026-12-06, Yağız onayı: "6'yı, 4'ü, 3'ü (şart), 2'yi kesinlikle yapalım")
+
+Nedensellik (Faz 3) öncesi uygulamaya yeni işlevler. Onaylanan: (2) alarmlar, (3) kendi göstergesini Python'la yazmak, (4) karşılaştırmalı grafik ve dış seriler (faiz, enflasyon, reel faiz) alt panelde, (6) piyasa özeti sayfası. (1) haber ve duyuru arşivi düşünülecek; (5) olay işaretleri, (7) portföy takibi, (8) fikir defteri, (9) çoklu grafik onaylanmadı.
+Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı taşır (varsayılan "ben"); hesaplar gelince taşıma gerekmez.
+İş bölümü: saf Python hesapları ajanda (G-132 … G-135, birbirinden bağımsız). Claude'da (sonraki adımlar, ajan almaz):
+- Kendi göstergesi: kodu ayrı süreçte çalıştırma (`sandbox.py`), kayıt klasörü (`veri/gostergeler/`), API, editör ekranı, grafikte çizim; kayıtlı göstergeler strateji kodunda (`g.<ad>`), kural kurucuda ve tarayıcıda da kullanılabilsin.
+- Alarmlar: API (ekle, listele, aç/kapat, sil, kontrol), "Alarmlar" sayfası, grafikten hızlı alarm, açık sayfada periyodik kontrol ve tarayıcı bildirimi; Telegram isteğe bağlı (anahtar Yağız'da).
+- Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
+- Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
+
+## [ ] G-132: Kendi göstergesini Python'la yazmak: derleme ve hesap (`indicators/custom.py`)
+
+**Hedef:** Kullanıcı ekranda strateji gibi Python koduyla gösterge yazabilsin; bu modül kodu derler, hesaplar ve geleceğe bakmayı yakalar. Kodu ayrı süreçte çalıştırma, kayıt ve ekran Claude'da.
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/indicators/custom.py`:
+  - `compile_indicator(code: str) -> CustomIndicator`. Kod tam bir fonksiyonu `@gosterge(ad: str, parametreler: dict | None = None, panel: "alt" | "fiyat" = "alt", seviyeler: list[float] | None = None)` ile işaretler; fonksiyon `(f, g, p)` alır (`stratlab.strategies.python_strategy.ProxyF`, `ProxyG` kullanılır; `p` parametrelerin isim alanı). Derleme ortamında `gosterge`, `pd`, `np` vardır (`python_strategy.compile_strategy` gibi).
+  - Derleme hataları (`ValueError`): sözdizimi (mesajda "Sözdizimi hatası: satır N"), işaretli fonksiyon yok ("@gosterge"), birden çok ("Birden fazla"), `panel` geçersiz (mesajda verilen), ad boş ("ad"), parametre değeri sayı değil ya da `bool` ("parametre").
+  - `CustomIndicator` (dataclass): `name`, `func`, `params` (dict), `panel`, `levels` (float tuple; verilmezse `()`).
+  - `CustomIndicator.compute(prices, **params) -> pd.DataFrame`: dönüş `pd.Series` ise tek sütun `"deger"`; `dict[str, Series]` ise sözlük sırasıyla sütunlar (1–8 çıktı, adlar `^[a-z_][a-z0-9_]*$`). Her çıktı `prices` ile aynı indeks; `bool` seri 0.0/1.0 olur; sütunlar `float64`. Hatalar (`ValueError`): Series ya da sözlük değil ("Series"), indeks/uzunluk farklı ("fiyat verisi"), sayı değil ("sayı"), geçersiz çıktı adı (mesajda ad), 0 ya da 8'den çok çıktı ("çıktı"), fonksiyon hata verirse ("çalışırken"), bilinmeyen parametre ("Bilinmeyen parametre").
+  - `CustomIndicator.param_specs() -> dict`: her parametre için `{"type": "int" | "float", "default", "min", "max", "step"}`; tür varsayılan değerin türü; `min < default < max`, `step > 0` (geniş sınırlar yeterli).
+  - `lookahead_dates(indicator, prices, **params) -> list[pd.Timestamp]`: `python_strategy.lookahead_dates` gibi; verinin kısaltılmış hâllerinde (%30 … %100, 20 nokta) hesaplanan değerler bütün veriyle hesaplananlardan farklıysa o günler (NaN eşit sayılır, küçük kayan nokta farkı yok sayılır); kısaltılmış veride hata verirse kesimin son günü.
+- Kendi testlerin `tests/test_custom_indicator.py`'de.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g132.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/indicators/custom.py`, `tests/test_custom_indicator.py`
+
+**Kapsam dışı:** `src/stratlab/strategies/sandbox.py`, `src/stratlab/strategies/python_strategy.py`, `src/stratlab/indicators/registry.py` (değişmez), kayıt dosyaları, `src/stratlab/web/` altındaki her şey.
+
+**Örnek girdi → çıktı:** `@gosterge(ad="Yumuşak RSI", parametreler={"n": 14, "yumusatma": 3}, panel="alt", seviyeler=[30, 70])` + `return g.rsi(p.n).rolling(p.yumusatma).mean()` → tek sütun `deger`, `levels == (30.0, 70.0)`.
+
+## [ ] G-133: Alarmlar: kayıt ve tetiklenme (`ui/alarms.py`)
+
+**Hedef:** Fiyat, koşul ve strateji alarmları saklansın; yeni fiyat verisinde hangi günlerde tetiklendikleri hesaplansın, olaylar listelensin. API, ekran ve kontrol zamanlaması Claude'da.
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/ui/alarms.py`. Kayıt tek JSON dosyasında: `STRATLAB_ALARM_DOSYASI` ortam değişkeni, yoksa `veri/alarmlar.json` (`ui/watchlists.py` gibi). Alarm numaraları artarak gider, silinen numara tekrar kullanılmaz.
+- `add_alarm(spec: dict, user: str = "ben", now: datetime | None = None) -> dict`. Ortak alanlar: `id`, `user`, `symbol`, `kind`, `note` (varsayılan `""`, en çok 200 karakter), `repeat` (`"her_sefer"` varsayılan ya da `"bir_kez"`), `active` (`True`), `created_at` (`now`, saniye hassasiyetinde ISO), `last_checked` (`None`). Türe göre: `"fiyat"` → `op` (`"ustune"` | `"altina"`), `level` (> 0, float); `"kosul"` → `formula` (tarayıcının formül dili, `stratlab.indicators.formula.parse_formula` ile doğrulanır; hatası `ValueError` olur); `"strateji"` → `strategy` (kayıtlı strateji dosya adı, boş olamaz). Fiyat alarmının anahtarları tam olarak: `id, user, symbol, kind, op, level, note, repeat, active, created_at, last_checked`.
+- Doğrulama hataları (`ValueError`, kayıt yazılmaz): sembol yok ("sembol"), bilinmeyen tür (mesajda verilen), geçersiz `op` (mesajda verilen), seviye ≤ 0 ("seviye"), boş koşul ("koşul"), strateji yok ("strateji"), uzun not ("not"), geçersiz `repeat` (mesajda verilen).
+- `list_alarms(user="ben")` (numara sırasıyla), `set_active(id, active) -> dict`, `delete_alarm(id)`; olmayan numara `KeyError`.
+- `trigger_dates(alarm, prices, positions=None) -> list[str]`: tetiklenen günler (`YYYY-AA-GG`, artan). Fiyat: kapanış seviyenin üstüne (ya da altına) **geçtiği** gün (o gün koşul doğru, bir önceki gün yanlış; eşitlik geçmek sayılmaz). Koşul: formülün yanlıştan doğruya döndüğü gün (`formula.evaluate`). Strateji: `positions` değiştiği her gün (ilk gün sayılmaz); `positions` yoksa `ValueError` ("pozisyon"). Sadece `created_at` gününden **sonraki** ve `last_checked`'ten sonraki günler.
+- `record_check(id, checked_date: str, triggers: list[str]) -> dict`: `last_checked` yazılır; her tetik için olay `{"alarm_id", "symbol", "date", "text": describe(alarm), "seen": False}`; `bir_kez` alarm tetiklendiyse `active=False`. Dosyada en yeni 200 olay tutulur.
+- `list_events(user="ben", limit=50)` (tarihe göre en yeni önce), `unseen_count(user="ben")`, `mark_events_seen(user="ben")`.
+- `describe(alarm) -> str`: `"THYAO.IS kapanışı 103 üstüne çıktı"`, `"THYAO.IS kapanışı 99.5 altına indi"` (seviye `:g`), `"AKBNK.IS: rsi(close, 14) < 30 doğru oldu"`, `"GARAN.IS: macd stratejisinin sinyali değişti"`.
+- Kendi testlerin `tests/test_alarms.py`'de (yalnızca `tmp_path`).
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g133.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/ui/alarms.py`, `tests/test_alarms.py`
+
+**Kapsam dışı:** Fiyat indirmek, stratejiyi çalıştırmak (pozisyonlar dışarıdan gelir), bildirim göndermek, `src/stratlab/indicators/formula.py` (değişmez), `src/stratlab/web/` altındaki her şey.
+
+**Örnek girdi → çıktı:** 3 Kasım'da kurulan "THYAO.IS 103 üstüne", kapanışlar 4–13 Kasım `99, 102, 105, 104, 98, 97, 103, 106` → `["2026-11-06", "2026-11-13"]`.
+
+## [ ] G-134: Piyasa özeti hesapları (`data/market_summary.py`)
+
+**Hedef:** Piyasa özeti sayfası için dönem değişimleri, küçük grafik noktaları ve faiz özeti tek yerden hesaplansın. API ve sayfa Claude'da.
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/data/market_summary.py` (bütün dönüş değerleri düz Python tipi):
+  - `period_changes(close: pd.Series) -> dict`: NaN atılır, tarihe göre sıralanır; boşsa `ValueError` ("boş"). Anahtarlar: `last`, `last_date` (`YYYY-AA-GG`), `"1g"` (bir önceki geçerli kapanışa göre), `"1h"` (7 takvim günü önce), `"1a"` (1 ay), `"3a"` (3 ay), `"ybb"` (önceki yılın 31 Aralık'ı), `"1y"` (1 yıl). Her dönem: `son / (hedef gün ya da öncesindeki son kapanış) − 1`; o güne kadar veri yoksa `None`. Ay ve yıl `pd.DateOffset` ile.
+  - `sparkline(close, days=90, points=60) -> list[[str, float]]`: son `days` takvim gününün kapanışları, en çok `points` noktaya eşit aralıkla seyreltilir; son nokta her zaman son kapanış; tarihler artan; boş seri `[]`.
+  - `rate_summary(rates: pd.Series, as_of=None) -> dict | None`: `rates` faiz kararları (tarih → yıllık %). `as_of` (verilmezse son karar) gününe kadar: `{"rate", "since" (son kararın günü), "previous" (bir önceki karar ya da None), "change" (rate − previous ya da None)}`; karar yoksa `None`.
+- Kendi testlerin `tests/test_market_summary.py`'de.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g134.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/market_summary.py`, `tests/test_market_summary.py`
+
+**Kapsam dışı:** Veri indirmek, enflasyon (G-135), `src/stratlab/web/` altındaki her şey.
+
+**Örnek girdi → çıktı:** faiz kararları `45 (2024-01-26), 50 (2024-03-22), 47.5 (2024-12-27)` → `{"rate": 47.5, "since": "2024-12-27", "previous": 50.0, "change": -2.5}`.
+
+## [ ] G-135: Dış serileri mum tarihlerine oturtmak (`data/external.py`)
+
+**Hedef:** Politika faizi, yıllık enflasyon ve reel faiz grafiğin her mum gününde "o gün bilinen" değerle verilsin (geleceğe bakmadan). Grafikte alt panel (Claude) ve ileride strateji kodu bunu kullanacak.
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/data/external.py`:
+  - `available() -> list[dict]`: `{"name", "title", "unit": "%"}`; adlar `faiz:TRY`, `faiz:EUR`, `faiz:USD`, `enflasyon:tufe_tr`, `enflasyon:cpi_us`, `enflasyon:cpi_de`, `enflasyon:cpi_uk`, `reel:TRY`, `reel:EUR`, `reel:USD`; başlıklar Türkçe.
+  - `on_bars(name, index, rates_dir=None, macro_dir=None) -> pd.Series` (`float64`, verilen `index` ve sırasıyla):
+    - `faiz:<PARA>`: o gün geçerli politika faizi (`stratlab.data.rates.load_rates`; karar günü dahil); ilk karardan önce NaN; dosya yoksa bütün seri NaN.
+    - `enflasyon:<seri>`: o gün **yayımlanmış** son dönemin yıllık enflasyonu, yüzde: `(değer / 12 ay önceki dönemin değeri − 1) × 100` (`stratlab.data.macro.load_series`; `published` sütunu). Yayın yoksa ya da 12 ay önceki dönem yoksa NaN; dosya yoksa bütün seri NaN.
+    - `reel:<PARA>`: `((1 + faiz/100) / (1 + enflasyon/100) − 1) × 100`; enflasyon serisi TRY → `tufe_tr`, EUR → `cpi_de`, USD → `cpi_us`; biri NaN ise NaN.
+    - Bilinmeyen ad `ValueError` (mesajda ad); boş `index` boş seri.
+- Kendi testlerin `tests/test_external.py`'de.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g135.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/external.py`, `tests/test_external.py`
+
+**Kapsam dışı:** `src/stratlab/data/rates.py`, `src/stratlab/data/macro.py`, `veri/` altındaki dosyalar (değişmez), strateji koduna bağlamak, `src/stratlab/web/` altındaki her şey.
+
+**Örnek girdi → çıktı:** TRY kararları `40 (2024-01-01)`, `50 (2024-03-15)` → 14 Mart'ta 40.0, 15 Mart'ta 50.0.
+
 ## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
 
 Ekranın parçaları:
