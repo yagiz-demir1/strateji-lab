@@ -344,9 +344,10 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
     def background() -> None:
         close_splash()  # pencere açıldı: logo artık pencerede
         try:
-            if bundle is not None:
+            # GitHub'daki pencere denemesinde güncelleme yapılmaz: denenen, yeni derlenen programın kendisidir.
+            if bundle is not None and not window_test:
                 status("Güncelleme kontrol ediliyor…")
-                release = mg.check_for_update(mg.bundle_version(bundle), fetch_json)
+                release = mg.check_for_update(mg.bundle_version(bundle), fetch_json, mg.bundle_built_at(bundle))
                 if release:
                     status(f"Yeni sürüm indiriliyor ({release['tag']})…")
                     try:

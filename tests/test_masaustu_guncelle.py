@@ -128,3 +128,38 @@ def test_packaged_program_reports_its_own_version(tmp_path, monkeypatch):
                                                      "date": "2026-12-07"}), encoding="utf-8")
     monkeypatch.setattr(version, "bundle_root", lambda: tmp_path)
     assert version.installed_version(tmp_path / "yok") == {"sha": "abc1234", "date": "2026-12-07", "source": "exe"}
+
+
+def test_an_older_published_release_is_not_an_update(tmp_path):
+    """06.12 hatası: yeni derlenen program GitHub'daki bir önceki sürümü "yeni" sanıp kendini ona indirdi."""
+    release = {**RELEASE, "published_at": "2026-12-06T22:05:42Z"}
+    fetch = lambda url: release  # noqa: E731
+    newer_build = "2026-12-06T22:31:00+00:00"   # bu program yayımlanan sürümden SONRA derlendi
+    older_build = "2026-12-06T21:00:00+00:00"
+    assert mg.check_for_update("v2026.12.06-bbc455a", fetch, newer_build) is None
+    assert mg.check_for_update("v2026.12.06-1111111", fetch, older_build)["tag"] == "v2026.12.07-abc1234"
+    # Derleme anı bilinmiyorsa (eski program) ya da okunamıyorsa etiket farkı yeter: güncelleme yapılır.
+    assert mg.check_for_update("v2026.12.06-1111111", fetch, None) is not None
+    assert mg.check_for_update("v2026.12.06-1111111", fetch, "bozuk") is not None
+
+    assert mg.bundle_built_at(None) is None and mg.bundle_built_at(tmp_path) is None
+    (tmp_path / "surum.json").write_text(json.dumps({"tag": "v1", "built_at": newer_build}), encoding="utf-8")
+    assert mg.bundle_built_at(tmp_path) == newer_build
+
+
+def test_the_build_records_when_it_was_built_and_the_window_test_skips_updates(tmp_path, monkeypatch):
+    import importlib.util
+    from datetime import datetime
+    from pathlib import Path as P
+
+    root = P(mg.__file__).resolve().parents[3]
+    spec = importlib.util.spec_from_file_location("exe_olustur_surum", root / "araclar" / "exe_olustur.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "VERSION_FILE", tmp_path / "surum.json")
+    info = module.write_version({"VELA_SURUM": "v1", "GITHUB_SHA": "abc"})
+    assert datetime.fromisoformat(info["built_at"]).tzinfo is not None
+    assert mg.bundle_built_at(tmp_path) == info["built_at"]
+    source = (root / "src" / "vela" / "web" / "masaustu.py").read_text(encoding="utf-8")
+    assert "if bundle is not None and not window_test:" in source
+    assert "mg.bundle_built_at(bundle)" in source
