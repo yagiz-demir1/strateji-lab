@@ -1,4 +1,4 @@
-"""Python stratejileri için parametre taraması ve değerlendirme raporu modülü (G-112)."""
+"""Python stratejileri için parametre taraması ve değerlendirme raporu modülü (G-112, G-120)."""
 
 import json
 import math
@@ -21,6 +21,7 @@ def sweep_report(
     options: dict[str, Any] | None = None,
     train_years: int = 3,
     test_years: int = 1,
+    risk_free: pd.Series | None = None,
 ) -> dict[str, Any]:
     """Izgarada koşturulan strateji sonuçlarından özet tarama raporu üretir.
 
@@ -30,7 +31,14 @@ def sweep_report(
     options: run_backtest ve run_buy_and_hold için ek seçenekler (execution, open_prices vb.)
     train_years: Kayan pencere eğitim süresi (yıl)
     test_years: Kayan pencere test süresi (yıl)
+    risk_free: Günlük risksiz getiri serisi (fazla getiri Sharpe hesabı için)
     """
+    if risk_free is not None:
+        if not risk_free.index.equals(close.index):
+            raise ValueError("risk_free tarihleri close.index ile aynı değil")
+        if risk_free.isna().any():
+            raise ValueError("risk_free NaN içeriyor")
+
     opts = options or {}
 
     working_combos: list[dict[str, Any]] = []
@@ -47,7 +55,7 @@ def sweep_report(
 
         backtest_res = run_backtest(close, positions, cost_bps=cost_bps, **opts)
         equity = backtest_res["equity"]
-        eq_metrics = equity_metrics(equity)
+        eq_metrics = equity_metrics(equity, cash_returns=risk_free)
 
         sharpe_val = eq_metrics.get("sharpe")
         if sharpe_val is None or not math.isfinite(sharpe_val):
@@ -94,7 +102,7 @@ def sweep_report(
     # Al-tut göstergesi (benchmark)
     bench_backtest = run_buy_and_hold(close, cost_bps=cost_bps, **opts)
     bench_equity = bench_backtest["equity"]
-    bench_metrics = equity_metrics(bench_equity)
+    bench_metrics = equity_metrics(bench_equity, cash_returns=risk_free)
 
     bench_tot = finite_or_none(bench_metrics.get("total_return"))
     bench_sh = finite_or_none(bench_metrics.get("sharpe"))
@@ -115,14 +123,23 @@ def sweep_report(
             cand_returns = cand["_equity"].pct_change().dropna()
             std = cand_returns.std()
             if std > 0 and not np.isnan(std):
-                daily_sr = float(cand_returns.mean() / std)
+                if risk_free is not None:
+                    # Fazla getiri üzerinden günlük Sharpe (basic.sharpe paydası nominal std kullanır)
+                    daily_sr = float((cand_returns - risk_free.loc[cand_returns.index]).mean() / std)
+                else:
+                    daily_sr = float(cand_returns.mean() / std)
             else:
                 daily_sr = 0.0
             daily_sharpes.append(daily_sr)
 
         var_sr = float(np.var(daily_sharpes, ddof=1))
-        best_returns = sorted_working[0]["_equity"].pct_change().dropna()
-        calculated_dsr = deflated_sharpe(best_returns, n_trials=len(sorted_working), var_sr=var_sr)
+        best_equity = sorted_working[0]["_equity"]
+        best_returns = best_equity.pct_change().dropna()
+        if risk_free is not None:
+            best_excess = best_returns - risk_free.loc[best_returns.index]
+            calculated_dsr = deflated_sharpe(best_excess, n_trials=len(sorted_working), var_sr=var_sr)
+        else:
+            calculated_dsr = deflated_sharpe(best_returns, n_trials=len(sorted_working), var_sr=var_sr)
         dsr_val = float(calculated_dsr)
 
     # Kayan pencere (walk-forward)
@@ -136,7 +153,8 @@ def sweep_report(
             best_sr = -float("inf")
             for cand in sorted_working:
                 train_eq = cand["_equity"].loc[train_idx]
-                cand_sr = sharpe(train_eq)
+                rf_train = risk_free.loc[train_idx] if risk_free is not None else None
+                cand_sr = sharpe(train_eq, cash_returns=rf_train)
                 if cand_sr is None or not math.isfinite(cand_sr):
                     cand_sr = 0.0
                 if best_candidate is None or cand_sr > best_sr:

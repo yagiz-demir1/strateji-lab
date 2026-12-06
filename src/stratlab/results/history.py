@@ -1,8 +1,4 @@
-"""Sonuç geçmişi ve karşılaştırma modülü (G-113).
-
-Ekrandan ve testlerden yapılan tekil, toplu veya tarama strateji testlerinin sonuçlarını SQLite üzerinde
-saklar, listeler ve deflated Sharpe destekli karşılaştırma tabloları üretir.
-"""
+"""Sonuç geçmişi ve karşılaştırma modülü (G-113, G-120)."""
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -274,7 +270,7 @@ def delete_result(db_path: str, id: int) -> None:
         conn.commit()
 
 
-def daily_stats(equity: pd.Series) -> dict | None:
+def daily_stats(equity: pd.Series, risk_free: pd.Series | None = None) -> dict | None:
     """Sermaye eğrisinin günlük getirilerinden getiri istatistiklerini hesaplar.
 
     30 günden az getiri ya da standart sapma 0 ise None döner.
@@ -284,14 +280,25 @@ def daily_stats(equity: pd.Series) -> dict | None:
     returns = equity.pct_change().dropna()
     if len(returns) < 30:
         return None
+        
+    if risk_free is not None:
+        if not risk_free.index.equals(equity.index):
+            raise ValueError("risk_free getirinin bütün günlerini kapsamıyor")
+        if risk_free.isna().any():
+            raise ValueError("risk_free NaN içeriyor")
+        # basic.sharpe ile tutarlı olarak fazla getiri paydadaki nominal std ile ölçeklenir.
+        excess = returns - risk_free.reindex(returns.index)
+    else:
+        excess = returns
+
     std = float(returns.std())
     if std <= 0 or np.isnan(std) or std < 1e-12:
         return None
-    mean = float(returns.mean())
-    sr_daily = float(mean / std)
-    skew = float(returns.skew())
-    kurt = float(returns.kurt() + 3.0)
-    n_days = int(len(returns))
+    
+    sr_daily = float(excess.mean() / std)
+    skew = float(excess.skew())
+    kurt = float(excess.kurt() + 3.0)
+    n_days = int(len(excess))
     return {
         "sr_daily": sr_daily,
         "skew": skew,

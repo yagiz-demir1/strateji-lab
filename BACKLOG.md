@@ -260,7 +260,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Örnek girdi → çıktı:** TRY faizi %45, ardışık iki işlem günü → `cash_series(index, "TRY")["idle"].iloc[1]` = `1.45 ** (1/365) − 1`.
 
-## [ ] G-120: Tarama raporunda ve sonuç istatistiğinde Sharpe faize göre (`risk_free`)
+## [x] G-120: Tarama raporunda ve sonuç istatistiğinde Sharpe faize göre (`risk_free`)
 
 **Hedef:** Parametre taraması ve sonuç geçmişi, Sharpe'ı risksiz getirinin üstündeki fazla getiriyle ölçebilsin; böylece çoğu zaman nakitte durup faiz toplayan kombinasyon "en iyi" görünmesin.
 
