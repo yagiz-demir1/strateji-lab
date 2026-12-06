@@ -1,12 +1,10 @@
 """Sonuç geçmişi ve karşılaştırma (history) modülü testleri (G-113)."""
 
-import sqlite3
 import numpy as np
 import pandas as pd
 import pytest
 
 from stratlab.results import history
-from stratlab.results.db import log_trial
 
 
 def sample_entry(**overrides) -> dict:
