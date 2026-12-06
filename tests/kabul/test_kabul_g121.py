@@ -1,7 +1,8 @@
 """G-121 kabul testi: portföy hesabında nakit getirisi (Claude yazdı, 06.12).
 
 Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`run_portfolio` ve `evaluate_candidate` fonksiyonlarına `cash_returns` parametresi eklenene kadar bütün dosya atlanır.
+`run_portfolio`'ya `cash_returns`, `evaluate_candidate`'e `cash_returns` ve `risk_free` parametreleri eklenene kadar
+bütün dosya atlanır.
 """
 
 import inspect
@@ -16,8 +17,8 @@ from stratlab.metrics.basic import sharpe
 from stratlab.research.evaluate import evaluate_candidate, portfolio_weights
 
 if ("cash_returns" not in inspect.signature(run_portfolio).parameters
-        or "cash_returns" not in inspect.signature(evaluate_candidate).parameters):
-    pytest.skip("G-121 henüz yapılmadı: run_portfolio ve evaluate_candidate'ta cash_returns parametresi yok.",
+        or not {"cash_returns", "risk_free"} <= set(inspect.signature(evaluate_candidate).parameters)):
+    pytest.skip("G-121 henüz yapılmadı: run_portfolio'da cash_returns, evaluate_candidate'te cash_returns ve risk_free yok.",
                 allow_module_level=True)
 
 INDEX = pd.bdate_range("2019-01-01", "2023-12-29")
@@ -115,3 +116,31 @@ def test_evaluate_candidate_with_cash_returns():
     assert result["windows"] and result["windows"][0]["strategy"] != plain["windows"][0]["strategy"]
     with pytest.raises(ValueError, match="cash_returns"):
         evaluate_candidate(frames, positions, 10.0, cash_returns=cash.iloc[:-1])
+
+
+def test_evaluate_candidate_measures_sharpe_over_a_separate_risk_free():
+    """USD ölçümünde boştaki TL'nin dolar getirisi (cash_returns) ile Sharpe'ın ölçüldüğü dolar faizi (risk_free) ayrıdır."""
+    closes, cash = make_closes(), make_cash()
+    frames = {name: pd.DataFrame({"close": closes[name]}) for name in closes.columns}
+    positions = {"A": pd.Series(1.0, index=INDEX), "B": pd.Series(0.0, index=INDEX)}
+    risk_free = pd.Series(0.0001, index=INDEX)
+    risk_free.iloc[0] = 0.0
+    aligned = align_closes(frames)
+    weights = portfolio_weights(aligned, positions)
+
+    both = evaluate_candidate(frames, positions, 10.0, cash_returns=cash, risk_free=risk_free)
+    with_cash = run_portfolio(aligned, weights, cost_bps=10.0, cash_returns=cash)["equity"]
+    assert both["metrics"]["total_return"] == pytest.approx(with_cash.iloc[-1] / with_cash.iloc[0] - 1)  # sermaye: cash_returns
+    assert both["metrics"]["sharpe"] == pytest.approx(sharpe(with_cash, cash_returns=risk_free))           # Sharpe: risk_free
+    bench = run_portfolio(aligned, equal_weight(aligned), cost_bps=10.0, cash_returns=cash)["equity"]
+    assert both["benchmark"]["sharpe"] == pytest.approx(sharpe(bench, cash_returns=risk_free))
+
+    only_rf = evaluate_candidate(frames, positions, 10.0, risk_free=risk_free)  # boştaki para getirisiz, Sharpe faize göre
+    plain_equity = run_portfolio(aligned, weights, cost_bps=10.0)["equity"]
+    assert only_rf["metrics"]["total_return"] == pytest.approx(plain_equity.iloc[-1] / plain_equity.iloc[0] - 1)
+    assert only_rf["metrics"]["sharpe"] == pytest.approx(sharpe(plain_equity, cash_returns=risk_free))
+
+    same = evaluate_candidate(frames, positions, 10.0, cash_returns=cash, risk_free=None)  # verilmezse cash_returns
+    assert same["metrics"]["sharpe"] == pytest.approx(sharpe(with_cash, cash_returns=cash))
+    with pytest.raises(ValueError):
+        evaluate_candidate(frames, positions, 10.0, cash_returns=cash, risk_free=risk_free.iloc[:-1])
