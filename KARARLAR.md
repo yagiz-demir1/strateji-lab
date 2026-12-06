@@ -783,3 +783,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Neden:** Her web görevi `app.js`'ye dokunuyordu; dosya büyüdükçe bir değişikliğin başka özelliği bozma riski artıyordu (ajan bu dosyayı iki kez bozdu). Küçük, konu başına dosyalar ajan için de daha güvenli.
 - **Neden ortak durum nesnesi:** kod neredeyse satır satır taşındı (davranış değişmesin diye); ekranın parçaları aynı seçime (sembol, zaman dilimi, liste) bakıyor. Modüller arası çağrılar (`selectSymbol`, grafik nesnesi) kurulum fonksiyonlarıyla verilir.
 
+## 2026-12-06 · Program gerçek işlem yapmaz; test varsayımları (G-111)
+
+- **Kapsam (Yağız, 06.12):** Program sadece takip, izleme ve strateji testi içindir; işleme girilmez. "İşlem zamanı", "ödünç maliyeti" gibi ayarlar gerçek emir değil, testin geçmiş veride varsaydığı alım satımın hesap seçenekleridir. Ekranda bu yüzden "Test varsayımları" adıyla durur.
+- **Ekranın varsayılanı ertesi gün açılışı:** sinyal kapanış fiyatıyla oluşur; aynı kapanıştan işlem yapıldığını varsaymak sonucu olduğundan iyi gösterebilir. API'nin varsayılanı eski davranıştır (kapanış, ödünç 0, yerel para): eski istekler ve testler aynı sonucu verir.
+- **USD bazında ölçüm:** strateji kodu her zaman yerel fiyatı görür (sinyaller değişmez); sadece ölçülen fiyat serisi kurla çevrilir. Kur, o güne kadarki son kapanışla hizalanır (geleceğe bakmaz). İşlem listesi grafikteki yerel fiyatlarla kalır.
+- **Toplu testte portföy özeti:** portföy hesabında açılış fiyatı yok. "Ertesi gün açılışı" seçiliyken pozisyonlar bir gün geciktirilir (işlem ertesi günün kapanışında sayılır) ve bu not olarak gösterilir. Ödünç maliyeti portföy özetine girmez, sembol satırlarına girer.
+- **Bilinen fark:** araştırma ajanının değerlendirmesi (G-097) kapanışta işlem varsayar. Aynı stratejinin araştırma sayfasındaki ve strateji panelindeki sonucu bu yüzden farklı çıkabilir; ajanı da ertesi gün açılışına almak ayrı karar (eski adaylarla karşılaştırılabilirlik bozulur).
+

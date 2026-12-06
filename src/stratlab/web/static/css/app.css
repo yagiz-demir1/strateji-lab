@@ -348,3 +348,12 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"]) :is(.govde, .arama, .
 #toplu-tablosu th, #toplu-tablosu td { padding: 5px 8px; }
 #toplu-tablosu th:nth-child(2), #toplu-tablosu td:nth-child(2) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; text-align: left; color: var(--ikincil); }
 
+/* Test varsayımları penceresi (G-111) */
+.ayar-satiri.genis { grid-template-columns: 1fr 230px; }
+#varsayim-penceresi { max-width: 470px; }
+/* Araç çubuğu dar ekranda ikinci satıra iner; düğme ve sekme adları kendi içinde bölünmez. */
+.alt-sekmeler { flex-wrap: wrap; row-gap: 2px; }
+.alt-sekmeler .alt-sekme, .alt-sekmeler .dugme, .alt-sekmeler .alan-etiketi { white-space: nowrap; flex: none; }
+.ayar-satiri.genis input[type="number"] { grid-column: auto; }
+.pencere-not { margin: 0 0 10px; font-size: 12px; line-height: 1.45; color: var(--soluk); }
+

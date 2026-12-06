@@ -5,6 +5,7 @@
 import { fetchUniverses, postStrategyBatch } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card } from './dom.js';
+import { getAssumptions, assumptionsLabel } from './assumptions.js';
 
 const UNIVERSE_KEY = 'stratlab.toplu.evren';
 const DEFAULT_UNIVERSE = 'BIST30';
@@ -44,7 +45,7 @@ export async function showBatchTab() {
 function renderSummary(result, costBps) {
   const { summary } = result;
   $('toplu-baslik').textContent = `${result.name} · ${result.universe} · Geliştirme dönemi `
-    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${costBps} bps · günlük`;
+    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${costBps} bps · ${assumptionsLabel(result.assumptions)} · günlük`;
   const beatTone = summary.beat * 2 > summary.tested ? 'yukari' : (summary.beat * 2 < summary.tested ? 'asagi' : '');
   $('toplu-ozet').replaceChildren(
     card("Al-tut'tan iyi", `${summary.beat} / ${summary.tested}`, beatTone),
@@ -65,6 +66,7 @@ function renderNotes(result) {
   if (errors.length) {
     notes.push(element('p', 'uyari-kutusu', `Hata veren semboller: ${errors.map(([symbol, text]) => `${symbol} (${text})`).join('; ')}`));
   }
+  for (const text of result.notes ?? []) notes.push(element('p', 'not', text)); // G-111: varsayım notları
   if (result.failed.length) {
     notes.push(element('p', 'not', `Geliştirme döneminde verisi olmayan semboller: ${result.failed.join(', ')}`));
   }
@@ -123,7 +125,7 @@ async function run() {
   button.disabled = true;
   setStatus('Toplu test çalışıyor… (ilk seferde listedeki sembollerin verisi indirilir)', 'calisiyor');
   try {
-    const result = await postStrategyBatch(batch.getCode(), universe, costBps);
+    const result = await postStrategyBatch(batch.getCode(), universe, costBps, getAssumptions());
     try { localStorage.setItem(UNIVERSE_KEY, universe); } catch { /* saklama kapalı */ }
     renderSummary(result, costBps);
     renderNotes(result);

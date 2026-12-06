@@ -50,6 +50,7 @@ from stratlab.metrics import equity_metrics, finite_or_none, hit_rate, trade_cou
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import run_strategy_code
 from stratlab.validation.holdout import holdout_start, split_holdout
+from stratlab.web.assumptions import Assumptions, measured
 from stratlab.web.batch_api import register_batch_routes
 from stratlab.web.research_api import register_research_routes
 from stratlab.web.scan_api import register_scan_routes
@@ -105,6 +106,7 @@ class StrategyTest(BaseModel):
     params: dict[str, Any] = {}
     cost_bps: float = 10.0
     period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
+    assumptions: Assumptions = Assumptions()  # test varsayımları (G-111); verilmezse kapanış, 0, yerel
 
 
 # Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
@@ -516,9 +518,13 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             raise HTTPException(400, str(exc)) from None
 
         prices = period_prices
-        close, positions = prices["close"], result["positions"].loc[prices.index]
-        equity = run_backtest(close, positions, cost_bps=body.cost_bps)["equity"]
-        benchmark = run_buy_and_hold(close, cost_bps=body.cost_bps)["equity"]
+        positions = result["positions"].loc[prices.index]
+        try:  # G-111: ölçüm serileri (USD çevrimi, açılış fiyatı); strateji yukarıda yerel fiyatı gördü
+            close, options, notes = measured(prices, body.symbol, body.assumptions, read_daily)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        equity = run_backtest(close, positions, cost_bps=body.cost_bps, **options)["equity"]
+        benchmark = run_buy_and_hold(close, cost_bps=body.cost_bps, **options)["equity"]
         metrics = {**equity_metrics(equity), "trades": trade_count(positions), "hit_rate": hit_rate(close, positions)}
         bench = equity_metrics(benchmark)
         trades = trade_list(prices, positions)
@@ -543,6 +549,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "period": body.period,
             "cutoff": period_boundary(cutoff, final),
             "sharpe_test": sharpe_summary(equity, benchmark),
+            "assumptions": body.assumptions.model_dump(),
+            "notes": notes,
         }
 
     def read_daily(symbol: str) -> pd.DataFrame:

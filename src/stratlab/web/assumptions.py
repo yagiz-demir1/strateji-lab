@@ -1,0 +1,92 @@
+"""Test varsayımları (G-111): geçmiş veride varsayılan alım satımın nasıl hesaplanacağı.
+
+Gerçek emir gönderilmez; bunlar strateji testinin hesap seçenekleridir (çekirdek: G-056 … G-058).
+
+- `execution`: "close" (sinyal günü kapanışında işlem; eski varsayılan) ya da "next_open" (sinyal kapanışta oluşur,
+  işlem ertesi günün açılışında; daha gerçekçi).
+- `borrow_bps`: açığa satışta ödünç maliyeti (yıllık, baz puan). Sadece açık pozisyon taşınan günlerde düşülür.
+- `currency`: "local" (varlığın kendi para birimi) ya da "USD" (sonuç dolar bazında ölçülür).
+  Strateji kodu her zaman yerel fiyatı görür; para birimi sadece ölçümü değiştirir.
+"""
+
+from typing import Callable, Literal
+
+import pandas as pd
+from pydantic import BaseModel, ConfigDict, Field
+
+from stratlab.data.rates import currency_of
+from stratlab.data.symbols import get_symbol
+
+# 1 birim yerel paranın USD değeri: (kur sembolü, ters mi). USD/TRY ters çevrilir (1 TL = 1 / kur dolar).
+FX_SYMBOLS = {"TRY": ("USDTRY=X", True), "EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False)}
+EXECUTION_NAMES = {"close": "aynı gün kapanışı", "next_open": "ertesi gün açılışı"}
+
+
+class Assumptions(BaseModel):
+    """İstekle gelen test varsayımları; verilmeyen alan eski davranıştır."""
+    model_config = ConfigDict(extra="forbid")
+
+    execution: Literal["close", "next_open"] = "close"
+    borrow_bps: float = Field(default=0.0, ge=0, le=5000)
+    currency: Literal["local", "USD"] = "local"
+
+
+def symbol_currency(symbol: str) -> str:
+    try:
+        return str(get_symbol(symbol)["currency"])
+    except KeyError:
+        return currency_of(symbol)
+
+
+def usd_per_unit(symbol: str, index: pd.DatetimeIndex, read_daily: Callable[[str], pd.DataFrame]) -> pd.Series | None:
+    """Verilen günlerde sembolün 1 birim parasının USD değeri; para birimi zaten USD ise None.
+
+    Kur, o güne kadarki son kapanışla hizalanır (ileri doldurma: geleceğe bakmaz). Kur verisi yoksa ya da ilk
+    günleri kapsamıyorsa ValueError.
+    """
+    currency = symbol_currency(symbol)
+    if currency == "USD":
+        return None
+    if currency not in FX_SYMBOLS:
+        raise ValueError(f"{symbol}: {currency} için USD kuru tanımlı değil.")
+    fx_symbol, inverse = FX_SYMBOLS[currency]
+    try:
+        fx = read_daily(fx_symbol)
+    except Exception:
+        fx = pd.DataFrame()
+    if fx.empty:
+        raise ValueError(f"{symbol}: USD bazında ölçüm için kur verisi ({fx_symbol}) yüklenemedi.")
+    rate = fx["close"].astype(float)
+    rate = 1.0 / rate if inverse else rate
+    aligned = rate.reindex(rate.index.union(index)).ffill().reindex(index)
+    if aligned.isna().any():
+        first = rate.index[0].date().isoformat()
+        raise ValueError(f"{symbol}: kur verisi ({fx_symbol}) {first} tarihinde başlıyor; daha eski günler USD'ye çevrilemez.")
+    return aligned
+
+
+def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
+             read_daily: Callable[[str], pd.DataFrame]) -> tuple[pd.Series, dict, list[str]]:
+    """Ölçüm serileri: (kapanış, `run_backtest` seçenekleri, notlar).
+
+    `prices` yerel para birimindedir (strateji bunu görür). Dönen kapanış ve açılış ölçüm para birimindedir.
+    """
+    notes: list[str] = []
+    close, open_prices = prices["close"], prices["open"]
+    if assumptions.execution == "next_open":
+        # Gerçek veride açılış ara sıra boş ya da 0 gelir (özellikle eski BIST verisi): önceki kapanış kullanılır.
+        bad_open = ~(open_prices > 0)
+        if bad_open.any():
+            open_prices = open_prices.where(~bad_open).fillna(close.shift(1)).fillna(close)
+            notes.append(f"{int(bad_open.sum())} günde açılış fiyatı yoktu; önceki kapanış kullanıldı.")
+    if assumptions.currency == "USD":
+        rate = usd_per_unit(symbol, prices.index, read_daily)
+        if rate is None:
+            notes.append("Varlık zaten USD ile fiyatlanıyor; çevrim yapılmadı.")
+        else:
+            close, open_prices = close * rate, open_prices * rate
+            notes.append(f"Sonuçlar USD bazında ({symbol_currency(symbol)} → USD); sinyaller yerel fiyattan hesaplandı.")
+    options = {"execution": assumptions.execution, "borrow_bps": assumptions.borrow_bps}
+    if assumptions.execution == "next_open":
+        options["open_prices"] = open_prices
+    return close, options, notes

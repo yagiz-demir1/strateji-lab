@@ -1,0 +1,159 @@
+"""G-111: test varsayımları (ertesi gün açılışı, ödünç maliyeti, USD bazında ölçüm). Ağa çıkılmaz."""
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from stratlab.engine.backtest import run_backtest
+from stratlab.metrics import equity_metrics
+from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
+from stratlab.ui import watchlists
+from stratlab.web.app import create_app
+
+BASE = "http://127.0.0.1:8000"
+OWN = {"Origin": BASE}
+MA = '@strateji(ad="Ortalama üstü", parametreler={"n": 20})\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'
+SHORT = ('@strateji(ad="Ortalama altı", yon="kisa", parametreler={"n": 20})\ndef a(f, g, p):\n'
+         '    return f.close < g.sma(p.n), f.close > g.sma(p.n)\n')
+INDEX = pd.bdate_range("2016-01-01", "2023-12-29", name="date")
+
+
+def frame(ticker: str) -> pd.DataFrame:
+    """Her sembol farklı; açılış kapanıştan farklı (ertesi gün açılışı gerçekten başka sonuç versin)."""
+    rng = np.random.default_rng(sum(map(ord, ticker)))
+    close = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, len(INDEX))))
+    open_ = close * (1 + rng.normal(0, 0.006, len(INDEX)))
+    if ticker == "USDTRY=X":  # kur yükselir: TL değer kaybeder
+        close = 3.0 * np.exp(np.linspace(0, 2.2, len(INDEX)))
+        open_ = close
+    return pd.DataFrame({"open": open_, "high": np.maximum(open_, close) * 1.004, "low": np.minimum(open_, close) * 0.996,
+                         "close": close, "volume": 1000.0}, index=INDEX)
+
+
+def source(ticker, start, end):
+    return frame(ticker)
+
+
+@pytest.fixture
+def make(tmp_path, monkeypatch):
+    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2030-01-01")  # bütün veri geliştirme dönemi
+
+    def runner(code, frames, params=None, **kwargs):
+        strategy = compile_strategy(code)
+        return {"name": strategy.name, "params": strategy.params, "direction": strategy.direction,
+                "positions": {s: strategy.positions(df) for s, df in frames.items()}, "errors": {},
+                "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(frames)[:1]}}
+
+    def _make(data=source):
+        app = create_app(source=data, store_root=tmp_path / "depo", results_db=tmp_path / "sonuc.sqlite",
+                         research_runner=runner)
+        return TestClient(app, base_url=BASE)
+
+    return _make
+
+
+def run(client, symbol="GARAN.IS", code=MA, **assumptions):
+    body = {"symbol": symbol, "timeframe": "1d", "code": code, "cost_bps": 10, "period": "gelistirme"}
+    if assumptions:
+        body["assumptions"] = assumptions
+    return client.post("/api/strategy/test", json=body, headers=OWN)
+
+
+def expected(symbol, code, close=None, open_prices=None, **options):
+    prices = frame(symbol)
+    positions = compile_strategy(code).positions(prices)
+    equity = run_backtest(prices["close"] if close is None else close, positions, cost_bps=10,
+                          open_prices=open_prices, **options)["equity"]
+    return equity_metrics(equity)
+
+
+def test_default_is_the_old_behaviour(make):
+    client = make()
+    body = run(client).json()
+    assert body["assumptions"] == {"execution": "close", "borrow_bps": 0.0, "currency": "local"}
+    assert body["metrics"]["total_return"] == pytest.approx(expected("GARAN.IS", MA)["total_return"])
+    same = run(client, execution="close", borrow_bps=0, currency="local").json()
+    assert same["metrics"] == body["metrics"]
+
+
+def test_next_open_uses_the_next_days_open(make):
+    client = make()
+    close = run(client).json()["metrics"]
+    body = run(client, execution="next_open").json()
+    want = expected("GARAN.IS", MA, open_prices=frame("GARAN.IS")["open"], execution="next_open")
+    assert body["metrics"]["total_return"] == pytest.approx(want["total_return"])
+    assert body["metrics"]["sharpe"] == pytest.approx(want["sharpe"])
+    assert body["metrics"]["total_return"] != pytest.approx(close["total_return"])
+    bench = equity_metrics(run_backtest(frame("GARAN.IS")["close"], pd.Series(1, index=INDEX), cost_bps=10,
+                                        open_prices=frame("GARAN.IS")["open"], execution="next_open")["equity"])
+    assert body["benchmark"]["total_return"] == pytest.approx(bench["total_return"])  # al-tut da aynı varsayımla
+
+
+def test_missing_open_prices_fall_back_to_previous_close(make):
+    def with_gaps(ticker, start, end):
+        data = frame(ticker)
+        data.iloc[100:103, data.columns.get_loc("open")] = 0.0
+        return data
+
+    body = run(make(with_gaps), execution="next_open").json()
+    assert any("3 günde açılış fiyatı yoktu" in note for note in body["notes"])
+    assert body["metrics"]["total_return"] is not None
+
+
+def test_borrow_cost_only_hurts_short_positions(make):
+    client = make()
+    free = run(client, code=SHORT).json()["metrics"]["total_return"]
+    paid = run(client, code=SHORT, borrow_bps=500).json()["metrics"]["total_return"]
+    assert paid < free
+    assert paid == pytest.approx(expected("GARAN.IS", SHORT, borrow_bps=500)["total_return"])
+    long_only = run(client, borrow_bps=500).json()["metrics"]["total_return"]
+    assert long_only == pytest.approx(run(client).json()["metrics"]["total_return"])
+
+
+def test_usd_measures_a_lira_asset_in_dollars_but_signals_stay_local(make):
+    client = make()
+    local = run(client).json()
+    usd = run(client, currency="USD").json()
+    garan, kur = frame("GARAN.IS"), frame("USDTRY=X")["close"]
+    want = expected("GARAN.IS", MA, close=garan["close"] / kur)
+    assert usd["metrics"]["total_return"] == pytest.approx(want["total_return"])
+    assert usd["metrics"]["total_return"] < local["metrics"]["total_return"]  # TL değer kaybetti
+    assert usd["metrics"]["trades"] == local["metrics"]["trades"]  # sinyaller yerel fiyattan: pozisyonlar aynı
+    assert usd["trades"] == local["trades"]  # işlem listesi grafikteki (yerel) fiyatlarla
+    assert any("USD" in note for note in usd["notes"])
+    dollar = run(client, symbol="AAPL", currency="USD").json()  # zaten USD: değişmez
+    assert dollar["metrics"] == run(client, symbol="AAPL").json()["metrics"]
+
+
+def test_missing_fx_data_is_a_turkish_error(make):
+    def no_fx(ticker, start, end):
+        if ticker == "USDTRY=X":
+            raise RuntimeError("yok")
+        return frame(ticker)
+
+    response = run(make(no_fx), currency="USD")
+    assert response.status_code == 400 and "kur verisi" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("bad", [{"execution": "yarin"}, {"currency": "EUR"}, {"borrow_bps": -1}, {"borrow_bps": 6000},
+                                 {"bilinmeyen": 1}])
+def test_invalid_assumptions_are_rejected(make, bad):
+    assert run(make(), **bad).status_code == 422
+
+
+def test_batch_rows_use_the_same_assumptions(make):
+    client = make()
+    watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
+    post = lambda **a: client.post("/api/strategy/batch", headers=OWN, json={  # noqa: E731
+        "code": MA, "universe": "İkili", "cost_bps": 10, **({"assumptions": a} if a else {})})
+    plain = post().json()
+    assert plain["assumptions"] == {"execution": "close", "borrow_bps": 0.0, "currency": "local"}
+    body = post(execution="next_open", currency="USD").json()
+    row = next(r for r in body["rows"] if r["symbol"] == "GARAN.IS")
+    single = run(client, execution="next_open", currency="USD").json()
+    assert row["total_return"] == pytest.approx(single["metrics"]["total_return"])
+    assert row["bench_total_return"] == pytest.approx(single["benchmark"]["total_return"])
+    assert body["assumptions"] == {"execution": "next_open", "borrow_bps": 0.0, "currency": "USD"}
+    assert body["summary"]["portfolio"]["total_return"] != pytest.approx(plain["summary"]["portfolio"]["total_return"])
+    assert any("Portföy" in note for note in body["notes"])

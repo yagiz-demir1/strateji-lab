@@ -193,3 +193,72 @@ def test_batch_test_reports_bad_code_in_turkish(app):
     assert "İzin verilmeyen içe aktarma: os" in app.page.inner_text("#toplu-durum")
     assert app.page.locator(BATCH_ROWS).count() == 0
     assert all("400" in problem for problem in app.problems), app.problems
+
+
+# --- G-111: test varsayımları ---------------------------------------------------------------------
+
+def run_single(app):
+    app.page.click("#strateji-test-et")
+    app._wait("() => document.getElementById('strateji-durum').dataset.durum === 'tamam'", None, 60_000,
+              "Strateji testi bitmedi")
+
+
+def test_assumptions_dialog_changes_the_test_and_is_remembered(app):
+    app.open()
+    bodies = []
+    app.page.on("request", lambda request: bodies.append(request.post_data_json)
+                if request.method == "POST" and "/api/strategy/" in request.url else None)
+
+    assert "açılış" in app.page.inner_text("#varsayimlar")  # ekranın varsayılanı: ertesi gün açılışı
+    run_single(app)
+    assert bodies[-1]["assumptions"] == {"execution": "next_open", "borrow_bps": 0, "currency": "local"}
+    assert "ertesi gün açılışı" in app.page.inner_text("#strateji-ozet .baslik")
+    first = app.page.inner_text("#strateji-ozet .kartlar")
+
+    app.page.click("#varsayimlar")
+    app.page.wait_for_selector("#varsayim-penceresi", state="visible")
+    app.page.select_option("#varsayim-islem", "close")
+    app.page.select_option("#varsayim-para", "USD")
+    app.page.fill("#varsayim-odunc", "250")
+    app.page.click("#varsayim-tamam")
+    app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
+    label = app.page.inner_text("#varsayimlar")
+    assert "kapanış" in label and "USD" in label
+
+    run_single(app)
+    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 250, "currency": "USD"}
+    header = app.page.inner_text("#strateji-ozet .baslik")
+    assert "aynı gün kapanışı" in header and "USD" in header and "ödünç 250 bps" in header
+    assert app.page.inner_text("#strateji-ozet .kartlar") != first
+    assert "USD bazında" in app.page.inner_text("#strateji-notlar")
+
+    run_batch(app)  # toplu test de aynı varsayımları kullanır
+    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 250, "currency": "USD"}
+    assert "USD" in app.page.inner_text("#toplu-baslik")
+
+    app.page.reload()
+    app.wait_until_ready()
+    label = app.page.inner_text("#varsayimlar")
+    assert "kapanış" in label and "USD" in label
+    assert app.problems == []
+
+
+def test_assumptions_dialog_cancel_and_invalid_value(app):
+    app.open()
+    before = app.page.inner_text("#varsayimlar")
+    app.page.click("#varsayimlar")
+    app.page.select_option("#varsayim-para", "USD")
+    app.page.click("#varsayim-iptal")
+    app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
+    assert app.page.inner_text("#varsayimlar") == before
+
+    app.page.click("#varsayimlar")
+    assert app.page.input_value("#varsayim-para") == "local"  # iptal edilen seçim geri alınmış
+    app.page.fill("#varsayim-odunc", "9000")
+    app.page.click("#varsayim-tamam")
+    app.page.wait_for_function("() => document.getElementById('varsayim-hata').innerText.includes('0 ile 5000')")
+    assert app.page.is_visible("#varsayim-penceresi")
+    app.page.keyboard.press("Escape")
+    app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
+    assert app.page.inner_text("#varsayimlar") == before
+    assert app.problems == []

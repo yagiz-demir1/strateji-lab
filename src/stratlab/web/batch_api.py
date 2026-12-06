@@ -24,6 +24,7 @@ from stratlab.research.evaluate import evaluate_candidate
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import check_code, run_strategy_code_many
 from stratlab.ui.saved_strategies import MAX_CODE
+from stratlab.web.assumptions import Assumptions, measured
 from stratlab.web.research_api import final_boundary
 
 MAX_SYMBOLS = 150
@@ -36,6 +37,7 @@ class StrategyBatch(BaseModel):
     universe: str
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     params: dict | None = None
+    assumptions: Assumptions = Assumptions()  # test varsayımları (G-111)
 
 
 def _display_name(symbol: str) -> str:
@@ -45,12 +47,15 @@ def _display_name(symbol: str) -> str:
         return symbol
 
 
-def symbol_row(symbol: str, prices: pd.DataFrame, positions: pd.Series, cost_bps: float) -> dict:
-    """Bir sembolün satırı: strateji ve al-tut metrikleri (tek sembol testiyle aynı hesap)."""
-    close = prices["close"]
+def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: float, options: dict | None = None) -> dict:
+    """Bir sembolün satırı: strateji ve al-tut metrikleri (tek sembol testiyle aynı hesap).
+
+    close ölçüm para birimindedir; options `run_backtest`'in varsayım seçenekleridir (G-111).
+    """
+    options = options or {}
     positions = positions.loc[close.index]
-    strategy = equity_metrics(run_backtest(close, positions, cost_bps=cost_bps)["equity"])
-    benchmark = equity_metrics(run_buy_and_hold(close, cost_bps=cost_bps)["equity"])
+    strategy = equity_metrics(run_backtest(close, positions, cost_bps=cost_bps, **options)["equity"])
+    benchmark = equity_metrics(run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"])
     sharpe, bench_sharpe = finite_or_none(strategy["sharpe"]), finite_or_none(benchmark["sharpe"])
     return {
         "symbol": symbol,
@@ -116,7 +121,22 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if not positions:
             raise HTTPException(400, "Strateji hiçbir sembolde çalışmadı.")
 
-        rows = [symbol_row(symbol, development[symbol], series, body.cost_bps) for symbol, series in positions.items()]
+        # G-111: her sembol kendi ölçüm serisiyle (USD çevrimi, açılış fiyatı). Çevrilemeyen sembol hata listesine girer.
+        errors = dict(result.get("errors") or {})
+        notes: list[str] = []
+        rows, measured_frames = [], {}
+        for symbol, series in list(positions.items()):
+            try:
+                close, options, symbol_notes = measured(development[symbol], symbol, body.assumptions, read_daily)
+            except ValueError as exc:
+                errors[symbol] = str(exc)
+                del positions[symbol]
+                continue
+            rows.append(symbol_row(symbol, close, series, body.cost_bps, options))
+            measured_frames[symbol] = development[symbol].assign(close=close)
+            notes += [f"{symbol}: {text}" for text in symbol_notes if "açılış fiyatı yoktu" in text]
+        if not rows:
+            raise HTTPException(400, "Hiçbir sembol test edilemedi: " + "; ".join(errors.values()))
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))
         for row in rows:
             prices = development[row["symbol"]]
@@ -126,7 +146,17 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 "period": "gelistirme", "source": "ekran",
             })
 
-        portfolio = evaluate_candidate({symbol: development[symbol] for symbol in positions}, positions, body.cost_bps)
+        # Portföy özeti kapanış fiyatlarıyla hesaplanır. Ertesi gün açılışı seçiliyse pozisyonlar bir gün
+        # geciktirilir (işlem ertesi günün kapanışında): portföy motorunda açılış fiyatı yok, bu en yakın temkinli hesap.
+        portfolio_positions = positions
+        if body.assumptions.execution == "next_open":
+            portfolio_positions = {symbol: series.shift(1).fillna(0) for symbol, series in positions.items()}
+            notes.append("Portföy özeti: işlemler ertesi günün kapanışında varsayıldı (portföy hesabında açılış fiyatı yok).")
+        if body.assumptions.currency == "USD":
+            notes.append("Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.")
+        if body.assumptions.borrow_bps:
+            notes.append("Portföy özeti ödünç maliyetini içermez; sembol satırları içerir.")
+        portfolio = evaluate_candidate(measured_frames, portfolio_positions, body.cost_bps)
         sharpes = [row["sharpe"] for row in rows if row["sharpe"] is not None]
         bench_sharpes = [row["bench_sharpe"] for row in rows if row["bench_sharpe"] is not None]
         lookahead = result.get("lookahead") or {}
@@ -150,7 +180,9 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 "portfolio": {key: finite_or_none(portfolio["metrics"][key]) for key in SUMMARY_KEYS},
                 "benchmark": {key: finite_or_none(portfolio["benchmark"][key]) for key in SUMMARY_KEYS},
             },
-            "errors": dict(result.get("errors") or {}),
+            "errors": errors,
+            "assumptions": body.assumptions.model_dump(),
+            "notes": notes,
             "failed": failed,
             "lookahead": any(len(days) > 0 for days in looked),
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
