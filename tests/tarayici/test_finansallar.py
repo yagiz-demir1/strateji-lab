@@ -194,6 +194,8 @@ def test_revenue_and_free_cash_flow_charts(app):
     assert app.page.inner_text("#hasilat-birim") == app.page.inner_text("#finansal-birim")  # tabloyla aynı birim
     labels = app.page.locator("#nakit-grafigi text.deger").all_text_contents()
     assert labels == ["40", "65", "80"]  # serbest nakit akışı, milyar
+    # Sağdaki ölçek: zeminde 0, tepede en büyük değeri kapsayan sayı.
+    assert app.page.locator("#nakit-grafigi text.olcek").all_text_contents() == ["0", "20", "40", "60", "80"]
     assert app.page.inner_text("#nakit-notu") == ""  # eksik yıl yok
 
     app.page.click('#finansal-kontroller button[data-donem="quarterly"]')
