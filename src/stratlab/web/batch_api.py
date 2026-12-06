@@ -25,6 +25,7 @@ from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import check_code, run_strategy_code_many
 from stratlab.ui.saved_strategies import MAX_CODE
 from stratlab.web.assumptions import Assumptions, measured
+from stratlab.web.history_api import remember
 from stratlab.web.research_api import final_boundary
 
 MAX_SYMBOLS = 150
@@ -161,6 +162,15 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         bench_sharpes = [row["bench_sharpe"] for row in rows if row["bench_sharpe"] is not None]
         lookahead = result.get("lookahead") or {}
         looked = lookahead.values() if isinstance(lookahead, dict) else [lookahead]
+        start = min(frame.index[0] for frame in development.values()).date().isoformat()
+        end = max(frame.index[-1] for frame in development.values()).date().isoformat()
+        portfolio_metrics = {key: finite_or_none(portfolio["metrics"][key]) for key in SUMMARY_KEYS}
+        portfolio_benchmark = {key: finite_or_none(portfolio["benchmark"][key]) for key in SUMMARY_KEYS}
+        history_id = remember(  # G-117: toplu testin portföy özeti geçmişe yazılır
+            results_db, kind="toplu", strategy=result["name"], target=body.universe, period="gelistirme",
+            cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=result["params"],
+            metrics={**portfolio_metrics, "trades": sum(row["trades"] for row in rows)}, benchmark=portfolio_benchmark,
+            start=start, end=end, code=body.code)
         return {
             "name": result["name"],
             "params": result["params"],
@@ -168,8 +178,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "universe": body.universe,
             "period": "gelistirme",
             "cutoff": boundary.date().isoformat(),
-            "start": min(frame.index[0] for frame in development.values()).date().isoformat(),
-            "end": max(frame.index[-1] for frame in development.values()).date().isoformat(),
+            "start": start,
+            "end": end,
             "rows": rows,
             "summary": {
                 "tested": len(rows),
@@ -177,12 +187,13 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 "median_sharpe": statistics.median(sharpes) if sharpes else None,
                 "median_bench_sharpe": statistics.median(bench_sharpes) if bench_sharpes else None,
                 # Eşit ağırlıklı portföy: her gün pozisyonda olan sembollere eşit pay (araştırma ajanıyla aynı hesap).
-                "portfolio": {key: finite_or_none(portfolio["metrics"][key]) for key in SUMMARY_KEYS},
-                "benchmark": {key: finite_or_none(portfolio["benchmark"][key]) for key in SUMMARY_KEYS},
+                "portfolio": portfolio_metrics,
+                "benchmark": portfolio_benchmark,
             },
             "errors": errors,
             "assumptions": body.assumptions.model_dump(),
             "notes": notes,
+            "history_id": history_id,
             "failed": failed,
             "lookahead": any(len(days) > 0 for days in looked),
             "trials": count_trials(results_db, "gelistirme", source="ekran"),

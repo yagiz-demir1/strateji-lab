@@ -1,0 +1,205 @@
+// Sonuç geçmişi sayfası (G-117): her test (tek sembol, toplu, tarama) kendiliğinden kaydedilir.
+// Burada listelenir; seçilenler yan yana (deflated Sharpe ile) karşılaştırılır; kayıt silinir; kodu editöre açılır.
+
+import { fetchHistory, fetchHistoryItem, deleteHistoryItem, compareHistory } from './api.js';
+import { percent, decimal, tone, isoDay } from './format.js';
+import { $, element, confirmFirst } from './dom.js';
+import { bindPageButton, showPage } from './pages.js';
+import { assumptionsLabel } from './assumptions.js';
+
+const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)' };
+const PERIODS = { gelistirme: 'Geliştirme', final: 'Final' };
+const MAX_COMPARE = 20;
+const DSR_GOOD = 0.95;
+const dateTime = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+
+const page = { rows: [], selected: new Set() };
+
+function setStatus(text, state = 'bos') {
+  const status = $('gecmis-durum');
+  status.textContent = text;
+  status.dataset.durum = state;
+}
+
+function paramsText(params) {
+  const entries = Object.entries(params ?? {});
+  return entries.length ? entries.map(([name, value]) => `${name}=${value}`).join(', ') : '–';
+}
+
+function updateCompareButton() {
+  const count = page.selected.size;
+  const button = $('gecmis-karsilastir');
+  button.disabled = count < 2 || count > MAX_COMPARE;
+  button.textContent = count >= 2 ? `Karşılaştır (${count})` : 'Karşılaştır';
+}
+
+async function openCode(id) {
+  try {
+    const item = await fetchHistoryItem(id);
+    if (!item.code) {
+      setStatus('Bu kayıtta kod saklanmamış.', 'hata');
+      return;
+    }
+    const editor = $('strateji-kodu');
+    editor.value = item.code;
+    editor.dispatchEvent(new Event('input')); // strateji paneli kodu saklar (G-095)
+    showPage(null);
+  } catch (error) {
+    setStatus(error.message, 'hata');
+  }
+}
+
+function actionButton(text, action, onClick) {
+  const button = element('button', 'dugme', text);
+  button.type = 'button';
+  button.dataset.islem = action;
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    onClick(button);
+  });
+  return button;
+}
+
+function renderRows() {
+  const body = $('gecmis-tablosu').querySelector('tbody');
+  if (page.rows.length === 0) {
+    const cell = element('td', 'soluk-not', 'Henüz kayıt yok. Strateji panelinde bir test yapınca burada görünür.');
+    cell.colSpan = 12;
+    const row = element('tr');
+    row.append(cell);
+    body.replaceChildren(row);
+    return;
+  }
+  body.replaceChildren(...page.rows.map((item) => {
+    const row = element('tr');
+    row.dataset.id = String(item.id);
+    row.classList.toggle('secili', page.selected.has(item.id));
+    const box = element('input');
+    box.type = 'checkbox';
+    box.checked = page.selected.has(item.id);
+    box.setAttribute('aria-label', `${item.strategy} kaydını seç`);
+    const toggle = () => {
+      if (page.selected.has(item.id)) page.selected.delete(item.id);
+      else page.selected.add(item.id);
+      box.checked = page.selected.has(item.id);
+      row.classList.toggle('secili', box.checked);
+      updateCompareButton();
+    };
+    box.addEventListener('click', (event) => { event.stopPropagation(); toggle(); });
+    row.addEventListener('click', toggle); // satırın her yeri seçer
+    const pick = element('td');
+    pick.append(box);
+    const actions = element('td', 'islem-hucresi');
+    actions.append(
+      actionButton('Kodu aç', 'ac', () => openCode(item.id)),
+      actionButton('Sil', 'sil', async (button) => {
+        if (!confirmFirst(button, 'Emin misin?')) return;
+        try {
+          await deleteHistoryItem(item.id);
+          page.selected.delete(item.id);
+        } catch (error) {
+          setStatus(error.message, 'hata');
+        }
+        load();
+      }),
+    );
+    row.append(
+      pick,
+      element('td', '', dateTime.format(new Date(item.created_at))),
+      element('td', '', KINDS[item.kind] ?? item.kind),
+      element('td', 'sol', item.strategy),
+      element('td', 'sol', item.target),
+      element('td', item.period === 'final' ? 'uyari' : '', PERIODS[item.period] ?? item.period),
+      element('td', tone(item.metrics.total_return), percent(item.metrics.total_return, true)),
+      element('td', tone(item.benchmark.total_return), percent(item.benchmark.total_return, true)),
+      element('td', item.metrics.sharpe > item.benchmark.sharpe ? 'iyi' : '', decimal(item.metrics.sharpe)),
+      element('td', '', decimal(item.benchmark.sharpe)),
+      element('td', '', String(item.metrics.trades ?? '–')),
+      actions,
+    );
+    return row;
+  }));
+}
+
+async function load() {
+  try {
+    page.rows = await fetchHistory();
+  } catch (error) {
+    setStatus(`Geçmiş okunamadı: ${error.message}`, 'hata');
+    return;
+  }
+  const ids = new Set(page.rows.map((item) => item.id));
+  for (const id of [...page.selected]) if (!ids.has(id)) page.selected.delete(id);
+  setStatus(page.rows.length ? `${page.rows.length} kayıt. Karşılaştırmak için en az iki satır seç.` : '');
+  renderRows();
+  updateCompareButton();
+}
+
+function renderComparison(rows) {
+  const box = $('gecmis-karsilastirma');
+  const table = element('table', 'veri-tablosu');
+  table.id = 'karsilastirma-tablosu';
+  const head = element('tr');
+  for (const title of ['Strateji', 'Hedef', 'Parametreler', 'Varsayımlar', 'Dönem', 'Getiri', 'Al-tut', 'Fark', 'Sharpe',
+    'Al-tut Sharpe', 'Deflated Sharpe', 'Düşüş', 'İşlem']) head.append(element('th', '', title));
+  const thead = element('thead');
+  thead.append(head);
+  const tbody = element('tbody');
+  for (const row of rows) {
+    const dsr = row.deflated_sharpe;
+    const tr = element('tr');
+    tr.dataset.id = String(row.id);
+    tr.append(
+      element('td', 'sol', `${row.strategy} (${KINDS[row.kind] ?? row.kind})`),
+      element('td', 'sol', row.target),
+      element('td', 'sol', paramsText(row.params)),
+      element('td', 'sol', `${assumptionsLabel(row.assumptions)} · ${row.cost_bps} bps`),
+      element('td', '', `${PERIODS[row.period] ?? row.period} ${isoDay(row.start)} – ${isoDay(row.end)}`),
+      element('td', tone(row.total_return), percent(row.total_return, true)),
+      element('td', tone(row.bench_total_return), percent(row.bench_total_return, true)),
+      element('td', tone(row.excess_return), percent(row.excess_return, true)),
+      element('td', row.beat ? 'iyi' : '', decimal(row.sharpe)),
+      element('td', '', decimal(row.bench_sharpe)),
+      element('td', dsr === null ? '' : (dsr >= DSR_GOOD ? 'iyi' : ''), decimal(dsr)),
+      element('td', row.max_drawdown < 0 ? 'asagi' : '', percent(row.max_drawdown)),
+      element('td', '', String(row.trades ?? '–')),
+    );
+    tbody.append(tr);
+  }
+  table.append(thead, tbody);
+  const trials = Math.max(...rows.map((row) => row.n_trials));
+  const sameTarget = new Set(rows.map((row) => `${row.target}|${row.period}|${row.start}|${row.end}`)).size === 1;
+  const notes = [
+    element('p', 'soluk-not', `Deflated Sharpe: yapılan deneme sayısı (${trials}) hesaba katılınca sonucun gerçek olma olasılığı; `
+      + `${decimal(DSR_GOOD)} ve üstü güçlü. "–": kayıtta günlük istatistik yok (toplu test ve tarama) ya da karşılaştıracak ikinci kayıt yok.`),
+  ];
+  if (!sameTarget) {
+    notes.push(element('p', 'uyari-kutusu', 'Bu kayıtların hedefi ya da dönemi farklı: getiriler doğrudan karşılaştırılamaz. '
+      + 'Her satırı kendi al-tut sonucuyla ("Fark") değerlendir.'));
+  }
+  const close = element('button', 'dugme', 'Karşılaştırmayı kapat');
+  close.type = 'button';
+  close.id = 'karsilastirma-kapat';
+  close.addEventListener('click', () => { box.hidden = true; });
+  const wrap = element('div', 'tablo-cercevesi');
+  wrap.append(table);
+  box.replaceChildren(element('div', 'kucuk-baslik', 'Karşılaştırma'), wrap, ...notes, close);
+  box.hidden = false;
+}
+
+async function compare() {
+  const ids = page.rows.filter((item) => page.selected.has(item.id)).map((item) => item.id); // ekrandaki sırayla
+  try {
+    renderComparison(await compareHistory(ids));
+    setStatus('');
+  } catch (error) {
+    setStatus(error.message, 'hata');
+    load();
+  }
+}
+
+export function setupHistoryPage() {
+  bindPageButton('gecmis', load); // sayfa her açıldığında liste yenilenir (geri/ileri tuşuyla da)
+  $('gecmis-geri').addEventListener('click', () => showPage(null));
+  $('gecmis-karsilastir').addEventListener('click', compare);
+}

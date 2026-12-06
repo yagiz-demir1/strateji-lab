@@ -24,6 +24,7 @@ from stratlab.strategies.sandbox import check_code, run_strategy_code_grid
 from stratlab.ui.saved_strategies import MAX_CODE
 from stratlab.validation.code_sweep import sweep_report
 from stratlab.web.assumptions import Assumptions, measured
+from stratlab.web.history_api import remember
 from stratlab.web.research_api import final_boundary
 
 MAX_PARAMS = 4
@@ -105,6 +106,10 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             })
         if report["walk_forward"] is None:
             notes.append("Kayan pencere hesaplanamadı: en az 4 yıllık geliştirme verisi gerekir (3 yıl eğitim + 1 yıl test).")
+        history_id = remember(  # G-117: taramanın en iyi kombinasyonu geçmişe yazılır
+            results_db, kind="tarama", strategy=result["name"], target=body.symbol, period="gelistirme",
+            cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=report["best"]["params"],
+            metrics=report["best"], benchmark=report["benchmark"], start=start, end=end, code=body.code)
         return {
             "name": result["name"],
             "direction": result["direction"],
@@ -120,4 +125,5 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             **report,
             "lookahead": len(result["lookahead"]) > 0,
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
+            "history_id": history_id,
         }
