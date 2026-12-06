@@ -106,7 +106,7 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 **Örnek girdi → çıktı:** `record_result(db, {...})` → `1`; `list_results(db)[0]["strategy"]` → `"Ortalama kesişimi"`; `comparison(db, [1])[0]["excess_return"]` → `0.12`.
 
-## [ ] G-115: Dış veri katmanı: yayın tarihli makro seriler (`data/macro.py`)
+## [x] G-115: Dış veri katmanı: yayın tarihli makro seriler (`data/macro.py`)
 
 **Hedef:** Enflasyon gibi dış seriler **yayın tarihiyle** saklansın ve "o gün bilinen değer" sorulabilsin; böylece testler ve ileride nedensellik sınamaları geleceğe bakmaz. Sermaye eğrisi enflasyondan arındırılabilsin (reel getiri). Bu görev saf Python katmanını yazar; gerçek veriyi indiren iş akışı ve ekran ayrı görevde (Claude).
 
