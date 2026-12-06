@@ -9,6 +9,7 @@ import duckdb
 import pandas as pd
 
 from stratlab.data.loader import load_prices
+from stratlab.data.filenames import safe_stem
 
 
 def _get_root(root: str | Path | None = None) -> Path:
@@ -20,7 +21,7 @@ def _get_root(root: str | Path | None = None) -> Path:
 
 def store_path(symbol: str, timeframe: str = "1d", root: str | Path | None = None) -> Path:
     """Sembolün depodaki dosyasının yolu (dosya olmayabilir). Web arka ucu verinin yaşına buradan bakar."""
-    return _get_root(root) / timeframe / f"{urllib.parse.quote(symbol, safe='')}.parquet"
+    return _get_root(root) / timeframe / f"{safe_stem(urllib.parse.quote(symbol, safe=''))}.parquet"
 
 
 def write_prices(symbol: str, df: pd.DataFrame, timeframe: str = "1d", root: str | Path | None = None) -> None:
@@ -33,7 +34,7 @@ def write_prices(symbol: str, df: pd.DataFrame, timeframe: str = "1d", root: str
     tf_dir = base / timeframe
     tf_dir.mkdir(parents=True, exist_ok=True)
 
-    safe_symbol = urllib.parse.quote(symbol, safe="")
+    safe_symbol = safe_stem(urllib.parse.quote(symbol, safe=""))
     final_path = tf_dir / f"{safe_symbol}.parquet"
 
     out_df = df.copy()
@@ -59,7 +60,7 @@ def write_prices(symbol: str, df: pd.DataFrame, timeframe: str = "1d", root: str
 def read_prices(symbol: str, start: str | None = None, end: str | None = None, timeframe: str = "1d", root: str | Path | None = None) -> pd.DataFrame:
     """Depodan belirtilen sembol ve zaman dilimi için [start, end) aralığındaki veriyi okur."""
     base = _get_root(root)
-    safe_symbol = urllib.parse.quote(symbol, safe="")
+    safe_symbol = safe_stem(urllib.parse.quote(symbol, safe=""))
     path = base / timeframe / f"{safe_symbol}.parquet"
 
     if not path.is_file():

@@ -1,4 +1,4 @@
-"""Strateji Laboratuvarı'nı bilgisayardan kaldırır (Windows'ta `kaldir.bat` çalıştırır).
+"""Vela'yı (eski adıyla Strateji Laboratuvarı) bilgisayardan kaldırır (Windows'ta `kaldir.bat` çalıştırır).
 
 Silinenler (önce liste gösterilir, "SIL" yazılmadan hiçbir şey silinmez):
   1. Çalışıyorsa arayüz sunucuları kapatılır: 8000'deki web arayüzü ve (eski kurulumdan açık kaldıysa) 8501'deki
@@ -11,7 +11,7 @@ Silinenler (önce liste gösterilir, "SIL" yazılmadan hiçbir şey silinmez):
   4. Proje klasörünün tamamı: kod, indirilen fiyatlar (.cache), sonuç veritabanı (results), kaydedilen stratejiler
      ve izleme listeleri (veri), Git geçmişi (.git).
 
-Güvenlik: silinecek klasör gerçekten bu proje mi diye bakılır (pyproject.toml'da `name = "stratlab"`, baslat.bat,
+Güvenlik: silinecek klasör gerçekten bu proje mi diye bakılır (pyproject.toml'da `name = "stratlab"`, kur.bat,
 src/stratlab). Değilse ya da klasör ev klasörü, masaüstü, belgeler, indirilenler ya da bir sürücünün kökü ise
 hiçbir şey silinmez.
 
@@ -32,6 +32,7 @@ from typing import Callable
 
 # Windows'un kısayol aracı (WScript.Shell) dil ayarına göre "ı"yı "i" yapabiliyordu (01.12); eski adlar da aranır.
 SHORTCUT_NAMES = (
+    "Vela.lnk",  # 06.12'den beri programın adı
     "Strateji Laboratuvarı.lnk", "Strateji Laboratuvarı - Sonuçları güncelle.lnk",
     "Strateji Laboratuvari.lnk", "Strateji Laboratuvari - Sonuçlari güncelle.lnk",
 )
@@ -63,9 +64,9 @@ def check_root(root: Path) -> Path:
     root = root.resolve()
     pyproject = root / "pyproject.toml"
     is_project = (pyproject.is_file() and 'name = "stratlab"' in pyproject.read_text(encoding="utf-8")
-                  and (root / "baslat.bat").is_file() and (root / "src" / "stratlab").is_dir())
+                  and (root / "kur.bat").is_file() and (root / "src" / "stratlab").is_dir())
     if not is_project:
-        raise ValueError(f"{root} Strateji Laboratuvarı klasörü gibi görünmüyor; hiçbir şey silinmedi.")
+        raise ValueError(f"{root} Vela klasörü gibi görünmüyor; hiçbir şey silinmedi.")
     if root.parent == root or root in protected_folders():
         raise ValueError(f"{root} korunan bir klasör (sürücü kökü, ev klasörü, masaüstü ...); hiçbir şey silinmedi.")
     return root
@@ -161,7 +162,7 @@ def main(argv: list[str] | None = None, input_fn: Callable[[str], str] = input,
         input_fn("Kapatmak için Enter'a basın.")
         return 1
 
-    print("Strateji Laboratuvarı bilgisayardan kaldırılacak. Silinecekler:\n")
+    print("Vela bilgisayardan kaldırılacak. Silinecekler:\n")
     print(f"  - Proje klasörünün tamamı: {plan.root}")
     for item in plan.user_data:
         print(f"      içinde: {item}")
@@ -194,7 +195,7 @@ def main(argv: list[str] | None = None, input_fn: Callable[[str], str] = input,
         print(f"Klasör tamamen silinemedi ({err}). Açık pencereleri kapatıp {plan.root} klasörünü elle silin.")
         input_fn("Kapatmak için Enter'a basın.")
         return 1
-    print(f"Silindi: {plan.root}\n\nStrateji Laboratuvarı kaldırıldı.")
+    print(f"Silindi: {plan.root}\n\nVela kaldırıldı.")
     input_fn("Kapatmak için Enter'a basın.")
     return 0
 

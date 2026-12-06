@@ -13,6 +13,7 @@ from typing import Any, Callable
 import pandas as pd
 
 from stratlab.data.symbols import get_symbol
+from stratlab.data.filenames import safe_stem
 
 # Sabit kalem tanımları (kod -> (Türkçe başlık, Yahoo satır adı))
 ITEMS = {
@@ -91,7 +92,7 @@ def get_financials(
     else:
         cache_dir = Path(cache_dir)
 
-    cache_path = cache_dir / f"{symbol}_{period}.json"
+    cache_path = cache_dir / f"{safe_stem(symbol)}_{period}.json"
     
     # Önbellek kontrolü
     if cache_path.is_file():

@@ -107,7 +107,7 @@ def save_card(name: str, giris: str, cikis: str, yon: str, hypothesis: str, dire
     Ad boşsa veya geçersiz karakter içeriyorsa, yön geçersizse ya da aynı isimde
     kart varsa ValueError fırlatır. Kayıt öncesi formülleri doğrular.
     """
-    # Windows'un dosya adında kabul etmediği karakterler de yasak (StratejiLab.exe; Claude incelemesi).
+    # Windows'un dosya adında kabul etmediği karakterler de yasak (Vela.exe; Claude incelemesi).
     if not name.strip() or any(c in name for c in '/\\:*?"<>|') or ".." in name:
         raise ValueError("Geçersiz kart adı.")
     if yon not in ("uzun", "kisa"):

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "stratlab"
 version = "0.1.0"
-description = "Strateji Laboratuvarı: yatırım stratejilerini kaydeden, test eden ve karşılaştıran araştırma sistemi"
+description = "Vela (eski adı Strateji Laboratuvarı): yatırım stratejilerini kaydeden, test eden ve karşılaştıran araştırma sistemi"
 requires-python = ">=3.11"
 
 [tool.setuptools.packages.find]

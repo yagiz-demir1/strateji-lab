@@ -43,7 +43,8 @@ const chart = createChart($('grafik'), {
     background: { type: ColorType.Solid, color: '#0b0b0b' },
     textColor: '#b3b3b3',
     fontFamily: 'Inter, system-ui, sans-serif',
-    attributionLogo: true,
+    // Atıf sayfanın altındaki satırla veriliyor (lisans: atıf metni + tradingview.com bağlantısı); grafikte logo yok (Yağız, 06.12).
+    attributionLogo: false,
   },
   grid: { vertLines: { color: '#1c1c1c' }, horzLines: { color: '#1c1c1c' } },
   rightPriceScale: { borderColor: '#2e2e2e', scaleMargins: { top: 0.12, bottom: 0.22 } },

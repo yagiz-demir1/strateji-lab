@@ -80,7 +80,7 @@ jobs:
         env:
           STRATLAB_TARAYICI_ZORUNLU: "1"
         run: |
-          bash setup.sh > /tmp/kurulum.txt 2>&1
+          bash araclar/gelistirme_kurulum.sh > /tmp/kurulum.txt 2>&1
           set -o pipefail
           python -m pytest -q 2>&1 | tail -n 25 | tee /tmp/testler.txt
 

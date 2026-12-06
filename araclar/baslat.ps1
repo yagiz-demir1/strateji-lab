@@ -1,4 +1,4 @@
-﻿# Strateji Laboratuvarı başlatıcısı (Windows). baslat.bat bu dosyayı çalıştırır.
+﻿# Vela başlatıcısı (Windows). baslat_web.bat (masaüstü kısayolu) bu dosyayı çalıştırır.
 #
 # Yaptıkları, sırayla:
 #   1. Arayüz zaten açıksa sadece uygulama penceresini açar.
@@ -115,7 +115,7 @@ if ($SadeceKur) {
 
 # 5. Arayüz: pencere arka planda, sunucu bu pencerede
 Write-Host ""
-Write-Host "Strateji Laboratuvarı açılıyor: $Url" -ForegroundColor Green
+Write-Host "Vela açılıyor: $Url" -ForegroundColor Green
 Write-Host "Kapatmak için bu pencereyi kapatın."
 $pencere = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"", "-SadecePencere")
 Start-Process powershell -WindowStyle Hidden -ArgumentList $pencere

@@ -105,13 +105,13 @@ def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(
                 if request.url.endswith("/api/research/start") else None)
     open_research(app)
     app.page.click("#arastirma-ayarlar-dugmesi")
-    assert "ertesi gün açılışı" in app.page.inner_text("#arastirma-varsayim-ozeti")
+    assert "aynı gün kapanışı" in app.page.inner_text("#arastirma-varsayim-ozeti")
     assert "nakit faizli" in app.page.inner_text("#arastirma-varsayim-ozeti")
     app.page.click("#arastirma-ayarlar-dugmesi")  # run_research ayarları yeniden açar
     run_research(app)
-    assert bodies[-1]["assumptions"] == {"execution": "next_open", "borrow_bps": 0, "currency": "local", "cash": "rate"}
+    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 0, "currency": "local", "cash": "rate"}
     status = app.page.inner_text("#arastirma-durum")
-    assert "Varsayımlar: ertesi gün açılışı · nakit faizli" in status
+    assert "Varsayımlar: aynı gün kapanışı · nakit faizli" in status
 
     evaluated = app.page.locator("#aday-tablosu tbody tr[data-aday]").count()
     compared = app.page.locator("#aday-tablosu tbody tr.karsilastirma-satiri")
@@ -120,7 +120,7 @@ def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(
 
     select_row(app, "Ortalama üstü")
     detail = app.page.inner_text("#aday-detay")
-    assert "Faizsiz hesapla: getiri" in detail and "ertesi günün kapanışında" in detail
+    assert "Faizsiz hesapla: getiri" in detail  # "ertesi günün kapanışında" notu sadece açılış varsayımında
 
     app.page.uncheck("#arastirma-karsilastir")
     assert app.page.locator("#aday-tablosu tbody tr.karsilastirma-satiri").count() == 0

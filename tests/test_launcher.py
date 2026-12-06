@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_bat_files_call_existing_scripts():
     """.bat dosyaları var olan PowerShell betiklerini çağırır."""
-    for bat, script in [("baslat.bat", "baslat.ps1"), ("baslat_web.bat", "baslat.ps1"), ("kur.bat", "kur.ps1")]:
+    for bat, script in [("baslat_web.bat", "baslat.ps1"), ("kur.bat", "kur.ps1")]:
         text = (ROOT / bat).read_text(encoding="ascii")
         assert f"araclar\\{script}" in text
         assert (ROOT / "araclar" / script).is_file()
@@ -54,7 +54,7 @@ def test_installer_installs_tests_and_adds_exactly_one_shortcut():
 
     shortcuts = (ROOT / "araclar" / "kisayol_olustur.ps1").read_text(encoding="utf-8-sig")
     calls = [line for line in shortcuts.splitlines() if line.startswith("New-Kisayol ")]
-    assert len(calls) == 1 and '"Strateji Laboratuvarı"' in calls[0] and "baslat_web.bat" in calls[0]
+    assert len(calls) == 1 and '"Vela"' in calls[0] and "baslat_web.bat" in calls[0]
     for old in ("Strateji Laboratuvarı - Sonuçları güncelle", "Strateji Laboratuvari - Sonuçlari güncelle",
                 "Strateji Laboratuvari"):  # ikinci kısayol ve "ı"sı "i" olmuş eski adlar
         assert f'"{old}"' in shortcuts
@@ -83,7 +83,7 @@ def test_uninstaller_removes_the_installer_shortcut():
     sys.modules.setdefault("kaldir", module)  # dataclass için gerekli
     spec.loader.exec_module(sys.modules["kaldir"])
     names = sys.modules["kaldir"].SHORTCUT_NAMES
-    assert "Strateji Laboratuvarı.lnk" in names
+    assert "Vela.lnk" in names and "Strateji Laboratuvarı.lnk" in names  # yeni ad ve eski adlar (06.12)
     assert "Strateji Laboratuvari.lnk" in names  # eski kurulumlarda "ı" → "i" olmuş ad
 
 
@@ -96,7 +96,22 @@ def test_readme_has_a_single_install_section():
     assert "## Kaldırma" in headings
     section = readme.split("## Kurulum", 1)[1].split("\n## ", 1)[0]
     assert "kur.bat" in section
-    for old in ("StratejiLab.exe", "Artifacts", "baslat_web.bat"):  # ikinci kurulum yolu talimatı yok
+    for old in ("Vela.exe", "StratejiLab.exe", "Artifacts", "baslat_web.bat"):  # ikinci kurulum yolu talimatı yok
         assert old not in section, old
     for old in ("masaustu_kisayolu_olustur", "Sonuçları güncelle", "## Windows programı"):
         assert old not in readme, old
+
+
+def test_root_has_one_installer_and_one_uninstaller():
+    """Kök klasörde tek kurma (kur.bat) ve tek kaldırma (kaldir.bat) var; başlatıcı sadece kısayolun açtığı dosya (06.12, Yağız)."""
+    scripts = sorted(p.name for p in ROOT.iterdir() if p.is_file() and p.suffix.lower() in {".bat", ".cmd", ".ps1", ".sh", ".exe"})
+    assert scripts == ["baslat_web.bat", "kaldir.bat", "kur.bat"], scripts
+    assert (ROOT / "araclar" / "gelistirme_kurulum.sh").is_file()  # geliştirme ortamı (GitHub, ajan) araçlarda
+
+
+def test_chart_attribution_stays_in_the_page_footer():
+    """Lightweight Charts lisansı: atıf metni ve tradingview.com bağlantısı sayfada kalmalı (grafikte logo yok, 06.12)."""
+    static = ROOT / "src" / "stratlab" / "web" / "static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    assert 'href="https://www.tradingview.com/"' in html and "Copyright © TradingView, Inc." in html
+    assert (static / "vendor" / "NOTICE.txt").is_file() and (static / "vendor" / "LIGHTWEIGHT-CHARTS-LICENSE.txt").is_file()

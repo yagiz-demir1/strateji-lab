@@ -5,9 +5,10 @@
 import { $ } from './dom.js';
 
 const KEY = 'stratlab.varsayimlar';
-// Ekranın varsayılanı ertesi gün açılışı: sinyal kapanışta görülür, en erken ertesi gün açılışta işlem yapılabilir.
+// Ekranın varsayılanı aynı gün kapanışı (Yağız, 06.12): eski BIST verisinde açılış fiyatı çoğu gün eksik.
+// Ertesi gün açılışı daha gerçekçidir (sinyal kapanışta görülür) ve seçilebilir.
 // Boştaki nakit faiz kazanır ve Sharpe faize göre ölçülür (G-122): faiz yüksekken (TRY) faizsiz hesap yanıltır.
-const DEFAULTS = { execution: 'next_open', borrow_bps: 0, currency: 'local', cash: 'rate' };
+const DEFAULTS = { execution: 'close', borrow_bps: 0, currency: 'local', cash: 'rate' };
 const CASH = ['rate', 'none'];
 const EXECUTIONS = { next_open: 'ertesi gün açılışı', close: 'aynı gün kapanışı' };
 const SHORT_EXECUTIONS = { next_open: 'açılış', close: 'kapanış' };

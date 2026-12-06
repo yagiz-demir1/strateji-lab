@@ -1,9 +1,9 @@
-"""StratejiLab.exe'yi oluşturur (PyInstaller): Python ve kütüphaneler programın içinde, kurulum gerekmez.
+"""Vela.exe'yi oluşturur (PyInstaller): Python ve kütüphaneler programın içinde, kurulum gerekmez.
 
 GitHub'da `.github/workflows/windows-exe.yml` çalıştırır. Elle (Windows'ta, depo kökünden):
     pip install -r requirements.txt -r requirements-exe.txt
     python araclar/exe_olustur.py
-Çıktı: dist/StratejiLab.exe. Deneme: dist/StratejiLab.exe --test
+Çıktı: dist/Vela.exe. Deneme: dist/Vela.exe --test
 
 Web arayüzünün kullanmadığı ağır paketler (Streamlit, plotly …) programa alınmaz.
 """
@@ -14,14 +14,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "StratejiLab"
+NAME = "Vela"
+ICON = ROOT / "araclar" / "vela.ico"
 
 
 def pyinstaller_args() -> list[str]:
     sep = os.pathsep  # --add-data "kaynak<ayraç>hedef": Windows'ta ";" , diğerlerinde ":"
     args = [
         str(ROOT / "src" / "stratlab" / "web" / "masaustu.py"),
-        "--name", NAME, "--onefile", "--console", "--noconfirm", "--clean",
+        "--name", NAME, "--icon", str(ICON), "--onefile", "--console", "--noconfirm", "--clean",
         "--paths", str(ROOT / "src"),
         "--add-data", f"{ROOT / 'src' / 'stratlab' / 'web' / 'static'}{sep}stratlab/web/static",
         "--add-data", f"{ROOT / 'veri' / 'semboller.csv'}{sep}veri",

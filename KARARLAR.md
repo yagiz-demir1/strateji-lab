@@ -838,3 +838,9 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karşılaştırma ayrı API değil (G-131):** her strateji var olan toplu test yoluyla çalışır; deneme sayımı, geçmiş kaydı ve varsayımlar toplu testle aynı kalır. Strateji başına deflated Sharpe gösterilmez (toplu kayıtta günlük istatistik yok).
 - **Web ekranında karşılığı olmayanlar listesi (2026-12-06 · G-107) kapandı:** karşılaştırma G-131, hazır stratejiler ve kural kurucu G-129, işlem seçenekleri G-111/G-122.
 
+
+## 2026-12-06 · Tek kurma, tek kaldırma (Yağız'ın isteği)
+
+- **İstek:** "1 tane kurma, 1 tane de silme olsun." Depo kökünde iki başlatıcı (`baslat.bat`, `baslat_web.bat`) ve bir `setup.sh` vardı; kurulum dosyası gibi görünüp karışıyordu.
+- **Karar:** Windows'ta kök klasörde sadece `kur.bat` (kurma), `kaldir.bat` (kaldırma) ve kısayolun açtığı `baslat_web.bat` kalır. `baslat.bat` silindi (aynı işi yapıyordu; kurulu kısayollar `baslat_web.bat`'ı gösteriyor, o yüzden ona dokunulmadı). Kaldırıcının proje işareti `kur.bat` oldu. `setup.sh` → `araclar/gelistirme_kurulum.sh` (sadece GitHub, ajan ve Mac/Linux geliştirme ortamı; Windows kullanıcısı için değil).
+- **Windows programı (exe)** ayrı bir kurulum değil: GitHub'da üretilir, kurulum gerektirmez, README'de yok.

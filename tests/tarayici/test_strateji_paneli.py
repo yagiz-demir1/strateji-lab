@@ -209,10 +209,10 @@ def test_assumptions_dialog_changes_the_test_and_is_remembered(app):
     app.page.on("request", lambda request: bodies.append(request.post_data_json)
                 if request.method == "POST" and "/api/strategy/" in request.url else None)
 
-    assert "açılış" in app.page.inner_text("#varsayimlar")  # ekranın varsayılanı: ertesi gün açılışı
+    assert "kapanış" in app.page.inner_text("#varsayimlar")  # ekranın varsayılanı: aynı gün kapanışı (06.12)
     run_single(app)
-    assert bodies[-1]["assumptions"] == {"execution": "next_open", "borrow_bps": 0, "currency": "local", "cash": "rate"}
-    assert "ertesi gün açılışı" in app.page.inner_text("#strateji-ozet .baslik")
+    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 0, "currency": "local", "cash": "rate"}
+    assert "aynı gün kapanışı" in app.page.inner_text("#strateji-ozet .baslik")
     first = app.page.inner_text("#strateji-ozet .kartlar")
 
     app.page.click("#varsayimlar")
@@ -288,7 +288,7 @@ def test_sweep_suggests_a_grid_and_lists_every_combination(app):
     run_sweep(app)
 
     assert bodies[-1]["grid"] == {"hizli": [10, 20, 30], "yavas": [25, 50, 75]}
-    assert bodies[-1]["assumptions"]["execution"] == "next_open"  # test varsayımları taramada da geçerli
+    assert bodies[-1]["assumptions"]["execution"] == "close"  # test varsayımları taramada da geçerli
     assert bodies[-1]["symbol"] == app.page.evaluate("() => decodeURIComponent(location.hash.slice(1).split('/')[0])")
     assert app.page.locator(SWEEP_ROWS).count() == 9
     headers = app.page.locator("#param-tablosu thead th").all_text_contents()

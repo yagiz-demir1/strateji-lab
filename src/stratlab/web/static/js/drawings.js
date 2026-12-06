@@ -1,5 +1,7 @@
 // Çizim araçları (G-096, G-100): trend çizgisi, yatay çizgi, paralel kanal, Fibonacci, ölçüm, dikdörtgen, metin;
 // seçme, taşıma, silme; kilitle, gizle, hepsini sil; mıknatıs.
+// 06.12 (Yağız): çizgi türleri soldaki tek "Çizgiler" düğmesinin küçük menüsünde (trend, ışın, uzatılmış, yatay,
+// yatay ışın, dikey, kanal); seçili çizimin rengi ve kalınlığı grafiğin üstündeki küçük çubuktan değişir.
 //
 // Çizimler mum serisine bağlı bir "series primitive" ile çizilir (Lightweight Charts v5). Fare etkileşimini bu
 // modül yönetir: çizim aracı seçiliyken ya da imleç bir çizimin üstündeyken basış grafiğe iletilmez (grafik
@@ -9,7 +11,7 @@
 // Testler için #grafik üzerinde: data-cizim-sayisi, data-secili-cizim, data-cizim-araci, data-cizimler-gizli.
 
 import {
-  timeToLogical, logicalToTime, hitTest, fibLevels, measure, channelLines, snapToBar,
+  timeToLogical, logicalToTime, hitTest, fibLevels, measure, channelLines, snapToBar, extendSegment,
 } from './drawing-geometry.js';
 import { fetchDrawings, saveDrawings } from './api.js';
 
@@ -29,7 +31,17 @@ const TOOLS = {
   olcum: { points: 2, color: '#26a69a' },
   dikdortgen: { points: 2, color: '#9c27b0' },
   metin: { points: 1, color: '#d6d6d6' },
+  isin: { points: 2, color: '#2962ff' },
+  uzatilmis: { points: 2, color: '#2962ff' },
+  'yatay-isin': { points: 1, color: '#f5d27a' },
+  dikey: { points: 1, color: '#b3b3b3' },
 };
+// Soldaki "Çizgiler" menüsündeki araçlar (menü düğmesi seçili olanın simgesini gösterir).
+const LINE_TOOLS = new Set(['trend', 'isin', 'uzatilmis', 'yatay', 'yatay-isin', 'dikey', 'kanal']);
+const HORIZONTAL = new Set(['yatay', 'yatay-isin']);
+const NO_HANDLES = new Set(['yatay', 'dikey']); // bütün genişlikte/yükseklikte: uç noktası gösterilmez
+export const PALETTE = ['#2962ff', '#26a69a', '#ef5350', '#f5d27a', '#ff9800', '#9c27b0', '#d6d6d6', '#ffffff'];
+export const WIDTHS = [1, 2, 3, 4];
 
 const ratioFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 });
 const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -88,6 +100,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   let textEditor = null;
 
   const timeScale = () => chart.timeScale();
+  const lineMenuButton = document.getElementById('cizgi-menusu-dugmesi');
+  const lineMenu = document.getElementById('cizgi-menusu');
+  const styleBar = document.getElementById('cizim-stili');
   const find = (id) => state.drawings.find((drawing) => drawing.id === id);
 
   // --- Koordinat dönüşümü ------------------------------------------------------
@@ -131,6 +146,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
         .map((level) => ({ ...level, y: series.priceToCoordinate(level.price) }))
         .filter((level) => level.y !== null);
     }
+    if ((type === 'isin' || type === 'uzatilmis') && points.length === 2) {
+      shape.segment = extendSegment(points[0], points[1], { back: type === 'uzatilmis', forward: true });
+    }
     if (type === 'olcum') shape.info = measure(drawing.points[0], drawing.points[1], barsBetween(drawing.points[0], drawing.points[1]));
     if (type === 'metin') shape.box = textBox(drawing.text ?? '', points[0]);
     shape.type = type;
@@ -166,12 +184,23 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     context.fillText(text, x + 5, y - 2);
   }
 
-  function drawShape(context, shape, width) {
+  function drawShape(context, shape, width, height) {
     const [a, b] = shape.points;
     context.strokeStyle = shape.color;
     switch (shape.type) {
       case 'yatay':
         line(context, { x: 0, y: a.y }, { x: width, y: a.y });
+        break;
+      case 'yatay-isin':
+        line(context, a, { x: width, y: a.y });
+        break;
+      case 'dikey':
+        line(context, { x: a.x, y: 0 }, { x: a.x, y: height });
+        break;
+      case 'isin':
+      case 'uzatilmis':
+        if (shape.segment) line(context, shape.segment[0], shape.segment[1]);
+        else if (b) line(context, a, b);
         break;
       case 'trend':
         line(context, a, b);
@@ -229,19 +258,21 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     }
   }
 
-  function drawAll(context, width) {
+  function drawAll(context, width, height) {
     for (const shape of shapes) {
       const selected = shape.id === state.selected || shape.id === '__onizleme';
       context.save();
-      context.lineWidth = selected ? 2.5 : (shape.type === 'fib' ? 1 : 2);
-      drawShape(context, shape, width);
+      const base = shape.source?.width ?? (shape.type === 'fib' ? 1 : 2);
+      context.lineWidth = selected ? base + 0.5 : base;
+      drawShape(context, shape, width, height);
       if (selected && shape.type === 'metin') {
         const box = shape.box;
         context.strokeStyle = '#8f8f8f';
         context.lineWidth = 1;
         context.strokeRect(box.x - 3, box.y - 2, box.width + 6, box.height + 4);
-      } else if (selected && shape.type !== 'yatay') {
+      } else if (selected && !NO_HANDLES.has(shape.type)) {
         context.strokeStyle = shape.color;
+        context.lineWidth = 2;
         for (const point of shape.points) {
           context.beginPath();
           context.arc(point.x, point.y, 4.5, 0, 2 * Math.PI);
@@ -257,12 +288,12 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   const paneView = {
     zOrder: () => 'top',
     renderer: () => ({
-      draw: (target) => target.useMediaCoordinateSpace(({ context, mediaSize }) => drawAll(context, mediaSize.width)),
+      draw: (target) => target.useMediaCoordinateSpace(({ context, mediaSize }) => drawAll(context, mediaSize.width, mediaSize.height)),
     }),
   };
 
   function axisViews() {
-    return shapes.filter((shape) => shape.type === 'yatay').map((shape) => ({
+    return shapes.filter((shape) => HORIZONTAL.has(shape.type)).map((shape) => ({
       coordinate: () => shape.points[0].y,
       text: () => formatPrice(shape.source.points[0].price),
       textColor: () => '#0b0b0b',
@@ -297,6 +328,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   // --- Durum ve kayıt ----------------------------------------------------------
 
   function updateDataset() {
+    renderStyleBar();
     container.dataset.cizimSayisi = String(state.drawings.length);
     container.dataset.seciliCizim = state.selected ?? '';
     container.dataset.cizimAraci = state.tool;
@@ -309,8 +341,11 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   function payload() {
-    return state.drawings.map(({ id, type, color, points, text }) => (
-      type === 'metin' ? { id, type, color, points, text } : { id, type, color, points }));
+    return state.drawings.map(({ id, type, color, points, text, width }) => {
+      const item = type === 'metin' ? { id, type, color, points, text } : { id, type, color, points };
+      if (width !== undefined && type !== 'metin') item.width = width;
+      return item;
+    });
   }
 
   function save() {
@@ -412,7 +447,60 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       button.classList.toggle('secili', active);
       button.setAttribute('aria-pressed', String(active));
     }
+    if (lineMenuButton) {
+      const isLine = LINE_TOOLS.has(tool);
+      lineMenuButton.classList.toggle('secili', isLine);
+      lineMenuButton.setAttribute('aria-pressed', String(isLine));
+      if (isLine) {
+        const item = lineMenu.querySelector(`[data-arac="${tool}"] svg`);
+        const icon = lineMenuButton.querySelector('svg');
+        if (item && icon) icon.replaceWith(item.cloneNode(true));
+        lineMenuButton.dataset.secim = tool;
+      }
+    }
+    closeLineMenu();
     refresh();
+  }
+
+  function openLineMenu() {
+    lineMenu.hidden = false;
+    lineMenuButton.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeLineMenu() {
+    if (!lineMenu || lineMenu.hidden) return;
+    lineMenu.hidden = true;
+    lineMenuButton.setAttribute('aria-expanded', 'false');
+  }
+
+  // --- Seçili çizimin rengi ve kalınlığı (06.12) -----------------------------------
+
+  function selectedDrawing() {
+    return state.selected ? find(state.selected) : null;
+  }
+
+  function renderStyleBar() {
+    if (!styleBar) return;
+    const drawing = selectedDrawing();
+    const visible = Boolean(drawing) && !state.locked && !state.hidden;
+    styleBar.hidden = !visible;
+    if (!visible) return;
+    styleBar.dataset.tur = drawing.type;
+    for (const swatch of styleBar.querySelectorAll('[data-renk]')) {
+      swatch.setAttribute('aria-pressed', String(swatch.dataset.renk.toLowerCase() === drawing.color.toLowerCase()));
+    }
+    const width = drawing.width ?? (drawing.type === 'fib' ? 1 : 2);
+    for (const button of styleBar.querySelectorAll('[data-kalinlik]')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.kalinlik) === width));
+      button.disabled = drawing.type === 'metin';
+    }
+  }
+
+  function restyle(change) {
+    const drawing = selectedDrawing();
+    if (!drawing || state.locked) return;
+    Object.assign(drawing, change);
+    save();
   }
 
   function storeSettings() {
@@ -435,6 +523,28 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   for (const button of toolButtons) button.addEventListener('click', () => setTool(button.dataset.arac));
+  if (lineMenuButton) {
+    lineMenuButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (lineMenu.hidden) openLineMenu();
+      else closeLineMenu();
+    });
+    document.addEventListener('click', (event) => {
+      if (!lineMenu.hidden && !lineMenu.contains(event.target)) closeLineMenu();
+    });
+  }
+  if (styleBar) {
+    for (const swatch of styleBar.querySelectorAll('[data-renk]')) {
+      swatch.style.background = swatch.dataset.renk;
+      swatch.addEventListener('click', () => restyle({ color: swatch.dataset.renk }));
+    }
+    for (const button of styleBar.querySelectorAll('[data-kalinlik]')) {
+      button.addEventListener('click', () => restyle({ width: Number(button.dataset.kalinlik) }));
+    }
+    styleBar.querySelector('#cizim-stili-sil')?.addEventListener('click', () => {
+      if (state.selected && !state.locked) remove(state.selected);
+    });
+  }
   lockButton.addEventListener('click', () => {
     state.locked = !state.locked;
     storeSettings();
@@ -614,6 +724,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   document.addEventListener('keydown', (event) => {
     if (isTyping(event.target)) return;
     if (event.key === 'Escape') {
+      if (lineMenu && !lineMenu.hidden) { closeLineMenu(); return; }
       if (state.tool !== 'imlec' || state.pending) setTool('imlec');
       else if (state.selected) select(null);
       return;

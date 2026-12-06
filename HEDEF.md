@@ -150,4 +150,4 @@ Fazlar sırayla yapılır. Bir fazın bitme şartı sağlanmadan sonrakine geçi
   - `src/stratlab/ui/` – eski arayüz (Streamlit)
   - `src/stratlab/web/` – web uygulaması (API ve `static/` altında ön yüz)
   - `tests/` – testler, `tests/fixtures/` – örnek veri
-- Kurulum: `bash setup.sh`. Testler: `python -m pytest`.
+- Kurulum: `bash araclar/gelistirme_kurulum.sh`. Testler: `python -m pytest`.
