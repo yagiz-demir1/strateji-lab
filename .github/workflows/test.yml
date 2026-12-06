@@ -3,10 +3,14 @@ name: Testler
 # İki iş paralel çalışır: proje testleri ve ajan/kontrol betiklerinin testleri.
 # Kurulum ortak adımda (.github/actions/kurulum, pip önbelleği).
 
+# workflow_dispatch: botun (ajan, veri iş akışları) açtığı önerilerde GitHub bu iş akışını onaysız çalıştırmaz
+# (0 işle "failure" görünür); o iş akışları öneriyi açınca testleri dalda `gh workflow run test.yml --ref <dal>` ile başlatır.
+
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
