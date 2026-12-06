@@ -23,7 +23,61 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 
 ## Çekirdeği ekrana bağlama turu (2026-12-06, Yağız onayı: "bu adımları uygulayalım")
 
-Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji testi. Sıra: G-111 test varsayımları → G-112 parametre taraması → G-113 sonuçları saklama ve karşılaştırma → G-114 izleme listesinde son fiyat ve günlük değişim → G-115 dış veri katmanı (faiz, enflasyon, kur). Hepsini Claude yapar; G-115'in saf Python kısmı ajana verilebilir.
+Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji testi. Sıra: G-111 test varsayımları → G-112 parametre taraması → G-113 sonuçları saklama ve karşılaştırma → G-114 izleme listesinde son fiyat ve günlük değişim → G-115 dış veri katmanı (faiz, enflasyon, kur). İş bölümü (Yağız, 06.12: "Gemini'yi kullan; kilit kısımları sen yaz ve tasarla"): Claude tasarımı, kabul testlerini, güvenlik ve final dönemi korumasını, kod çalıştıran bölümü ve web ekranını yazar; saf Python hesapları ve veri katmanı ajana (Gemini) görev olarak verilir.
+
+## [ ] G-112: Parametre taraması hesabı (`sweep_report`)
+
+**Hedef:** Bir Python stratejisinin parametre kombinasyonlarının sonuçlarından tarama raporu çıkaran saf fonksiyon: kombinasyon tablosu, en iyinin deflated Sharpe'ı ve kayan pencere (eğitimde seç, sonraki yılda ölç). API yolu (`web/sweep_api.py`), kodu çalıştıran `run_strategy_code_grid` ve güvenlik hazır (Claude yazdı); bu görev sadece hesabı yazar.
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/validation/code_sweep.py`, tek dışa açık fonksiyon:
+  `sweep_report(results, close, cost_bps=0.0, options=None, train_years=3, test_years=1) -> dict`
+  - `results`: `run_strategy_code_grid(...)["results"]` biçiminde liste: `{"params": dict, "positions": pd.Series | None, "error": str | None}`.
+  - `close`: ölçüm kapanış serisi (tarih indeksli). `options`: `run_backtest`'e aynen geçen ek seçenekler (`execution`, `open_prices`, `borrow_bps`); `None` ise boş.
+- Her çalışan kombinasyon (`error` yok) için:
+  - sermaye = `run_backtest(close, positions, cost_bps=cost_bps, **options)["equity"]`;
+  - `total_return`, `sharpe`, `max_drawdown` = `stratlab.metrics.equity_metrics(sermaye)`; `trades` = `trade_count(positions)` (int).
+  - Sayılar `stratlab.metrics.finite_or_none` ile temizlenir; **Sharpe sonlu değilse 0.0 yazılır** (hiç pozisyon almayan kombinasyon: getiri 0, Sharpe 0).
+- Dönen sözlüğün anahtarları tam olarak: `combos`, `best`, `benchmark`, `deflated_sharpe`, `walk_forward`.
+  - `combos`: çalışanlar Sharpe'a göre büyükten küçüğe (eşitlikte `results` sırası korunur), her biri `{"params", "total_return", "sharpe", "max_drawdown", "trades"}`; sonra hata verenler `results` sırasıyla, her biri `{"params", "error"}`.
+  - `best`: `combos[0]`.
+  - `benchmark`: al-tut, `run_buy_and_hold(close, cost_bps=cost_bps, **options)` sermayesinin `{"total_return", "sharpe", "max_drawdown"}` metrikleri.
+  - `deflated_sharpe`: çalışan kombinasyon sayısı 2'den azsa `None`. Değilse `stratlab.validation.dsr.deflated_sharpe(en iyinin günlük getirileri, n_trials=çalışan sayısı, var_sr=günlük Sharpe'ların varyansı)`; günlük getiri = `sermaye.pct_change().dropna()`; bir kombinasyonun günlük Sharpe'ı = ortalama / standart sapma (standart sapma 0 ise 0.0); varyans `numpy.var(..., ddof=1)`. Sonuç `float`.
+  - `walk_forward`: `walk_forward_splits(close.index, train_years=train_years, test_years=test_years)` pencere vermezse `None`. Verirse:
+    - Her pencerede (eğitim, test): her çalışan kombinasyonun eğitim Sharpe'ı = `stratlab.metrics.sharpe(sermaye.loc[eğitim])` (sonlu değilse 0.0); en büyüğü seçilir (eşitlikte `combos` sırasında önce gelen).
+    - `test_return` = seçilenin `sermaye.loc[test[-1]] / sermaye.loc[eğitim[-1]] - 1`; `bench_return` = aynı hesap al-tut sermayesiyle; `beat` = `test_return > bench_return` (Python `bool`).
+    - `windows`: her pencere `{"train_start", "train_end", "test_start", "test_end"` (YYYY-AA-GG), `"params", "test_return", "bench_return", "beat"}`.
+    - `count` (pencere sayısı), `beat` (geçilen pencere sayısı, int), `oos_total_return` = `∏(1 + test_return) - 1`, `oos_bench_return` = `∏(1 + bench_return) - 1`, `distinct_params` (seçilen farklı parametre takımı sayısı).
+- Çalışan kombinasyon yoksa `ValueError`, mesajda "çalışan kombinasyon yok".
+- Dönen değerlerin hepsi JSON'a yazılabilir olmalı: `float`, `int`, `bool`, `str`, `None`, `list`, `dict` (numpy türü yok).
+- Kendi testlerin `tests/test_code_sweep.py`'de: sıralama ve hatalıların sonda olması; Sharpe'ı tanımsız kombinasyonun 0.0 olması; `options`'ın stratejiye ve al-tut'a geçmesi; deflated Sharpe'ın tek kombinasyonda `None` olması; kayan pencerede seçimin sadece eğitim verisine bakması (test yılının verisi değişince seçim değişmemeli); kısa veride `walk_forward` `None`.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g112.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli (ikinci bölümü `POST /api/strategy/sweep` yolunu senin fonksiyonunla uçtan uca dener).
+
+**Dokunulacak dosyalar:** `src/stratlab/validation/code_sweep.py`, `tests/test_code_sweep.py`
+
+**Kapsam dışı:** `src/stratlab/web/` altındaki her şey (yol hazır; `app.py` ve `sweep_api.py` değişmez), `strategies/sandbox.py`, `validation/sweep.py` (kayıtlı klasik stratejilerin taraması; ayrı modül, değişmez), ekran (G-116), final dönemi.
+
+**Örnek girdi → çıktı:** iki kombinasyon (hep içeride, hep dışarıda) + yükselen 6 yıllık seri → `combos[0]["params"]` hep içeride olan; `walk_forward["count"]` → `3`; `deflated_sharpe` 0 ile 1 arasında.
+
+## [ ] G-116: Web ekranı: parametre taraması sekmesi
+
+**Yapan:** Claude (Yağız onayı, 06.12). Ajan bu görevi almaz.
+
+Önce G-112 bitmeli.
+
+**Hedef:** Strateji panelinde "Parametre taraması" sekmesi: ızgara yazılır (koddan önerilir), "Tara"ya basılır; kombinasyon tablosu, en iyinin şans eseri olma olasılığı ve kayan pencere özeti görülür.
+
+**Bitme şartı (test):**
+- `sweep-grid.js` (saf, `tests/js/sweep-grid.test.mjs`): `parseGrid("hizli=10,20; yavas=50:150:50")` → `{hizli: [10, 20], yavas: [50, 100, 150]}`; hatalı yazımda Türkçe hata; `suggestGrid(kod)`: koddaki `parametreler={...}` sayılarından öneri.
+- Tarayıcı (`tests/tarayici/test_strateji_paneli.py`): sekme, ızgara alanı, "Tara", özet kartları, kombinasyon tablosu, kayan pencere özeti; hatalı ızgarada Türkçe mesaj; test varsayımları (G-111) taramada da kullanılır.
+- `sweep_api.py`'deki geçici "hesap henüz yazılmadı" (501) yolu kaldırılır; içe aktarma dosyanın başına alınır.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/static/js/sweep-grid.js`, `src/stratlab/web/static/js/strategy-sweep.js`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/sweep_api.py`, `tests/js/sweep-grid.test.mjs`, `tests/tarayici/test_strateji_paneli.py`
+
+**Kapsam dışı:** Final döneminde tarama, çok sembollü tarama, en iyi parametreyi koda otomatik yazma.
+
+**Örnek girdi → çıktı:** `hizli=10,20,30; yavas=50,100` → 6 satır; üstte "En iyi Sharpe 1,12 · Deflated Sharpe 0,71 · Kayan pencere: 3 / 5 yılda al-tut'tan iyi".
 
 ## [x] G-111: Test varsayımları: ertesi gün açılışı, ödünç maliyeti, USD bazında ölçüm
 
