@@ -232,7 +232,7 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz düşülmeden ölçülüyor. Faiz yüksekken (TRY) bu, çoğu zaman nakitte duran stratejileri olduğundan kötü, Sharpe'ı ise olduğundan iyi gösterir. Çekirdekte karşılığı var (`run_backtest(cash_returns=…)`, `sharpe(cash_returns=…)`, `data/rates.py`; G-051, G-052); bu tur onu ekrandaki bütün testlere bağlar ve reel getiriyi toplu test, tarama ve geçmişe taşır. Sıra: G-119, G-120, G-121 (ajan; birbirinden bağımsız saf Python) → G-122 (Claude; API ve ekran).
 
-## [ ] G-119: Nakit getirisi serileri (`data/cash.py`)
+## [x] G-119: Nakit getirisi serileri (`data/cash.py`)
 
 **Hedef:** Bir test için iki günlük seri tek çağrıyla hazırlansın: boşta duran paranın kazandığı getiri (ölçüm para biriminde) ve Sharpe'ın ölçüleceği risksiz getiri. Faiz verisi eksikse sessizce 0 sayılmasın, not düşülsün.
 
@@ -292,8 +292,11 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
   - Verilmişse: gün t (t ≥ 1) getirisine `(1 − Σ|w_{t−1}|) × cash_returns[t]` eklenir (açık pozisyon da sermaye kullanır: mutlak ağırlık). Maliyet hesabı ve çarpanların sırası değişmez.
   - `cash_returns` tarihleri `closes.index` ile aynı değilse ya da `NaN` içeriyorsa `ValueError` (mesajda "cash_returns").
   - Tek varlıklı portföy, aynı pozisyonlarla `run_backtest(close, positions, cost_bps, cash_returns=…)` (kapanışta işlem) ile aynı sermayeyi vermeli.
-- `src/stratlab/research/evaluate.py`: `evaluate_candidate(frames, positions, cost_bps, cash_returns: pd.Series | None = None)`.
-  - `None` ise çıktı bugünküyle aynı. Verilmişse dört `run_portfolio` çağrısının hepsine (strateji, eşit ağırlık, iki kat maliyetli ikisi) geçer ve `metrics` ile `benchmark` `equity_metrics(sermaye, cash_returns)` ile hesaplanır (Sharpe faize göre).
+- `src/stratlab/research/evaluate.py`: `evaluate_candidate(frames, positions, cost_bps, cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None)`.
+  - İkisi de `None` ise çıktı bugünküyle aynı.
+  - `cash_returns` (boştaki paranın getirisi) verilmişse dört `run_portfolio` çağrısının hepsine (strateji, eşit ağırlık, iki kat maliyetli ikisi) geçer.
+  - Sharpe'ın ölçüldüğü seri: `risk_free` verilmişse o, verilmemişse `cash_returns`; `metrics` ve `benchmark` `equity_metrics(sermaye, o seri)` ile hesaplanır. (İkisi ayrı olabilir: dolar bazında ölçümde boştaki TL'nin dolar getirisi `cash_returns`, dolar faizi `risk_free`.)
+  - `risk_free` sermayenin bütün günlerini kapsamıyorsa `sharpe`'ın `ValueError`'u çıkar.
   - `cash_returns` hizalanmış kapanışların (`align_closes(frames)`) tarihleriyle aynı olmalı; değilse `run_portfolio`'nun `ValueError`'u çıkar.
 - Kendi testlerin `tests/test_portfolio_cash.py`'de: `None` ile değişmezlik; tam yatırımlı portföyde fark olmaması; hiç pozisyonsuz portföyün sermayesinin `(1 + cash_returns).cumprod()` olması; hatalar.
 
