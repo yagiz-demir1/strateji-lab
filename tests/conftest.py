@@ -35,6 +35,8 @@ def temporary_results_db(tmp_path, monkeypatch):
     monkeypatch.setenv("STRATLAB_STRATEJI_DIR", str(tmp_path / "stratejiler"))
     # G-105: izleme listeleri depodaki veri/izleme_listeleri.json'a değil geçici dosyaya yazılır.
     monkeypatch.setenv("STRATLAB_IZLEME_DOSYASI", str(tmp_path / "izleme_listeleri.json"))
+    # G-118: makro seriler depodaki veri/makro'dan değil geçici klasörden okunur (testler gerçek veriye bağlı olmasın).
+    monkeypatch.setenv("STRATLAB_MAKRO_DIR", str(tmp_path / "makro"))
     return db_path
 
 

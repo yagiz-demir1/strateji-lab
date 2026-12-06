@@ -11,7 +11,7 @@ import {
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { setupSweep, showSweepTab } from './strategy-sweep.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
-import { $, element, card, confirmFirst } from './dom.js';
+import { $, element, span, card, confirmFirst } from './dom.js';
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
 
 const CODE_KEY = 'stratlab.strateji.kod';
@@ -131,6 +131,21 @@ function renderSummary(result, request) {
     card('En büyük düşüş', percent(metrics.max_drawdown), metrics.max_drawdown < 0 ? 'asagi' : ''),
     card('İşlem', whole(metrics.trades)),
   );
+  if (result.real) { // G-118: enflasyondan arındırılmış sonuç (veri varsa); tek dar satır, kartların altında
+    const { real } = result;
+    const item = (label, value, className = '') => {
+      const box = span('reel-oge');
+      box.append(span('etiket', label), span(`deger ${className}`.trim(), value));
+      return box;
+    };
+    const row = element('div', 'kart reel-satiri');
+    row.append(
+      item('Reel getiri', percent(real.total_return, true), tone(real.total_return)),
+      item('Reel al-tut', percent(real.benchmark_total_return, true), tone(real.benchmark_total_return)),
+      item('Enflasyon (dönem)', percent(real.inflation, true)),
+    );
+    cards.append(row);
+  }
   summary.append(cards);
 }
 
@@ -142,6 +157,10 @@ function renderNotes(result) {
   const notes = $('strateji-notlar');
   notes.replaceChildren();
   for (const text of result.notes ?? []) notes.append(note(text)); // G-111: varsayım notları (USD çevrimi, eksik açılış)
+  if (result.real) {
+    notes.append(note(`Reel getiri: sonuç ${result.real.title} ile enflasyondan arındırıldı (her gün, o gün yayımlanmış `
+      + `son değerle; veri ${isoDay(result.real.last_period)} dönemine kadar).`));
+  }
 
   if (result.lookahead.length > 0) {
     const firstDay = isoDay(result.lookahead[0]);
