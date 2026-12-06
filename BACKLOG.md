@@ -106,6 +106,30 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 **Örnek girdi → çıktı:** `record_result(db, {...})` → `1`; `list_results(db)[0]["strategy"]` → `"Ortalama kesişimi"`; `comparison(db, [1])[0]["excess_return"]` → `0.12`.
 
+## [ ] G-115: Dış veri katmanı: yayın tarihli makro seriler (`data/macro.py`)
+
+**Hedef:** Enflasyon gibi dış seriler **yayın tarihiyle** saklansın ve "o gün bilinen değer" sorulabilsin; böylece testler ve ileride nedensellik sınamaları geleceğe bakmaz. Sermaye eğrisi enflasyondan arındırılabilsin (reel getiri). Bu görev saf Python katmanını yazar; gerçek veriyi indiren iş akışı ve ekran ayrı görevde (Claude).
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/data/macro.py`. Klasör: `STRATLAB_MAKRO_DIR` ortam değişkeni, yoksa depo kökündeki `veri/makro` (`data/rates.py`'deki `_REPO_RATES_DIR` gibi dosyanın yerinden hesaplanır).
+- Dosya biçimi `<klasör>/<ad>.csv`, sütunlar tam olarak `period,value,published`: `period` değerin ait olduğu dönem (YYYY-AA-GG), `published` değerin kamuya açıklandığı gün. Seri adı `^[a-z0-9_]{1,40}$`; değilse okurken `KeyError`, yazarken `ValueError` (mesajda "ad").
+- `load_series(name) -> pd.DataFrame`: sütunlar `period`, `value`, `published` (tarihler `datetime64`, `value` `float`), `period`'a göre sıralı, indeks 0..n-1. Dosya yoksa `KeyError` (mesajda ad). Doğrulama hataları `ValueError`, Türkçe mesajla:
+  - eksik sütun → mesajda sütunun adı; `period` artan sırada değil → "sıralı"; aynı `period` iki kez → "iki kez"; `published < period` → "yayın tarihi"; sayı olmayan `value` → "sayı".
+- `save_series(name, frame)`: aynı doğrulamadan geçirir, sonra atomik yazar (geçici dosya + `os.replace`; hata olursa eski dosya bozulmaz, `.tmp` kalmaz). Tarihler `YYYY-AA-GG`, satır sonu `\n`, değerler `repr(float)` gibi (`310.0`, `311.5`).
+- `as_of(series, index) -> pd.Series`: `series` ad ya da `load_series` tablosu. Her gün için **o gün ya da daha önce yayımlanmış** satırlar arasından `period`'u en yeni olanın değeri; hiçbiri yayımlanmamışsa `NaN`. Dönen serinin indeksi `pd.DatetimeIndex(index)`, adı serinin adı (tablo verildiyse `None`).
+- `list_series() -> list[dict]`: `<klasör>/seriler.csv` kataloğundaki sırayla (sütunlar `name,title,unit,frequency,source`); her biri bu beş alan + `rows` (dosyadaki satır sayısı; dosya yoksa 0), `last_period`, `last_published` (YYYY-AA-GG; dosya yoksa `None`). Katalog yoksa `[]`.
+- `parse_fred_csv(text, lag_days) -> pd.DataFrame`: FRED'in CSV çıktısını (`observation_date,<KOD>` başlıklı; eksik değer `.`) tabloya çevirir; eksik değerli satırlar atlanır; `published = period + lag_days gün`. Başlık FRED biçiminde değilse `ValueError` (mesajda "FRED"); `lag_days < 0` → `ValueError` (mesajda "lag_days").
+- `real_equity(equity, price_index) -> pd.Series`: `equity / (price_index / price_index.iloc[0])`. İndeksler aynı değilse `ValueError` (mesajda "tarih"); `price_index`'te `NaN` varsa `ValueError` (mesajda "enflasyon verisi").
+- Kendi testlerin `tests/test_macro.py`'de: her madde; ayrıca `as_of`'un aynı gün yayımlanan iki dönemde en yeni dönemi seçtiği ve boş indeksle boş seri döndürdüğü.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g115.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/macro.py`, `tests/test_macro.py`
+
+**Kapsam dışı:** Gerçek veri dosyaları ve internetten indirme (sayı uydurma: `veri/makro/` altına dosya ekleme), `data/rates.py` (faiz verisi; değişmez), `src/stratlab/web/` altındaki her şey, ekran.
+
+**Örnek girdi → çıktı:** Ocak TÜFE'si 5 Şubat'ta yayımlandıysa `as_of("tufe_tr", ["2024-02-04", "2024-02-05"])` → `[NaN, 100.0]`.
+
 ## [ ] G-117: Web ekranı: sonuç geçmişi ve karşılaştırma
 
 **Yapan:** Claude (Yağız onayı, 06.12). Ajan bu görevi almaz.
