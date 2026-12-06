@@ -143,3 +143,25 @@ def test_new_types_check_point_counts(kind, count):
         drawing["text"] = "not"
     with pytest.raises(ValueError):
         save_drawings("THYAO.IS", [drawing])
+
+
+# --- 06.12: ışınlar, dikey çizgi, kalınlık ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kind, points", [("isin", [P1, P2]), ("uzatilmis", [P1, P2]), ("yatay-isin", [P1]),
+                                          ("dikey", [P1])])
+def test_ray_and_vertical_types_round_trip_with_width(kind, points):
+    drawing = {"id": f"r-{kind}", "type": kind, "color": "#ff9800", "points": points, "width": 3}
+    save_drawings("THYAO.IS", [drawing])
+    assert load_drawings("THYAO.IS") == [drawing]
+
+
+@pytest.mark.parametrize("width", [0, 5, 2.5, "2", True, None])
+def test_width_must_be_one_to_four(width):
+    with pytest.raises(ValueError):
+        save_drawings("THYAO.IS", [{**TREND, "width": width}])
+
+
+def test_width_is_optional():
+    save_drawings("THYAO.IS", [TREND])
+    assert "width" not in load_drawings("THYAO.IS")[0]

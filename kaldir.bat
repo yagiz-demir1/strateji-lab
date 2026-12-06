@@ -1,5 +1,5 @@
 @echo off
-rem Strateji Laboratuvarini bilgisayardan kaldirir: kisayollar, paket kaydi ve bu klasorun tamami (bkz. araclar\kaldir.py).
+rem Vela'yi bilgisayardan kaldirir: kisayollar, paket kaydi ve bu klasorun tamami (bkz. araclar\kaldir.py).
 rem Silinmeden once liste gosterilir ve "SIL" yazmaniz istenir.
 rem Klasor silinebilsin diye once baska bir klasore gecilir; her komut tek satirda, cunku bu dosya da silinecek.
 set "KALDIR=%~dp0araclar\kaldir.py"

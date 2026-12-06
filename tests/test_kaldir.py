@@ -18,7 +18,7 @@ def fake_project(base: Path) -> Path:
     root = base / "strateji-lab"
     (root / "src" / "stratlab").mkdir(parents=True)
     (root / "pyproject.toml").write_text('[project]\nname = "stratlab"\n', encoding="utf-8")
-    (root / "baslat.bat").write_text("@echo off\n", encoding="utf-8")
+    (root / "kur.bat").write_text("@echo off\n", encoding="utf-8")
     (root / "requirements.txt").write_text("pandas\n", encoding="utf-8")
     (root / "veri" / "stratejiler").mkdir(parents=True)
     (root / "veri" / "stratejiler" / "rsi_dip.json").write_text("{}", encoding="utf-8")

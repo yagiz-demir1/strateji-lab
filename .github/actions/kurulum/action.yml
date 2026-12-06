@@ -1,11 +1,11 @@
 name: Kurulum
 description: >-
-  Python 3.12 ve projenin paketleri (setup.sh). Bütün iş akışları bunu kullanır (tek yerde; önce
+  Python 3.12 ve projenin paketleri (araclar/gelistirme_kurulum.sh). Bütün iş akışları bunu kullanır (tek yerde; önce
   actions/checkout gerekir). Kurulu paketlerin tamamı önbellekte tutulur: paket listesi değişmedikçe
   pip hiç çalışmaz, sadece proje kaydı yenilenir.
 inputs:
   ek-paketler:
-    description: "setup.sh'tan sonra kurulacak ek paketler (boşlukla ayrılmış; ör. ajan için ruff)"
+    description: "geliştirme kurulumundan sonra kurulacak ek paketler (boşlukla ayrılmış; ör. ajan için ruff)"
     required: false
     default: ""
 runs:
@@ -19,7 +19,7 @@ runs:
       id: onbellek
       with:
         path: ${{ env.pythonLocation }}
-        key: paketler-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ inputs.ek-paketler }}-${{ hashFiles('requirements.txt', 'requirements-test.txt', 'pyproject.toml', 'setup.sh') }}
+        key: paketler-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ inputs.ek-paketler }}-${{ hashFiles('requirements.txt', 'requirements-test.txt', 'pyproject.toml', 'araclar/gelistirme_kurulum.sh') }}
     - name: Paketler
       shell: bash
       env:
@@ -31,7 +31,7 @@ runs:
           python -m pip install --disable-pip-version-check -q --no-deps -e .
           echo "Paketler önbellekten geldi."
         else
-          bash setup.sh
+          bash araclar/gelistirme_kurulum.sh
           if [ -n "$EK_PAKETLER" ]; then
             # shellcheck disable=SC2086
             python -m pip install --disable-pip-version-check $EK_PAKETLER

@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from stratlab.data.filenames import safe_stem
+
 
 def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
     """yfinance üzerinden bölünme ve temettü düzeltilmiş günlük fiyat verisini çeker."""
@@ -115,8 +117,9 @@ def load_prices(
         cache_dir = os.environ.get("STRATLAB_CACHE_DIR", ".cache/prices")
     fetch = source if source is not None else _fetch_yfinance
     req_start, req_end = pd.Timestamp(start), pd.Timestamp(end)
-    cache_path = Path(cache_dir) / f"{ticker}.csv"
-    meta_path = Path(cache_dir) / f"{ticker}.json"
+    stem = safe_stem(ticker)  # Windows: CON.DE gibi ayrılmış adlar (filenames.py)
+    cache_path = Path(cache_dir) / f"{stem}.csv"
+    meta_path = Path(cache_dir) / f"{stem}.json"
 
     cached = _read_cache_csv(cache_path) if cache_path.exists() else _normalize(None)
     coverage = _read_coverage(meta_path, cached)

@@ -8,6 +8,8 @@ değişir). Bir çizim:
 
 Türler ve nokta sayıları: trend 2, yatay 1 (G-096); fib 2, olcum 2, dikdortgen 2, kanal 3, metin 1 (G-100).
 Sadece `metin` bir `text` alanı taşır (1–200 karakter).
+06.12 (Yağız): ışın (`isin`, 2), uzatılmış çizgi (`uzatilmis`, 2), yatay ışın (`yatay-isin`, 1), dikey çizgi
+(`dikey`, 1); her çizimde isteğe bağlı çizgi kalınlığı `width` (1–4 piksel, yoksa aracın varsayılanı).
 
 Noktalar mumun zamanına ve serbest fiyata bağlıdır; böylece çizim başka zaman diliminde de aynı yerde durur.
 """
@@ -21,8 +23,10 @@ import threading
 from pathlib import Path
 
 DEFAULT_PATH = Path("veri") / "cizimler.json"
-POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "kanal": 3, "metin": 1}
-FIELDS = {"id", "type", "color", "points", "text"}
+POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "kanal": 3, "metin": 1,
+                "isin": 2, "uzatilmis": 2, "yatay-isin": 1, "dikey": 1}
+FIELDS = {"id", "type", "color", "points", "text", "width"}
+WIDTHS = (1, 2, 3, 4)
 MAX_TEXT = 200
 MAX_DRAWINGS = 500
 MAX_ID_LENGTH = 64
@@ -93,6 +97,11 @@ def validate_drawing(drawing) -> dict:
             raise ValueError(f"Noktanın zamanı tam sayı (UNIX saniyesi) olmalı: {time!r}")
         clean_points.append({"time": int(time), "price": float(_number(point["price"], "Noktanın fiyatı"))})
     clean = {"id": identifier, "type": kind, "color": color, "points": clean_points}
+    if "width" in drawing:
+        width = drawing["width"]
+        if isinstance(width, bool) or width not in WIDTHS:
+            raise ValueError(f"Çizgi kalınlığı {WIDTHS[0]}–{WIDTHS[-1]} arasında bir tam sayı olmalı: {width!r}")
+        clean["width"] = int(width)
     if kind == "metin":
         text = drawing.get("text")
         if not isinstance(text, str) or not 0 < len(text.strip()) <= MAX_TEXT:

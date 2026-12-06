@@ -57,7 +57,7 @@ def test_tests_are_recorded_and_can_be_compared(app):
     assert "Reel" in headers and "Al-tut reel" in headers
     rows = app.page.locator("#karsilastirma-tablosu tbody tr")
     assert rows.count() == 2 and "Dip alımı" in rows.nth(0).inner_text() and "n=14" in rows.nth(0).inner_text()
-    assert "ertesi gün açılışı" in rows.nth(1).inner_text()
+    assert "aynı gün kapanışı" in rows.nth(1).inner_text()  # ekranın varsayılanı (06.12)
     # Deneme sayısı sunucudaki bütün denemeleri sayar (tarayıcı testleri aynı sunucuyu paylaşır): en az bu ikisi.
     count = re.search(r"deneme sayısı \((\d+)\)", app.page.inner_text("#gecmis-karsilastirma"))
     assert count and int(count.group(1)) >= 2

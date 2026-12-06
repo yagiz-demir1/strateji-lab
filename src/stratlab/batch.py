@@ -201,7 +201,7 @@ def run_batch(
 
 def main(argv: list[str] | None = None, source=None) -> int:
     """Toplu çalıştırma komut satırı arayüzü."""
-    parser = argparse.ArgumentParser(description="Strateji Laboratuvarı Toplu Backtest CLI")
+    parser = argparse.ArgumentParser(description="Vela Toplu Backtest CLI")
     parser.add_argument("--tickers", default="all", help="Varlıklar (virgülle ayrılmış veya 'all')")
     parser.add_argument("--strategies", default="all", help="Stratejiler (virgülle ayrılmış veya 'all')")
     parser.add_argument("--start", required=True, help="Başlangıç tarihi (YYYY-AA-GG)")

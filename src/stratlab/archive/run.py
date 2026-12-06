@@ -9,7 +9,7 @@ from stratlab.archive.snapshot import take_snapshot
 def main(argv: list[str] | None = None) -> int:
     """Anlık görüntü almak için komut satırı arayüzü."""
     parser = argparse.ArgumentParser(
-        description="Strateji Laboratuvarı zaman damgalı piyasa verisi arşivi"
+        description="Vela zaman damgalı piyasa verisi arşivi"
     )
     parser.add_argument(
         "--asof", required=True, help="Anlık görüntü tarihi (YYYY-AA-GG)"
