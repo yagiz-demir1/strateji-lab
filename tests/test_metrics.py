@@ -92,3 +92,17 @@ def test_sharpe_hand_calculated():
     # Sharpe: 0.033333 / 0.115470 × √252 = 0.288675 × 15.874508 = 4.582576
     equity = pd.Series([1.0, 1.1, 1.21, 1.089])
     assert pytest.approx(sharpe(equity), abs=1e-4) == 4.5826
+
+
+def test_annual_return_of_a_wiped_out_curve_is_minus_one_without_warning():
+    """Eğri 0'a ya da altına inerse (kaldıraçlı/açık pozisyon) CAGR -%100 sayılır; kök almak uyarı veriyordu (06.12)."""
+    import warnings
+
+    import pandas as pd
+
+    from stratlab.metrics.basic import annual_return
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert annual_return(pd.Series([1.0, 0.9, 0.7, 0.5, 0.1, -0.2])) == -1.0
+        assert annual_return(pd.Series([1.0, 0.9, 0.7, 0.5, 0.1, 0.0])) == -1.0

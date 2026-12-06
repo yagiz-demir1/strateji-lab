@@ -18,7 +18,7 @@ import {
 import { formatPrice, legendParts, priceDecimals } from './format.js';
 import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
 import { resolveSymbol } from './lists.js';
-import { fetchCandles, fetchSymbols } from './api.js';
+import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
 import { $, span, setStatus } from './dom.js';
 import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators } from './indicator-panel.js';
@@ -369,3 +369,13 @@ async function start() {
 }
 
 start();
+
+// Kurulu sürüm (06.12): ekranın altında. ZIP kurulumu açılışta kendini günceller (araclar/guncelle.py).
+function versionText(info) {
+  if (!info?.sha) return 'Vela · sürüm bilinmiyor';
+  const date = info.date ? info.date.split('-').reverse().join('.') : '';
+  return `Vela · sürüm ${date} (${info.sha})`.replace(' ()', '');
+}
+
+fetchVersion().then((info) => { $('surum').textContent = versionText(info) + ' · '; })
+  .catch(() => { $('surum').textContent = ''; });
