@@ -7,13 +7,16 @@ Gerçek emir gönderilmez; bunlar strateji testinin hesap seçenekleridir (çeki
 - `borrow_bps`: açığa satışta ödünç maliyeti (yıllık, baz puan). Sadece açık pozisyon taşınan günlerde düşülür.
 - `currency`: "local" (varlığın kendi para birimi) ya da "USD" (sonuç dolar bazında ölçülür).
   Strateji kodu her zaman yerel fiyatı görür; para birimi sadece ölçümü değiştirir.
+- `cash` (G-122): "none" (boştaki para getiri kazanmaz, Sharpe faiz düşülmeden ölçülür; eski davranış) ya da
+  "rate" (boştaki para varlığın para biriminin faizini kazanır; Sharpe ölçüm para biriminin faizine göre ölçülür).
 """
 
-from typing import Callable, Literal
+from typing import Callable, Literal, NamedTuple
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
+from stratlab.data.cash import cash_series
 from stratlab.data.rates import currency_of
 from stratlab.data.symbols import get_symbol
 
@@ -29,6 +32,15 @@ class Assumptions(BaseModel):
     execution: Literal["close", "next_open"] = "close"
     borrow_bps: float = Field(default=0.0, ge=0, le=5000)
     currency: Literal["local", "USD"] = "local"
+    cash: Literal["none", "rate"] = "none"
+
+
+class Measure(NamedTuple):
+    """Ölçüm serileri: kapanış, `run_backtest` seçenekleri, Sharpe'ın ölçüleceği risksiz getiri (yoksa None), notlar."""
+    close: pd.Series
+    options: dict
+    risk_free: pd.Series | None
+    notes: list[str]
 
 
 def symbol_currency(symbol: str) -> str:
@@ -65,11 +77,17 @@ def usd_per_unit(symbol: str, index: pd.DatetimeIndex, read_daily: Callable[[str
     return aligned
 
 
+def measure_currency(symbol: str, assumptions: Assumptions) -> str:
+    """Sonucun ölçüldüğü para birimi: USD ölçümünde USD, yoksa varlığın parası."""
+    return "USD" if assumptions.currency == "USD" else symbol_currency(symbol)
+
+
 def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
-             read_daily: Callable[[str], pd.DataFrame]) -> tuple[pd.Series, dict, list[str]]:
-    """Ölçüm serileri: (kapanış, `run_backtest` seçenekleri, notlar).
+             read_daily: Callable[[str], pd.DataFrame]) -> Measure:
+    """Ölçüm serileri (`Measure`): kapanış, `run_backtest` seçenekleri, risksiz getiri, notlar.
 
     `prices` yerel para birimindedir (strateji bunu görür). Dönen kapanış ve açılış ölçüm para birimindedir.
+    `cash="rate"` ise seçeneklere `cash_returns` (boştaki nakdin günlük getirisi) eklenir ve `risk_free` dolar.
     """
     notes: list[str] = []
     close, open_prices = prices["close"], prices["open"]
@@ -79,6 +97,7 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
         if bad_open.any():
             open_prices = open_prices.where(~bad_open).fillna(close.shift(1)).fillna(close)
             notes.append(f"{int(bad_open.sum())} günde açılış fiyatı yoktu; önceki kapanış kullanıldı.")
+    rate = None
     if assumptions.currency == "USD":
         rate = usd_per_unit(symbol, prices.index, read_daily)
         if rate is None:
@@ -89,4 +108,9 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     options = {"execution": assumptions.execution, "borrow_bps": assumptions.borrow_bps}
     if assumptions.execution == "next_open":
         options["open_prices"] = open_prices
-    return close, options, notes
+    risk_free = None
+    if assumptions.cash == "rate":
+        cash = cash_series(prices.index, symbol_currency(symbol), measure_currency(symbol, assumptions), usd_per_unit=rate)
+        options["cash_returns"], risk_free = cash["idle"], cash["risk_free"]
+        notes += cash["notes"]
+    return Measure(close, options, risk_free, notes)

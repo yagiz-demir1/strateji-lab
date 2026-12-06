@@ -52,3 +52,14 @@ export function confirmFirst(button, text) {
   }, CONFIRM_MS));
   return false;
 }
+
+/** Kartların altında tek dar satır (reel getiri satırı, G-118): [etiket, değer, sınıf] üçlülerinden. */
+export function statRow(items) {
+  const row = element('div', 'kart reel-satiri');
+  for (const [label, value, className = ''] of items) {
+    const box = span('reel-oge');
+    box.append(span('etiket', label), span(`deger ${className}`.trim(), value));
+    row.append(box);
+  }
+  return row;
+}

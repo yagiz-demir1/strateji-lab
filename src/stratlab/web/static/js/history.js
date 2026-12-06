@@ -64,7 +64,7 @@ function renderRows() {
   const body = $('gecmis-tablosu').querySelector('tbody');
   if (page.rows.length === 0) {
     const cell = element('td', 'soluk-not', 'Henüz kayıt yok. Strateji panelinde bir test yapınca burada görünür.');
-    cell.colSpan = 12;
+    cell.colSpan = 13;
     const row = element('tr');
     row.append(cell);
     body.replaceChildren(row);
@@ -111,6 +111,7 @@ function renderRows() {
       element('td', 'sol', item.target),
       element('td', item.period === 'final' ? 'uyari' : '', PERIODS[item.period] ?? item.period),
       element('td', tone(item.metrics.total_return), percent(item.metrics.total_return, true)),
+      element('td', tone(item.metrics.real_total_return), percent(item.metrics.real_total_return, true)), // eski kayıtta yok: "–"
       element('td', tone(item.benchmark.total_return), percent(item.benchmark.total_return, true)),
       element('td', item.metrics.sharpe > item.benchmark.sharpe ? 'iyi' : '', decimal(item.metrics.sharpe)),
       element('td', '', decimal(item.benchmark.sharpe)),

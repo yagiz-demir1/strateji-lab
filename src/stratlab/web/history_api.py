@@ -18,8 +18,9 @@ from pydantic import BaseModel, Field
 from stratlab.results import history
 
 MAX_COMPARE = 20
-METRIC_KEYS = ("total_return", "sharpe", "max_drawdown", "trades")
-BENCHMARK_KEYS = ("total_return", "sharpe", "max_drawdown")
+# real_total_return (G-122): enflasyondan arındırılmış getiri; hesaplanamadıysa kayıtta None.
+METRIC_KEYS = ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")
+BENCHMARK_KEYS = ("total_return", "sharpe", "max_drawdown", "real_total_return")
 
 
 class Compare(BaseModel):
@@ -28,15 +29,18 @@ class Compare(BaseModel):
 
 def remember(results_db: str, *, kind: str, strategy: str, target: str, period: str, cost_bps: float,
              assumptions: dict, params: dict, metrics: dict, benchmark: dict, start: str, end: str,
-             code: str | None, equity: pd.Series | None = None) -> int | None:
-    """Sonucu geçmişe yazar ve kaydın numarasını döndürür; yazılamazsa None (test sonucu yine gösterilir)."""
+             code: str | None, equity: pd.Series | None = None, risk_free: pd.Series | None = None) -> int | None:
+    """Sonucu geçmişe yazar ve kaydın numarasını döndürür; yazılamazsa None (test sonucu yine gösterilir).
+
+    `risk_free` verilirse deflated Sharpe'ın istatistikleri faizin üstündeki fazla getiriden hesaplanır (G-120).
+    """
     try:
         return history.record_result(results_db, {
             "kind": kind, "strategy": strategy, "target": target, "period": period, "cost_bps": float(cost_bps),
             "assumptions": assumptions, "params": params,
             "metrics": {key: metrics.get(key) for key in METRIC_KEYS},
             "benchmark": {key: benchmark.get(key) for key in BENCHMARK_KEYS},
-            "stats": history.daily_stats(equity) if equity is not None else None,
+            "stats": history.daily_stats(equity, risk_free=risk_free) if equity is not None else None,
             "start": start, "end": end, "code": code,
         })
     except Exception:  # disk dolu, kilitli dosya vb.: sonuç ekranda kalsın

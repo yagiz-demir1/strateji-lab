@@ -4,7 +4,7 @@
 
 import { fetchUniverses, postStrategyBatch } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
-import { $, element, card } from './dom.js';
+import { $, element, card, statRow } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 
 const UNIVERSE_KEY = 'stratlab.toplu.evren';
@@ -55,6 +55,15 @@ function renderSummary(result, costBps) {
     card('Portföy Sharpe', decimal(summary.portfolio.sharpe)),
     card('Al-tut portföyü', percent(summary.benchmark.total_return, true), tone(summary.benchmark.total_return)),
   );
+  if (result.real) { // G-122: portföyün enflasyondan arındırılmış sonucu (veri varsa)
+    const real = summary.portfolio.real_total_return;
+    const benchReal = summary.benchmark.real_total_return;
+    $('toplu-ozet').append(statRow([
+      ['Portföy reel getirisi', percent(real, true), tone(real)],
+      ['Al-tut portföyü (reel)', percent(benchReal, true), tone(benchReal)],
+      ['Enflasyon (dönem)', percent(result.real.inflation, true)],
+    ]));
+  }
 }
 
 function renderNotes(result) {
@@ -67,6 +76,13 @@ function renderNotes(result) {
     notes.push(element('p', 'uyari-kutusu', `Hata veren semboller: ${errors.map(([symbol, text]) => `${symbol} (${text})`).join('; ')}`));
   }
   for (const text of result.notes ?? []) notes.push(element('p', 'not', text)); // G-111: varsayım notları
+  if (result.real) {
+    notes.push(element('p', 'not', `Reel getiri: ${result.real.title} ile enflasyondan arındırıldı `
+      + `(veri ${isoDay(result.real.last_period)} dönemine kadar).`));
+  }
+  if (result.assumptions?.cash === 'rate') {
+    notes.push(element('p', 'not', 'Nakit faizli: pozisyonda olmayan para faiz kazanır; Sharpe oranları faizin üstündeki getiriyle ölçüldü.'));
+  }
   if (result.failed.length) {
     notes.push(element('p', 'not', `Geliştirme döneminde verisi olmayan semboller: ${result.failed.join(', ')}`));
   }
@@ -89,6 +105,7 @@ function renderTable(result) {
       element('td', '', row.symbol),
       element('td', '', row.name),
       element('td', tone(row.total_return), percent(row.total_return, true)),
+      element('td', tone(row.real_total_return), percent(row.real_total_return, true)),
       element('td', tone(row.bench_total_return), percent(row.bench_total_return, true)),
       element('td', row.beat ? 'iyi' : '', decimal(row.sharpe)),
       element('td', '', decimal(row.bench_sharpe)),
@@ -106,7 +123,7 @@ function clearResult(message) {
   $('toplu-ozet').replaceChildren();
   $('toplu-notlar').replaceChildren();
   const cell = element('td', 'soluk-not', message);
-  cell.colSpan = 8;
+  cell.colSpan = 9;
   const row = element('tr');
   row.append(cell);
   $('toplu-tablosu').querySelector('tbody').replaceChildren(row);

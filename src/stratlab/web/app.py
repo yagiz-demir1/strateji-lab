@@ -53,7 +53,7 @@ from stratlab.metrics import equity_metrics, finite_or_none, hit_rate, trade_cou
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import run_strategy_code
 from stratlab.validation.holdout import holdout_start, split_holdout
-from stratlab.web.assumptions import Assumptions, measured, symbol_currency
+from stratlab.web.assumptions import Assumptions, measure_currency, measured
 from stratlab.web.batch_api import register_batch_routes
 from stratlab.web.history_api import register_history_routes, remember
 from stratlab.web.quotes_api import register_quote_routes
@@ -527,13 +527,15 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         prices = period_prices
         positions = result["positions"].loc[prices.index]
         try:  # G-111: ölçüm serileri (USD çevrimi, açılış fiyatı); strateji yukarıda yerel fiyatı gördü
-            close, options, notes = measured(prices, body.symbol, body.assumptions, read_daily)
+            close, options, risk_free, notes = measured(prices, body.symbol, body.assumptions, read_daily)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
+        # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe faize göre ölçülür (risk_free).
         equity = run_backtest(close, positions, cost_bps=body.cost_bps, **options)["equity"]
         benchmark = run_buy_and_hold(close, cost_bps=body.cost_bps, **options)["equity"]
-        metrics = {**equity_metrics(equity), "trades": trade_count(positions), "hit_rate": hit_rate(close, positions)}
-        bench = equity_metrics(benchmark)
+        metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(positions),
+                   "hit_rate": hit_rate(close, positions)}
+        bench = equity_metrics(benchmark, risk_free)
         trades = trade_list(prices, positions)
 
         log_trial(results_db, {
@@ -542,17 +544,19 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "period": body.period, "source": "ekran",
         })
         # G-118: reel getiri, ölçüm para biriminin enflasyonuyla (USD ölçümünde ABD TÜFE, yoksa varlığın parası).
-        measure_currency = "USD" if body.assumptions.currency == "USD" else symbol_currency(body.symbol)
-        real, real_note = real_summary(equity, benchmark, measure_currency)
+        real, real_note = real_summary(equity, benchmark, measure_currency(body.symbol, body.assumptions))
         if real_note:
             notes.append(real_note)
         clean_metrics = {key: (int(value) if key == "trades" else finite_or_none(value)) for key, value in metrics.items()}
         clean_benchmark = {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "max_drawdown")}
+        if real:  # geçmişe de yazılır (G-122)
+            clean_metrics["real_total_return"] = real["total_return"]
+            clean_benchmark["real_total_return"] = real["benchmark_total_return"]
         history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
             results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
             cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=result["params"],
             metrics=clean_metrics, benchmark=clean_benchmark, start=prices.index[0].date().isoformat(),
-            end=prices.index[-1].date().isoformat(), code=body.code, equity=equity)
+            end=prices.index[-1].date().isoformat(), code=body.code, equity=equity, risk_free=risk_free)
         return {
             "name": result["name"],
             "params": result["params"],

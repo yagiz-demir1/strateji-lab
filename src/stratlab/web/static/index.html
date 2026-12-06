@@ -126,7 +126,7 @@
         <label class="alan-etiketi">Maliyet
           <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
         </label>
-        <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi">Varsayımlar</button>
+        <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi, nakit faizi">Varsayımlar</button>
         <button type="button" id="strateji-kaydet" class="dugme" title="Kodu stratejinin adıyla kaydet">Kaydet</button>
         <button type="button" id="strateji-test-et" class="dugme birincil">▶ Test et</button>
       </div>
@@ -165,8 +165,8 @@
         </div>
         <div class="tablo-kaydirma">
           <table id="toplu-tablosu" class="veri-tablosu">
-            <thead><tr><th>Sembol</th><th>Ad</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
-            <tbody><tr><td class="soluk-not" colspan="8">Henüz toplu test yapılmadı.</td></tr></tbody>
+            <thead><tr><th>Sembol</th><th>Ad</th><th>Getiri</th><th title="Enflasyondan arındırılmış getiri">Reel</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
+            <tbody><tr><td class="soluk-not" colspan="9">Henüz toplu test yapılmadı.</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -300,8 +300,8 @@
     <div id="gecmis-karsilastirma" class="karsilastirma" hidden></div>
     <div class="tablo-cercevesi">
       <table id="gecmis-tablosu" class="veri-tablosu aday-tablosu">
-        <thead><tr><th></th><th>Tarih</th><th>Tür</th><th>Strateji</th><th>Hedef</th><th>Dönem</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th>İşlem</th><th></th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="12">Yükleniyor…</td></tr></tbody>
+        <thead><tr><th></th><th>Tarih</th><th>Tür</th><th>Strateji</th><th>Hedef</th><th>Dönem</th><th>Getiri</th><th title="Enflasyondan arındırılmış getiri">Reel</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th>İşlem</th><th></th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="13">Yükleniyor…</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -326,8 +326,14 @@
       <label class="ayar-satiri genis">Ödünç maliyeti (yıllık, bps)
         <input id="varsayim-odunc" type="number" min="0" max="5000" step="10" value="0">
       </label>
+      <label class="ayar-satiri genis">Boştaki nakit
+        <select id="varsayim-nakit">
+          <option value="rate">Faiz kazanır; Sharpe faize göre (gerçekçi)</option>
+          <option value="none">Faiz kazanmaz</option>
+        </select>
+      </label>
     </fieldset>
-    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır.</p>
+    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür.</p>
     <p id="varsayim-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>

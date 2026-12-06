@@ -11,7 +11,7 @@ import {
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { setupSweep, showSweepTab } from './strategy-sweep.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
-import { $, element, span, card, confirmFirst } from './dom.js';
+import { $, element, card, statRow, confirmFirst } from './dom.js';
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
 
 const CODE_KEY = 'stratlab.strateji.kod';
@@ -126,25 +126,18 @@ function renderSummary(result, request) {
   cards.append(
     card('Toplam getiri', percent(metrics.total_return, true), tone(metrics.total_return)),
     card('Al-tut', percent(benchmark.total_return, true), tone(benchmark.total_return)),
-    card('Sharpe', decimal(metrics.sharpe)),
+    card(result.assumptions?.cash === 'rate' ? 'Sharpe (faize göre)' : 'Sharpe', decimal(metrics.sharpe)),
     card('Sharpe farkı (al-tut\'a göre)', decimal(diff, true), tone(diff)),
     card('En büyük düşüş', percent(metrics.max_drawdown), metrics.max_drawdown < 0 ? 'asagi' : ''),
     card('İşlem', whole(metrics.trades)),
   );
   if (result.real) { // G-118: enflasyondan arındırılmış sonuç (veri varsa); tek dar satır, kartların altında
     const { real } = result;
-    const item = (label, value, className = '') => {
-      const box = span('reel-oge');
-      box.append(span('etiket', label), span(`deger ${className}`.trim(), value));
-      return box;
-    };
-    const row = element('div', 'kart reel-satiri');
-    row.append(
-      item('Reel getiri', percent(real.total_return, true), tone(real.total_return)),
-      item('Reel al-tut', percent(real.benchmark_total_return, true), tone(real.benchmark_total_return)),
-      item('Enflasyon (dönem)', percent(real.inflation, true)),
-    );
-    cards.append(row);
+    cards.append(statRow([
+      ['Reel getiri', percent(real.total_return, true), tone(real.total_return)],
+      ['Reel al-tut', percent(real.benchmark_total_return, true), tone(real.benchmark_total_return)],
+      ['Enflasyon (dönem)', percent(real.inflation, true)],
+    ]));
   }
   summary.append(cards);
 }
