@@ -22,6 +22,7 @@ from stratlab.data.symbols import get_symbol
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import check_code, run_strategy_code_grid
 from stratlab.ui.saved_strategies import MAX_CODE
+from stratlab.validation.code_sweep import sweep_report
 from stratlab.web.assumptions import Assumptions, measured
 from stratlab.web.research_api import final_boundary
 
@@ -76,12 +77,6 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             combos = grid_combos(body.grid)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
-        try:
-            # Hesap modülü ayrı görevde yazılıyor (G-112, ajan); yokken yol açıkça "henüz yok" der.
-            from stratlab.validation.code_sweep import sweep_report
-        except ImportError:
-            raise HTTPException(501, "Parametre taraması hesabı henüz yazılmadı (G-112).") from None
-
         try:
             prices = read_daily(body.symbol)
         except Exception as exc:

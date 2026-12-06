@@ -262,3 +262,60 @@ def test_assumptions_dialog_cancel_and_invalid_value(app):
     app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
     assert app.page.inner_text("#varsayimlar") == before
     assert app.problems == []
+
+
+# --- G-116: parametre taraması ----------------------------------------------------------------------
+
+SWEEP_ROWS = "#param-tablosu tbody tr"
+
+
+def run_sweep(app, grid=None, expect="tamam"):
+    app.page.click('[data-alt-sekme="param"]')
+    if grid is not None:
+        app.page.fill("#param-izgara", grid)
+    app.page.click("#param-tara")
+    app._wait("(state) => document.getElementById('param-durum').dataset.durum === state", expect, 60_000,
+              f"Tarama '{expect}' durumuna gelmedi")
+
+
+def test_sweep_suggests_a_grid_and_lists_every_combination(app):
+    app.open()
+    bodies = []
+    app.page.on("request", lambda request: bodies.append(request.post_data_json)
+                if request.url.endswith("/api/strategy/sweep") else None)
+    app.page.click('[data-alt-sekme="param"]')
+    assert app.page.input_value("#param-izgara") == "hizli=10,20,30; yavas=25,50,75"  # örnek koddan öneri
+    run_sweep(app)
+
+    assert bodies[-1]["grid"] == {"hizli": [10, 20, 30], "yavas": [25, 50, 75]}
+    assert bodies[-1]["assumptions"]["execution"] == "next_open"  # test varsayımları taramada da geçerli
+    assert bodies[-1]["symbol"] == app.page.evaluate("() => decodeURIComponent(location.hash.slice(1).split('/')[0])")
+    assert app.page.locator(SWEEP_ROWS).count() == 9
+    headers = app.page.locator("#param-tablosu thead th").all_text_contents()
+    assert headers == ["hizli", "yavas", "Getiri", "Sharpe", "Düşüş", "İşlem"]
+    sharpes = app.page.eval_on_selector_all(f"{SWEEP_ROWS}[data-sharpe]", "(rows) => rows.map((r) => Number(r.dataset.sharpe))")
+    assert len(sharpes) >= 1 and sharpes == sorted(sharpes, reverse=True)
+    summary = app.page.inner_text("#param-ozet")
+    assert "En iyi Sharpe" in summary and "Deflated Sharpe" in summary and "/ 9" in summary
+    notes = app.page.inner_text("#param-notlar")
+    assert "En iyi: hizli=" in notes and "Final dönemi" in notes
+    assert "Kayan pencere" in notes  # sahte veri 4 yıldan kısa: hesaplanamadı notu (uzun veride pencere listesi)
+    assert "Ortalama kesişimi" in app.page.inner_text("#param-baslik")
+    assert app.problems == []
+
+
+def test_sweep_reports_bad_grids_in_turkish_without_sending_a_request(app):
+    app.open()
+    requests = []
+    app.page.on("request", lambda request: requests.append(request.url) if "/api/strategy/sweep" in request.url else None)
+    run_sweep(app, grid="hizli=a,b", expect="hata")
+    assert 'hizli: "a" bir sayı değil.' in app.page.inner_text("#param-durum")
+    run_sweep(app, grid="hizli=1:20:1; yavas=30:49:1", expect="hata")
+    assert "en fazla 200 kombinasyon" in app.page.inner_text("#param-durum")
+    assert requests == []
+
+    run_sweep(app, grid="yok=1,2", expect="hata")  # sunucunun Türkçe hatası
+    assert "'yok' adında parametre yok" in app.page.inner_text("#param-durum")
+    app.page.click("#param-oner")
+    assert app.page.input_value("#param-izgara") == "hizli=10,20,30; yavas=25,50,75"
+    assert all("400" in problem for problem in app.problems), app.problems

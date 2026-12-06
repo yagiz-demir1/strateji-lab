@@ -357,3 +357,14 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"]) :is(.govde, .arama, .
 .ayar-satiri.genis input[type="number"] { grid-column: auto; }
 .pencere-not { margin: 0 0 10px; font-size: 12px; line-height: 1.45; color: var(--soluk); }
 
+/* Parametre taraması (G-116): yerleşim toplu testle ortak (.toplu) */
+.kucuk-kontrol.izgara { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+#param-tablosu td.iyi { color: var(--yukari); }
+#param-tablosu th, #param-tablosu td, #param-tablosu th:first-child, #param-tablosu td:first-child { text-align: right; }
+#param-tablosu td[colspan] { text-align: left; }
+#alt-param .toplu-kontroller { flex-wrap: wrap; gap: 6px; }
+#alt-param .kucuk-kontrol.izgara { flex: 1 1 100%; }
+.toplu-sol code { color: var(--ikincil); }
+.pencere-listesi { margin: 0; padding-left: 16px; color: var(--ikincil); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pencere-listesi li.iyi { color: var(--yukari); }
+
