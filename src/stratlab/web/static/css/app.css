@@ -206,6 +206,35 @@ a:hover { color: #ffffff; }
 .arac[aria-pressed="true"] { color: #fff; background: var(--kenar); }
 .arac-ayirici { flex: 1; }
 #cizim-hepsini-sil[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; }
+/* Çizgiler menüsü ve seçili çizimin stili (06.12) */
+.arac-grup { position: relative; }
+.arac-ok { position: absolute; right: 3px; bottom: 3px; width: 0; height: 0; border-left: 4px solid transparent; border-top: 4px solid currentColor; transform: rotate(-45deg); opacity: 0.7; }
+#cizgi-menusu-dugmesi { position: relative; }
+.arac-menusu {
+  position: absolute; left: 48px; top: 0; z-index: 20; min-width: 190px; padding: 4px; display: flex; flex-direction: column;
+  background: var(--kontrol); border: 1px solid #3a3a3a; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.arac-menusu[hidden] { display: none; }
+.arac-menu-oge {
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px; color: var(--ikincil); background: transparent;
+  border: 0; border-radius: 4px; font: 13px Inter, system-ui, sans-serif; text-align: left; cursor: pointer;
+}
+.arac-menu-oge svg { width: 20px; height: 20px; flex: 0 0 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.arac-menu-oge:hover, .arac-menu-oge[aria-pressed="true"] { color: #fff; background: var(--kenar); }
+.cizim-stili {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 6px;
+  padding: 4px 6px; background: var(--kontrol); border: 1px solid #3a3a3a; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.cizim-stili[hidden] { display: none; }
+.cizim-stili .renkler, .cizim-stili .kalinliklar { display: flex; gap: 4px; }
+.cizim-stili .renk { width: 18px; height: 18px; padding: 0; border: 1px solid #555; border-radius: 3px; cursor: pointer; }
+.cizim-stili .renk[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 1px; }
+.cizim-stili .kalinlik { width: 26px; height: 22px; display: flex; align-items: center; justify-content: center; padding: 0 4px; color: var(--ikincil); background: transparent; border: 0; border-radius: 3px; cursor: pointer; }
+.cizim-stili .kalinlik span { display: block; width: 100%; background: currentColor; }
+.cizim-stili .kalinlik svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.cizim-stili .kalinlik:hover, .cizim-stili .kalinlik[aria-pressed="true"] { color: #fff; background: var(--kenar); }
+.cizim-stili .kalinlik:disabled { opacity: 0.3; cursor: not-allowed; }
+.cizim-stili-ayirici { width: 1px; align-self: stretch; background: #3a3a3a; }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
