@@ -46,6 +46,16 @@ class AppPage:
         self.page.goto(self.base_url + address)
         self.wait_until_ready()
 
+    def open_workshop(self, name: str) -> None:
+        """Strateji atölyesinin alt sayfasını açar (06.12): 'gecmis', 'ileri' ya da 'arastirma'.
+
+        Alt başlıklar ancak atölye açıkken görünür; atölye son açılan alt sayfayla açılır.
+        """
+        if not self.page.is_visible("#atolye-sekmeleri"):
+            self.page.click("#sayfa-atolye")
+        if self.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
+            self.page.click(f"#sayfa-{name}")
+
     def wait_until_ready(self, timeout: float = 20_000) -> None:
         self._wait(READY_SCRIPT, None, timeout, "Sayfa hazır olmadı (grafik ya da hata mesajı gelmedi)")
 

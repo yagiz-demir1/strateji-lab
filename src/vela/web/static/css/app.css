@@ -531,3 +531,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 :is(#alarmlar, #piyasa, #ileri) .aday-kolonu > * { flex: none; }
 /* Strateji paneli (06.12): sekmede kullanılmayan ayarlar gizlenir. */
 .alt-sekmeler .alan-etiketi[hidden], .alt-sekmeler .dugme[hidden] { display: none; }
+
+/* Strateji atölyesi alt başlık şeridi (06.12) */
+.alt-baslik { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--kenar); background: var(--panel); }
+.alt-baslik[hidden] { display: none; }
+.alt-baslik .kucuk-baslik { margin-right: 6px; }
+.alt-baslik .dugme { white-space: nowrap; padding: 4px 10px; }

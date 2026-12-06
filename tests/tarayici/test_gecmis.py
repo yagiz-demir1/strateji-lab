@@ -76,7 +76,7 @@ def test_back_and_forward_open_and_close_pages(app):
 
     app.page.click("#tarama-geri")  # sayfayı düğmeyle kapatmak da geçmişe yazılır
     app.page.wait_for_selector("#tarayici", state="hidden")
-    app.page.click("#sayfa-arastirma")
+    app.open_workshop("arastirma")
     app.page.wait_for_selector("#arastirma", state="visible")
     app.page.go_back()
     app.page.wait_for_selector("#arastirma", state="hidden")
@@ -85,7 +85,12 @@ def test_back_and_forward_open_and_close_pages(app):
     app.page.wait_for_selector("#arastirma", state="visible")
     app.page.wait_for_function("(n) => performance.getEntriesByType('resource')"
                                ".filter((e) => e.name.includes('/api/research/keys')).length > n", arg=opened)
+    # Atölye (06.12) önce son açılan alt sayfayla (ilk kez: sonuç geçmişi) açılır, sonra araştırmaya geçilir:
+    # geri tuşu sırayla sonuç geçmişi, grafik, tarayıcı.
     app.page.go_back()
+    app.page.wait_for_selector("#gecmis", state="visible")
+    app.page.go_back()
+    app.page.wait_for_selector("#gecmis", state="hidden")
     app.page.go_back()
     app.page.wait_for_selector("#tarayici", state="visible")
     assert app.problems == []
@@ -101,7 +106,7 @@ def test_editing_the_address_changes_the_chart(app):
 
 def test_reload_keeps_the_open_page(app):
     app.open()
-    app.page.click("#sayfa-gecmis")
+    app.open_workshop("gecmis")
     app.page.wait_for_selector("#gecmis", state="visible")
     app.page.reload()
     app.wait_until_ready()

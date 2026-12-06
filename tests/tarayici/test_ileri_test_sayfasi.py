@@ -6,7 +6,7 @@ ROWS = "#ileri-satirlar tbody tr[data-sembol]"
 
 def test_forward_page_lists_strategies_and_filters(app):
     app.open()
-    app.page.click("#sayfa-ileri")
+    app.open_workshop("ileri")
     app.page.wait_for_selector("#ileri", state="visible")
     app.page.wait_for_selector(STRATEGIES)
     assert app.page.is_hidden("#grafik")

@@ -25,7 +25,7 @@ def run_test(app, code=None):
 
 
 def open_history(app, count):
-    app.page.click("#sayfa-gecmis")
+    app.open_workshop("gecmis")
     app.page.wait_for_selector("#gecmis", state="visible")
     app._wait("(n) => document.querySelectorAll('#gecmis-tablosu tbody tr[data-id]').length === n", count, 10_000,
               f"Geçmişte {count} kayıt görünmedi")
@@ -34,7 +34,7 @@ def open_history(app, count):
 def test_tests_are_recorded_and_can_be_compared(app):
     app.open()
     clear_history(app)
-    app.page.click("#sayfa-gecmis")
+    app.open_workshop("gecmis")
     app.page.wait_for_function("() => document.getElementById('gecmis-tablosu').innerText.includes('Henüz kayıt yok')")
     assert app.page.is_disabled("#gecmis-karsilastir")
     app.page.click("#gecmis-geri")
