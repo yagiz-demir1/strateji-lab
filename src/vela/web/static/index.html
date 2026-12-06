@@ -30,7 +30,8 @@
   <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Geçmiş</button>
   <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Piyasa</button>
   <button type="button" id="sayfa-alarmlar" class="dugme" aria-pressed="false" title="Fiyat, koşul ve strateji alarmları">Alarmlar <span id="alarm-sayisi" class="rozet" hidden></span></button>
-  <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false">Yapay zeka araştırması</button>
+  <button type="button" id="sayfa-ileri" class="dugme" aria-pressed="false" title="Stratejilerin her gün kaydedilen gerçek zamanlı sonucu">İleri test</button>
+  <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Yapay zeka araştırması: model strateji önerir, program test eder">Araştırma</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
 </header>
@@ -374,6 +375,35 @@
     <div id="piyasa-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div id="piyasa-gruplari" class="aday-kolonu"></div>
+</section>
+
+<section id="ileri" class="arastirma" aria-label="İleri test günlüğü" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="ileri-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">İleri test günlüğü</span>
+      <span id="ileri-ozet" class="soluk-not"></span>
+      <span class="bosluk"></span>
+      <button type="button" id="ileri-yenile" class="dugme">Yenile</button>
+    </div>
+    <p class="soluk-not">Beş klasik stratejinin sinyali her iş günü akşamı o gün bilinen fiyatla kaydedilir ve sonradan değiştirilmez (GitHub'da kendiliğinden). Geriye dönük testten farkı: geçmişe bakarak ayar yapılamaz, sonuç gerçek zamanlıdır. Getiriler günlüğün ilk gününden beridir, maliyet düşülmez; süre kısayken sonuçlar anlam taşımaz. Stratejiye tıklayınca aşağıdaki liste süzülür.</p>
+    <div id="ileri-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <div class="tablo-cercevesi">
+      <table id="ileri-stratejiler" class="veri-tablosu aday-tablosu piyasa-tablosu">
+        <thead><tr><th>Strateji</th><th title="Varlıkların ortalaması">Getiri (ort.)</th><th title="Aynı varlıkları alıp tutmanın ortalaması">Al-tut (ort.)</th><th>Fark</th><th>Pozisyonda</th><th>Seyir</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="6">Yükleniyor…</td></tr></tbody>
+      </table>
+    </div>
+    <span id="ileri-liste-basligi" class="kucuk-baslik">Bütün kayıtlar</span>
+    <div class="tablo-cercevesi">
+      <table id="ileri-satirlar" class="veri-tablosu aday-tablosu piyasa-tablosu">
+        <thead><tr><th>Sembol</th><th>Ad</th><th>Strateji</th><th>Bugünkü pozisyon</th><th>Getiri</th><th>Al-tut</th><th>Son kapanış</th><th>Gün</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
 </section>
 
 <section id="alarmlar" class="arastirma" aria-label="Alarmlar" hidden>

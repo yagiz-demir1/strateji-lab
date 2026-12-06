@@ -181,3 +181,6 @@ export const tryCustomIndicator = (code, symbol, timeframe) => sendJson('POST', 
 // 06.12: piyasa özeti (G-134 hesapları).
 export const fetchMarketGroup = (group) => getJson(`/api/market-summary?${new URLSearchParams({ group })}`);
 export const fetchMarketRates = () => getJson('/api/market-summary/rates');
+
+// 06.12: ileri test günlüğü (G-053; GitHub'da her iş günü kaydedilir).
+export const fetchForward = (refresh = false) => getJson(`/api/forward?refresh=${refresh}`);
