@@ -177,7 +177,7 @@ def test_batch_test_shows_every_symbol_and_opens_the_chart(app):
     assert "Ortalama kesişimi" in app.page.inner_text("#toplu-baslik") and "Emtia" in app.page.inner_text("#toplu-baslik")
     sharpes = app.page.eval_on_selector_all(BATCH_ROWS, "(rows) => rows.map((row) => Number(row.dataset.sharpe))")
     assert sharpes == sorted(sharpes, reverse=True)  # Sharpe'a göre büyükten küçüğe
-    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 8
+    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 9  # G-122: "Reel" sütunu
 
     symbol = rows.nth(1).get_attribute("data-sembol")
     rows.nth(1).click()  # satır o sembolün grafiğini açar; sekme açık kalır
@@ -211,7 +211,7 @@ def test_assumptions_dialog_changes_the_test_and_is_remembered(app):
 
     assert "açılış" in app.page.inner_text("#varsayimlar")  # ekranın varsayılanı: ertesi gün açılışı
     run_single(app)
-    assert bodies[-1]["assumptions"] == {"execution": "next_open", "borrow_bps": 0, "currency": "local"}
+    assert bodies[-1]["assumptions"] == {"execution": "next_open", "borrow_bps": 0, "currency": "local", "cash": "rate"}
     assert "ertesi gün açılışı" in app.page.inner_text("#strateji-ozet .baslik")
     first = app.page.inner_text("#strateji-ozet .kartlar")
 
@@ -226,14 +226,14 @@ def test_assumptions_dialog_changes_the_test_and_is_remembered(app):
     assert "kapanış" in label and "USD" in label
 
     run_single(app)
-    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 250, "currency": "USD"}
+    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 250, "currency": "USD", "cash": "rate"}
     header = app.page.inner_text("#strateji-ozet .baslik")
     assert "aynı gün kapanışı" in header and "USD" in header and "ödünç 250 bps" in header
     assert app.page.inner_text("#strateji-ozet .kartlar") != first
     assert "USD bazında" in app.page.inner_text("#strateji-notlar")
 
     run_batch(app)  # toplu test de aynı varsayımları kullanır
-    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 250, "currency": "USD"}
+    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 250, "currency": "USD", "cash": "rate"}
     assert "USD" in app.page.inner_text("#toplu-baslik")
 
     app.page.reload()
@@ -353,4 +353,40 @@ def test_real_return_cards_appear_only_with_inflation_data(app):
     assert "Türkiye TÜFE" in notes and "Reel getiri hesaplanmadı" not in notes
     # Aylık %3 enflasyon ~23 ayda %90'ın üstünde: kartta + işaretli yüzde olarak görünür.
     assert app.page.locator("#strateji-ozet .reel-oge", has_text="Enflasyon (dönem)").inner_text().count("+") == 1
+    assert app.problems == []
+
+
+def test_cash_interest_is_the_default_and_can_be_turned_off(app):
+    """G-122: boştaki nakit varsayılan olarak faiz kazanır ve Sharpe faize göre ölçülür; pencereden kapatılabilir."""
+    import os
+    from pathlib import Path
+
+    app.open()
+    run_test(app)  # testlerde faiz klasörü boş: sessizce 0 sayılmaz, not düşülür
+    assert "faiz verisi yok" in app.page.inner_text("#strateji-notlar")
+    assert "nakit faizli" in app.page.inner_text("#strateji-ozet .baslik")
+    assert "Sharpe (faize göre)" in app.page.inner_text("#strateji-ozet .kartlar")
+    assert "faizsiz" not in app.page.inner_text("#varsayimlar")
+
+    (Path(os.environ["STRATLAB_FAIZ_DIR"]) / "TRY.csv").write_text("date,annual_pct\n2010-01-01,40.0\n", encoding="utf-8")
+    run_test(app)
+    with_interest = app.page.locator("#strateji-ozet .kart", has_text="Toplam getiri").first.inner_text()
+    assert "faiz verisi" not in app.page.inner_text("#strateji-notlar")
+
+    app.page.click("#varsayimlar")
+    app.page.wait_for_selector("#varsayim-penceresi", state="visible")
+    assert app.page.input_value("#varsayim-nakit") == "rate"
+    app.page.select_option("#varsayim-nakit", "none")
+    app.page.click("#varsayim-tamam")
+    app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
+    assert "faizsiz" in app.page.inner_text("#varsayimlar")
+    run_test(app)
+    assert "nakit faizli" not in app.page.inner_text("#strateji-ozet .baslik")
+    assert "Sharpe (faize göre)" not in app.page.inner_text("#strateji-ozet .kartlar")
+    without = app.page.locator("#strateji-ozet .kart", has_text="Toplam getiri").first.inner_text()
+    assert without != with_interest  # örnek strateji zaman zaman nakitte: faiz sonucu değiştirir
+
+    app.page.reload()
+    app.wait_until_ready()
+    assert "faizsiz" in app.page.inner_text("#varsayimlar")  # seçim tarayıcıda saklanır
     assert app.problems == []

@@ -269,7 +269,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 - `risk_free` verilmişse (günlük risksiz getiri, `close` ile aynı tarihlerde):
   - tarihleri `close.index` ile aynı değilse ya da `NaN` içeriyorsa `ValueError` (mesajda "risk_free");
   - her kombinasyonun ve al-tut'un `sharpe` değeri `stratlab.metrics.equity_metrics(sermaye, risk_free)["sharpe"]` (yani `sharpe(sermaye, cash_returns=risk_free)`); `total_return` ve `max_drawdown` değişmez; sıralama ve `best` bu Sharpe'a göre;
-  - deflated Sharpe: günlük getiri yerine günlük **fazla** getiri (`sermaye.pct_change().dropna() − risk_free`) kullanılır; hem kombinasyonların günlük Sharpe'larında (fazla getirinin ortalaması / fazla getirinin standart sapması) hem `deflated_sharpe`'a verilen en iyi seride;
+  - deflated Sharpe: günlük getiri yerine günlük **fazla** getiri (`sermaye.pct_change().dropna() − risk_free`) kullanılır; hem kombinasyonların günlük Sharpe'larında (fazla getirinin ortalaması / getirinin standart sapması; `metrics.basic.sharpe` ile aynı payda — ajanın seçimi, 06.12'de kabul edildi, bkz. `KARARLAR.md`) hem `deflated_sharpe`'a verilen en iyi seride;
   - kayan pencere: eğitim Sharpe'ı `sharpe(sermaye.loc[eğitim], cash_returns=risk_free)`; `test_return` ve `bench_return` hesabı değişmez.
 - `src/stratlab/results/history.py`: `daily_stats(equity, risk_free: pd.Series | None = None)`. Verilmişse dört istatistik (`sr_daily`, `skew`, `kurt`, `n_days`) fazla getiri serisinden (`equity.pct_change().dropna() − risk_free`) hesaplanır; `risk_free` getirinin bütün günlerini kapsamıyorsa ya da `NaN` içeriyorsa `ValueError` (mesajda "risk_free"). `None` döndüren koşullar aynı kalır (30 günden az ya da standart sapma ~0), fazla getiri üzerinden: hep nakitte duran sermaye için `None`.
 - Kendi testlerin `tests/test_code_sweep_risk_free.py`'de: `risk_free=None` ile çıktının değişmediği; sıfırlardan oluşan `risk_free` ile Sharpe'ların aynı kaldığı; hatalar; `daily_stats`'ın iki hali.
@@ -308,7 +308,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Örnek girdi → çıktı:** ağırlıklar hep `{A: 0.5, B: 0}`, günlük nakit getirisi %0,05 → her gün getiriye `0.5 × 0.0005` eklenir.
 
-## [ ] G-122: Web: boştaki nakde faiz, Sharpe faize göre; reel getiri toplu test, tarama ve geçmişte
+## [x] G-122: Web: boştaki nakde faiz, Sharpe faize göre; reel getiri toplu test, tarama ve geçmişte
 
 **Yapan:** Claude (Yağız onayı, 06.12: "şimdi sırayla devam et"). Ajan bu görevi almaz.
 
@@ -322,9 +322,9 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 - Geçmişe yazılan istatistik (deflated Sharpe için) faize göre hesaplanır (`daily_stats(risk_free=…)`, G-120).
 - Reel getiri: toplu testte sembol satırlarında ve portföy özetinde; taramada en iyi kombinasyon ve al-tut için; geçmiş kayıtlarında (`metrics.real_total_return`) ve geçmiş sayfasında sütun olarak. Veri eksikse boş kalır, nedeni not olur.
 - Ekran: "⚙" penceresinde "Boştaki nakit: faiz kazanır / kazanmaz"; düğme etiketinde görünür; Sharpe kartının açıklamasında "faize göre" yazar.
-- Tarayıcı testleri: varsayım değişince sonuç değişir; faiz verisi yokken not görünür.
+- Tarayıcı testleri: varsayım değişince sonuç değişir; faiz verisi yokken not görünür; toplu test ve geçmiş tabloları yeni sütunla çalışır.
 
-**Dokunulacak dosyalar:** `src/stratlab/web/assumptions.py`, `src/stratlab/web/app.py`, `src/stratlab/web/batch_api.py`, `src/stratlab/web/sweep_api.py`, `src/stratlab/web/history_api.py`, `src/stratlab/web/real_returns.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/assumptions.js`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/js/strategy-batch.js`, `src/stratlab/web/static/js/strategy-sweep.js`, `src/stratlab/web/static/js/history.js`, `tests/test_assumptions_api.py`, `tests/test_batch_api.py`, `tests/test_sweep_route.py`, `tests/test_history_api.py`, `tests/test_real_returns.py`, `tests/tarayici/test_strateji_paneli.py`, `tests/tarayici/test_gecmis_sayfasi.py`
+**Dokunulacak dosyalar:** `src/stratlab/web/assumptions.py`, `src/stratlab/web/app.py`, `src/stratlab/web/batch_api.py`, `src/stratlab/web/sweep_api.py`, `src/stratlab/web/history_api.py`, `src/stratlab/web/real_returns.py`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/js/assumptions.js`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/js/strategy-batch.js`, `src/stratlab/web/static/js/strategy-sweep.js`, `src/stratlab/web/static/js/history.js`, `tests/test_assumptions_api.py`, `tests/test_batch_api.py`, `tests/test_sweep_route.py`, `tests/test_history_api.py`, `tests/test_real_returns.py`, `tests/test_cash_assumption.py`, `tests/tarayici/test_strateji_paneli.py`, `src/stratlab/web/static/js/dom.js`, `src/stratlab/research/evaluate.py` ve `src/stratlab/results/history.py` (sadece modül açıklamaları)
 
 **Kapsam dışı:** Faiz dosyalarını kendiliğinden güncellemek (`veri/faiz/` elle güncelleniyor); araştırma ajanının değerlendirmesi (`research/session.py`); reel Sharpe.
 

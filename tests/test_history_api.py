@@ -59,7 +59,8 @@ def test_every_kind_of_test_is_recorded(client):
     tek = rows[2]
     assert tek["strategy"] == "Ortalama üstü" and tek["target"] == "GARAN.IS" and tek["period"] == "gelistirme"
     assert tek["assumptions"]["execution"] == "next_open" and tek["params"] == {"n": 20} and tek["cost_bps"] == 10
-    assert tek["metrics"] == {key: one["metrics"][key] for key in ("total_return", "sharpe", "max_drawdown", "trades")}
+    assert tek["metrics"] == {key: one["metrics"][key] for key in
+                              ("total_return", "sharpe", "max_drawdown", "trades", "real_total_return")}
     assert tek["benchmark"] == one["benchmark"]
     assert tek["start"] == "2016-01-01" and tek["end"] == "2023-12-29"
     assert tek["stats"]["n_days"] > 1000 and "code" not in tek
@@ -71,7 +72,7 @@ def test_every_kind_of_test_is_recorded(client):
 
     tarama = rows[0]
     assert tarama["params"] == sweep["best"]["params"] and tarama["metrics"]["sharpe"] == sweep["best"]["sharpe"]
-    assert tarama["benchmark"] == sweep["benchmark"]
+    assert tarama["benchmark"] == {**sweep["benchmark"], "real_total_return": None}  # testte enflasyon verisi yok
 
     full = client.get(f"/api/history/{one['history_id']}").json()
     assert full["code"] == MA

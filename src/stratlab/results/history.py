@@ -1,4 +1,9 @@
-"""Sonuç geçmişi ve karşılaştırma modülü (G-113, G-120)."""
+"""Sonuç geçmişi ve karşılaştırma modülü (G-113, G-120).
+
+Ekrandan ve testlerden yapılan tekil, toplu veya tarama strateji testlerinin sonuçlarını SQLite üzerinde
+saklar, listeler ve deflated Sharpe destekli karşılaştırma tabloları üretir.
+G-120: `daily_stats(risk_free=…)` istatistikleri faizin üstündeki fazla getiriden hesaplar.
+"""
 
 from contextlib import closing
 from datetime import datetime, timezone

@@ -23,8 +23,9 @@ from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import check_code, run_strategy_code_grid
 from stratlab.ui.saved_strategies import MAX_CODE
 from stratlab.validation.code_sweep import sweep_report
-from stratlab.web.assumptions import Assumptions, measured
+from stratlab.web.assumptions import Assumptions, measure_currency, measured
 from stratlab.web.history_api import remember
+from stratlab.web.real_returns import inflation_between, real_return
 from stratlab.web.research_api import final_boundary
 
 MAX_PARAMS = 4
@@ -91,10 +92,18 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
 
         try:
             result = run_grid(body.code, development, combos)
-            close, options, notes = measured(development, body.symbol, body.assumptions, read_daily)
+            close, options, risk_free, notes = measured(development, body.symbol, body.assumptions, read_daily)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
-        report = sweep_report(result["results"], close, cost_bps=body.cost_bps, options=options)
+        # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe'lar faize göre ölçülür.
+        report = sweep_report(result["results"], close, cost_bps=body.cost_bps, options=options, risk_free=risk_free)
+        info, real_note = inflation_between(close.index[0], close.index[-1], measure_currency(body.symbol, body.assumptions))
+        real = None
+        if info is None:
+            notes.append(real_note)
+        else:
+            real = {**info, "best_total_return": real_return(report["best"]["total_return"], info["inflation"]),
+                    "benchmark_total_return": real_return(report["benchmark"]["total_return"], info["inflation"])}
 
         start, end = development.index[0].date().isoformat(), development.index[-1].date().isoformat()
         for combo in report["combos"]:
@@ -109,7 +118,9 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         history_id = remember(  # G-117: taramanın en iyi kombinasyonu geçmişe yazılır
             results_db, kind="tarama", strategy=result["name"], target=body.symbol, period="gelistirme",
             cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=report["best"]["params"],
-            metrics=report["best"], benchmark=report["benchmark"], start=start, end=end, code=body.code)
+            metrics={**report["best"], "real_total_return": real["best_total_return"] if real else None},
+            benchmark={**report["benchmark"], "real_total_return": real["benchmark_total_return"] if real else None},
+            start=start, end=end, code=body.code)
         return {
             "name": result["name"],
             "direction": result["direction"],
@@ -122,6 +133,7 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "grid": body.grid,
             "assumptions": body.assumptions.model_dump(),
             "notes": notes,
+            "real": real,
             **report,
             "lookahead": len(result["lookahead"]) > 0,
             "trials": count_trials(results_db, "gelistirme", source="ekran"),

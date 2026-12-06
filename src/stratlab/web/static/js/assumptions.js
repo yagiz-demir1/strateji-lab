@@ -6,7 +6,9 @@ import { $ } from './dom.js';
 
 const KEY = 'stratlab.varsayimlar';
 // Ekranın varsayılanı ertesi gün açılışı: sinyal kapanışta görülür, en erken ertesi gün açılışta işlem yapılabilir.
-const DEFAULTS = { execution: 'next_open', borrow_bps: 0, currency: 'local' };
+// Boştaki nakit faiz kazanır ve Sharpe faize göre ölçülür (G-122): faiz yüksekken (TRY) faizsiz hesap yanıltır.
+const DEFAULTS = { execution: 'next_open', borrow_bps: 0, currency: 'local', cash: 'rate' };
+const CASH = ['rate', 'none'];
 const EXECUTIONS = { next_open: 'ertesi gün açılışı', close: 'aynı gün kapanışı' };
 const SHORT_EXECUTIONS = { next_open: 'açılış', close: 'kapanış' };
 const MAX_BORROW = 5000;
@@ -17,6 +19,7 @@ function valid(value) {
   return value && typeof value === 'object'
     && Object.hasOwn(EXECUTIONS, value.execution)
     && (value.currency === 'local' || value.currency === 'USD')
+    && (value.cash === undefined || CASH.includes(value.cash)) // eski kayıtta yok: varsayılan
     && Number.isFinite(value.borrow_bps) && value.borrow_bps >= 0 && value.borrow_bps <= MAX_BORROW;
 }
 
@@ -25,17 +28,19 @@ export function getAssumptions() {
   return { ...current };
 }
 
-/** Özet başlığında görünen açıklama: "ertesi gün açılışı · USD · ödünç 250 bps". */
+/** Özet başlığında görünen açıklama: "ertesi gün açılışı · USD · ödünç 250 bps · nakit faizli". */
 export function assumptionsLabel(value = current) {
   const parts = [EXECUTIONS[value.execution]];
   if (value.currency === 'USD') parts.push('USD');
   if (value.borrow_bps > 0) parts.push(`ödünç ${value.borrow_bps} bps`);
+  if (value.cash === 'rate') parts.push('nakit faizli'); // eski kayıtlarda alan yok: faizsiz hesaplanmıştı
   return parts.join(' · ');
 }
 
 function renderButton() {
   const parts = [SHORT_EXECUTIONS[current.execution], current.currency === 'USD' ? 'USD' : 'yerel'];
   if (current.borrow_bps > 0) parts.push(`ödünç ${current.borrow_bps}`);
+  if (current.cash === 'none') parts.push('faizsiz'); // varsayılan (faizli) yazılmaz: araç çubuğu dar
   $('varsayimlar').textContent = `⚙ ${parts.join(' · ')}`; // kısa: araç çubuğu dar; tam ad düğmenin ipucunda
 }
 
@@ -43,6 +48,7 @@ function fillForm() {
   $('varsayim-islem').value = current.execution;
   $('varsayim-para').value = current.currency;
   $('varsayim-odunc').value = String(current.borrow_bps);
+  $('varsayim-nakit').value = current.cash;
   $('varsayim-hata').textContent = '';
 }
 
@@ -52,7 +58,8 @@ function apply() {
     $('varsayim-hata').textContent = `Ödünç maliyeti 0 ile ${MAX_BORROW} arasında olmalı.`;
     return;
   }
-  current = { execution: $('varsayim-islem').value, borrow_bps: borrow, currency: $('varsayim-para').value };
+  current = { execution: $('varsayim-islem').value, borrow_bps: borrow, currency: $('varsayim-para').value,
+    cash: $('varsayim-nakit').value };
   try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* saklama kapalı: seçim bu oturumda geçerli */ }
   renderButton();
   $('varsayim-penceresi').close();
@@ -61,7 +68,10 @@ function apply() {
 export function setupAssumptions() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (valid(saved)) current = { execution: saved.execution, borrow_bps: saved.borrow_bps, currency: saved.currency };
+    if (valid(saved)) {
+      current = { execution: saved.execution, borrow_bps: saved.borrow_bps, currency: saved.currency,
+        cash: saved.cash ?? DEFAULTS.cash };
+    }
   } catch { /* bozuk kayıt: varsayılanlar */ }
   renderButton();
   $('varsayimlar').addEventListener('click', () => {

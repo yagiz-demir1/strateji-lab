@@ -4,7 +4,7 @@
 
 import { postStrategySweep } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
-import { $, element, card } from './dom.js';
+import { $, element, card, statRow } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { parseGrid, suggestGrid, comboCount } from './sweep-grid.js';
 
@@ -45,6 +45,14 @@ function renderSummary(result, costBps) {
     card("Al-tut'tan iyi yıl", walk ? `${walk.beat} / ${walk.count}` : '–',
       walk ? (walk.beat * 2 > walk.count ? 'yukari' : (walk.beat * 2 < walk.count ? 'asagi' : '')) : ''),
   );
+  if (result.real) { // G-122: en iyi kombinasyonun enflasyondan arındırılmış getirisi (veri varsa)
+    const { real } = result;
+    $('param-ozet').append(statRow([
+      ['En iyi (reel)', percent(real.best_total_return, true), tone(real.best_total_return)], // kısa: sütun dar
+      ['Reel al-tut', percent(real.benchmark_total_return, true), tone(real.benchmark_total_return)],
+      ['Enflasyon', percent(real.inflation, true)],
+    ]));
+  }
 }
 
 function renderNotes(result) {
@@ -53,6 +61,9 @@ function renderNotes(result) {
     notes.push(element('p', 'uyari-kutusu ciddi', 'Uyarı: strateji gelecekteki veriye bakıyor (ör. shift(-1)); bu sonuçlar geçersizdir.'));
   }
   for (const text of result.notes ?? []) notes.push(element('p', 'not', text));
+  if (result.assumptions?.cash === 'rate') {
+    notes.push(element('p', 'not', 'Nakit faizli: pozisyonda olmayan para faiz kazanır; Sharpe oranları faizin üstündeki getiriyle ölçüldü.'));
+  }
   notes.push(element('p', 'not', `En iyi: ${paramsText(result.best.params)}. Bu, ${result.combos.length} denemenin en iyisi; `
     + 'çok deneme yapınca biri şansla iyi çıkar.'));
   if (result.deflated_sharpe !== null) {
