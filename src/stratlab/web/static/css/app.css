@@ -443,3 +443,17 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .durum-rozeti.nakit { color: var(--ikincil); background: var(--kontrol); }
 .durum-rozeti.hata { color: var(--asagi); background: transparent; }
 #bugun-strateji { max-width: 230px; }
+
+/* Strateji karşılaştırması (G-131) */
+.secim-listesi { max-height: 320px; overflow-y: auto; }
+.secim-listesi label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.secim-listesi .grup-basligi { margin-top: 4px; color: var(--soluk); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+#karsilastirma-matrisi th, #karsilastirma-matrisi td { padding: 5px 8px; }
+#karsilastirma-matrisi th { max-width: 130px; white-space: normal; vertical-align: bottom; }
+#karsilastirma-matrisi th .alt-satir { display: block; color: var(--soluk); font-weight: 400; font-size: 11px; }
+#karsilastirma-matrisi tbody tr[data-sembol] { cursor: pointer; }
+#karsilastirma-matrisi tbody tr[data-sembol]:hover { background: var(--kontrol); }
+#karsilastirma-matrisi td.en-iyi { font-weight: 600; text-decoration: underline; }
+#karsilastirma-matrisi td:nth-child(2) { max-width: 140px; overflow: hidden; text-overflow: ellipsis; text-align: left; color: var(--ikincil); }
+.toplu-kontroller { flex-wrap: wrap; row-gap: 6px; }
+.toplu-kontroller .dugme { white-space: nowrap; }

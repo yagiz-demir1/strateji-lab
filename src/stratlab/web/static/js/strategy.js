@@ -12,6 +12,7 @@ import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { setupSweep, showSweepTab } from './strategy-sweep.js';
 import { setupStrategyBuilder } from './strategy-builder.js';
 import { setupStatusTab, showStatusTab } from './strategy-status.js';
+import { setupStrategyCompare } from './strategy-compare.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
@@ -434,4 +435,5 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupSweep({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol });
   setupStrategyBuilder({ writeCode }); // G-129
   setupStatusTab({ getCode: () => $('strateji-kodu').value, onOpenSymbol }); // G-130
+  setupStrategyCompare({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol }); // G-131
 }

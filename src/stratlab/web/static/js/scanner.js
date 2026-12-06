@@ -96,6 +96,10 @@ async function run() {
   }
 }
 
+function clearError() {
+  if ($('tarama-durum').dataset.durum === 'hata') setStatus('', 'bos');
+}
+
 function renderExamples() {
   const box = $('tarama-ornekleri');
   for (const [label, formula] of EXAMPLES) {
@@ -106,6 +110,7 @@ function renderExamples() {
     button.addEventListener('click', () => {
       $('tarama-kosulu').value = formula;
       $('tarama-kosulu').focus();
+      clearError(); // önceki "önce bir koşul yaz" uyarısı yeni koşulla kalmasın
     });
     box.append(button);
   }
@@ -116,6 +121,7 @@ export function setupScannerPage({ onOpenSymbol } = {}) {
   bindPageButton('tarayici', loadUniverses);
   $('tarama-geri').addEventListener('click', () => showPage(null));
   $('tarama-baslat').addEventListener('click', run);
+  $('tarama-kosulu').addEventListener('input', clearError);
   $('tarama-kosulu').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') run();
   });

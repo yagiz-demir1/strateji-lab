@@ -168,6 +168,7 @@
               <select id="toplu-evren" class="kucuk-kontrol" aria-label="Toplu test listesi"></select>
             </label>
             <button type="button" id="toplu-test-et" class="dugme birincil">▶ Toplu test et</button>
+            <button type="button" id="toplu-karsilastir" class="dugme" title="Birkaç stratejiyi aynı listede yan yana: strateji × sembol tablosu">Karşılaştır…</button>
           </div>
           <p id="toplu-aciklama" class="soluk-not" title="Editördeki kod, listedeki her sembolde ayrı ayrı test edilir.">Sadece geliştirme dönemi; her sembol bir deneme sayılır.</p>
           <div id="toplu-durum" class="strateji-durum" role="status" data-durum="bos"></div>
@@ -176,6 +177,7 @@
           <div id="toplu-notlar" class="strateji-notlar"></div>
         </div>
         <div class="tablo-kaydirma">
+          <table id="karsilastirma-matrisi" class="veri-tablosu" hidden></table>
           <table id="toplu-tablosu" class="veri-tablosu">
             <thead><tr><th>Sembol</th><th>Ad</th><th>Getiri</th><th title="Enflasyondan arındırılmış getiri">Reel</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
             <tbody><tr><td class="soluk-not" colspan="9">Henüz toplu test yapılmadı.</td></tr></tbody>
@@ -413,6 +415,20 @@
       <span class="bosluk"></span>
       <button type="button" id="kural-iptal" class="dugme">İptal</button>
       <button type="submit" id="kural-tamam" class="dugme birincil">Koda çevir</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="karsilastir-penceresi" class="pencere" aria-labelledby="karsilastir-baslik">
+  <form id="karsilastir-formu" novalidate>
+    <h2 id="karsilastir-baslik">Stratejileri karşılaştır</h2>
+    <fieldset id="karsilastir-secenekleri" class="secim-listesi"></fieldset>
+    <p class="pencere-not">Seçilen her strateji Toplu test sekmesindeki listede ayrı ayrı toplu test edilir (geliştirme dönemi, aynı varsayımlar ve maliyet). Her strateji × sembol bir deneme sayılır; her stratejinin portföy özeti Geçmiş'e yazılır. Tabloda hücre: stratejinin Sharpe'ı eksi o sembolü alıp tutmanın Sharpe'ı.</p>
+    <p id="karsilastir-hata" class="pencere-hata" role="alert"></p>
+    <div class="pencere-dugmeleri">
+      <span class="bosluk"></span>
+      <button type="button" id="karsilastir-iptal" class="dugme">İptal</button>
+      <button type="submit" id="karsilastir-tamam" class="dugme birincil">Karşılaştır</button>
     </div>
   </form>
 </dialog>
