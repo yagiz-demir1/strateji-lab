@@ -185,7 +185,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
-## [ ] G-132: Kendi göstergesini Python'la yazmak: derleme ve hesap (`indicators/custom.py`)
+## [x] G-132: Kendi göstergesini Python'la yazmak: derleme ve hesap (`indicators/custom.py`)
 
 **Hedef:** Kullanıcı ekranda strateji gibi Python koduyla gösterge yazabilsin; bu modül kodu derler, hesaplar ve geleceğe bakmayı yakalar. Kodu ayrı süreçte çalıştırma, kayıt ve ekran Claude'da.
 
@@ -207,7 +207,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Örnek girdi → çıktı:** `@gosterge(ad="Yumuşak RSI", parametreler={"n": 14, "yumusatma": 3}, panel="alt", seviyeler=[30, 70])` + `return g.rsi(p.n).rolling(p.yumusatma).mean()` → tek sütun `deger`, `levels == (30.0, 70.0)`.
 
-## [ ] G-133: Alarmlar: kayıt ve tetiklenme (`ui/alarms.py`)
+## [x] G-133: Alarmlar: kayıt ve tetiklenme (`ui/alarms.py`)
 
 **Hedef:** Fiyat, koşul ve strateji alarmları saklansın; yeni fiyat verisinde hangi günlerde tetiklendikleri hesaplansın, olaylar listelensin. API, ekran ve kontrol zamanlaması Claude'da.
 
