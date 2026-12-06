@@ -16,6 +16,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/scan`: formül koşuluyla evren taraması (G-101, `scan_api.py`).
 - `/api/strategies...`: kayıtlı Python stratejileri (G-103, `strategies_api.py`).
 - `POST /api/strategy/batch`: Python stratejisini bir listenin bütün sembollerinde test eder (G-108, `batch_api.py`).
+- `POST /api/strategy/sweep`: Python stratejisinin parametre taraması (G-112, `sweep_api.py`).
 - `POST /api/strategy/test`: ekranda yazılan Python stratejisini seçili sembolde test eder (G-094). Kod çalıştıran
   istek sadece kendi sayfamızdan kabul edilir (`check_own_page`, KARARLAR 29.11). Test sabit final sınırına uyar:
   varsayılan geliştirme dönemi, istenirse final dönemi (G-095).
@@ -55,6 +56,7 @@ from stratlab.web.batch_api import register_batch_routes
 from stratlab.web.research_api import register_research_routes
 from stratlab.web.scan_api import register_scan_routes
 from stratlab.web.strategies_api import register_strategy_routes
+from stratlab.web.sweep_api import register_sweep_routes
 from stratlab.validation.sharpe_test import sharpe_diff_test
 import stratlab.ui.drawings as drawings
 import stratlab.ui.watchlists as watchlists
@@ -567,6 +569,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_strategy_routes(app, check_own_page=check_own_page)
     register_batch_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                           runner=research_runner)
+    register_sweep_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page)
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

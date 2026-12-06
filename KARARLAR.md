@@ -791,3 +791,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Toplu testte portföy özeti:** portföy hesabında açılış fiyatı yok. "Ertesi gün açılışı" seçiliyken pozisyonlar bir gün geciktirilir (işlem ertesi günün kapanışında sayılır) ve bu not olarak gösterilir. Ödünç maliyeti portföy özetine girmez, sembol satırlarına girer.
 - **Bilinen fark:** araştırma ajanının değerlendirmesi (G-097) kapanışta işlem varsayar. Aynı stratejinin araştırma sayfasındaki ve strateji panelindeki sonucu bu yüzden farklı çıkabilir; ajanı da ertesi gün açılışına almak ayrı karar (eski adaylarla karşılaştırılabilirlik bozulur).
 
+## 2026-12-06 · İş bölümü: kilit kısımlar Claude'da, saf Python hesapları Gemini'de (Yağız'ın kararı)
+
+- **Karar:** Yağız, verim için Gemini'nin (depodaki kodlama ajanı) daha çok kullanılmasını istedi: "çok kilit kısımları sen yaz ve tasarla". Claude şunları yazar: tasarım ve görev tanımı, kabul testleri, kullanıcı kodunu çalıştıran bölüm (`sandbox.py`), güvenlik denetimleri, final dönemi koruması, API yollarının iskeleti, web ekranı. Ajan şunları yazar: kabul testleriyle tanımlanmış saf Python hesapları ve veri katmanı.
+- **Nasıl:** Görev iki parçaya bölünür. Claude yolu ve korumaları yazar; hesap ayrı bir saf modüle (`validation/…`, `data/…`) bırakılır ve ajana görev olur. Ajan `src/stratlab/web/` ve `sandbox.py`'ye dokunmaz (bu dosyaları iki kez bozdu; güvenlik orada).
+- **Geçici köprü:** Hesap modülü yokken yol 501 ("henüz yazılmadı") döner ve kabul testi kendini atlar; böylece ana dal yeşil kalır. Ekran görevi (Claude) bu köprüyü kaldırır.
+- **Maliyet:** Ajan önce ücretsiz Gemini kotasını kullanır; biterse zincirin sonunda ücretli anahtara geçer. Ücretli kullanım olursa Yağız'a söylenir.
+- **Parametre taramasında Sharpe'ı tanımsız kombinasyon** (hiç pozisyon almayan) 0.0 sayılır: sıralama ve kayan pencere seçimi tanımlı kalsın; "hiç işlem yapmamak" getirisi 0, riski 0 bir seçenektir.
+
