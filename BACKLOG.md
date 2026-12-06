@@ -79,7 +79,7 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 **Örnek girdi → çıktı:** `hizli=10,20,30; yavas=50,100` → 6 satır; üstte "En iyi Sharpe 1,12 · Deflated Sharpe 0,71 · Kayan pencere: 3 / 5 yılda al-tut'tan iyi".
 
-## [ ] G-113: Sonuç geçmişi ve karşılaştırma (`results/history.py`)
+## [x] G-113: Sonuç geçmişi ve karşılaştırma (`results/history.py`)
 
 **Hedef:** Ekrandan yapılan testlerin sonuçları (tek sembol, toplu, tarama) kalıcı olarak saklansın ve seçilen sonuçlar yan yana, deflated Sharpe ile karşılaştırılabilsin. Bu görev saf Python kaydı ve hesabı yazar; API yolları ve ekran ayrı görevde (G-117, Claude).
 
