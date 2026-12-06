@@ -3,7 +3,8 @@
 
 const WIDTH = 360;
 const HEIGHT = 190;
-const MARGIN = { top: 22, bottom: 26, left: 12, right: 12 };
+const MARGIN = { top: 22, bottom: 26, left: 12, right: 44 }; // sağda ölçek sayıları
+const NICE_STEPS = [1, 2, 2.5, 5, 10];
 
 const escapeText = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
@@ -15,7 +16,28 @@ function formatValue(value, divisor) {
 }
 
 /**
- * Gruplu çubuk grafik (SVG metni).
+ * Ölçek sayıları: sıfırı içeren, yuvarlak adımlı (1, 2, 2,5, 5 × 10ⁿ) ve [low, high] aralığını kapsayan dizi.
+ * Veri yoksa (ikisi de 0) sadece [0].
+ */
+export function axisTicks(low, high, target = 4) {
+  const bottom = Math.min(0, low);
+  const top = Math.max(0, high);
+  if (top === bottom) return [0];
+  const rough = (top - bottom) / target;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const step = magnitude * NICE_STEPS.find((nice) => nice * magnitude >= rough * (1 - 1e-9));
+  const ticks = [];
+  for (let i = Math.floor(bottom / step + 1e-9); i <= Math.ceil(top / step - 1e-9); i += 1) {
+    ticks.push(Number((i * step).toPrecision(12)));
+  }
+  return ticks;
+}
+
+const formatTick = (value) => value.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+
+/**
+ * Gruplu çubuk grafik (SVG metni). Sağda 0'dan tepeye ölçek; eksi değer varsa ölçek eksiye iner ve sıfır çizgisi
+ * kesikli çizilir (06.12).
  * categories: x ekseni (yıl ya da çeyrek). series: [{ name, color, values }]. divisor: birim böleni.
  * valueLabels: çubuğun üstüne (eksi çubukta altına) değer yazılır. signColors: { positive, negative } verilirse renk
  * değerin işaretine göre seçilir.
@@ -24,18 +46,28 @@ export function barChartSvg({ categories, series, divisor = 1, valueLabels = fal
   width = WIDTH, height = HEIGHT }) {
   const scaled = series.map((item) => item.values.map((value) => (missing(value) ? null : value / divisor)));
   const present = scaled.flat().filter((value) => value !== null);
-  const high = Math.max(0, ...present);
-  const low = Math.min(0, ...present);
+  const ticks = axisTicks(Math.min(0, ...present), Math.max(0, ...present));
+  const high = ticks.at(-1);
+  const low = ticks[0];
   const span = high - low || 1;
   const plotTop = MARGIN.top;
-  const plotHeight = height - MARGIN.top - MARGIN.bottom;
+  // Eksi çubuğun altına yazılan değer, dönem yazısına binmesin.
+  const plotHeight = height - MARGIN.top - MARGIN.bottom - (valueLabels && low < 0 ? 12 : 0);
   const y = (value) => plotTop + ((high - value) / span) * plotHeight;
   const zero = round(y(0));
   const groupWidth = (width - MARGIN.left - MARGIN.right) / Math.max(1, categories.length);
   const barWidth = Math.min(36, (groupWidth * 0.62) / Math.max(1, series.length));
 
   const parts = [`<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">`];
-  parts.push(`<line class="sifir" x1="${MARGIN.left}" y1="${zero}" x2="${width - MARGIN.right}" y2="${zero}" stroke="#2e2e2e" stroke-width="1"/>`);
+  const plotRight = width - MARGIN.right;
+  for (const tick of ticks) {
+    const tickY = round(y(tick));
+    if (tick !== 0) parts.push(`<line class="izgara" x1="${MARGIN.left}" y1="${tickY}" x2="${plotRight}" y2="${tickY}" stroke="#1f1f1f" stroke-width="1"/>`);
+    parts.push(`<text class="olcek" x="${plotRight + 6}" y="${round(tickY + 4)}" text-anchor="start" fill="#8f8f8f" font-size="10">${formatTick(tick)}</text>`);
+  }
+  // Eksi değer varsa sıfırın yeri kesikli ve belirgin bir çizgiyle gösterilir.
+  const zeroStyle = low < 0 ? 'stroke="#8f8f8f" stroke-width="1" stroke-dasharray="4 3"' : 'stroke="#2e2e2e" stroke-width="1"';
+  parts.push(`<line class="sifir" x1="${MARGIN.left}" y1="${zero}" x2="${plotRight}" y2="${zero}" ${zeroStyle}/>`);
   categories.forEach((category, index) => {
     const center = MARGIN.left + groupWidth * (index + 0.5);
     const start = center - (barWidth * series.length) / 2;

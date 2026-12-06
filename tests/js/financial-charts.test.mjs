@@ -1,7 +1,7 @@
 // G-102: Finansallar sekmesinin çubuk grafikleri (saf SVG üretimi).
 import test from 'node:test';
 import assert from 'node:assert';
-import { barChartSvg, missingNote } from '../../src/vela/web/static/js/financial-charts.js';
+import { axisTicks, barChartSvg, missingNote } from '../../src/vela/web/static/js/financial-charts.js';
 
 const count = (svg, pattern) => (svg.match(pattern) || []).length;
 const bars = (svg) => [...svg.matchAll(/<rect class="cubuk"[^>]*>/g)].map((m) => m[0]);
@@ -48,4 +48,55 @@ test('missingNote', () => {
   assert.strictEqual(missingNote(['2020', '2021', '2022'], [null, null, 1]),
     '2020, 2021 verileri bulunamadı: çubuk yok, değer –');
   assert.strictEqual(missingNote(['2020'], [3]), '');
+});
+
+// 06.12: sağda ölçek (0'dan tepeye) ve eksi değerlerde kesikli sıfır çizgisi.
+const scale = (svg) => [...svg.matchAll(/<text class="olcek"[^>]*>([^<]*)<\/text>/g)]
+  .map((m) => ({ label: m[1], x: attr(m[0], 'x'), y: attr(m[0], 'y') }));
+const zeroLine = (svg) => svg.match(/<line class="sifir"[^>]*>/)[0];
+
+test('axisTicks: yuvarlak adımlar, sıfırı içerir, uçlar değerleri kapsar', () => {
+  assert.deepStrictEqual(axisTicks(0, 690), [0, 200, 400, 600, 800]);
+  assert.deepStrictEqual(axisTicks(-14, 31), [-20, 0, 20, 40]);
+  assert.deepStrictEqual(axisTicks(0, 0.9), [0, 0.25, 0.5, 0.75, 1]);
+  assert.deepStrictEqual(axisTicks(-7, 0), [-8, -6, -4, -2, 0]);
+  assert.deepStrictEqual(axisTicks(0, 0), [0]); // veri yok
+});
+
+test('sağda ölçek: zeminde 0, tepede en büyük değeri kapsayan sayı', () => {
+  const svg = barChartSvg({
+    categories: ['2022', '2023', '2024'], divisor: 1e9,
+    series: [{ name: 'Hasılat', color: '#8f8f8f', values: [260e9, 474e9, 690e9] }],
+  });
+  const ticks = scale(svg);
+  assert.deepStrictEqual(ticks.map((t) => t.label), ['0', '200', '400', '600', '800']);
+  // Ölçek çubukların sağında.
+  const rightmost = Math.max(...bars(svg).map((b) => attr(b, 'x') + attr(b, 'width')));
+  assert.ok(ticks.every((t) => t.x > rightmost));
+  // 0 etiketi sıfır çizgisinin hizasında, sayılar yukarı doğru artar.
+  const zero = attr(zeroLine(svg), 'y1');
+  assert.ok(Math.abs(ticks[0].y - 4 - zero) < 1);
+  assert.ok(ticks.every((t, i) => i === 0 || t.y < ticks[i - 1].y));
+  // Çubuk boyu ölçeğe oturur: 690, 0–800 aralığının 690/800'ü.
+  const plot = zero - (ticks.at(-1).y - 4);
+  assert.ok(Math.abs(attr(bars(svg)[2], 'height') - plot * (690 / 800)) < 0.5);
+  // Her ölçek sayısının soluk bir kılavuz çizgisi var (0 hariç: orada sıfır çizgisi).
+  assert.strictEqual(count(svg, /<line class="izgara"/g), 4);
+});
+
+test('eksi değer varsa ölçek eksiye iner ve sıfır çizgisi kesikli', () => {
+  const svg = barChartSvg({
+    categories: ['2020', '2021', '2022'], divisor: 1e9, valueLabels: true,
+    signColors: { positive: '#26a69a', negative: '#ef5350' },
+    series: [{ name: 'Serbest nakit akışı', values: [null, 31e9, -14e9] }],
+  });
+  assert.deepStrictEqual(scale(svg).map((t) => t.label), ['-20', '0', '20', '40']);
+  assert.match(zeroLine(svg), /stroke-dasharray="/);
+  const zero = attr(zeroLine(svg), 'y1');
+  assert.ok(Math.abs(scale(svg)[1].y - 4 - zero) < 1); // "0" yazısı kesikli çizginin hizasında
+});
+
+test('eksi değer yoksa sıfır çizgisi düz', () => {
+  const svg = barChartSvg({ categories: ['2024'], divisor: 1, series: [{ name: 'X', color: '#fff', values: [5] }] });
+  assert.doesNotMatch(zeroLine(svg), /stroke-dasharray/);
 });
