@@ -46,7 +46,7 @@ def test_real_return_removes_inflation_known_at_each_day():
 
 
 @pytest.mark.parametrize("first, last, currency, expected", [
-    ("2019-06-01", "2024-01-01", "EUR", "EUR için enflasyon serisi tanımlı değil"),
+    ("2019-06-01", "2024-01-01", "JPY", "JPY için enflasyon serisi tanımlı değil"),
     ("2020-06-01", "2024-01-01", "TRY", "test daha erken başlıyor"),
     ("2019-06-01", "2023-03-01", "TRY", "2023-03-01 döneminde bitiyor"),  # seri testin sonunu kapsamıyor
     ("2019-06-01", "2024-01-01", "USD", "henüz indirilmedi"),             # cpi_us dosyası yok
@@ -96,6 +96,8 @@ def test_api_reports_real_return_in_the_measurement_currency(client):
     assert usd["real"]["series"] == "cpi_us"
     assert usd["real"]["inflation"] == pytest.approx(1.003 ** (53 - 5) - 1)
     assert run(client, symbol="AAPL")["real"]["series"] == "cpi_us"  # USD varlık
+    write_series("cpi_de", "2019-06-01", "2024-01-01", 0.002)
+    assert run(client, symbol="SAP.DE")["real"]["series"] == "cpi_de"  # EUR varlık: Almanya TÜFE'si
 
 
 def test_api_without_macro_data_still_works(client):

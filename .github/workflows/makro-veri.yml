@@ -1,14 +1,15 @@
 name: Makro veri (aylık)
 
-# Enflasyon serileri FRED'den indirilir (python -m stratlab.data.macro_update, G-118) ve veri/makro/ altına yazılır.
+# Enflasyon serileri FRED ve OECD'den indirilir (python -m stratlab.data.macro_update, G-118) ve veri/makro/ altına yazılır.
 # Fark varsa altyapi/makro-<tarih> dalında öneri açılır; kendiliğinden birleştirilmez.
-# Kaynak okunamaz ya da akıl kontrolünden geçmezse (boş, kısalmış, pozitif olmayan veri) o serinin dosyası değişmez.
+# Kaynak okunamaz ya da akıl kontrolünden geçmezse (boş, kısalmış, pozitif olmayan veri) o serinin dosyası değişmez;
+# öteki seriler yine önerilir ve iş akışı sonunda kırmızı olur (hangi serinin kaldığı özette yazar).
 # Bu dosya ya da betik değişen önerilerde canlı kaynakla denenir; o zaman öneri açılmaz, sadece sonuç gösterilir.
 
 on:
   schedule:
-    # Her ayın 17'si 06:23 UTC. ABD TÜFE'si ayın 10–15'i arasında açıklanır; 17'sinde yeni ay kaynakta olur.
-    - cron: "23 6 17 * *"
+    # Her ayın 20'si 06:23 UTC. Ülkeler TÜFE'yi ayın 3–18'i arasında açıklar; 20'sinde yeni ay kaynaklarda olur.
+    - cron: "23 6 20 * *"
   workflow_dispatch:
   pull_request:
     paths:
@@ -35,24 +36,6 @@ jobs:
       ONERI: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Teşhis (geçici)
-        run: |
-          set +e
-          R="https://sdmx.oecd.org/public/rest"
-          echo "=== dataflow listesi (PRICES)"
-          curl -sS -m 90 "$R/dataflow/OECD.SDD.TPS?detail=allstubs" -o /tmp/df.xml -w "http=%{http_code} boyut=%{size_download}\n"
-          grep -o 'id="[^"]*PRICE[^"]*"[^>]*' /tmp/df.xml | sort -u | head -40
-          son() { echo "=== $1"; rm -f /tmp/t.csv; curl -sS -m 60 -o /tmp/t.csv -w "http=%{http_code} sure=%{time_total}s boyut=%{size_download}\n" "$2"; if [ -f /tmp/t.csv ]; then head -n 1 /tmp/t.csv | cut -c1-300; python3 -c "import csv,sys; rows=list(csv.DictReader(open('/tmp/t.csv'))); rows=[r for r in rows if 'TIME_PERIOD' in r]; rows.sort(key=lambda r:(r.get('REF_AREA',''), r['TIME_PERIOD'])); print(len(rows), 'satir'); [print({k: r[k] for k in ('REF_AREA','METHODOLOGY','TIME_PERIOD','OBS_VALUE','OBS_STATUS','BASE_PER') if k in r}) for r in rows[:1] + rows[-3:]]" || head -c 400 /tmp/t.csv; fi; }
-          O="$R/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0"
-          son "C1999 TUR" "$O/TUR.M.N.CPI.IX._T.N._Z?startPeriod=2025-01&format=csvfile"
-          son "C1999 USA" "$O/USA.M.N.CPI.IX._T.N._Z?startPeriod=2026-01&format=csvfile"
-          son "C1999 EA20 HICP" "$O/EA20.M.HICP.CPI.IX._T.N._Z?startPeriod=2026-01&format=csvfile"
-          son "C1999 GBR" "$O/GBR.M.N.CPI.IX._T.N._Z?startPeriod=2026-01&format=csvfile"
-          for f in "DSD_PRICES_COICOP2018@DF_PRICES_C2018_ALL" "DSD_PRICES_COICOP2018@DF_PRICES_ALL" "DSD_PRICES@DF_PRICES_C2018_ALL"; do
-            son "C2018 $f TUR" "$R/data/OECD.SDD.TPS,$f/TUR.M.N.CPI.IX._T.N._Z?startPeriod=2025-01&format=csvfile"
-          done
-          exit 0
-
       - uses: ./.github/actions/kurulum
 
       - name: Açık makro önerisi var mı?
@@ -90,7 +73,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$(git status --porcelain veri/makro)" ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
-          exit $kod
+          echo "kod=$kod" >> "$GITHUB_OUTPUT"
 
       - name: Öneri aç
         if: env.ONERI == 'true' && steps.indir.outputs.degisti == 'true' && steps.acik.outputs.sayi == '0'
@@ -104,12 +87,13 @@ jobs:
           git commit -m "$baslik"
           git push origin "$dal"
           {
-            echo "Enflasyon serileri FRED'den indirildi (\`python -m stratlab.data.macro_update\`)."
+            echo "Enflasyon serileri kaynaklardan indirildi (\`python -m stratlab.data.macro_update\`)."
             echo ""
             echo '```'
             cat /tmp/makro.log
             echo '```'
             echo ""
+            if [ "${{ steps.indir.outputs.kod }}" != "0" ]; then echo "⚠️ En az bir seri indirilemedi (yukarıda \"hata\" yazan); o serinin dosyası değişmedi."; echo ""; fi
             echo "Kontrol: son dönemler ve değerler akla yatkın mı (çalışmanın özetinde her serinin son 3 satırı var)?"
             echo "Testler bu dosyaları okumaz (testlerde makro klasörü geçicidir); bu yüzden ayrıca test çalıştırılmadı."
             echo ""
@@ -118,3 +102,9 @@ jobs:
           } > /tmp/aciklama.md
           gh pr create --base main --head "$dal" --title "$baslik" --body-file /tmp/aciklama.md
           echo "Öneri açıldı: $baslik" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: İndirilemeyen seri var mı?
+        if: always() && steps.indir.outputs.kod != '0'
+        run: |
+          echo "En az bir seri indirilemedi; ayrıntı 'Serileri indir' adımında." >> "$GITHUB_STEP_SUMMARY"
+          exit 1

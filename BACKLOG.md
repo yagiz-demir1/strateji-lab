@@ -152,20 +152,20 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 Önce G-115 bitmeli.
 
-**Hedef:** ABD ve Türkiye TÜFE'si kaynaktan (FRED) indirilip `veri/makro/` altında dursun; strateji testinin sonucu enflasyondan arındırılmış (reel) getiriyi de göstersin.
+**Hedef:** ABD, Türkiye, Almanya ve Birleşik Krallık TÜFE'si kaynaktan (FRED, OECD) indirilip `veri/makro/` altında dursun; strateji testinin sonucu enflasyondan arındırılmış (reel) getiriyi de göstersin.
 
 **Bitme şartı (test):**
-- Katalog `veri/makro/seriler.csv` (G-115 sütunları + `fred_id`, `lag_days`, `currency`): `cpi_us` (CPIAUCSL, USD), `tufe_tr` (TURCPIALLMINMEI, TRY); gecikme 45 gün.
-- `python -m stratlab.data.macro_update` (`update_all(fetch, folder)`): katalogdaki FRED serilerini indirir, `published = dönem + lag_days` ile yazar. Kaynak bozuk, boş, eskisinden kısa ya da pozitif olmayan değerli ise o seri yazılmaz ve eski dosya kalır; bir serinin hatası diğerlerini durdurmaz; değişiklik yoksa dosya değişmez.
+- Katalog `veri/makro/seriler.csv` (G-115 sütunları + `provider`, `code`, `lag_days`, `currency`): `cpi_us` (FRED CPIAUCSL, USD), `tufe_tr` (OECD, TRY), `cpi_de` (OECD, EUR), `cpi_uk` (OECD, GBP); gecikme 45 gün.
+- `python -m stratlab.data.macro_update` (`update_all(fetch, folder)`): katalogdaki serileri indirir (FRED ve OECD çıktısı ayrı ayrıştırılır; OECD çıktısında birden fazla seri varsa hata), `published = dönem + lag_days` ile yazar. Kaynak bozuk, boş, eskisinden kısa ya da pozitif olmayan değerli ise o seri yazılmaz ve eski dosya kalır; bir serinin hatası diğerlerini durdurmaz; değişiklik yoksa dosya değişmez.
 - İş akışı `.github/workflows/makro-veri.yml`: ayda bir ve elle; fark varsa `altyapi/makro-<tarih>` dalında öneri açar, kendiliğinden birleştirmez. Betik değişen önerilerde canlı kaynakla denenir (öneri açmadan).
-- `POST /api/strategy/test` cevabında `real`: `series`, `title`, `last_period`, `inflation`, `total_return`, `benchmark_total_return`. Seri ölçüm para birimine göre seçilir (USD ölçümü ya da USD varlık → `cpi_us`; TRY → `tufe_tr`) ve her gün **o gün yayımlanmış** son değerle hizalanır.
+- `POST /api/strategy/test` cevabında `real`: `series`, `title`, `last_period`, `inflation`, `total_return`, `benchmark_total_return`. Seri ölçüm para birimine göre seçilir (USD ölçümü ya da USD varlık → `cpi_us`; TRY → `tufe_tr`; EUR → `cpi_de`; GBP → `cpi_uk`) ve her gün **o gün yayımlanmış** son değerle hizalanır.
 - Veri yoksa, para birimi için seri tanımlı değilse, test seriden önce başlıyorsa ya da seri testin sonunu kapsamıyorsa (son yayından 75 günden fazla sonra) `real` `null` olur ve nedeni `notes`'ta yazar; son değer ileri taşınmaz.
 - Ekran: özet kartlarının altında tek satır "Reel getiri · Reel al-tut · Enflasyon (dönem)"; notlarda hangi seriyle arındırıldığı. Veri yokken satır görünmez, not görünür.
 - Testlerde makro klasörü geçicidir (`STRATLAB_MAKRO_DIR`); testler depodaki veriye bağlı değildir.
 
 **Dokunulacak dosyalar:** `src/stratlab/data/macro_update.py`, `src/stratlab/web/real_returns.py`, `src/stratlab/web/app.py`, `src/stratlab/web/static/js/strategy.js`, `src/stratlab/web/static/css/app.css`, `src/stratlab/web/static/index.html`, `veri/makro/seriler.csv`, `veri/makro/README.md`, `.github/workflows/makro-veri.yml`, `tests/conftest.py`, `tests/test_macro_update.py`, `tests/test_real_returns.py`, `tests/tarayici/test_strateji_paneli.py`
 
-**Kapsam dışı:** Toplu test, tarama ve geçmiş sayfasında reel getiri; reel Sharpe ve reel düşüş; euro bölgesi serisi; TCMB/TÜİK'ten güncel TÜFE (anahtar ister); makro serileri grafikte gösterme; faiz verisi (`data/rates.py`).
+**Kapsam dışı:** Toplu test, tarama ve geçmiş sayfasında reel getiri; reel Sharpe ve reel düşüş; euro bölgesi ortalaması (EUR için Almanya kullanılır); makro serileri grafikte gösterme; faiz verisi (`data/rates.py`).
 
 **Örnek girdi → çıktı:** nominal +%100, dönemde enflasyon +%60 → `real.total_return` = `2.0 / 1.6 − 1` = `0.25`.
 
@@ -277,7 +277,7 @@ Yağız'ın karar vereceği noktalar:
 
 Sıra (2026-11-29, ikinci güncelleme): G-056 … G-061 göreve çevrildi (ertesi gün açılışında işlem, ödünç maliyeti, döviz çevirimi, portföy motoru, parametre taraması, Sharpe farkı testi). Kalanlar:
 
-- ~~Reel getiri: TÜFE verisi ve enflasyona göre reel sonuç~~ → G-118 (veri `veri/makro/` altında, kaynak FRED).
+- ~~Reel getiri: TÜFE verisi ve enflasyona göre reel sonuç~~ → G-118 (veri `veri/makro/` altında, kaynak FRED ve OECD).
 - Döviz çevirimini ve portföy motorunu toplu çalıştırmaya ve deney tanımına bağlamak.
 - Portföy düzeyindeki stratejiler: varlık sınıfları arasında trend takibi, volatilite hedefleme, kesitsel momentum.
 - Tam endeks bileşenleri (BIST 30, DAX 40, NASDAQ-100) ve hayatta kalma yanlılığı notu.

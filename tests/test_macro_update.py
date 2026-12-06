@@ -1,17 +1,34 @@
 """G-118: makro serileri güncelleyen betik (sahte kaynak; ağa çıkılmaz)."""
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
 from stratlab.data import macro
-from stratlab.data.macro_update import normalize_header, update_all
+from stratlab.data.macro_update import normalize_fred_header, parse_oecd_csv, source_url, update_all
 
-CATALOG = ("name,title,unit,frequency,source,fred_id,lag_days,currency\n"
-           "cpi_us,ABD TÜFE,endeks,aylik,BLS,CPIAUCSL,45,USD\n"
-           "tufe_tr,Türkiye TÜFE,endeks,aylik,OECD,TURCPIALLMINMEI,45,TRY\n"
-           "elle,Elle girilen,endeks,aylik,yok,,0,USD\n")
-US = "observation_date,CPIAUCSL\n2024-01-01,308.417\n2024-02-01,310.326\n2024-03-01,.\n"
-TR = "DATE,TURCPIALLMINMEI\n2024-01-01,1984.02\n2024-02-01,2074.11\n"  # eski başlık biçimi
+TR_CODE = "DSD_PRICES_COICOP2018@DF_PRICES_C2018_ALL/TUR.M.N.CPI.IX._T.N._Z"
+CATALOG = ("name,title,unit,frequency,source,provider,code,lag_days,currency\n"
+           "cpi_us,ABD TÜFE,endeks,aylik,BLS,fred,CPIAUCSL,45,USD\n"
+           f"tufe_tr,Türkiye TÜFE,endeks,aylik,OECD,oecd,{TR_CODE},45,TRY\n"
+           "elle,Elle girilen,endeks,aylik,yok,,,0,USD\n")
+# Gerçek çıktılardan (06.12.2026): FRED eksik ayı boş bırakır; OECD satırları sırasız verir.
+US = "observation_date,CPIAUCSL\n2025-09-01,324.245\n2025-10-01,\n2025-11-01,325.063\n"
+OECD_HEADER = ("DATAFLOW,REF_AREA,FREQ,METHODOLOGY,MEASURE,UNIT_MEASURE,EXPENDITURE,ADJUSTMENT,TRANSFORMATION,"
+               "TIME_PERIOD,OBS_VALUE,OBS_STATUS,UNIT_MULT,BASE_PER,DURABILITY,DECIMALS\n")
+
+
+def oecd_row(period, value, area="TUR", base="2015"):
+    return f"OECD.SDD.TPS:DSD_PRICES_COICOP2018@DF_PRICES_C2018_ALL(1.0),{area},M,N,CPI,IX,_T,N,_Z,{period},{value},A,,{base},,2\n"
+
+
+TR = OECD_HEADER + oecd_row("2026-10", "1719.605") + oecd_row("2026-08", "1646.066") + oecd_row("2026-09", "1676.361")
+TEXTS = {("fred", "CPIAUCSL"): US, ("oecd", TR_CODE): TR}
+
+
+def fake(texts):
+    return lambda provider, code: texts[(provider, code)]
 
 
 @pytest.fixture
@@ -21,48 +38,45 @@ def folder(tmp_path):
 
 
 def test_update_writes_series_with_publication_lag(folder):
-    texts = {"CPIAUCSL": US, "TURCPIALLMINMEI": TR}
-    report = update_all(fetch=texts.__getitem__, folder=folder)
-    assert [(e["name"], e["status"], e["rows"], e["last_period"]) for e in report] == [
-        ("cpi_us", "guncellendi", 2, "2024-02-01"), ("tufe_tr", "guncellendi", 2, "2024-02-01")]  # fred_id'siz satır yok
-    frame = macro.load_series("cpi_us", macro_dir=folder)
-    assert frame["value"].tolist() == [308.417, 310.326]
-    assert frame["published"].tolist() == list(pd.to_datetime(["2024-02-15", "2024-03-17"]))  # dönem + 45 gün
-    assert macro.load_series("tufe_tr", macro_dir=folder)["value"].iloc[-1] == 2074.11  # "DATE" başlığı da okunur
-    again = update_all(fetch=texts.__getitem__, folder=folder)
-    assert [e["status"] for e in again] == ["ayni", "ayni"]
+    report = update_all(fetch=fake(TEXTS), folder=folder)
+    assert [(e["name"], e["status"], e["rows"], e["first_period"], e["last_period"]) for e in report] == [
+        ("cpi_us", "guncellendi", 2, "2025-09-01", "2025-11-01"),      # boş değerli ay atlanır
+        ("tufe_tr", "guncellendi", 3, "2026-08-01", "2026-10-01")]     # kaynağı olmayan satır listede yok
+    us = macro.load_series("cpi_us", macro_dir=folder)
+    assert us["value"].tolist() == [324.245, 325.063]
+    assert us["published"].tolist() == list(pd.to_datetime(["2025-10-16", "2025-12-16"]))  # dönem + 45 gün
+    tr = macro.load_series("tufe_tr", macro_dir=folder)
+    assert tr["period"].tolist() == list(pd.to_datetime(["2026-08-01", "2026-09-01", "2026-10-01"]))  # sıralandı
+    assert tr["value"].tolist() == [1646.066, 1676.361, 1719.605]
+    assert [e["status"] for e in update_all(fetch=fake(TEXTS), folder=folder)] == ["ayni", "ayni"]
 
 
 def test_bad_source_keeps_the_old_file_and_other_series_continue(folder):
-    update_all(fetch={"CPIAUCSL": US, "TURCPIALLMINMEI": TR}.__getitem__, folder=folder)
+    update_all(fetch=fake(TEXTS), folder=folder)
     before = (folder / "cpi_us.csv").read_text(encoding="utf-8")
-
-    def broken(fred_id):
-        if fred_id == "CPIAUCSL":
-            return "<html>Too many requests</html>"
-        return TR + "2024-03-01,2139.47\n"
-
-    report = update_all(fetch=broken, folder=folder)
+    texts = {("fred", "CPIAUCSL"): "<html>Too many requests</html>",
+             ("oecd", TR_CODE): TR + oecd_row("2026-11", "1750.5")}
+    report = update_all(fetch=fake(texts), folder=folder)
     assert report[0]["status"] == "hata" and "FRED" in report[0]["message"]
     assert (folder / "cpi_us.csv").read_text(encoding="utf-8") == before
-    assert report[1]["status"] == "guncellendi" and report[1]["rows"] == 3
+    assert report[1]["status"] == "guncellendi" and report[1]["rows"] == 4
 
 
 @pytest.mark.parametrize("text, message", [
-    ("observation_date,CPIAUCSL\n2024-01-01,308.417\n", "kısa"),          # eskisinden az satır
-    ("observation_date,CPIAUCSL\n2024-01-01,.\n", "boş"),                  # hiç değer yok
-    ("observation_date,CPIAUCSL\n2024-01-01,308.4\n2024-02-01,0\n", "pozitif"),
+    ("observation_date,CPIAUCSL\n2025-09-01,324.245\n", "kısa"),            # eskisinden az satır
+    ("observation_date,CPIAUCSL\n2025-09-01,\n", "boş"),                     # hiç değer yok
+    ("observation_date,CPIAUCSL\n2025-09-01,324.2\n2025-10-01,0\n", "pozitif"),
 ])
 def test_suspicious_data_is_not_written(folder, text, message):
-    update_all(fetch={"CPIAUCSL": US, "TURCPIALLMINMEI": TR}.__getitem__, folder=folder)
+    update_all(fetch=fake(TEXTS), folder=folder)
     before = (folder / "cpi_us.csv").read_text(encoding="utf-8")
-    report = update_all(fetch={"CPIAUCSL": text, "TURCPIALLMINMEI": TR}.__getitem__, folder=folder)
+    report = update_all(fetch=fake({**TEXTS, ("fred", "CPIAUCSL"): text}), folder=folder)
     assert report[0]["status"] == "hata" and message in report[0]["message"]
     assert (folder / "cpi_us.csv").read_text(encoding="utf-8") == before
 
 
 def test_network_error_is_reported_not_raised(folder):
-    def offline(fred_id):
+    def offline(provider, code):
         raise OSError("ağ yok")
 
     report = update_all(fetch=offline, folder=folder)
@@ -70,18 +84,53 @@ def test_network_error_is_reported_not_raised(folder):
     assert not (folder / "cpi_us.csv").exists()
 
 
-def test_normalize_header():
-    assert normalize_header("DATE,X\n2024-01-01,1\n") == "observation_date,X\n2024-01-01,1\n"
-    assert normalize_header(US) == US
+def test_unknown_provider_is_an_error_for_that_series_only(folder):
+    (folder / "seriler.csv").write_text(CATALOG.replace(",fred,", ",bilinmeyen,"), encoding="utf-8")
+    report = update_all(fetch=fake(TEXTS), folder=folder)
+    assert report[0]["status"] == "hata" and "bilinmeyen" in report[0]["message"]
+    assert report[1]["status"] == "guncellendi"
+
+
+def test_parse_oecd_csv_rejects_mixed_or_foreign_output():
+    frame = parse_oecd_csv(TR + oecd_row("2026-07", ""), lag_days=45)  # boş değer atlanır
+    assert len(frame) == 3 and frame["published"].iloc[0] == pd.Timestamp("2026-09-15")
+    with pytest.raises(ValueError, match="birden fazla seri.*REF_AREA"):
+        parse_oecd_csv(TR + oecd_row("2026-10", "133.4", area="DEU"), lag_days=45)
+    with pytest.raises(ValueError, match="birden fazla seri.*BASE_PER"):
+        parse_oecd_csv(TR + oecd_row("2026-11", "100.0", base="2025"), lag_days=45)
+    with pytest.raises(ValueError, match="OECD çıktısı beklenen biçimde değil"):
+        parse_oecd_csv("NoRecordsFound", lag_days=45)
+    with pytest.raises(ValueError, match="lag_days"):
+        parse_oecd_csv(TR, lag_days=-1)
+    assert parse_oecd_csv(OECD_HEADER, lag_days=45).empty
+
+
+def test_source_urls():
+    assert source_url("fred", "CPIAUCSL") == "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL"
+    assert source_url("oecd", TR_CODE) == ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,"
+                                           "DSD_PRICES_COICOP2018@DF_PRICES_C2018_ALL,1.0/TUR.M.N.CPI.IX._T.N._Z?format=csvfile")
+    with pytest.raises(ValueError, match="veri akışı"):
+        source_url("oecd", "TUR.M.N.CPI")
+    with pytest.raises(ValueError, match="Bilinmeyen kaynak"):
+        source_url("baska", "X")
+
+
+def test_normalize_fred_header():
+    assert normalize_fred_header("DATE,X\n2024-01-01,1\n") == "observation_date,X\n2024-01-01,1\n"
+    assert normalize_fred_header(US) == US
 
 
 def test_repository_catalog_is_valid():
-    """Depodaki katalog okunur, adlar geçerli, her FRED serisinin gecikmesi ve para birimi var."""
-    from pathlib import Path
+    """Depodaki katalog okunur; her serinin kaynağı, gecikmesi ve para birimi var; reel getiri bu serileri bulur."""
+    from stratlab.web.real_returns import SERIES_BY_CURRENCY
 
-    catalog = pd.read_csv(Path(__file__).resolve().parents[1] / "veri" / "makro" / "seriler.csv", dtype=str).fillna("")
-    assert {"name", "title", "unit", "frequency", "source", "fred_id", "lag_days", "currency"} <= set(catalog.columns)
+    root = Path(__file__).resolve().parents[1] / "veri" / "makro"
+    catalog = pd.read_csv(root / "seriler.csv", dtype=str).fillna("")
+    assert {"name", "title", "unit", "frequency", "source", "provider", "code", "lag_days", "currency"} <= set(catalog.columns)
     assert catalog["name"].str.fullmatch(r"[a-z0-9_]{1,40}").all() and catalog["name"].is_unique
-    with_source = catalog[catalog["fred_id"] != ""]
-    assert (with_source["lag_days"].astype(int) >= 30).all()  # aylık veri: yayın gecikmesi en az bir ay
-    assert set(with_source["currency"]) <= {"USD", "TRY", "EUR"}
+    assert set(catalog["provider"]) <= {"fred", "oecd"}
+    for row in catalog.to_dict("records"):
+        assert source_url(row["provider"], row["code"]).startswith("https://")
+    assert (catalog["lag_days"].astype(int) >= 30).all()  # aylık veri: yayın gecikmesi en az bir ay
+    assert dict(zip(catalog["currency"], catalog["name"])) == SERIES_BY_CURRENCY
+    assert [item["name"] for item in macro.list_series(macro_dir=root)] == catalog["name"].tolist()

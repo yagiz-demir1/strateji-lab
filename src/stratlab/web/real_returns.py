@@ -1,6 +1,7 @@
 """Reel getiri (G-118): strateji ve al-tut sonucunun enflasyondan arındırılmış hâli.
 
-Enflasyon serisi ölçüm para birimine göre seçilir (USD → ABD TÜFE, TRY → Türkiye TÜFE) ve **yayın tarihiyle**
+Enflasyon serisi ölçüm para birimine göre seçilir (USD → ABD, TRY → Türkiye, EUR → Almanya, GBP → Birleşik Krallık
+TÜFE'si; euro bölgesi yerine Almanya: DAX hisseleri ve kullanıcının yaşadığı ülke) ve **yayın tarihiyle**
 hizalanır (`stratlab.data.macro.as_of`): her gün, o gün bilinen son endeks değeri kullanılır.
 
 Reel getiri hesaplanmaz ve neden not düşülür:
@@ -15,7 +16,7 @@ import pandas as pd
 from stratlab.data import macro
 from stratlab.metrics import finite_or_none
 
-SERIES_BY_CURRENCY = {"USD": "cpi_us", "TRY": "tufe_tr"}
+SERIES_BY_CURRENCY = {"USD": "cpi_us", "TRY": "tufe_tr", "EUR": "cpi_de", "GBP": "cpi_uk"}
 # Aylık seri: son yayından sonra bir sonraki yayın en geç ~1,5 ay içinde gelir. Bundan eski veri "bitmiş" sayılır.
 MAX_STALE_DAYS = 75
 
