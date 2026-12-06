@@ -10,6 +10,8 @@ import {
 } from './api.js';
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { setupSweep, showSweepTab } from './strategy-sweep.js';
+import { setupStrategyBuilder } from './strategy-builder.js';
+import { setupStatusTab, showStatusTab } from './strategy-status.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
@@ -87,7 +89,10 @@ function setupEditor() {
 
 // --- Sekmeler ------------------------------------------------------------------
 
-const TABS = { kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param' };
+const TABS = {
+  kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param',
+  bugun: 'alt-bugun', // G-130: bugünkü durum
+};
 
 function showTab(name) {
   for (const button of document.querySelectorAll('[data-alt-sekme]')) {
@@ -100,6 +105,7 @@ function showTab(name) {
   if (name === 'kayitli') loadSaved();
   if (name === 'toplu') showBatchTab();
   if (name === 'param') showSweepTab();
+  if (name === 'bugun') showStatusTab();
 }
 
 function setupTabs() {
@@ -328,14 +334,36 @@ async function saveCurrent() {
   }
 }
 
+/**
+ * Editöre kod yazar (kayıtlı strateji, hazır strateji, kural kurucu) ve Kod sekmesini açar. Tarayıcının metin
+ * ekleme komutuyla yazılır: önceki kod Ctrl+Z ile geri gelir. `code` null ise sadece mesaj (hata) gösterilir.
+ */
+function writeCode(code, message) {
+  if (code === null) {
+    setStatus(message, 'hata');
+    return;
+  }
+  const editor = $('strateji-kodu');
+  showTab('kod');
+  editor.focus();
+  editor.select();
+  let inserted = false;
+  try {
+    inserted = document.execCommand('insertText', false, code);
+  } catch {
+    inserted = false;
+  }
+  if (!inserted || editor.value !== code) editor.value = code;
+  editor.setSelectionRange(0, 0);
+  editor.scrollTop = 0;
+  saveCode(code);
+  if (message) setStatus(message, 'bilgi');
+}
+
 async function openSaved(file) {
   try {
     const strategy = await fetchSavedStrategy(file);
-    const editor = $('strateji-kodu');
-    editor.value = strategy.code;
-    saveCode(strategy.code);
-    showTab('kod');
-    setStatus(`Açıldı: ${strategy.name}`, 'bilgi');
+    writeCode(strategy.code, `Açıldı: ${strategy.name}`);
   } catch (error) {
     setStatus(error.message, 'hata');
   }
@@ -404,4 +432,6 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupAssumptions();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
   setupSweep({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol });
+  setupStrategyBuilder({ writeCode }); // G-129
+  setupStatusTab({ getCode: () => $('strateji-kodu').value, onOpenSymbol }); // G-130
 }
