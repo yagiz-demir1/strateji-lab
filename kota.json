@@ -9,17 +9,35 @@
     },
     "gemini-3.8-flash": {
       "ok": 2,
-      "busy": 20,
+      "busy": 21,
       "full": true,
       "last": "full"
     },
     "gemini-3-flash-preview": {
-      "ok": 22,
+      "ok": 23,
+      "busy": 2,
+      "full": true,
+      "last": "full"
+    },
+    "gemini-3.7-flash": {
+      "ok": 0,
+      "busy": 1,
+      "full": true,
+      "last": "full"
+    },
+    "gemini-3.5-flash": {
+      "ok": 0,
+      "busy": 3,
+      "full": false,
+      "last": "busy"
+    },
+    "gemini-3.6-flash": {
+      "ok": 1,
       "busy": 2,
       "full": false,
       "last": "ok"
     }
   },
   "on_kontrol": [],
-  "guncelleme": "2026-12-06T21:01:56.178714+00:00"
+  "guncelleme": "2026-12-06T21:27:55.033355+00:00"
 }
