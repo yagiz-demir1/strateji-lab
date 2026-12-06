@@ -106,6 +106,7 @@ def test_compare_returns_rows_in_the_requested_order_with_deflated_sharpe(client
     assert rows[0]["strategy"] == "Dip alımı" and rows[0]["n_trials"] == 2
     assert all(0.0 <= row["deflated_sharpe"] <= 1.0 for row in rows)
     assert rows[1]["excess_return"] == pytest.approx(rows[1]["total_return"] - rows[1]["bench_total_return"])
+    assert {"real_total_return", "bench_real_total_return"} <= set(rows[0])  # veri yoksa None
     assert client.post("/api/history/compare", json={"ids": [a, 9999]}, headers=OWN).status_code == 404
     assert client.post("/api/history/compare", json={"ids": []}, headers=OWN).status_code == 422
     assert client.post("/api/history/compare", json={"ids": list(range(1, 23))}, headers=OWN).status_code == 422
