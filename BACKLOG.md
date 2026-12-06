@@ -21,6 +21,77 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## Faz 3 öncesi geliştirmeler (2026-12-06, Yağız onayı: "küçük olanları hallet; ikinci haricinde olanları yap; ekrandaki eksikleri ve çalışmayan düğmeleri tamamla; 2'ye geçmeden bekle")
+
+Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: küçükler (Claude) → faiz dosyalarının kendiliğinden güncellenmesi → kayıtlı stratejilerin bugünkü durumu → hazır stratejiler ve kural kurucu → ekran denetimi. Portföy düzeyinde stratejiler bu turda yok (Yağız bekleyecek). Ajana üç bağımsız saf Python görevi (G-124, G-125, G-126); indirme betiği, iş akışı, API ve ekran Claude'da.
+
+## [ ] G-124: Faiz kararları dosyası için değişim noktaları ve birleştirme (`data/rates_update.py`)
+
+**Hedef:** Günlük politika faizi serisi (FRED, BIS) `veri/faiz/<PARA>.csv` biçimine (sadece faizin değiştiği günler) çevrilsin ve var olan dosyaya güvenle eklensin. İndirme ve kaynak ayrıştırma Claude'da; bu görev sadece hesap.
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/data/rates_update.py`, üç dışa açık fonksiyon:
+  - `change_points(daily: pd.Series) -> pd.DataFrame`: girdi tarih indeksli yıllık faiz (yüzde), `NaN` olabilir, sırasız olabilir. Çıktı sütunları `date` (metin, `YYYY-AA-GG`), `annual_pct` (float); indeks 0'dan başlar. `NaN` atılır, değerler 4 ondalığa yuvarlanır; ilk geçerli gün ve değerin bir önceki geçerli değerden farklı olduğu her gün bir satır. Boş ya da hepsi `NaN` girdi → aynı sütunlarla boş tablo. Aynı tarih iki kez → `ValueError` (mesajda "tarih").
+  - `midpoint(upper: pd.Series, lower: pd.Series) -> pd.Series`: hedef aralığın orta noktası (Fed); iki serinin ortak günleri, `NaN` olan günler düşer.
+  - `merge_rates(existing: pd.DataFrame, update: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]`: ikisi de `date,annual_pct`. Dosyadaki satırlar aynen kalır; kaynaktan sadece dosyanın son tarihinden **sonraki** satırlar eklenir ve bir önceki satırla aynı değeri taşıyan satır eklenmez (değişim noktası kalır). Kaynağın dosyanın son tarihindeki değeri (o güne kadarki son satır) dosyadaki son değerden farklıysa bir not: `"Kaynağın {tarih} değeri ({kaynak}) dosyadakinden ({dosya}) farklı."` (sayılar `:g` biçiminde). Kaynakta o güne kadar satır yoksa not yok. Dosya boşsa sonuç kaynağın değişim noktalarıdır. Girdiler değişmez.
+- Kendi testlerin `tests/test_rates_update.py`'de: her fonksiyon, her kenar durumu.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g124.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/rates_update.py`, `tests/test_rates_update.py`
+
+**Kapsam dışı:** İnternetten indirme ve kaynak biçimlerini (CSV) okumak, `src/stratlab/data/rates.py`, `veri/faiz/` altındaki dosyalar, iş akışları, `src/stratlab/web/` altındaki her şey.
+
+**Örnek girdi → çıktı:** dosya `2026-06-17,2.25`; kaynak `2026-06-17,2.25`, `2026-09-16,2.5`, `2026-12-10,2.5` → `2026-06-17,2.25`, `2026-09-16,2.5`; not yok.
+
+## [ ] G-125: Stratejinin bugünkü durumu (`results/status.py`)
+
+**Hedef:** Bir stratejinin pozisyon serisinden "şu an içeride mi, ne zamandan beri, girişten bu yana ne oldu" özeti çıksın; izleme listesindeki her sembol için ekranda gösterilecek (API ve ekran Claude'da).
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/results/status.py`, iki dışa açık fonksiyon:
+  - `position_status(positions: pd.Series, close: pd.Series) -> dict`: `positions` günlük 1 / 0 / −1 (int ya da float), `close` kapanış; ikisinin indeksi aynı. Döner (bütün değerler düz Python tipi: `str`, `int`, `float`, `bool`, `None`; numpy tipi yok):
+    - `state`: son gündeki pozisyon: 1 → `"uzun"`, −1 → `"kisa"`, 0 → `"nakit"`.
+    - `since`: son günle aynı pozisyondaki kesintisiz dönemin ilk günü (`YYYY-AA-GG`); `bars`: o dönemin gün sayısı (son gün dahil).
+    - `previous_state`: o dönemden önceki pozisyonun adı; pozisyon hiç değişmediyse `None`.
+    - `changed_today`: pozisyon son gün değiştiyse `True` (tek günlük seride `False`).
+    - `last_date`: son gün.
+    - `entry_price`: `state` uzun ya da kısa ise `since` günündeki kapanış, nakitte `None`. `change`: uzunda `son kapanış / entry_price − 1`, kısada bunun eksi işaretlisi, nakitte `None` (oran: 0,05 = %5). Kapanış `NaN` ise ikisi de `None`.
+    - Hatalar (`ValueError`): boş seri (mesajda "boş"); indeksler aynı değil (mesajda "tarih"); 1, 0, −1 dışında değer (mesajda "pozisyon").
+  - `summarize(rows: list[dict]) -> dict`: her satır `{"symbol", "status": <position_status çıktısı ya da None>, "error"?}`; döner `{"uzun", "kisa", "nakit", "changed_today", "errors"}` sayıları (`status` `None` ise hata sayılır).
+- Kendi testlerin `tests/test_status.py`'de.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g125.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/results/status.py`, `tests/test_status.py`
+
+**Kapsam dışı:** Stratejiyi çalıştırmak (pozisyonlar dışarıdan gelir), `src/stratlab/forward/`, `src/stratlab/web/` altındaki her şey, işlem maliyeti, ertesi gün açılışı.
+
+**Örnek girdi → çıktı:** pozisyonlar `[0, 0, 1, 1, 1, 1]`, kapanışlar `[100, 102, 101, 105, 110, 99]` → `state "uzun"`, `since` üçüncü gün, `bars 4`, `entry_price 101.0`, `change 99/101 − 1`.
+
+## [ ] G-126: Kural kurucudan Python strateji kodu (`strategies/rule_code.py`)
+
+**Hedef:** Ekrandaki kural kurucu ("SMA(20) SMA(50)'yi yukarı keser" gibi) kod yazmadan strateji kursun; kurulan kurallar editöre giden, test, toplu test ve taramada aynen çalışan Python koduna çevrilsin.
+
+**Bitme şartı (test):**
+- Yeni modül `src/stratlab/strategies/rule_code.py`, tek dışa açık fonksiyon:
+  `rules_to_code(name, entry, exit, entry_join="ve", exit_join="veya", direction="uzun") -> str`
+  - `entry`, `exit`: kural sözlüklerinin listesi; biçim `stratlab.strategies.rules.rule_to_dict` çıktısı: `{"left": {"name", "params", "column"}, "op": ">" | "<" | "crosses_above" | "crosses_below", "right": <aynı biçimde gösterge> | sayı}`. `name == "close"` kapanış fiyatıdır (`f.close`); diğerleri gösterge kaydındaki adlar (`g.<ad>(...)`). Çok çıktılı göstergede `column` verilmezse ilk çıktı kullanılır (`rules.indicator_series` gibi).
+  - Koşullar `entry_join` / `exit_join` ile birleşir: `"ve"` → `&`, `"veya"` → `|`. Her koşul `rules.rule_signal` ile aynı sonucu verir (kesişimler bir önceki günle karşılaştırılır; `NaN` → `False`).
+  - Çıktı tek `@strateji(ad=..., parametreler={...}, yon=...)` fonksiyonu içeren kod: `stratlab.strategies.sandbox.check_code` ile geçer, `stratlab.strategies.python_strategy.compile_strategy` ile derlenir; `ad` ve `yon` aynen korunur (ad tırnak ve satır sonu içerebilir: güvenli yazılmalı, `json.dumps` gibi).
+  - Parametreler: kuralda verilen her gösterge parametresi strateji parametresidir, adı `{gösterge}_{parametre}` (ör. `sma_window`); aynı ad başka bir tanım için gerekirse `_2`, `_3`… Aynı gösterge tanımı (aynı ad ve parametreler) tekrar geçerse aynı parametre ve aynı hesap kullanılır. Sayı olan sağ taraflar sırayla `esik_1`, `esik_2`… (önce giriş, sonra çıkış kuralları). Kuralda verilmeyen gösterge parametresi göstergenin varsayılanıyla hesaplanır ve parametre olmaz. `strategy.positions(prices, sma_window=10)` gibi geçersiz kılma çalışır.
+  - Aynı girdi aynı kodu üretir.
+  - Hatalar (`ValueError`): boş giriş listesi (mesajda "giriş"), boş çıkış listesi ("çıkış"), bilinmeyen işlem (mesajda işlemin kendisi), bilinmeyen gösterge (mesajda adı), göstergede olmayan çıktı (mesajda çıktı adı), bağlaç `ve` / `veya` dışında (mesajda verilen), yön `uzun` / `kisa` dışında (mesajda verilen), boş ad ("ad").
+- Kendi testlerin `tests/test_rule_code.py`'de.
+
+**Kabul testi (Claude yazdı, değiştirilemez):** `tests/kabul/test_kabul_g126.py`. Senin testlerin ayrıca yazılır; kodun bu dosyadaki testleri de geçmeli.
+
+**Dokunulacak dosyalar:** `src/stratlab/strategies/rule_code.py`, `tests/test_rule_code.py`
+
+**Kapsam dışı:** `src/stratlab/strategies/rules.py`, `src/stratlab/strategies/python_strategy.py` ve `src/stratlab/strategies/sandbox.py` (değişmez), koddan kurallara geri çevirme, `src/stratlab/web/` altındaki her şey.
+
+**Örnek girdi → çıktı:** giriş `sma(window=20) crosses_above sma(window=50)`, çıkış `sma(window=20) crosses_below sma(window=50)` → derlenen stratejinin pozisyonları `rules.rule_positions` ile aynı; `parametreler == {"sma_window": 20, "sma_window_2": 50}`.
+
 ## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
 
 Ekranın parçaları:
