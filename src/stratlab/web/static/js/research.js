@@ -249,6 +249,11 @@ function checks(candidate, trials) {
   list.append(check(cost.excess_at_double > 0 ? 'tamam' : 'dikkat', cost.excess_at_double > 0 ? '✓' : '!',
     `İşlem maliyeti ${cost.double_cost_bps} bps olunca al-tut'a fark ${percent(cost.excess, true)} → `
     + `${percent(cost.excess_at_double, true)}`));
+  if (result.real) { // enflasyondan arındırılmış sonuç (veri varsa; yoksa nedeni notlarda)
+    list.append(check('bilgi', '≈', `Reel getiri ${percent(result.metrics.real_total_return, true)} `
+      + `(al-tut ${percent(result.benchmark.real_total_return, true)}; dönem enflasyonu ${percent(result.real.inflation, true)}, `
+      + `${result.real.title})`));
+  }
   if (result.alt) { // G-123: aynı adayın öteki nakit varsayımıyla sonucu (karar asıl hesaba göre verilir)
     const { alt } = result;
     list.append(check('bilgi', '≈', `${capital(CASH_NAMES[alt.cash])} hesapla: getiri ${percent(alt.metrics.total_return, true)} `
@@ -263,7 +268,8 @@ function checks(candidate, trials) {
       : '';
     list.append(check(final.metrics.total_return > final.benchmark.total_return ? 'tamam' : 'olumsuz', '■',
       `Final dönem (${isoDay(final.first_date)} – ${isoDay(final.last_date)}): getiri ${percent(final.metrics.total_return, true)}, `
-      + `al-tut ${percent(final.benchmark.total_return, true)}, Sharpe ${decimal(final.metrics.sharpe)}${altText}`));
+      + `al-tut ${percent(final.benchmark.total_return, true)}, Sharpe ${decimal(final.metrics.sharpe)}${altText}`
+      + (final.real ? `; reel getiri ${percent(final.metrics.real_total_return, true)}` : '')));
   } else {
     list.append(check('bekliyor', '○', 'Final dönem: henüz açılmadı'));
   }

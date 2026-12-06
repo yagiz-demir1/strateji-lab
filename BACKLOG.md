@@ -25,6 +25,25 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 
 Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: küçükler (Claude) → faiz dosyalarının kendiliğinden güncellenmesi → kayıtlı stratejilerin bugünkü durumu → hazır stratejiler ve kural kurucu → ekran denetimi. Portföy düzeyinde stratejiler bu turda yok (Yağız bekleyecek). Ajana üç bağımsız saf Python görevi (G-124, G-125, G-126); indirme betiği, iş akışı, API ve ekran Claude'da.
 
+## [x] G-127: Küçükler: reel getiri karşılaştırmada ve araştırmada, istekte test koşulları, yenilemede açık sayfa, çizim testleri
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Önceki turlardan kalan dört küçük eksik kapansın.
+
+**Bitme şartı (test):**
+- Geçmiş sayfasının karşılaştırma tablosunda "Reel" ve "Al-tut reel" sütunları (`POST /api/history/compare` satırlarında `real_total_return`, `bench_real_total_return`; eski kayıtta `None`).
+- Yapay zeka araştırmasında her adayın (ve final testinin) reel getirisi; enflasyon verisi yoksa `None` ve not (`tests/test_research_assumptions.py`).
+- Modele verilen istekte oturumun test koşulları (işlem zamanı, nakit faizi, para birimi, maliyet) yazılır (`tests/test_research_gemini.py`).
+- Sayfa yenilenince açık sayfa (araştırma, tarayıcı, geçmiş) geri gelir (`tests/tarayici/test_gecmis.py`).
+- Çizim tarayıcı testleri tıklamadan önce tuvallerin de yerleşmesini bekler; ekran görüntüsü karşılaştırmasında sabit bekleme yok.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/history_api.py`, `src/stratlab/web/portfolio_measure.py`, `src/stratlab/web/assumptions.py`, `src/stratlab/web/research_api.py`, `src/stratlab/research/gemini.py`, `src/stratlab/web/static/js/app.js`, `src/stratlab/web/static/js/history.js`, `src/stratlab/web/static/js/research.js`, testler.
+
+**Kapsam dışı:** `src/stratlab/results/history.py` (G-113 kabul testi satır alanlarını sabitler; reel getiri API'de eklenir).
+
+**Örnek girdi → çıktı:** Geçmiş sayfasında "Araştırma" açıkken F5 → "Araştırma" sayfası açık kalır.
+
 ## [x] G-129: Hazır stratejiler ve kural kurucu (web)
 
 **Yapan:** Claude. Ajan bu görevi almaz. Önce G-126 bitmeli.
@@ -73,7 +92,7 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 
 **Örnek girdi → çıktı:** Editördeki kod + MACD, Emtia → 2 sütunlu tablo; başlıkta "al-tut'tan iyi 3/6".
 
-## [ ] G-124: Faiz kararları dosyası için değişim noktaları ve birleştirme (`data/rates_update.py`)
+## [x] G-124: Faiz kararları dosyası için değişim noktaları ve birleştirme (`data/rates_update.py`)
 
 **Hedef:** Günlük politika faizi serisi (FRED, BIS) `veri/faiz/<PARA>.csv` biçimine (sadece faizin değiştiği günler) çevrilsin ve var olan dosyaya güvenle eklensin. İndirme ve kaynak ayrıştırma Claude'da; bu görev sadece hesap.
 
@@ -92,7 +111,7 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 
 **Örnek girdi → çıktı:** dosya `2026-06-17,2.25`; kaynak `2026-06-17,2.25`, `2026-09-16,2.5`, `2026-12-10,2.5` → `2026-06-17,2.25`, `2026-09-16,2.5`; not yok.
 
-## [ ] G-125: Stratejinin bugünkü durumu (`results/status.py`)
+## [x] G-125: Stratejinin bugünkü durumu (`results/status.py`)
 
 **Hedef:** Bir stratejinin pozisyon serisinden "şu an içeride mi, ne zamandan beri, girişten bu yana ne oldu" özeti çıksın; izleme listesindeki her sembol için ekranda gösterilecek (API ve ekran Claude'da).
 

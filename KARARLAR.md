@@ -827,6 +827,10 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Eski oturumlar:** varsayımı kayıtlı olmayan oturumlar eski hesapla kalır (final testleri de); ekranda "eski hesap" yazar.
 - **Bilinen sınır:** modele verilen istek metni varsayımları anlatmıyor; model faizli ortamda "nakde geçmenin" ödüllendirildiğini sonuçlardan öğrenir.
 
+## 2026-12-06 · Faiz değişim noktaları hesaplanırken 4 ondalık hassasiyet seçildi.
+
+- **Neden:** Politika faizleri genellikle 0.25 (25 baz puan) veya 0.10 adımlarla değişir; 4 ondalık (baz puanın yüzde biri) gürültüyü temizlemek için yeterli bir eşiktir.
+
 ## 2026-12-06 · Faz 3 öncesi turu: bugünkü durum, hazır stratejiler, kural kurucu, karşılaştırma (G-129 … G-131)
 
 - **Bugünkü durum final dönemini de kullanır (G-130):** takip için son günün sinyali gerekir. Getiri ölçülmez (sadece girişten beri fiyat değişimi), deneme sayılmaz, geçmişe yazılmaz; böylece ayrılmış dönem strateji seçiminde kullanılmış olmaz. Sinyal günün kapanışına göredir; "bugün değişti" ertesi gün açılışta işlem demektir.

@@ -127,7 +127,7 @@ def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(
     assert app.page.locator("#aday-tablosu tbody tr[data-aday]").count() == 3
     app.page.reload()
     app.wait_until_ready()
-    app.page.click("#sayfa-arastirma")
+    app.page.wait_for_selector("#arastirma", state="visible")  # yenilemede açık sayfa geri gelir
     app._wait("() => document.querySelectorAll('#aday-tablosu tbody tr[data-aday]').length === 3", None, 15_000,
               "Son araştırma yeniden yüklenmedi")
     assert not app.page.is_checked("#arastirma-karsilastir")  # seçim tarayıcıda saklanır
