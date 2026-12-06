@@ -27,6 +27,7 @@
   </div>
   <button type="button" id="log-olcek" class="dugme" aria-pressed="false">Log ölçek</button>
   <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false">Tarayıcı</button>
+  <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Geçmiş</button>
   <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false">Yapay zeka araştırması</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -279,6 +280,28 @@
       <table id="tarama-sonuclari" class="veri-tablosu aday-tablosu">
         <thead><tr><th>Sembol</th><th>Ad</th><th>Tarih</th><th>Kapanış</th><th>Günlük değişim</th><th>RSI 14</th><th>200 günlük ortalamaya uzaklık</th></tr></thead>
         <tbody><tr><td class="soluk-not" colspan="7">Koşulu yazıp "Tara"ya bas.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="gecmis" class="arastirma" aria-label="Sonuç geçmişi" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="gecmis-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Sonuç geçmişi</span>
+      <span class="bosluk"></span>
+      <button type="button" id="gecmis-karsilastir" class="dugme birincil" disabled>Karşılaştır</button>
+    </div>
+    <p class="soluk-not">Strateji panelindeki her test (tek sembol, toplu test, parametre taraması) kendiliğinden buraya kaydedilir. Toplu testte portföy özeti, taramada en iyi kombinasyon saklanır.</p>
+    <div id="gecmis-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <div id="gecmis-karsilastirma" class="karsilastirma" hidden></div>
+    <div class="tablo-cercevesi">
+      <table id="gecmis-tablosu" class="veri-tablosu aday-tablosu">
+        <thead><tr><th></th><th>Tarih</th><th>Tür</th><th>Strateji</th><th>Hedef</th><th>Dönem</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th>İşlem</th><th></th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="12">Yükleniyor…</td></tr></tbody>
       </table>
     </div>
   </div>

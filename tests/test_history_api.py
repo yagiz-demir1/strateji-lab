@@ -1,0 +1,125 @@
+"""G-117: sonuç geçmişi API'si ve testlerin kendiliğinden kaydı (ağa çıkılmaz)."""
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
+from stratlab.ui import watchlists
+from stratlab.web.app import create_app
+
+BASE = "http://127.0.0.1:8000"
+OWN = {"Origin": BASE}
+MA = '@strateji(ad="Ortalama üstü", parametreler={"n": 20})\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'
+RSI = '@strateji(ad="Dip alımı", parametreler={"n": 14})\ndef d(f, g, p):\n    return g.rsi(p.n) < 35, g.rsi(p.n) > 60\n'
+
+
+def source(ticker, start, end):
+    rng = np.random.default_rng(sum(map(ord, ticker)))
+    index = pd.bdate_range("2016-01-01", "2025-12-31", name="date")
+    close = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, len(index))))
+    return pd.DataFrame({"open": close * 1.001, "high": close * 1.005, "low": close * 0.995, "close": close,
+                         "volume": 1000.0}, index=index)
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2024-01-01")
+
+    def runner(code, frames, params=None, **kwargs):
+        strategy = compile_strategy(code)
+        return {"name": strategy.name, "params": strategy.params, "direction": strategy.direction,
+                "positions": {s: strategy.positions(df) for s, df in frames.items()}, "errors": {},
+                "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(frames)[:1]}}
+
+    app = create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "sonuc.sqlite",
+                     research_runner=runner)
+    return TestClient(app, base_url=BASE)
+
+
+def single(client, code=MA, symbol="GARAN.IS", **extra):
+    body = {"symbol": symbol, "timeframe": "1d", "code": code, "cost_bps": 10, "period": "gelistirme", **extra}
+    response = client.post("/api/strategy/test", json=body, headers=OWN)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_every_kind_of_test_is_recorded(client):
+    assert client.get("/api/history").json() == []
+    one = single(client, assumptions={"execution": "next_open"})
+    watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
+    batch = client.post("/api/strategy/batch", headers=OWN, json={"code": MA, "universe": "İkili", "cost_bps": 10}).json()
+    sweep = client.post("/api/strategy/sweep", headers=OWN, json={"code": MA, "symbol": "GARAN.IS", "cost_bps": 10,
+                                                                   "grid": {"n": [10, 20, 40]}}).json()
+    rows = client.get("/api/history").json()
+    assert [row["kind"] for row in rows] == ["tarama", "toplu", "tek"]  # en yeni önce
+    assert [row["id"] for row in rows] == [sweep["history_id"], batch["history_id"], one["history_id"]]
+
+    tek = rows[2]
+    assert tek["strategy"] == "Ortalama üstü" and tek["target"] == "GARAN.IS" and tek["period"] == "gelistirme"
+    assert tek["assumptions"]["execution"] == "next_open" and tek["params"] == {"n": 20} and tek["cost_bps"] == 10
+    assert tek["metrics"] == {key: one["metrics"][key] for key in ("total_return", "sharpe", "max_drawdown", "trades")}
+    assert tek["benchmark"] == one["benchmark"]
+    assert tek["start"] == "2016-01-01" and tek["end"] == "2023-12-29"
+    assert tek["stats"]["n_days"] > 1000 and "code" not in tek
+
+    toplu = rows[1]
+    assert toplu["target"] == "İkili" and toplu["metrics"]["total_return"] == batch["summary"]["portfolio"]["total_return"]
+    assert toplu["metrics"]["trades"] == sum(row["trades"] for row in batch["rows"])
+    assert toplu["benchmark"] == batch["summary"]["benchmark"]
+
+    tarama = rows[0]
+    assert tarama["params"] == sweep["best"]["params"] and tarama["metrics"]["sharpe"] == sweep["best"]["sharpe"]
+    assert tarama["benchmark"] == sweep["benchmark"]
+
+    full = client.get(f"/api/history/{one['history_id']}").json()
+    assert full["code"] == MA
+    assert client.get("/api/history/9999").status_code == 404
+
+
+def test_failed_tests_are_not_recorded(client):
+    bad = client.post("/api/strategy/test", headers=OWN, json={"symbol": "GARAN.IS", "timeframe": "1d",
+                                                              "code": "import os\n" + MA})
+    assert bad.status_code == 400
+    assert client.get("/api/history").json() == []
+
+
+def test_filters(client):
+    single(client)
+    single(client, code=RSI)
+    single(client, symbol="AKBNK.IS")
+    get = lambda **params: client.get("/api/history", params=params).json()  # noqa: E731
+    assert [row["strategy"] for row in get(strategy="Dip alımı")] == ["Dip alımı"]
+    assert len(get(target="GARAN.IS")) == 2 and len(get(kind="tek")) == 3 and get(kind="toplu") == []
+    assert len(get(limit=2)) == 2
+    assert client.get("/api/history", params={"limit": 0}).status_code == 422
+
+
+def test_compare_returns_rows_in_the_requested_order_with_deflated_sharpe(client):
+    a, b = single(client)["history_id"], single(client, code=RSI)["history_id"]
+    response = client.post("/api/history/compare", json={"ids": [b, a]}, headers=OWN)
+    assert response.status_code == 200, response.text
+    rows = response.json()
+    assert [row["id"] for row in rows] == [b, a]
+    assert rows[0]["strategy"] == "Dip alımı" and rows[0]["n_trials"] == 2
+    assert all(0.0 <= row["deflated_sharpe"] <= 1.0 for row in rows)
+    assert rows[1]["excess_return"] == pytest.approx(rows[1]["total_return"] - rows[1]["bench_total_return"])
+    assert client.post("/api/history/compare", json={"ids": [a, 9999]}, headers=OWN).status_code == 404
+    assert client.post("/api/history/compare", json={"ids": []}, headers=OWN).status_code == 422
+    assert client.post("/api/history/compare", json={"ids": list(range(1, 23))}, headers=OWN).status_code == 422
+
+
+def test_delete_needs_our_own_page(client):
+    rid = single(client)["history_id"]
+    assert client.delete(f"/api/history/{rid}", headers={"Origin": "http://kotu.example"}).status_code == 403
+    assert len(client.get("/api/history").json()) == 1
+    assert client.delete(f"/api/history/{rid}", headers=OWN).status_code == 200
+    assert client.get("/api/history").json() == []
+    assert client.delete(f"/api/history/{rid}", headers=OWN).status_code == 404
+
+
+def test_final_period_tests_are_recorded_as_final(client):
+    body = single(client, period="final")
+    row = client.get("/api/history").json()[0]
+    assert row["id"] == body["history_id"] and row["period"] == "final" and row["start"] >= "2024-01-01"

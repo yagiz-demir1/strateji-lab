@@ -130,7 +130,7 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 **Örnek girdi → çıktı:** Ocak TÜFE'si 5 Şubat'ta yayımlandıysa `as_of("tufe_tr", ["2024-02-04", "2024-02-05"])` → `[NaN, 100.0]`.
 
-## [ ] G-117: Web ekranı: sonuç geçmişi ve karşılaştırma
+## [x] G-117: Web ekranı: sonuç geçmişi ve karşılaştırma
 
 **Yapan:** Claude (Yağız onayı, 06.12). Ajan bu görevi almaz.
 

@@ -206,7 +206,7 @@ a:hover { color: #ffffff; }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme, #log-olcek) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme, #log-olcek) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -368,3 +368,19 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"]) :is(.govde, .arama, .
 .pencere-listesi { margin: 0; padding-left: 16px; color: var(--ikincil); font-size: 12px; font-variant-numeric: tabular-nums; }
 .pencere-listesi li.iyi { color: var(--yukari); }
 
+/* Sonuç geçmişi sayfası (G-117) */
+.arastirma-baslik-satiri .bosluk { flex: 1; }
+#gecmis-tablosu td.sol, #karsilastirma-tablosu td.sol, #gecmis-tablosu th:nth-child(4), #gecmis-tablosu th:nth-child(5) { text-align: left; }
+#gecmis-tablosu td:first-child { width: 28px; text-align: center; }
+#gecmis-tablosu td.iyi, #karsilastirma-tablosu td.iyi { color: var(--yukari); }
+#gecmis-tablosu td.uyari { color: #f5d27a; }
+#gecmis-tablosu .islem-hucresi { display: flex; gap: 6px; justify-content: flex-end; }
+#gecmis-tablosu .dugme { padding: 3px 9px; font-size: 12px; }
+#gecmis-tablosu .dugme[data-onay="bekliyor"] { color: #fff; background: #6b1f1f; border-color: #6b1f1f; }
+.karsilastirma { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--kenar); border-radius: 8px; background: var(--panel); }
+.karsilastirma[hidden] { display: none; }
+.karsilastirma .soluk-not, .karsilastirma .uyari-kutusu { margin: 0; font-size: 12px; }
+.karsilastirma .dugme { align-self: flex-start; }
+#karsilastirma-tablosu th:nth-child(-n+4) { text-align: left; }
+#karsilastirma-tablosu { font-size: 12px; }
+#karsilastirma-tablosu th, #karsilastirma-tablosu td { padding: 5px 7px; }

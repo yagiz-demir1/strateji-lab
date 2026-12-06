@@ -17,6 +17,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `/api/strategies...`: kayıtlı Python stratejileri (G-103, `strategies_api.py`).
 - `POST /api/strategy/batch`: Python stratejisini bir listenin bütün sembollerinde test eder (G-108, `batch_api.py`).
 - `POST /api/strategy/sweep`: Python stratejisinin parametre taraması (G-112, `sweep_api.py`).
+- `/api/history...`: sonuç geçmişi ve karşılaştırma (G-117, `history_api.py`); test yolları sonucu kendiliğinden kaydeder.
 - `POST /api/strategy/test`: ekranda yazılan Python stratejisini seçili sembolde test eder (G-094). Kod çalıştıran
   istek sadece kendi sayfamızdan kabul edilir (`check_own_page`, KARARLAR 29.11). Test sabit final sınırına uyar:
   varsayılan geliştirme dönemi, istenirse final dönemi (G-095).
@@ -53,6 +54,7 @@ from stratlab.strategies.sandbox import run_strategy_code
 from stratlab.validation.holdout import holdout_start, split_holdout
 from stratlab.web.assumptions import Assumptions, measured
 from stratlab.web.batch_api import register_batch_routes
+from stratlab.web.history_api import register_history_routes, remember
 from stratlab.web.research_api import register_research_routes
 from stratlab.web.scan_api import register_scan_routes
 from stratlab.web.strategies_api import register_strategy_routes
@@ -536,13 +538,20 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
             "period": body.period, "source": "ekran",
         })
+        clean_metrics = {key: (int(value) if key == "trades" else finite_or_none(value)) for key, value in metrics.items()}
+        clean_benchmark = {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "max_drawdown")}
+        history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
+            results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
+            cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=result["params"],
+            metrics=clean_metrics, benchmark=clean_benchmark, start=prices.index[0].date().isoformat(),
+            end=prices.index[-1].date().isoformat(), code=body.code, equity=equity)
         return {
             "name": result["name"],
             "params": result["params"],
             "direction": result["direction"],
             "warning": warning,
-            "metrics": {key: (int(value) if key == "trades" else finite_or_none(value)) for key, value in metrics.items()},
-            "benchmark": {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "max_drawdown")},
+            "metrics": clean_metrics,
+            "benchmark": clean_benchmark,
             "equity": series_to_points(equity),
             "benchmark_equity": series_to_points(benchmark),
             "trades": [trade_to_json(row) for row in trades.to_dict("records")],
@@ -553,6 +562,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "sharpe_test": sharpe_summary(equity, benchmark),
             "assumptions": body.assumptions.model_dump(),
             "notes": notes,
+            "history_id": history_id,
         }
 
     def read_daily(symbol: str) -> pd.DataFrame:
@@ -570,6 +580,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_batch_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                           runner=research_runner)
     register_sweep_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page)
+    register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
