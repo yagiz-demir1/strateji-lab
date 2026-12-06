@@ -282,7 +282,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Örnek girdi → çıktı:** günlük %0,06 faizde, on günde bir içeride olan kombinasyonun nominal Sharpe'ı 2,16, faize göre −0,22; hep içeride olanınki 1,73 ve 0,96 → `risk_free` ile `best` hep içeride olandır.
 
-## [ ] G-121: Portföy hesabında nakit getirisi (`run_portfolio`, `evaluate_candidate`)
+## [x] G-121: Portföy hesabında nakit getirisi (`run_portfolio`, `evaluate_candidate`)
 
 **Hedef:** Toplu testin portföy özeti de boşta duran paraya faiz işletsin ve Sharpe'ı faize göre ölçsün (tek varlık motoru bunu zaten yapıyor).
 
