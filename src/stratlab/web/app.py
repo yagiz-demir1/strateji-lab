@@ -549,9 +549,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             notes.append(real_note)
         clean_metrics = {key: (int(value) if key == "trades" else finite_or_none(value)) for key, value in metrics.items()}
         clean_benchmark = {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "max_drawdown")}
-        if real:  # geçmişe de yazılır (G-122)
-            clean_metrics["real_total_return"] = real["total_return"]
-            clean_benchmark["real_total_return"] = real["benchmark_total_return"]
+        # G-122: reel getiri metriklerde de durur (geçmişe yazılır); hesaplanamadıysa None.
+        clean_metrics["real_total_return"] = real["total_return"] if real else None
+        clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
         history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
             results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
             cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=result["params"],

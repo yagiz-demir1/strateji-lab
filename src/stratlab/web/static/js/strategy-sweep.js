@@ -48,9 +48,9 @@ function renderSummary(result, costBps) {
   if (result.real) { // G-122: en iyi kombinasyonun enflasyondan arındırılmış getirisi (veri varsa)
     const { real } = result;
     $('param-ozet').append(statRow([
-      ['En iyinin reel getirisi', percent(real.best_total_return, true), tone(real.best_total_return)],
+      ['En iyi (reel)', percent(real.best_total_return, true), tone(real.best_total_return)], // kısa: sütun dar
       ['Reel al-tut', percent(real.benchmark_total_return, true), tone(real.benchmark_total_return)],
-      ['Enflasyon (dönem)', percent(real.inflation, true)],
+      ['Enflasyon', percent(real.inflation, true)],
     ]));
   }
 }

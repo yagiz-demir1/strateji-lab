@@ -59,9 +59,9 @@ function renderSummary(result, costBps) {
     const real = summary.portfolio.real_total_return;
     const benchReal = summary.benchmark.real_total_return;
     $('toplu-ozet').append(statRow([
-      ['Portföy reel getirisi', percent(real, true), tone(real)],
-      ['Al-tut portföyü (reel)', percent(benchReal, true), tone(benchReal)],
-      ['Enflasyon (dönem)', percent(result.real.inflation, true)],
+      ['Reel portföy', percent(real, true), tone(real)], // kısa etiketler: bu sütun dar
+      ['Reel al-tut', percent(benchReal, true), tone(benchReal)],
+      ['Enflasyon', percent(result.real.inflation, true)],
     ]));
   }
 }

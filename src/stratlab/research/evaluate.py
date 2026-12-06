@@ -1,4 +1,10 @@
-"""Aday stratejinin bir varlık evrenindeki değerlendirmesi (G-097, G-121)."""
+"""Aday stratejinin bir varlık evrenindeki değerlendirmesi (G-097, G-121).
+
+Strateji her varlıkta pozisyon üretir. Portföyde ağırlık = pozisyon / o gün fiyatı olan varlık sayısı. Al-tut,
+aynı varlıklarda eşit ağırlıklı portföydür; böylece her gün tam pozisyonda olan strateji al-tut'la aynıdır.
+Motor `run_portfolio` (ağırlık t kapanışında belirlenir, t+1 getirisine uygulanır).
+G-121: `cash_returns` verilirse boşta kalan pay faiz kazanır; Sharpe `risk_free`'ye (yoksa `cash_returns`'e) göre ölçülür.
+"""
 
 import numpy as np
 import pandas as pd

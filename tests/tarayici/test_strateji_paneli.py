@@ -177,7 +177,7 @@ def test_batch_test_shows_every_symbol_and_opens_the_chart(app):
     assert "Ortalama kesişimi" in app.page.inner_text("#toplu-baslik") and "Emtia" in app.page.inner_text("#toplu-baslik")
     sharpes = app.page.eval_on_selector_all(BATCH_ROWS, "(rows) => rows.map((row) => Number(row.dataset.sharpe))")
     assert sharpes == sorted(sharpes, reverse=True)  # Sharpe'a göre büyükten küçüğe
-    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 8
+    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 9  # G-122: "Reel" sütunu
 
     symbol = rows.nth(1).get_attribute("data-sembol")
     rows.nth(1).click()  # satır o sembolün grafiğini açar; sekme açık kalır
