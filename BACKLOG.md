@@ -44,6 +44,22 @@ Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: k�
 
 **Örnek girdi → çıktı:** Geçmiş sayfasında "Araştırma" açıkken F5 → "Araştırma" sayfası açık kalır.
 
+## [x] G-128: Faiz dosyalarının kendiliğinden güncellenmesi (FRED, BIS)
+
+**Yapan:** Claude. Ajan bu görevi almaz. Önce G-124 bitmeli.
+
+**Hedef:** `veri/faiz/` elle güncellenmesin: yeni politika faizi kararları kaynaklardan gelsin ve öneri olarak eklensin.
+
+**Bitme şartı (test):**
+- `python -m stratlab.data.rates_fetch`: EUR (FRED `ECBDFR`), USD (FRED `DFEDTARU`/`DFEDTARL` orta noktası), TRY (BIS `WS_CBPOL` `D.TR`); kaynaklar 06.12.2026'da GitHub makinesinden denendi. Var olan satırlar ve biçimleri değişmez; sadece son tarihten sonraki kararlar eklenir; kaynak son dosya gününde farklı değer verirse uyarı; boş, 45 günden eski ya da akla yatkın olmayan kaynak yazılmaz; bir paranın hatası diğerlerini durdurmaz (`tests/test_rates_fetch.py`, ağ yok).
+- `makro-veri.yml` faizleri de indirir (her pazartesi ve ayın 20'si), öneriye `veri/faiz` de girer.
+
+**Dokunulacak dosyalar:** `src/stratlab/data/rates_fetch.py`, `.github/workflows/makro-veri.yml`, `veri/faiz/README.md`, `tests/test_rates_fetch.py`.
+
+**Kapsam dışı:** GBP faizi, geçmiş satırların kaynaktan yeniden yazılması, TCMB sitesinden okuma.
+
+**Örnek girdi → çıktı:** dosyanın son satırı `2026-10-23,36.00`, BIS'te 2026-12-12'den 34,5 → `2026-12-12,34.50` eklenir.
+
 ## [x] G-124: Faiz kararları dosyası için değişim noktaları ve birleştirme (`data/rates_update.py`)
 
 **Hedef:** Günlük politika faizi serisi (FRED, BIS) `veri/faiz/<PARA>.csv` biçimine (sadece faizin değiştiği günler) çevrilsin ve var olan dosyaya güvenle eklensin. İndirme ve kaynak ayrıştırma Claude'da; bu görev sadece hesap.
