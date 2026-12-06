@@ -94,6 +94,12 @@ def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str
         symbols = env.get("VELA_SEMBOL_DOSYASI")
         if not symbols or not Path(symbols).is_file():
             env["VELA_SEMBOL_DOSYASI"] = str(bundle / "veri" / "semboller.csv")
+        # Politika faizleri ve enflasyon serileri de pakette (06.12): yoksa exe'de nakit faizi ve reel getiri
+        # hesaplanamıyordu (depo kökü aranıyor, pakette yok).
+        for key, folder in (("VELA_FAIZ_DIR", "faiz"), ("VELA_MAKRO_DIR", "makro")):
+            current = env.get(key)
+            if (not current or not Path(current).is_dir()) and (bundle / "veri" / folder).is_dir():
+                env[key] = str(bundle / "veri" / folder)
 
 
 def independent_env(env: MutableMapping[str, str] | None = None, bundle: Path | None = None) -> dict[str, str]:
@@ -171,6 +177,8 @@ def self_test(url: str, live_symbol: str | None = None) -> bool:
                 response.read()
         with _LOCAL.open(url + "api/symbols", timeout=10) as response:
             symbols = json.loads(response.read())
+        with _LOCAL.open(url + "api/market-summary/rates", timeout=10) as response:
+            rates = [row for row in json.loads(response.read()) if row.get("rate") is not None]
         candles = None
         if live_symbol:
             query = urllib.parse.urlencode({"symbol": live_symbol})
@@ -180,10 +188,11 @@ def self_test(url: str, live_symbol: str | None = None) -> bool:
         print(f"TEST: istek başarısız: {error}")
         return False
     has_chart = 'id="grafik"' in page
-    print(f"TEST: sayfa {'var' if has_chart else 'YOK'}, js+css var, {len(symbols)} sembol")
+    print(f"TEST: sayfa {'var' if has_chart else 'YOK'}, js+css var, {len(symbols)} sembol, {len(rates)} faiz serisi")
     if live_symbol:
         print(f"TEST: {live_symbol} için {candles} günlük mum")
-    return has_chart and len(symbols) >= 100 and (not live_symbol or candles >= 100)
+    # Faiz serileri pakette olmalı (06.12): yoksa nakit faizi ve piyasa özeti boş kalır.
+    return has_chart and len(symbols) >= 100 and len(rates) >= 3 and (not live_symbol or candles >= 100)
 
 
 def app_window_command(url: str, platform: str = sys.platform, env: MutableMapping[str, str] | None = None,

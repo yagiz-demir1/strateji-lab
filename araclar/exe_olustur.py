@@ -51,6 +51,8 @@ def pyinstaller_args() -> list[str]:
         "--paths", str(ROOT / "src"),
         "--add-data", f"{ROOT / 'src' / 'vela' / 'web' / 'static'}{sep}vela/web/static",
         "--add-data", f"{ROOT / 'veri' / 'semboller.csv'}{sep}veri",
+        "--add-data", f"{ROOT / 'veri' / 'faiz'}{sep}veri/faiz",  # politika faizleri (nakit faizi, piyasa özeti)
+        "--add-data", f"{ROOT / 'veri' / 'makro'}{sep}veri/makro",  # enflasyon serileri (reel getiri)
         "--add-data", f"{VERSION_FILE}{sep}.",
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build"),
     ]

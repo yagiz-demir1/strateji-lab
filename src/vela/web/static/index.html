@@ -28,6 +28,7 @@
   <button type="button" id="log-olcek" class="dugme" aria-pressed="false">Log ölçek</button>
   <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false">Tarayıcı</button>
   <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Geçmiş</button>
+  <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Piyasa</button>
   <button type="button" id="sayfa-alarmlar" class="dugme" aria-pressed="false" title="Fiyat, koşul ve strateji alarmları">Alarmlar <span id="alarm-sayisi" class="rozet" hidden></span></button>
   <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false">Yapay zeka araştırması</button>
   <span class="bosluk"></span>
@@ -358,6 +359,21 @@
       </table>
     </div>
   </div>
+</section>
+
+<section id="piyasa" class="arastirma" aria-label="Piyasa özeti" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="piyasa-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Piyasa özeti</span>
+      <span class="bosluk"></span>
+      <button type="button" id="piyasa-yenile" class="dugme">Yenile</button>
+    </div>
+    <p class="soluk-not">Son günlük kapanışa göre (gecikmeli veri). 1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: bir hafta, ay, üç ay, yıl öncesine göre; YBB: yıl başından beri. Küçük grafik son 90 gün. Satıra tıklayınca grafiği açılır.</p>
+    <div id="piyasa-faizler" class="faiz-kartlari"></div>
+    <div id="piyasa-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div id="piyasa-gruplari" class="aday-kolonu"></div>
 </section>
 
 <section id="alarmlar" class="arastirma" aria-label="Alarmlar" hidden>

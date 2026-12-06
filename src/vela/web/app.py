@@ -19,6 +19,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `POST /api/strategy/sweep`: Python stratejisinin parametre taraması (G-112, `sweep_api.py`).
 - `GET /api/quotes`: izleme listesi için son kapanış ve günlük değişim (G-114, `quotes_api.py`).
 - `/api/alarms...`: fiyat, koşul ve strateji alarmları (06.12, `alarms_api.py`).
+- `/api/market-summary...`: piyasa özeti (06.12, `market_api.py`).
 - `/api/custom-indicators...`: kendi göstergeleri (06.12, `custom_indicators_api.py`); `/api/indicators` ve
   `/api/indicator` onları `ozel:<dosya>` adıyla da verir.
 - `/api/history...`: sonuç geçmişi ve karşılaştırma (G-117, `history_api.py`); test yolları sonucu kendiliğinden kaydeder.
@@ -59,6 +60,7 @@ from vela.strategies.sandbox import run_strategy_code
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.web.assumptions import Assumptions, measure_currency, measured, usd_window
 from vela.web.alarms_api import register_alarm_routes
+from vela.web.market_api import register_market_routes
 from vela.web.custom_indicators_api import (
     custom_definitions, custom_indicator_response, register_custom_indicator_routes,
 )
@@ -661,6 +663,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_sweep_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page)
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily)
+    register_market_routes(app, read_daily=read_daily)  # 06.12: piyasa özeti
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
     register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page)  # 06.12: alarmlar
     register_custom_indicator_routes(app, check_own_page=check_own_page, read_candles=read_clean_candles,

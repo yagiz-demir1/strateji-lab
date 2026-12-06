@@ -238,7 +238,7 @@ a:hover { color: #ffffff; }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="alarmlar"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme, #log-olcek) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="alarmlar"], [data-sayfa="piyasa"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme, #log-olcek) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -504,3 +504,15 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .editor-ust select { padding: 5px 8px; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; }
 .menu .menu-ayirici { height: 1px; margin: 4px 0; background: var(--kenar); }
 .menu button.menu-ozel { color: var(--ikincil); }
+
+/* Piyasa özeti sayfası (06.12) */
+.faiz-kartlari { display: flex; flex-wrap: wrap; gap: 8px; }
+.faiz-karti { min-width: 170px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--kenar); border-radius: 6px; }
+.faiz-karti .ad { color: var(--soluk); font-size: 11px; }
+.faiz-karti .oran { color: #fff; font-size: 18px; font-weight: 600; }
+.faiz-karti .ayrinti { color: var(--ikincil); font-size: 11px; }
+#piyasa-gruplari { gap: 14px; }
+.piyasa-tablosu tbody tr[data-sembol] { cursor: pointer; }
+.piyasa-tablosu td.ad { color: var(--ikincil); }
+.piyasa-tablosu svg.kivilcim { width: 110px; height: 26px; display: block; }
+.piyasa-tablosu svg.kivilcim polyline { fill: none; stroke-width: 1.4; }

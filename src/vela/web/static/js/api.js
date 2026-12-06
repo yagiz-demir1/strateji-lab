@@ -177,3 +177,7 @@ export const fetchCustomIndicator = (file) => getJson(`/api/custom-indicators/${
 export const saveCustomIndicator = (code, overwrite = false) => sendJson('POST', '/api/custom-indicators', { code, overwrite });
 export const deleteCustomIndicator = (file) => sendJson('DELETE', `/api/custom-indicators/${encodeURIComponent(file)}`);
 export const tryCustomIndicator = (code, symbol, timeframe) => sendJson('POST', '/api/custom-indicators/try', { code, symbol, timeframe });
+
+// 06.12: piyasa özeti (G-134 hesapları).
+export const fetchMarketGroup = (group) => getJson(`/api/market-summary?${new URLSearchParams({ group })}`);
+export const fetchMarketRates = () => getJson('/api/market-summary/rates');

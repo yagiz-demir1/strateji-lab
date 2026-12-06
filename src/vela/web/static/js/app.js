@@ -30,6 +30,7 @@ import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
 import { setupAlarmsPage } from './alarms.js';
+import { setupMarketPage } from './market.js';
 import { setupCustomIndicatorEditor } from './custom-indicators.js';
 import { onPageChange, currentPage, showPage } from './pages.js';
 
@@ -334,6 +335,7 @@ async function start() {
   setupScannerPage({ onOpenSymbol: selectSymbol });
   setupHistoryPage(); // G-117
   setupAlarmsPage(); // 06.12: alarmlar
+  setupMarketPage({ onOpenSymbol: selectSymbol }); // 06.12: piyasa özeti
   onPageChange((now) => {
     if (applyingHistory) return; // G-106: geri/ileride sekmeyi geçmiş kaydı belirler; yeni kayıt da açılmaz
     if (now === null && state.tab !== 'grafik') { // grafiğe dönüşte grafik sekmesi (strateji paneli görünür)

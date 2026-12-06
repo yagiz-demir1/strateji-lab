@@ -6,6 +6,7 @@ const PAGES = {
   tarayici: { section: 'tarayici', button: 'sayfa-tarayici' },
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis' }, // G-117: sonuç geçmişi
   alarmlar: { section: 'alarmlar', button: 'sayfa-alarmlar' }, // 06.12: alarmlar
+  piyasa: { section: 'piyasa', button: 'sayfa-piyasa' }, // 06.12: piyasa özeti
 };
 const listeners = [];
 
