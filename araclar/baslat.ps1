@@ -3,7 +3,7 @@
 # Yaptıkları, sırayla:
 #   1. Arayüz zaten açıksa sadece uygulama penceresini açar.
 #   2. Çalışan bir Python bulur (önce 3.12 / 3.13).
-#   3. Depo Git ile indirildiyse kodu günceller (git pull).
+#   3. Güncelleme: Git ile indirildiyse git pull, ZIP ile indirildiyse araclar\guncelle.py (GitHub'daki son sürüm).
 #   4. requirements.txt ya da pyproject.toml değiştiyse paketleri kurar.
 #   5. Arayüzü başlatır ve Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
 # Pencere kapatılınca arayüz de kapanır.
@@ -74,10 +74,14 @@ $PyExe = $Py[0]
 $PyArgs = @($Py | Select-Object -Skip 1)
 Write-Host "Python: $($Py -join ' ')"
 
-# 3. Güncelleme (sadece Git ile indirildiyse)
-if ((Test-Path ".git") -and (Get-Command git -ErrorAction SilentlyContinue)) {
-    Write-Host "Kod güncelleniyor (git pull)..."
-    try { git pull --ff-only } catch { Write-Host "Güncelleme yapılamadı; mevcut sürümle devam ediliyor." -ForegroundColor Yellow }
+# 3. Güncelleme: Git ile indirildiyse git pull; ZIP ile indirildiyse GitHub'daki son sürüm indirilir (06.12).
+if (Test-Path ".git") {
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        Write-Host "Kod güncelleniyor (git pull)..."
+        try { git pull --ff-only } catch { Write-Host "Güncelleme yapılamadı; mevcut sürümle devam ediliyor." -ForegroundColor Yellow }
+    }
+} else {
+    try { & $PyExe @PyArgs araclar\guncelle.py } catch { Write-Host "Güncelleme yapılamadı; mevcut sürümle devam ediliyor." -ForegroundColor Yellow }
 }
 
 # Buradan sonra python ve pip uyarılarını stderr'e yazabilir; Windows PowerShell bunu (çıktı yönlendirilmişken,

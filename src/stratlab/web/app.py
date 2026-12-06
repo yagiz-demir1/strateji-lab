@@ -65,6 +65,7 @@ from stratlab.web.research_api import register_research_routes
 from stratlab.web.scan_api import register_scan_routes
 from stratlab.web.strategies_api import register_strategy_routes
 from stratlab.web.sweep_api import register_sweep_routes
+from stratlab.web.version import installed_version
 from stratlab.validation.sharpe_test import sharpe_diff_test
 import stratlab.ui.drawings as drawings
 import stratlab.ui.watchlists as watchlists
@@ -328,6 +329,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         if notes:
             warning = " ".join(filter(None, [warning, "Veri uyarısı: " + " ".join(notes)]))
         return data, warning
+
+    @app.get("/api/surum")
+    def version() -> dict:
+        """Kurulu sürüm (06.12): ekranın altında gösterilir."""
+        return installed_version()
 
     @app.get("/api/symbols")
     def symbols() -> list[dict]:
