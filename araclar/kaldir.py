@@ -3,7 +3,7 @@
 Silinenler (önce liste gösterilir, "SIL" yazılmadan hiçbir şey silinmez):
   1. Çalışıyorsa arayüz sunucuları kapatılır: 8000'deki web arayüzü ve (eski kurulumdan açık kaldıysa) 8501'deki
      Streamlit ekranı. Streamlit ekranı 05.12.2026'da kaldırıldı (G-107).
-  2. Python'daki `stratlab` paket kaydı (`pip uninstall stratlab`).
+  2. Python'daki `vela` paket kaydı (`pip uninstall vela`).
      İsteğe bağlı: requirements.txt'deki paketler (pandas, fastapi ...) ve eski sürümün kurduğu streamlit ile plotly.
      Başka programlar kullanıyorsa bozulur;
      bu yüzden ayrıca sorulur, varsayılan "hayır".
@@ -11,8 +11,8 @@ Silinenler (önce liste gösterilir, "SIL" yazılmadan hiçbir şey silinmez):
   4. Proje klasörünün tamamı: kod, indirilen fiyatlar (.cache), sonuç veritabanı (results), kaydedilen stratejiler
      ve izleme listeleri (veri), Git geçmişi (.git).
 
-Güvenlik: silinecek klasör gerçekten bu proje mi diye bakılır (pyproject.toml'da `name = "stratlab"`, kur.bat,
-src/stratlab). Değilse ya da klasör ev klasörü, masaüstü, belgeler, indirilenler ya da bir sürücünün kökü ise
+Güvenlik: silinecek klasör gerçekten bu proje mi diye bakılır (pyproject.toml'da `name = "vela"`, kur.bat,
+src/vela). Değilse ya da klasör ev klasörü, masaüstü, belgeler, indirilenler ya da bir sürücünün kökü ise
 hiçbir şey silinmez.
 
 Sadece standart kütüphane kullanılır (paketler kaldırılırken de çalışsın diye).
@@ -37,7 +37,7 @@ SHORTCUT_NAMES = (
     "Strateji Laboratuvari.lnk", "Strateji Laboratuvari - Sonuçlari güncelle.lnk",
 )
 # Port → komut satırında aranan iz. Başka bir programın sunucusu kapatılmasın diye ikisi birlikte aranır.
-SERVERS = {8501: "streamlit", 8000: "stratlab.web"}
+SERVERS = {8501: "streamlit", 8000: "vela.web"}
 LEGACY_PACKAGES = ("streamlit", "plotly")
 CONFIRM_WORD = "SIL"
 
@@ -63,8 +63,8 @@ def check_root(root: Path) -> Path:
     """Klasörün bu proje olduğunu doğrular; değilse ValueError (yanlış klasörü silmemek için)."""
     root = root.resolve()
     pyproject = root / "pyproject.toml"
-    is_project = (pyproject.is_file() and 'name = "stratlab"' in pyproject.read_text(encoding="utf-8")
-                  and (root / "kur.bat").is_file() and (root / "src" / "stratlab").is_dir())
+    is_project = (pyproject.is_file() and 'name = "vela"' in pyproject.read_text(encoding="utf-8")
+                  and (root / "kur.bat").is_file() and (root / "src" / "vela").is_dir())
     if not is_project:
         raise ValueError(f"{root} Vela klasörü gibi görünmüyor; hiçbir şey silinmedi.")
     if root.parent == root or root in protected_folders():
@@ -122,7 +122,7 @@ def stop_server(runner: Callable = subprocess.run, windows: bool | None = None) 
 
 
 def pip_commands(python: str, root: Path, with_dependencies: bool) -> list[list[str]]:
-    commands = [[python, "-m", "pip", "uninstall", "-y", "stratlab"]]
+    commands = [[python, "-m", "pip", "uninstall", "-y", "vela", "stratlab"]]  # stratlab: 06.12'ye kadarki paket adı
     if with_dependencies and (root / "requirements.txt").is_file():
         commands.append([python, "-m", "pip", "uninstall", "-y", "-r", str(root / "requirements.txt")])
         # Eski sürümler bu paketleri de kuruyordu (G-107'de requirements.txt'den çıktı); yüklü değilse pip sadece uyarır.
@@ -168,7 +168,7 @@ def main(argv: list[str] | None = None, input_fn: Callable[[str], str] = input,
         print(f"      içinde: {item}")
     for shortcut in plan.shortcuts:
         print(f"  - Masaüstü kısayolu: {shortcut.name}")
-    print("  - Python'daki 'stratlab' paket kaydı")
+    print("  - Python'daki 'vela' paket kaydı")
     print("\nBu işlem geri alınamaz. Kaydettiğin stratejiler ve sonuçlar da silinir;"
           " saklamak istediklerini önce başka bir klasöre kopyala.")
     if input_fn(f"\nHepsini silmek için {CONFIRM_WORD} yazıp Enter'a basın (vazgeçmek için sadece Enter): ").strip() != CONFIRM_WORD:

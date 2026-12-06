@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from stratlab.metrics.trades import trade_count, hit_rate
+from vela.metrics.trades import trade_count, hit_rate
 
 
 def test_trade_count_hand_calculated():

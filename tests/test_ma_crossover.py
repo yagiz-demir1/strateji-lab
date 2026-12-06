@@ -7,7 +7,7 @@ alımda kalma (1) pozisyonunu ve kural sınırlarını test eder.
 import pandas as pd
 import pytest
 
-from stratlab.strategies.ma_crossover import ma_crossover_positions
+from vela.strategies.ma_crossover import ma_crossover_positions
 from tests.helpers import load_fixture
 
 

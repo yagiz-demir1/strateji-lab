@@ -9,9 +9,9 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
-from stratlab.ui import watchlists
-from stratlab.web.app import create_app
+from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.ui import watchlists
+from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -34,13 +34,13 @@ def source(ticker, start, end):
 
 
 def write_rates(**annual_pct) -> None:
-    folder = Path(os.environ["STRATLAB_FAIZ_DIR"])
+    folder = Path(os.environ["VELA_FAIZ_DIR"])
     for currency, rate in annual_pct.items():
         (folder / f"{currency}.csv").write_text(f"date,annual_pct\n2010-01-01,{rate}\n", encoding="utf-8")
 
 
 def write_inflation(monthly: float = 0.02) -> None:
-    folder = Path(os.environ["STRATLAB_MAKRO_DIR"])
+    folder = Path(os.environ["VELA_MAKRO_DIR"])
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "seriler.csv").write_text("name,title,unit,frequency,source\ntufe_tr,Türkiye TÜFE,endeks,aylik,OECD\n",
                                         encoding="utf-8")
@@ -58,7 +58,7 @@ def runner(code, frames, params=None, **kwargs):
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2024-01-01")
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
     watchlists.save_watchlist("Bankalar", SYMBOLS)
     app = create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite", research_runner=runner)
     return TestClient(app, base_url=BASE)

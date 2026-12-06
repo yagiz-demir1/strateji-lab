@@ -4,11 +4,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.indicators.atr import atr
-from stratlab.indicators.channels import keltner
-from stratlab.indicators.moving_averages import ema
-from stratlab.indicators.oscillators import cci
-from stratlab.indicators.trend import adx, ichimoku
+from vela.indicators.atr import atr
+from vela.indicators.channels import keltner
+from vela.indicators.moving_averages import ema
+from vela.indicators.oscillators import cci
+from vela.indicators.trend import adx, ichimoku
 
 
 def test_cci_calculation():

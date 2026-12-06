@@ -4,12 +4,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import stratlab.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayda girer)
-from stratlab.forward.journal import DEFAULT_PARAMS
-from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
-from stratlab.strategies.sandbox import check_code
-from stratlab.strategies.templates import TEMPLATES, template_list
-from stratlab.ui.params import build_strategy
+import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayda girer)
+from vela.forward.journal import DEFAULT_PARAMS
+from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.strategies.sandbox import check_code
+from vela.strategies.templates import TEMPLATES, template_list
+from vela.ui.params import build_strategy
 
 BUILTIN = {  # şablon → yerleşik strateji adı
     "ortalama-kesisimi": "ma_crossover",

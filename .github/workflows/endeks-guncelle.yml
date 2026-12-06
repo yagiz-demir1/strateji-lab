@@ -78,7 +78,7 @@ jobs:
         if: env.ONERI == 'true' && steps.guncelle.outputs.degisti == 'true' && steps.acik.outputs.sayi == '0'
         continue-on-error: true # sonuç öneride yazar; öneri yine açılır
         env:
-          STRATLAB_TARAYICI_ZORUNLU: "1"
+          VELA_TARAYICI_ZORUNLU: "1"
         run: |
           bash araclar/gelistirme_kurulum.sh > /tmp/kurulum.txt 2>&1
           set -o pipefail

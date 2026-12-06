@@ -8,9 +8,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.indicators.oscillators import stochastic, williams_r
-from stratlab.indicators.channels import donchian
-from stratlab.indicators.volume import obv
+from vela.indicators.oscillators import stochastic, williams_r
+from vela.indicators.channels import donchian
+from vela.indicators.volume import obv
 
 HIGH = pd.Series([10.0, 12.0, 11.0, 14.0, 13.0, 15.0])
 LOW = pd.Series([8.0, 9.0, 9.0, 11.0, 10.0, 12.0])

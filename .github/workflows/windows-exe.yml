@@ -19,7 +19,7 @@ on:
       - ".github/workflows/windows-exe.yml"
   pull_request:
     paths:
-      - "src/stratlab/web/masaustu.py"
+      - "src/vela/web/masaustu.py"
       - "requirements.txt"
       - "requirements-exe.txt"
       - "araclar/exe_olustur.py"

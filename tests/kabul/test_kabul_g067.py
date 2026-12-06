@@ -8,15 +8,15 @@ import json
 
 import pytest
 
-watchlists = pytest.importorskip("stratlab.ui.watchlists")
+watchlists = pytest.importorskip("vela.ui.watchlists")
 
-from stratlab.data.symbols import select_symbols  # noqa: E402
+from vela.data.symbols import select_symbols  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def watchlist_file(tmp_path, monkeypatch):
     path = tmp_path / "izleme" / "izleme_listeleri.json"  # kendi klasöründe (conftest tmp_path'e başka dosya koyar)
-    monkeypatch.setenv("STRATLAB_IZLEME_DOSYASI", str(path))
+    monkeypatch.setenv("VELA_IZLEME_DOSYASI", str(path))
     return path
 
 

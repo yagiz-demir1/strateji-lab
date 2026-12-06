@@ -1,6 +1,6 @@
 """Deney tanımı, deney motoru ve komut satırı arayüzü testleri (G-049, G-057).
 
-Testler internete çıkmaz: fiyatlar sahte kaynaktan gelir. conftest.py STRATLAB_HOLDOUT_START'ı boş yapar,
+Testler internete çıkmaz: fiyatlar sahte kaynaktan gelir. conftest.py VELA_HOLDOUT_START'ı boş yapar,
 yani final dönemi kayan son 2 yıldır; sahte veri bu yüzden 2 yıldan uzun (2015–2020).
 """
 
@@ -11,10 +11,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.experiments.run import main as experiment_main
-from stratlab.experiments.runner import run_experiment
-from stratlab.experiments.spec import spec_hash, validate_spec
-from stratlab.results.db import count_trials
+from vela.experiments.run import main as experiment_main
+from vela.experiments.runner import run_experiment
+from vela.experiments.spec import spec_hash, validate_spec
+from vela.results.db import count_trials
 
 
 def fake_source(ticker, start, end):

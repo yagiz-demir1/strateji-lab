@@ -10,7 +10,7 @@ import json
 import pandas as pd
 import pytest
 
-workshop = pytest.importorskip("stratlab.ui.workshop")
+workshop = pytest.importorskip("vela.ui.workshop")
 
 
 def frame(close, start="2024-01-01"):
@@ -21,7 +21,7 @@ def frame(close, start="2024-01-01"):
 @pytest.fixture(autouse=True)
 def card_dir(tmp_path, monkeypatch):
     path = tmp_path / "kartlar"
-    monkeypatch.setenv("STRATLAB_STRATEJI_DIR", str(path))
+    monkeypatch.setenv("VELA_STRATEJI_DIR", str(path))
     return path
 
 

@@ -67,7 +67,7 @@ def test_create_add_remove_and_reload(app):
     app.wait_until_ready()
     assert selected_chip(app) == "Bankalar"
     assert row_symbols(app) == ["GARAN.IS"]
-    assert app.page.evaluate("() => localStorage.getItem('stratlab.secili_liste')") == "kullanici:Bankalar"
+    assert app.page.evaluate("() => localStorage.getItem('vela.secili_liste')") == "kullanici:Bankalar"
     assert app.problems == []
 
 

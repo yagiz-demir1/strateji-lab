@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from stratlab.archive.snapshot import ARCHIVE_SERIES, as_known_on, take_snapshot
+from vela.archive.snapshot import ARCHIVE_SERIES, as_known_on, take_snapshot
 
 
 EXPECTED_SERIES = {
@@ -174,7 +174,7 @@ def test_as_known_on_raises_when_no_snapshot(tmp_path):
 
 def test_cli_asof_and_dir_arguments(tmp_path, monkeypatch):
     """Komut satırı --asof ve --dir ile anlık görüntü alır."""
-    from stratlab.archive import run as archive_run
+    from vela.archive import run as archive_run
 
     calls: list[dict] = []
 
@@ -223,7 +223,7 @@ def test_timestamp_asof_uses_date_folder(tmp_path):
 
 
 def test_cli_returns_1_when_a_series_fails(tmp_path, monkeypatch, capsys):
-    from stratlab.archive import run as archive_run
+    from vela.archive import run as archive_run
 
     def failing(asof, archive_dir, errors=None, **kwargs):
         errors.append(("vix", "ValueError: kaynak boş veri döndürdü"))

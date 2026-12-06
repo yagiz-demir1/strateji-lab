@@ -56,7 +56,7 @@ jobs:
       # İkinci öneri sadece birincisine bağlı olmayan ve aynı dosyalara dokunmayan görevden açılır.
       EN_FAZLA_ACIK: ${{ vars.AJAN_EN_FAZLA_ACIK || '2' }}
       # Tarayıcı testleri (tests/tarayici) burada atlanamaz; Chrome sunucuda kurulu, açılamazsa hata verir (G-079).
-      STRATLAB_TARAYICI_ZORUNLU: "1"
+      VELA_TARAYICI_ZORUNLU: "1"
     steps:
       - uses: actions/checkout@v4
         with:

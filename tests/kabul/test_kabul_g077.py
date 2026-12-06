@@ -9,7 +9,7 @@ import math
 import pandas as pd
 import pytest
 
-fundamentals = pytest.importorskip("stratlab.data.fundamentals")
+fundamentals = pytest.importorskip("vela.data.fundamentals")
 
 YEARS = ["2024-12-31", "2023-12-31", "2022-12-31"]  # Yahoo'daki gibi yeniden eskiye
 

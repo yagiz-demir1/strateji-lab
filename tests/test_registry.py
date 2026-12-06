@@ -4,10 +4,10 @@
 import pandas as pd
 import pytest
 
-from stratlab.strategies import STRATEGIES, STRATEGY_PARAMS
-from stratlab.strategies.registry import StrategyDef, get, load_plugins, names, register
-from stratlab.strategies.rsi_reversion import rsi_reversion_positions
-from stratlab.ui.params import PARAM_SPECS, build_strategy
+from vela.strategies import STRATEGIES, STRATEGY_PARAMS
+from vela.strategies.registry import StrategyDef, get, load_plugins, names, register
+from vela.strategies.rsi_reversion import rsi_reversion_positions
+from vela.ui.params import PARAM_SPECS, build_strategy
 from tests.helpers import load_fixture
 
 
@@ -78,7 +78,7 @@ def test_plugin_module_registers_itself(tmp_path, monkeypatch):
     package.mkdir()
     (package / "__init__.py").write_text("", encoding="utf-8")
     (package / "ortalama_ustu.py").write_text(
-        "from stratlab.strategies.registry import StrategyDef, register\n"
+        "from vela.strategies.registry import StrategyDef, register\n"
         "def positions(prices, window=5):\n"
         "    return (prices['close'] > prices['close'].rolling(window).mean()).astype(int)\n"
         "register(StrategyDef('test_ortalama_ustu', positions,\n"

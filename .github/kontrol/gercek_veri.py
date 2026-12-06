@@ -15,10 +15,10 @@ import argparse
 import sys
 from datetime import date
 
-from stratlab.data.universe import UNIVERSE
-from stratlab.strategies.card_strategies import load_card_strategies, runnable_strategies
-from stratlab.strategies.registry import load_plugins
-from stratlab.ui.logic import run_selected
+from vela.data.universe import UNIVERSE
+from vela.strategies.card_strategies import load_card_strategies, runnable_strategies
+from vela.strategies.registry import load_plugins
+from vela.ui.logic import run_selected
 
 
 def pct(value: float) -> str:

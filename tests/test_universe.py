@@ -1,6 +1,6 @@
 """Çekirdek varlık evreni (G-009) için testler."""
 import pytest
-from stratlab.data.universe import UNIVERSE, all_tickers, group_of
+from vela.data.universe import UNIVERSE, all_tickers, group_of
 
 def test_universe_groups_and_sizes():
     """Varlık evrenindeki grupların varlığını ve boyutlarını kontrol eder."""

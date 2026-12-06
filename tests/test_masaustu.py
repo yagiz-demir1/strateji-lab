@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from stratlab.web import masaustu
+from vela.web import masaustu
 
 
 def test_data_folder_is_under_localappdata_on_windows(tmp_path):
@@ -22,17 +22,17 @@ def test_environment_points_every_relative_path_to_the_data_folder(tmp_path, mon
     data = tmp_path / "veri-klasoru"
     masaustu.prepare_environment(data, bundle, env)
     assert data.is_dir() and Path.cwd() == data  # .cache/…, veri/izleme_listeleri.json buraya yazılır
-    assert env["STRATLAB_DEPO_DIR"] == str(data / "depo")
-    assert env["STRATLAB_CACHE_DIR"] == str(data / "fiyatlar")
-    assert env["STRATLAB_SEMBOL_DOSYASI"] == str(bundle / "veri" / "semboller.csv")
+    assert env["VELA_DEPO_DIR"] == str(data / "depo")
+    assert env["VELA_CACHE_DIR"] == str(data / "fiyatlar")
+    assert env["VELA_SEMBOL_DOSYASI"] == str(bundle / "veri" / "semboller.csv")
 
 
 def test_user_settings_are_not_overwritten_and_source_checkout_uses_repo_symbols(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    env = {"STRATLAB_DEPO_DIR": "D:/benim/depom"}
+    env = {"VELA_DEPO_DIR": "D:/benim/depom"}
     masaustu.prepare_environment(tmp_path / "v", None, env)
-    assert env["STRATLAB_DEPO_DIR"] == "D:/benim/depom"
-    assert "STRATLAB_SEMBOL_DOSYASI" not in env  # paket değilse depodaki veri/semboller.csv
+    assert env["VELA_DEPO_DIR"] == "D:/benim/depom"
+    assert "VELA_SEMBOL_DOSYASI" not in env  # paket değilse depodaki veri/semboller.csv
 
 
 def test_port_choice_prefers_a_running_copy_then_the_first_free_port():
@@ -45,7 +45,7 @@ def test_port_choice_prefers_a_running_copy_then_the_first_free_port():
 
 def test_self_test_starts_the_server_and_checks_page_and_api(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    for key in ("STRATLAB_DEPO_DIR", "STRATLAB_CACHE_DIR"):
+    for key in ("VELA_DEPO_DIR", "VELA_CACHE_DIR"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.chdir(tmp_path)
     assert masaustu.main(["--test"]) == 0
@@ -119,7 +119,7 @@ def test_self_test_can_also_check_real_candles_for_one_symbol(monkeypatch):
 def test_web_app_starts_without_the_modules_left_out_of_the_program():
     """Programa alınmayan modüller (exe_olustur --exclude-module) yokken web uygulaması yüklenebilmeli.
 
-    01.12: G-083 web uygulamasına stratlab.ui.watchlists'i ekledi; stratlab.ui programdan çıkarıldığı için
+    01.12: G-083 web uygulamasına vela.ui.watchlists'i ekledi; vela.ui programdan çıkarıldığı için
     StratejiLab.exe açılmadı. Bu test aynı durumu Windows'a gerek kalmadan yakalar.
     """
     import subprocess
@@ -142,8 +142,8 @@ def test_web_app_starts_without_the_modules_left_out_of_the_program():
                 return None
 
         sys.meta_path.insert(0, LeftOut())
-        import stratlab.web.app
-        import stratlab.web.masaustu
+        import vela.web.app
+        import vela.web.masaustu
         """
     ) % (excluded,)
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)

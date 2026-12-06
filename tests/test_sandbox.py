@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.strategies import sandbox
+from vela.strategies import sandbox
 
 
 def sample_prices(n=100):

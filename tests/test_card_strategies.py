@@ -2,8 +2,8 @@
 import json
 import pytest
 import pandas as pd
-from stratlab.strategies import registry
-from stratlab.strategies.card_strategies import load_card_strategies, runnable_strategies
+from vela.strategies import registry
+from vela.strategies.card_strategies import load_card_strategies, runnable_strategies
 
 @pytest.fixture(autouse=True)
 def isolated_registry(monkeypatch):
@@ -16,7 +16,7 @@ def test_load_and_register_card(tmp_path, monkeypatch):
     card = {"name": "test_rsi", "giris": "rsi(close, 14) < 30", "cikis": "rsi(close, 14) > 70", "yon": "uzun", "hypothesis": "RSI dip"}
     (folder / "test.json").write_text(json.dumps(card), encoding="utf-8")
     
-    monkeypatch.setenv("STRATLAB_STRATEJI_DIR", str(folder))
+    monkeypatch.setenv("VELA_STRATEJI_DIR", str(folder))
     loaded = load_card_strategies()
     
     assert "kart:test_rsi" in loaded
@@ -34,7 +34,7 @@ def test_duplicate_loading_is_harmless(tmp_path, monkeypatch):
     card = {"name": "test_rsi", "giris": "rsi(close, 14) < 30", "cikis": "rsi(close, 14) > 70", "yon": "uzun"}
     (folder / "test.json").write_text(json.dumps(card), encoding="utf-8")
     
-    monkeypatch.setenv("STRATLAB_STRATEJI_DIR", str(folder))
+    monkeypatch.setenv("VELA_STRATEJI_DIR", str(folder))
     load_card_strategies()
     load_card_strategies() # Hata vermemeli
     assert registry.names().count("kart:test_rsi") == 1
@@ -47,7 +47,7 @@ def test_collision_raises_error(tmp_path, monkeypatch):
     (folder / "a.json").write_text(json.dumps(card1), encoding="utf-8")
     (folder / "b.json").write_text(json.dumps(card2), encoding="utf-8")
     
-    monkeypatch.setenv("STRATLAB_STRATEJI_DIR", str(folder))
+    monkeypatch.setenv("VELA_STRATEJI_DIR", str(folder))
     with pytest.raises(ValueError, match="farklı bir kart") :
         load_card_strategies()
 

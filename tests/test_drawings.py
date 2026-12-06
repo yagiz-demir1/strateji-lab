@@ -1,6 +1,6 @@
 """G-096: Grafikteki çizimlerin veri biçimi, dosyaya kaydı ve API'si.
 
-Çizim dosyası testlerde geçicidir (`STRATLAB_CIZIM_DOSYASI`, tests/conftest.py).
+Çizim dosyası testlerde geçicidir (`VELA_CIZIM_DOSYASI`, tests/conftest.py).
 """
 
 import json
@@ -10,8 +10,8 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.ui.drawings import MAX_DRAWINGS, load_drawings, save_drawings
-from stratlab.web.app import create_app
+from vela.ui.drawings import MAX_DRAWINGS, load_drawings, save_drawings
+from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
 OWN_PAGE = {"Origin": BASE}
@@ -22,7 +22,7 @@ LEVEL = {"id": "b2", "type": "yatay", "color": "#f5d27a", "points": [{"time": 17
 
 
 def drawings_file():
-    return os.environ["STRATLAB_CIZIM_DOSYASI"]
+    return os.environ["VELA_CIZIM_DOSYASI"]
 
 
 # --- Kayıt ---------------------------------------------------------------------------------------

@@ -3,10 +3,10 @@
 import pandas as pd
 import pytest
 
-from stratlab.strategies.ma_crossover import ma_crossover_positions
-from stratlab.strategies import STRATEGY_PARAMS, STRATEGIES
-from stratlab.ui.params import PARAM_SPECS, build_strategy
-from stratlab.ui.logic import run_selected
+from vela.strategies.ma_crossover import ma_crossover_positions
+from vela.strategies import STRATEGY_PARAMS, STRATEGIES
+from vela.ui.params import PARAM_SPECS, build_strategy
+from vela.ui.logic import run_selected
 from tests.helpers import load_fixture
 
 

@@ -7,7 +7,7 @@ Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değ
 import pandas as pd
 import pytest
 
-intraday = pytest.importorskip("stratlab.data.intraday")
+intraday = pytest.importorskip("vela.data.intraday")
 
 IST = "Europe/Istanbul"
 NY = "America/New_York"

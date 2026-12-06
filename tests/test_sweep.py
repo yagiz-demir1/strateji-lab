@@ -4,9 +4,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.results.db import count_trials
-from stratlab.validation.sweep import DEFAULT_GRIDS, OptimizedModel, optimized_walk_forward, param_grid
-from stratlab.validation.walkforward import walk_forward_splits
+from vela.results.db import count_trials
+from vela.validation.sweep import DEFAULT_GRIDS, OptimizedModel, optimized_walk_forward, param_grid
+from vela.validation.walkforward import walk_forward_splits
 
 
 def get_prices(n=500, trend=0.0005):

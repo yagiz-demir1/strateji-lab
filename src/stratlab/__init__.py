@@ -1,7 +1,5 @@
-"""Vela (eski adı Strateji Laboratuvarı).
+"""Eski paket adı (06.12'ye kadar): kod artık `vela` paketinde.
 
-Yatırım stratejilerini kaydeden, geçmiş veride maliyetler dahil test eden
-ve birbirleriyle karşılaştıran araştırma sistemi. Hedefler için HEDEF.md'ye bak.
+Sadece eski başlatıcı için durur: kendini güncelleyen eski `baslat.ps1` güncellemeden sonra aynı açılışta
+hâlâ `python -m stratlab.web` çalıştırır. Yeni kod buraya eklenmez.
 """
-
-__version__ = "0.1.0"

@@ -11,10 +11,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.engine.backtest import run_backtest
-from stratlab.engine.portfolio import align_closes, equal_weight, run_portfolio
-from stratlab.metrics.basic import sharpe
-from stratlab.research.evaluate import evaluate_candidate, portfolio_weights
+from vela.engine.backtest import run_backtest
+from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
+from vela.metrics.basic import sharpe
+from vela.research.evaluate import evaluate_candidate, portfolio_weights
 
 if ("cash_returns" not in inspect.signature(run_portfolio).parameters
         or not {"cash_returns", "risk_free"} <= set(inspect.signature(evaluate_candidate).parameters)):

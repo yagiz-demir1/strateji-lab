@@ -4,12 +4,12 @@ Bu belge, Strateji Laboratuvarı'na yeni bir teknik gösterge eklentisinin nası
 
 ## 1. Gösterge Eklentisi Oluşturma
 
-Yeni bir gösterge eklemek için `src/stratlab/indicators/plugins/` klasörüne yeni bir Python dosyası ekleyin (örneğin `ornek_gosterge.py`).
+Yeni bir gösterge eklemek için `src/vela/indicators/plugins/` klasörüne yeni bir Python dosyası ekleyin (örneğin `ornek_gosterge.py`).
 
 Gösterge fonksiyonunuz:
 1. Bir `pd.DataFrame` fiyat verisi (OHLCV sütunlarını içeren) ve gösterge parametrelerini kabul etmelidir.
 2. Bir `pd.DataFrame` (veya `pd.Series`) döndürmelidir.
-3. `stratlab.indicators.registry.IndicatorDef` yapısı tanımlanarak `register` fonksiyonu ile kaydettirilmelidir.
+3. `vela.indicators.registry.IndicatorDef` yapısı tanımlanarak `register` fonksiyonu ile kaydettirilmelidir.
 
 ## 2. Örnek Gösterge Kod Yapısı
 
@@ -17,7 +17,7 @@ Gösterge fonksiyonunuz:
 """Örnek eklenti göstergesi."""
 
 import pandas as pd
-from stratlab.indicators.registry import IndicatorDef, register
+from vela.indicators.registry import IndicatorDef, register
 
 
 def my_custom_indicator(prices: pd.DataFrame, window: int = 10, mult: float = 1.5) -> pd.DataFrame:

@@ -13,12 +13,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-formula = pytest.importorskip("stratlab.indicators.formula")
+formula = pytest.importorskip("vela.indicators.formula")
 
-from stratlab.indicators.atr import atr  # noqa: E402
-from stratlab.indicators.macd import macd  # noqa: E402
-from stratlab.indicators.moving_averages import ema, sma  # noqa: E402
-from stratlab.indicators.rsi import rsi  # noqa: E402
+from vela.indicators.atr import atr  # noqa: E402
+from vela.indicators.macd import macd  # noqa: E402
+from vela.indicators.moving_averages import ema, sma  # noqa: E402
+from vela.indicators.rsi import rsi  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -116,7 +116,7 @@ def test_comparison_and_logic_return_bool_without_nan(prices):
 
 
 def test_crosses_match_rule_builder_definition(prices):
-    from stratlab.strategies.rules import IndicatorSpec, Rule, rule_signal
+    from vela.strategies.rules import IndicatorSpec, Rule, rule_signal
 
     for op in ("crosses_above", "crosses_below"):
         result = formula.evaluate(f"{op}(close, sma(close, 20))", prices)
@@ -146,7 +146,7 @@ def test_parsed_formula_can_be_evaluated_again(prices):
 def run_isolated(script: str, gosterge_dir) -> subprocess.CompletedProcess:
     env_script = textwrap.dedent(f"""\
         import os
-        os.environ["STRATLAB_GOSTERGE_DIR"] = {str(gosterge_dir)!r}
+        os.environ["VELA_GOSTERGE_DIR"] = {str(gosterge_dir)!r}
         """) + textwrap.dedent(script)
     return subprocess.run([sys.executable, "-c", env_script], capture_output=True, text=True, timeout=120)
 
@@ -158,7 +158,7 @@ def test_json_formula_indicator_is_registered_and_usable(tmp_path):
     proc = run_isolated("""\
         import numpy as np
         import pandas as pd
-        from stratlab.indicators import formula, registry
+        from vela.indicators import formula, registry
         assert formula.load_formula_indicators() == ["kabul_fark"]
         defn = registry.get("kabul_fark")
         assert list(defn.outputs) == ["deger"], defn.outputs
@@ -168,7 +168,7 @@ def test_json_formula_indicator_is_registered_and_usable(tmp_path):
         prices = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": close})
         expected = formula.evaluate("ema(close, 12) - ema(close, 26)", prices)
         pd.testing.assert_series_equal(registry.compute("kabul_fark", prices)["deger"], expected, check_names=False)
-        from stratlab.strategies.rules import INDICATOR_NAMES, IndicatorSpec, indicator_series
+        from vela.strategies.rules import INDICATOR_NAMES, IndicatorSpec, indicator_series
         pd.testing.assert_series_equal(indicator_series(prices, IndicatorSpec("kabul_fark")), expected, check_names=False)
         print("tamam")
         """, tmp_path)
@@ -181,8 +181,8 @@ def test_json_indicator_with_taken_name_raises(tmp_path):
         "name": "rsi", "formula": "close", "display": "fiyat", "levels": [],
     }), encoding="utf-8")
     proc = run_isolated("""\
-        import stratlab.indicators.builtin  # noqa: F401
-        from stratlab.indicators import formula
+        import vela.indicators.builtin  # noqa: F401
+        from vela.indicators import formula
         try:
             formula.load_formula_indicators()
         except ValueError:

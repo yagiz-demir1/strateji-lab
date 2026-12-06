@@ -3,9 +3,9 @@
 import pandas as pd
 import pytest
 
-from stratlab.engine.backtest import run_backtest
-from stratlab.batch import main as batch_main
-from stratlab.results.db import load_runs
+from vela.engine.backtest import run_backtest
+from vela.batch import main as batch_main
+from vela.results.db import load_runs
 
 DATES = pd.bdate_range("2023-01-02", "2024-01-02")
 
@@ -53,7 +53,7 @@ def test_batch_cli_saves_execution_and_borrow_bps(tmp_path, monkeypatch):
                           index=pd.bdate_range("2023-01-01", periods=10))
         return df
     
-    monkeypatch.setattr("stratlab.data.loader._fetch_yfinance", fake_fetch)
+    monkeypatch.setattr("vela.data.loader._fetch_yfinance", fake_fetch)
     
     # CLI ile acilis ve 50 bps odunc maliyetiyle calistir
     argv = [

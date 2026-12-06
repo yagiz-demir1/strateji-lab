@@ -3,7 +3,7 @@
 Her dosya: `date,annual_pct` — o tarihten itibaren geçerli yıllık faiz (yüzde). Backtest'te pozisyonun
 kullanılmayan kısmı (nakit) bu faizi kazanır (G-051, G-052). Geçmiş satırlar 2026-11-29'a kadar elle girildi (Claude).
 
-**Kendiliğinden güncelleme (G-128):** `python -m stratlab.data.rates_fetch` her pazartesi ve ayın 20'sinde
+**Kendiliğinden güncelleme (G-128):** `python -m vela.data.rates_fetch` her pazartesi ve ayın 20'sinde
 `.github/workflows/makro-veri.yml` içinde çalışır. Kaynaklar (anahtar gerekmez; GitHub makinesinden denendi):
 EUR → FRED `ECBDFR`; USD → FRED `DFEDTARU` ve `DFEDTARL` (orta nokta); TRY → BIS `WS_CBPOL` `D.TR`
 (TCMB politika faizi). Var olan satırlar değişmez; sadece son tarihten sonraki kararlar eklenir ve öneri olarak

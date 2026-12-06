@@ -1,6 +1,6 @@
 import pandas as pd
 import pytest
-from stratlab.validation.walkforward import walk_forward_splits, FixedModel, walk_forward
+from vela.validation.walkforward import walk_forward_splits, FixedModel, walk_forward
 
 
 def test_walk_forward_splits():
@@ -31,7 +31,7 @@ class SpyModel:
         return self.params
 
     def positions(self, prices: pd.DataFrame, params: dict) -> pd.Series:
-        from stratlab.strategies.registry import get as get_strategy
+        from vela.strategies.registry import get as get_strategy
 
         strat_func = get_strategy(self.strategy_name).func
         return strat_func(prices, **params)
@@ -91,7 +91,7 @@ def test_fixed_model_equals_continuous_backtest_over_test_days():
     """Sabit modelde birleşik eğri, test dönemi boyunca tek bir backtest'le bit bit aynıdır (G-050 incelemesi)."""
     import numpy as np
 
-    from stratlab.engine.backtest import run_backtest
+    from vela.engine.backtest import run_backtest
 
     prices = make_prices()
     model = FixedModel("ma_crossover", {"fast": 20, "slow": 50})

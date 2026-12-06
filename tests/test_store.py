@@ -29,7 +29,7 @@ def sample_df():
 
 def test_write_read_parity(temp_store, sample_df):
     """Yazılan verinin bit bit aynı okunduğunu doğrular (özel karakterli semboller dahil)."""
-    from stratlab.data.store import write_prices, read_prices
+    from vela.data.store import write_prices, read_prices
     
     # urllib.parse.quote test edilecek semboller
     tickers = ["AAPL", "^GDAXI", "GC=F"]
@@ -44,7 +44,7 @@ def test_write_read_parity(temp_store, sample_df):
 
 def test_read_filtering(temp_store, sample_df):
     """[start, end) süzgecinin doğruluğunu kontrol eder."""
-    from stratlab.data.store import write_prices, read_prices
+    from vela.data.store import write_prices, read_prices
     
     write_prices("AAPL", sample_df, root=temp_store)
     
@@ -56,7 +56,7 @@ def test_read_filtering(temp_store, sample_df):
 
 def test_resample_prices_weekly():
     """Haftalık mum hesaplamasını ve tarih kuralını doğrular."""
-    from stratlab.data.store import resample_prices
+    from vela.data.store import resample_prices
     
     # 2023-01-02 Pazartesi ... 2023-01-06 Cuma
     # 2023-01-09 Pazartesi ... 2023-01-10 Salı (ayrık hafta)
@@ -89,7 +89,7 @@ def test_resample_prices_weekly():
 
 def test_resample_prices_monthly():
     """Aylık mum hesaplamasını doğrular."""
-    from stratlab.data.store import resample_prices
+    from vela.data.store import resample_prices
     
     dates = pd.to_datetime(["2023-01-30", "2023-01-31", "2023-02-01"])
     df = pd.DataFrame({
@@ -108,9 +108,9 @@ def test_resample_prices_monthly():
 
 def test_update_store(temp_store, sample_df):
     """update_store fonksiyonunun 3 zaman diliminde dosya oluşturduğunu doğrular."""
-    from stratlab.data.store import update_store
+    from vela.data.store import update_store
     
-    with patch("stratlab.data.store.load_prices") as mock_load:
+    with patch("vela.data.store.load_prices") as mock_load:
         def side_effect(ticker, *args, **kwargs):
             if ticker == "AAPL":
                 return sample_df
@@ -129,7 +129,7 @@ def test_update_store(temp_store, sample_df):
 
 def test_query(temp_store, sample_df):
     """DuckDB sorgusunun depodaki dosyalardan veri getirdiğini doğrular."""
-    from stratlab.data.store import write_prices, query
+    from vela.data.store import write_prices, query
     
     write_prices("AAPL", sample_df, root=temp_store)
     write_prices("MSFT", sample_df.iloc[:5], root=temp_store)
@@ -145,7 +145,7 @@ def test_query(temp_store, sample_df):
 
 def test_atomic_write(temp_store, sample_df):
     """Yazma sırasında hata olursa eski dosyanın korunduğunu doğrular."""
-    from stratlab.data.store import write_prices
+    from vela.data.store import write_prices
     
     # Önce dosyayı oluştur
     write_prices("AAPL", sample_df, root=temp_store)
@@ -167,7 +167,7 @@ def test_atomic_write(temp_store, sample_df):
 
 def test_unnamed_index_is_written_as_date_and_queryable(tmp_path):
     """Gerçek veride indeksin adı boş ya da 'Date' olabilir; depo her zaman 'date' yazar ve sorgu çalışır."""
-    from stratlab.data.store import query, read_prices, write_prices
+    from vela.data.store import query, read_prices, write_prices
 
     idx = pd.bdate_range("2024-01-01", periods=5)
     for name, symbol in ((None, "AAA"), ("Date", "^BBB")):

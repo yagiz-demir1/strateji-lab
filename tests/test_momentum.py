@@ -2,7 +2,7 @@
 
 import pandas as pd
 import pytest
-from stratlab.strategies.momentum import momentum_positions
+from vela.strategies.momentum import momentum_positions
 
 
 def test_momentum_returns_series_with_zero_or_one():

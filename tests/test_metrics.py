@@ -7,7 +7,7 @@ volatilite, Sharpe oranı ve en büyük düşüşü (drawdown) doğrular.
 import numpy as np
 import pandas as pd
 import pytest
-from stratlab.metrics import (
+from vela.metrics import (
     total_return,
     annual_return,
     annual_volatility,
@@ -100,7 +100,7 @@ def test_annual_return_of_a_wiped_out_curve_is_minus_one_without_warning():
 
     import pandas as pd
 
-    from stratlab.metrics.basic import annual_return
+    from vela.metrics.basic import annual_return
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")

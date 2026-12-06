@@ -1,13 +1,13 @@
 # Makro seriler (dış veri katmanı)
 
-Enflasyon gibi dış seriler **yayın tarihiyle** saklanır; kod "o gün bilinen değeri" sorar (`stratlab.data.macro.as_of`),
+Enflasyon gibi dış seriler **yayın tarihiyle** saklanır; kod "o gün bilinen değeri" sorar (`vela.data.macro.as_of`),
 böylece testler geleceğe bakmaz. Reel getiri (enflasyondan arındırılmış sonuç) bu serilerle hesaplanır.
 
 ## Dosyalar
 
 - `seriler.csv`: katalog. Sütunlar: `name,title,unit,frequency,source,provider,code,lag_days,currency`.
 - `<ad>.csv`: seri. Sütunlar: `period,value,published` (dönem, değer, yayın günü).
-  Bu dosyaları **iş akışı** üretir (`.github/workflows/makro-veri.yml` → `python -m stratlab.data.macro_update`);
+  Bu dosyaları **iş akışı** üretir (`.github/workflows/makro-veri.yml` → `python -m vela.data.macro_update`);
   elle sayı yazılmaz.
 
 ## Kaynaklar (anahtar gerekmez)

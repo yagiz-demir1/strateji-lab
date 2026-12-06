@@ -5,19 +5,19 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.data import macro
+from vela.data import macro
 
 
 @pytest.fixture
 def macro_dir(tmp_path, monkeypatch):
     path = tmp_path / "veri_makro"
     path.mkdir()
-    monkeypatch.setenv("STRATLAB_MAKRO_DIR", str(path))
+    monkeypatch.setenv("VELA_MAKRO_DIR", str(path))
     return path
 
 
 def test_default_macro_dir_resolution(tmp_path, monkeypatch):
-    monkeypatch.delenv("STRATLAB_MAKRO_DIR", raising=False)
+    monkeypatch.delenv("VELA_MAKRO_DIR", raising=False)
     resolved = macro.default_macro_dir()
     assert isinstance(resolved, Path)
 

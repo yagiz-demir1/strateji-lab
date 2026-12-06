@@ -844,3 +844,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **İstek:** "1 tane kurma, 1 tane de silme olsun." Depo kökünde iki başlatıcı (`baslat.bat`, `baslat_web.bat`) ve bir `setup.sh` vardı; kurulum dosyası gibi görünüp karışıyordu.
 - **Karar:** Windows'ta kök klasörde sadece `kur.bat` (kurma), `kaldir.bat` (kaldırma) ve kısayolun açtığı `baslat_web.bat` kalır. `baslat.bat` silindi (aynı işi yapıyordu; kurulu kısayollar `baslat_web.bat`'ı gösteriyor, o yüzden ona dokunulmadı). Kaldırıcının proje işareti `kur.bat` oldu. `setup.sh` → `araclar/gelistirme_kurulum.sh` (sadece GitHub, ajan ve Mac/Linux geliştirme ortamı; Windows kullanıcısı için değil).
 - **Windows programı (exe)** ayrı bir kurulum değil: GitHub'da üretilir, kurulum gerektirmez, README'de yok.
+
+## 2026-12-06: Kod paketi adı `vela`
+Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `src/vela`, ortam değişkenleri `VELA_*`. `src/stratlab` sadece eski başlatıcı için köprü (`python -m stratlab.web` → `vela.web`); yeni kod oraya eklenmez. Geçmiş kayıtlar (ILERLEME, BACKLOG_ARSIV, KARARLAR) eski adı korur. `HEDEF.md`'deki eski ad Yağız'ın onayıyla değişir.

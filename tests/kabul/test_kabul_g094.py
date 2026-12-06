@@ -9,12 +9,12 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-pytest.importorskip("stratlab.strategies.sandbox")
+pytest.importorskip("vela.strategies.sandbox")
 
-from stratlab.engine.backtest import run_backtest  # noqa: E402
-from stratlab.results.db import count_trials  # noqa: E402
-from stratlab.strategies.python_strategy import compile_strategy  # noqa: E402
-from stratlab.web.app import create_app  # noqa: E402
+from vela.engine.backtest import run_backtest  # noqa: E402
+from vela.results.db import count_trials  # noqa: E402
+from vela.strategies.python_strategy import compile_strategy  # noqa: E402
+from vela.web.app import create_app  # noqa: E402
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -43,7 +43,7 @@ def source(ticker, start, end):
 def all_data_in_development_period(monkeypatch):
     """G-095: strateji testi sabit final sınırına uyar. Bu dosyanın verisi (2024–2025) bütünüyle geliştirme
     dönemi sayılsın diye sınır verinin sonrasına alınır; dönem davranışı tests/test_web_api.py'de test edilir."""
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2030-01-01")
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
 
 
 @pytest.fixture

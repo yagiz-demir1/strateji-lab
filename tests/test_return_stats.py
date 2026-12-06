@@ -3,9 +3,9 @@
 import sqlite3
 import pandas as pd
 import pytest
-from stratlab.results.db import save_run, load_runs
-from stratlab.batch import run_batch
-from stratlab.ui.logic import run_selected
+from vela.results.db import save_run, load_runs
+from vela.batch import run_batch
+from vela.ui.logic import run_selected
 
 
 def test_return_stats_migration_and_fields(tmp_path):

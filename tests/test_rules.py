@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.strategies.rsi_reversion import rsi_reversion_positions
-from stratlab.strategies.rules import IndicatorSpec, Rule, rule_positions, rule_signal, spec_from_period
+from vela.strategies.rsi_reversion import rsi_reversion_positions
+from vela.strategies.rules import IndicatorSpec, Rule, rule_positions, rule_signal, spec_from_period
 from tests.helpers import load_fixture
 
 
@@ -40,7 +40,7 @@ def test_rsi_rules_match_rsi_reversion_strategy():
 
 def test_rule_signal_example_from_task():
     """Görevdeki örnek: Rule(rsi(14), "<", 30), RSI'ın 30'un altında olduğu günlerde True; NaN günlerde False."""
-    from stratlab.indicators.rsi import rsi
+    from vela.indicators.rsi import rsi
 
     close = load_fixture("dalgali")["close"]
     signal = rule_signal(_prices_from_close(close), Rule(IndicatorSpec("rsi", {"window": 14}), "<", 30))
@@ -60,7 +60,7 @@ def test_unknown_indicator_and_operator_raise():
 
 def test_every_indicator_can_be_used_in_a_rule():
     """Listedeki her gösterge spec_from_period ile kurulup kuralda kullanılabilir (hata yok, uzunluk doğru)."""
-    from stratlab.strategies.rules import INDICATOR_NAMES
+    from vela.strategies.rules import INDICATOR_NAMES
 
     close = pd.Series(100 + 10 * np.sin(np.arange(120) / 6.0), index=pd.bdate_range("2024-01-01", periods=120))
     prices = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000})
@@ -71,8 +71,8 @@ def test_every_indicator_can_be_used_in_a_rule():
 
 def test_run_selected_with_rules_respects_period(tmp_path):
     """run_selected kurallarla da geliştirme dönemine keser (ayrılmış son 2 yıl kullanılmaz)."""
-    from stratlab.ui.logic import run_selected
-    from stratlab.validation.holdout import split_holdout
+    from vela.ui.logic import run_selected
+    from vela.validation.holdout import split_holdout
 
     dates = pd.bdate_range("2019-01-01", periods=900)
     close = pd.Series(100 + 10 * np.sin(np.arange(900) / 15.0), index=dates)

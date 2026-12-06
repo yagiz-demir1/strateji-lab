@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildLists, DEFAULT_LIST, resolveSymbol, displayCode, userLists, chooseList, listNameError,
-} from '../../src/stratlab/web/static/js/lists.js';
+} from '../../src/vela/web/static/js/lists.js';
 
 const SYMBOLS = [
   { symbol: 'THYAO.IS', name: 'Türk Hava Yolları', asset_class: 'hisse', indices: ['BIST30', 'BIST100'] },

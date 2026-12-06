@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from stratlab.data.loader import load_prices
+from vela.data.loader import load_prices
 
 
 class CallCounterSource:
@@ -101,7 +101,7 @@ def test_cache_file_is_read_once_per_process_and_reread_after_change(tmp_path, m
     """Aynı önbellek dosyası tekrar okunmaz; dosya değişince yeniden okunur; dönen veri kopyadır."""
     import numpy as np
 
-    from stratlab.data import loader
+    from vela.data import loader
 
     dates = pd.bdate_range("2020-01-01", "2021-12-31")
     close = pd.Series(np.linspace(100, 200, len(dates)), index=dates)

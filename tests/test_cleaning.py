@@ -6,9 +6,9 @@ ayıklanmasını ve raporlanmasını kontrol eder.
 
 import pandas as pd
 import numpy as np
-from stratlab.data.cleaning import clean_prices
-from stratlab.ui.logic import run_selected
-from stratlab.run import main
+from vela.data.cleaning import clean_prices
+from vela.ui.logic import run_selected
+from vela.run import main
 
 
 def test_clean_prices_removes_invalid_rows():

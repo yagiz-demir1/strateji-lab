@@ -2,7 +2,7 @@
 
 import pandas as pd
 import pytest
-from stratlab.indicators.macd import macd
+from vela.indicators.macd import macd
 
 def test_macd_returns_dataframe_with_correct_columns():
     """macd fonksiyonu macd, signal, hist sutunlari olan bir DataFrame dondurmelidir."""
@@ -49,7 +49,7 @@ def test_macd_logic_validation():
 
 def test_macd_matches_ema_formula():
     """macd = ema(fast) - ema(slow), signal = ema(macd, signal), hist = macd - signal (G-002'deki ema ile)."""
-    from stratlab.indicators.moving_averages import ema
+    from vela.indicators.moving_averages import ema
 
     close = pd.Series([10.0, 11.0, 13.0, 12.0, 14.0, 15.0, 17.0, 16.0, 18.0, 20.0])
     result = macd(close, fast=2, slow=5, signal=3)

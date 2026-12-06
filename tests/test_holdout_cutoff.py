@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from stratlab.validation.holdout import split_holdout
+from vela.validation.holdout import split_holdout
 
 def test_split_holdout_with_cutoff():
     """cutoff verildiğinde final döneminin o tarihten başlamasını kontrol eder."""
@@ -25,27 +25,27 @@ def test_holdout_start_env_priority(monkeypatch):
     """holdout_start() fonksiyonunun ortam değişkeni ve config önceliğini kontrol eder."""
     # validation.holdout içinde holdout_start fonksiyonunun tanımlanmasını bekliyoruz.
     # Henüz tanımlanmadığı için ImportError verecektir.
-    from stratlab.validation.holdout import holdout_start
+    from vela.validation.holdout import holdout_start
     
-    # 1. STRATLAB_HOLDOUT_START set edilmişse onu döner
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2023-01-01")
+    # 1. VELA_HOLDOUT_START set edilmişse onu döner
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2023-01-01")
     assert holdout_start() == "2023-01-01"
     
-    # 2. STRATLAB_HOLDOUT_START "" (boş) ise None döner (kayan pencere)
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "")
+    # 2. VELA_HOLDOUT_START "" (boş) ise None döner (kayan pencere)
+    monkeypatch.setenv("VELA_HOLDOUT_START", "")
     assert holdout_start() is None
     
     # 3. Ortam değişkeni yoksa config.HOLDOUT_START döner
-    monkeypatch.delenv("STRATLAB_HOLDOUT_START", raising=False)
-    from stratlab.config import HOLDOUT_START
+    monkeypatch.delenv("VELA_HOLDOUT_START", raising=False)
+    from vela.config import HOLDOUT_START
     assert holdout_start() == HOLDOUT_START
 
 def test_count_trials_final():
     """Final dönemi denemelerinin doğru sayıldığını kontrol eder."""
-    from stratlab.results.db import log_trial, count_trials
+    from vela.results.db import log_trial, count_trials
     import os
     
-    db = os.environ.get("STRATLAB_DB")
+    db = os.environ.get("VELA_DB")
     
     # Önceki denemelerden temiz olduğundan emin olalım (tmp_path sayesinde zaten temiz)
     start_count = count_trials(db, "final")
@@ -59,7 +59,7 @@ def test_count_trials_final():
 
 def test_split_holdout_without_cutoff_keeps_rolling_behaviour(monkeypatch):
     """cutoff verilmezse split_holdout ortam değişkeni ya da config'den bağımsız olarak kayan 2 yıl kullanır."""
-    monkeypatch.delenv("STRATLAB_HOLDOUT_START", raising=False)
+    monkeypatch.delenv("VELA_HOLDOUT_START", raising=False)
     dates = pd.bdate_range("2015-01-01", "2024-12-31")
     _, final = split_holdout(pd.DataFrame({"close": range(len(dates))}, index=dates), years=2)
     assert final.index[0] == pd.Timestamp("2023-01-02")

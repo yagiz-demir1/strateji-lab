@@ -3,10 +3,10 @@
 import pytest
 import pandas as pd
 import numpy as np
-from stratlab.strategies import rule_code
-from stratlab.strategies.python_strategy import compile_strategy
-from stratlab.strategies.sandbox import check_code
-import stratlab.indicators.builtin  # Kayıt sistemini doldur
+from vela.strategies import rule_code
+from vela.strategies.python_strategy import compile_strategy
+from vela.strategies.sandbox import check_code
+import vela.indicators.builtin  # Kayıt sistemini doldur
 
 @pytest.fixture
 def prices():

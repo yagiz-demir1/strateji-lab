@@ -4,13 +4,13 @@ from datetime import datetime
 import pandas as pd
 import pytest
 
-from stratlab.ui import alarms
+from vela.ui import alarms
 
 
 @pytest.fixture
 def store_file(tmp_path, monkeypatch):
     path = tmp_path / "test_alarmlar.json"
-    monkeypatch.setenv("STRATLAB_ALARM_DOSYASI", str(path))
+    monkeypatch.setenv("VELA_ALARM_DOSYASI", str(path))
     return path
 
 

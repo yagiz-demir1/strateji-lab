@@ -4,8 +4,8 @@ Bütün stratejilerin örnek veri dosyalarıyla hatasız çalıştığını ve r
 """
 
 import pytest
-from stratlab.run import main
-from stratlab.strategies import STRATEGIES
+from vela.run import main
+from vela.strategies import STRATEGIES
 
 # Faz 1 kapsamında test edilecek stratejiler ve veri setleri
 STRATEGY_NAMES = list(STRATEGIES.keys())

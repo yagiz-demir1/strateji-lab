@@ -50,7 +50,7 @@ jobs:
           asof="${ASOF:-$(date -u +%Y-%m-%d)}"
           echo "asof=$asof" >> "$GITHUB_OUTPUT"
           set +e
-          python -m stratlab.forward.run --asof "$asof" --journal veri/ileri/gunluk.csv 2>&1 | tee /tmp/kayit.txt
+          python -m vela.forward.run --asof "$asof" --journal veri/ileri/gunluk.csv 2>&1 | tee /tmp/kayit.txt
           echo "kod=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
 
       - name: Günlüğü veri dalına yaz
@@ -66,7 +66,7 @@ jobs:
             git worktree add -q --detach /tmp/kayit HEAD
             git -C /tmp/kayit checkout -q --orphan kayit/ileri
             git -C /tmp/kayit rm -rqf --ignore-unmatch .
-            printf '%s\n' "# Sanal portföy günlüğü (G-053)" "" "Bu dal sadece \`gunluk.csv\` dosyasını tutar. Dosya her iş günü \`.github/workflows/ileri-gunluk.yml\` ile sona eklenerek büyür; var olan satırlar değiştirilmez. Sütunlar ve hesap: \`src/stratlab/forward/journal.py\`." > /tmp/kayit/README.md
+            printf '%s\n' "# Sanal portföy günlüğü (G-053)" "" "Bu dal sadece \`gunluk.csv\` dosyasını tutar. Dosya her iş günü \`.github/workflows/ileri-gunluk.yml\` ile sona eklenerek büyür; var olan satırlar değiştirilmez. Sütunlar ve hesap: \`src/vela/forward/journal.py\`." > /tmp/kayit/README.md
           fi
           if [ ! -s veri/ileri/gunluk.csv ]; then
             echo "Günlükte satır yok; yazılacak bir şey yok." >> "$GITHUB_STEP_SUMMARY"

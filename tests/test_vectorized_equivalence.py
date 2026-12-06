@@ -9,13 +9,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.engine.backtest import run_backtest
-from stratlab.indicators.atr import atr
-from stratlab.indicators.bollinger import bollinger
-from stratlab.indicators.rsi import rsi
-from stratlab.metrics.trades import hit_rate, trade_count
-from stratlab.strategies.bollinger_breakout import bollinger_breakout_positions
-from stratlab.strategies.rsi_reversion import threshold_positions
+from vela.engine.backtest import run_backtest
+from vela.indicators.atr import atr
+from vela.indicators.bollinger import bollinger
+from vela.indicators.rsi import rsi
+from vela.metrics.trades import hit_rate, trade_count
+from vela.strategies.bollinger_breakout import bollinger_breakout_positions
+from vela.strategies.rsi_reversion import threshold_positions
 
 # --- Eski (döngülü) uygulamalar -------------------------------------------------
 
@@ -272,9 +272,9 @@ def test_rsi_flat_prices_and_short_series():
 
 # --- İkinci tur (2026-11-29): CCI, ADX, kural pozisyonları -----------------------
 
-from stratlab.indicators.oscillators import cci  # noqa: E402
-from stratlab.indicators.trend import adx  # noqa: E402
-from stratlab.strategies.rules import IndicatorSpec, Rule, rule_positions, rule_signal  # noqa: E402
+from vela.indicators.oscillators import cci  # noqa: E402
+from vela.indicators.trend import adx  # noqa: E402
+from vela.strategies.rules import IndicatorSpec, Rule, rule_positions, rule_signal  # noqa: E402
 
 
 def _ref_adx(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 14) -> pd.DataFrame:

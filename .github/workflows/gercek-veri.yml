@@ -51,7 +51,7 @@ jobs:
       - name: Toplu çalıştırma (sonuç veritabanı)
         if: always()
         run: >-
-          python -m stratlab.batch --tickers all --strategies all --start "${{ inputs.start || '2015-01-01' }}"
+          python -m vela.batch --tickers all --strategies all --start "${{ inputs.start || '2015-01-01' }}"
           --cost-bps 10 --db results/sonuclar.sqlite --islem "${{ inputs.islem || 'kapanis' }}"
           --odunc-bps "${{ inputs.odunc_bps || '0' }}"
       - name: Karşılaştırma özeti

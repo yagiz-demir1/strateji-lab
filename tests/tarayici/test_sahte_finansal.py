@@ -8,7 +8,7 @@ Tarayıcı açmaz, sadece API'ye bakar.
 from fastapi.testclient import TestClient
 from sunucu import FAILING_SYMBOLS, fake_financials_source, fake_source
 
-from stratlab.web.app import create_app
+from vela.web.app import create_app
 
 
 def client(tmp_path):

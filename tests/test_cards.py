@@ -4,8 +4,8 @@ import datetime
 
 import pytest
 
-from stratlab.strategies import STRATEGIES, STRATEGY_PARAMS
-from stratlab.strategies.cards import CARDS, StrategyCard
+from vela.strategies import STRATEGIES, STRATEGY_PARAMS
+from vela.strategies.cards import CARDS, StrategyCard
 
 
 def test_strategy_cards_exist_for_all_strategies():

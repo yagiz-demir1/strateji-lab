@@ -328,7 +328,7 @@ def write_inflation(monthly: float = 0.03) -> None:
 
     import pandas as pd
 
-    folder = Path(os.environ["STRATLAB_MAKRO_DIR"])
+    folder = Path(os.environ["VELA_MAKRO_DIR"])
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "seriler.csv").write_text(
         "name,title,unit,frequency,source\ntufe_tr,Türkiye TÜFE,endeks,aylik,OECD\n", encoding="utf-8")
@@ -368,7 +368,7 @@ def test_cash_interest_is_the_default_and_can_be_turned_off(app):
     assert "Sharpe (faize göre)" in app.page.inner_text("#strateji-ozet .kartlar")
     assert "faizsiz" not in app.page.inner_text("#varsayimlar")
 
-    (Path(os.environ["STRATLAB_FAIZ_DIR"]) / "TRY.csv").write_text("date,annual_pct\n2010-01-01,40.0\n", encoding="utf-8")
+    (Path(os.environ["VELA_FAIZ_DIR"]) / "TRY.csv").write_text("date,annual_pct\n2010-01-01,40.0\n", encoding="utf-8")
     run_test(app)
     with_interest = app.page.locator("#strateji-ozet .kart", has_text="Toplam getiri").first.inner_text()
     assert "faiz verisi" not in app.page.inner_text("#strateji-notlar")

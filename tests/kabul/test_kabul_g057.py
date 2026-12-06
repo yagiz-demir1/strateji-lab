@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.engine.backtest import run_backtest
+from vela.engine.backtest import run_backtest
 
 if "borrow_bps" not in inspect.signature(run_backtest).parameters:
     pytest.skip("G-057 henüz yapılmadı (run_backtest'te borrow_bps yok).", allow_module_level=True)
@@ -92,7 +92,7 @@ def test_negative_borrow_raises():
 
 
 def test_experiment_spec_has_execution_and_borrow_defaults():
-    from stratlab.experiments.spec import validate_spec
+    from vela.experiments.spec import validate_spec
 
     spec = validate_spec({"asset": "AAPL", "strategy": {"name": "macd"}})
     assert spec["execution"] == "close"

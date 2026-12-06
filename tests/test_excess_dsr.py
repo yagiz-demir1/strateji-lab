@@ -4,14 +4,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.batch import run_batch
-from stratlab.ui.logic import run_selected
-from stratlab.validation.dsr import probabilistic_sharpe, expected_max_sharpe
+from vela.batch import run_batch
+from vela.ui.logic import run_selected
+from vela.validation.dsr import probabilistic_sharpe, expected_max_sharpe
 
 
 def test_excess_returns_statistics_when_strategy_equals_benchmark():
     """Strateji eğrisi al-tut ile aynıysa fazla getiri sıfırdır: ex_sr_daily 0, çarpıklık 0, basıklık 3 ve DSR < 0.95."""
-    from stratlab.batch import excess_return_stats
+    from vela.batch import excess_return_stats
 
     dates = pd.bdate_range("2023-01-02", periods=300)
     equity = pd.Series(100 * np.exp(np.cumsum(np.random.default_rng(1).normal(0, 0.01, 300))), index=dates)
@@ -24,7 +24,7 @@ def test_excess_returns_statistics_when_strategy_equals_benchmark():
 
 def test_excess_return_stats_example():
     """Görevdeki örnek: strateji [0.02, 0.00, 0.01], al-tut [0.01, 0.01, 0.00] → fazla getiri Sharpe ≈ 0.2887."""
-    from stratlab.batch import excess_return_stats
+    from vela.batch import excess_return_stats
 
     dates = pd.bdate_range("2024-01-01", periods=4)
     strat = pd.Series([1.0, 1.02, 1.02, 1.0302], index=dates)
@@ -70,7 +70,7 @@ def test_excess_statistics_match_run_selected(tmp_path):
 
 def test_dsr_hand_calculated_with_excess_stats():
     """Elle hazırlanmış 3 satırda DSR, ex_sr_daily değerleriyle G-031 fonksiyonlarından elle hesaplanan değere eşit olmalı."""
-    from stratlab.ui.compare import comparison_frame, add_deflated_sharpe
+    from vela.ui.compare import comparison_frame, add_deflated_sharpe
 
     runs = pd.DataFrame([
         {

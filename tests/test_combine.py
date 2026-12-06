@@ -3,10 +3,10 @@
 import pandas as pd
 import pytest
 
-import stratlab.strategies  # noqa: F401  (yerleşikler ve "kombinasyon" kayıt sistemine eklenir)
-from stratlab.engine.backtest import run_backtest
-from stratlab.strategies.combine import combine_positions, filter_positions
-from stratlab.strategies.registry import get
+import vela.strategies  # noqa: F401  (yerleşikler ve "kombinasyon" kayıt sistemine eklenir)
+from vela.engine.backtest import run_backtest
+from vela.strategies.combine import combine_positions, filter_positions
+from vela.strategies.registry import get
 from tests.helpers import load_fixture
 
 P1 = pd.Series([1, 1, 0, 0])

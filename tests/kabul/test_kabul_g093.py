@@ -11,9 +11,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-sandbox = pytest.importorskip("stratlab.strategies.sandbox")
+sandbox = pytest.importorskip("vela.strategies.sandbox")
 
-from stratlab.strategies.python_strategy import compile_strategy  # noqa: E402
+from vela.strategies.python_strategy import compile_strategy  # noqa: E402
 
 RSI_CODE = '''
 import numpy as np

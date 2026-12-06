@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from stratlab.data import rates_fetch
-from stratlab.data.rates import load_rates
+from vela.data import rates_fetch
+from vela.data.rates import load_rates
 
 TODAY = date(2026, 12, 6)
 

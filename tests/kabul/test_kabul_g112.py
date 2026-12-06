@@ -1,7 +1,7 @@
 """G-112 kabul testi: parametre taraması (Claude yazdı, 06.12).
 
 Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`stratlab/validation/code_sweep.py` yazılana kadar bütün dosya atlanır.
+`vela/validation/code_sweep.py` yazılana kadar bütün dosya atlanır.
 İki bölüm: (1) `sweep_report` elle doğrulanabilir küçük örneklerle; (2) `POST /api/strategy/sweep` uçtan uca
 (yol, güvenlik ve final dönemi koruması `web/sweep_api.py`'de hazır; hesabı `sweep_report` yapar).
 Kod gerçek alt süreçte çalışır; ağa çıkılmaz.
@@ -12,12 +12,12 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-code_sweep = pytest.importorskip("stratlab.validation.code_sweep")
+code_sweep = pytest.importorskip("vela.validation.code_sweep")
 
-from stratlab.engine.backtest import run_backtest, run_buy_and_hold  # noqa: E402
-from stratlab.metrics import equity_metrics  # noqa: E402
-from stratlab.results.db import count_trials  # noqa: E402
-from stratlab.web.app import create_app  # noqa: E402
+from vela.engine.backtest import run_backtest, run_buy_and_hold  # noqa: E402
+from vela.metrics import equity_metrics  # noqa: E402
+from vela.results.db import count_trials  # noqa: E402
+from vela.web.app import create_app  # noqa: E402
 
 
 # --- 1. sweep_report: elle doğrulanabilir örnekler ---------------------------------------------------
@@ -143,7 +143,7 @@ def short_source(ticker, start, end):
 
 @pytest.fixture
 def make(tmp_path, monkeypatch):
-    monkeypatch.setenv("STRATLAB_HOLDOUT_START", "2024-01-01")
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
 
     def _make(data=source):
         db = tmp_path / "sonuc.sqlite"

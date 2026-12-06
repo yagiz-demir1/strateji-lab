@@ -1,0 +1,344 @@
+"""Python stratejilerini güvenli alt süreçte çalıştırma modülü (G-093).
+
+Kullanıcı stratejilerini ana süreçten yalıtılmış olarak ayrı bir süreçte,
+zaman ve bellek sınırlarıyla ve kısıtlı içe aktarmalarla çalıştırır.
+"""
+
+import ast
+import multiprocessing
+from typing import Any, Dict, Optional
+
+import pandas as pd
+
+ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
+FORBIDDEN_NAMES = ("__import__", "eval", "exec", "open", "compile", "importlib")
+ALLOWED_ATTRIBUTES = ("open",)  # f.open (açılış fiyatı) bir nitelik; open() çağrısı yine yasak (G-103 düzeltmesi)
+
+def check_code(code: str) -> None:
+    """Strateji kodunu ast ile denetler; izin verilmeyen içe aktarma veya ad varsa ValueError fırlatır."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as exc:
+        raise ValueError(f"Sözdizimi hatası: satır {exc.lineno}") from exc
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                base = alias.name.split(".")[0]
+                if base not in ALLOWED_IMPORTS:
+                    raise ValueError(
+                        f"İzin verilmeyen içe aktarma: {base} (izinli: {', '.join(ALLOWED_IMPORTS)})"
+                    )
+        elif isinstance(node, ast.ImportFrom):
+            if node.module is None:
+                raise ValueError(
+                    f"İzin verilmeyen içe aktarma: bağıl içe aktarma (izinli: {', '.join(ALLOWED_IMPORTS)})"
+                )
+            base = node.module.split(".")[0]
+            if base not in ALLOWED_IMPORTS:
+                raise ValueError(
+                    f"İzin verilmeyen içe aktarma: {base} (izinli: {', '.join(ALLOWED_IMPORTS)})"
+                )
+        elif isinstance(node, ast.Name):
+            if node.id in FORBIDDEN_NAMES:
+                raise ValueError(f"İzin verilmeyen ad: {node.id}")
+        elif isinstance(node, ast.Attribute):
+            # f.open açılış fiyatıdır (G-085): nitelik olarak serbest; dosya açan open(...) çağrısı yukarıda yasak.
+            if node.attr in FORBIDDEN_NAMES and node.attr not in ALLOWED_ATTRIBUTES:
+                raise ValueError(f"İzin verilmeyen ad: {node.attr}")
+
+
+def _worker(
+    conn,
+    code: str,
+    prices: pd.DataFrame,
+    params: Optional[Dict[str, Any]],
+    memory_mb: Optional[int],
+) -> None:
+    """Ayrı süreçte çalışan strateji yürütücüsü."""
+    try:
+        import numpy as np  # noqa: F401
+        import pandas as pd  # noqa: F401
+        import vela.indicators.builtin  # noqa: F401
+        from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+
+        if memory_mb is not None:
+            try:
+                import resource
+
+                limit_bytes = int(memory_mb * 1024 * 1024)
+                resource.setrlimit(resource.RLIMIT_AS, (limit_bytes, limit_bytes))
+            except (ImportError, AttributeError, ValueError, OSError):
+                pass
+
+        strat = compile_strategy(code)
+        user_params = params or {}
+        eff_params = {**strat.params, **user_params}
+        pos = strat.positions(prices, **user_params)
+        la = lookahead_dates(strat, prices, **user_params)
+
+        conn.send(
+            {
+                "ok": True,
+                "name": strat.name,
+                "direction": strat.direction,
+                "params": eff_params,
+                "positions": pos,
+                "lookahead": la,
+            }
+        )
+    except BaseException as exc:
+        is_mem = False
+        cur = exc
+        while cur is not None:
+            if isinstance(cur, MemoryError):
+                is_mem = True
+                break
+            cur = getattr(cur, "__cause__", None) or getattr(cur, "__context__", None)
+
+        if is_mem:
+            err_msg = "bellek sınırı aşıldı"
+        else:
+            err_msg = str(exc)
+
+        try:
+            conn.send({"ok": False, "error": err_msg, "is_memory": is_mem})
+        except Exception:
+            pass
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def run_strategy_code(
+    code: str,
+    prices: pd.DataFrame,
+    params: Optional[Dict[str, Any]] = None,
+    timeout: float = 10.0,
+    memory_mb: int = 1024,
+) -> dict[str, Any]:
+    """Strateji kodunu ayrı süreçte, zaman ve bellek sınırlarıyla çalıştırır."""
+    check_code(code)
+
+    msg = _run_in_subprocess(_worker, (code, prices, params, memory_mb), timeout)
+    if not msg.get("ok"):
+        raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
+
+    return {
+        "name": msg["name"],
+        "params": msg["params"],
+        "direction": msg["direction"],
+        "positions": msg["positions"],
+        "lookahead": msg["lookahead"],
+    }
+
+
+def _run_in_subprocess(target, args: tuple, timeout: float) -> dict:
+    """`target(conn, *args)`'ı `spawn` bağlamıyla ayrı süreçte çalıştırır ve gönderdiği mesajı döndürür.
+
+    Zaman sınırında süreç öldürülür; süreç mesaj göndermeden kapanırsa çıkış koduyla ValueError.
+    """
+    ctx = multiprocessing.get_context("spawn")
+    parent_conn, child_conn = ctx.Pipe()
+    process = ctx.Process(target=target, args=(child_conn, *args))
+
+    msg = None
+    timed_out = False
+    process.start()
+    child_conn.close()
+
+    try:
+        if parent_conn.poll(timeout):
+            try:
+                msg = parent_conn.recv()
+            except EOFError:
+                msg = None
+        else:
+            timed_out = True
+            process.kill()
+            process.join(timeout=1.0)
+    finally:
+        parent_conn.close()
+        if process.is_alive():
+            process.kill()
+        process.join(timeout=2.0)
+
+    if timed_out:
+        raise ValueError(f"Strateji {timeout} saniyede bitmedi (zaman sınırı).")
+
+    if msg is None:
+        exitcode = process.exitcode
+        if exitcode in (-9, -11, 137):
+            raise ValueError(f"Alt süreç bellek sınırı ya da sinyalle kapandı (çıkış kodu: {exitcode}).")
+        raise ValueError(f"Alt süreç beklenmedik kapandı (çıkış kodu: {exitcode}).")
+    return msg
+
+
+def _error_text(exc: BaseException) -> tuple[str, bool]:
+    """Hata mesajı ve bellek hatası olup olmadığı (zincirdeki MemoryError da sayılır)."""
+    cur = exc
+    while cur is not None:
+        if isinstance(cur, MemoryError):
+            return "bellek sınırı aşıldı", True
+        cur = getattr(cur, "__cause__", None) or getattr(cur, "__context__", None)
+    return str(exc), False
+
+
+def _apply_memory_limit(memory_mb: Optional[int]) -> None:
+    """Alt süreçte adres alanı sınırı (Windows'ta `resource` yok: sınır uygulanmaz, zaman sınırı geçerli)."""
+    if memory_mb is None:
+        return
+    try:
+        import resource
+
+        limit_bytes = int(memory_mb * 1024 * 1024)
+        resource.setrlimit(resource.RLIMIT_AS, (limit_bytes, limit_bytes))
+    except (ImportError, AttributeError, ValueError, OSError):
+        pass
+
+
+def _worker_many(conn, code: str, frames: dict, params: Optional[Dict[str, Any]], memory_mb: Optional[int],
+                 lookahead_symbols: int) -> None:
+    """Ayrı süreçte: kod bir kez derlenir, her sembolde pozisyon hesaplanır (G-097)."""
+    try:
+        import numpy as np  # noqa: F401
+        import pandas as pd  # noqa: F401
+        import vela.indicators.builtin  # noqa: F401
+        from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+
+        _apply_memory_limit(memory_mb)
+        strat = compile_strategy(code)
+        user_params = params or {}
+        positions, errors = {}, {}
+        for symbol, prices in frames.items():
+            if len(prices) == 0:
+                errors[symbol] = "Veri yok."
+                continue
+            try:
+                positions[symbol] = strat.positions(prices, **user_params)
+            except MemoryError:
+                raise
+            except Exception as exc:  # stratejinin o semboldeki hatası; diğer semboller sürer
+                errors[symbol] = str(exc)
+        if not positions:
+            first = next(iter(errors.values()), "sembol yok")
+            raise ValueError(f"Strateji hiçbir sembolde çalışmadı: {first}")
+        lookahead = {symbol: lookahead_dates(strat, frames[symbol], **user_params)
+                     for symbol in list(positions)[:lookahead_symbols]}
+        conn.send({"ok": True, "name": strat.name, "direction": strat.direction,
+                   "params": {**strat.params, **user_params}, "positions": positions, "errors": errors,
+                   "lookahead": lookahead})
+    except BaseException as exc:
+        message, is_memory = _error_text(exc)
+        try:
+            conn.send({"ok": False, "error": message, "is_memory": is_memory})
+        except Exception:
+            pass
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def run_strategy_code_many(
+    code: str,
+    frames: Dict[str, pd.DataFrame],
+    params: Optional[Dict[str, Any]] = None,
+    timeout: Optional[float] = None,
+    memory_mb: int = 2048,
+    lookahead_symbols: int = 2,
+) -> dict[str, Any]:
+    """Strateji kodunu tek alt süreçte bütün sembollerde çalıştırır (G-097, araştırma ajanı).
+
+    Döner: `name`, `params`, `direction`, `positions` ({sembol: seri}), `errors` ({sembol: mesaj}, çalışmayan
+    semboller), `lookahead` (ilk `lookahead_symbols` sembolde geleceğe bakan günler). Zaman sınırı verilmezse
+    10 sn + sembol başına 2 sn. Derleme hatası, izin verilmeyen kod ya da hiçbir sembolde çalışmama → ValueError.
+    """
+    check_code(code)
+    if timeout is None:
+        timeout = 10.0 + 2.0 * len(frames)
+    msg = _run_in_subprocess(_worker_many, (code, frames, params, memory_mb, lookahead_symbols), timeout)
+    if not msg.get("ok"):
+        raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
+    return {key: msg[key] for key in ("name", "params", "direction", "positions", "errors", "lookahead")}
+
+
+def _worker_grid(conn, code: str, prices: pd.DataFrame, combos: list, memory_mb: Optional[int]) -> None:
+    """Ayrı süreçte: kod bir kez derlenir, her parametre kombinasyonunda pozisyon hesaplanır (G-112)."""
+    try:
+        import numpy as np  # noqa: F401
+        import pandas as pd  # noqa: F401
+        import vela.indicators.builtin  # noqa: F401
+        from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+
+        _apply_memory_limit(memory_mb)
+        strat = compile_strategy(code)
+        known = sorted(strat.params)
+        for combo in combos:
+            unknown = sorted(set(combo) - set(known))
+            if unknown:
+                defined = ", ".join(known) if known else "yok"
+                raise ValueError(f"Stratejide {', '.join(repr(name) for name in unknown)} adında parametre yok; "
+                                 f"tanımlı parametreler: {defined}.")
+        results, first_ok = [], None
+        for combo in combos:
+            effective = {**strat.params, **combo}
+            try:
+                positions = strat.positions(prices, **combo)
+            except MemoryError:
+                raise
+            except Exception as exc:  # o kombinasyonun hatası (ör. pencere 0); diğerleri sürer
+                results.append({"params": effective, "positions": None, "error": str(exc) or type(exc).__name__})
+                continue
+            results.append({"params": effective, "positions": positions, "error": None})
+            if first_ok is None:
+                first_ok = combo
+        if first_ok is None:
+            first = results[0]["error"] if results else "kombinasyon yok"
+            raise ValueError(f"Strateji hiçbir kombinasyonda çalışmadı: {first}")
+        conn.send({"ok": True, "name": strat.name, "direction": strat.direction, "params": dict(strat.params),
+                   "results": results, "lookahead": lookahead_dates(strat, prices, **first_ok)})
+    except BaseException as exc:
+        message, is_memory = _error_text(exc)
+        try:
+            conn.send({"ok": False, "error": message, "is_memory": is_memory})
+        except Exception:
+            pass
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def run_strategy_code_grid(
+    code: str,
+    prices: pd.DataFrame,
+    combos: list[Dict[str, Any]],
+    timeout: Optional[float] = None,
+    memory_mb: int = 2048,
+) -> dict[str, Any]:
+    """Strateji kodunu tek alt süreçte bir sembolde, birden çok parametre kombinasyonuyla çalıştırır (G-112).
+
+    combos: `[{"hizli": 10, "yavas": 50}, ...]`; her sözlük stratejinin `parametreler`inden bazılarını değiştirir.
+    Döner:
+    - `name`, `direction`, `params` (stratejinin varsayılan parametreleri);
+    - `results`: combos ile aynı sırada `{"params": geçerli parametreler, "positions": seri | None, "error": metin | None}`
+      (bir kombinasyon hata verirse `positions` None olur, diğerleri sürer);
+    - `lookahead`: ilk çalışan kombinasyonda geleceğe bakan günler.
+    Zaman sınırı verilmezse 10 sn + kombinasyon başına 1 sn. ValueError: izin verilmeyen ya da derlenmeyen kod,
+    boş liste, stratejide olmayan parametre adı, hiçbir kombinasyonun çalışmaması, zaman ya da bellek sınırı.
+    """
+    check_code(code)
+    if not combos:
+        raise ValueError("En az bir parametre kombinasyonu gerekli.")
+    if timeout is None:
+        timeout = 10.0 + 1.0 * len(combos)
+    msg = _run_in_subprocess(_worker_grid, (code, prices, list(combos), memory_mb), timeout)
+    if not msg.get("ok"):
+        raise ValueError(msg.get("error", "Bilinmeyen strateji hatası"))
+    return {key: msg[key] for key in ("name", "direction", "params", "results", "lookahead")}
+

@@ -7,8 +7,8 @@ alımda kalma (1), aksi durumlarda nakitte kalma (0) kurallarını kontrol eder.
 import numpy as np
 import pandas as pd
 
-from stratlab.indicators.macd import macd
-from stratlab.strategies.macd_strategy import cross_positions, macd_positions
+from vela.indicators.macd import macd
+from vela.strategies.macd_strategy import cross_positions, macd_positions
 
 
 def test_cross_positions_hand_calculated_example():

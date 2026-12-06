@@ -1,14 +1,14 @@
 """G-115 kabul testi: dış veri katmanı (yayın tarihli makro seriler) (Claude yazdı, 06.12).
 
 Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`stratlab/data/macro.py` yazılana kadar bütün dosya atlanır. Ağa çıkılmaz.
+`vela/data/macro.py` yazılana kadar bütün dosya atlanır. Ağa çıkılmaz.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-macro = pytest.importorskip("stratlab.data.macro")
+macro = pytest.importorskip("vela.data.macro")
 
 CATALOG = ("name,title,unit,frequency,source\n"
            "tufe_tr,Türkiye TÜFE,endeks,aylik,TÜİK\n"
@@ -25,7 +25,7 @@ def folder(tmp_path, monkeypatch):
     root.mkdir()
     (root / "seriler.csv").write_text(CATALOG, encoding="utf-8")
     (root / "tufe_tr.csv").write_text(TUFE, encoding="utf-8")
-    monkeypatch.setenv("STRATLAB_MAKRO_DIR", str(root))
+    monkeypatch.setenv("VELA_MAKRO_DIR", str(root))
     return root
 
 

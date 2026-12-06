@@ -3,9 +3,9 @@
 from pathlib import Path
 import pytest
 
-from stratlab.data.symbols import load_symbols, get_symbol, select_symbols
-from stratlab.data.universe import all_tickers, group_of
-from stratlab.data.rates import currency_of
+from vela.data.symbols import load_symbols, get_symbol, select_symbols
+from vela.data.universe import all_tickers, group_of
+from vela.data.rates import currency_of
 
 # Gerçek veri dosyasının yolu
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -86,13 +86,13 @@ def test_get_symbol():
 
 
 def test_env_variable_path(tmp_path, monkeypatch):
-    """STRATLAB_SEMBOL_DOSYASI ortam değişkeninin doğru dosyayı seçtiğini doğrular."""
+    """VELA_SEMBOL_DOSYASI ortam değişkeninin doğru dosyayı seçtiğini doğrular."""
     custom_path = tmp_path / "ozel_semboller.csv"
     content = "symbol,name,group,exchange,currency,asset_class,sector,indices,timezone\n"
     content += "TEST.IS,Test,bist,BIST,TRY,hisse,Test,BIST100,Europe/Istanbul\n"
     custom_path.write_text(content, encoding="utf-8")
 
-    monkeypatch.setenv("STRATLAB_SEMBOL_DOSYASI", str(custom_path))
+    monkeypatch.setenv("VELA_SEMBOL_DOSYASI", str(custom_path))
     df = load_symbols()
     assert len(df) == 1
     assert df.iloc[0]["symbol"] == "TEST.IS"

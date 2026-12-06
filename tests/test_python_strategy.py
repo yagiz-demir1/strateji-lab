@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import stratlab.indicators.builtin  # noqa: F401
-from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
+import vela.indicators.builtin  # noqa: F401
+from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 
 
 def small_prices(closes):
@@ -60,7 +60,7 @@ def rsi_strat(f, g, p):
     assert strategy.params == {"periyot": 14, "esik": 30}
 
     # Rastgele veriyle kayıt sistemindeki RSI ile karşılaştır
-    from stratlab.indicators import registry
+    from vela.indicators import registry
     rng = np.random.default_rng(85)
     df = small_prices(100 * np.exp(np.cumsum(rng.normal(0, 0.02, 100))))
 
@@ -156,7 +156,7 @@ def _prices_300():
 
 def test_strategy_that_fails_on_cut_data_is_reported_not_skipped():
     """Kısa veride hata veren strateji (ör. 300. günün fiyatını kullanan) denetimden sessizce geçmez."""
-    from stratlab.strategies.python_strategy import compile_strategy, lookahead_dates
+    from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 
     cheat = compile_strategy('''
 @strateji(ad="Mutlak gelecek")
@@ -169,14 +169,14 @@ def mutlak(f, g, p):
 
 
 def test_unknown_direction_is_rejected():
-    from stratlab.strategies.python_strategy import compile_strategy
+    from vela.strategies.python_strategy import compile_strategy
 
     with pytest.raises(ValueError, match="yon"):
         compile_strategy("@strateji(ad='A', yon='short')\ndef a(f, g, p):\n    return f.close > 1, f.close < 1\n")
 
 
 def test_indicator_proxy_behaves_like_a_normal_object_for_private_names():
-    from stratlab.strategies.python_strategy import ProxyG
+    from vela.strategies.python_strategy import ProxyG
 
     g = ProxyG(_prices_300())
     assert not hasattr(g, "__deepcopy_hook__")  # "_" ile başlayan adlar gösterge sayılmaz (AttributeError)

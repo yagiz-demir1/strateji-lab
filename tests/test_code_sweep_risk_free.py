@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.results.history import daily_stats
-from stratlab.validation.code_sweep import sweep_report
+from vela.results.history import daily_stats
+from vela.validation.code_sweep import sweep_report
 
 @pytest.fixture
 def data():

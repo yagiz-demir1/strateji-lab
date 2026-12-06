@@ -2,8 +2,8 @@
 
 import pandas as pd
 import pytest
-from stratlab.reports.comparison import comparison_table
-from stratlab.ui.logic import run_selected
+from vela.reports.comparison import comparison_table
+from vela.ui.logic import run_selected
 
 
 def test_comparison_table_structure_and_values():

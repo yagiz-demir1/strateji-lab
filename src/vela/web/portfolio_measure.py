@@ -1,0 +1,121 @@
+"""Portföy ölçümü (G-123): toplu testin portföy özeti ve yapay zeka araştırması aynı varsayımlarla aynı hesabı kullanır.
+
+Portföy motoru (`run_portfolio`) kapanış fiyatıyla çalışır; bu yüzden:
+- "ertesi gün açılışı" seçiliyse pozisyonlar bir gün geciktirilir (işlem ertesi günün kapanışında sayılır);
+- ödünç maliyeti portföy özetine girmez;
+- boştaki nakit, sembollerin çoğunluğunun para biriminin faizini kazanır (evrenler genelde tek para birimlidir).
+"""
+
+from collections import Counter
+from typing import Callable
+
+import pandas as pd
+
+from vela.data.cash import cash_series
+from vela.engine.portfolio import align_closes
+from vela.research.evaluate import evaluate_candidate
+from vela.web.assumptions import Assumptions, measure_currency, measured, symbol_currency, usd_per_unit, usd_window
+from vela.web.real_returns import inflation_between, real_return
+
+ALT_KEYS = ("metrics", "benchmark", "stats", "windows", "cost")  # karşılaştırma hesabından saklananlar (eğriler hariç)
+
+
+def lag_for_execution(positions: dict[str, pd.Series], assumptions: Assumptions) -> tuple[dict[str, pd.Series], list[str]]:
+    """Ertesi gün açılışı seçiliyse pozisyonları bir gün geciktirir: (pozisyonlar, notlar)."""
+    if assumptions.execution != "next_open":
+        return positions, []
+    lagged = {symbol: series.shift(1).fillna(0) for symbol, series in positions.items()}
+    return lagged, ["Portföy özeti: işlemler ertesi günün kapanışında varsayıldı (portföy hesabında açılış fiyatı yok)."]
+
+
+def portfolio_currencies(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions) -> tuple[str, str, str]:
+    """(çoğunluk para birimi, ölçüm para birimi, çoğunluk para biriminden örnek sembol)."""
+    majority = Counter(symbol_currency(symbol) for symbol in measured_frames).most_common(1)[0][0]
+    sample = next(symbol for symbol in measured_frames if symbol_currency(symbol) == majority)
+    return majority, measure_currency(sample, assumptions), sample
+
+
+def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
+                   read_daily: Callable[[str], pd.DataFrame]) -> tuple[pd.Series | None, pd.Series | None, list[str]]:
+    """Portföyde boştaki nakdin getirisi ve Sharpe'ın ölçüleceği risksiz getiri: (cash_returns, risk_free, notlar).
+
+    `cash="none"` ise ikisi de None. Seriler hizalanmış kapanışların (`align_closes`) tarihlerindedir.
+    """
+    if assumptions.cash != "rate":
+        return None, None, []
+    notes: list[str] = []
+    aligned = align_closes(measured_frames).index
+    majority, currency, sample = portfolio_currencies(measured_frames, assumptions)
+    cash_returns = risk_free = None
+    try:
+        rate = usd_per_unit(sample, aligned, read_daily) if currency != majority else None
+        cash = cash_series(aligned, majority, currency, usd_per_unit=rate)
+        cash_returns, risk_free = cash["idle"], cash["risk_free"]
+        notes += cash["notes"]
+    except ValueError as exc:
+        notes.append(f"Portföy özeti nakit faizi olmadan hesaplandı: {exc}")
+    if len({symbol_currency(symbol) for symbol in measured_frames}) > 1:
+        notes.append(f"Portföy özeti: semboller farklı para birimlerinde; nakit faizi {majority} üzerinden hesaplandı.")
+    return cash_returns, risk_free, notes
+
+
+def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: float,
+                      assumptions: Assumptions, read_daily: Callable[[str], pd.DataFrame],
+                      compare_cash: bool = False) -> dict:
+    """Adayın evrendeki sonucu, verilen varsayımlarla (`evaluate_candidate` çıktısı + ek alanlar).
+
+    Ek alanlar: `assumptions`, `notes`, `conversion_errors` (USD'ye çevrilemeyen semboller; hesaba girmez),
+    `real` (dönem enflasyonu; veri yoksa None) ve `metrics` / `benchmark` içinde `real_total_return`.
+    `compare_cash` ise `alt`: aynı adayın öteki nakit varsayımıyla (faizli ↔ faizsiz) sonucu (`cash` + ALT_KEYS).
+    Ölçülebilen sembol kalmazsa ValueError.
+    """
+    notes: list[str] = []
+    errors: dict[str, str] = {}
+    measured_frames, kept = {}, {}
+    late = 0  # USD ölçümünde dönemi kurun başladığı güne kısalan semboller
+    per_symbol = assumptions.model_copy(update={"cash": "none"})  # sembol başına nakit serisi gerekmez (portföyde hesaplanır)
+    for symbol, series in positions.items():
+        try:
+            frame, window_note = usd_window(frames[symbol], symbol, per_symbol, read_daily)
+            measure = measured(frame, symbol, per_symbol, read_daily)
+        except ValueError as exc:
+            errors[symbol] = str(exc)
+            continue
+        if window_note:
+            late += 1
+        measured_frames[symbol] = frame.assign(close=measure.close)
+        kept[symbol] = series.loc[frame.index]
+    if not measured_frames:
+        raise ValueError("Hiçbir sembol ölçülemedi: " + "; ".join(errors.values()))
+    if late:
+        notes.append(f"USD ölçümü {late} sembolde kurun başladığı günden başladı; önceki günler USD'ye çevrilemez.")
+    portfolio_positions, lag_notes = lag_for_execution(kept, assumptions)
+    notes += lag_notes
+    if assumptions.currency == "USD":
+        notes.append("Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.")
+    if assumptions.borrow_bps:
+        notes.append("Portföy özeti ödünç maliyetini içermez.")
+
+    cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, assumptions, read_daily)
+    notes += cash_notes
+    result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
+                                risk_free=risk_free)
+    # Reel getiri (portföy döneminin enflasyonu, ölçüm para biriminde); veri yoksa None ve not.
+    real_info, real_note = inflation_between(result["first_date"], result["last_date"],
+                                             portfolio_currencies(measured_frames, assumptions)[1])
+    inflation = real_info["inflation"] if real_info else None
+    for key in ("metrics", "benchmark"):
+        result[key]["real_total_return"] = real_return(result[key].get("total_return"), inflation)
+    if real_info is None:
+        notes.append(real_note)
+    result.update({"assumptions": assumptions.model_dump(), "notes": notes, "conversion_errors": errors,
+                   "real": real_info})
+    if compare_cash:
+        other = assumptions.model_copy(update={"cash": "none" if assumptions.cash == "rate" else "rate"})
+        other_cash, other_risk_free, _ = portfolio_cash(measured_frames, other, read_daily)
+        alt = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=other_cash,
+                                 risk_free=other_risk_free)
+        for key in ("metrics", "benchmark"):
+            alt[key]["real_total_return"] = real_return(alt[key].get("total_return"), inflation)
+        result["alt"] = {"cash": other.cash, **{key: alt[key] for key in ALT_KEYS}}
+    return result

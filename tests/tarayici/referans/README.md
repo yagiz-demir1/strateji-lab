@@ -8,7 +8,7 @@ Bu klasördeki görüntüler Yağız'ın onayladığı tasarım taslağından (2
 | `yapay_zeka_arastirmasi.png` | Yapay zeka araştırması sayfası |
 | `finansallar.png` | Finansallar sekmesi |
 
-Ajan, arayüz görevlerinde (dosyalarından biri `src/stratlab/web/static/` ya da `tests/tarayici/` altında olan görev)
+Ajan, arayüz görevlerinde (dosyalarından biri `src/vela/web/static/` ya da `tests/tarayici/` altında olan görev)
 uygulamanın ana ekranının görüntüsünü `ekran_goruntusu.py` ile sahte veriyle alır ve bu görüntülerle birlikte modele
 gösterir. Model sorun bulursa ajan bir düzeltme turu yapar; sonuç öneri açıklamasının "Görsel kontrol" bölümünde yazar.
 

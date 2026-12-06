@@ -1,0 +1,657 @@
+"""Web uygulamasının arka ucu (G-074, G-078, G-082, G-087, G-083).
+
+Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olarak alır:
+- `GET /api/symbols`: sembol listesi (`veri/semboller.csv`).
+- `GET /api/candles?symbol=…&timeframe=…`: depodaki mumlar. Sembol depoda yoksa önce indirilir; depodaki
+  veri eskiyse yenilenir (günlük 6 saat, saatlik 1 saat eskiyse; yenileme başarısız olursa eski veri uyarıyla verilir).
+- `GET /api/indicators`: kayıtlı teknik göstergelerin listesi ve tanımları.
+- `GET /api/indicator`: hesaplanmış gösterge değerleri.
+- `GET /api/financials`: şirketin finansal tabloları ve temel oranları.
+- `GET /api/watchlists`: hazır ve kullanıcı izleme listeleri.
+- `PUT /api/watchlists/{ad}`: kullanıcı listesi kaydeder.
+- `DELETE /api/watchlists/{ad}`: kullanıcı listesi siler.
+- `GET /api/drawings?symbol=`: sembolün grafikteki çizimleri (G-096).
+- `PUT /api/drawings?symbol=`: sembolün bütün çizimlerini kaydeder; sadece kendi sayfamızdan (G-096).
+- `/api/research/...`: yapay zeka araştırması (G-099, `research_api.py`).
+- `GET /api/scan`: formül koşuluyla evren taraması (G-101, `scan_api.py`).
+- `/api/strategies...`: kayıtlı Python stratejileri (G-103, `strategies_api.py`).
+- `POST /api/strategy/batch`: Python stratejisini bir listenin bütün sembollerinde test eder (G-108, `batch_api.py`).
+- `POST /api/strategy/sweep`: Python stratejisinin parametre taraması (G-112, `sweep_api.py`).
+- `GET /api/quotes`: izleme listesi için son kapanış ve günlük değişim (G-114, `quotes_api.py`).
+- `/api/history...`: sonuç geçmişi ve karşılaştırma (G-117, `history_api.py`); test yolları sonucu kendiliğinden kaydeder.
+- `POST /api/strategy/test`: ekranda yazılan Python stratejisini seçili sembolde test eder (G-094). Kod çalıştıran
+  istek sadece kendi sayfamızdan kabul edilir (`check_own_page`, KARARLAR 29.11). Test sabit final sınırına uyar:
+  varsayılan geliştirme dönemi, istenirse final dönemi (G-095).
+- `GET /`: ön yüz.
+
+Çekirdek (veri, göstergeler, motor) burada tekrar yazılmaz; sadece çağrılır.
+"""
+
+import math
+import mimetypes
+import os
+import threading
+import time
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from vela.data.fundamentals import get_financials
+import vela.data.intraday as intraday
+from vela.data.quality import clean_prices
+from vela.data.store import read_prices, resample_prices, store_path, update_store
+from vela.data.symbols import get_symbol, load_symbols
+import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
+from vela.indicators import registry
+from vela.engine.backtest import run_backtest, run_buy_and_hold
+from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
+from vela.results.db import count_trials, log_trial
+from vela.strategies.sandbox import run_strategy_code
+from vela.validation.holdout import holdout_start, split_holdout
+from vela.web.assumptions import Assumptions, measure_currency, measured, usd_window
+from vela.web.batch_api import register_batch_routes
+from vela.web.builder_api import register_builder_routes
+from vela.web.status_api import register_status_routes
+from vela.web.history_api import register_history_routes, remember
+from vela.web.quotes_api import register_quote_routes
+from vela.web.real_returns import real_summary
+from vela.web.research_api import register_research_routes
+from vela.web.scan_api import register_scan_routes
+from vela.web.strategies_api import register_strategy_routes
+from vela.web.sweep_api import register_sweep_routes
+from vela.web.version import installed_version
+from vela.validation.sharpe_test import sharpe_diff_test
+import vela.ui.drawings as drawings
+import vela.ui.watchlists as watchlists
+from vela.ui.workshop import trade_list
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+# Depoda olan zaman dilimleri.
+DAILY_TIMEFRAMES = ("1d", "1w", "1mo")
+HOURLY_TIMEFRAMES = ("1h", "2h", "4h")
+VALID_TIMEFRAMES = DAILY_TIMEFRAMES + HOURLY_TIMEFRAMES
+
+# Depoda olmayan bir sembol istendiğinde bu tarihten bugüne kadarki günlük veri indirilir.
+HISTORY_START = "2000-01-01"
+# Depodaki veri bundan eskiyse istenince yenilenir (önbellek sadece eksik günleri indirir).
+# Not: gün içinde açılan mum, o günün ilk indirmesindeki hâliyle kalır; ertesi günkü yenilemede düzelir.
+REFRESH_AFTER = timedelta(hours=6)
+# Aynı sembolün süren indirmesi en fazla bu kadar beklenir (indirme takılırsa istekler sonsuza kadar beklemesin).
+LOCK_WAIT_SECONDS = 120
+REFRESH_HOURLY_AFTER = timedelta(hours=1)
+
+SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices")
+
+# Kod çalıştıran istekleri kabul eden adlar (sadece bu bilgisayar; KARARLAR 29.11). Sunucuya geçince burası değişir.
+OWN_HOSTS = ("127.0.0.1", "localhost")
+# Deneme kaydı (aşırı uyum koruması, G-039): ekrandan yapılan her strateji testi bir deneme.
+DEFAULT_RESULTS_DB = "results/sonuclar.sqlite"
+
+# Windows'ta kayıt defteri .js dosyalarını "text/plain" yapabiliyor; tarayıcı o zaman JavaScript
+# modüllerini yüklemez ve sayfa boş kalır. Türü burada sabitliyoruz.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/javascript", ".mjs")
+mimetypes.add_type("text/css", ".css")
+
+
+class WatchlistUpdate(BaseModel):
+    """İzleme listesi güncelleme verisi (G-083)."""
+    symbols: list[str]
+
+
+class DrawingsUpdate(BaseModel):
+    """Sembolün bütün çizimleri (G-096); her çizimin biçimi `vela.ui.drawings` içinde denetlenir."""
+    drawings: list[Any]
+
+
+class StrategyTest(BaseModel):
+    """Strateji testi isteği (G-094). JSON olmalı: başka sitenin formu JSON gönderemez."""
+    code: str
+    symbol: str
+    timeframe: str = "1d"
+    params: dict[str, Any] = {}
+    cost_bps: float = 10.0
+    period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
+    assumptions: Assumptions = Assumptions()  # test varsayımları (G-111); verilmezse kapanış, 0, yerel
+
+
+# Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
+PERIODS = ("gelistirme", "final")
+PERIOD_NAMES = {"gelistirme": "geliştirme", "final": "final"}
+
+
+def sharpe_summary(equity: pd.Series, benchmark: pd.Series) -> dict | None:
+    """Strateji ve al-tut günlük getirilerinin Sharpe farkı testi (G-061); 30 günden kısa veride None."""
+    strategy_returns = equity.pct_change().dropna()
+    benchmark_returns = benchmark.pct_change().dropna()
+    if len(strategy_returns) < 30:
+        return None
+    test = sharpe_diff_test(strategy_returns, benchmark_returns)
+    return {"diff": finite_or_none(test["diff"]), "p_value": finite_or_none(test["p_value"])}
+
+
+def period_boundary(cutoff: str | None, final: pd.DataFrame) -> str | None:
+    """Final döneminin başladığı gün (YYYY-AA-GG): sabit sınır, yoksa kayan sınırdaki ilk final günü."""
+    if cutoff:
+        return pd.Timestamp(cutoff).date().isoformat()
+    return final.index[0].date().isoformat() if not final.empty else None
+
+
+def today() -> date:
+    """Bugünün tarihi (UTC). Testler değiştirebilsin diye ayrı fonksiyon."""
+    return datetime.now(UTC).date()
+
+
+def clean_candles(df: pd.DataFrame) -> pd.DataFrame:
+    """Grafiğin gördüğü mumlar: UTC zaman indeksi, sıralı, tekrarsız, OHLC'si dolu, boş hacim 0.
+
+    `/api/candles` ve göstergeler (`/api/indicator`) aynı mumları kullanır; böylece göstergenin her noktası bir
+    mumun zamanına denk gelir (G-078).
+    """
+    prices = ["open", "high", "low", "close"]
+    data = df[prices + ["volume"]].astype(float)
+    index = pd.DatetimeIndex(data.index)
+    index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
+    data.index = index
+    data = data[~data.index.duplicated(keep="last")].sort_index()
+    data = data.replace([float("inf"), float("-inf")], float("nan")).dropna(subset=prices)
+    data["volume"] = data["volume"].fillna(0.0)
+    return data
+
+
+def unix_seconds(index) -> list[int]:
+    """Zamanlar → UNIX saniyesi (UTC). Saat dilimi olmayan tarihler (günlük veri) UTC gece yarısı sayılır.
+
+    Mumlar, göstergeler ve sermaye eğrileri aynı çeviriyi kullanır; böylece noktalar mumlarla hizalanır.
+    """
+    index = pd.DatetimeIndex(index)
+    index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
+    # asi8 indeksin birimine bağlı (pandas 3'te ns olmayabilir); farkı saniyeye bölmek her birimde doğru.
+    return [int(t) for t in (index - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)]
+
+
+def series_to_points(series: pd.Series) -> list[dict]:
+    """Seri → [{time, value}] (boş değerler atlanır)."""
+    return [{"time": t, "value": v} for t, v in zip(unix_seconds(series.index), map(finite_or_none, series))
+            if v is not None]
+
+
+def trade_to_json(row: dict) -> dict:
+    """İşlem listesi satırı (G-070) → JSON: tarihler YYYY-AA-GG, gün tam sayı, boş değerler null."""
+    out = {}
+    for key, value in row.items():
+        if isinstance(value, pd.Timestamp):
+            out[key] = value.date().isoformat()
+        elif isinstance(value, str):
+            out[key] = value
+        else:
+            number = finite_or_none(value)
+            out[key] = int(number) if key == "gun" and number is not None else number
+    return out
+
+
+def check_own_page(request: Request) -> None:
+    """Kod çalıştıran istek sadece kendi sayfamızdan gelebilir; değilse 403 (KARARLAR 29.11).
+
+    - Host adı 127.0.0.1 ya da localhost olmalı: başka bir ad bu bilgisayarı gösterse bile (DNS yeniden bağlama)
+      kabul edilmez.
+    - Origin varsa aynı bilgisayar ve aynı port (http) olmalı; "null" ya da başka site reddedilir. Origin
+      yoksa (komut satırı) kabul edilir: tarayıcılar POST isteğinde Origin'i her zaman gönderir.
+    """
+    host, port = request.url.hostname, request.url.port
+    if host not in OWN_HOSTS:
+        raise HTTPException(403, "Bu istek sadece bu bilgisayardaki sayfadan kabul edilir.")
+    origin = request.headers.get("origin")
+    if origin is not None:
+        allowed = {f"http://{name}" + (f":{port}" if port else "") for name in OWN_HOSTS}
+        if origin not in allowed:
+            raise HTTPException(403, "Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir.")
+
+
+def candles_to_json(df: pd.DataFrame) -> list[dict]:
+    """OHLCV tablosunu grafiğin beklediği listeye çevirir: [{time, open, high, low, close, volume}].
+
+    `time` UNIX saniyesidir (UTC). Saat dilimi olmayan tarihler (günlük veri) UTC gece yarısı sayılır.
+    - Açılış, yüksek, düşük ya da kapanışı boş olan satırlar atlanır. Neden: NaN JSON'a yazılamaz;
+      sunucu hata verirdi.
+    - Boş hacim 0 olur.
+    - Satırlar eskiden yeniye sıralanır; aynı zaman iki kez varsa sonuncusu kalır. Neden: grafik
+      kütüphanesi sırasız ya da tekrar eden zamanda çizmeyi bırakır.
+    """
+    if df.empty:
+        return []
+    data = clean_candles(df)
+    return [
+        {"time": t, "open": o, "high": h, "low": low, "close": c, "volume": v}
+        for t, o, h, low, c, v in zip(unix_seconds(data.index), data["open"], data["high"], data["low"],
+                                      data["close"], data["volume"])
+    ]
+
+
+def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
+               results_db=None, research_proposer=None, research_runner=None) -> FastAPI:
+    """Uygulamayı kurar.
+
+    source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
+    store_root: veri deposu klasörü; yoksa `VELA_DEPO_DIR` ya da `.cache/depo`.
+    hourly_source: saatlik fiyat kaynağı (`load_hourly` biçiminde); testlerde sahte kaynak verilir.
+    financials_source: finansal tablo kaynağı (`get_financials` biçiminde); testlerde sahte kaynak verilir.
+    results_db: deneme veritabanı (G-094); yoksa `VELA_SONUC_DB` ya da `results/sonuclar.sqlite`.
+    research_proposer, research_runner: araştırmanın modeli ve kod çalıştırıcısı (G-099); testlerde sahte,
+    yoksa Gemini ve ayrı süreç.
+    """
+    results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
+    app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)
+
+    # Aynı sembol için aynı anda gelen istekler (ör. iki tıklama) birlikte indirmesin: sembol başına kilit.
+    locks: dict[str, threading.Lock] = {}
+    locks_guard = threading.Lock()
+
+    def symbol_lock(symbol: str) -> threading.Lock:
+        with locks_guard:
+            return locks.setdefault(symbol, threading.Lock())
+
+    def is_fresh(symbol: str) -> bool:
+        path = store_path(symbol, "1d", root=store_root)
+        return path.is_file() and time.time() - path.stat().st_mtime < REFRESH_AFTER.total_seconds()
+
+    def is_hourly_fresh(symbol: str) -> bool:
+        path = store_path(symbol, "1h", root=store_root)
+        return path.is_file() and time.time() - path.stat().st_mtime < REFRESH_HOURLY_AFTER.total_seconds()
+
+    def download(symbol: str) -> str | None:
+        """Sembolü indirip depoya yazar. Döner: hata mesajı ya da None."""
+        end = (today() + timedelta(days=1)).isoformat()  # [start, end): bugün dahil
+        result = update_store([symbol], HISTORY_START, end, source=source, root=store_root)
+        return result["hatalar"].get(symbol)
+
+    def read_or_download(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
+        """Depodaki mumlar ve varsa uyarı. Depoda yoksa indirir; eskiyse yeniler.
+
+        Aynı sembolün indirmesi başka bir istekte sürüyorsa en fazla LOCK_WAIT_SECONDS beklenir: takılan bir
+        indirme (gerçek veri denemesi, 06.12) bütün listeyi kilitlemesin. Süre dolunca kayıtlı veri varsa o
+        gösterilir, yoksa 503.
+        """
+        lock = symbol_lock(symbol)
+        if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
+            hourly = timeframe in HOURLY_TIMEFRAMES
+            if store_path(symbol, "1h" if hourly else "1d", root=store_root).is_file():
+                busy = "Veri şu an başka bir istekte güncelleniyor; son kaydedilen veri gösteriliyor."
+                if hourly:
+                    return intraday.read_hourly(symbol, timeframe, root=store_root), busy
+                return checked_daily(symbol, timeframe, busy)
+            raise HTTPException(503, f"{symbol} verisi şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.")
+        try:
+            return _read_or_download_locked(symbol, timeframe)
+        finally:
+            lock.release()
+
+    def _read_or_download_locked(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
+        """Kilit alınmışken: depodaki mumlar ve varsa uyarı."""
+        warning = None
+        if timeframe in HOURLY_TIMEFRAMES:
+            if not is_hourly_fresh(symbol):
+                error = None
+                try:
+                    result = intraday.update_hourly_store([symbol], source=hourly_source, root=store_root)
+                    error = result.get("hatalar", {}).get(symbol)
+                except Exception as exc:
+                    error = str(exc)
+                if error is not None:
+                    if not store_path(symbol, "1h", root=store_root).is_file():
+                        raise HTTPException(502, f"{symbol} için saatlik veri alınamadı: {error}")
+                    warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
+            return intraday.read_hourly(symbol, timeframe, root=store_root), warning
+        else:
+            if not is_fresh(symbol):
+                error = download(symbol)
+                if error is not None:
+                    if not store_path(symbol, "1d", root=store_root).is_file():
+                        raise HTTPException(502, f"{symbol} için veri alınamadı: {error}")
+                    warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
+            return checked_daily(symbol, timeframe, warning)
+
+    def checked_daily(symbol: str, timeframe: str, warning: str | None) -> tuple[pd.DataFrame, str | None]:
+        """Günlük veri temizlenir (`data.quality`); haftalık ve aylık mumlar temizlenmiş günlükten üretilir.
+
+        Notlar uyarıya "Veri uyarısı:" diye eklenir ve `attrs["veri_uyarilari"]`da durur (toplu test sembolüyle gösterir).
+        """
+        daily, notes = clean_prices(read_prices(symbol, timeframe="1d", root=store_root))
+        data = daily if timeframe == "1d" else resample_prices(daily, timeframe)
+        data.attrs["veri_uyarilari"] = notes
+        if notes:
+            warning = " ".join(filter(None, [warning, "Veri uyarısı: " + " ".join(notes)]))
+        return data, warning
+
+    @app.get("/api/surum")
+    def version() -> dict:
+        """Kurulu sürüm (06.12): ekranın altında gösterilir."""
+        return installed_version()
+
+    @app.get("/api/symbols")
+    def symbols() -> list[dict]:
+        records = load_symbols().to_dict("records")
+        return [{field: row[field] for field in SYMBOL_FIELDS} for row in records]
+
+    @app.get("/api/candles")
+    def candles(symbol: str = Query(...), timeframe: str = Query("1d")) -> dict:
+        try:
+            info = get_symbol(symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
+        if timeframe not in VALID_TIMEFRAMES:
+            raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(VALID_TIMEFRAMES)}")
+        df, warning = read_or_download(symbol, timeframe)
+        return {
+            "symbol": symbol,
+            "name": info["name"],
+            "currency": info["currency"],
+            "timeframe": timeframe,
+            "candles": candles_to_json(df),
+            "warning": warning,
+        }
+
+    @app.get("/api/indicators")
+    def indicators() -> list[dict]:
+        """Kayıtlı göstergeleri ve tanımlarını döndürür (G-078)."""
+        return [
+            {
+                "name": defn.name,
+                "title": defn.title,
+                "display": defn.display,
+                "levels": list(defn.levels),
+                "outputs": defn.outputs,
+                "params": defn.param_specs,
+            }
+            for name in registry.names()
+            for defn in [registry.get(name)]
+        ]
+
+    @app.get("/api/indicator")
+    def indicator(  # async değil: indirme ve hesap sunucunun diğer isteklerini bekletmesin
+        request: Request,
+        symbol: str = Query(...),
+        timeframe: str = Query("1d"),
+        name: str = Query(...)
+    ) -> dict:
+        """Belirli bir sembol ve parametreler için gösterge değerlerini hesaplar (G-078)."""
+        try:
+            get_symbol(symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}")
+
+        if timeframe not in VALID_TIMEFRAMES:
+            raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(VALID_TIMEFRAMES)}")
+
+        try:
+            defn = registry.get(name)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+        # Parametrelerin query string'den ayıklanması ve tür dönüşümü
+        params = {}
+        query_dict = dict(request.query_params)
+        fixed_params = {"symbol", "timeframe", "name"}
+
+        for key, val in query_dict.items():
+            if key in fixed_params:
+                continue
+            if key not in defn.param_specs:
+                raise HTTPException(400, f"Bilinmeyen parametre: {key}")
+            
+            spec = defn.param_specs[key]
+            try:
+                if spec["type"] == "int":
+                    params[key] = int(val)
+                elif spec["type"] == "float":
+                    params[key] = float(val)
+                else:
+                    params[key] = val
+            except ValueError:
+                raise HTTPException(400, f"{key} parametresi geçersiz bir sayı.")
+
+        # Verinin yüklenmesi ve hesaplama
+        df, warning = read_or_download(symbol, timeframe)
+        df = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlarla aynı (G-078)
+        try:
+            result_df = registry.compute(name, df, **params)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+        # Kullanılan parametrelerin (varsayılanlar dahil) toplanması
+        final_params = {}
+        for p_name, spec in defn.param_specs.items():
+            final_params[p_name] = params.get(p_name, spec.get("default"))
+
+        times = unix_seconds(result_df.index)
+
+        # Çıktıların formatlanması (NaN değerlerin elenmesi)
+        series = []
+        for out in defn.outputs:
+            pts = []
+            if out in result_df.columns:
+                vals = result_df[out].to_numpy(float)
+                for t, v in zip(times, vals):
+                    if math.isfinite(v):
+                        pts.append({"time": t, "value": float(v)})
+            series.append({"output": out, "points": pts})
+
+        return {
+            "symbol": symbol,
+            "timeframe": timeframe,
+            "name": name,
+            "title": defn.title,
+            "display": defn.display,
+            "levels": list(defn.levels),
+            "params": final_params,
+            "series": series,
+            "warning": warning
+        }
+
+    @app.get("/api/financials")
+    def financials(  # async değil: indirme sunucunun diğer isteklerini bekletmesin
+        symbol: str = Query(...),
+        period: str = Query("annual"),
+    ) -> dict:
+        """Şirketin finansal tablolarını ve özet oranlarını döndürür (G-087)."""
+        try:
+            get_symbol(symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
+
+        if period not in ("annual", "quarterly"):
+            raise HTTPException(400, f"Geçersiz dönem: {period}. 'annual' veya 'quarterly' olmalıdır.")
+
+        cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
+        try:
+            return get_financials(
+                symbol=symbol,
+                period=period,
+                source=financials_source,
+                cache_dir=cache_dir,
+            )
+        except Exception as exc:
+            raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
+
+    @app.get("/api/watchlists")
+    def get_watchlists():
+        """Hazır ve kullanıcı izleme listelerini döndürür (G-083)."""
+        all_lists = watchlists.load_watchlists()
+        return [
+            {"name": name, "symbols": syms, "builtin": name in watchlists.BUILTIN}
+            for name, syms in all_lists.items()
+        ]
+
+    @app.put("/api/watchlists/{name}")
+    def put_watchlist(name: str, data: WatchlistUpdate):
+        """Kullanıcı izleme listesini kaydeder veya günceller (G-083)."""
+        try:
+            watchlists.save_watchlist(name, data.symbols)
+            return {"name": name, "symbols": data.symbols, "builtin": False}
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @app.delete("/api/watchlists/{name}")
+    def delete_watchlist(name: str):
+        """Kullanıcı izleme listesini siler (G-083)."""
+        if name in watchlists.BUILTIN:
+            raise HTTPException(400, f"{name} hazır bir liste; silinemez.")
+
+        # ui/watchlists.delete_watchlist olmayan listeyi sessizce geçer, ancak API 404 dönmeli.
+        all_lists = watchlists.load_watchlists()
+        if name not in all_lists:
+            raise HTTPException(404, f"Liste bulunamadı: {name}")
+
+        watchlists.delete_watchlist(name)
+        return {"status": "ok"}
+
+    def known_symbol(symbol: str) -> None:
+        try:
+            get_symbol(symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
+
+    @app.get("/api/drawings")
+    def get_drawings(symbol: str = Query(...)) -> dict:
+        """Sembolün grafikteki çizimleri (G-096)."""
+        known_symbol(symbol)
+        return {"symbol": symbol, "drawings": drawings.load_drawings(symbol)}
+
+    @app.put("/api/drawings")
+    def put_drawings(request: Request, body: DrawingsUpdate, symbol: str = Query(...)) -> dict:
+        """Sembolün bütün çizimlerini kaydeder (G-096). Dosyaya yazan istek sadece kendi sayfamızdan."""
+        check_own_page(request)
+        known_symbol(symbol)
+        try:
+            saved = drawings.save_drawings(symbol, body.drawings)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return {"symbol": symbol, "drawings": saved}
+
+    @app.post("/api/strategy/test")
+    def strategy_test(request: Request, body: StrategyTest) -> dict:  # async değil: test sunucuyu bekletmesin
+        """Python stratejisini seçili sembolün günlük verisinde test eder; her test bir deneme sayılır (G-094)."""
+        check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
+        try:
+            get_symbol(body.symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
+        if body.timeframe != "1d":
+            raise HTTPException(400, "Strateji testi şimdilik sadece günlük (1d) veride yapılır.")
+        if body.period not in PERIODS:
+            raise HTTPException(400, f"Bilinmeyen dönem: {body.period!r}; seçenekler: {', '.join(PERIODS)}.")
+
+        df, warning = read_or_download(body.symbol, "1d")
+        prices = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlar
+        if prices.empty:
+            raise HTTPException(502, f"{body.symbol} için veri yok.")
+        prices.index = prices.index.tz_localize(None)  # günlük veri: saat dilimsiz tarih (çekirdekteki gibi)
+
+        # Sabit final sınırı (G-045, G-095). Geliştirmede kod final verisini hiç görmez; finalde pozisyonlar
+        # bütün veriden hesaplanır (göstergeler ısınsın), sonra final günlerine kesilir.
+        cutoff = holdout_start()
+        development, final = split_holdout(prices, years=2, cutoff=cutoff)
+        period_prices = development if body.period == "gelistirme" else final
+        if period_prices.empty:
+            raise HTTPException(400, f"{body.symbol} için {PERIOD_NAMES[body.period]} döneminde veri yok.")
+        try:
+            result = run_strategy_code(body.code, development if body.period == "gelistirme" else prices,
+                                       params=body.params)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+
+        prices = period_prices
+        try:  # G-111: ölçüm serileri (USD çevrimi, açılış fiyatı); strateji yukarıda yerel fiyatı gördü
+            # USD ölçümünde dönem kurun ilk gününden başlar (strateji bütün veriyi gördü: göstergeler ısınır).
+            prices, window_note = usd_window(prices, body.symbol, body.assumptions, read_daily)
+            close, options, risk_free, notes = measured(prices, body.symbol, body.assumptions, read_daily)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        positions = result["positions"].loc[prices.index]
+        if window_note:
+            notes.insert(0, window_note)
+        # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe faize göre ölçülür (risk_free).
+        equity = run_backtest(close, positions, cost_bps=body.cost_bps, **options)["equity"]
+        benchmark = run_buy_and_hold(close, cost_bps=body.cost_bps, **options)["equity"]
+        metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(positions),
+                   "hit_rate": hit_rate(close, positions)}
+        bench = equity_metrics(benchmark, risk_free)
+        trades = trade_list(prices, positions)
+
+        log_trial(results_db, {
+            "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": result["params"],
+            "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
+            "period": body.period, "source": "ekran",
+        })
+        # G-118: reel getiri, ölçüm para biriminin enflasyonuyla (USD ölçümünde ABD TÜFE, yoksa varlığın parası).
+        real, real_note = real_summary(equity, benchmark, measure_currency(body.symbol, body.assumptions))
+        if real_note:
+            notes.append(real_note)
+        clean_metrics = {key: (int(value) if key == "trades" else finite_or_none(value)) for key, value in metrics.items()}
+        clean_benchmark = {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "max_drawdown")}
+        # G-122: reel getiri metriklerde de durur (geçmişe yazılır); hesaplanamadıysa None.
+        clean_metrics["real_total_return"] = real["total_return"] if real else None
+        clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
+        history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
+            results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
+            cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=result["params"],
+            metrics=clean_metrics, benchmark=clean_benchmark, start=prices.index[0].date().isoformat(),
+            end=prices.index[-1].date().isoformat(), code=body.code, equity=equity, risk_free=risk_free)
+        return {
+            "name": result["name"],
+            "params": result["params"],
+            "direction": result["direction"],
+            "warning": warning,
+            "metrics": clean_metrics,
+            "benchmark": clean_benchmark,
+            "equity": series_to_points(equity),
+            "benchmark_equity": series_to_points(benchmark),
+            "trades": [trade_to_json(row) for row in trades.to_dict("records")],
+            "lookahead": [pd.Timestamp(day).date().isoformat() for day in result["lookahead"]],
+            "trials": count_trials(results_db, body.period, source="ekran"),
+            "period": body.period,
+            "cutoff": period_boundary(cutoff, final),
+            "sharpe_test": sharpe_summary(equity, benchmark),
+            "assumptions": body.assumptions.model_dump(),
+            "notes": notes,
+            "history_id": history_id,
+            "real": real,
+        }
+
+    def read_daily(symbol: str) -> pd.DataFrame:
+        """Araştırma için günlük mumlar: grafiğin gördüğü mumlar, saat dilimsiz tarih (G-099)."""
+        df, _ = read_or_download(symbol, "1d")
+        prices = clean_candles(df) if not df.empty else df
+        if not prices.empty:
+            prices.index = prices.index.tz_localize(None)
+        prices.attrs["veri_uyarilari"] = list(df.attrs.get("veri_uyarilari", []))
+        return prices
+
+    register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
+                             proposer_factory=research_proposer, runner=research_runner)
+    register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d"), store_root=store_root)
+    register_strategy_routes(app, check_own_page=check_own_page)
+    register_batch_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
+                          runner=research_runner)
+    register_sweep_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page)
+    register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
+    register_quote_routes(app, read_daily=read_daily)
+    register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
+    register_status_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # G-130: bugünkü durum
+                           runner=research_runner)
+
+    if STATIC_DIR.is_dir():
+        app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+
+    return app

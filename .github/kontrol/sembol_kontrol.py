@@ -20,8 +20,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from stratlab.data.symbols import load_symbols
-from stratlab.web.app import create_app
+from vela.data.symbols import load_symbols
+from vela.web.app import create_app
 
 TIMEFRAMES = ("1d", "1w", "1mo")
 STALE_DAYS = 7
@@ -102,7 +102,7 @@ def summary(rows: list[dict], result: dict) -> str:
 def main() -> int:
     symbols = load_symbols()
     with tempfile.TemporaryDirectory() as tmp:
-        os.environ["STRATLAB_CACHE_DIR"] = str(Path(tmp) / "onbellek")
+        os.environ["VELA_CACHE_DIR"] = str(Path(tmp) / "onbellek")
         client = TestClient(create_app(store_root=Path(tmp) / "depo"), raise_server_exceptions=False)
         rows = []
         for symbol in symbols["symbol"]:

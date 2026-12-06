@@ -5,8 +5,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from stratlab.data import macro
-from stratlab.data.macro_update import normalize_fred_header, parse_oecd_csv, source_url, update_all
+from vela.data import macro
+from vela.data.macro_update import normalize_fred_header, parse_oecd_csv, source_url, update_all
 
 TR_CODE = "DSD_PRICES_COICOP2018@DF_PRICES_C2018_ALL/TUR.M.N.CPI.IX._T.N._Z"
 CATALOG = ("name,title,unit,frequency,source,provider,code,lag_days,currency\n"
@@ -122,7 +122,7 @@ def test_normalize_fred_header():
 
 def test_repository_catalog_is_valid():
     """Depodaki katalog okunur; her serinin kaynağı, gecikmesi ve para birimi var; reel getiri bu serileri bulur."""
-    from stratlab.web.real_returns import SERIES_BY_CURRENCY
+    from vela.web.real_returns import SERIES_BY_CURRENCY
 
     root = Path(__file__).resolve().parents[1] / "veri" / "makro"
     catalog = pd.read_csv(root / "seriler.csv", dtype=str).fillna("")

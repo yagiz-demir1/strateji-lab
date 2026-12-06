@@ -1,7 +1,7 @@
 """G-113 kabul testi: sonuç geçmişi ve karşılaştırma (Claude yazdı, 06.12).
 
 Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değiştiremez; kodu bu testleri de geçmeli.
-`stratlab/results/history.py` yazılana kadar bütün dosya atlanır.
+`vela/results/history.py` yazılana kadar bütün dosya atlanır.
 """
 
 import sqlite3
@@ -10,10 +10,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-history = pytest.importorskip("stratlab.results.history")
+history = pytest.importorskip("vela.results.history")
 
-from stratlab.results.db import log_trial  # noqa: E402
-from stratlab.validation.dsr import expected_max_sharpe, probabilistic_sharpe  # noqa: E402
+from vela.results.db import log_trial  # noqa: E402
+from vela.validation.dsr import expected_max_sharpe, probabilistic_sharpe  # noqa: E402
 
 
 def entry(**changes) -> dict:

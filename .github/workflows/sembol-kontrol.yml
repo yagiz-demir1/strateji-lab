@@ -12,8 +12,8 @@ on:
   pull_request:
     paths:
       - "veri/semboller.csv"
-      - "src/stratlab/web/**"
-      - "src/stratlab/data/**"
+      - "src/vela/web/**"
+      - "src/vela/data/**"
       - ".github/kontrol/sembol_kontrol.py"
       - ".github/kontrol/bilinen_sorunlar.csv"
       - ".github/workflows/sembol-kontrol.yml"

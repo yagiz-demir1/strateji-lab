@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.engine.backtest import run_backtest, run_buy_and_hold
-from stratlab.metrics import (
+from vela.engine.backtest import run_backtest, run_buy_and_hold
+from vela.metrics import (
     METRIC_LABELS,
     annual_return,
     annual_volatility,
@@ -14,7 +14,7 @@ from stratlab.metrics import (
     sharpe,
     total_return,
 )
-from stratlab.reports.comparison import comparison_table
+from vela.reports.comparison import comparison_table
 
 
 def _prices(n=300, seed=3):
@@ -53,14 +53,14 @@ def test_comparison_table_uses_the_shared_metrics():
 
 
 def test_both_registries_load_plugins_through_one_function(monkeypatch):
-    import stratlab.indicators.registry as indicators
-    import stratlab.plugins as plugins
-    import stratlab.strategies.registry as strategies
+    import vela.indicators.registry as indicators
+    import vela.plugins as plugins
+    import vela.strategies.registry as strategies
 
     calls = []
     monkeypatch.setattr(indicators, "import_submodules", lambda package: calls.append(package) or ["a"])
     monkeypatch.setattr(strategies, "import_submodules", lambda package: calls.append(package) or ["b"])
     assert indicators.load_plugins() == ["a"] and strategies.load_plugins() == ["b"]
-    assert calls == ["stratlab.indicators.plugins", "stratlab.strategies.plugins"]
+    assert calls == ["vela.indicators.plugins", "vela.strategies.plugins"]
     with pytest.raises(ModuleNotFoundError):
-        plugins.import_submodules("stratlab.yok_boyle_paket")
+        plugins.import_submodules("vela.yok_boyle_paket")

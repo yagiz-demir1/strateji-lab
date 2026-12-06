@@ -3,8 +3,8 @@
 import pytest
 import pandas as pd
 import numpy as np
-from stratlab.engine.backtest import run_backtest
-from stratlab.metrics.trades import trade_count, hit_rate
+from vela.engine.backtest import run_backtest
+from vela.metrics.trades import trade_count, hit_rate
 
 def test_run_backtest_invalid_positions():
     """Pozisyonlar [-1, 1] aralığı dışında veya NaN ise ValueError fırlatılmalı."""

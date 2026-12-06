@@ -3,8 +3,8 @@
 import numpy as np
 import pandas as pd
 import pytest
-from stratlab.data import fx
-from stratlab.ui.logic import run_selected
+from vela.data import fx
+from vela.ui.logic import run_selected
 
 DAYS = pd.bdate_range("2024-01-01", periods=30, name="date")
 START, END = "2024-01-01", "2024-02-15"
@@ -93,7 +93,7 @@ def test_unknown_base_currency_raises(tmp_path):
 
 def test_hit_rate_is_measured_in_usd(tmp_path):
     """TL'de yükselen ama kur daha hızlı yükseldiği için USD'de düşen varlıkta uzun işlemler USD'de kaybettirir."""
-    from stratlab.metrics.trades import hit_rate
+    from vela.metrics.trades import hit_rate
 
     local = np.linspace(100, 120, len(DAYS))          # TL'de +%20
     usdtry = np.linspace(10, 15, len(DAYS))           # kur +%50 → USD'de düşüş

@@ -6,7 +6,7 @@ güncellenir; bu yüzden testler sabit liste değil, kuralları sınar (endeks_g
 
 from pathlib import Path
 
-from stratlab.data.symbols import load_symbols, select_symbols
+from vela.data.symbols import load_symbols, select_symbols
 
 SOURCE_NOTE = Path(__file__).resolve().parents[1] / "veri" / "semboller_kaynak.md"
 # NASDAQ-100: 100 şirket; birden fazla hisse sınıfı olan şirketler (GOOGL, GOOG) ayrı sayılır.

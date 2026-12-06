@@ -44,7 +44,7 @@ jobs:
             git worktree add -q --detach /tmp/arsiv HEAD
             git -C /tmp/arsiv checkout -q --orphan kayit/arsiv
             git -C /tmp/arsiv rm -rqf --ignore-unmatch .
-            printf '%s\n' "# Zaman damgalı piyasa verisi arşivi (G-054)" "" "Her klasör bir günün anlık görüntüsüdür: \`{tarih}/{seri}.csv\`, ilk satır \`# alindi: <UTC zaman>\`. Dosyalar sonradan değiştirilmez. Okumak için: \`stratlab.archive.snapshot.as_known_on\`." > /tmp/arsiv/README.md
+            printf '%s\n' "# Zaman damgalı piyasa verisi arşivi (G-054)" "" "Her klasör bir günün anlık görüntüsüdür: \`{tarih}/{seri}.csv\`, ilk satır \`# alindi: <UTC zaman>\`. Dosyalar sonradan değiştirilmez. Okumak için: \`vela.archive.snapshot.as_known_on\`." > /tmp/arsiv/README.md
           fi
 
       - name: Anlık görüntü al
@@ -55,7 +55,7 @@ jobs:
           asof="${ASOF:-$(date -u +%Y-%m-%d)}"
           echo "asof=$asof" >> "$GITHUB_OUTPUT"
           set +e
-          python -m stratlab.archive.run --asof "$asof" --dir /tmp/arsiv 2>&1 | tee /tmp/arsiv.txt
+          python -m vela.archive.run --asof "$asof" --dir /tmp/arsiv 2>&1 | tee /tmp/arsiv.txt
           echo "kod=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
 
       - name: Veri dalına yaz

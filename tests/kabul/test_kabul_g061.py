@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-sharpe_test = pytest.importorskip("stratlab.validation.sharpe_test")
+sharpe_test = pytest.importorskip("vela.validation.sharpe_test")
 
 
 def returns(seed, n=1000, mean=0.0003, sd=0.01, start="2020-01-01"):

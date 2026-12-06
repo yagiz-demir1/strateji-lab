@@ -1,7 +1,7 @@
 """G-079: Ajanın görsel kontrolü için ekran görüntüsü betiği (`ekran_goruntusu.py`).
 
 Betik ayrı bir süreçte çalıştırılır (ajan da böyle çalıştırır); `browser` fixture'ı sadece tarayıcı yoksa testi
-atlamak (ya da `STRATLAB_TARAYICI_ZORUNLU=1` ise hata vermek) için kullanılır.
+atlamak (ya da `VELA_TARAYICI_ZORUNLU=1` ise hata vermek) için kullanılır.
 """
 
 import struct

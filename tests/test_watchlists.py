@@ -4,13 +4,13 @@ import json
 import pandas as pd
 import pytest
 
-from stratlab.ui import watchlists
+from vela.ui import watchlists
 
 
 @pytest.fixture
 def temp_watchlist_file(tmp_path, monkeypatch):
     path = tmp_path / "izleme" / "izleme_listeleri.json"
-    monkeypatch.setenv("STRATLAB_IZLEME_DOSYASI", str(path))
+    monkeypatch.setenv("VELA_IZLEME_DOSYASI", str(path))
     return path
 
 
@@ -27,7 +27,7 @@ def test_save_and_load_watchlist(temp_watchlist_file, monkeypatch):
     # load_symbols'u taklit et
     def mock_load():
         return pd.DataFrame({"symbol": ["THYAO.IS", "GARAN.IS"]})
-    monkeypatch.setattr("stratlab.ui.watchlists.load_symbols", mock_load)
+    monkeypatch.setattr("vela.ui.watchlists.load_symbols", mock_load)
 
     watchlists.save_watchlist("Bankalar", ["GARAN.IS"])
     wl = watchlists.load_watchlists()
@@ -43,7 +43,7 @@ def test_save_and_load_watchlist(temp_watchlist_file, monkeypatch):
 def test_save_watchlist_validation(temp_watchlist_file, monkeypatch):
     def mock_load():
         return pd.DataFrame({"symbol": ["THYAO.IS"]})
-    monkeypatch.setattr("stratlab.ui.watchlists.load_symbols", mock_load)
+    monkeypatch.setattr("vela.ui.watchlists.load_symbols", mock_load)
 
     # Boş ad
     with pytest.raises(ValueError, match="boş olamaz"):
@@ -64,7 +64,7 @@ def test_save_watchlist_validation(temp_watchlist_file, monkeypatch):
 def test_delete_watchlist(temp_watchlist_file, monkeypatch):
     def mock_load():
         return pd.DataFrame({"symbol": ["THYAO.IS"]})
-    monkeypatch.setattr("stratlab.ui.watchlists.load_symbols", mock_load)
+    monkeypatch.setattr("vela.ui.watchlists.load_symbols", mock_load)
 
     watchlists.save_watchlist("Silinecek", ["THYAO.IS"])
     assert "Silinecek" in watchlists.load_watchlists()
@@ -89,7 +89,7 @@ def test_grid_layout():
 def test_watchlist_atomic_save(temp_watchlist_file, monkeypatch):
     def mock_load():
         return pd.DataFrame({"symbol": ["THYAO.IS"]})
-    monkeypatch.setattr("stratlab.ui.watchlists.load_symbols", mock_load)
+    monkeypatch.setattr("vela.ui.watchlists.load_symbols", mock_load)
 
     # Kayıt sonrası dosya geçerli JSON olmalı
     watchlists.save_watchlist("Atomik", ["THYAO.IS"])

@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from stratlab.engine.backtest import run_backtest
+from vela.engine.backtest import run_backtest
 
 
 def test_run_backtest_returns_dataframe_with_expected_columns_and_starts_at_one():

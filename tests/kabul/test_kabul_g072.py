@@ -10,10 +10,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-card_strategies = pytest.importorskip("stratlab.strategies.card_strategies")
+card_strategies = pytest.importorskip("vela.strategies.card_strategies")
 
-import stratlab.strategies  # noqa: E402,F401
-from stratlab.strategies import registry  # noqa: E402
+import vela.strategies  # noqa: E402,F401
+from vela.strategies import registry  # noqa: E402
 
 BUILTIN = ["ma_crossover", "rsi_reversion", "momentum_12_1", "bollinger_breakout", "macd"]
 CARD = {"name": "rsi_dip", "giris": "rsi(close, 14) < 40", "cikis": "rsi(close, 14) > 55", "yon": "uzun",
@@ -26,7 +26,7 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(registry, "_REGISTRY", dict(registry._REGISTRY))
     folder = tmp_path / "kartlar"
     folder.mkdir()
-    monkeypatch.setenv("STRATLAB_STRATEJI_DIR", str(folder))
+    monkeypatch.setenv("VELA_STRATEJI_DIR", str(folder))
     return folder
 
 
@@ -92,8 +92,8 @@ def test_runnable_strategies(isolated):
 
 
 def test_batch_all_runs_cards_but_not_parameter_strategies(tmp_path, isolated):
-    from stratlab.batch import run_batch
-    from stratlab.results.db import load_runs
+    from vela.batch import run_batch
+    from vela.results.db import load_runs
 
     write_card(isolated, "rsi_dip.json", CARD)
     db = str(tmp_path / "sonuclar.sqlite")
@@ -107,7 +107,7 @@ def test_batch_all_runs_cards_but_not_parameter_strategies(tmp_path, isolated):
 
 
 def test_experiment_with_card(tmp_path, isolated):
-    from stratlab.experiments.runner import run_experiment
+    from vela.experiments.runner import run_experiment
 
     write_card(isolated, "rsi_dip.json", CARD)
     spec = {"asset": "DENEME", "strategy": {"name": "kart:rsi_dip"}, "start": "2016-01-01", "end": "2022-07-01"}

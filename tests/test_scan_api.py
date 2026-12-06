@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from stratlab.web.app import create_app
+from vela.web.app import create_app
 
 FAILING = "SI=F"
 

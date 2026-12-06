@@ -2,9 +2,9 @@
 
 import sqlite3
 import pandas as pd
-from stratlab.results.db import log_trial, count_trials, save_run
-from stratlab.batch import run_batch
-from stratlab.ui.compare import comparison_frame, add_deflated_sharpe
+from vela.results.db import log_trial, count_trials, save_run
+from vela.batch import run_batch
+from vela.ui.compare import comparison_frame, add_deflated_sharpe
 
 def test_count_trials_with_source(tmp_path):
     """count_trials fonksiyonunun kaynak bazlı filtreleme yapıp yapmadığını test eder."""
@@ -38,7 +38,7 @@ def test_run_batch_logs_trials(tmp_path, monkeypatch):
             "notes": ["test"]
         }
     
-    monkeypatch.setattr("stratlab.batch.run_selected", mock_run_selected)
+    monkeypatch.setattr("vela.batch.run_selected", mock_run_selected)
     
     # 2 varlık x 1 strateji = 2 başarılı çalıştırma
     run_batch(

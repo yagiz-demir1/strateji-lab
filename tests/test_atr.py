@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from stratlab.indicators.atr import atr
+from vela.indicators.atr import atr
 
 def test_atr_returns_series_with_correct_length():
     """atr fonksiyonu girdiyle ayni uzunlukta bir pandas Series dondurmelidir."""

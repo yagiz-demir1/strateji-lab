@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from stratlab.metrics import finite_or_none
+from vela.metrics import finite_or_none
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 
@@ -26,4 +26,4 @@ def test_no_module_keeps_its_own_copy():
         for node in ast.parse(path.read_text(encoding="utf-8")).body:
             if isinstance(node, ast.FunctionDef) and node.name in ("_finite", "finite_or_none"):
                 owners.append(path.relative_to(SRC).as_posix())
-    assert owners == ["stratlab/metrics/__init__.py"]
+    assert owners == ["vela/metrics/__init__.py"]

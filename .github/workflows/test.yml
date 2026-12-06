@@ -22,7 +22,7 @@ jobs:
       - name: Testler
         env:
           # Tarayıcı testleri burada atlanamaz (Chrome sunucuda kurulu); açılamazsa hata verir (G-079).
-          STRATLAB_TARAYICI_ZORUNLU: "1"
+          VELA_TARAYICI_ZORUNLU: "1"
         run: python -m pytest
 
   ajan-testleri:

@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.data.rates import currency_of, daily_cash_returns, load_rates
+from vela.data.rates import currency_of, daily_cash_returns, load_rates
 
 
 def test_currency_of():
@@ -80,7 +80,7 @@ REPO_RATES = Path(__file__).resolve().parents[1] / "veri" / "faiz"
 
 def test_load_rates_default_is_repo_root(tmp_path, monkeypatch):
     """Klasör verilmezse çalışma klasöründen bağımsız olarak depo kökündeki veri/faiz okunur."""
-    monkeypatch.delenv("STRATLAB_FAIZ_DIR", raising=False)
+    monkeypatch.delenv("VELA_FAIZ_DIR", raising=False)
     monkeypatch.chdir(tmp_path)
     rates = load_rates("TRY")
     assert not rates.empty
@@ -88,9 +88,9 @@ def test_load_rates_default_is_repo_root(tmp_path, monkeypatch):
 
 
 def test_load_rates_env_dir(tmp_path, monkeypatch):
-    """STRATLAB_FAIZ_DIR ortam değişkeni varsayılan klasörün yerine geçer."""
+    """VELA_FAIZ_DIR ortam değişkeni varsayılan klasörün yerine geçer."""
     (tmp_path / "USD.csv").write_text("date,annual_pct\n2020-01-01,1.5\n")
-    monkeypatch.setenv("STRATLAB_FAIZ_DIR", str(tmp_path))
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(tmp_path))
     assert load_rates("USD").tolist() == [1.5]
     assert load_rates("TRY").empty
 

@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.engine.backtest import run_backtest
-from stratlab.ui.logic import run_selected
+from vela.engine.backtest import run_backtest
+from vela.ui.logic import run_selected
 
 def test_run_backtest_execution_close_identity():
     """execution='close' seçeneği varsayılan davranışla (ve parametresiz çağrıyla) aynı sonucu vermelidir."""
@@ -115,7 +115,7 @@ def test_run_selected_execution_option(monkeypatch):
         "volume": [1000] * 5
     }, index=dates)
     
-    monkeypatch.setattr("stratlab.ui.logic.load_prices", lambda *args, **kwargs: df)
+    monkeypatch.setattr("vela.ui.logic.load_prices", lambda *args, **kwargs: df)
     
     # SMA periyotlarını sinyal üretecek kadar küçük seçiyoruz
     params = {"fast": 1, "slow": 2}
@@ -138,7 +138,7 @@ def test_run_selected_execution_option(monkeypatch):
 
 def test_run_selected_next_open_fills_missing_open(monkeypatch):
     """Gerçek veride açılışı boş ya da 0 olan gün: önceki kapanış kullanılır, not düşülür, hata verilmez."""
-    from stratlab.ui.logic import run_selected
+    from vela.ui.logic import run_selected
 
     idx = pd.bdate_range("2020-01-01", periods=60)
     close = pd.Series(np.linspace(100, 130, 60), index=idx)

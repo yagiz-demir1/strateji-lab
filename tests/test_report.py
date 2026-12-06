@@ -6,7 +6,7 @@ Türkçe formatta (virgül ondalık ayırıcı) yazıldığını doğrular.
 """
 
 import pandas as pd
-from stratlab.reports.markdown import make_report
+from vela.reports.markdown import make_report
 
 
 def test_make_report_structure():

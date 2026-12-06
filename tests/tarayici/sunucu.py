@@ -19,8 +19,8 @@ import numpy as np
 import pandas as pd
 import uvicorn
 
-from stratlab.data.symbols import get_symbol
-from stratlab.web.app import create_app
+from vela.data.symbols import get_symbol
+from vela.web.app import create_app
 
 START, END = "2023-01-02", "2026-11-27"
 FAILING_SYMBOLS = frozenset({"SNDK"})

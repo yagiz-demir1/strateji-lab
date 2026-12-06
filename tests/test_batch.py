@@ -2,9 +2,9 @@
 
 import pandas as pd
 import pytest
-from stratlab.batch import run_batch
-from stratlab.strategies import STRATEGY_PARAMS, STRATEGIES
-from stratlab.strategies.ma_crossover import ma_crossover_positions
+from vela.batch import run_batch
+from vela.strategies import STRATEGY_PARAMS, STRATEGIES
+from vela.strategies.ma_crossover import ma_crossover_positions
 
 
 def test_strategy_params_match_wrapped():
@@ -17,16 +17,16 @@ def test_strategy_params_match_wrapped():
         if name == "ma_crossover":
             expected = ma_crossover_positions(close, **params)
         elif name == "rsi_reversion":
-            from stratlab.strategies.rsi_reversion import rsi_reversion_positions
+            from vela.strategies.rsi_reversion import rsi_reversion_positions
             expected = rsi_reversion_positions(close, **params)
         elif name == "momentum_12_1":
-            from stratlab.strategies.momentum import momentum_positions
+            from vela.strategies.momentum import momentum_positions
             expected = momentum_positions(close, **params)
         elif name == "bollinger_breakout":
-            from stratlab.strategies.bollinger_breakout import bollinger_breakout_positions
+            from vela.strategies.bollinger_breakout import bollinger_breakout_positions
             expected = bollinger_breakout_positions(close, **params)
         elif name == "macd":
-            from stratlab.strategies.macd_strategy import macd_positions
+            from vela.strategies.macd_strategy import macd_positions
             expected = macd_positions(close, **params)
         else:
             pytest.fail(f"Bilinmeyen strateji: {name}")
@@ -92,7 +92,7 @@ def _wave_source(ticker, start, end):
 
 def test_run_batch_writes_rows_to_database(tmp_path):
     """2 × 2 çalıştırma veritabanında 4 satır; hatalı üçüncü varlıkla toplam 6 satır, 2'sinde error dolu."""
-    from stratlab.results.db import load_runs
+    from vela.results.db import load_runs
 
     db_path = str(tmp_path / "results" / "sonuclar.sqlite")
     common = dict(strategies=["ma_crossover", "macd"], start="2023-01-01", end="2028-12-31",
@@ -109,8 +109,8 @@ def test_run_batch_writes_rows_to_database(tmp_path):
 
 def test_run_batch_benchmark_metrics_come_from_benchmark_equity(tmp_path):
     """Al-tut Sharpe ve en büyük düşüşü stratejinin değil, al-tut eğrisinin değerleridir."""
-    from stratlab.metrics import max_drawdown, sharpe, total_return
-    from stratlab.ui.logic import run_selected
+    from vela.metrics import max_drawdown, sharpe, total_return
+    from vela.ui.logic import run_selected
 
     rows = run_batch(tickers=["AAPL"], strategies=["macd"], start="2023-01-01", end="2028-12-31",
                      cost_bps=10.0, db_path=str(tmp_path / "r.sqlite"), source=_wave_source,
@@ -128,8 +128,8 @@ def test_run_batch_benchmark_metrics_come_from_benchmark_equity(tmp_path):
 
 def test_batch_cli_with_all_strategies(tmp_path):
     """Komut satırı 'all' stratejileriyle çalışır, 0 döndürür ve her strateji için bir satır yazar."""
-    from stratlab.batch import main
-    from stratlab.results.db import load_runs
+    from vela.batch import main
+    from vela.results.db import load_runs
 
     db_path = str(tmp_path / "results" / "sonuclar.sqlite")
     code = main(["--tickers", "AAPL", "--strategies", "all", "--start", "2023-01-01", "--end", "2028-12-31",

@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.indicators import formula, registry
-from stratlab.indicators.moving_averages import sma
+from vela.indicators import formula, registry
+from vela.indicators.moving_averages import sma
 
 
 @pytest.fixture
@@ -110,7 +110,7 @@ def test_unknown_column_raises_value_error(prices):
 
 
 def test_default_formula_dir_is_repo_root(monkeypatch, tmp_path):
-    monkeypatch.delenv("STRATLAB_GOSTERGE_DIR", raising=False)
+    monkeypatch.delenv("VELA_GOSTERGE_DIR", raising=False)
     monkeypatch.chdir(tmp_path)  # çalışma klasörü depo dışında olsa da depo kökündeki klasöre bakılır
     assert formula._REPO_ROOT.joinpath("pyproject.toml").is_file()
 

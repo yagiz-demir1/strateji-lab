@@ -1,7 +1,7 @@
 // G-112: sweep-grid.js (node --test): parametre ızgarasını metinden okuma ve koddan öneri.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseGrid, suggestGrid, comboCount } from '../../src/stratlab/web/static/js/sweep-grid.js';
+import { parseGrid, suggestGrid, comboCount } from '../../src/vela/web/static/js/sweep-grid.js';
 
 test('parseGrid: virgüllü liste ve başlangıç:bitiş:adım aralığı', () => {
   assert.deepEqual(parseGrid('hizli=10,20; yavas=50:150:50'), { grid: { hizli: [10, 20], yavas: [50, 100, 150] }, error: null });

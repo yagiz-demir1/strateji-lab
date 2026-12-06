@@ -8,9 +8,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-fx = pytest.importorskip("stratlab.data.fx")
+fx = pytest.importorskip("vela.data.fx")
 
-from stratlab.ui.logic import run_selected  # noqa: E402
+from vela.ui.logic import run_selected  # noqa: E402
 
 DAYS = pd.bdate_range("2024-01-01", periods=60, name="date")
 START, END = "2024-01-01", "2024-04-01"

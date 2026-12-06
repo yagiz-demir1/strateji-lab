@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stratlab.engine.backtest import run_backtest
-from stratlab.metrics.basic import sharpe
+from vela.engine.backtest import run_backtest
+from vela.metrics.basic import sharpe
 
 
 def test_run_backtest_with_cash():
@@ -124,7 +124,7 @@ def test_cash_returns_nan_raises():
 
 def test_sharpe_all_cash_strategy_is_near_zero():
     """Hep nakitte duran strateji: fazla getiri sadece yuvarlama gürültüsü, Sharpe ≈ 0."""
-    from stratlab.data.rates import daily_cash_returns
+    from vela.data.rates import daily_cash_returns
 
     idx = pd.bdate_range("2024-01-01", periods=260)
     rates = pd.Series([40.0, 30.0], index=pd.to_datetime(["2023-12-01", "2024-06-01"]))

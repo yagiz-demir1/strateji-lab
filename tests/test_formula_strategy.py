@@ -7,10 +7,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import stratlab.strategies  # noqa: F401
-from stratlab.experiments.runner import run_experiment
-from stratlab.strategies import registry
-from stratlab.ui.logic import run_selected
+import vela.strategies  # noqa: F401
+from vela.experiments.runner import run_experiment
+from vela.strategies import registry
+from vela.ui.logic import run_selected
 
 
 def _make_frame(close_values, start="2024-01-01"):
