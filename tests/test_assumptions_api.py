@@ -158,3 +158,45 @@ def test_batch_rows_use_the_same_assumptions(make):
     assert body["assumptions"] == {"execution": "next_open", "borrow_bps": 0.0, "currency": "USD", "cash": "none"}
     assert body["summary"]["portfolio"]["total_return"] != pytest.approx(plain["summary"]["portfolio"]["total_return"])
     assert any("Portföy" in note for note in body["notes"])
+
+
+def late_fx(ticker, start, end):
+    """Kur 2019'da başlıyor; hisse 2016'dan (gerçekte BIST 2000, USDTRY 2005)."""
+    data = frame(ticker)
+    return data[data.index >= "2019-01-01"] if ticker == "USDTRY=X" else data
+
+
+def test_usd_measure_starts_when_the_fx_data_starts(make):
+    """Gerçek veri (06.12): kur sonra başlıyorsa test 400 vermez; ölçüm kurun ilk gününden başlar ve not düşülür."""
+    client = make(late_fx)
+    body = run(client, currency="USD").json()
+    assert first_day(body) == "2019-01-01"
+    assert any("2019-01-01" in note and "USDTRY=X" in note for note in body["notes"])
+    garan = frame("GARAN.IS")  # strateji bütün veriyi görür (göstergeler ısınır); ölçüm kurun ilk gününden
+    window = garan.loc["2019-01-01":]
+    want = expected_from(garan, MA, close=window["close"] / frame("USDTRY=X")["close"].loc["2019-01-01":])
+    assert body["metrics"]["total_return"] == pytest.approx(want["total_return"])
+    assert first_day(run(client).json()) == "2016-01-01"  # yerel ölçümde dönem kısalmaz
+
+
+def test_batch_keeps_symbols_whose_fx_data_starts_later(make):
+    client = make(late_fx)
+    watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
+    body = client.post("/api/strategy/batch", headers=OWN, json={
+        "code": MA, "universe": "İkili", "cost_bps": 10, "assumptions": {"currency": "USD"}}).json()
+    assert sorted(row["symbol"] for row in body["rows"]) == ["AKBNK.IS", "GARAN.IS"]
+    assert any("USDTRY=X" in note and "2019-01-01" in note for note in body["notes"])
+
+
+def test_the_dollar_rate_itself_is_not_measured_in_dollars(make):
+    response = run(make(), symbol="USDTRY=X", currency="USD")
+    assert response.status_code == 400 and "sabit" in response.json()["detail"]
+
+
+def expected_from(prices, code, close):
+    positions = compile_strategy(code).positions(prices).loc[close.index]
+    return equity_metrics(run_backtest(close, positions, cost_bps=10)["equity"])
+
+
+def first_day(body):
+    return pd.Timestamp(body["equity"][0]["time"], unit="s").date().isoformat()

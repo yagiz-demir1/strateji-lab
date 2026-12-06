@@ -105,6 +105,39 @@ def usd_per_unit(symbol: str, index: pd.DatetimeIndex, read_daily: Callable[[str
     return aligned
 
 
+def usd_window(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
+               read_daily: Callable[[str], pd.DataFrame]) -> tuple[pd.DataFrame, str | None]:
+    """USD ölçümünde fiyatları kurun ilk gününden başlatır (gerçek veri 06.12: BIST 2000, USDTRY 2005).
+
+    Dönem kısaldıysa (fiyatlar, not) döner; kısalmadıysa not None. Sembol kendi para biriminin dolar kuruysa
+    (ör. USDTRY=X) ValueError: USD'ye çevrilince sabit 1 olur. Kur hiç yoksa fiyatlar aynen döner (hatayı `measured` verir).
+    """
+    if assumptions.currency != "USD" or prices.empty:
+        return prices, None
+    currency = symbol_currency(symbol)
+    if currency == "USD" or currency not in FX_SYMBOLS:
+        return prices, None
+    fx_symbol = FX_SYMBOLS[currency][0]
+    if symbol == fx_symbol:
+        raise ValueError(f"{symbol} doların {currency} karşılığı; USD bazında ölçülünce sabit 1 olur. "
+                         "Para birimi olarak 'yerel'i seçin.")
+    try:
+        fx = read_daily(fx_symbol)
+    except Exception:
+        return prices, None
+    if fx.empty or prices.index[0] >= fx.index[0]:
+        return prices, None
+    first = fx.index[0]
+    trimmed = prices[prices.index >= first]
+    if trimmed.empty:
+        raise ValueError(f"{symbol}: kur verisi ({fx_symbol}) {first.date().isoformat()} tarihinde başlıyor; "
+                         "bu tarihten sonra fiyat yok, USD'ye çevrilemez.")
+    trimmed.attrs = dict(prices.attrs)
+    note = (f"USD ölçümü {first.date().isoformat()} tarihinde başladı: kur verisi ({fx_symbol}) o gün başlıyor, "
+            f"önceki {len(prices) - len(trimmed)} gün USD'ye çevrilemez.")
+    return trimmed, note
+
+
 def measure_currency(symbol: str, assumptions: Assumptions) -> str:
     """Sonucun ölçüldüğü para birimi: USD ölçümünde USD, yoksa varlığın parası."""
     return "USD" if assumptions.currency == "USD" else symbol_currency(symbol)

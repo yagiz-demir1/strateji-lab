@@ -23,7 +23,7 @@ from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import check_code, run_strategy_code_grid
 from stratlab.ui.saved_strategies import MAX_CODE
 from stratlab.validation.code_sweep import sweep_report
-from stratlab.web.assumptions import Assumptions, measure_currency, measured
+from stratlab.web.assumptions import Assumptions, measure_currency, measured, usd_window
 from stratlab.web.history_api import remember
 from stratlab.web.real_returns import inflation_between, real_return
 from stratlab.web.research_api import final_boundary
@@ -91,8 +91,12 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             raise HTTPException(400, f"{body.symbol} için geliştirme döneminde veri yok.")
 
         try:
+            # USD ölçümünde dönem kurun ilk gününden başlar (gerçek veri 06.12); tarama bu dönemde yapılır.
+            development, window_note = usd_window(development, body.symbol, body.assumptions, read_daily)
             result = run_grid(body.code, development, combos)
             close, options, risk_free, notes = measured(development, body.symbol, body.assumptions, read_daily)
+            if window_note:
+                notes.insert(0, window_note)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe'lar faize göre ölçülür.

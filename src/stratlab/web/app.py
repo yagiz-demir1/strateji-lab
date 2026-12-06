@@ -54,7 +54,7 @@ from stratlab.metrics import equity_metrics, finite_or_none, hit_rate, trade_cou
 from stratlab.results.db import count_trials, log_trial
 from stratlab.strategies.sandbox import run_strategy_code
 from stratlab.validation.holdout import holdout_start, split_holdout
-from stratlab.web.assumptions import Assumptions, measure_currency, measured
+from stratlab.web.assumptions import Assumptions, measure_currency, measured, usd_window
 from stratlab.web.batch_api import register_batch_routes
 from stratlab.web.builder_api import register_builder_routes
 from stratlab.web.status_api import register_status_routes
@@ -568,11 +568,15 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             raise HTTPException(400, str(exc)) from None
 
         prices = period_prices
-        positions = result["positions"].loc[prices.index]
         try:  # G-111: ölçüm serileri (USD çevrimi, açılış fiyatı); strateji yukarıda yerel fiyatı gördü
+            # USD ölçümünde dönem kurun ilk gününden başlar (strateji bütün veriyi gördü: göstergeler ısınır).
+            prices, window_note = usd_window(prices, body.symbol, body.assumptions, read_daily)
             close, options, risk_free, notes = measured(prices, body.symbol, body.assumptions, read_daily)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
+        positions = result["positions"].loc[prices.index]
+        if window_note:
+            notes.insert(0, window_note)
         # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe faize göre ölçülür (risk_free).
         equity = run_backtest(close, positions, cost_bps=body.cost_bps, **options)["equity"]
         benchmark = run_buy_and_hold(close, cost_bps=body.cost_bps, **options)["equity"]
