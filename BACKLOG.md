@@ -106,6 +106,22 @@ Program gerçek işlem yapmaz (Yağız, 06.12): sadece takip, izleme ve strateji
 
 **Örnek girdi → çıktı:** `record_result(db, {...})` → `1`; `list_results(db)[0]["strategy"]` → `"Ortalama kesişimi"`; `comparison(db, [1])[0]["excess_return"]` → `0.12`.
 
+## [x] G-114: İzleme listesinde son fiyat ve günlük değişim
+
+**Yapan:** Claude (Yağız onayı, 06.12). Ajan bu görevi almaz.
+
+**Hedef:** Sağ paneldeki listede her sembolün yanında son kapanış fiyatı ve günlük değişimi görünsün (takip ve izleme).
+
+**Bitme şartı (test):**
+- API `GET /api/quotes?symbols=A,B,C` (`src/stratlab/web/quotes_api.py`, `tests/test_quotes_api.py`): her sembol için `{symbol, close, prev_close, change, date}`; `change` = son kapanış / önceki kapanış − 1. Veri grafiğin kullandığı depodan (gerekirse yenilenir). Verisi alınamayan sembol `close: null` ve `error` ile döner; diğerleri etkilenmez. Bilinmeyen sembol reddedilmez, hata satırı olur. En fazla 60 sembol; boş liste 422.
+- Ekran (`tests/tarayici/test_listelerim.py`): liste satırında fiyat ve renkli yüzde değişim; liste ya da sembol değişince korunur; fiyatlar gelmeden liste kullanılabilir (satırlar hemen çizilir, fiyatlar sonradan dolar); kullanıcı listelerinde de görünür.
+
+**Dokunulacak dosyalar:** `src/stratlab/web/quotes_api.py`, `src/stratlab/web/app.py`, `src/stratlab/web/static/js/list-panel.js`, `src/stratlab/web/static/js/api.js`, `src/stratlab/web/static/js/state.js`, `src/stratlab/web/static/index.html`, `src/stratlab/web/static/css/app.css`, `tests/test_quotes_api.py`, `tests/tarayici/test_listelerim.py`
+
+**Kapsam dışı:** Canlı (gün içi) fiyat, kendiliğinden yenileme, değişime göre sıralama, fiyat alarmı.
+
+**Örnek girdi → çıktı:** `GET /api/quotes?symbols=THYAO.IS` → `[{"symbol": "THYAO.IS", "close": 158.82, "prev_close": 151.61, "change": 0.0475, "date": "2026-11-27"}]`.
+
 ## [x] G-115: Dış veri katmanı: yayın tarihli makro seriler (`data/macro.py`)
 
 **Hedef:** Enflasyon gibi dış seriler **yayın tarihiyle** saklansın ve "o gün bilinen değer" sorulabilsin; böylece testler ve ileride nedensellik sınamaları geleceğe bakmaz. Sermaye eğrisi enflasyondan arındırılabilsin (reel getiri). Bu görev saf Python katmanını yazar; gerçek veriyi indiren iş akışı ve ekran ayrı görevde (Claude).

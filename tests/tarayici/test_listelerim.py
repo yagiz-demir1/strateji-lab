@@ -118,3 +118,39 @@ def test_save_error_keeps_server_state(app):
     app.page.unroute("**/api/watchlists/**")
     assert server_lists(app) == {"Hatalı": []}
     assert all(problem.startswith("500 ") or "500" in problem for problem in app.problems), app.problems
+
+
+# --- G-114: son fiyat ve günlük değişim ---------------------------------------------------------------
+
+def quotes_filled(app, count):
+    app._wait("""(n) => [...document.querySelectorAll('#sembol-listesi li[data-sembol]')]
+                   .filter((li) => li.querySelector('.fiyat').textContent.trim() !== '').length >= n""",
+              count, 30_000, f"En az {count} satırda fiyat görünmedi")
+
+
+def test_list_rows_show_last_price_and_daily_change(app):
+    app.open()
+    total = app.page.locator(ROWS).count()
+    assert total >= 10  # satırlar fiyatlar gelmeden çizilir
+    quotes_filled(app, total)
+    first = app.page.locator(ROWS).first
+    symbol = first.get_attribute("data-sembol")
+    quote = app.page.evaluate("(s) => fetch('/api/quotes?symbols=' + encodeURIComponent(s)).then((r) => r.json())", symbol)[0]
+    price = first.locator(".fiyat").inner_text()
+    change = first.locator(".degisim").inner_text()
+    assert price == f"{quote['close']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")  # 1.234,56
+    assert change.startswith("+%" if quote["change"] > 0 else "-%" if quote["change"] < 0 else "%")
+    expected_tone = "yukari" if quote["change"] > 0 else "asagi" if quote["change"] < 0 else ""
+    assert expected_tone in (first.locator(".degisim").get_attribute("class") or "")
+
+    create_list(app, "Fiyatlı")  # kullanıcı listesinde de görünür
+    app.page.click("#listeye-ekle")
+    app.page.wait_for_selector(f'{ROWS}[data-sembol="{chart_symbol(app)}"]')
+    quotes_filled(app, 1)
+    app.page.click(f"{CHIPS} button:text-is('BIST 30')")  # listeye dönünce fiyatlar hemen (bellekten) yazılır
+    app.page.wait_for_selector(f'{ROWS}[data-sembol="{symbol}"]')
+    assert app.page.locator(ROWS).first.locator(".fiyat").inner_text() == price
+    app.page.click(f"{CHIPS} button:text-is('Fiyatlı')")
+    app.page.click("#listeyi-sil")
+    app.page.click("#listeyi-sil")
+    assert app.problems == []

@@ -147,3 +147,6 @@ export const fetchHistoryItem = (id) => getJson(`/api/history/${id}`);
 export const deleteHistoryItem = (id) => sendJson('DELETE', `/api/history/${id}`);
 export const compareHistory = (ids) => sendJson('POST', '/api/history/compare', { ids });
 
+// G-114: izleme listesi için son kapanış ve günlük değişim (gecikmeli günlük veri).
+export const fetchQuotes = (symbols) => getJson(`/api/quotes?symbols=${encodeURIComponent(symbols.join(','))}`);
+
