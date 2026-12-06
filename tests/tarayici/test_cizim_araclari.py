@@ -84,15 +84,28 @@ def tool(app):
     return app.page.get_attribute("#grafik", "data-cizim-araci")
 
 
+LINE_TOOLS = {"trend", "isin", "uzatilmis", "yatay", "yatay-isin", "dikey", "kanal"}
+
+
+def pick(app, kind):
+    """Aracı seçer; çizgi türleri soldaki "Çizgiler" düğmesinin menüsünde (06.12)."""
+    if kind in LINE_TOOLS:
+        app.page.click("#cizgi-menusu-dugmesi")
+        app.page.wait_for_selector("#cizgi-menusu", state="visible")
+    app.page.click(f'[data-arac="{kind}"]')
+    if kind in LINE_TOOLS:
+        assert app.page.is_hidden("#cizgi-menusu")  # seçince menü kapanır
+
+
 def add_level(app, y=250):
-    app.page.click('[data-arac="yatay"]')
+    pick(app, "yatay")
     click(app, 500, y)
 
 
 def test_trend_line_two_clicks_snaps_to_candles_and_survives_reload(app):
     app.open()
     wait_count(app, 0)
-    app.page.click('[data-arac="trend"]')
+    pick(app, "trend")
     assert tool(app) == "trend" and app.page.get_attribute('[data-arac="trend"]', "aria-pressed") == "true"
 
     click(app, 300, 220)
@@ -137,7 +150,7 @@ def test_horizontal_line_is_dragged_selected_and_deleted(app):
 
 def test_escape_cancels_a_trend_line_in_progress(app):
     app.open()
-    app.page.click('[data-arac="trend"]')
+    pick(app, "trend")
     click(app, 300, 220)
     app.page.keyboard.press("Escape")
     assert tool(app) == "imlec"
@@ -221,7 +234,7 @@ def test_dragging_a_drawing_does_not_pan_but_empty_area_still_pans(app):
 
 def test_channel_needs_three_clicks(app):
     app.open()
-    app.page.click('[data-arac="kanal"]')
+    pick(app, "kanal")
     click(app, 300, 300)
     click(app, 600, 200)
     wait_count(app, 0)  # iki tıklama: taban çizgisi, kanal henüz bitmedi
@@ -236,7 +249,7 @@ def test_channel_needs_three_clicks(app):
 def test_fib_measure_and_rectangle_need_two_clicks(app):
     app.open()
     for number, kind in enumerate(("fib", "olcum", "dikdortgen"), 1):
-        app.page.click(f'[data-arac="{kind}"]')
+        pick(app, kind)
         click(app, 250 + 100 * number, 320)
         click(app, 320 + 100 * number, 180)
         wait_count(app, number)
@@ -252,7 +265,7 @@ def wait_text_box(app):
 
 def test_text_tool_enter_saves_escape_cancels_and_double_click_edits(app):
     app.open()
-    app.page.click('[data-arac="metin"]')
+    pick(app, "metin")
     click(app, 400, 200)
     wait_text_box(app)
     app.page.keyboard.type("Destek")
@@ -261,7 +274,7 @@ def test_text_tool_enter_saves_escape_cancels_and_double_click_edits(app):
     assert saved(app, count=1)[0]["text"] == "Destek"
     assert app.page.locator("#cizim-metin-girisi").count() == 0
 
-    app.page.click('[data-arac="metin"]')
+    pick(app, "metin")
     click(app, 400, 300)
     wait_text_box(app)
     app.page.keyboard.type("iptal")
@@ -288,7 +301,7 @@ def test_magnet_snaps_price_to_open_high_low_or_close(app):
     app.open()
     app.page.click("#cizim-miknatis")
     assert app.page.get_attribute("#cizim-miknatis", "aria-pressed") == "true"
-    app.page.click('[data-arac="yatay"]')
+    pick(app, "yatay")
     click(app, 640, 237)
     wait_count(app, 1)
     [drawing] = saved(app, count=1)
@@ -297,4 +310,67 @@ def test_magnet_snaps_price_to_open_high_low_or_close(app):
     bar = next(c for c in candles if c["time"] == point["time"])
     assert point["price"] in (bar["open"], bar["high"], bar["low"], bar["close"])
     app.page.click("#cizim-miknatis")  # kapat (ayar bu tarayıcıda saklanır)
+    assert app.problems == []
+
+
+def test_line_menu_offers_rays_and_vertical_lines(app):
+    """06.12: tek "Çizgiler" düğmesi küçük bir menü açar; ışın, uzatılmış çizgi, yatay ışın ve dikey çizgi çizilir."""
+    app.open()
+    app.page.click("#cizgi-menusu-dugmesi")
+    items = app.page.locator("#cizgi-menusu [data-arac]")
+    assert [items.nth(i).get_attribute("data-arac") for i in range(items.count())] == [
+        "trend", "isin", "uzatilmis", "yatay", "yatay-isin", "dikey", "kanal"]
+    app.page.keyboard.press("Escape")
+    assert app.page.is_hidden("#cizgi-menusu")
+
+    pick(app, "isin")
+    assert tool(app) == "isin" and app.page.get_attribute("#cizgi-menusu-dugmesi", "aria-pressed") == "true"
+    assert app.page.get_attribute("#cizgi-menusu-dugmesi", "data-secim") == "isin"
+    click(app, 300, 250)
+    click(app, 400, 200)
+    wait_count(app, 1)
+    pick(app, "uzatilmis")
+    click(app, 300, 100)
+    click(app, 400, 105)
+    pick(app, "yatay-isin")
+    click(app, 350, 300)
+    pick(app, "dikey")
+    click(app, 650, 280)
+    wait_count(app, 4)
+    kinds = [(d["type"], len(d["points"])) for d in saved(app, count=4)]
+    assert kinds == [("isin", 2), ("uzatilmis", 2), ("yatay-isin", 1), ("dikey", 1)]
+
+    # Işın ikinci noktanın ötesine uzanır: çizginin devamından tutulup seçilir.
+    app.page.keyboard.press("Escape")  # seçim kalkar
+    assert app.page.get_attribute("#grafik", "data-secili-cizim") == ""
+    click(app, 480, 160)  # (300,250)→(400,200) doğrusunun devamı
+    first = saved(app, count=4)[0]
+    assert app.page.get_attribute("#grafik", "data-secili-cizim") == first["id"]
+    assert app.problems == []
+
+
+def test_selected_drawing_color_and_width_can_be_changed(app):
+    """06.12: seçili çizimin rengi ve kalınlığı üstteki küçük çubuktan değişir ve kaydedilir."""
+    app.open()
+    assert app.page.is_hidden("#cizim-stili")
+    add_level(app, 250)
+    wait_count(app, 1)
+    app.page.wait_for_selector("#cizim-stili", state="visible")  # yeni çizim seçili gelir
+    app.page.click('#cizim-stili [data-renk="#ef5350"]')
+    app.page.click('#cizim-stili [data-kalinlik="4"]')
+    for _ in range(50):
+        [drawing] = saved(app, count=1)
+        if drawing.get("width") == 4 and drawing["color"] == "#ef5350":
+            break
+        app.page.wait_for_timeout(100)
+    assert drawing["color"] == "#ef5350" and drawing["width"] == 4
+    assert app.page.get_attribute('#cizim-stili [data-kalinlik="4"]', "aria-pressed") == "true"
+
+    app.page.keyboard.press("Escape")
+    assert app.page.is_hidden("#cizim-stili")  # seçim yokken çubuk gizli
+    click(app, 700, 250)
+    app.page.wait_for_selector("#cizim-stili", state="visible")
+    app.page.click("#cizim-stili-sil")
+    wait_count(app, 0)
+    assert app.page.is_hidden("#cizim-stili")
     assert app.problems == []

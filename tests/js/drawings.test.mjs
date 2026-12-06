@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import {
-  barStep, timeToLogical, logicalToTime, distanceToSegment, hitTest,
+  barStep, timeToLogical, logicalToTime, distanceToSegment, hitTest, extendSegment,
 } from '../../src/stratlab/web/static/js/drawing-geometry.js';
 
 const DAY = 86400;
@@ -114,4 +114,29 @@ test('hitTest: yeni türler', () => {
   assert.deepStrictEqual(hitTest(shapes, 800, 290, 6), { id: 'k', part: 2 }); // kanalın üçüncü noktası
   assert.deepStrictEqual(hitTest(shapes, 750, 315, 6), { id: 'k', part: 'body' }); // paralel çizgi (y=315)
   assert.strictEqual(hitTest(shapes, 750, 300, 6), null); // iki çizginin arası
+});
+
+test('extendSegment: ışın ileri, uzatılmış çizgi iki yöne uzar; aynı nokta uzamaz (06.12)', () => {
+  const a = { x: 0, y: 0 };
+  const b = { x: 10, y: 5 };
+  const [s0, s1] = extendSegment(a, b, { length: 100 });
+  assert.deepStrictEqual(s0, a);
+  assert.ok(s1.x > 10 && Math.abs(s1.y - s1.x / 2) < 1e-9); // aynı doğru üzerinde, b'nin ötesinde
+  const [t0, t1] = extendSegment(a, b, { back: true, length: 100 });
+  assert.ok(t0.x < 0 && Math.abs(t0.y - t0.x / 2) < 1e-9 && t1.x > 10);
+  assert.deepStrictEqual(extendSegment(a, { ...a }), [a, a]);
+});
+
+test('hitTest: ışın devamından, yatay ışın sağından, dikey çizgi her yükseklikten tutulur (06.12)', () => {
+  const a = { x: 100, y: 100 };
+  const b = { x: 200, y: 50 };
+  const ray = { id: 'r', type: 'isin', points: [a, b], segment: extendSegment(a, b) };
+  assert.deepStrictEqual(hitTest([ray], 300, 0, 6), { id: 'r', part: 'body' });
+  assert.strictEqual(hitTest([ray], 0, 150, 6), null); // ışın geriye uzanmaz
+  const hray = { id: 'h', type: 'yatay-isin', points: [a] };
+  assert.deepStrictEqual(hitTest([hray], 400, 102, 6), { id: 'h', part: 'body' });
+  assert.strictEqual(hitTest([hray], 50, 100, 6), null);
+  const vline = { id: 'v', type: 'dikey', points: [a] };
+  assert.deepStrictEqual(hitTest([vline], 103, 500, 6), { id: 'v', part: 'body' });
+  assert.strictEqual(hitTest([vline], 120, 100, 6), null);
 });

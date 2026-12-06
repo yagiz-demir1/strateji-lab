@@ -79,6 +79,7 @@ export function hitTest(shapes, x, y, tolerance) {
 function hitShape(shape, x, y, tolerance) {
   const points = shape.points;
   if (shape.type === 'yatay') return Math.abs(y - points[0].y) <= tolerance ? 'body' : null;
+  if (shape.type === 'dikey') return Math.abs(x - points[0].x) <= tolerance ? 'body' : null;
   if (shape.type === 'metin') {
     const box = shape.box;
     const inside = box && x >= box.x - tolerance && x <= box.x + box.width + tolerance
@@ -90,6 +91,11 @@ function hitShape(shape, x, y, tolerance) {
   }
   const [a, b] = points;
   if (shape.type === 'trend') return distanceToSegment(x, y, a.x, a.y, b.x, b.y) <= tolerance ? 'body' : null;
+  if (shape.type === 'yatay-isin') return Math.abs(y - a.y) <= tolerance && x >= a.x - tolerance ? 'body' : null;
+  if (shape.type === 'isin' || shape.type === 'uzatilmis') {
+    const [c, d] = shape.segment;
+    return distanceToSegment(x, y, c.x, c.y, d.x, d.y) <= tolerance ? 'body' : null;
+  }
   if (shape.type === 'kanal') {
     const lines = shape.lines;
     const onLine = [lines.base, lines.parallel].some(([c, d]) => distanceToSegment(x, y, c.x, c.y, d.x, d.y) <= tolerance);
@@ -135,4 +141,21 @@ export function snapToBar(price, bar) {
   if (!bar) return price;
   return [bar.open, bar.high, bar.low, bar.close].reduce((best, value) =>
     (Math.abs(value - price) < Math.abs(best - price) ? value : best));
+}
+
+// --- 06.12: ışın ve uzatılmış çizgi ---------------------------------------------------------------
+
+/**
+ * a → b doğrusunu uzatır: forward b'nin ötesine, back a'nın gerisine. Dönen [başlangıç, bitiş] ekran dışına taşar;
+ * tuval fazlasını kırpar. a ile b aynı noktaysa uzatılmaz.
+ */
+export function extendSegment(a, b, { back = false, forward = true, length = 100000 } = {}) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const size = Math.hypot(dx, dy);
+  if (size === 0) return [{ ...a }, { ...b }];
+  const k = length / size;
+  const start = back ? { x: a.x - dx * k, y: a.y - dy * k } : { x: a.x, y: a.y };
+  const end = forward ? { x: b.x + dx * k, y: b.y + dy * k } : { x: b.x, y: b.y };
+  return [start, end];
 }
