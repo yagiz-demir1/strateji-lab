@@ -157,3 +157,7 @@ export const compareHistory = (ids) => sendJson('POST', '/api/history/compare', 
 // G-114: izleme listesi için son kapanış ve günlük değişim (gecikmeli günlük veri).
 export const fetchQuotes = (symbols) => getJson(`/api/quotes?symbols=${encodeURIComponent(symbols.join(','))}`);
 
+
+export function fetchVersion() {
+  return getJson('/api/surum');
+}
