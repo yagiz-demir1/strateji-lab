@@ -1,7 +1,8 @@
 // Sağ paneldeki listeler: hazır listeler (G-075) ve kendi listelerim (G-105). G-110'da app.js'den ayrıldı.
 
 import { buildLists, displayCode, userLists, chooseList, listNameError } from './lists.js';
-import { fetchWatchlists, saveWatchlist, deleteWatchlist } from './api.js';
+import { fetchWatchlists, saveWatchlist, deleteWatchlist, fetchQuotes } from './api.js';
+import { formatPrice, priceDecimals, percent, tone } from './format.js';
 import { state } from './state.js';
 import { $, span, setStatus, confirmFirst } from './dom.js';
 
@@ -149,7 +150,7 @@ export function renderSymbolList() {
     button.type = 'button';
     button.title = `${item.symbol} · ${item.name}`;
     button.setAttribute('aria-current', String(item.symbol === state.symbol));
-    button.append(span('kod', displayCode(item.symbol)), span('ad', item.name));
+    button.append(span('kod', displayCode(item.symbol)), span('ad', item.name), span('fiyat', ''), span('degisim', ''));
     button.addEventListener('click', () => selectSymbol(item.symbol));
     li.append(button);
     if (list.user) {
@@ -165,6 +166,56 @@ export function renderSymbolList() {
       li.append(remove);
     }
     ul.append(li);
+  }
+  fillQuotes();
+  loadQuotes((list?.symbols ?? []).map((item) => item.symbol));
+}
+
+// --- Son fiyat ve günlük değişim (G-114) --------------------------------------------------------------
+
+const QUOTE_TTL_MS = 5 * 60 * 1000; // gecikmeli günlük veri: 5 dakikada bir yeniden sormak yeter
+const QUOTE_CHUNK = 10; // ilk seferde veri indirilir; küçük parçalar halinde sorulur, gelen satırlar hemen dolar
+const quotes = new Map(); // sembol → { quote, at }
+let quoteRun = 0; // her çizimde artar: eski listenin kalan parçaları sorulmaz
+
+/** Ekrandaki satırlara eldeki fiyatları yazar (satırlar yeniden kurulmaz: kaydırma ve tıklama bozulmaz). */
+function fillQuotes() {
+  for (const li of document.querySelectorAll('#sembol-listesi li[data-sembol]')) {
+    const entry = quotes.get(li.dataset.sembol);
+    const price = li.querySelector('.fiyat');
+    const change = li.querySelector('.degisim');
+    if (!entry || !price || !change) continue;
+    const { quote } = entry;
+    if (quote.close === null) {
+      price.textContent = '–';
+      price.title = quote.error ?? '';
+      change.textContent = '';
+      continue;
+    }
+    const decimals = priceDecimals(state.bySymbol.get(quote.symbol)?.asset_class);
+    price.textContent = formatPrice(quote.close, decimals);
+    price.title = quote.date ? `Son kapanış: ${quote.date}` : '';
+    change.textContent = quote.change === null ? '' : percent(quote.change, true);
+    change.className = `degisim ${tone(quote.change)}`.trim();
+  }
+}
+
+/**
+ * Fiyatı olmayan ya da eskimiş sembolleri sorar; her parça gelince satırlar dolar. Hata listeyi bozmaz.
+ * Parçalar sırayla sorulur (aynı anda tek istek): tarayıcı bir sunucuya en çok 6 bağlantı açar; fiyat istekleri
+ * bunları doldurursa grafiğin kendi isteği bekler. Liste değişirse eski listenin kalan parçaları sorulmaz.
+ */
+async function loadQuotes(symbols) {
+  const run = ++quoteRun;
+  const now = Date.now();
+  const missing = symbols.filter((symbol) => !quotes.has(symbol) || now - quotes.get(symbol).at > QUOTE_TTL_MS);
+  for (let start = 0; start < missing.length; start += QUOTE_CHUNK) {
+    if (run !== quoteRun) return;
+    try {
+      const rows = await fetchQuotes(missing.slice(start, start + QUOTE_CHUNK));
+      for (const quote of rows) quotes.set(quote.symbol, { quote, at: Date.now() });
+      fillQuotes();
+    } catch { /* fiyat gelmezse satır boş kalır; sonraki çizimde yeniden denenir */ }
   }
 }
 

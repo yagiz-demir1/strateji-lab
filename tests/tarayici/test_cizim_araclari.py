@@ -17,12 +17,33 @@ def at(app, x, y):
     return box["x"] + x, box["y"] + y
 
 
+def settle(app):
+    """Grafiğin çizimi yetişsin: fiyat ekseni veri geldikten sonraki ilk karelerde yerleşir.
+
+    Makine yoğunken (CI) tıklama bu yerleşmeden önce gelirse piksel → fiyat dönüşümü eski ölçekle yapılır ve
+    çizim sonradan başka bir yüksekliğe kayar; aynı pikselden tutma denemesi boşa düşer (06.12'de görüldü).
+    """
+    app.page.evaluate("""() => new Promise((resolve) => {
+      let last = null, stable = 0;
+      const check = () => {
+        const box = document.getElementById('grafik').getBoundingClientRect();
+        const now = `${box.width}x${box.height}`;
+        stable = now === last ? stable + 1 : 0;
+        last = now;
+        if (stable >= 3) resolve(); else requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    })""")
+
+
 def click(app, x, y):
+    settle(app)
     app.page.mouse.click(*at(app, x, y))
 
 
 def drag(app, start, end):
     """Basılı sürükleme; grafik kütüphanesi birkaç hareket görmeden kaydırmaya başlamadığı için 10 adım."""
+    settle(app)
     app.page.mouse.move(*at(app, *start))
     app.page.mouse.down()
     app.page.mouse.move(*at(app, *end), steps=10)
