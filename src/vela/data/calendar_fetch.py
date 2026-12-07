@@ -14,9 +14,14 @@ Kaynaklar (hepsi anahtar istemez; 07.12.2026'da GitHub makinesinden denendi):
   2025'te bitiyor). Önce öncü tahmin, sonra kesin değer yazılır; dosyada ilk yazılan kalır.
 - Birleşik Krallık TÜFE: ONS TÜFE bülteninin önceki yayınlar ve son yayın sayfaları (yayın günleri ve sonraki yayın
   günü) ve ONS `D7G7` serisi (yıllık değişim).
+- Türkiye TÜFE (08.12): tarihler TÜİK ulusal veri yayımlama takviminin yıllık listesinden (takvim sayfasının kendi
+  kullandığı JSON; İstanbul saati, açıklanmış ve açıklanacak bültenler), değerler TCMB'nin "Tüketici Fiyatları"
+  sayfasındaki tablodan (TÜİK'in açıkladığı yıllık değişim; anahtarsız EVDS yok).
+- Japonya TÜFE (08.12): tarihler İstatistik Bürosu'nun yayın takviminden ("Schedule of Release", bu yıl ve gelecek
+  yıl), değerler bürosunun uzun dönem CSV'lerinden (genel endeks; yıllık değişim 2025 bazlı seriden, o seride yoksa
+  2020 bazlı seriden hesaplanır). Açıklama saati 08:30 (Tokyo).
 
-Kaynaklarda olmayanlar (sonraki adım): Türkiye ve Japonya TÜFE tarihleri (TÜİK ve Japonya istatistik kurumu sayfaları
-programla okunamıyor), piyasa beklentileri (resmi bir kaynağı yok).
+Kaynaklarda olmayanlar: piyasa beklentileri (resmi bir kaynağı yok).
 
 Güvenlik ağları: bir kaynak okunamaz ya da beklenen biçimde değilse o olayların eski satırları olduğu gibi kalır;
 bir toplantı listesi akla yatkın değilse (ör. yılda 4'ten az toplantı) yazılmaz. Bir kaynağın hatası diğerlerini
@@ -63,7 +68,15 @@ URLS = {
     "ons_onceki": ("https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/consumerpriceinflation/"
                    "previousreleases"),
     "ons_seri": "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23/data",
+    "tuik_takvim": "https://www.tuik.gov.tr/Kurumsal/GetYillikHaberBulteniListesi?yil={year}",
+    "tcmb_tufe": ("https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Enflasyon+Verileri/"
+                  "Tuketici+Fiyatlari"),
+    "jp_takvim": "https://www.stat.go.jp/english/data/cpi/1582.htm",
+    "jp_seri": "https://www.stat.go.jp/data/cpi/{base}/csv/zmi{base}aa.csv",
 }
+TUIK_CPI_TITLE = "Tüketici Fiyat Endeksi (TÜFE)"
+JP_TIME = ("08:30", "Asia/Tokyo")
+JP_BASES = ("2025", "2020")  # yeni baz önce: yıllık değişim o seride hesaplanabiliyorsa oradan
 
 # Karar saatleri (yerel saat; bankaların duyurduğu sabit saat). BoJ'un sabit saati yok: boş kalır.
 DECISION_TIMES = {
@@ -105,6 +118,12 @@ def to_utc(day: str, clock: str, zone: str) -> str:
     """Yerel gün ve saat → UTC saat "SS:DD" (yaz saati dahil). Gün değişmez varsayılır (bütün saatler gündüz)."""
     local = datetime.fromisoformat(f"{day}T{clock}").replace(tzinfo=ZoneInfo(zone))
     return local.astimezone(timezone.utc).strftime("%H:%M")
+
+
+def to_utc_moment(day: str, clock: str, zone: str) -> tuple[str, str]:
+    """Yerel gün ve saat → (UTC gün, UTC saat). Gün değişebilir: Tokyo 08:30 bir önceki günün 23:30'u (UTC)."""
+    moment = datetime.fromisoformat(f"{day}T{clock}").replace(tzinfo=ZoneInfo(zone)).astimezone(timezone.utc)
+    return moment.strftime("%Y-%m-%d"), moment.strftime("%H:%M")
 
 
 def _previous_month(day: str) -> str:
@@ -293,6 +312,91 @@ def _next_month(period: str) -> str:
     year, month = int(period[:4]), int(period[5:7])
     year, month = (year + 1, 1) if month == 12 else (year, month + 1)
     return f"{year:04d}-{month:02d}"
+
+
+def parse_tuik_calendar(text: str, title: str = TUIK_CPI_TITLE) -> list[tuple[str, str, str]]:
+    """TÜİK yıllık bülten listesi (JSON) → (dönem "YYYY-AA", gün, İstanbul saati "SS:DD"), adı `title` olanlar.
+    Açıklanmış (`yayindaOlanlarList`) ve açıklanacak (`yayindaOlmayanlarList`) bültenlerin ikisi de okunur.
+    Satır: {"adi": "Tüketici Fiyat Endeksi (TÜFE)", "donemi": "Kasım 2026", "gTarih": "2026-12-03T10:00:00"}."""
+    data = json.loads(text)
+    if not isinstance(data, dict) or "yayindaOlanlarList" not in data:
+        raise ValueError("TÜİK: takvim listesi beklenen biçimde değil.")
+    out = []
+    for key in ("yayindaOlanlarList", "yayindaOlmayanlarList"):
+        for item in data.get(key) or []:
+            if (item.get("adi") or "").strip() != title:
+                continue
+            found = re.fullmatch(r"(\w+) (\d{4})", (item.get("donemi") or "").strip())
+            moment = re.match(r"(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})", item.get("gTarih") or "")
+            if not (found and moment) or found.group(1).lower() not in TR_MONTHS:
+                continue
+            period = f"{int(found.group(2)):04d}-{TR_MONTHS[found.group(1).lower()]:02d}"
+            out.append((period, moment.group(1), moment.group(2)))
+    return sorted(set(out))
+
+
+def parse_tcmb_cpi(page: str) -> dict[str, float]:
+    """TCMB "Tüketici Fiyatları" tablosu → {"YYYY-AA": yıllık % değişim}. Satır: "11-2026 | 30.08 | 1.11"."""
+    out = {}
+    for month, year, annual in re.findall(r"<td[^>]*>\s*(\d{2})-(\d{4})\s*</td>\s*<td[^>]*>\s*(-?[\d.,]+)\s*</td>", page):
+        out[f"{year}-{month}"] = float(annual.replace(",", "."))
+    if not out:
+        raise ValueError("TCMB: TÜFE tablosu bulunamadı (sayfa biçimi değişmiş olabilir).")
+    return out
+
+
+def parse_jp_schedule(page: str) -> list[tuple[str, str]]:
+    """Japonya TÜFE yayın takvimi → (dönem, yayın günü). Tablonun ilk iki sütunu (Japonya): "December, 2025" |
+    "January 23, 2026"; yıl yazılmayan satırlar bir önceki satırın yılını sürdürür ("January, 2026" | "February 20")."""
+    table = re.search(r'<table[^>]*class="datatable".*?</table>', page, re.S)
+    if not table:
+        raise ValueError("Japonya: yayın takvimi tablosu bulunamadı (sayfa biçimi değişmiş olabilir).")
+    out = []
+    survey_year = release_year = None
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table.group(0), re.S):
+        cells = [_text(cell) for cell in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+        if len(cells) < 2:
+            continue
+        survey = re.fullmatch(r"([A-Za-z]+),?\s*(\d{4})?", cells[0])
+        release = re.fullmatch(r"([A-Za-z]+)\s+(\d{1,2})(?:,\s*(\d{4}))?", cells[1])
+        if not (survey and release):
+            continue
+        survey_year = int(survey.group(2)) if survey.group(2) else survey_year
+        release_year = int(release.group(3)) if release.group(3) else release_year
+        if survey_year is None or release_year is None:
+            continue
+        month = _month(survey.group(1))
+        if month == 1 and not survey.group(2) and out and out[-1][0].endswith("-12"):
+            survey_year += 1  # Aralık'tan sonra yılı yazılmamış Ocak
+        release_month = _month(release.group(1))
+        if not release.group(3) and out and release_month < int(out[-1][1][5:7]):
+            release_year += 1
+        out.append((f"{survey_year:04d}-{month:02d}", date(release_year, release_month, int(release.group(2))).isoformat()))
+    if not out:
+        raise ValueError("Japonya: yayın takviminde satır okunamadı.")
+    return out
+
+
+def parse_jp_index(text: str) -> dict[str, float]:
+    """İstatistik Bürosu uzun dönem CSV'si → {"YYYY-AA": genel endeks}. Veri satırları "202610,103.052,..."
+    (ilk sütun yıl-ay, ikincisi "All items"); üstteki başlık satırları atlanır."""
+    out = {}
+    for line in text.splitlines():
+        found = re.match(r"\s*(\d{4})(\d{2})\s*,\s*([\d.]+)\s*,", line)
+        if found:
+            out[f"{found.group(1)}-{found.group(2)}"] = float(found.group(3))
+    if not out:
+        raise ValueError("Japonya: endeks dosyasında aylık değer yok.")
+    return out
+
+
+def yoy_from_bases(indexes: list[dict[str, float]], period: str) -> str:
+    """Yıllık değişim, iki ayı da içeren ilk seriden (yeni baz önce)."""
+    for index in indexes:
+        value = yoy(index, period)
+        if value:
+            return value
+    return ""
 
 
 # ---------- değer serileri ----------
@@ -531,6 +635,40 @@ def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] 
         return release_rows("uk_tufe", releases, lambda p: level(values, p),
                             lambda p: level(values, _previous_month(p + "-01")), today)
     attempt("uk_tufe", uk_cpi, ("uk_tufe",))
+
+    def tr_cpi() -> list[dict]:
+        found: set[tuple[str, str, str]] = set()
+        for year in range(int(HISTORY_START[:4]), int(today[:4]) + 2):
+            try:
+                found.update(parse_tuik_calendar(fetch(URLS["tuik_takvim"].format(year=year))))
+            except (OSError, ValueError) as exc:
+                if year == int(today[:4]):
+                    raise
+                log(f"uyarı tr_tufe: {year} takvimi okunamadı ({exc})")
+        if not found:
+            raise ValueError("TÜİK takviminde TÜFE bülteni bulunamadı.")
+        values = parse_tcmb_cpi(fetch(URLS["tcmb_tufe"]))
+        releases = [(p, day, to_utc(day, clock, "Europe/Istanbul")) for p, day, clock in sorted(found)]
+        # TÜİK yıllık değişimi iki ondalıkla açıklar (ör. 30.08): yuvarlanmadan yazılır.
+        two = lambda p: _number(values[p], 2) if p in values else ""  # noqa: E731
+        return release_rows("tr_tufe", releases, two, lambda p: two(_previous_month(p + "-01")), today)
+    attempt("tr_tufe", tr_cpi, ("tr_tufe",))
+
+    def jp_cpi() -> list[dict]:
+        schedule = parse_jp_schedule(fetch(URLS["jp_takvim"]))
+        indexes = []
+        for base in JP_BASES:
+            try:
+                indexes.append(parse_jp_index(fetch(URLS["jp_seri"].format(base=base))))
+            except (OSError, ValueError) as exc:
+                log(f"uyarı jp_tufe: {base} bazlı seri okunamadı ({exc})")
+        if not indexes:
+            raise ValueError("Japonya: endeks serisi okunamadı.")
+        # Satırın günü UTC günüdür (ekran `date` + `time_utc`'yi UTC an olarak okur): 08:30 Tokyo = önceki gün 23:30.
+        releases = [(p, *to_utc_moment(day, *JP_TIME)) for p, day in schedule]
+        return release_rows("jp_tufe", releases, lambda p: yoy_from_bases(indexes, p),
+                            lambda p: yoy_from_bases(indexes, _previous_month(p + "-01")), today)
+    attempt("jp_tufe", jp_cpi, ("jp_tufe",))
 
     if errors:
         log(f"okunamayan kaynaklar: {', '.join(errors)}")

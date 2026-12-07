@@ -882,3 +882,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 
 - **Karar:** Tek strateji testinin sonucu, Karşılaştır'daki hesapla (`history.comparison`) aynı deflated Sharpe'ı ve hesaba giren deneme sayısını da döndürür; notlarda 0,95 eşiğine göre yorumlanır. Geçmişte aynı dönemde iki kayıt yoksa hesaplanmaz.
 - **Neden:** Yağız (07.12) aşırı uyum kontrolünü onayladı. Kayıt, deneme sayımı ve ayrılmış final dönemi zaten vardı; tek testte sadece deneme sayısı uyarısı görünüyordu, şans düzeltmesi görünmüyordu.
+
+## 2026-12-08 · BIST finansal tabloları İş Yatırım'dan
+
+- Yahoo'da BIST tabloları eksik ve eski (THYAO'da son kayıt 2022). İş Yatırım'ın mali tablo verisi anahtarsız, KAP'a gönderilen tabloların aynısı ve güncel (2026 9 ay dahil). `.IS` hisselerinde önce İş Yatırım, okunamazsa Yahoo.
+- Hisse başı kâr İş Yatırım'da yuvarlanmış (0) geliyor: net kâr / ödenmiş sermaye ile hesaplanır (BIST'te pay başı nominal 1 TL). FAVÖK = brüt kâr − pazarlama − genel yönetim − Ar-Ge + amortisman.
+- Grup seçimi: en yeni yılı dolu grup (AKGRT'de konsolide tablo 2023'te kalmış).
