@@ -88,3 +88,55 @@ def test_update_keeps_old_rows_of_a_broken_source(tmp_path):
     after = calendar.load(path)
     assert [r for r in after if r["event"] == "tcmb_faiz"] == before
     assert any(r["event"] == "fed_faiz" for r in after)
+
+
+def test_turkey_cpi_dates_from_tuik_calendar_and_values_from_tcmb():
+    """08.12: TÜİK takviminden tarih (İstanbul 10:00 → 07:00 UTC), TCMB tablosundan yıllık değişim."""
+    releases = cf.parse_tuik_calendar(page("tuik_takvim_2026.json"))
+    assert releases[0] == ("2025-12", "2026-01-05", "10:00") and releases[-1] == ("2026-11", "2026-12-03", "10:00")
+    assert len(releases) == 12  # üretici fiyatları ve başka bültenler alınmaz
+    values = cf.parse_tcmb_cpi(page("tcmb_tufe.html"))
+    assert values["2026-11"] == 30.08 and values["2024-05"] == 75.45
+    rows, refreshed = cf.collect(fake_fetch(), TODAY, log=lambda _: None)
+    assert "tr_tufe" in refreshed
+    by_id = {r["id"]: r for r in rows}
+    nov = by_id["tr_tufe:2026-11"]
+    assert (nov["date"], nov["time_utc"], nov["actual"], nov["previous"]) == ("2026-12-03", "07:00", "30.08", "29.77")
+    assert by_id["tr_tufe:2023-12"]["date"] == "2024-01-03"  # 2024 takviminden
+    assert nov["country"] == "TR" and nov["category"] == "enflasyon"
+
+
+def test_turkey_cpi_parsers_reject_changed_pages():
+    with pytest.raises(ValueError):
+        cf.parse_tuik_calendar("[]")
+    with pytest.raises(ValueError):
+        cf.parse_tcmb_cpi("<html>bakım</html>")
+
+
+def test_japan_cpi_schedule_and_values():
+    """08.12: Japonya takvimi (yılı yazılmayan satırlar) ve yıllık değişim (önce 2025 bazlı seri)."""
+    schedule = cf.parse_jp_schedule(page("jp_takvim.html"))
+    assert schedule[0] == ("2025-12", "2026-01-23")
+    assert ("2026-01", "2026-02-20") in schedule and ("2026-11", "2026-12-18") in schedule
+    assert ("2026-12", "2027-01-22") in schedule and schedule[-1] == ("2027-02", "2027-03-19")
+    index_2025 = cf.parse_jp_index(page("jp_zmi2025aa.csv"))
+    index_2020 = cf.parse_jp_index(page("jp_zmi2020aa.csv"))
+    assert index_2025["2026-10"] == 103.052 and "2024-12" not in index_2025
+    # Ekim 2026: 103.052 / 100.708 - 1 = %2.33 (2025 bazı); 2020 bazında %2.43 çıkardı.
+    assert cf.yoy_from_bases([index_2025, index_2020], "2026-10") == "2.3"
+    # Aralık 2025: 2025 bazlı seride bir yıl öncesi yok → 2020 bazı: 113.012 / 110.659 - 1 = %2.13
+    assert cf.yoy_from_bases([index_2025, index_2020], "2025-12") == "2.1"
+    with pytest.raises(ValueError):
+        cf.parse_jp_schedule("<html></html>")
+
+
+def test_japan_release_time_moves_to_previous_utc_day():
+    """Tokyo 08:30 = önceki gün 23:30 UTC; ekran `date` + `time_utc`'yi UTC an olarak okur."""
+    assert cf.to_utc_moment("2026-11-20", "08:30", "Asia/Tokyo") == ("2026-11-19", "23:30")
+    rows, _ = cf.collect(fake_fetch(), TODAY, log=lambda _: None)
+    by_id = {r["id"]: r for r in rows}
+    october = by_id["jp_tufe:2026-10"]
+    assert (october["date"], october["time_utc"], october["actual"], october["previous"]) == (
+        "2026-11-19", "23:30", "2.3", "2.1")
+    upcoming = by_id["jp_tufe:2026-11"]
+    assert (upcoming["date"], upcoming["actual"]) == ("2026-12-17", "")  # henüz açıklanmadı

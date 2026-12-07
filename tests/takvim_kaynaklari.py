@@ -24,6 +24,13 @@ def fixture_map() -> dict[str, str]:
         urls[cf.URLS["bis"].format(area=area)] = f"bis_{area.lower()}.csv"
     for code in ("CPIAUCNS", "PAYEMS", "UNRATE"):
         urls[cf.URLS["fred_seri"].format(code=code)] = f"fred_{code.lower()}.csv"
+    # 08.12: Türkiye ve Japonya TÜFE (bilgisayardan indirildi; TÜİK listesi sadece TÜFE ve birkaç başka satıra indirildi)
+    for year in ("2024", "2025", "2026"):
+        urls[cf.URLS["tuik_takvim"].format(year=year)] = f"tuik_takvim_{year}.json"
+    urls[cf.URLS["tcmb_tufe"]] = "tcmb_tufe.html"
+    urls[cf.URLS["jp_takvim"]] = "jp_takvim.html"
+    for base in cf.JP_BASES:
+        urls[cf.URLS["jp_seri"].format(base=base)] = f"jp_zmi{base}aa.csv"
     return urls
 
 

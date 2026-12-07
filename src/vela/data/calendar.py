@@ -60,6 +60,11 @@ EVENTS = {event.code: event for event in (
           "https://ec.europa.eu/eurostat/web/main/news/release-calendar", revised=True),
     Event("uk_tufe", "GB", "enflasyon", "Birleşik Krallık TÜFE (yıllık)", "%", "ONS",
           "https://www.ons.gov.uk/releasecalendar"),
+    Event("tr_tufe", "TR", "enflasyon", "Türkiye TÜFE (yıllık)", "%", "TÜİK (değer: TCMB)",
+          "https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi"),
+    # 2026 Ağustos'ta 2025 bazlı endekse geçildi: ilk doldurmada eski aylar bugünkü seriden hesaplanır.
+    Event("jp_tufe", "JP", "enflasyon", "Japonya TÜFE (yıllık)", "%", "Japonya İstatistik Bürosu",
+          "https://www.stat.go.jp/english/data/cpi/1582.htm", revised=True),
 )}
 
 

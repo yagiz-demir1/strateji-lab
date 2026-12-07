@@ -118,6 +118,9 @@ a:hover { color: #ffffff; }
 .finansal-mesaj:empty { display: none; }
 .finansal-kontroller { display: flex; gap: 8px; margin-bottom: 16px; }
 .finansal-ozet { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 24px; }
+/* 08.12: tabloların kaynağı (BIST: İş Yatırım, diğerleri: Yahoo) */
+.finansal-kaynak { margin: -16px 0 20px; color: var(--soluk); font-size: 12px; }
+.finansal-kaynak:empty { display: none; }
 .finansal-ozet .kart { padding: 12px 14px; border: 1px solid var(--kenar); border-radius: 8px; background: var(--kontrol); }
 .finansal-ozet .etiket { display: block; color: var(--soluk); font-size: 12px; margin-bottom: 6px; }
 .finansal-ozet .deger { display: block; color: #fff; font-size: 18px; font-weight: 600; }
