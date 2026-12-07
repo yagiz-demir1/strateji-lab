@@ -1,43 +1,13 @@
 {
-  "gun": "2026-12-06",
+  "gun": "2026-12-07",
   "modeller": {
     "cursor": {
       "ok": 0,
       "busy": 0,
       "full": true,
       "last": "full"
-    },
-    "gemini-3.8-flash": {
-      "ok": 2,
-      "busy": 22,
-      "full": true,
-      "last": "full"
-    },
-    "gemini-3-flash-preview": {
-      "ok": 25,
-      "busy": 2,
-      "full": true,
-      "last": "full"
-    },
-    "gemini-3.7-flash": {
-      "ok": 0,
-      "busy": 1,
-      "full": true,
-      "last": "full"
-    },
-    "gemini-3.5-flash": {
-      "ok": 2,
-      "busy": 3,
-      "full": false,
-      "last": "ok"
-    },
-    "gemini-3.6-flash": {
-      "ok": 1,
-      "busy": 2,
-      "full": false,
-      "last": "ok"
     }
   },
   "on_kontrol": [],
-  "guncelleme": "2026-12-07T00:54:25.878352+00:00"
+  "guncelleme": "2026-12-07T08:53:01.148856+00:00"
 }
