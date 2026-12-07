@@ -6,6 +6,7 @@ import { percent, decimal, tone, isoDay } from './format.js';
 import { $, element, confirmFirst } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { assumptionsLabel } from './assumptions.js';
+import { riskLabel } from './risk.js';
 
 const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)' };
 const PERIODS = { gelistirme: 'Geliştirme', final: 'Final' };
@@ -155,7 +156,8 @@ function renderComparison(rows) {
       element('td', 'sol', `${row.strategy} (${KINDS[row.kind] ?? row.kind})`),
       element('td', 'sol', row.target),
       element('td', 'sol', paramsText(row.params)),
-      element('td', 'sol', `${assumptionsLabel(row.assumptions)} · ${row.cost_bps} bps`),
+      element('td', 'sol', `${assumptionsLabel(row.assumptions)} · ${row.cost_bps} bps`
+        + (row.assumptions?.risk ? ` · ${riskLabel(row.assumptions.risk)}` : '')),
       element('td', '', `${PERIODS[row.period] ?? row.period} ${isoDay(row.start)} – ${isoDay(row.end)}`),
       element('td', tone(row.total_return), percent(row.total_return, true)),
       element('td', tone(row.bench_total_return), percent(row.bench_total_return, true)),
