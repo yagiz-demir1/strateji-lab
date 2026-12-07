@@ -211,7 +211,7 @@ def test_assumptions_dialog_changes_the_test_and_is_remembered(app):
 
     assert "kapanış" in app.page.inner_text("#varsayimlar")  # ekranın varsayılanı: aynı gün kapanışı (06.12)
     run_single(app)
-    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 0, "currency": "local", "cash": "rate"}
+    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 0, "currency": "local", "cash": "rate", "costs": "market", "shorts": "market"}
     assert "aynı gün kapanışı" in app.page.inner_text("#strateji-ozet .baslik")
     first = app.page.inner_text("#strateji-ozet .kartlar")
 
@@ -226,14 +226,14 @@ def test_assumptions_dialog_changes_the_test_and_is_remembered(app):
     assert "kapanış" in label and "USD" in label
 
     run_single(app)
-    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 250, "currency": "USD", "cash": "rate"}
+    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 250, "currency": "USD", "cash": "rate", "costs": "market", "shorts": "market"}
     header = app.page.inner_text("#strateji-ozet .baslik")
     assert "aynı gün kapanışı" in header and "USD" in header and "ödünç 250 bps" in header
     assert app.page.inner_text("#strateji-ozet .kartlar") != first
     assert "USD bazında" in app.page.inner_text("#strateji-notlar")
 
     run_batch(app)  # toplu test de aynı varsayımları kullanır
-    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 250, "currency": "USD", "cash": "rate"}
+    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 250, "currency": "USD", "cash": "rate", "costs": "market", "shorts": "market"}
     assert "USD" in app.page.inner_text("#toplu-baslik")
 
     app.page.reload()

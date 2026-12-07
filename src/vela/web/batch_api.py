@@ -25,7 +25,8 @@ from vela.research.evaluate import evaluate_candidate, portfolio_weights
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import FX_SYMBOLS, Assumptions, measure_currency, measured, symbol_currency, usd_window
+from vela.web.assumptions import (FX_SYMBOLS, Assumptions, allowed_positions, cost_note, effective_cost,
+                                  measure_currency, measured, portfolio_cost, symbol_currency, usd_window)
 from vela.web.history_api import remember
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from vela.web.real_returns import inflation_between, real_return
@@ -155,13 +156,18 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         rows, measured_frames = [], {}
         inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
         real_missing: list[tuple[str, str]] = []
+        blocked: list[str] = []  # açığa satışı kapalı piyasada kısa pozisyonu 0'a çekilen semboller (07.12)
         late_fx: list[tuple[str, pd.Timestamp]] = []  # USD ölçümünde dönemi kurun başladığı güne kısalan semboller
         for symbol, series in list(positions.items()):
             try:
                 # USD ölçümünde sembolün dönemi kurun ilk gününden başlar (gerçek veri 06.12: BIST 2000, USDTRY 2005).
                 window, window_note = usd_window(development[symbol], symbol, body.assumptions, read_daily)
                 close, options, risk_free, symbol_notes = measured(window, symbol, body.assumptions, read_daily)
-                row = symbol_row(symbol, close, series, body.cost_bps, options, risk_free, None)
+                # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
+                series, short_note = allowed_positions(series, symbol, body.assumptions)
+                raw_positions[symbol] = allowed_positions(raw_positions[symbol], symbol, body.assumptions)[0]
+                row = symbol_row(symbol, close, series, effective_cost(symbol, body.cost_bps, body.assumptions),
+                                 options, risk_free, None)
             except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
                 errors[symbol] = str(exc)
                 del positions[symbol]
@@ -176,6 +182,9 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 row["real_total_return"] = real_return(row["total_return"], info["inflation"])
                 row["bench_real_total_return"] = real_return(row["bench_total_return"], info["inflation"])
             rows.append(row)
+            positions[symbol] = series  # portföy özeti de kısıtlı pozisyonlarla
+            if short_note:
+                blocked.append(symbol)
             if window_note:
                 late_fx.append((FX_SYMBOLS[symbol_currency(symbol)][0], window.index[0]))
                 development[symbol], positions[symbol] = window, series.loc[window.index]
@@ -189,6 +198,11 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             latest = max(day for _, day in late_fx).date().isoformat()
             notes.append(f"USD ölçümü {len(late_fx)} sembolde kurun başladığı günden başladı ({fx_names}; en geç "
                          f"{latest}); önceki günler USD'ye çevrilemez.")
+        if blocked:
+            notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
+                         "kısa pozisyon nakitte beklendi.")
+        if (text := cost_note([row["symbol"] for row in rows], body.assumptions)):
+            notes.append(text)
         if real_missing and len(real_missing) == len(rows):
             notes.append(real_missing[0][1])
         elif real_missing:
@@ -215,9 +229,10 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         portfolio_currency = portfolio_currencies(measured_frames, body.assumptions)[1]
         cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, body.assumptions, read_daily)
         notes += [text for text in cash_notes if text not in notes]  # faiz verisi notu satırlardan gelmiş olabilir
+        portfolio_costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions)  # 07.12
 
         def portfolio_result(chosen: dict[str, pd.Series]) -> dict:
-            return evaluate_candidate(measured_frames, chosen, body.cost_bps, cash_returns=cash_returns,
+            return evaluate_candidate(measured_frames, chosen, portfolio_costs, cash_returns=cash_returns,
                                       risk_free=risk_free)
 
         portfolio = portfolio_result(portfolio_positions)
@@ -227,7 +242,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             closes = align_closes(measured_frames)
 
             def portfolio_equity(weights: pd.DataFrame) -> pd.Series:
-                return run_portfolio(closes, weights, cost_bps=body.cost_bps, cash_returns=cash_returns)["equity"]
+                return run_portfolio(closes, weights, cost_bps=portfolio_costs, cash_returns=cash_returns)["equity"]
 
             weights = portfolio_weights(closes, portfolio_positions)
             limited, _, halted = limit_drawdown(weights, portfolio_equity, body.risk)

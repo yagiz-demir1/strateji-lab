@@ -43,7 +43,7 @@ def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
 
 
 def evaluate_candidate(
-    frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: float,
+    frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], cost_bps: "float | dict[str, float]",
     cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None
 ) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
@@ -82,11 +82,17 @@ def evaluate_candidate(
                         "strategy": strategy_return, "benchmark": benchmark_return,
                         "beat": strategy_return > benchmark_return})
 
-    double = COST_MULTIPLIER * cost_bps
+    # Piyasaya göre maliyette (sembol başına sözlük) iki kat her sembolde; raporda ortalama yazılır.
+    if isinstance(cost_bps, dict):
+        double = {symbol: COST_MULTIPLIER * value for symbol, value in cost_bps.items()}
+        shown = float(np.mean(list(cost_bps.values())))
+        shown_double = COST_MULTIPLIER * shown
+    else:
+        double, shown, shown_double = COST_MULTIPLIER * cost_bps, cost_bps, COST_MULTIPLIER * cost_bps
     strategy_double = equity_metrics(run_portfolio(closes, weights, cost_bps=double, cash_returns=cash_returns)["equity"], cash_returns=sr_base)["total_return"]
     benchmark_double = equity_metrics(run_portfolio(closes, equal_weight(closes), cost_bps=double, cash_returns=cash_returns)["equity"], cash_returns=sr_base)[
         "total_return"]
-    cost = {"cost_bps": cost_bps, "double_cost_bps": double,
+    cost = {"cost_bps": shown, "double_cost_bps": shown_double,
             "excess": finite_or_none(metrics["total_return"] - bench["total_return"]),
             "excess_at_double": finite_or_none(strategy_double - benchmark_double)}
 

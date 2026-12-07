@@ -24,7 +24,8 @@ MA = '@strateji(ad="Ortalama üstü", parametreler={"n": 20})\ndef o(f, g, p):\n
 ALWAYS = '@strateji(ad="Hep içeride")\ndef h(f, g, p):\n    return f.close > 0, f.close < 0\n'
 SYMBOLS = ["GARAN.IS", "AKBNK.IS", "ISCTR.IS"]
 INDEX = pd.bdate_range("2016-01-01", "2025-12-31", name="date")
-REALISTIC = {"execution": "next_open", "borrow_bps": 0.0, "currency": "local", "cash": "rate"}
+REALISTIC = {"execution": "next_open", "borrow_bps": 0.0, "currency": "local", "cash": "rate", "costs": "fixed",
+             "shorts": "allow"}
 
 
 def source(ticker, start, end):
@@ -131,7 +132,8 @@ def test_each_candidate_is_also_measured_without_interest(client):
 def test_default_request_keeps_the_old_calculation_and_compares_with_interest(client):
     write_rates(TRY=40.0)
     data = research(client)  # varsayım verilmedi: kapanışta işlem, faizsiz (eski davranış)
-    assert data["session"]["assumptions"] == {"execution": "close", "borrow_bps": 0.0, "currency": "local", "cash": "none"}
+    assert data["session"]["assumptions"] == {"execution": "close", "borrow_bps": 0.0, "currency": "local", "cash": "none",
+                                   "costs": "fixed", "shorts": "allow"}
     ma = {c["name"]: c for c in data["candidates"]}["Ortalama üstü"]["result"]
     plain = batch(client, MA, {"execution": "close", "cash": "none"})
     assert ma["metrics"]["total_return"] == pytest.approx(plain["portfolio"]["total_return"])

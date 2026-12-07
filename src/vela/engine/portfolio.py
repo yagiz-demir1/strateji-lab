@@ -20,12 +20,14 @@ def align_closes(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
 
 def run_portfolio(
-    closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: float = 0.0, cash_returns: pd.Series | None = None
+    closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: "float | dict[str, float]" = 0.0,
+    cash_returns: pd.Series | None = None
 ) -> pd.DataFrame:
     """Çok varlıklı portföy için getiri ve sermaye eğrisi hesaplar.
 
     Ağırlıklar t kapanışında belirlenir ve t+1 getirisine uygulanır.
-    Maliyetler ağırlık değişimleri üzerinden hesaplanır.
+    Maliyetler ağırlık değişimleri üzerinden hesaplanır. cost_bps tek sayı ya da varlık başına sözlük olabilir
+    (piyasaya göre maliyet, 07.12); sözlükte olmayan varlığın maliyeti 0 sayılmaz, hata verir.
     Pozisyonun kullanılmayan kısmı (1 - Σ|w|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır (G-121).
     """
     if not closes.index.equals(weights.index) or not closes.columns.equals(weights.columns):
@@ -58,7 +60,13 @@ def run_portfolio(
 
     c_v = closes.to_numpy(dtype=float)
     w_v = weights.to_numpy(dtype=float)
-    cost_rate = cost_bps / 10000.0
+    if isinstance(cost_bps, dict):
+        missing = [name for name in closes.columns if name not in cost_bps]
+        if missing:
+            raise ValueError(f"Maliyeti verilmemiş varlık: {', '.join(map(str, missing))}")
+        cost_rate = np.array([float(cost_bps[name]) for name in closes.columns]) / 10000.0
+    else:
+        cost_rate = cost_bps / 10000.0
 
     # Günlük varlık getirileri (NaN olan başlangıç günleri 0 getiri verir)
     price_returns = np.nan_to_num(c_v[1:] / c_v[:-1] - 1.0)
@@ -68,7 +76,10 @@ def run_portfolio(
     # Ağırlık değişim maliyetleri
     # 0. gün maliyeti: nakitten (0) ilk ağırlıklara geçiş
     prev_w = np.vstack([np.zeros(w_v.shape[1]), w_v[:-1]])
-    costs = cost_rate * np.sum(np.abs(w_v - prev_w), axis=1)
+    if np.ndim(cost_rate):  # varlık başına maliyet
+        costs = np.sum(cost_rate * np.abs(w_v - prev_w), axis=1)
+    else:  # tek oran: eski hesap (sonuç bit bit aynı)
+        costs = cost_rate * np.sum(np.abs(w_v - prev_w), axis=1)
 
     # Sermaye hesaplama (backtest.py logic: faktörlerin kümülatif çarpımı)
     # 1.0'dan başlar. Her gün: (1 - Ci) maliyeti ve (1 + Ri) getirisi.

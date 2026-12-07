@@ -71,7 +71,8 @@ def expected(symbol, code, close=None, open_prices=None, **options):
 def test_default_is_the_old_behaviour(make):
     client = make()
     body = run(client).json()
-    assert body["assumptions"] == {"execution": "close", "borrow_bps": 0.0, "currency": "local", "cash": "none"}
+    assert body["assumptions"] == {"execution": "close", "borrow_bps": 0.0, "currency": "local", "cash": "none",
+                                   "costs": "fixed", "shorts": "allow"}
     assert body["metrics"]["total_return"] == pytest.approx(expected("GARAN.IS", MA)["total_return"])
     same = run(client, execution="close", borrow_bps=0, currency="local").json()
     assert same["metrics"] == body["metrics"]
@@ -149,13 +150,15 @@ def test_batch_rows_use_the_same_assumptions(make):
     post = lambda **a: client.post("/api/strategy/batch", headers=OWN, json={  # noqa: E731
         "code": MA, "universe": "İkili", "cost_bps": 10, **({"assumptions": a} if a else {})})
     plain = post().json()
-    assert plain["assumptions"] == {"execution": "close", "borrow_bps": 0.0, "currency": "local", "cash": "none"}
+    assert plain["assumptions"] == {"execution": "close", "borrow_bps": 0.0, "currency": "local", "cash": "none",
+                                   "costs": "fixed", "shorts": "allow"}
     body = post(execution="next_open", currency="USD").json()
     row = next(r for r in body["rows"] if r["symbol"] == "GARAN.IS")
     single = run(client, execution="next_open", currency="USD").json()
     assert row["total_return"] == pytest.approx(single["metrics"]["total_return"])
     assert row["bench_total_return"] == pytest.approx(single["benchmark"]["total_return"])
-    assert body["assumptions"] == {"execution": "next_open", "borrow_bps": 0.0, "currency": "USD", "cash": "none"}
+    assert body["assumptions"] == {"execution": "next_open", "borrow_bps": 0.0, "currency": "USD", "cash": "none",
+                                  "costs": "fixed", "shorts": "allow"}
     assert body["summary"]["portfolio"]["total_return"] != pytest.approx(plain["summary"]["portfolio"]["total_return"])
     assert any("Portföy" in note for note in body["notes"])
 

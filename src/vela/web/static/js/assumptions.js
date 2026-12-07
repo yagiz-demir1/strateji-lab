@@ -8,8 +8,12 @@ const KEY = 'vela.varsayimlar';
 // Ekranın varsayılanı aynı gün kapanışı (Yağız, 06.12): eski BIST verisinde açılış fiyatı çoğu gün eksik.
 // Ertesi gün açılışı daha gerçekçidir (sinyal kapanışta görülür) ve seçilebilir.
 // Boştaki nakit faiz kazanır ve Sharpe faize göre ölçülür (G-122): faiz yüksekken (TRY) faizsiz hesap yanıltır.
-const DEFAULTS = { execution: 'close', borrow_bps: 0, currency: 'local', cash: 'rate' };
+// Piyasaya göre maliyet ve açığa satış kısıtı (07.12, güvenilirlik denetimi): komisyon + kayma sembolün piyasasından,
+// BIST hisselerinde kısa pozisyon yok. "Sabit" seçilince kutudaki bps her sembolde kullanılır.
+const DEFAULTS = { execution: 'close', borrow_bps: 0, currency: 'local', cash: 'rate', costs: 'market', shorts: 'market' };
 const CASH = ['rate', 'none'];
+const COSTS = ['market', 'fixed'];
+const SHORTS = ['market', 'allow'];
 const EXECUTIONS = { next_open: 'ertesi gün açılışı', close: 'aynı gün kapanışı' };
 const SHORT_EXECUTIONS = { next_open: 'açılış', close: 'kapanış' };
 const MAX_BORROW = 5000;
@@ -21,6 +25,8 @@ function valid(value) {
     && Object.hasOwn(EXECUTIONS, value.execution)
     && (value.currency === 'local' || value.currency === 'USD')
     && (value.cash === undefined || CASH.includes(value.cash)) // eski kayıtta yok: varsayılan
+    && (value.costs === undefined || COSTS.includes(value.costs))
+    && (value.shorts === undefined || SHORTS.includes(value.shorts))
     && Number.isFinite(value.borrow_bps) && value.borrow_bps >= 0 && value.borrow_bps <= MAX_BORROW;
 }
 
@@ -35,6 +41,8 @@ export function assumptionsLabel(value = current) {
   if (value.currency === 'USD') parts.push('USD');
   if (value.borrow_bps > 0) parts.push(`ödünç ${value.borrow_bps} bps`);
   if (value.cash === 'rate') parts.push('nakit faizli'); // eski kayıtlarda alan yok: faizsiz hesaplanmıştı
+  if (value.costs === 'market') parts.push('piyasa maliyeti'); // eski kayıtlarda alan yok: sabit maliyet
+  if (value.shorts === 'market') parts.push('BIST açığa satış yok');
   return parts.join(' · ');
 }
 
@@ -42,7 +50,17 @@ function renderButton() {
   const parts = [SHORT_EXECUTIONS[current.execution], current.currency === 'USD' ? 'USD' : 'yerel'];
   if (current.borrow_bps > 0) parts.push(`ödünç ${current.borrow_bps}`);
   if (current.cash === 'none') parts.push('faizsiz'); // varsayılan (faizli) yazılmaz: araç çubuğu dar
+  if (current.costs === 'fixed') parts.push('sabit maliyet'); // varsayılan (piyasaya göre) yazılmaz
+  if (current.shorts === 'allow') parts.push('açığa satış serbest');
   $('varsayimlar').textContent = `⚙ ${parts.join(' · ')}`; // kısa: araç çubuğu dar; tam ad düğmenin ipucunda
+  // Piyasaya göre maliyette bps kutuları kullanılmaz: kapalı görünür (sabit maliyet seçilince açılır).
+  for (const id of ['strateji-maliyet', 'arastirma-maliyet']) {
+    const input = document.getElementById(id);
+    if (!input) continue;
+    input.disabled = current.costs === 'market';
+    input.title = input.disabled ? 'Maliyet piyasaya göre (Varsayımlar): BIST 20, ABD 5, Almanya/Japonya 10, Londra 35 bps'
+      : 'Her alım ve satımda işlem tutarının baz puanı';
+  }
   // Başka sayfalardaki özetler (ör. araştırma ayarları, G-123): seçimin tam adı.
   for (const summary of document.querySelectorAll('[data-varsayim-ozeti]')) summary.textContent = assumptionsLabel();
 }
@@ -57,6 +75,8 @@ function fillForm() {
   $('varsayim-para').value = current.currency;
   $('varsayim-odunc').value = String(current.borrow_bps);
   $('varsayim-nakit').value = current.cash;
+  $('varsayim-maliyet').value = current.costs;
+  $('varsayim-aciga').value = current.shorts;
   $('varsayim-hata').textContent = '';
 }
 
@@ -67,7 +87,7 @@ function apply() {
     return;
   }
   current = { execution: $('varsayim-islem').value, borrow_bps: borrow, currency: $('varsayim-para').value,
-    cash: $('varsayim-nakit').value };
+    cash: $('varsayim-nakit').value, costs: $('varsayim-maliyet').value, shorts: $('varsayim-aciga').value };
   try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* saklama kapalı: seçim bu oturumda geçerli */ }
   renderButton();
   $('varsayim-penceresi').close();
@@ -78,7 +98,7 @@ export function setupAssumptions() {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (valid(saved)) {
       current = { execution: saved.execution, borrow_bps: saved.borrow_bps, currency: saved.currency,
-        cash: saved.cash ?? DEFAULTS.cash };
+        cash: saved.cash ?? DEFAULTS.cash, costs: saved.costs ?? DEFAULTS.costs, shorts: saved.shorts ?? DEFAULTS.shorts };
     }
   } catch { /* bozuk kayıt: varsayılanlar */ }
   renderButton();
