@@ -25,6 +25,7 @@ def test_environment_points_every_relative_path_to_the_data_folder(tmp_path, mon
     assert env["VELA_DEPO_DIR"] == str(data / "depo")
     assert env["VELA_CACHE_DIR"] == str(data / "fiyatlar")
     assert env["VELA_SEMBOL_DOSYASI"] == str(bundle / "veri" / "semboller.csv")
+    assert env["VELA_UYELIK_DOSYASI"] == str(bundle / "veri" / "endeks_degisiklikleri.csv")
 
 
 def test_user_settings_are_not_overwritten_and_source_checkout_uses_repo_symbols(tmp_path, monkeypatch):
@@ -81,7 +82,8 @@ def test_build_script_bundles_page_files_and_symbols_and_leaves_out_streamlit():
     sources = [Path(d.rsplit(os.pathsep, 1)[0]) for d in data]
     built = {"surum.json"}  # derleme sırasında yazılır (write_version)
     assert all(source.exists() for source in sources if source.name not in built), sources
-    assert {source.name for source in sources} == {"static", "semboller.csv", "surum.json", "faiz", "makro"}
+    assert {source.name for source in sources} == {"static", "semboller.csv", "endeks_degisiklikleri.csv", "surum.json",
+                                                  "faiz", "makro"}
     assert (sources[0] / "index.html").exists() or (sources[1] / "index.html").exists()
     excluded = {args[i + 1] for i, a in enumerate(args) if a == "--exclude-module"}
     assert {"streamlit", "plotly"} <= excluded

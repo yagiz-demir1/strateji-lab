@@ -101,7 +101,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$dal"
-          git add veri/semboller.csv veri/semboller_kaynak.md
+          git add veri/semboller.csv veri/semboller_kaynak.md veri/endeks_degisiklikleri.csv
           git commit -m "$baslik"
           git push origin "$dal"
           cp /tmp/endeks/aciklama.md /tmp/aciklama.md

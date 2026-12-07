@@ -63,7 +63,7 @@ class FakeWeb:
 def repo(tmp_path):
     """Gerçek `semboller.csv` ve `semboller_kaynak.md`'nin kopyası."""
     (tmp_path / "veri").mkdir()
-    for name in ("semboller.csv", "semboller_kaynak.md"):
+    for name in ("semboller.csv", "semboller_kaynak.md", "endeks_degisiklikleri.csv"):
         shutil.copy(REPO / "veri" / name, tmp_path / "veri" / name)
     return tmp_path
 
@@ -74,7 +74,12 @@ def rows(root: Path) -> dict[str, dict]:
 
 
 def snapshot(root: Path) -> dict[str, bytes]:
-    return {name: (root / "veri" / name).read_bytes() for name in ("semboller.csv", "semboller_kaynak.md")}
+    return {name: (root / "veri" / name).read_bytes()
+            for name in ("semboller.csv", "semboller_kaynak.md", "endeks_degisiklikleri.csv")}
+
+
+def events(root: Path) -> list[str]:
+    return (root / "veri" / "endeks_degisiklikleri.csv").read_text(encoding="utf-8").splitlines()[1:]
 
 
 def nasdaq_with(replace: str, new_symbol: str, new_name: str) -> str:
@@ -134,7 +139,9 @@ def test_nasdaq_entering_and_leaving_company(repo):
 
     assert result.ok and result.changed
     after = rows(repo)
-    assert "WDC" not in after  # başka etiketi yok → satır silinir
+    # 07.12: başka etiketi yok ama satır silinmez; eski üye olarak katalogda kalır (hayatta kalma yanılgısı)
+    assert after["WDC"]["indices"] == ""
+    assert events(repo)[-2:] == [f"{TODAY},NASDAQ100,ZETA,giris", f"{TODAY},NASDAQ100,WDC,cikis"]
     assert after["ZETA"] == {"symbol": "ZETA", "name": "Zeta Systems", "group": "nasdaq", "exchange": "NASDAQ",
                              "currency": "USD", "asset_class": "hisse", "sector": "Yarı iletken",
                              "indices": "NASDAQ100", "timezone": "America/New_York"}
@@ -162,6 +169,7 @@ def test_bist_leaving_keeps_row_with_bist100_and_new_company_is_added(repo):
     assert (new["name"], new["sector"], new["indices"], new["group"], new["currency"]) == (
         "Coca-Cola İçecek", "İçecek", "BIST30;BIST100", "bist", "TRY")
     assert result.title == "Endeks listeleri güncellendi (BIST 30: +CCOLA.IS, −TRMET.IS)"
+    assert events(repo)[-2:] == [f"{TODAY},BIST30,CCOLA.IS,giris", f"{TODAY},BIST30,TRMET.IS,cikis"]
 
 
 def test_returning_company_gets_its_tag_back_without_new_row(repo):
@@ -400,7 +408,7 @@ def test_ftse_entering_company_gets_sector_from_wikipedia(repo):
     result = eg.update(repo, FakeWeb(pages), TODAY)
     assert result.ok and result.changed
     after = rows(repo)
-    assert "III.L" not in after
+    assert after["III.L"]["indices"] == "" and f"{TODAY},FTSE100,III.L,cikis" in events(repo)  # eski üye kalır
     assert after["NEW-A.L"] == {"symbol": "NEW-A.L", "name": "Newco", "group": "ftse", "exchange": "LSE",
                                "currency": "GBP", "asset_class": "hisse", "sector": "Finansal hizmetler",
                                "indices": "FTSE100", "timezone": "Europe/London"}
@@ -416,7 +424,7 @@ def test_nikkei_entering_company_name_and_sector(repo):
     new = rows(repo)["999Z.T"]
     assert (new["name"], new["sector"], new["currency"], new["indices"], new["timezone"]) == (
         "New Mobility", "Otomotiv", "JPY", "N225", "Asia/Tokyo")
-    assert "7203.T" not in rows(repo)
+    assert rows(repo)["7203.T"]["indices"] == "" and f"{TODAY},N225,7203.T,cikis" in events(repo)  # eski üye kalır
 
 
 def test_mdax_entering_company_gets_sector_by_name(repo):
@@ -449,7 +457,8 @@ def test_bist100_leaving_company_row_is_removed_and_bist30_stays_inside(repo):
     for key in ("kap_endeksler", "mynet_bist100"):
         pages[eg.URLS[key]] = pages[eg.URLS[key]].replace("BINHO", "YENIA")
     result = eg.update(repo, FakeWeb(pages), TODAY)
-    assert result.ok and "BINHO.IS" not in rows(repo) and rows(repo)["YENIA.IS"]["indices"] == "BIST100"
+    assert result.ok and rows(repo)["BINHO.IS"]["indices"] == "" and rows(repo)["YENIA.IS"]["indices"] == "BIST100"
+    assert f"{TODAY},BIST100,BINHO.IS,cikis" in events(repo) and f"{TODAY},BIST100,YENIA.IS,giris" in events(repo)
 
 
 def test_names_from_upper_case_sources_and_wikipedia_user_agent():
@@ -465,3 +474,14 @@ def test_names_from_upper_case_sources_and_wikipedia_user_agent():
     # Wikimedia tarayıcı gibi görünen otomatik istekleri 429 ile reddediyor; kendini tanıtan istek geçiyor.
     assert "Mozilla" not in eg.headers_for("https://en.wikipedia.org/api/rest_v1/page/html/S%26P_100")["User-Agent"]
     assert "Mozilla" in eg.headers_for("https://www.kap.org.tr/tr/Endeksler")["User-Agent"]
+
+
+def test_events_file_keeps_old_lines_and_first_fill_is_not_an_entry():
+    """07.12: değişiklik kaydı (hayatta kalma yanılgısı). Yeni listenin ilk doldurması giriş sayılmaz."""
+    old = "date,index,symbol,change\n2026-12-10,BIST30,AAA.IS,cikis\n"
+    first = eg.Change("YENI", "x", entered=[("QQAA", "Q", "Diğer", False)], retagged=["AAPL"], first_fill=True)
+    normal = eg.Change("BIST30", "x", entered=[("NEW.IS", "N", "Banka", True)], left=[("OLD.IS", False)])
+    text = eg.events_text(old, [first, normal], TODAY)
+    assert text.splitlines() == ["date,index,symbol,change", "2026-12-10,BIST30,AAA.IS,cikis",
+                                 f"{TODAY},BIST30,NEW.IS,giris", f"{TODAY},BIST30,OLD.IS,cikis"]
+    assert eg.events_text("", [normal], TODAY).startswith("date,index,symbol,change\n")

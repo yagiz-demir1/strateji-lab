@@ -94,6 +94,10 @@ def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str
         symbols = env.get("VELA_SEMBOL_DOSYASI")
         if not symbols or not Path(symbols).is_file():
             env["VELA_SEMBOL_DOSYASI"] = str(bundle / "veri" / "semboller.csv")
+        # Endeks üyelik geçmişi (07.12, hayatta kalma yanılgısı): toplu test eski üyeleri bununla bulur.
+        changes = env.get("VELA_UYELIK_DOSYASI")
+        if not changes or not Path(changes).is_file():
+            env["VELA_UYELIK_DOSYASI"] = str(bundle / "veri" / "endeks_degisiklikleri.csv")
         # Politika faizleri ve enflasyon serileri de pakette (06.12): yoksa exe'de nakit faizi ve reel getiri
         # hesaplanamıyordu (depo kökü aranıyor, pakette yok).
         for key, folder in (("VELA_FAIZ_DIR", "faiz"), ("VELA_MAKRO_DIR", "makro")):

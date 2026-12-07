@@ -871,3 +871,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Değerler (işlem başına, bps):** BIST hissesi 20 (komisyon 10 + kayma 10), ABD 5 (1 + 4), Xetra ve Tokyo 10 (5 + 5), Londra 35 (5 + 5 + alıştaki %0,5 damga vergisinin işlem başına payı 25), BIST endeksi 10, diğer endeks/emtia/tahvil 5, döviz 3, TL'li döviz 15, katalogda olmayan 10. Bireysel yatırımcı için ortalama; kesin değil.
 - **Neden:** Yağız (07.12) gerçekçi maliyetin ve BIST açığa satış kısıtının her testte varsayılan olmasını onayladı. Tek tip 10 bps BIST'te maliyeti düşük, ABD'de yüksek gösteriyordu; BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı (kredili hesap ve ödünç gerekir; SPK 2020, 2023 ve 2025'te uzun süreli yasak koydu), test ise serbest sayıyordu.
 - **Portföy:** `run_portfolio` maliyeti varlık başına sözlük olarak da alır; araştırmanın "iki kat maliyet" kontrolü her sembolün maliyetini ikiye katlar, raporda ortalama yazılır.
+
+## 2026-12-07 · Endeks üyelik geçmişi (hayatta kalma yanılgısı)
+
+- **Karar:** Günlük endeks kontrolü giriş ve çıkışları tarihiyle `veri/endeks_degisiklikleri.csv`'ye yazar. Endeksten çıkan şirketin satırı artık silinmez (etiketsiz kalır). Toplu testte endeks listesi seçilince eski üyeler de teste girer ve her sembol sadece üye olduğu günlerde pozisyon alır (`vela.data.membership`). Kayıt başlamadan önceki dönem için bugünkü üyeler kullanılır ve sonuçta not edilir.
+- **Neden:** Yağız (07.12) onayladı. Bugünkü üyeleri geçmişe uygulamak sonucu yukarı saptırır. Ücretsiz kaynaklarda geçmiş üye listesi yok (bulut ortamı KAP, Wikipedia ve Yahoo'ya da çıkamıyor); bu yüzden kayıt bugünden başlar ve yanılgı zamanla azalır.
+- **Sınır:** Yapay zeka araştırması ve tek sembol testi üyelik kuralını uygulamaz. Yeni bir listenin ilk doldurması giriş sayılmaz (üyelerin ne zamandan beri endekste olduğu bilinmiyor).
