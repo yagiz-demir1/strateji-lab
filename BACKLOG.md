@@ -249,7 +249,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Örnek girdi → çıktı:** faiz kararları `45 (2024-01-26), 50 (2024-03-22), 47.5 (2024-12-27)` → `{"rate": 47.5, "since": "2024-12-27", "previous": 50.0, "change": -2.5}`.
 
-## [ ] G-135: Dış serileri mum tarihlerine oturtmak (`data/external.py`)
+## [x] G-135: Dış serileri mum tarihlerine oturtmak (`data/external.py`)
 
 **Hedef:** Politika faizi, yıllık enflasyon ve reel faiz grafiğin her mum gününde "o gün bilinen" değerle verilsin (geleceğe bakmadan). Grafikte alt panel (Claude) ve ileride strateji kodu bunu kullanacak.
 
