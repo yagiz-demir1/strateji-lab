@@ -69,6 +69,8 @@ from vela.web.custom_indicators_api import (
     custom_definitions, custom_indicator_response, register_custom_indicator_routes,
 )
 from vela.web.batch_api import register_batch_routes
+from vela.web.risk_settings import (RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions,
+                                   stored_assumptions)
 from vela.web.builder_api import register_builder_routes
 from vela.web.status_api import register_status_routes
 from vela.web.history_api import register_history_routes, remember
@@ -133,6 +135,7 @@ class StrategyTest(BaseModel):
     cost_bps: float = 10.0
     period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
     assumptions: Assumptions = Assumptions()  # test varsayımları (G-111); verilmezse kapanış, 0, yerel
+    risk: RiskSettings = RiskSettings()  # zarar kes, işlem başına risk, azami düşüş; verilmezse kapalı
 
 
 # Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
@@ -593,6 +596,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         if prices.empty:
             raise HTTPException(502, f"{body.symbol} için veri yok.")
         prices.index = prices.index.tz_localize(None)  # günlük veri: saat dilimsiz tarih (çekirdekteki gibi)
+        prices_all = prices
 
         # Sabit final sınırı (G-045, G-095). Geliştirmede kod final verisini hiç görmez; finalde pozisyonlar
         # bütün veriden hesaplanır (göstergeler ısınsın), sonra final günlerine kesilir.
@@ -617,8 +621,17 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         positions = result["positions"].loc[prices.index]
         if window_note:
             notes.insert(0, window_note)
-        # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe faize göre ölçülür (risk_free).
-        equity = run_backtest(close, positions, cost_bps=body.cost_bps, **options)["equity"]
+        # Risk kuralları (engine/risk.py): zarar kes ve boyut stratejinin gördüğü yerel mumlarla (ATR ısınsın).
+        raw_positions = positions
+        positions, risk_info = sized_positions(development if body.period == "gelistirme" else prices_all,
+                                               positions, body.risk)
+
+        def backtest_equity(series: pd.Series) -> pd.Series:
+            # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe faize göre ölçülür.
+            return run_backtest(close, series, cost_bps=body.cost_bps, **options)["equity"]
+
+        positions, equity, halted = limit_drawdown(positions, backtest_equity, body.risk)
+        notes += risk_notes(body.risk, risk_info, halted)
         benchmark = run_buy_and_hold(close, cost_bps=body.cost_bps, **options)["equity"]
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(positions),
                    "hit_rate": hit_rate(close, positions)}
@@ -636,12 +649,16 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             notes.append(real_note)
         clean_metrics = {key: (int(value) if key == "trades" else finite_or_none(value)) for key, value in metrics.items()}
         clean_benchmark = {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "max_drawdown")}
+        without = None
+        if body.risk.active:  # karşılaştırma: aynı test risk kuralları olmadan
+            plain = equity_metrics(backtest_equity(raw_positions), risk_free)
+            without = {key: finite_or_none(plain[key]) for key in ("total_return", "sharpe", "max_drawdown")}
         # G-122: reel getiri metriklerde de durur (geçmişe yazılır); hesaplanamadıysa None.
         clean_metrics["real_total_return"] = real["total_return"] if real else None
         clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
         history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
             results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
-            cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=result["params"],
+            cost_bps=body.cost_bps, assumptions=stored_assumptions(body.assumptions, body.risk), params=result["params"],
             metrics=clean_metrics, benchmark=clean_benchmark, start=prices.index[0].date().isoformat(),
             end=prices.index[-1].date().isoformat(), code=body.code, equity=equity, risk_free=risk_free)
         return {
@@ -663,6 +680,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "notes": notes,
             "history_id": history_id,
             "real": real,
+            "risk": risk_summary(body.risk, risk_info, halted, without),
         }
 
     def read_daily(symbol: str) -> pd.DataFrame:

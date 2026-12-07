@@ -570,3 +570,4 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .olay-satir span:last-child { color: var(--yazi); font-weight: 500; }
 .olay-satir span.yukari { color: var(--yukari); }
 .olay-satir span.asagi { color: var(--asagi); }
+.dugme.acik { color: #fff; border-color: var(--vurgu); } /* risk kuralı açık */
