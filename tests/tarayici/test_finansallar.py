@@ -213,3 +213,12 @@ def test_info_boxes_are_shown_and_charts_hidden_without_statements(app):
     info = app.page.inner_text(".finansal-bilgi")
     assert "Varlık türüne göre bu sekme" in info and "Yahoo Finance" in info
     assert app.problems == []
+
+
+def test_financials_source_note(app):
+    """08.12: tabloların kaynağı başlığın altında yazar (BIST: İş Yatırım, diğerleri: Yahoo)."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_function("() => document.getElementById('finansal-kaynak').innerText.startsWith('Kaynak: ')")
+    assert app.page.locator("#finansal-baslik").inner_text().count(" · ") == 2  # başlık değişmedi
+    assert app.problems == []

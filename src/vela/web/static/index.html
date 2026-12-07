@@ -114,6 +114,7 @@
         </div>
       </div>
       <div id="finansal-ozet" class="finansal-ozet" hidden></div>
+      <p id="finansal-kaynak" class="finansal-kaynak"></p>
       <div id="finansal-grafikler" class="finansal-grafikler" hidden>
         <figure class="grafik-karti">
           <figcaption><strong>Hasılat ve net kâr</strong><span id="hasilat-birim" class="birim"></span></figcaption>
@@ -172,6 +173,7 @@
         <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi, nakit faizi">Varsayımlar</button>
         <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, işlem başına risk (pozisyon boyutu), azami düşüş sınırı">🛡 Risk</button>
         <button type="button" id="strateji-kaydet" class="dugme" title="Kodu stratejinin adıyla kaydet">Kaydet</button>
+        <button type="button" id="strateji-karsilastir" class="dugme" title="Seçili sembolde birkaç stratejiyi ve al-tut'u aynı dönemde yan yana test et">Karşılaştır…</button>
         <button type="button" id="strateji-test-et" class="dugme birincil">▶ Test et</button>
       </div>
       <div id="alt-kod" class="alt-icerik iki-kolon" role="tabpanel" aria-labelledby="sekme-kod">
@@ -706,7 +708,7 @@
   <form id="karsilastir-formu" novalidate>
     <h2 id="karsilastir-baslik">Stratejileri karşılaştır</h2>
     <fieldset id="karsilastir-secenekleri" class="secim-listesi"></fieldset>
-    <p class="pencere-not">Seçilen her strateji Toplu test sekmesindeki listede ayrı ayrı toplu test edilir (geliştirme dönemi, aynı varsayımlar ve maliyet). Her strateji × sembol bir deneme sayılır; her stratejinin portföy özeti Geçmiş'e yazılır. Tabloda hücre: stratejinin Sharpe'ı eksi o sembolü alıp tutmanın Sharpe'ı.</p>
+    <p id="karsilastir-not" class="pencere-not">Seçilen her strateji Toplu test sekmesindeki listede ayrı ayrı toplu test edilir (geliştirme dönemi, aynı varsayımlar ve maliyet). Her strateji × sembol bir deneme sayılır; her stratejinin portföy özeti Geçmiş'e yazılır. Tabloda hücre: stratejinin Sharpe'ı eksi o sembolü alıp tutmanın Sharpe'ı.</p>
     <p id="karsilastir-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>
