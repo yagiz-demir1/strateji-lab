@@ -13,6 +13,7 @@ import socket
 import threading
 import time
 import zlib
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -182,6 +183,10 @@ def fake_calendar() -> str:
     ])
 
 
+# Kağıt işlem kaydının "şimdi"si (07.12): testler değiştirir (takip anı ve kayıt anı); sahte veri 27.11'de biter.
+PAPER_CLOCK = {"now": datetime(2026, 11, 2, 12, 0, tzinfo=UTC)}
+
+
 class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
@@ -191,7 +196,8 @@ class RunningServer:
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
                          research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
-                         calendar_fetch=fake_calendar, events_source=fake_events_source)
+                         calendar_fetch=fake_calendar, events_source=fake_events_source,
+                         paper_clock=lambda: PAPER_CLOCK["now"])
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 

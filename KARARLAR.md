@@ -882,3 +882,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 
 - **Karar:** Tek strateji testinin sonucu, Karşılaştır'daki hesapla (`history.comparison`) aynı deflated Sharpe'ı ve hesaba giren deneme sayısını da döndürür; notlarda 0,95 eşiğine göre yorumlanır. Geçmişte aynı dönemde iki kayıt yoksa hesaplanmaz.
 - **Neden:** Yağız (07.12) aşırı uyum kontrolünü onayladı. Kayıt, deneme sayımı ve ayrılmış final dönemi zaten vardı; tek testte sadece deneme sayısı uyarısı görünüyordu, şans düzeltmesi görünmüyordu.
+
+## 2026-12-07 · Kağıt işlem kaydı (Faz 6: kendi stratejilerin)
+
+- **İstek (Yağız, 07.12):** sinyaller canlı kaydedilsin ve aynı dönemin backtestiyle karşılaştırılsın; gerçek paradan önce 1–3 ay izlenecek.
+- **Karar:** İleri test sayfasının üstünde "Kağıt işlem" bölümü (`forward/paper.py`, `web/paper_api.py`, `js/paper.js`). Kayıtlı bir strateji bir sembolde ya da listede (en çok 100 sembol) takibe alınır; kod o andaki haliyle kopyalanır (dosya sonradan değişse de takip aynı kodla sürer, ekranda not). Kayıt bu bilgisayarda (`veri/kagit/`, .gitignore'da); program açıkken açılışta ve saatte bir kontrol edilir.
+- **Kesinleşmiş gün:** bir gün ancak piyasanın kapanışından 30 dakika sonra yazılır (borsa başına saat dilimi ve kapanış saati `MARKET_CLOSE`); gün içindeki yarım Yahoo mumu kaydedilmez. Takipten önce kapanmış gün yazılmaz. Her günün sinyali veri o günde kesilerek hesaplanır. Uygulama kapalıyken kaçan günler sonradan yazılır ama kapanıştan 24 saatten fazla sonra yazılan satır "geç" işaretlenir.
+- **Hesap:** işlem o günün kapanışından (programın varsayılanı); maliyet piyasa profilinden, BIST hisselerinde kısa pozisyon yok (backtestle aynı kurallar). Karşılaştırma: aynı kod bugünkü veriyle çalıştırılır, aynı günlerde pozisyon ve getiri karşılaştırılır; "uyuşmayan gün" geleceğe bakan kodu ya da sonradan düzeltilen veriyi gösterir.
+- **Neden GitHub değil:** kayıtlı stratejiler kullanıcının bilgisayarında; GitHub günlüğü (beş sabit strateji) olduğu gibi kalır. Bilgisayar kapalı kalırsa "geç" işareti bunu dürüstçe gösterir.
+- **Sınır:** risk ayarları (zarar kes, boyut) ve açılış fiyatıyla işlem kağıt kayda uygulanmaz.

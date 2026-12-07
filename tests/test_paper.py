@@ -1,0 +1,213 @@
+"""Kağıt işlem kaydı (07.12, Yağız: "sinyaller canlı kaydedilip backtestle karşılaştırılsın"). Ağa çıkılmaz.
+
+Bitme şartı:
+- Bir gün ancak piyasa kapandıktan sonra (kesinleşince) ve takipten sonra kapandıysa kaydedilir; aynı gün iki kez
+  yazılmaz; uygulama kapalıyken kaçan günler sonradan yazılır ve "geç" işaretlenir.
+- Her günün sinyali sadece o güne kadarki veriyle hesaplanır: dürüst stratejide kağıt sonuç backtestle aynıdır
+  (uyuşmayan gün 0); geleceğe bakan stratejide uyuşmayan günler ve getiri farkı görünür.
+- İşlem listesi pozisyonun değiştiği günlerdir (kapanış fiyatıyla); BIST hissesinde kısa pozisyon yoktur.
+- API: takip başlatma (sembol ya da liste), kontrol, ayrıntı, durdurma, silme; kayıtlı kod değişince takip eski
+  kodla sürer ve not düşülür.
+"""
+
+from datetime import UTC, datetime
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from vela.forward import paper
+from vela.strategies.python_strategy import compile_strategy
+from vela.ui import saved_strategies, watchlists
+from vela.web.app import create_app
+
+BASE = "http://127.0.0.1:8000"
+OWN = {"Origin": BASE}
+INDEX = pd.bdate_range("2026-10-01", "2026-12-07", name="date")
+# Dalgalı fiyat: ortalama kesişimleri birkaç kez değişsin.
+CLOSE = 100 + 10 * np.sin(np.arange(len(INDEX)) / 4.0) + np.arange(len(INDEX)) * 0.05
+
+HONEST = '@strateji(ad="Ortalama üstü", parametreler={"n": 5})\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'
+PEEK = '@strateji(ad="Yarını bilen")\ndef y(f, g, p):\n    return f.close.shift(-1) > f.close, f.close.shift(-1) < f.close\n'
+SHORT = '@strateji(ad="Hep kısa", yon="kisa")\ndef k(f, g, p):\n    return f.close > 0, f.close < 0\n'
+
+
+def frame(ticker="AAPL", end=None) -> pd.DataFrame:
+    df = pd.DataFrame({"open": CLOSE, "high": CLOSE * 1.01, "low": CLOSE * 0.99, "close": CLOSE, "volume": 1.0},
+                      index=INDEX)
+    return df if end is None else df.loc[:end]
+
+
+def runner(code, frames, params=None, **kwargs):
+    strategy = compile_strategy(code)
+    return {"name": strategy.name, "params": strategy.params, "direction": strategy.direction,
+            "positions": {key: strategy.positions(df) for key, df in frames.items()}, "errors": {}, "lookahead": {}}
+
+
+def utc(text: str) -> datetime:
+    return datetime.fromisoformat(text).replace(tzinfo=UTC)
+
+
+def track(code=HONEST, symbols=("AAPL",), created="2026-11-02 12:00"):
+    return paper.add_tracking(strategy_file="s", name="S", code=code, symbols=list(symbols), source="x",
+                              now=utc(created))
+
+
+# --- kapanış ve kesinleşme ---
+
+
+def test_close_times_follow_each_market():
+    assert paper.close_time("THYAO.IS", "2026-12-07") == utc("2026-12-07 15:10")  # İstanbul 18:10
+    assert paper.close_time("AAPL", "2026-12-07") == utc("2026-12-07 21:00")  # New York 16:00 (kış)
+    assert paper.close_time("AAPL", "2026-07-07") == utc("2026-07-07 20:00")  # yaz saati
+    assert not paper.is_final("THYAO.IS", "2026-12-07", utc("2026-12-07 15:20"))  # gün içi mum yarım
+    assert paper.is_final("THYAO.IS", "2026-12-07", utc("2026-12-07 15:45"))
+
+
+def test_only_final_days_after_tracking_start_are_recorded_once():
+    tracking = track(created="2026-12-01 12:00")  # 1 Aralık ABD kapanışından önce
+    first = paper.record_tracking(tracking, lambda s: frame(s), runner, now=utc("2026-12-07 21:10"))
+    days = paper.read_journal(tracking["id"])["date"].tolist()
+    assert days == ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]  # 7 Aralık henüz kesin değil
+    assert first["recorded"] == 4
+    again = paper.record_tracking(tracking, lambda s: frame(s), runner, now=utc("2026-12-07 21:40"))
+    assert again["recorded"] == 1
+    journal = paper.read_journal(tracking["id"])
+    assert journal["date"].tolist()[-1] == "2026-12-07"
+    assert journal["late"].tolist() == [True, True, True, True, False]  # kaçan günler geç, 7 Aralık zamanında
+    assert paper.record_tracking(tracking, lambda s: frame(s), runner, now=utc("2026-12-07 23:00"))["recorded"] == 0
+
+
+def test_day_that_closed_before_tracking_is_not_recorded():
+    tracking = track(created="2026-12-04 22:00")  # 4 Aralık kapanışından sonra
+    paper.record_tracking(tracking, lambda s: frame(s), runner, now=utc("2026-12-07 21:40"))
+    assert paper.read_journal(tracking["id"])["date"].tolist() == ["2026-12-07"]
+
+
+def test_each_day_sees_only_data_up_to_that_day():
+    seen = []
+
+    def spy(code, frames):
+        seen.extend((key, df.index[-1].strftime("%Y-%m-%d")) for key, df in frames.items())
+        return runner(code, frames)
+
+    tracking = track(created="2026-12-02 12:00")
+    paper.record_tracking(tracking, lambda s: frame(s), spy, now=utc("2026-12-07 22:00"))
+    assert all(key.endswith(last) for key, last in seen) and len(seen) == 4
+
+
+# --- karşılaştırma ---
+
+
+def test_honest_strategy_matches_backtest():
+    tracking = track(created="2026-10-15 12:00")
+    paper.record_tracking(tracking, lambda s: frame(s), runner, now=utc("2026-12-08 00:00"))
+    result = paper.compare(tracking, lambda s: frame(s), runner)
+    assert result["days"] > 30 and result["mismatch_days"] == 0 and result["mismatches"] == []
+    assert result["paper_return"] == pytest.approx(result["backtest_return"], abs=1e-12)
+    assert result["trades"], "pozisyon birkaç kez değişmeli"
+    trade = result["trades"][-1]  # en eski işlem: nakitten giriş
+    assert trade["from"] == 0 and trade["to"] == 1 and trade["price"] == pytest.approx(
+        frame().at[pd.Timestamp(trade["date"]), "close"])
+
+
+def test_peeking_strategy_shows_mismatches_and_return_gap():
+    tracking = track(code=PEEK, created="2026-10-15 12:00")
+    paper.record_tracking(tracking, lambda s: frame(s), runner, now=utc("2026-12-08 00:00"))
+    result = paper.compare(tracking, lambda s: frame(s), runner)
+    # Kayıt anında yarın bilinmez (pozisyon 0); bugünkü veriyle backtest yarını bilir.
+    assert result["mismatch_days"] >= 3  # yön değiştirdiği her dönüşte
+    assert result["backtest_return"] > result["paper_return"] + 0.01
+    assert result["symbols_detail"][0]["mismatch_days"] == result["mismatch_days"]
+
+
+def test_bist_stock_has_no_short_position_and_costs_are_charged():
+    short = track(code=SHORT, symbols=("THYAO.IS",), created="2026-11-02 12:00")
+    paper.record_tracking(short, lambda s: frame(s), runner, now=utc("2026-12-08 00:00"))
+    assert set(paper.read_journal(short["id"])["position"]) == {0.0}
+
+    usa = track(code=SHORT, symbols=("AAPL",), created="2026-11-02 12:00")
+    paper.record_tracking(usa, lambda s: frame(s), runner, now=utc("2026-12-08 00:00"))
+    rows = paper.read_journal(usa["id"])
+    assert set(rows["position"]) == {-1.0}
+    positions, returns = paper.paper_series(rows)
+    gross = np.prod(1 - returns[1:]) - 1
+    assert paper.summary(usa)["paper_return"] < gross  # giriş maliyeti düşüldü
+
+
+def test_failing_symbol_does_not_stop_others():
+    def read(symbol):
+        if symbol == "MSFT":
+            raise ValueError("indirilemedi")
+        return frame(symbol)
+
+    tracking = track(symbols=("AAPL", "MSFT"), created="2026-12-01 12:00")
+    result = paper.record_tracking(tracking, read, runner, now=utc("2026-12-07 22:00"))
+    assert result["errors"] == {"MSFT": "indirilemedi"}
+    assert set(paper.read_journal(tracking["id"])["symbol"]) == {"AAPL"}
+
+
+# --- API ---
+
+
+@pytest.fixture
+def client(tmp_path):
+    clock = {"now": utc("2026-11-02 12:00")}
+    app = create_app(source=lambda ticker, start, end: frame(ticker), store_root=tmp_path / "depo",
+                     results_db=tmp_path / "sonuc.sqlite", research_runner=runner, paper_clock=lambda: clock["now"])
+    c = TestClient(app, base_url=BASE)
+    c.clock = clock
+    saved_strategies.save_strategy(HONEST)
+    return c
+
+
+def test_api_start_check_detail_stop_delete(client):
+    file = saved_strategies.list_strategies()[0]["file"]
+    started = client.post("/api/paper", json={"strategy": file, "symbol": "AAPL"}, headers=OWN)
+    assert started.status_code == 200, started.text
+    tracking = started.json()
+    assert tracking["name"] == "Ortalama üstü" and tracking["symbols"] == ["AAPL"] and tracking["days"] == 0
+
+    client.clock["now"] = utc("2026-12-01 23:00")
+    checked = client.post("/api/paper/check", headers=OWN).json()
+    assert checked["recorded"] > 15 and checked["errors"] == {}
+    listed = client.get("/api/paper").json()
+    item = listed["trackings"][0]
+    assert item["last"] == "2026-12-01" and item["paper_return"] is not None and item["code_note"] is None
+    assert listed["notes"]
+
+    detail = client.get(f"/api/paper/{tracking['id']}").json()
+    assert detail["mismatch_days"] == 0 and detail["backtest_return"] == pytest.approx(detail["paper_return"])
+    assert detail["symbols_detail"][0]["symbol"] == "AAPL" and detail["trades"]
+
+    assert client.post(f"/api/paper/{tracking['id']}/active", json={"active": False}, headers=OWN).json()["active"] is False
+    client.clock["now"] = utc("2026-12-07 23:00")
+    assert client.post("/api/paper/check", headers=OWN).json()["recorded"] == 0  # durdurulan takip yazmaz
+
+    assert client.delete(f"/api/paper/{tracking['id']}", headers=OWN).json() == {"deleted": tracking["id"]}
+    assert client.get("/api/paper").json()["trackings"] == []
+    assert paper.read_journal().empty
+
+
+def test_api_list_tracking_and_changed_code_note(client):
+    watchlists.save_watchlist("Kağıt listesi", ["AAPL", "MSFT"])
+    file = saved_strategies.list_strategies()[0]["file"]
+    tracking = client.post("/api/paper", json={"strategy": file, "universe": "Kağıt listesi"}, headers=OWN).json()
+    assert tracking["symbols"] == ["AAPL", "MSFT"] and tracking["source"] == "Kağıt listesi"
+
+    saved_strategies.save_strategy(HONEST.replace('"n": 5', '"n": 7'), overwrite=True)
+    item = client.get("/api/paper").json()["trackings"][0]
+    assert "değişti" in item["code_note"]
+    assert paper.get_tracking(tracking["id"])["code"] == HONEST  # takip eski kodla sürer
+
+
+def test_api_errors(client):
+    assert client.post("/api/paper", json={"strategy": "yok", "symbol": "AAPL"}, headers=OWN).status_code == 404
+    file = saved_strategies.list_strategies()[0]["file"]
+    assert client.post("/api/paper", json={"strategy": file}, headers=OWN).status_code == 400
+    assert client.post("/api/paper", json={"strategy": file, "symbol": "YOKBOYLE"}, headers=OWN).status_code == 404
+    assert client.post("/api/paper", json={"strategy": file, "symbol": "AAPL"},
+                       headers={"Origin": "https://kotu.example"}).status_code == 403
+    assert client.get("/api/paper/99").status_code == 404
+    assert client.delete("/api/paper/99", headers=OWN).status_code == 404

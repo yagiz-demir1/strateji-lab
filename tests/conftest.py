@@ -41,6 +41,7 @@ def temporary_results_db(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_ALARM_DOSYASI", str(tmp_path / "alarmlar.json"))
     monkeypatch.setenv("VELA_GOSTERGE_DIR", str(tmp_path / "gostergeler"))  # 06.12: kendi göstergeleri
     monkeypatch.setenv("VELA_ILERI_DOSYASI", str(tmp_path / "ileri" / "gunluk.csv"))  # 06.12: ileri test günlüğü
+    monkeypatch.setenv("VELA_KAGIT_DIR", str(tmp_path / "kagit"))  # 07.12: kağıt işlem kaydı
     monkeypatch.setenv("VELA_TAKVIM_DOSYASI", str(tmp_path / "takvim" / "takvim.csv"))  # 07.12: ekonomik takvim
     return db_path
 
