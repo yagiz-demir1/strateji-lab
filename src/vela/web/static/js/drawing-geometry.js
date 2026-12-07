@@ -89,6 +89,20 @@ function hitShape(shape, x, y, tolerance) {
   for (let p = 0; p < points.length; p += 1) {
     if (Math.hypot(x - points[p].x, y - points[p].y) <= tolerance + 2) return p;
   }
+  // 07.12: çok çizgili Fibonacci türleri (shape.segments), zaman bölgeleri (shape.verticals), hacim profili (shape.area).
+  if (shape.type === 'fib-zaman') {
+    return (shape.verticals ?? []).some((lineX) => Math.abs(x - lineX) <= tolerance) ? 'body' : null;
+  }
+  if (shape.segments) {
+    const onLine = shape.segments.some(([c, d]) => distanceToSegment(x, y, c.x, c.y, d.x, d.y) <= tolerance);
+    return onLine ? 'body' : null;
+  }
+  if (shape.type === 'hacim-aralik' || shape.type === 'hacim-capa') {
+    const area = shape.area;
+    const inside = area && x >= area.left - tolerance && x <= area.right + tolerance
+      && y >= area.top - tolerance && y <= area.bottom + tolerance;
+    return inside ? 'body' : null;
+  }
   const [a, b] = points;
   if (shape.type === 'trend') return distanceToSegment(x, y, a.x, a.y, b.x, b.y) <= tolerance ? 'body' : null;
   if (shape.type === 'yatay-isin') return Math.abs(y - a.y) <= tolerance && x >= a.x - tolerance ? 'body' : null;
@@ -158,4 +172,83 @@ export function extendSegment(a, b, { back = false, forward = true, length = 100
   const start = back ? { x: a.x - dx * k, y: a.y - dy * k } : { x: a.x, y: a.y };
   const end = forward ? { x: b.x + dx * k, y: b.y + dy * k } : { x: b.x, y: b.y };
   return [start, end];
+}
+
+// --- 07.12: Fibonacci uzatma, kanal, zaman bölgeleri, yelpaze -----------------------------------------
+
+export const FIB_EXTENSION_RATIOS = [0, 0.618, 1, 1.272, 1.618, 2, 2.618];
+export const FIB_CHANNEL_RATIOS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
+export const FIB_FAN_RATIOS = [0.236, 0.382, 0.5, 0.618, 0.786, 1];
+export const FIB_TIME_NUMBERS = [0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144];
+
+/** Fibonacci uzatma: A→B hareketi, C'den başlayarak oranlar kadar sürdürülür (oran 0 = C, 1 = C + (B − A)). */
+export function fibExtensionLevels(priceA, priceB, priceC) {
+  return FIB_EXTENSION_RATIOS.map((ratio) => ({ ratio, price: priceC + (priceB - priceA) * ratio }));
+}
+
+/** Fibonacci kanalı: taban [a, b]; c kanalın genişliğini verir. Çizgiler genişliğin oranları kadar uzakta (ekran). */
+export function fibChannelLines(a, b, c) {
+  const { parallel } = channelLines(a, b, c);
+  const offset = parallel[0].y - a.y;
+  return FIB_CHANNEL_RATIOS.map((ratio) => ({
+    ratio, line: [{ x: a.x, y: a.y + offset * ratio }, { x: b.x, y: b.y + offset * ratio }],
+  }));
+}
+
+/** Fibonacci zaman bölgeleri: başlangıç ve birim (iki noktanın sıra numarası farkı); çizgiler başlangıç + birim × n. */
+export function fibTimeZones(logicalStart, logicalUnit) {
+  const unit = logicalUnit - logicalStart;
+  if (unit === 0) return [{ number: 0, logical: logicalStart }];
+  return FIB_TIME_NUMBERS.map((number) => ({ number, logical: logicalStart + unit * number }));
+}
+
+/** Fibonacci yelpazesi: ışınlar ilk noktadan, ikinci noktanın zamanındaki bu fiyatlardan geçer (oran 1 = ikinci nokta). */
+export function fibFanPrices(price0, price1) {
+  return FIB_FAN_RATIOS.map((ratio) => ({ ratio, price: price0 + (price1 - price0) * ratio }));
+}
+
+// --- 07.12: hacim profili --------------------------------------------------------------------------
+
+/**
+ * Hacim profili: [fromTime, toTime] aralığındaki mumların hacmi fiyat satırlarına dağıtılır (hangi fiyatta ne kadar
+ * hacim döndü). Her mumun hacmi düşük–yüksek aralığına eşit yayılır; kapanış ≥ açılış ise "up", değilse "down".
+ * Dönen: { low, high, step, rows: [{ low, high, up, down }], poc (en yoğun satırın sırası), total, bars } ya da
+ * aralıkta mum yoksa null. toTime = Infinity: son muma kadar (çapalı profil).
+ */
+export function volumeProfile(bars, fromTime, toTime, rowCount = 24) {
+  const start = Math.min(fromTime, toTime);
+  const end = Math.max(fromTime, toTime);
+  const inside = bars.filter((bar) => bar.time >= start && bar.time <= end);
+  if (inside.length === 0) return null;
+  const low = Math.min(...inside.map((bar) => bar.low));
+  const high = Math.max(...inside.map((bar) => bar.high));
+  const count = high > low ? rowCount : 1;
+  const step = high > low ? (high - low) / count : 0;
+  const rows = Array.from({ length: count }, (_, i) => ({
+    low: low + i * step, high: i === count - 1 ? high : low + (i + 1) * step, up: 0, down: 0,
+  }));
+  const rowOf = (price) => (step === 0 ? 0 : Math.min(count - 1, Math.max(0, Math.floor((price - low) / step))));
+  for (const bar of inside) {
+    const volume = Number.isFinite(bar.volume) ? bar.volume : 0;
+    if (volume <= 0) continue;
+    const side = bar.close >= bar.open ? 'up' : 'down';
+    const span = bar.high - bar.low;
+    const first = rowOf(bar.low);
+    const last = rowOf(bar.high);
+    if (span <= 0 || first === last) {
+      rows[first][side] += volume;
+      continue;
+    }
+    for (let i = first; i <= last; i += 1) {
+      const overlap = Math.min(bar.high, rows[i].high) - Math.max(bar.low, rows[i].low);
+      if (overlap > 0) rows[i][side] += (volume * overlap) / span;
+    }
+  }
+  let poc = 0;
+  let total = 0;
+  rows.forEach((row, i) => {
+    total += row.up + row.down;
+    if (row.up + row.down > rows[poc].up + rows[poc].down) poc = i;
+  });
+  return { low, high, step, rows, poc, total, bars: inside.length };
 }

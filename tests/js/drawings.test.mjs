@@ -140,3 +140,114 @@ test('hitTest: ışın devamından, yatay ışın sağından, dikey çizgi her y
   assert.deepStrictEqual(hitTest([vline], 103, 500, 6), { id: 'v', part: 'body' });
   assert.strictEqual(hitTest([vline], 120, 100, 6), null);
 });
+
+// --- 07.12: Fibonacci türleri (uzatma, kanal, zaman bölgeleri, yelpaze) ve hacim profili ---------------
+import {
+  fibExtensionLevels, fibChannelLines, fibTimeZones, fibFanPrices, volumeProfile, FIB_TIME_NUMBERS,
+} from '../../src/vela/web/static/js/drawing-geometry.js';
+
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
+
+test('fibExtensionLevels: C noktasından A→B hareketinin oranları kadar öteye', () => {
+  const levels = fibExtensionLevels(100, 150, 130); // 50 liralık yükseliş, 130'a düzeltme
+  const price = (ratio) => levels.find((level) => level.ratio === ratio).price;
+  near(price(0), 130);
+  near(price(1), 180); // hareketin tamamı
+  near(price(1.618), 130 + 50 * 1.618);
+  // Düşüş hareketinde seviyeler aşağı doğru.
+  near(fibExtensionLevels(150, 100, 120).find((level) => level.ratio === 1).price, 70);
+});
+
+test('fibChannelLines: taban çizgisine paralel, genişliğin oranları kadar uzakta çizgiler', () => {
+  const lines = fibChannelLines({ x: 0, y: 100 }, { x: 100, y: 50 }, { x: 0, y: 140 }); // genişlik 40 piksel
+  const line = (ratio) => lines.find((item) => item.ratio === ratio).line;
+  assert.deepStrictEqual(line(0), [{ x: 0, y: 100 }, { x: 100, y: 50 }]);
+  assert.deepStrictEqual(line(1), [{ x: 0, y: 140 }, { x: 100, y: 90 }]);
+  near(line(0.5)[0].y, 120);
+  near(line(1.618)[1].y, 50 + 40 * 1.618);
+});
+
+test('fibTimeZones: birim aralığın Fibonacci sayıları kadar ötesinde dikey çizgiler', () => {
+  assert.deepStrictEqual(FIB_TIME_NUMBERS.slice(0, 8), [0, 1, 2, 3, 5, 8, 13, 21]);
+  const zones = fibTimeZones(10, 14); // birim 4 mum
+  assert.deepStrictEqual(zones.slice(0, 5), [
+    { number: 0, logical: 10 }, { number: 1, logical: 14 }, { number: 2, logical: 18 },
+    { number: 3, logical: 22 }, { number: 5, logical: 30 }]);
+  assert.strictEqual(fibTimeZones(10, 6)[2].logical, 2); // geriye doğru da çizilir
+  assert.deepStrictEqual(fibTimeZones(10, 10), [{ number: 0, logical: 10 }]); // birim sıfır: sadece başlangıç
+});
+
+test('fibFanPrices: ikinci noktanın zamanında, fiyat farkının oranlarındaki fiyatlar', () => {
+  const fan = fibFanPrices(100, 200);
+  const price = (ratio) => fan.find((item) => item.ratio === ratio).price;
+  near(price(1), 200); // ana çizgi ikinci noktadan geçer
+  near(price(0.5), 150);
+  near(price(0.382), 138.2);
+});
+
+const BAR = (time, open, high, low, close, volume) => ({ time, open, high, low, close, volume });
+
+test('volumeProfile: hacim, mumun düşük–yüksek aralığına eşit dağıtılır; en yoğun satır bulunur', () => {
+  const bars = [
+    BAR(1, 10, 20, 10, 20, 100), // yükselen: 10–20 arasına 100
+    BAR(2, 20, 20, 15, 15, 50), // düşen: 15–20 arasına 50
+    BAR(3, 12, 14, 12, 13, 999), // aralık dışında (zamanı 3)
+  ];
+  const profile = volumeProfile(bars, 1, 2, 2); // iki satır: 10–15 ve 15–20
+  assert.strictEqual(profile.rows.length, 2);
+  near(profile.low, 10);
+  near(profile.high, 20);
+  near(profile.rows[0].up, 50); // ilk mumun yarısı
+  near(profile.rows[0].down, 0);
+  near(profile.rows[1].up, 50);
+  near(profile.rows[1].down, 50);
+  near(profile.total, 150);
+  assert.strictEqual(profile.poc, 1); // en yoğun: 15–20
+  assert.strictEqual(profile.bars, 2);
+  // Uçlar ters verilse de aynı sonuç.
+  near(volumeProfile(bars, 2, 1, 2).total, 150);
+});
+
+test('volumeProfile: bitiş verilmezse son muma kadar; mum yoksa null; hacimsiz veride toplam 0', () => {
+  const bars = [BAR(1, 10, 12, 9, 11, 10), BAR(2, 11, 13, 10, 12, 20), BAR(3, 12, 14, 11, 13, 30)];
+  near(volumeProfile(bars, 2, Infinity, 4).total, 50); // 2. mumdan sona
+  assert.strictEqual(volumeProfile(bars, 2, Infinity, 4).bars, 2);
+  assert.strictEqual(volumeProfile(bars, 10, 20, 4), null);
+  assert.strictEqual(volumeProfile([], 1, 2), null);
+  const noVolume = volumeProfile([BAR(1, 10, 12, 9, 11, 0), BAR(2, 11, 13, 10, 12, undefined)], 1, 2, 4);
+  assert.strictEqual(noVolume.total, 0);
+  // Tek fiyatlı (düşük = yüksek) mumlar: tek satırda toplanır, bölme hatası yok.
+  const flat = volumeProfile([BAR(1, 5, 5, 5, 5, 7)], 1, 1, 4);
+  near(flat.total, 7);
+  near(flat.rows.reduce((sum, row) => sum + row.up + row.down, 0), 7);
+});
+
+test('volumeProfile: satır toplamları hacmin tamamını verir', () => {
+  const bars = Array.from({ length: 40 }, (_, i) => BAR(i, 100 + i, 104 + i * 1.1, 97 + i * 0.9, 101 + i, 1000 + 37 * i));
+  const profile = volumeProfile(bars, 0, 39, 24);
+  const sum = profile.rows.reduce((total, row) => total + row.up + row.down, 0);
+  assert.ok(Math.abs(sum - bars.reduce((total, bar) => total + bar.volume, 0)) < 1e-6);
+  assert.strictEqual(profile.rows.length, 24);
+});
+
+test('hitTest: Fibonacci türleri çizgilerinden, hacim profili alanından tutulur (07.12)', () => {
+  const shapes = [
+    { id: 'u', type: 'fib-uzatma', points: [{ x: 100, y: 300 }, { x: 200, y: 200 }, { x: 250, y: 250 }],
+      segments: [[{ x: 100, y: 150 }, { x: 250, y: 150 }]] },
+    { id: 'z', type: 'fib-zaman', points: [{ x: 400, y: 300 }, { x: 420, y: 300 }], verticals: [400, 420, 440, 460, 500] },
+    { id: 'h', type: 'hacim-aralik', points: [{ x: 600, y: 200 }, { x: 700, y: 200 }],
+      area: { left: 600, right: 700, top: 100, bottom: 300 } },
+  ];
+  assert.deepStrictEqual(hitTest(shapes, 180, 152, 6), { id: 'u', part: 'body' }); // seviye çizgisi
+  assert.deepStrictEqual(hitTest(shapes, 251, 251, 6), { id: 'u', part: 2 }); // üçüncü uç
+  assert.strictEqual(hitTest(shapes, 180, 120, 6), null);
+  assert.deepStrictEqual(hitTest(shapes, 501, 50, 6), { id: 'z', part: 'body' }); // dikey çizgi, her yükseklikte
+  assert.strictEqual(hitTest(shapes, 480, 50, 6), null);
+  assert.deepStrictEqual(hitTest(shapes, 650, 120, 6), { id: 'h', part: 'body' }); // profilin içi
+  assert.deepStrictEqual(hitTest(shapes, 700, 200, 6), { id: 'h', part: 1 }); // uç
+  assert.strictEqual(hitTest(shapes, 650, 320, 6), null);
+  // Aralıkta mum yoksa alan yoktur: sadece uçlardan tutulur.
+  const empty = [{ id: 'e', type: 'hacim-capa', points: [{ x: 50, y: 50 }], area: null }];
+  assert.deepStrictEqual(hitTest(empty, 51, 51, 6), { id: 'e', part: 0 });
+  assert.strictEqual(hitTest(empty, 150, 150, 6), null);
+});

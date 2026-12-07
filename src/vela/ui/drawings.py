@@ -10,6 +10,9 @@ Türler ve nokta sayıları: trend 2, yatay 1 (G-096); fib 2, olcum 2, dikdortge
 Sadece `metin` bir `text` alanı taşır (1–200 karakter).
 06.12 (Yağız): ışın (`isin`, 2), uzatılmış çizgi (`uzatilmis`, 2), yatay ışın (`yatay-isin`, 1), dikey çizgi
 (`dikey`, 1); her çizimde isteğe bağlı çizgi kalınlığı `width` (1–4 piksel, yoksa aracın varsayılanı).
+07.12 (Yağız): Fibonacci uzatma (`fib-uzatma`, 3), kanal (`fib-kanal`, 3), zaman bölgeleri (`fib-zaman`, 2),
+yelpaze (`fib-yelpaze`, 2); hacim profili: sabit aralık (`hacim-aralik`, 2) ve çapalı (`hacim-capa`, 1: seçilen
+mumdan son muma kadar). Profil kaydedilmez; tarayıcıda mumlardan hesaplanır.
 
 Noktalar mumun zamanına ve serbest fiyata bağlıdır; böylece çizim başka zaman diliminde de aynı yerde durur.
 """
@@ -24,7 +27,9 @@ from pathlib import Path
 
 DEFAULT_PATH = Path("veri") / "cizimler.json"
 POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "kanal": 3, "metin": 1,
-                "isin": 2, "uzatilmis": 2, "yatay-isin": 1, "dikey": 1}
+                "isin": 2, "uzatilmis": 2, "yatay-isin": 1, "dikey": 1,
+                "fib-uzatma": 3, "fib-kanal": 3, "fib-zaman": 2, "fib-yelpaze": 2,
+                "hacim-aralik": 2, "hacim-capa": 1}
 FIELDS = {"id", "type", "color", "points", "text", "width"}
 WIDTHS = (1, 2, 3, 4)
 MAX_TEXT = 200

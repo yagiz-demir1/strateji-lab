@@ -165,3 +165,23 @@ def test_width_must_be_one_to_four(width):
 def test_width_is_optional():
     save_drawings("THYAO.IS", [TREND])
     assert "width" not in load_drawings("THYAO.IS")[0]
+
+
+# --- 07.12: Fibonacci türleri ve hacim profili ---------------------------------------------------------
+
+FIB_AND_VOLUME = [("fib-uzatma", 3), ("fib-kanal", 3), ("fib-zaman", 2), ("fib-yelpaze", 2),
+                  ("hacim-aralik", 2), ("hacim-capa", 1)]
+
+
+@pytest.mark.parametrize("kind, count", FIB_AND_VOLUME)
+def test_fib_and_volume_types_round_trip(kind, count):
+    drawing = {"id": f"f-{kind}", "type": kind, "color": "#f5d27a", "points": [P1, P2, P3][:count], "width": 2}
+    save_drawings("THYAO.IS", [drawing])
+    assert load_drawings("THYAO.IS") == [drawing]
+
+
+@pytest.mark.parametrize("kind, count", FIB_AND_VOLUME)
+def test_fib_and_volume_types_check_point_counts(kind, count):
+    wrong = [P1, P2, P3][:count - 1] if count > 1 else [P1, P2]
+    with pytest.raises(ValueError):
+        save_drawings("THYAO.IS", [{"id": "w", "type": kind, "color": "#f5d27a", "points": wrong}])

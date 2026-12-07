@@ -3,15 +3,20 @@
 // 06.12 (Yağız): çizgi türleri soldaki tek "Çizgiler" düğmesinin küçük menüsünde (trend, ışın, uzatılmış, yatay,
 // yatay ışın, dikey, kanal); seçili çizimin rengi ve kalınlığı grafiğin üstündeki küçük çubuktan değişir.
 //
+// 07.12 (Yağız): "Fibonacci" menüsü (düzeltme, uzatma, kanal, zaman bölgeleri, yelpaze) ve "Hacim" menüsü (sabit
+// aralık ve çapalı hacim profili: hangi fiyatta ne kadar hacim döndüğü, mumlardan tarayıcıda hesaplanır).
+//
 // Çizimler mum serisine bağlı bir "series primitive" ile çizilir (Lightweight Charts v5). Fare etkileşimini bu
 // modül yönetir: çizim aracı seçiliyken ya da imleç bir çizimin üstündeyken basış grafiğe iletilmez (grafik
 // kaymaz); boş yerde grafik eskisi gibi kayar. Noktalar mumun zamanına ve serbest fiyata bağlıdır
 // (drawing-geometry.js). Çizimler sembol başına sunucuya kaydedilir (/api/drawings).
 //
-// Testler için #grafik üzerinde: data-cizim-sayisi, data-secili-cizim, data-cizim-araci, data-cizimler-gizli.
+// Testler için #grafik üzerinde: data-cizim-sayisi, data-secili-cizim, data-cizim-araci, data-cizimler-gizli,
+// data-hacim-profilleri ({çizim kimliği: {mum, toplam}}).
 
 import {
   timeToLogical, logicalToTime, hitTest, fibLevels, measure, channelLines, snapToBar, extendSegment,
+  fibExtensionLevels, fibChannelLines, fibTimeZones, fibFanPrices, volumeProfile,
 } from './drawing-geometry.js';
 import { fetchDrawings, saveDrawings } from './api.js';
 
@@ -35,9 +40,26 @@ const TOOLS = {
   uzatilmis: { points: 2, color: '#2962ff' },
   'yatay-isin': { points: 1, color: '#f5d27a' },
   dikey: { points: 1, color: '#b3b3b3' },
+  'fib-uzatma': { points: 3, color: '#b3b3b3' },
+  'fib-kanal': { points: 3, color: '#b3b3b3' },
+  'fib-zaman': { points: 2, color: '#b3b3b3' },
+  'fib-yelpaze': { points: 2, color: '#b3b3b3' },
+  'hacim-aralik': { points: 2, color: '#f5d27a' },
+  'hacim-capa': { points: 1, color: '#f5d27a' },
 };
 // Soldaki "Çizgiler" menüsündeki araçlar (menü düğmesi seçili olanın simgesini gösterir).
 const LINE_TOOLS = new Set(['trend', 'isin', 'uzatilmis', 'yatay', 'yatay-isin', 'dikey', 'kanal']);
+const FIB_TOOLS = new Set(['fib', 'fib-uzatma', 'fib-kanal', 'fib-zaman', 'fib-yelpaze']);
+const VOLUME_TOOLS = new Set(['hacim-aralik', 'hacim-capa']);
+// Soldaki açılır menüler: düğme, menü ve içindeki araçlar.
+const MENUS = [
+  { button: 'cizgi-menusu-dugmesi', menu: 'cizgi-menusu', tools: LINE_TOOLS },
+  { button: 'fib-menusu-dugmesi', menu: 'fib-menusu', tools: FIB_TOOLS },
+  { button: 'hacim-menusu-dugmesi', menu: 'hacim-menusu', tools: VOLUME_TOOLS },
+];
+const defaultWidth = (type) => (FIB_TOOLS.has(type) || VOLUME_TOOLS.has(type) ? 1 : 2); // çok çizgili araçlar ince
+const UP_COLOR = '#26a69a';
+const DOWN_COLOR = '#ef5350';
 const HORIZONTAL = new Set(['yatay', 'yatay-isin']);
 const NO_HANDLES = new Set(['yatay', 'dikey']); // bütün genişlikte/yükseklikte: uç noktası gösterilmez
 export const PALETTE = ['#2962ff', '#26a69a', '#ef5350', '#f5d27a', '#ff9800', '#9c27b0', '#d6d6d6', '#ffffff'];
@@ -45,6 +67,7 @@ export const WIDTHS = [1, 2, 3, 4];
 
 const ratioFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 });
 const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const volumeFormat = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 });
 const measureContext = document.createElement('canvas').getContext('2d');
 
 function readSettings() {
@@ -100,8 +123,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   let textEditor = null;
 
   const timeScale = () => chart.timeScale();
-  const lineMenuButton = document.getElementById('cizgi-menusu-dugmesi');
-  const lineMenu = document.getElementById('cizgi-menusu');
+  const menus = MENUS
+    .map(({ button, menu, tools }) => ({ button: document.getElementById(button), menu: document.getElementById(menu), tools }))
+    .filter(({ button, menu }) => button && menu);
   const styleBar = document.getElementById('cizim-stili');
   const find = (id) => state.drawings.find((drawing) => drawing.id === id);
 
@@ -146,6 +170,40 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
         .map((level) => ({ ...level, y: series.priceToCoordinate(level.price) }))
         .filter((level) => level.y !== null);
     }
+    if ((type === 'fib-uzatma' || type === 'fib-kanal') && points.length < 3) type = 'trend'; // çizilirken ilk iki nokta
+    if (type === 'fib-uzatma') {
+      const [pa, pb, pc] = drawing.points;
+      const xs = points.map((point) => point.x);
+      shape.left = Math.min(...xs);
+      shape.right = Math.max(Math.max(...xs), shape.left + 120);
+      shape.levels = fibExtensionLevels(pa.price, pb.price, pc.price)
+        .map((level) => ({ ...level, y: series.priceToCoordinate(level.price) }))
+        .filter((level) => level.y !== null);
+      shape.segments = shape.levels.map((level) => [{ x: shape.left, y: level.y }, { x: shape.right, y: level.y }]);
+    }
+    if (type === 'fib-kanal') {
+      shape.channel = fibChannelLines(points[0], points[1], points[2]);
+      shape.segments = shape.channel.map((item) => item.line);
+    }
+    if (type === 'fib-zaman') {
+      const start = timeToLogical(state.times, drawing.points[0].time);
+      const unit = timeToLogical(state.times, drawing.points[1].time);
+      shape.zones = fibTimeZones(start, unit)
+        .map((zone) => ({ number: zone.number, x: timeScale().logicalToCoordinate(zone.logical) }))
+        .filter((zone) => zone.x !== null);
+      shape.verticals = shape.zones.map((zone) => zone.x);
+    }
+    if (type === 'fib-yelpaze') {
+      shape.fan = fibFanPrices(drawing.points[0].price, drawing.points[1].price)
+        .map(({ ratio, price }) => ({ ratio, y: series.priceToCoordinate(price) }))
+        .filter((ray) => ray.y !== null)
+        .map((ray) => {
+          const target = { x: points[1].x, y: ray.y };
+          return { ratio: ray.ratio, target, segment: extendSegment(points[0], target, { forward: true }) };
+        });
+      shape.segments = shape.fan.map((ray) => ray.segment);
+    }
+    if (VOLUME_TOOLS.has(type)) computeProfile(shape, drawing, points, type === 'hacim-capa');
     if ((type === 'isin' || type === 'uzatilmis') && points.length === 2) {
       shape.segment = extendSegment(points[0], points[1], { back: type === 'uzatilmis', forward: true });
     }
@@ -155,6 +213,46 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     return shape;
   }
 
+  // Hacim profili: aralıktaki (çapalıda: çapadan son muma kadar) mumların hacmi fiyat satırlarına dağıtılır.
+  // Çubuklar sol kenardan sağa uzar; en yoğun satır en uzun çubuktur.
+  function computeProfile(shape, drawing, points, anchored) {
+    const from = drawing.points[0].time;
+    const profile = volumeProfile(state.bars, from, anchored ? Infinity : drawing.points[1].time);
+    const lastX = timeScale().logicalToCoordinate(state.times.length - 1);
+    const left = anchored ? points[0].x : Math.min(points[0].x, points[1].x);
+    const right = anchored ? Math.max(lastX ?? left, left) : Math.max(points[0].x, points[1].x);
+    Object.assign(shape, { profile, left, right, area: null, rows: [] });
+    if (!profile) return;
+    const top = series.priceToCoordinate(profile.high);
+    const bottom = series.priceToCoordinate(profile.low);
+    if (top === null || bottom === null) return;
+    const maxWidth = Math.max(30, (right - left) * (anchored ? 0.35 : 0.6));
+    const peak = Math.max(...profile.rows.map((row) => row.up + row.down));
+    shape.rows = profile.rows.map((row) => {
+      const y0 = series.priceToCoordinate(row.high);
+      const y1 = series.priceToCoordinate(row.low);
+      return {
+        y: y0, height: Math.max(1, y1 - y0 - 1), price: (row.low + row.high) / 2,
+        up: peak > 0 ? (row.up / peak) * maxWidth : 0, down: peak > 0 ? (row.down / peak) * maxWidth : 0,
+      };
+    });
+    shape.area = { left, right: anchored ? left + maxWidth : Math.max(right, left + maxWidth), top, bottom };
+    // Tutamaçlar profilin orta yüksekliğinde (tıklanan fiyat önemsiz: aralığı zaman belirler).
+    const middle = (top + bottom) / 2;
+    shape.points = points.map((point) => ({ x: point.x, y: middle }));
+  }
+
+  function publishProfiles() {
+    const summary = {};
+    for (const shape of shapes) {
+      if (shape.profile && shape.id !== '__onizleme') {
+        summary[shape.id] = { mum: shape.profile.bars, toplam: Math.round(shape.profile.total) };
+      }
+    }
+    const text = JSON.stringify(summary);
+    if (container.dataset.hacimProfilleri !== text) container.dataset.hacimProfilleri = text;
+  }
+
   function computeShapes() {
     const list = state.hidden ? [] : [...state.drawings];
     if (state.pending) {
@@ -162,6 +260,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       list.push({ id: '__onizleme', type, color: TOOLS[type].color, points: [...points, preview] });
     }
     shapes = list.map(computeShape).filter((shape) => shape !== null);
+    publishProfiles();
   }
 
   // --- Çizim (series primitive) ------------------------------------------------
@@ -232,6 +331,84 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
         }
         break;
       }
+      case 'fib-uzatma': {
+        context.save();
+        context.setLineDash([4, 3]);
+        line(context, a, b);
+        line(context, b, shape.points[2]);
+        context.restore();
+        for (const level of shape.levels) {
+          line(context, { x: shape.left, y: level.y }, { x: shape.right, y: level.y });
+          label(context, `${ratioFormat.format(level.ratio)} (${formatPrice(level.price)})`, shape.left, level.y, shape.color);
+        }
+        break;
+      }
+      case 'fib-kanal': {
+        const first = shape.channel[0].line;
+        const full = shape.channel.find((item) => item.ratio === 1).line;
+        context.fillStyle = withAlpha(shape.color, 0.06);
+        context.beginPath();
+        context.moveTo(first[0].x, first[0].y);
+        context.lineTo(first[1].x, first[1].y);
+        context.lineTo(full[1].x, full[1].y);
+        context.lineTo(full[0].x, full[0].y);
+        context.closePath();
+        context.fill();
+        let lastLabelY = null; // dar kanalda üst üste binen oran yazıları atlanır
+        for (const item of shape.channel) {
+          const [start, end] = item.line;
+          line(context, start, end);
+          const tip = end.x >= start.x ? end : start;
+          if (lastLabelY !== null && Math.abs(tip.y - lastLabelY) < 12) continue;
+          label(context, ratioFormat.format(item.ratio), tip.x, tip.y + 6, shape.color);
+          lastLabelY = tip.y;
+        }
+        break;
+      }
+      case 'fib-zaman':
+        for (const zone of shape.zones) {
+          if (zone.x < -10 || zone.x > width + 10) continue;
+          line(context, { x: zone.x, y: 0 }, { x: zone.x, y: height });
+          label(context, String(zone.number), zone.x + 2, height - 4, shape.color, 'rgba(11, 11, 11, 0.85)');
+        }
+        break;
+      case 'fib-yelpaze':
+        for (const ray of shape.fan) {
+          line(context, ray.segment[0], ray.segment[1]);
+          label(context, ratioFormat.format(ray.ratio), ray.target.x, ray.target.y, shape.color);
+        }
+        break;
+      case 'hacim-aralik':
+      case 'hacim-capa': {
+        const { left, right, area, profile } = shape;
+        const edges = shape.type === 'hacim-aralik' ? [left, right] : [left];
+        context.save();
+        context.setLineDash([4, 3]);
+        context.globalAlpha = 0.7;
+        for (const x of edges) line(context, { x, y: area ? area.top : 0 }, { x, y: area ? area.bottom : height });
+        context.restore();
+        if (!area) {
+          label(context, profile ? 'Profil görünen alanın dışında' : 'Bu aralıkta mum yok', left, 24, shape.color);
+          break;
+        }
+        if (profile.total <= 0) {
+          label(context, 'Bu sembolde hacim verisi yok', left, area.top - 4, shape.color);
+          break;
+        }
+        shape.rows.forEach((row, index) => {
+          const alpha = index === profile.poc ? 0.75 : 0.4;
+          context.fillStyle = withAlpha(UP_COLOR, alpha);
+          context.fillRect(left, row.y, row.up, row.height);
+          context.fillStyle = withAlpha(DOWN_COLOR, alpha);
+          context.fillRect(left + row.up, row.y, row.down, row.height);
+        });
+        const busiest = shape.rows[profile.poc];
+        const middle = busiest.y + busiest.height / 2;
+        line(context, { x: left, y: middle }, { x: Math.max(right, area.right), y: middle });
+        label(context, `En yoğun fiyat ${formatPrice(busiest.price)} · Hacim ${volumeFormat.format(profile.total)}`,
+          left, area.top - 4, '#0b0b0b', withAlpha(shape.color, 0.9));
+        break;
+      }
       case 'dikdortgen':
       case 'olcum': {
         const up = shape.type === 'olcum' ? shape.info.diff >= 0 : true;
@@ -262,7 +439,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     for (const shape of shapes) {
       const selected = shape.id === state.selected || shape.id === '__onizleme';
       context.save();
-      const base = shape.source?.width ?? (shape.type === 'fib' ? 1 : 2);
+      const base = shape.source?.width ?? defaultWidth(shape.source?.type ?? shape.type);
       context.lineWidth = selected ? base + 0.5 : base;
       drawShape(context, shape, width, height);
       if (selected && shape.type === 'metin') {
@@ -447,30 +624,37 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       button.classList.toggle('secili', active);
       button.setAttribute('aria-pressed', String(active));
     }
-    if (lineMenuButton) {
-      const isLine = LINE_TOOLS.has(tool);
-      lineMenuButton.classList.toggle('secili', isLine);
-      lineMenuButton.setAttribute('aria-pressed', String(isLine));
-      if (isLine) {
-        const item = lineMenu.querySelector(`[data-arac="${tool}"] svg`);
-        const icon = lineMenuButton.querySelector('svg');
+    for (const { button, menu, tools } of menus) {
+      const member = tools.has(tool);
+      button.classList.toggle('secili', member);
+      button.setAttribute('aria-pressed', String(member));
+      if (member) { // menü düğmesi seçili aracın simgesini gösterir
+        const item = menu.querySelector(`[data-arac="${tool}"] svg`);
+        const icon = button.querySelector('svg');
         if (item && icon) icon.replaceWith(item.cloneNode(true));
-        lineMenuButton.dataset.secim = tool;
+        button.dataset.secim = tool;
       }
     }
-    closeLineMenu();
+    closeMenus();
     refresh();
   }
 
-  function openLineMenu() {
-    lineMenu.hidden = false;
-    lineMenuButton.setAttribute('aria-expanded', 'true');
+  /** Açık menüleri kapatır; kapanan olduysa true. */
+  function closeMenus() {
+    let closed = false;
+    for (const { button, menu } of menus) {
+      if (menu.hidden) continue;
+      menu.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+      closed = true;
+    }
+    return closed;
   }
 
-  function closeLineMenu() {
-    if (!lineMenu || lineMenu.hidden) return;
-    lineMenu.hidden = true;
-    lineMenuButton.setAttribute('aria-expanded', 'false');
+  function openMenu({ button, menu }) {
+    closeMenus(); // aynı anda tek menü açık
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
   }
 
   // --- Seçili çizimin rengi ve kalınlığı (06.12) -----------------------------------
@@ -489,7 +673,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     for (const swatch of styleBar.querySelectorAll('[data-renk]')) {
       swatch.setAttribute('aria-pressed', String(swatch.dataset.renk.toLowerCase() === drawing.color.toLowerCase()));
     }
-    const width = drawing.width ?? (drawing.type === 'fib' ? 1 : 2);
+    const width = drawing.width ?? defaultWidth(drawing.type);
     for (const button of styleBar.querySelectorAll('[data-kalinlik]')) {
       button.setAttribute('aria-pressed', String(Number(button.dataset.kalinlik) === width));
       button.disabled = drawing.type === 'metin';
@@ -523,16 +707,16 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   for (const button of toolButtons) button.addEventListener('click', () => setTool(button.dataset.arac));
-  if (lineMenuButton) {
-    lineMenuButton.addEventListener('click', (event) => {
+  for (const entry of menus) {
+    entry.button.addEventListener('click', (event) => {
       event.stopPropagation();
-      if (lineMenu.hidden) openLineMenu();
-      else closeLineMenu();
-    });
-    document.addEventListener('click', (event) => {
-      if (!lineMenu.hidden && !lineMenu.contains(event.target)) closeLineMenu();
+      if (entry.menu.hidden) openMenu(entry);
+      else closeMenus();
     });
   }
+  document.addEventListener('click', (event) => {
+    if (!menus.some(({ menu }) => !menu.hidden && menu.contains(event.target))) closeMenus();
+  });
   if (styleBar) {
     for (const swatch of styleBar.querySelectorAll('[data-renk]')) {
       swatch.style.background = swatch.dataset.renk;
@@ -724,7 +908,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   document.addEventListener('keydown', (event) => {
     if (isTyping(event.target)) return;
     if (event.key === 'Escape') {
-      if (lineMenu && !lineMenu.hidden) { closeLineMenu(); return; }
+      if (closeMenus()) return;
       if (state.tool !== 'imlec' || state.pending) setTool('imlec');
       else if (state.selected) select(null);
       return;

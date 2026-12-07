@@ -85,16 +85,21 @@ def tool(app):
 
 
 LINE_TOOLS = {"trend", "isin", "uzatilmis", "yatay", "yatay-isin", "dikey", "kanal"}
+FIB_TOOLS = ["fib", "fib-uzatma", "fib-kanal", "fib-zaman", "fib-yelpaze"]
+VOLUME_TOOLS = ["hacim-aralik", "hacim-capa"]
+MENU_OF = {**{kind: "cizgi" for kind in LINE_TOOLS}, **{kind: "fib" for kind in FIB_TOOLS},
+           **{kind: "hacim" for kind in VOLUME_TOOLS}}
 
 
 def pick(app, kind):
-    """Aracı seçer; çizgi türleri soldaki "Çizgiler" düğmesinin menüsünde (06.12)."""
-    if kind in LINE_TOOLS:
-        app.page.click("#cizgi-menusu-dugmesi")
-        app.page.wait_for_selector("#cizgi-menusu", state="visible")
+    """Aracı seçer; çizgi, Fibonacci ve hacim araçları soldaki düğmelerin küçük menülerinde (06.12, 07.12)."""
+    menu = MENU_OF.get(kind)
+    if menu:
+        app.page.click(f"#{menu}-menusu-dugmesi")
+        app.page.wait_for_selector(f"#{menu}-menusu", state="visible")
     app.page.click(f'[data-arac="{kind}"]')
-    if kind in LINE_TOOLS:
-        assert app.page.is_hidden("#cizgi-menusu")  # seçince menü kapanır
+    if menu:
+        assert app.page.is_hidden(f"#{menu}-menusu")  # seçince menü kapanır
 
 
 def add_level(app, y=250):
@@ -373,4 +378,116 @@ def test_selected_drawing_color_and_width_can_be_changed(app):
     app.page.click("#cizim-stili-sil")
     wait_count(app, 0)
     assert app.page.is_hidden("#cizim-stili")
+    assert app.problems == []
+
+
+# --- 07.12: Fibonacci menüsü ve hacim profili araçları -------------------------------------------------
+
+
+def menu_items(app, menu):
+    items = app.page.locator(f"#{menu}-menusu [data-arac]")
+    return [items.nth(i).get_attribute("data-arac") for i in range(items.count())]
+
+
+def test_fib_menu_offers_five_types_and_each_is_drawn(app):
+    app.open()
+    app.page.click("#fib-menusu-dugmesi")
+    assert menu_items(app, "fib") == FIB_TOOLS
+    # Başka menü açılınca bu kapanır; Esc açık menüyü kapatır.
+    app.page.click("#cizgi-menusu-dugmesi")
+    assert app.page.is_hidden("#fib-menusu") and app.page.is_visible("#cizgi-menusu")
+    app.page.keyboard.press("Escape")
+    assert app.page.is_hidden("#cizgi-menusu")
+
+    pick(app, "fib-uzatma")
+    assert tool(app) == "fib-uzatma" and app.page.get_attribute("#fib-menusu-dugmesi", "aria-pressed") == "true"
+    assert app.page.get_attribute("#fib-menusu-dugmesi", "data-secim") == "fib-uzatma"
+    assert app.page.get_attribute("#cizgi-menusu-dugmesi", "aria-pressed") == "false"
+    click(app, 200, 330)
+    click(app, 300, 250)
+    wait_count(app, 0)  # üç nokta ister
+    click(app, 350, 290)
+    wait_count(app, 1)
+    pick(app, "fib-kanal")
+    click(app, 420, 330)
+    click(app, 560, 280)
+    click(app, 430, 300)
+    wait_count(app, 2)
+    pick(app, "fib-zaman")
+    click(app, 600, 200)
+    click(app, 615, 200)
+    wait_count(app, 3)
+    pick(app, "fib-yelpaze")
+    click(app, 200, 150)
+    click(app, 300, 100)
+    wait_count(app, 4)
+    pick(app, "fib")
+    click(app, 700, 320)
+    click(app, 760, 220)
+    wait_count(app, 5)
+    drawings = saved(app, count=5)
+    assert [(d["type"], len(d["points"])) for d in drawings] == [
+        ("fib-uzatma", 3), ("fib-kanal", 3), ("fib-zaman", 2), ("fib-yelpaze", 2), ("fib", 2)]
+
+    # Zaman bölgesi dikey çizgisinden (her yükseklikte) tutulup seçilir; kalınlığı ince (1) başlar ve değişir.
+    app.page.keyboard.press("Escape")
+    assert app.page.get_attribute("#grafik", "data-secili-cizim") == ""
+    click(app, 600, 60)
+    assert app.page.get_attribute("#grafik", "data-secili-cizim") == drawings[2]["id"]
+    assert app.page.get_attribute('#cizim-stili [data-kalinlik="1"]', "aria-pressed") == "true"
+    app.page.click('#cizim-stili [data-renk="#ff9800"]')
+    app._wait("""async () => (await (await fetch('/api/drawings?symbol=THYAO.IS')).json())
+              .drawings[2].color === '#ff9800'""", None, 10_000, "Renk kaydedilmedi")
+    assert app.problems == []
+
+
+def candles(app):
+    return app.page.evaluate("async () => (await (await fetch('/api/candles?symbol=THYAO.IS')).json()).candles")
+
+
+def profiles(app, count):
+    """Grafikte hesaplanan hacim profilleri (#grafik data-hacim-profilleri): {çizim kimliği: {mum, toplam}}."""
+    app._wait("(n) => Object.keys(JSON.parse(document.getElementById('grafik').dataset.hacimProfilleri || '{}'))"
+              ".length === n", count, 10_000, f"{count} hacim profili hesaplanmadı")
+    return app.page.evaluate("() => JSON.parse(document.getElementById('grafik').dataset.hacimProfilleri)")
+
+
+def test_volume_profile_fixed_range_and_anchored(app):
+    app.open()
+    app.page.click("#hacim-menusu-dugmesi")
+    assert menu_items(app, "hacim") == VOLUME_TOOLS
+    app.page.keyboard.press("Escape")
+
+    pick(app, "hacim-aralik")
+    click(app, 300, 250)
+    wait_count(app, 0)  # iki nokta ister
+    click(app, 600, 260)
+    wait_count(app, 1)
+    pick(app, "hacim-capa")
+    click(app, 500, 200)  # tek tıklama: buradan son muma kadar
+    wait_count(app, 2)
+    assert tool(app) == "imlec"
+    fixed, anchored = saved(app, count=2)
+    assert (fixed["type"], len(fixed["points"])) == ("hacim-aralik", 2)
+    assert (anchored["type"], len(anchored["points"])) == ("hacim-capa", 1)
+
+    # Profil mumlardan hesaplanır: aralıktaki mum sayısı ve toplam hacim veriyle aynı.
+    bars = candles(app)
+    start, end = sorted(point["time"] for point in fixed["points"])
+    in_range = [bar for bar in bars if start <= bar["time"] <= end]
+    from_anchor = [bar for bar in bars if bar["time"] >= anchored["points"][0]["time"]]
+    computed = profiles(app, 2)
+    assert computed[fixed["id"]]["mum"] == len(in_range) > 5
+    assert abs(computed[fixed["id"]]["toplam"] - sum(bar["volume"] for bar in in_range)) <= 1
+    assert computed[anchored["id"]]["mum"] == len(from_anchor)
+    assert abs(computed[anchored["id"]]["toplam"] - sum(bar["volume"] for bar in from_anchor)) <= 1
+    assert from_anchor[-1]["time"] == bars[-1]["time"]  # son muma kadar
+
+    # Sabit aralık profili içinden tutulup seçilir ve silinir.
+    app.page.keyboard.press("Escape")
+    click(app, 320, 255)
+    assert app.page.get_attribute("#grafik", "data-secili-cizim") == fixed["id"]
+    app.page.keyboard.press("Delete")
+    wait_count(app, 1)
+    assert list(profiles(app, 1)) == [anchored["id"]]
     assert app.problems == []
