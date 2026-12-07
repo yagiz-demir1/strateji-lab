@@ -40,8 +40,10 @@ Bugünkü bileşenleri geçmişe uygulamak hayatta kalma yanlılığı yaratır 
 
 Yahoo Finance kodları:
 - Endeksler: `XU100.IS`, `XU030.IS`, `^GDAXI`, `^NDX`, `^GSPC`.
+- Ek endeksler (07.12): `^DJI`, `^RUT`, `^VIX`, `DX-Y.NYB` (dolar endeksi), `^STOXX50E`, `^MDAXI`, `^FTSE`,
+  `^N225`, `XBANK.IS`. `^FTSE` GBP, `^N225` JPY cinsindendir.
 - Vadeli emtialar: `GC=F`, `SI=F`, `PL=F`, `CL=F`, `BZ=F`, `NG=F`, `HG=F`, `ZW=F`, `ZC=F`.
-- Dövizler: `USDTRY=X`, `EURTRY=X`, `GBPTRY=X`, `EURUSD=X`, `GBPUSD=X`.
+- Dövizler: `USDTRY=X`, `EURTRY=X`, `GBPTRY=X`, `EURUSD=X`, `GBPUSD=X`, `JPY=X` (USD/JPY; yen → dolar çevrimi için).
 
 Vadeli kontratlarda kontrat devirlerinde fiyat sıçrayabilir (`HEDEF.md`).
 

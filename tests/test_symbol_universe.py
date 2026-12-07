@@ -72,3 +72,38 @@ def test_source_note_names_each_list_and_current_counts():
     assert f"DAX 40 = {len(select_symbols(index='DAX40'))} pay" in text
     assert f"NASDAQ-100 = {len(select_symbols(index='NASDAQ100'))} menkul kıymet" in text
     assert "2026" in text
+
+
+# --- 07.12: liste genişletmenin ilk adımı: ek endeksler ve USD/JPY -------------------------------------
+
+EXTRA_INDICES = {"^DJI": "USD", "^RUT": "USD", "^VIX": "USD", "DX-Y.NYB": "USD", "^STOXX50E": "EUR",
+                 "^MDAXI": "EUR", "^FTSE": "GBP", "^N225": "JPY", "XBANK.IS": "TRY"}
+
+
+def test_extra_indices_and_usdjpy_are_in_the_catalog():
+    df = load_symbols().set_index("symbol")
+    for symbol, currency in EXTRA_INDICES.items():
+        row = df.loc[symbol]
+        assert (row["asset_class"], row["group"], row["currency"]) == ("endeks", "endeksler", currency), symbol
+        assert row["name"].strip() and row["timezone"].strip()
+    assert df.loc["JPY=X", "asset_class"] == "doviz" and df.loc["JPY=X", "currency"] == "JPY"
+
+
+def test_catalog_currency_matches_currency_rule_for_every_stock_and_index():
+    """Toplu çalıştırma para birimini koddan (`currency_of`), web arayüzü katalogdan okur: ikisi aynı olmalı."""
+    from vela.data.rates import currency_of
+
+    df = load_symbols()
+    for _, row in df[df["asset_class"].isin(["hisse", "endeks"])].iterrows():
+        assert currency_of(row["symbol"]) == row["currency"], row["symbol"]
+    assert currency_of("VOD.L") == "GBP" and currency_of("7203.T") == "JPY"  # Londra ve Tokyo hisseleri
+
+
+def test_usd_conversion_knows_every_catalog_currency():
+    from vela.web.assumptions import FX_SYMBOLS
+
+    df = load_symbols()
+    for currency in set(df["currency"]) - {"USD"}:
+        assert currency in FX_SYMBOLS, currency
+        assert FX_SYMBOLS[currency][0] in set(df["symbol"])
+    assert FX_SYMBOLS["JPY"] == ("JPY=X", True)  # USD/JPY: 1 yen = 1 / kur dolar

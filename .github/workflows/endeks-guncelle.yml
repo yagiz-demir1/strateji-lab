@@ -1,4 +1,4 @@
-name: Endeks listeleri (haftalık)
+name: Endeks listeleri (günlük)
 
 # BIST 30, DAX 40 ve NASDAQ-100 bileşenleri kaynaklardan okunur (.github/kontrol/endeks_guncelle.py, G-080).
 # Fark varsa altyapi/endeks-<tarih> dalında öneri açılır; kendiliğinden birleştirilmez.
@@ -8,8 +8,9 @@ name: Endeks listeleri (haftalık)
 
 on:
   schedule:
-    # Her pazartesi 05:17 UTC (Berlin kışın 06:17). Endeks değişiklikleri genelde pazartesi geçerli olur.
-    - cron: "17 5 * * 1"
+    # Hafta içi her gün 05:17 UTC (Berlin kışın 06:17). 07.12 (Yağız): haftalık yerine günlük; bir endeks
+    # değişikliği en geç ertesi iş günü öneri olarak gelir.
+    - cron: "17 5 * * 1-5"
   workflow_dispatch:
   pull_request:
     paths:

@@ -14,7 +14,9 @@ def test_market_page_shows_groups_and_opens_a_symbol(app):
     text = row.inner_text()
     assert "BIST 100" in text and "%" in text
     assert row.locator("svg.kivilcim polyline").count() == 1
-    assert app.page.locator('#piyasa-gruplari tr[data-sembol]').count() == 19  # 5 endeks, 5 döviz, 9 emtia
+    # 14 endeks (07.12'de 9 eklendi), 6 döviz (USD/JPY eklendi), 9 emtia
+    assert app.page.locator('#piyasa-gruplari tr[data-sembol]').count() == 29
+    assert app.page.locator('#piyasa-gruplari tr[data-sembol="^N225"]').count() == 1
     assert app.page.locator("#piyasa-faizler .faiz-karti").count() == 3
     row.click()
     app.page.wait_for_selector("#piyasa", state="hidden")

@@ -51,7 +51,7 @@ def load_symbols(path: str | Path | None = None) -> pd.DataFrame:
         dup = df.loc[df["symbol"].duplicated(), "symbol"].iloc[0]
         raise ValueError(f"{dup} sembolü birden fazla kez yazılmış.")
 
-    valid_currencies = {"TRY", "EUR", "USD"}
+    valid_currencies = {"TRY", "EUR", "USD", "GBP", "JPY"}  # GBP, JPY: 07.12 (FTSE 100, Nikkei 225)
     valid_classes = {"hisse", "endeks", "emtia", "doviz"}  # doviz: G-073 (USD/TRY, EUR/USD…)
 
     for _, row in df.iterrows():

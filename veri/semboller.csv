@@ -175,6 +175,15 @@ XU030.IS,BIST 30 endeksi,endeksler,BIST,TRY,endeks,,,Europe/Istanbul
 ^GDAXI,DAX endeksi,endeksler,XETRA,EUR,endeks,,,Europe/Berlin
 ^NDX,NASDAQ-100 endeksi,endeksler,NASDAQ,USD,endeks,,,America/New_York
 ^GSPC,S&P 500 endeksi,endeksler,SNP,USD,endeks,,,America/New_York
+^DJI,Dow Jones Sanayi endeksi,endeksler,DJI,USD,endeks,,,America/New_York
+^RUT,Russell 2000 endeksi (ABD küçük şirketler),endeksler,RUSSELL,USD,endeks,,,America/New_York
+^VIX,VIX oynaklık endeksi,endeksler,CBOE,USD,endeks,,,America/Chicago
+DX-Y.NYB,Dolar endeksi (DXY),endeksler,ICE,USD,endeks,,,America/New_York
+^STOXX50E,Euro Stoxx 50 endeksi,endeksler,STOXX,EUR,endeks,,,Europe/Berlin
+^MDAXI,MDAX endeksi,endeksler,XETRA,EUR,endeks,,,Europe/Berlin
+^FTSE,FTSE 100 endeksi,endeksler,LSE,GBP,endeks,,,Europe/London
+^N225,Nikkei 225 endeksi,endeksler,TSE,JPY,endeks,,,Asia/Tokyo
+XBANK.IS,BIST Banka endeksi,endeksler,BIST,TRY,endeks,,,Europe/Istanbul
 GC=F,Altın (vadeli),emtia,COMEX,USD,emtia,Değerli metal,,America/New_York
 SI=F,Gümüş (vadeli),emtia,COMEX,USD,emtia,Değerli metal,,America/New_York
 PL=F,Platin (vadeli),emtia,NYMEX,USD,emtia,Değerli metal,,America/New_York
@@ -189,3 +198,4 @@ EURTRY=X,EUR/TRY,doviz,FX,TRY,doviz,Döviz,,Europe/London
 GBPTRY=X,GBP/TRY,doviz,FX,TRY,doviz,Döviz,,Europe/London
 EURUSD=X,EUR/USD,doviz,FX,USD,doviz,Döviz,,Europe/London
 GBPUSD=X,GBP/USD,doviz,FX,USD,doviz,Döviz,,Europe/London
+JPY=X,USD/JPY,doviz,FX,JPY,doviz,Döviz,,Europe/London
