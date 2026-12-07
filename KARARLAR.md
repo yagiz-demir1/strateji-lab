@@ -877,3 +877,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Günlük endeks kontrolü giriş ve çıkışları tarihiyle `veri/endeks_degisiklikleri.csv`'ye yazar. Endeksten çıkan şirketin satırı artık silinmez (etiketsiz kalır). Toplu testte endeks listesi seçilince eski üyeler de teste girer ve her sembol sadece üye olduğu günlerde pozisyon alır (`vela.data.membership`). Kayıt başlamadan önceki dönem için bugünkü üyeler kullanılır ve sonuçta not edilir.
 - **Neden:** Yağız (07.12) onayladı. Bugünkü üyeleri geçmişe uygulamak sonucu yukarı saptırır. Ücretsiz kaynaklarda geçmiş üye listesi yok (bulut ortamı KAP, Wikipedia ve Yahoo'ya da çıkamıyor); bu yüzden kayıt bugünden başlar ve yanılgı zamanla azalır.
 - **Sınır:** Yapay zeka araştırması ve tek sembol testi üyelik kuralını uygulamaz. Yeni bir listenin ilk doldurması giriş sayılmaz (üyelerin ne zamandan beri endekste olduğu bilinmiyor).
+
+## 2026-12-07 · Tek testte deflated Sharpe
+
+- **Karar:** Tek strateji testinin sonucu, Karşılaştır'daki hesapla (`history.comparison`) aynı deflated Sharpe'ı ve hesaba giren deneme sayısını da döndürür; notlarda 0,95 eşiğine göre yorumlanır. Geçmişte aynı dönemde iki kayıt yoksa hesaplanmaz.
+- **Neden:** Yağız (07.12) aşırı uyum kontrolünü onayladı. Kayıt, deneme sayımı ve ayrılmış final dönemi zaten vardı; tek testte sadece deneme sayısı uyarısı görünüyordu, şans düzeltmesi görünmüyordu.

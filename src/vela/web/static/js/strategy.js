@@ -201,6 +201,16 @@ function renderNotes(result) {
   const period = PERIOD_NAMES[result.period].toLocaleLowerCase('tr-TR');
   notes.append(note(`Bu ${period} döneminde ekrandan ${result.trials} deneme yapıldı. Ne kadar çok deneme yapılırsa `
     + 'en iyi görünen sonucun şans olma ihtimali o kadar artar; sonucu başka varlıklarda da dene.', 'uyari-kutusu'));
+  // Güvenilirlik denetimi 3 (07.12): deflated Sharpe (deneme sayısına göre düzeltilmiş; Karşılaştır'daki hesap).
+  if (result.deflated_sharpe !== null && result.deflated_sharpe !== undefined) {
+    const dsr = result.deflated_sharpe;
+    const verdict = dsr >= 0.95 ? 'şanstan ayırt edilebiliyor (0,95 ve üstü).'
+      : 'şanstan ayırt edilemiyor (0,95\'in altında); bu kadar denemede böyle bir sonuç tesadüfen de çıkabilir.';
+    notes.append(note(`Deflated Sharpe ${decimal(dsr)} (${result.dsr_trials} denemeye göre düzeltilmiş): sonuç ${verdict}`,
+      dsr >= 0.95 ? 'not' : 'uyari-kutusu'));
+  } else if (result.deflated_sharpe === null) {
+    notes.append(note('Deflated Sharpe hesaplanmadı: geçmişte bu dönemde en az iki kayıtlı test gerekir.'));
+  }
 
   if (result.cutoff && result.period === 'gelistirme') {
     notes.append(note(`Final dönemi (${isoDay(result.cutoff)} ve sonrası) bu teste dahil değil.`));

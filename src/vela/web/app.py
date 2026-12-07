@@ -58,6 +58,7 @@ from vela.data.symbols import get_symbol, load_symbols
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from vela.indicators import registry
 from vela.engine.backtest import run_backtest, run_buy_and_hold
+from vela.results import history as results_history
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import run_strategy_code
@@ -166,6 +167,20 @@ def period_boundary(cutoff: str | None, final: pd.DataFrame) -> str | None:
 def today() -> date:
     """Bugünün tarihi (UTC). Testler değiştirebilsin diye ayrı fonksiyon."""
     return datetime.now(UTC).date()
+
+
+def single_deflated_sharpe(results_db, history_id: int | None) -> dict:
+    """Tek testin deflated Sharpe'ı ve hesaba giren deneme sayısı (`history.comparison` ile aynı hesap).
+
+    Geçmişte aynı dönemde en az iki kayıt yoksa ya da kayıt yazılamadıysa None.
+    """
+    if history_id is None:
+        return {"deflated_sharpe": None, "dsr_trials": None}
+    try:
+        row = results_history.comparison(str(results_db), [history_id])[0]
+    except Exception:  # veritabanı okunamadı: sonuç yine gösterilir
+        return {"deflated_sharpe": None, "dsr_trials": None}
+    return {"deflated_sharpe": finite_or_none(row["deflated_sharpe"]), "dsr_trials": row["n_trials"]}
 
 
 def clean_candles(df: pd.DataFrame) -> pd.DataFrame:
@@ -689,6 +704,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "cost_bps": cost_bps,  # kullanılan maliyet (piyasaya göre seçiliyse profilin değeri)
             "notes": notes,
             "history_id": history_id,
+            # Güvenilirlik denetimi 3 (07.12): karşılaştırma sayfasındaki deflated Sharpe, tek test için.
+            **single_deflated_sharpe(results_db, history_id),
             "real": real,
             "risk": risk_summary(body.risk, risk_info, halted, without),
         }

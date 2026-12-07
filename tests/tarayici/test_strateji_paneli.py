@@ -390,3 +390,12 @@ def test_cash_interest_is_the_default_and_can_be_turned_off(app):
     app.wait_until_ready()
     assert "faizsiz" in app.page.inner_text("#varsayimlar")  # seçim tarayıcıda saklanır
     assert app.problems == []
+
+
+def test_single_test_notes_show_deflated_sharpe(app):
+    """Güvenilirlik denetimi 3 (07.12): iki kayıttan sonra deflated Sharpe ve deneme sayısı notlarda."""
+    app.open()
+    run_single(app)
+    run_single(app)
+    notes = app.page.inner_text("#strateji-notlar")
+    assert "Deflated Sharpe" in notes and "denemeye göre" in notes
