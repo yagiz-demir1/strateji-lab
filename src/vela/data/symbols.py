@@ -54,11 +54,13 @@ def load_symbols(path: str | Path | None = None) -> pd.DataFrame:
     valid_currencies = {"TRY", "EUR", "USD", "GBP", "JPY"}  # GBP, JPY: 07.12 (FTSE 100, Nikkei 225)
     valid_classes = {"hisse", "endeks", "emtia", "doviz", "tahvil"}  # doviz: G-073; tahvil: getiri serileri (07.12)
 
-    for _, row in df.iterrows():
-        if row["currency"] not in valid_currencies:
-            raise ValueError(f"Geçersiz para birimi: {row['currency']}")
-        if row["asset_class"] not in valid_classes:
-            raise ValueError(f"Geçersiz varlık sınıfı: {row['asset_class']}")
+    # Satır satır dolaşılmaz: liste 700 sembolü geçti (07.12) ve bu dosya her istekte okunuyor.
+    bad_currency = df.loc[~df["currency"].isin(valid_currencies), "currency"]
+    if not bad_currency.empty:
+        raise ValueError(f"Geçersiz para birimi: {bad_currency.iloc[0]}")
+    bad_class = df.loc[~df["asset_class"].isin(valid_classes), "asset_class"]
+    if not bad_class.empty:
+        raise ValueError(f"Geçersiz varlık sınıfı: {bad_class.iloc[0]}")
 
     # indices sütununu listeye çevir
     df["indices"] = df["indices"].apply(

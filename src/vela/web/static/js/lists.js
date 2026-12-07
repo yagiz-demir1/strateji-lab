@@ -3,8 +3,13 @@
 
 export const LISTS = [
   { key: 'BIST30', label: 'BIST 30', match: (s) => s.indices.includes('BIST30') },
+  { key: 'BIST100', label: 'BIST 100', match: (s) => s.indices.includes('BIST100') },
   { key: 'DAX40', label: 'DAX 40', match: (s) => s.indices.includes('DAX40') },
+  { key: 'MDAX', label: 'MDAX', match: (s) => s.indices.includes('MDAX') },
   { key: 'NASDAQ100', label: 'NASDAQ 100', match: (s) => s.indices.includes('NASDAQ100') },
+  { key: 'SP100', label: 'S&P 100', match: (s) => s.indices.includes('SP100') },
+  { key: 'FTSE100', label: 'FTSE 100', match: (s) => s.indices.includes('FTSE100') },
+  { key: 'N225', label: 'Nikkei 225', match: (s) => s.indices.includes('N225') },
   { key: 'emtia', label: 'Emtia', match: (s) => s.asset_class === 'emtia' },
   { key: 'doviz', label: 'Döviz', match: (s) => s.asset_class === 'doviz' },
   { key: 'endeks', label: 'Endeksler', match: (s) => s.asset_class === 'endeks' },
@@ -58,9 +63,9 @@ export function listNameError(name, lists) {
   return null;
 }
 
-/** Listede gösterilen kısa kod: "THYAO.IS" → "THYAO", "USDTRY=X" → "USDTRY". */
+/** Listede gösterilen kısa kod: "THYAO.IS" → "THYAO", "7203.T" → "7203", "USDTRY=X" → "USDTRY". */
 export function displayCode(symbol) {
-  return symbol.replace(/\.(IS|DE)$/, '').replace(/=X$/, '');
+  return symbol.replace(/\.(IS|DE|L|T)$/, '').replace(/=X$/, '');
 }
 
 /**

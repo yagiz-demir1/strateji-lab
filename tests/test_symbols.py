@@ -55,11 +55,12 @@ def test_select_symbols():
     # Grup süzgeci
     nasdaq_group = select_symbols(group="nasdaq")
     assert nasdaq_group == select_symbols(index="NASDAQ100")  # NASDAQ grubunda sadece NASDAQ-100 kıymetleri
+    assert set(select_symbols(group="nyse")) == set(select_symbols(index="SP100")) - set(nasdaq_group)  # 07.12
     assert "AAPL" in nasdaq_group
 
-    # Borsa süzgeci (DAX hisseleri + ^GDAXI ve ^MDAXI endeksleri; MDAX 07.12'de eklendi)
+    # Borsa süzgeci (DAX ve MDAX hisseleri + ^GDAXI ve ^MDAXI endeksleri; MDAX 07.12'de eklendi)
     dax_exchange = select_symbols(exchange="XETRA")
-    assert len(dax_exchange) == len(select_symbols(index="DAX40")) + 2 == 42
+    assert len(dax_exchange) == len(select_symbols(index="DAX40")) + len(select_symbols(index="MDAX")) + 2 == 92
     assert {"^GDAXI", "^MDAXI"} <= set(dax_exchange)
     assert "^GDAXI" in dax_exchange
 

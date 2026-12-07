@@ -16,13 +16,44 @@ const SYMBOLS = [
   { symbol: 'XU100.IS', name: 'BIST 100 endeksi', asset_class: 'endeks', indices: [] },
   { symbol: '^TNX', name: 'ABD 10 yıllık tahvil getirisi', asset_class: 'tahvil', indices: [] },
 ];
+// 07.12: endeks üyeleri
+const WIDE = [
+  ...SYMBOLS,
+  { symbol: 'HALKB.IS', name: 'Halkbank', asset_class: 'hisse', indices: ['BIST100'] },
+  { symbol: 'LHA.DE', name: 'Lufthansa', asset_class: 'hisse', indices: ['MDAX'] },
+  { symbol: 'MSFT', name: 'Microsoft', asset_class: 'hisse', indices: ['NASDAQ100', 'SP100'] },
+  { symbol: 'JPM', name: 'JPMorgan Chase', asset_class: 'hisse', indices: ['SP100'] },
+  { symbol: 'BT-A.L', name: 'BT Group', asset_class: 'hisse', indices: ['FTSE100'] },
+  { symbol: '7203.T', name: 'Toyota Motor', asset_class: 'hisse', indices: ['N225'] },
+];
 
 test('hazır listeler: sıra, adlar ve üyeler', () => {
   const lists = buildLists(SYMBOLS);
-  assert.deepEqual(lists.map((l) => l.label), ['BIST 30', 'DAX 40', 'NASDAQ 100', 'Emtia', 'Döviz', 'Endeksler', 'Tahvil']);
+  assert.deepEqual(lists.map((l) => l.label), ['BIST 30', 'BIST 100', 'DAX 40', 'MDAX', 'NASDAQ 100', 'S&P 100',
+    'FTSE 100', 'Nikkei 225', 'Emtia', 'Döviz', 'Endeksler', 'Tahvil']);
   assert.deepEqual(lists.map((l) => l.symbols.map((s) => s.symbol)),
-    [['THYAO.IS', 'ISCTR.IS'], ['SAP.DE'], ['INTC', 'AAPL'], ['GC=F'], ['USDTRY=X'], ['XU100.IS'], ['^TNX']]);
+    [['THYAO.IS', 'ISCTR.IS'], ['THYAO.IS', 'ISCTR.IS'], ['SAP.DE'], [], ['INTC', 'AAPL'], [], [], [],
+      ['GC=F'], ['USDTRY=X'], ['XU100.IS'], ['^TNX']]);
   assert.equal(DEFAULT_LIST, 'BIST30');
+});
+
+test('endeks üyeleri (07.12): yeni listeler ve sembol hangi listeyi açar', () => {
+  const lists = buildLists(WIDE);
+  const members = (key) => lists.find((l) => l.key === key).symbols.map((s) => s.symbol);
+  assert.deepEqual(members('BIST100'), ['THYAO.IS', 'ISCTR.IS', 'HALKB.IS']);
+  assert.deepEqual(members('MDAX'), ['LHA.DE']);
+  assert.deepEqual(members('SP100'), ['MSFT', 'JPM']);
+  assert.deepEqual(members('FTSE100'), ['BT-A.L']);
+  assert.deepEqual(members('N225'), ['7203.T']);
+  // Arama ile açılan sembol kendi listesini seçer; iki listede olan ilkinde kalır.
+  assert.equal(chooseList(lists, 'BIST30', 'HALKB.IS'), 'BIST100');
+  assert.equal(chooseList(lists, 'BIST30', 'MSFT'), 'NASDAQ100');
+  assert.equal(chooseList(lists, 'BIST30', 'JPM'), 'SP100');
+  assert.equal(chooseList(lists, 'BIST30', '7203.T'), 'N225');
+  assert.equal(displayCode('BT-A.L'), 'BT-A');
+  assert.equal(displayCode('7203.T'), '7203');
+  assert.equal(resolveSymbol(WIDE, '7203'), '7203.T');
+  assert.equal(resolveSymbol(WIDE, 'bt-a'), 'BT-A.L');
 });
 
 test('resolveSymbol: tam kod, soneksiz kod, büyük-küçük harf, ad', () => {
