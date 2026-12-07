@@ -114,6 +114,7 @@ export async function loadFinancials() {
   if (state.tab !== 'finansallar') return;
   const period = state.financialPeriod;
   showFinancialContent(false);
+  $('finansal-kaynak').textContent = '';
   updatePeriodButtons();
   box.textContent = 'Yükleniyor…';
   box.style.display = 'block';
@@ -130,6 +131,8 @@ export async function loadFinancials() {
       box.style.display = 'none';
       state.financialData = data;
       renderFinancialSummary(data);
+      // 08.12: BIST tabloları İş Yatırım'dan (KAP'a gönderilen tablolar), diğerleri Yahoo'dan.
+      $('finansal-kaynak').textContent = data.source ? `Kaynak: ${data.source}` : '';
       renderFinancialCharts(data);
       renderFinancialTable(data);
       showFinancialContent(true);

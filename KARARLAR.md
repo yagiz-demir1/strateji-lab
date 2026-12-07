@@ -888,3 +888,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Kural:** kapanış 200 günlük ortalamanın üstünde ve ortalama 20 günde en az %1 yükselmişse yükseliş; altında ve en az %1 düşmüşse düşüş; diğer günler yatay. Rejim, yenisi art arda 5 gün sürünce değişir. Bir günün getirisi önceki kapanıştaki rejime yazılır.
 - **Neden:** açıklanabilir ve geleceğe bakmaz; nedensellik aşamasında rejim bir koşul olarak kullanılabilir. Eşikler sabit, veriye göre ayarlanmadı (aşırı uyum olmasın).
 - **Alternatifler:** gizli Markov modeli ya da kümeleme (açıklaması zor, geçmişe göre yeniden etiketler), ADX ile trend gücü (yön için ayrıca kural gerekir), oynaklık rejimi (ileride ayrı bir eksen olarak eklenebilir).
+
+## 2026-12-08 · BIST finansal tabloları İş Yatırım'dan
+
+- Yahoo'da BIST tabloları eksik ve eski (THYAO'da son kayıt 2022). İş Yatırım'ın mali tablo verisi anahtarsız, KAP'a gönderilen tabloların aynısı ve güncel (2026 9 ay dahil). `.IS` hisselerinde önce İş Yatırım, okunamazsa Yahoo.
+- Hisse başı kâr İş Yatırım'da yuvarlanmış (0) geliyor: net kâr / ödenmiş sermaye ile hesaplanır (BIST'te pay başı nominal 1 TL). FAVÖK = brüt kâr − pazarlama − genel yönetim − Ar-Ge + amortisman.
+- Grup seçimi: en yeni yılı dolu grup (AKGRT'de konsolide tablo 2023'te kalmış).

@@ -17,6 +17,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/scan`: formül koşuluyla evren taraması (G-101, `scan_api.py`).
 - `/api/strategies...`: kayıtlı Python stratejileri (G-103, `strategies_api.py`).
 - `POST /api/strategy/batch`: Python stratejisini bir listenin bütün sembollerinde test eder (G-108, `batch_api.py`).
+- `POST /api/strategy/compare`: birkaç strateji ve al-tut seçili sembolde yan yana (07.12, `compare_api.py`).
 - `POST /api/strategy/sweep`: Python stratejisinin parametre taraması (G-112, `sweep_api.py`).
 - `GET /api/quotes`: izleme listesi için son kapanış ve günlük değişim (G-114, `quotes_api.py`).
 - `/api/alarms...`: fiyat, koşul ve strateji alarmları (06.12, `alarms_api.py`).
@@ -67,6 +68,7 @@ from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, eff
                                   usd_window)
 from vela.web.alarms_api import register_alarm_routes
 from vela.web.calendar_api import register_calendar_routes
+from vela.web.compare_api import register_compare_routes
 from vela.web.forward_api import register_forward_routes
 from vela.web.market_api import register_market_routes
 from vela.web.custom_indicators_api import (
@@ -727,6 +729,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                              proposer_factory=research_proposer, runner=research_runner)
     register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d"), store_root=store_root)
     register_strategy_routes(app, check_own_page=check_own_page)
+    register_compare_routes(app, check_own_page=check_own_page,  # 07.12: tek sembolde strateji karşılaştırması
+                            run_single=lambda request, payload: strategy_test(request, StrategyTest(**payload)))
     register_batch_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                           runner=research_runner)
     register_sweep_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page)
