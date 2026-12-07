@@ -139,7 +139,7 @@ function renderSummary(result, request) {
   const first = result.equity[0]?.time;
   const last = result.equity.at(-1)?.time;
   const range = first !== undefined ? ` ${day(first)} – ${day(last)}` : '';
-  const header = `${result.name} · ${request.symbol} · ${PERIOD_NAMES[result.period]} dönemi${range} · ${request.cost_bps} bps · `
+  const header = `${result.name} · ${request.symbol} · ${PERIOD_NAMES[result.period]} dönemi${range} · ${result.cost_bps ?? request.cost_bps} bps · `
     + `${assumptionsLabel(result.assumptions)} · günlük`; // G-111: sonucun hangi varsayımla hesaplandığı
   summary.append(element('div', 'baslik', header));
 

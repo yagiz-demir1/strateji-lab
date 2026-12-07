@@ -23,7 +23,8 @@ from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import check_code, run_strategy_code_grid
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.code_sweep import sweep_report
-from vela.web.assumptions import Assumptions, measure_currency, measured, usd_window
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, measure_currency, measured,
+                                  usd_window)
 from vela.web.history_api import remember
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
@@ -100,7 +101,16 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe'lar faize göre ölçülür.
-        report = sweep_report(result["results"], close, cost_bps=body.cost_bps, options=options, risk_free=risk_free)
+        # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
+        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions)
+        short_notes = []
+        for combo in result["results"]:
+            if combo.get("positions") is not None:
+                combo["positions"], short_note = allowed_positions(combo["positions"], body.symbol, body.assumptions)
+                if short_note and not short_notes:
+                    short_notes.append(short_note)
+        notes += [text for text in (cost_note([body.symbol], body.assumptions), *short_notes) if text]
+        report = sweep_report(result["results"], close, cost_bps=cost_bps, options=options, risk_free=risk_free)
         info, real_note = inflation_between(close.index[0], close.index[-1], measure_currency(body.symbol, body.assumptions))
         real = None
         if info is None:
@@ -121,7 +131,7 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             notes.append("Kayan pencere hesaplanamadı: en az 4 yıllık geliştirme verisi gerekir (3 yıl eğitim + 1 yıl test).")
         history_id = remember(  # G-117: taramanın en iyi kombinasyonu geçmişe yazılır
             results_db, kind="tarama", strategy=result["name"], target=body.symbol, period="gelistirme",
-            cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=report["best"]["params"],
+            cost_bps=cost_bps, assumptions=body.assumptions.model_dump(), params=report["best"]["params"],
             metrics={**report["best"], "real_total_return": real["best_total_return"] if real else None},
             benchmark={**report["benchmark"], "real_total_return": real["benchmark_total_return"] if real else None},
             start=start, end=end, code=body.code)

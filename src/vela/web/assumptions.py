@@ -9,6 +9,9 @@ Gerçek emir gönderilmez; bunlar strateji testinin hesap seçenekleridir (çeki
   Strateji kodu her zaman yerel fiyatı görür; para birimi sadece ölçümü değiştirir.
 - `cash` (G-122): "none" (boştaki para getiri kazanmaz, Sharpe faiz düşülmeden ölçülür; eski davranış) ya da
   "rate" (boştaki para varlığın para biriminin faizini kazanır; Sharpe ölçüm para biriminin faizine göre ölçülür).
+- `costs` (07.12): "fixed" (istekteki `cost_bps` her sembolde; eski davranış) ya da "market" (sembolün piyasasına göre
+  komisyon + kayma [+ vergi], `vela.engine.market_rules`).
+- `shorts` (07.12): "allow" (her yerde açığa satış; eski davranış) ya da "market" (BIST hisselerinde kısa pozisyon 0).
 """
 
 from typing import Callable, Literal, NamedTuple
@@ -19,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from vela.data.cash import cash_series
 from vela.data.rates import currency_of
 from vela.data.symbols import get_symbol
+from vela.engine.market_rules import describe_cost, restrict_shorts, trade_cost_bps
 
 # 1 birim yerel paranın USD değeri: (kur sembolü, ters mi). USD/TRY ters çevrilir (1 TL = 1 / kur dolar).
 FX_SYMBOLS = {"TRY": ("USDTRY=X", True), "EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False),
@@ -34,6 +38,8 @@ class Assumptions(BaseModel):
     borrow_bps: float = Field(default=0.0, ge=0, le=5000)
     currency: Literal["local", "USD"] = "local"
     cash: Literal["none", "rate"] = "none"
+    costs: Literal["fixed", "market"] = "fixed"
+    shorts: Literal["allow", "market"] = "allow"
 
 
 class Measure(NamedTuple):
@@ -64,12 +70,49 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
         lines.append("- Para birimi: sonuçlar USD'ye çevrilerek ölçülür; sinyaller yerel fiyattan hesaplanır.")
     else:
         lines.append("- Para birimi: sonuçlar her sembolün kendi para biriminde ölçülür.")
-    lines.append(f"- İşlem maliyeti: her alım ve satımda işlem tutarının {cost_bps:g} baz puanı.")
+    if assumptions.costs == "market":
+        lines.append("- İşlem maliyeti: sembolün piyasasına göre komisyon ve kayma (ör. BIST hissesi 20, ABD hissesi 5 "
+                     "baz puan) her alım ve satımda.")
+    else:
+        lines.append(f"- İşlem maliyeti: her alım ve satımda işlem tutarının {cost_bps:g} baz puanı.")
+    if assumptions.shorts == "market":
+        lines.append("- Açığa satış: BIST hisselerinde yapılamaz (kısa pozisyon nakitte bekler).")
     if assumptions.borrow_bps:
         lines.append("- Açığa satışın ödünç maliyeti portföy hesabına girmez.")
     lines.append("- Sonuç ayrıca enflasyondan arındırılarak (reel getiri) raporlanır; karar Sharpe ve deflated "
                  "Sharpe'a göre verilir.")
     return "\n".join(lines)
+
+
+def effective_cost(symbol: str, cost_bps: float, assumptions: Assumptions) -> float:
+    """Sembolde kullanılan işlem maliyeti: "market"te piyasanın profili, yoksa istekteki sabit değer."""
+    return trade_cost_bps(symbol) if assumptions.costs == "market" else float(cost_bps)
+
+
+def portfolio_cost(symbols, cost_bps: float, assumptions: Assumptions) -> float | dict[str, float]:
+    """Portföy hesabının maliyeti: "market"te sembol başına sözlük, yoksa tek sayı (eski hesap)."""
+    if assumptions.costs != "market":
+        return float(cost_bps)
+    return {symbol: trade_cost_bps(symbol) for symbol in symbols}
+
+
+def cost_note(symbols, assumptions: Assumptions) -> str | None:
+    """Piyasaya göre maliyetin açıklaması (notlar): tek sembolde ayrıntılı, çok sembolde aralık."""
+    if assumptions.costs != "market":
+        return None
+    symbols = list(symbols)
+    if len(symbols) == 1:
+        return f"İşlem maliyeti piyasaya göre: {describe_cost(symbols[0])}."
+    costs = sorted({trade_cost_bps(symbol) for symbol in symbols})
+    span = f"{costs[0]:g}" if len(costs) == 1 else f"{costs[0]:g}–{costs[-1]:g}"
+    return f"İşlem maliyeti piyasaya göre (komisyon + kayma): sembol başına {span} bps."
+
+
+def allowed_positions(positions: pd.Series, symbol: str, assumptions: Assumptions) -> tuple[pd.Series, str | None]:
+    """"market"te açığa satışın kapalı olduğu piyasada kısa pozisyonlar 0'a çekilir (not döner)."""
+    if assumptions.shorts != "market":
+        return positions, None
+    return restrict_shorts(positions, symbol)
 
 
 def symbol_currency(symbol: str) -> str:

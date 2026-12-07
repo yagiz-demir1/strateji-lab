@@ -856,3 +856,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Satır kuralları:** iki listede olan şirket tek satırdır (`NASDAQ100;SP100`); S&P 100'ün yeni satırları `group` = `nyse`, borsa NYSE. Londra `KOD.L` (peni cinsinden fiyat, para birimi `GBP` yazılır; getiri hesabı etkilenmez), Tokyo `NNNN.T`.
 - **Hazır listelerin sırası:** API'de ilk dört liste (BIST30, DAX40, NASDAQ100, Emtia) yerinde kaldı, yeniler arkaya eklendi; G-083 kabul testi değişmedi. Sağ paneldeki sıra `lists.js`'tedir (BIST 30, BIST 100, DAX 40, MDAX …).
 - **Bilinen eksik:** GBP ve JPY faiz dosyası yok (nakit getirisi bu hisselerde 0 sayılır, not düşülür).
+
+## 2026-12-07 · Piyasaya göre maliyet ve BIST açığa satış kısıtı (güvenilirlik denetimi)
+
+- **Karar:** Test varsayımlarına iki seçenek: `costs` ("market": sembolün piyasasına göre komisyon + kayma [+ vergi], `engine/market_rules.py`; "fixed": kutudaki bps) ve `shorts` ("market": BIST hisselerinde kısa pozisyon 0; "allow": her yerde serbest). Ekranın varsayılanı ikisi de "market"; sunucunun varsayılanı eski davranış (eski istekler ve kayıtlar aynı sonucu verir).
+- **Değerler (işlem başına, bps):** BIST hissesi 20 (komisyon 10 + kayma 10), ABD 5 (1 + 4), Xetra ve Tokyo 10 (5 + 5), Londra 35 (5 + 5 + alıştaki %0,5 damga vergisinin işlem başına payı 25), BIST endeksi 10, diğer endeks/emtia/tahvil 5, döviz 3, TL'li döviz 15, katalogda olmayan 10. Bireysel yatırımcı için ortalama; kesin değil.
+- **Neden:** Yağız (07.12) gerçekçi maliyetin ve BIST açığa satış kısıtının her testte varsayılan olmasını onayladı. Tek tip 10 bps BIST'te maliyeti düşük, ABD'de yüksek gösteriyordu; BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı (kredili hesap ve ödünç gerekir; SPK 2020, 2023 ve 2025'te uzun süreli yasak koydu), test ise serbest sayıyordu.
+- **Portföy:** `run_portfolio` maliyeti varlık başına sözlük olarak da alır; araştırmanın "iki kat maliyet" kontrolü her sembolün maliyetini ikiye katlar, raporda ortalama yazılır.

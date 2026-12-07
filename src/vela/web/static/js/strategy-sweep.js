@@ -31,7 +31,7 @@ export function showSweepTab() {
 
 function renderSummary(result, costBps) {
   $('param-baslik').textContent = `${result.name} · ${result.symbol} · Geliştirme dönemi `
-    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${costBps} bps · ${assumptionsLabel(result.assumptions)} · günlük`;
+    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${result.assumptions?.costs === 'market' ? '' : `${costBps} bps · `}${assumptionsLabel(result.assumptions)} · günlük`;
   const working = result.combos.filter((combo) => !combo.error).length;
   const dsr = result.deflated_sharpe;
   const dsrTone = dsr === null ? '' : (dsr >= DSR_GOOD ? 'yukari' : (dsr < 0.5 ? 'asagi' : ''));

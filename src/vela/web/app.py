@@ -59,7 +59,8 @@ from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import run_strategy_code
 from vela.validation.holdout import holdout_start, split_holdout
-from vela.web.assumptions import Assumptions, measure_currency, measured, usd_window
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, measure_currency, measured,
+                                  usd_window)
 from vela.web.alarms_api import register_alarm_routes
 from vela.web.forward_api import register_forward_routes
 from vela.web.market_api import register_market_routes
@@ -600,9 +601,13 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         positions = result["positions"].loc[prices.index]
         if window_note:
             notes.insert(0, window_note)
+        # 07.12: piyasaya göre koşullar (seçiliyse): BIST hissesinde açığa satış yok, maliyet piyasanın profili.
+        positions, short_note = allowed_positions(positions, body.symbol, body.assumptions)
+        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions)
+        notes += [text for text in (cost_note([body.symbol], body.assumptions), short_note) if text]
         # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe faize göre ölçülür (risk_free).
-        equity = run_backtest(close, positions, cost_bps=body.cost_bps, **options)["equity"]
-        benchmark = run_buy_and_hold(close, cost_bps=body.cost_bps, **options)["equity"]
+        equity = run_backtest(close, positions, cost_bps=cost_bps, **options)["equity"]
+        benchmark = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(positions),
                    "hit_rate": hit_rate(close, positions)}
         bench = equity_metrics(benchmark, risk_free)
@@ -624,7 +629,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
         history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
             results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
-            cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=result["params"],
+            cost_bps=cost_bps, assumptions=body.assumptions.model_dump(), params=result["params"],
             metrics=clean_metrics, benchmark=clean_benchmark, start=prices.index[0].date().isoformat(),
             end=prices.index[-1].date().isoformat(), code=body.code, equity=equity, risk_free=risk_free)
         return {
@@ -643,6 +648,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "cutoff": period_boundary(cutoff, final),
             "sharpe_test": sharpe_summary(equity, benchmark),
             "assumptions": body.assumptions.model_dump(),
+            "cost_bps": cost_bps,  # kullanılan maliyet (piyasaya göre seçiliyse profilin değeri)
             "notes": notes,
             "history_id": history_id,
             "real": real,
