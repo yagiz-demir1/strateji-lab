@@ -1,0 +1,38 @@
+name: Takvim kaynak teşhisi (geçici)
+
+# 07.12: ekonomik takvim için aday kaynaklar GitHub sunucusundan denenir; ham cevaplar aynı dala işlenir.
+# Okuyucular yazılınca bu dosya silinir.
+
+on:
+  push:
+    branches: ["claude/project-thread-b6jwdk"]
+    paths:
+      - ".github/kontrol/takvim_teshis.py"
+      - ".github/workflows/takvim-teshis.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  teshis:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Kaynakları dene
+        run: python -u .github/kontrol/takvim_teshis.py | tee /tmp/teshis.log
+      - name: Ham cevapları dala işle
+        run: |
+          mkdir -p teshis/takvim
+          cp /tmp/takvim_teshis/* teshis/takvim/ || true
+          cp /tmp/teshis.log teshis/takvim/_gunluk.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add teshis/takvim
+          git commit -m "Geçici: takvim kaynak teşhisi çıktısı" || exit 0
+          git push origin HEAD:${{ github.ref_name }}
