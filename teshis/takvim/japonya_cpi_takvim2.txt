@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+ <head> 
+  <meta charset="iso-8859-1"> 
+  <meta http-equiv="x-ua-compatible" content="IE=Edge"> 
+  <meta name="viewport" content="width=device-width, initial-scale=1"> 
+  <meta name="format-detection" content="telephone=no"> 
+  <meta name="author" content="Statistics Bureau, Ministry of Internal Affairs and Communications"> 
+  <meta name="description" content="The Statistics Bureau and the Director-General for Policy Planning of Japan play the central role in the official statistical system in producing and disseminating basic official statistics,and coordinating statistical work under the Statistics Act and other legislation."> 
+  <meta name="keywords" content="Ministry of Internal Affairs and Communications,Statistics Bureau,the Director-General for Policy Planning of Japan,statistics,survey"> 
+  <title>Statistics Bureau Home Page/Q&A about the Consumer Price Index (Answers)</title> 
+  <link href="/shared2017/css2/free_import.css" rel="stylesheet" type="text/css"> 
+  <link href="/shared2017/css2/color/color0.css" rel="stylesheet" type="text/css"> 
+  <link href="/shared2017/css3/default.css" rel="stylesheet" type="text/css" media="all"> 
+  <link href="/shared2017/css3/shared.css" rel="stylesheet" type="text/css" media="all"> 
+  <link href="/shared2017/css/reset.css" rel="stylesheet" type="text/css" media="all"> 
+  <link href="/shared2017/css/default_en.css" rel="stylesheet" type="text/css" media="screen,print"> 
+  <link href="/shared2017/css/color/color0.css" rel="stylesheet" type="text/css" id="changecss"> 
+  <link href="/english/shared2025/css/style.css" rel="stylesheet" type="text/css" media="screen,print">
+   
+  <script type="text/javascript" src="/shared2025/js/jquery.min.js"></script> 
+  <script type="text/javascript" src="/shared2/js/gd.js"></script> 
+  <script type="text/javascript" src="/shared2017/js/default.js"></script> 
+   
+ </head> 
+ <body> 
+  <noscript> 
+   <p>For full functionality of this site it is necessary to enable JavaScript.</p> 
+  </noscript> 
+  <div id="wrapper" class="cf">
+   <!-- header start --> 
+  <header id="header"> 
+    <div class="header_logo"> 
+     <!-- <p class="jump"><a href="#top_main" class="skip">Skip to main content.</a></p> --> 
+     <h1 style="float: left ; "> <a href="/english/index.html"><img src="/shared2/images/english/logo_en_side.png" alt="Statistics Bureau"></a> </h1> 
+     <span class="menu_btn"> <input type="checkbox" id="mini_menu" class="on-off" title="Mini Menu"> 
+      <ul class="mini_menu"> 
+       <li> 
+        <form id="site_Search2" action="/english/gsearch/result.html" style=" display: inline;"> 
+         <dl> 
+          <dt> 
+           <label id="site_Search_label2" class="speak_only" for="site_Search_textbox">Search the site</label> 
+          </dt> 
+          <dd> 
+           <div class="header_site_Search"> 
+            <input id="site_Search_textbox2" type="text" name="q" size="27" placeholder=" "> 
+            <input title="Search the site" type="image" name="sa" alt="Search" src="/shared2017/images/english/func_sch_btn.jpg"> 
+           </div> 
+           <div id="site_Search_hidden2"> 
+            <input type="hidden" name="cx" value="016486846640492889152:eut7y0j50os">
+            <input type="hidden" name="ie" value="iso-8859-1">
+            <input type="hidden" name="oe" value="utf-8">
+            <input type="hidden" name="cof" value="FORID:9">
+           </div> 
+          </dd> 
+         </dl> 
+        </form> </li> 
+       <li><a href="/english/info/guide/17guide.html">Inquiry</a></li> 
+       <li><a href="/english/info/sitemap.html">Site Map</a></li> 
+       <li><a href="/index.html" lang="ja">Japanese</a></li> 
+      </ul> </span> 
+    </div> 
+    <div class="header_menu"> 
+     <div class="header_mobile"> 
+      <form id="site_Search" action="/english/gsearch/result.html" style=" display: inline;"> 
+       <dl> 
+        <dt> 
+         <label id="site_Search_label" class="speak_only" for="site_Search_textbox">Search the site</label> 
+        </dt> 
+        <dd> 
+         <div class="header_site_Search"> 
+          <input id="site_Search_textbox" type="text" name="q" size="27" placeholder=" " autocomplete="off"> 
+          <input title="Search the site" type="image" name="sa" alt="Search" src="/shared2017/images/english/func_sch_btn.jpg"> 
+         </div> 
+         <div id="site_Search_hidden"> 
+            <input type="hidden" name="cx" value="016486846640492889152:eut7y0j50os">
+            <input type="hidden" name="ie" value="iso-8859-1">
+            <input type="hidden" name="oe" value="utf-8">
+            <input type="hidden" name="cof" value="FORID:9">
+         </div> 
+        </dd> 
+       </dl> 
+      </form> 
+      <ul id="header_nav" class="cf"> 
+       <li><a href="/english/info/guide/17guide.html">Inquiry</a></li> 
+       <li><a href="/english/info/sitemap.html">Site Map</a></li> 
+       <li><a href="/index.html" lang="ja">Japanese</a></li> 
+      </ul> 
+     </div> 
+    </div> 
+   </header>
+   <!-- header end --> 
+   <!-- grobal navigation start --> 
+   <nav id="global_nav">
+    <ul>
+     <li id="global_nav1">
+      <div class="nav_name">
+       <a href="/english/index.html"><span>HOME</span></a>
+      </div></li>
+     <li id="global_nav2">
+      <div class="nav_name">
+       <a href="/english/data/index.html"><span>Statistics</span></a>
+      </div></li>
+     <li id="global_nav3">
+      <div class="nav_name">
+       <a href="/english/info/public_relations.html"><span>Public Relations</span></a>
+      </div></li>
+     <li id="global_nav4">
+      <div class="nav_name">
+       <a href="/training/english/toshokan/faq.html"><span>FAQ</span></a>
+      </div></li>
+     <li id="global_nav5">
+      <div class="nav_name">
+       <a href="/english/info/about_us.html"><span>ABOUT US</span></a>
+      </div></li>
+    </ul>
+    <span id="menu_close">close</span> 
+   </nav>
+   <!-- grobal navigation end --> 
+   <!-- breadcrumbs start --> 
+   <div id="breadcrumbs"> 
+ <ul> 
+  <li><a href="/english/index.html">Home</a></li> 
+  <li><a href="/english/data/index.html">Statistics</a></li> 
+  <li><a href="/english/data/cpi/index.html">Consumer Price Index</a></li> 
+  <li><a href="/english/data/cpi/1584.html">Q&amp;A about the Consumer Price Index</a></li> 
+  <li>Q&amp;A about the Consumer Price Index (Answers)</li> 
+ </ul> 
+</div> 
+   <!-- breadcrumbs end --> 
+   <!-- contents start --> 
+   <div id="content"> 
+ <main class="main" id="main_contents"> 
+  <div class="prev"> 
+   <article> <!-- main text satrt --> 
+    <section id="section"> 
+     <article> 
+      <p class="skip" id="honbun">Main contents start here</p> 
+     </article> 
+     <article> <!-- contents area BEGIN --> 
+      <h1>Q&amp;A about the Consumer Price Index (Answers)</h1> <!--<p><img height="26" alt="e-Stat" width="83" src="../img/headicon.gif" /> is "Portal Site of Official Statistics of Japan" (external site) where you can browse statistics tables and database.</p>--> 
+      <p class="faq_cate">[A. About the consumer price index (CPI)]</p> <!-- FAQ QA area BEGIN --> 
+      <h2><a id="A1" name="A1">A-1 What is CPI all about?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The CPI is meant to indicate average fluctuations in prices of commodities (goods and services) purchased by households nationwide. In other words, using the consumption patterns of households at a given time as the base period, the index shows changes in the total amount of expenditure required to purchase the equivalent goods and services purchased by households in the base period.<br> Thus, the CPI is intended to measure changes in prices themselves. We should note, therefore, that the index does not take into consideration fluctuations in living expenses caused by changes in the kind, quality, and/or quantity of commodities purchased by a household as its lifestyle, tastes, etc., change.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="A2" name="A2">A-2 Since when has the CPI been calculated?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The CPI was launched in 1946 right after the World War II to be used for measuring the postwar rampant inflation. Since 1952, it has been calculated based on retail prices obtained from the Retail Price Survey (RPS).</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="A3" name="A3">A-3 What is the index reference period? And what is the weight reference period?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The CPI is calculated by comparing prices of comparison period from those of reference period in which the index is given a value of 100. The period for which the index is set to 100 is called the "index reference period".<br> The CPI is calculated as the weighted arithmetic means with the consumption pattern in the reference period (a rate of consumption expenditure by item) (<a href="/english/data/cpi/1585.html#B1">See B-1</a>). The year referenced for the weighted arithmetic mean is called the "weight reference period".<br> With regard to the official series of Japan's CPI data published monthly, both the "index reference period" and the "weight reference period" are the calendar year 2025 at present, which we call the "base year".<br> Base year is the year whose last digit is 0 or 5, and it is revised every 5 years ("base revision"). The items adopted for index calculation and other matters are also reconsidered at every base revision (<a href="/english/data/cpi/1585.html#D1">See D-1</a>).</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="A4" name="A4">A-4 How is the CPI used?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>Prices tend to inflate as the economy becomes more active and the demand increases, while we usually come down as the economy grows sluggish and the demand diminishes. The CPI, which shows price fluctuations, is often called "a thermometer of the economy", and a crucial index as the government tries to make effective and appropriate economic policies. In addition, the index is used as a "deflator" for some other important economic indices, such as household consumption expenditure calculated from Family Income and Expenditure Survey (FIES), GDP statistics, and the like. Furthermore, the relevant laws require that the actual standards of the National ("Kokumin Nenkin") and Employee ("Kosei Nenkin") Pension payments should be adjusted in accordance with price fluctuations. Such fluctuations are measured in terms of CPI. Furthermore, Bank of Japan considers this index as valuable information for making financial policies. People look to the index when we determine wages, house rents, public utilities charges, etc. As you see, the index is broadly used both in the public and private sectors.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="A5" name="A5">A-5 What indices do they use for measuring underlying inflation?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner">
+         Sometimes "Fresh foods", whose prices often fluctuate considerably depending on the weather, are excluded from the "All items" index, in order to figure the basic trend in the prices of goods and services. They sometimes exclude "Energy", whose prices often fluctuate depending on the crude oil prices in oversea markets. They say the "All items, less fresh food and energy" index is also useful for measuring underlying inflation. 
+        <br> The index deducting the "Food (less alcoholic beverages) and energy" from the "All items" index is also calculated. A similar index is treated as important in the USA and some other nations. 
+        <br> The index "All items, less fresh food" index is often called "Core" index. And they also call "Core-core" index or so on for the indices excluding fresh food, energy or other various items. Please confirm the coverage of those indices when you use them. 
+        <br> &nbsp; 
+        <p>(For your reference)</p> 
+        <table class="datatable"> 
+         <tbody> 
+          <tr> 
+           <th>Type of index</th> 
+           <td style="text-align: center;">All items, less fresh food</td> 
+           <td style="text-align: center;">All items, less fresh food and energy</td> 
+           <td style="text-align: center;">All items, less food (less alcoholic beverages) and energy</td> 
+          </tr> 
+          <tr> 
+           <th rowspan="2">Items excluded</th> 
+           <td>Fresh food</td> 
+           <td>Fresh food</td> 
+           <td>Food (less alcoholic beverages)&nbsp;*</td> 
+          </tr> 
+          <tr> 
+           <td>&nbsp;</td> 
+           <td>Electricity<br> Gas, manufactured &amp; piped<br> Liquefied propane<br> Kerosene<br> Gasoline</td> 
+           <td>Electricity<br> Gas, manufactured &amp; piped<br> Liquefied propane<br> Kerosene<br> Gasoline</td> 
+          </tr> 
+          <tr> 
+           <th>Coverage, where the "All items" is 10000</th> 
+           <td style="text-align: center;">9621</td> 
+           <td style="text-align: center;">8872</td> 
+           <td style="text-align: center;">6609</td> 
+          </tr> 
+         </tbody> 
+        </table> 
+        <p>Note: * The food items excluded from the "all items" are all foods (less alcoholic beverages) including cakes &amp; candies, rice, fresh food and hen eggs, and so on.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --> 
+      <p class="faq_cate">[B. Calculation of the CPI]</p> <!-- FAQ QA area BEGIN --> 
+      <h2><a id="B1" name="B1">B-1 How do you calculate the CPI?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>To calculate the CPI, we first choose items (goods and services) that occupy relative importance in household consumption expenditure. Next, based on the rate in the household consumption expenditure of these respective selected items, we determine the weights of each of these items. These shares are based on the results from the FIES and other surveys.<br> The prices of the selected items are mainly obtained from the monthly RPS.<br> Now, to calculate the CPI, we calculate the price index of each of the selected items, using its average price* for each surveyed municipality, with the index in the base year set at 100. Next, averaging each item's index with the weights (its share in the whole household consumption expenditure) determined above, we calculate group&nbsp;indices, such as those of Subgroups, of Ten Major Groups, the General (All items) price index, and so on.<br> At present, the base year for CPI calculation is 2025. This base year is updated every 5 years ("base revision") (<a href="/english/data/cpi/1585.html#D1">See D-1</a>).<br> At every base revision, the items and their respective weights are reconsidered. In 2025-Base CPI, the number of items totals 589. In case that new goods or services spread rapidly in our life, we consider a revision of items before the next base revision (<a href="/english/data/cpi/1585.html#E1">See E-1</a>).</p> 
+        <p>*Some items such as "Electricity" and "Telephone charges (mobile phone)" have various fare structures, with prices that vary according to the purchased conditions. To suitably reflect the price fluctuation in the price index, monthly indices for these items are calculated with special formulas ("model formulas") which are designed by using a typical utilization case of each item as a model as well as prices surveyed by the RPS.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="B2" name="B2">B-2 Is the CPI calculation method of Japan as same as that of major countries?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>For CPI, the International Labour Organization (ILO) has set up an international standard. The 17th International Conference of Labour Statistics convened in Geneva in December 2003, adopted a resolution that set up the current standard. Concurrently, a revised international manual for CPI, entitled "Consumer Price Index Manual:&nbsp;Concepts and Methods" and "Consumer Price Index Manual:&nbsp;Theory" were completed and published on the IMF's website&nbsp;as well.<br> As with other major countries, Japan's relevant authorities basically follow the existing international standard and the manual as we calculate the CPI.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="B3" name="B3">B-3 How do you select items used in calculation of the CPI?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The number of items selected for the calculation of CPI is 589. Items are selected in consideration of the relative importance of each item to the total household consumption expenditures. The numerous kinds of commodities (goods and services) purchased by households are sorted out by the similarities in their function, price trends and so on. Then they are classified into each item.<br> Every single item contains several commodities of which the specifications such as qualities, standards, volumes, etc. are different. To calculate the CPI, we specify the characteristics of items as "basic specifications", and its monthly prices are collected. (In conducting the RPS, a price collector picks up one of nominated products which sells the best at each store surveyed, and its price surveyed continuously.)<br> We reconsider the survey items in every-five-year revision based on the latest results from the FIES.&nbsp;In the 2025-base revision, new items&nbsp;such as "Spice", "Gummies" and "Helmets" added to the survey items (<a href="/english/data/cpi/1585.html#D1">See D-1</a>).<br> Furthermore, reconsideration of the survey items&nbsp;is to be made as appropriate during the period between the revision of the base and the next revision as well, as we expect some new goods and services will emerge and enter the market in the future (<a href="/english/data/cpi/1585.html#E1">See E-1</a>).</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="B4" name="B4">B-4 How do you calculate the CPI for clothes and other commodities whose distribution and sales differ considerably from one season to another? You seem to survey the prices of summer and winter clothes when they come on the market seasonally. Yet how do you calculate the CPIs for those months not directly covered by the survey?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>With these commodities that do not appear at all or very few on the market during some period in a year, the RPS surveys their prices only during those months when each of them is distributed and sold. This naturally means that such commodities are not covered by the survey in some months (uncovered months). Now, in such months, the weights of those uncovered seasonal commodities are proportionately distributed to the other commodities covered by the survey. Yet this results in the average weight of the same item in some months differing from its annual average weight. To avoid this problem, for seasonal items such as clothes, the average index in the last survey period is applied in non-surveyed months to carry them forward to the month before the next survey.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="B5" name="B5">B-5 What is imputed rent of an owner-occupied house?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>Needless to say, buying a house or a piece of land is a form of property acquisition and not consumption expenditure. Such a purchase, therefore, is not counted in the CPI. Still, it is an undeniable fact that a household living in a house it owns receives some service from the house. Here, it leads to an issue that, one way or another, the housing expense of an owner-occupied house should be counted in the CPI calculation.<br> So, let us suppose a case where a house-owning household is renting the same house from someone else. Then, the household has to pay some rent, needless to say. Then, we can estimate the value of the service from an owned house which is equivalent to the worth of the service from a rent house and treat the value as housing expense. An "imputed rent of an owner-occupied house" refers to the rent paid to owner-occupied houses assuming that owned houses were rented. Such imputed rents are taken into the CPI calculation.<br> To include imputed rents, we determine the calculation weight of each and every type (size and structure) of house, depending on the imputed rent estimated by the Ministry of Internal Affairs and Communications in its "National Survey of Family Income, Consumption and Wealth." Then, we use the fluctuations in rents of "House rent, private" by RPS, to estimate changes in the imputed rents of owner-occupied houses of all the various types.<br> Note that this method of calculating imputed rents is employed by many major countries in their consumer price indices as well as in the System of National Accounts (SNA).</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --> 
+      <p class="faq_cate">[C. Uses of the results]</p> <!-- FAQ QA area BEGIN --> 
+      <h2><a id="C1" name="C1">C-1 When are results published?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The index figures of the preceding month for Japan are released at 8:30 A.M. (Japan time) on Friday of the week including the 19th of each month. The preliminary figures of the current month for the Ku-area of Tokyo are released at 8:30 A.M. (Japan time) on Friday of the week including the 26th of each month. The average index figures for the calendar year and fiscal year are released when the monthly figures for December and March are released respectively.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="C2" name="C2">C-2 Do you publish a seasonally-adjusted CPI?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>With the CPI and other monthly statistics, some commodity prices rise and fall after a similar pattern every year. For instance, many seasonal clothes' prices hike early in their season and fall later, around the end of the season, at sales. Price fluctuations of this kind are known as "seasonal variations".<br> We publish seasonally adjusted indices, less these seasonal changes for the&nbsp;5 series: "All items", "All items, less fresh food", "All items, less fresh food and energy", "Goods" and "Services" for Japan and Ku-area of Tokyo. For the chained index for Japan, figures are published for the following 3 series: "All items", "All items, less fresh food" and "All items, less fresh food and energy."<br> Since the seasonally adjusted index is adjusted based on average seasonal changes calculated by past indices, price changes in particular months may affect other months (e.g., school fees, medical treatment). Thus, the seasonally adjusted index may change even in the months when no price changes actually occur.<br> At the same time, change over the year, comparison of the current index with that of the same month in the previous year is also useful to eliminate the seasonality. The rate of change over the year does not change for one year as long as prices do not change. Thus, in the CPI, change over the year is often used to see the price trends.<br> As for fresh food for which prices fluctuate greatly, and electricity and gas for which prices are changed by the revision, change from the previous month seems to be close to the real feeling of consumers. Thus, change from the previous month without seasonal adjustment is also published.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --> 
+      <p class="faq_cate">[D. Revisions to the bases]</p> <!-- FAQ QA area BEGIN --> 
+      <h2><a id="D1" name="D1">D-1 Why is the CPI revised?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The CPI shows how much the average prices of commodities (goods and services) have changed since the base period. The consumption structure changes over time along with appearance of new commodities (goods and services) on the market or changes in consumers' tastes. For this reason, if the base period were fixed for an extended period, the index would not reflect actual conditions. Therefore, we revise the base period (base revision) regularly, reconsidering the items employed in calculating CPI and their weights, etc. In the case of the Japan's CPI, the base period is revised every 5 years, in the&nbsp;years with 0 or 5 in the last digit. From a global perspective, many nations revise their CPI every 5 years or so. In Japan, the Statistical Committee said in its report in 2010 that revisions every 5 years were appropriate for the CPI as well as other economic indices, and the standards of most economic indices are updated every 5 years, including price indices such as the Corporate Goods Price Index (CGPI), as well as quantity indices like the Index of Industrial Production.<br> From August 2026, 2025-base CPI has been published. (<a href="/english/data/cpi/2025plan.html">Main points of the 2025-base revision</a>)</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="D2" name="D2">D-2 Isn't the CPI's base revision interval of five years too long to cope with rapid changes in the consumption pattern?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>Actually, two types of the CPI are published. One is the "official" one, whose calculation weights are based on the shares of the FIES and updated every 5 years. The other is Laspeyres' chain index, whose weights are updated every year. This chain index is published in order to measure effects of changes in the consumption pattern more frequently (<a href="/english/data/cpi/1585.html#H1">See H-1</a>).</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="D3" name="D3">D-3 At the base revision of the CPI, how do you link old indices and new indices?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>Since we change the items and update the calculation weights at the base revisions, the CPI before and after the revision are two different things, to be exact. In order to facilitate time-series analysis of price trends and changes over a long period of time, however, we do some processing to link old and new CPI, at every revision.<br> To do so, we calculate new-base linked indices by converting old-base CPI into new-base CPI; i.e. by dividing an old-base index by the ratio of the old-base yearly average index of the new base year to the new-base yearly average index of the new base year (new-base CPI = 100). This adjustment is applied to each and every article of calculation independently and the upper level indices are not recalculated by the linked indices. Also, the rates of change (from the previous month, over the year, from the previous year and from the previous fiscal year) are not recalculated by linked indices and figures published in each base-period are used as they are. In each base year, the figures calculated with the old-base are also used as they are, for the change from the previous month in January, the change over the year from January to December, the change from the previous year, and the change from the previous fiscal year.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="D4" name="D4">D-4 What kind of impacts does the base revision have upon year-on-year percentage changes and contributions to the total change of the CPI?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The base revisions make differences in CPI inflation rates and the contributions to the total change of the CPI between the new and old bases. Those differences can be decomposed into "impact of weight change", "impact of index reset" and the other factors.</p> 
+        <p>(Impact of Weight Change)<br> &nbsp;"Impact of weight change" occurred by the revision of the weight.<br> &nbsp;When the weight of an item in the new base becomes smaller than that in the old base, the absolute value of the contribution becomes smaller, too. When the weight becomes larger, the absolute value of the contribution also becomes larger.<br> &nbsp;The positive/negative signs of the&nbsp;contribution differences between new and old bases by impact of weight change&nbsp;are as follows:</p> 
+        <p>Table&nbsp;&nbsp;&nbsp;Contribution differences between new and old bases&nbsp;(Impact of weight change)</p> 
+        <table class="datatable"> 
+         <tbody> 
+          <tr> 
+           <th>Weight differences</th> 
+           <th>Year-on-year percentage changes<br> (old base)</th> 
+           <th>Contribution differences</th> 
+          </tr> 
+          <tr> 
+           <td rowspan="2" style="text-align: center;">New weight&nbsp;&lt;&nbsp;Old weight</td> 
+           <td style="text-align: center;">Positive</td> 
+           <td style="text-align: center;">Contribution in new base &lt;<br> Contribution in old base</td> 
+          </tr> 
+          <tr> 
+           <td style="text-align: center;">Negative</td> 
+           <td style="text-align: center;">Contribution in new base &gt;<br> Contribution in old base</td> 
+          </tr> 
+          <tr> 
+           <td rowspan="2" style="text-align: center;">New weight&nbsp;&gt;&nbsp;Old weight</td> 
+           <td style="text-align: center;">Positive</td> 
+           <td style="text-align: center;">Contribution in new base &gt;<br> Contribution in old base</td> 
+          </tr> 
+          <tr> 
+           <td style="text-align: center;">Negative</td> 
+           <td style="text-align: center;">Contribution in new base &lt;<br> Contribution in old base</td> 
+          </tr> 
+         </tbody> 
+        </table> &nbsp; 
+        <p>(Impact of Index Reset)<br> &nbsp;"Impact of index reset" is occurred by the revision of the index reference period.<br> &nbsp;When the index in the new base is lower than that in the old base, the absolute value of the contribution tends to become smaller. When the index value becomes higher, the absolute value of the contribution tends to&nbsp;become larger.<br> &nbsp;The positive/negative signs of the&nbsp;contribution differences between new and old bases by impact of index reset&nbsp;are as follows:</p> 
+        <p>Table&nbsp;&nbsp;&nbsp;Contribution differences between new and old bases&nbsp;(Impact of index reset)</p> 
+        <table class="datatable"> 
+         <tbody> 
+          <tr> 
+           <th>The previous-year-index<br> differences</th> 
+           <th>Year-on-year percentage changes<br> (old base)</th> 
+           <th>Contribution differences</th> 
+          </tr> 
+          <tr> 
+           <td rowspan="2" style="text-align: center;">New index&nbsp;&lt;&nbsp;Old index</td> 
+           <td style="text-align: center;">Positive</td> 
+           <td style="text-align: center;">Contribution in new base &lt;<br> Contribution in old base</td> 
+          </tr> 
+          <tr> 
+           <td style="text-align: center;">Negative</td> 
+           <td style="text-align: center;">Contribution in new base &gt;<br> Contribution in old base</td> 
+          </tr> 
+          <tr> 
+           <td rowspan="2" style="text-align: center;">New index&nbsp;&gt;&nbsp;Old index</td> 
+           <td style="text-align: center;">Positive</td> 
+           <td style="text-align: center;">Contribution in new base &gt;<br> Contribution in old base</td> 
+          </tr> 
+          <tr> 
+           <td style="text-align: center;">Negative</td> 
+           <td style="text-align: center;">Contribution in new base &lt;<br> Contribution in old base</td> 
+          </tr> 
+         </tbody> 
+        </table> &nbsp; 
+        <p>(The other factors)<br> There are other factors such as revision for calculation methods of model items, adding/removing of index items, etc.<br> <br> [Reference] <a href="/english/data/cpi/pdf/dec2025_e.pdf">Decomposition of contribution difference between the new and old bases (PDF:173KB) </a></p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="D5" name="D5">D-5 How much impact did the 2025-base revision have on year-on-year percentage changes?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>As an example, the&nbsp;year-on-year percentage change of all items index for Japan in June 2026 in new base&nbsp;was revised downward by&nbsp;0.1% points&nbsp;than that in old base. The impacts of base revision on year-on-year percentage change were as follows. Please note that the impacts differ from month to month.</p> 
+        <table class="datatable" style="width: 42%;"> 
+         <caption>
+           The impacts of base revision on the year-on-year percentage change of all items index 
+          <br> (June 2026, Japan) 
+         </caption> 
+         <tbody> 
+          <tr> 
+           <td style="width: 31%;">Impact of weight change</td> 
+           <td style="width: 11%; text-align: center;">0.10</td> 
+          </tr> 
+          <tr> 
+           <td>Impact of index reset</td> 
+           <td style="text-align: center;">-0.15</td> 
+          </tr> 
+          <tr> 
+           <td>Impact of revision for calculation models</td> 
+           <td style="text-align: center;">0.00</td> 
+          </tr> 
+          <tr> 
+           <td>Impact of adding/removing items</td> 
+           <td style="text-align: center;">0.02</td> 
+          </tr> 
+          <tr> 
+           <td style="text-align: center; border-top-color: currentColor; border-top-width: 4px; border-top-style: double;">Total (contribution* difference between 2025-base and 2020-base)</td> 
+           <td style="text-align: center; border-top-color: currentColor; border-top-width: 4px; border-top-style: double;">-0.03</td> 
+          </tr> 
+         </tbody> 
+        </table> <span class="txt_small">*Contributions to the year-on-year percentage change of all items index</span> 
+        <br> &nbsp; 
+        <p>For the detail, please refer to "<a href="/english/data/cpi/pdf/def2025-2020_e.pdf">Retroactive results for 2025-base Consumer Price Index (PDF:84KB)</a>".</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="D6" name="D6">D-6 What are the differences in year-on-year percentage changes between the 2025-base revision and the previous base revisions?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>There are some factors that cause differences in year-on-year percentage changes between the new and old base (<a href="/english/data/cpi/1585.html#D4">See D-4</a>). In the 2020-base revision, the absolute value of the impact of revision for calculation models was 0.24 at its peak, whereas in the 2025 base-revision, the absolute value of the impact of index reset is the largest at 0.15.</p> &nbsp; 
+        <table class="datatable" style="width: 70%; margin-top:0;"> 
+         <tbody> 
+          <tr> 
+           <th style="width: 17%;">&nbsp;</th> 
+           <th style="width: 17%; text-align: center;">Difference between new and old base*</th> 
+           <th style="width: 17%; text-align: center;">Impact of weight change</th> 
+           <th style="width: 17%; text-align: center;">Impact of index reset</th> 
+           <th style="width: 17%; text-align: center;">Impact of revision for calculation models</th> 
+           <th style="width: 17%; text-align: center;">Impact of adding/removing items</th> 
+          </tr> 
+          <tr> 
+           <th style="text-align: center;">June 2011<br> (2010-base revision)</th> 
+           <td style="text-align: center;">-0.7</td> 
+           <td style="text-align: center;">-0.20</td> 
+           <td style="text-align: center;">-0.19</td> 
+           <td style="text-align: center;">-0.24</td> 
+           <td style="text-align: center;">-0.01</td> 
+          </tr> 
+          <tr> 
+           <th style="text-align: center;">June 2026<br> (2025-base revision)</th> 
+           <td style="text-align: center;">-0.1</td> 
+           <td style="text-align: center;">-0.10</td> 
+           <td style="text-align: center;">-0.15</td> 
+           <td style="text-align: center;">0.00</td> 
+           <td style="text-align: center;">0.02</td> 
+          </tr> 
+         </tbody> 
+        </table> <span class="txt_small">*Difference of year-on-year percentage changes of all items index, Japan (new base&nbsp;/&nbsp;old base)</span> 
+        <br> &nbsp; 
+        <p>For more details, please refer to "<a href="/english/data/cpi/pdf/def2025-2020_e.pdf">Retroactive results for 2025-base Consumer Price Index (PDF: 84KB)"</a></p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --> 
+      <p class="faq_cate">[E. Midpoint-year review]</p> <!-- FAQ QA area BEGIN --> 
+      <h2><a id="E1" name="E1">E-1 What is a midpoint-year review?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>CPI items shall be revised every 5 years (base revision) in order to reflect the changes of consumption pattern. However, when there is a rapid influx of new products or a radical change in consumption pattern, the items are reviewed in a midpoint year during the 5-year period before the next revision year (midpoint-year review).<br> Based on the 2020-base, after reviewing whether it was necessary to add new items or make other changes, we decided not to revise the list of items. However, regarding the COICOP classification indices*, to enhance international comparability, we have decided to publish monthly results in addition to the annual average. For details, please refer to the call for comments on the "Review (Draft) of the 2020-base Consumer Price Index for the midpoint-year (2023)."<br> *Index items have been reorganized in accordance with the United Nations' international classification standard, "Classification of Individual Consumption by Purpose (2018)" (COICOP 2018). COICOP stands for Classification of Individual Consumption According to Purpose.<br> Midpoint-year reviews have been conducted since the 2000-base. The following are the reviews conducted in the past.</p> &nbsp; 
+        <ul> 
+         <li>Midpoint-year review of the 2000-base (effective in January 2003)</li> 
+        </ul> 
+        <table class="datatable" style="margin-top:0;"> 
+         <tbody> 
+          <tr> 
+           <td>Added items</td> 
+          </tr> 
+          <tr> 
+           <td>PC printers<br> Internet connection charges</td> 
+          </tr> 
+         </tbody> 
+        </table> 
+        <p>* For the item "Cameras", the prices of digital cameras were also incorporated in the index.</p> &nbsp; 
+        <ul> 
+         <li>Midpoint-year review of the 2005-base (effective in January 2008)</li> 
+        </ul> 
+        <table class="datatable" style="margin-top:0;"> 
+         <tbody> 
+          <tr> 
+           <td>Added items</td> 
+           <td>Consolidated items</td> 
+          </tr> 
+          <tr> 
+           <td>Beer-flavored alcoholic beverages<br> Washing &amp; Drying machines<br> TV games (portable)</td> 
+           <td>TV sets (CRT)<br> Media for audio recording</td> 
+          </tr> 
+         </tbody> 
+        </table> 
+        <p>* For the item "Telephone charges", the prices of charges for IP phones were also incorporated in the index.</p> 
+        <p>Midpoint-year review of the 2010-base</p> 
+        <ul> 
+         <li><a>Effective in January 2013<br> "Celler phones" and "Mobile telephone charges" incorporated the prices for smartphones.</a></li> 
+         <li><a>Effective in January 2014<br> "Personal Computers (laptops)" incorporated the prices for tablet computers.</a></li> 
+        </ul> 
+        <p>Midpoint-year review of the 2015-base (effective in January 2018)</p> 
+        <ul> 
+         <li><a>"Tobacco (Domestics)" and "Tobacco (Imported)" incorporated the prices for "heated tobacco products".</a></li> 
+        </ul> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --> 
+      <p class="faq_cate">[F. Quality adjustment]</p> <!-- FAQ QA area BEGIN --> 
+      <h2><a id="F1" name="F1">F-1 What is quality adjustment with CPI for, and how do you make it?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The CPI, since it is meant to purely measure changes in prices, should basically continue to track down the prices of the same products (goods and services). On the other hand, it is needed to update the survey specifications list as the changes of well-selling products depending on retailer's sales strategies and consumption behaviors. In such update, the differences in functions, qualities such as characteristics, etc., and volume between the old and the new can alter the price index. Now, the "quality adjustment" is applied to eliminate the influence of such differences. Thus, quality difference from old products to new products is measured quantitatively by the quality adjustment during calculation of the CPI.<br> With the CPI, whenever products to survey are updated, we have quality adjustment, choosing the best method from several such as the overlap method, adjustment by the ratio of quantity, adjustment by the regression equation, the option cost method, the class mean imputation method, the direct comparison method, and others. For TV sets,&nbsp;PCs and cameras, whose quality improvement is very rapid and product cycles are quite short, the hedonic method with some information from POS systems is employed to directly calculate price changes after quality adjustment (<a href="/english/data/cpi/1585.html#F2">See F-2</a>).<br> <br> (POS information data) This information contains each product's sale price(s) and volume, as well as its characteristics, and is collected from retailer's POS (Point Of Sales) systems. The CPI calculation employs POS information data&nbsp;on product-by-product sales prices, volumes, and characteristics for all the TV sets, PCs, cameras, etc.,&nbsp;sold in major mass retailers in our country.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="F2" name="F2">F-2 What is the hedonic method?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The hedonic method, one of the methods used in quality adjustment, stands on the supposition that the quality of a product can be broken down to several characteristics (performance) that make up the quality, and that the product's price is determined by the performance. The method uses multiple regression analysis to identify the relationship between each product's price and its characteristics (for instance, in the case of a PC, its memory capacity, the CPU memory capacity, the display size, etc.) This way, the method quantitatively determines to what degree the product quality accounts for price differences among different products.<br> The CPI calculation employs this hedonic method to directly calculate price changes after quality adjustment of TV sets,&nbsp;PCs and cameras, whose technological improvement is very rapid and product cycles are quite short. Since this method requires a huge amount of data on prices, volumes, and characteristics of numerous products in order to provide a reliable and objective multiple regression analysis, we use POS information data&nbsp;with the hedonic method.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="F3" name="F3">F-3 I heard that, with the hedonic method, the price of an item is considered to be gone half off if its performance has doubled. Is this true?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>In the hedonic method, the relationship between the price and the characteristics (performance) of a product is calculated statistically, using a huge volume of sales data (POS information data) collected from major electric appliance stores. Therefore, in light of the results of calculation to examine how each element of the performance of a product affects its price, the price of a product cannot be considered to be gone half off even if its performance has doubled.<br> For example, suppose that a relationship where "the price of personal computers rises by 5.0% when the&nbsp;memory capacity increases by 1 TB" has been estimated. Based on this, "when a new PC model whose&nbsp;memory capacity has increased by 1 TB is released, the price of the PC is reduced by 5.0% for comparison of the new and old PCs" (see the illustration below). Thus, the term 'performance' itself requires careful definition, and there is no simple way of determining quality adjustment for performance improvement.</p> 
+        <p>[An example of the quality adjustment with the hedonic method (personal computers)]</p> 
+        <p><img alt="example of hedonic quality adjustment" height="264" width="480" src="/english/data/cpi/img/fig1.gif"></p> &nbsp; 
+        <p>-&gt; The correlation between the characteristics and the prices of personal computers is analyzed based on huge volume of sales data for personal computers.</p> 
+        <p>-&gt; The correlation whereby -&gt;&nbsp;a 1 TB increase in memory capacity will result in a 5.0% rise in the prices of personal computers, is estimated.</p> 
+        <p>-&gt; When new personal computers with 1 TB larger memory capacity appear, their prices are to be&nbsp;reduced by 5.0% for price comparison.</p> 
+        <p>&nbsp;</p> 
+        <p>[For your reference]</p> 
+        <p>The actual calculation employs a statistical regression formula:</p> 
+        <p><img alt="Quality adjustment with the hedonic approach" height="150" width="564" src="/english/data/cpi/img/fig2.gif"></p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --> 
+      <p class="faq_cate">[G. Frequently asked questions about the CPI]</p> <!-- FAQ QA area BEGIN --> 
+      <h2><a id="G1" name="G1">G-1 One new product after another shows up on the market. Does the CPI survey reflect prices changes of these new products?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>Concerning the survey specifications, we investigate the distribution and sales of the major specifications of each and every item and, if we find any existing survey specification declining in distribution, we switch to another specification that is selling more. In addition, we try to cover new products in the survey on a timely basis. For instance, in case a manufacturer abolishes the production of a survey specification and launches a new, follow-up product, we change the survey specification in response. Thus, we always keenly follow prices of specifications that truly represent the items.<br> * For information on what items are surveyed in the Retail Price Survey, please refer "Survey Items and Specifications for the Retail Price Survey".</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="G2" name="G2">G-2 Are private brand commodities surveyed?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>Some Private brand (PB) commodities that conform to the prescribed basic specifications (product characteristics and other factors established to enable comparison of items of the same quality) and sell the best at each outlet are basically subject to the survey, and the prices are used for calculating the CPI. For example, as to many items (about 70%) of groceries such as milk, white bread, edible oil, fruit juice, etc., PB commodities conforms to the specifications and are subject to the survey.<br> <br> PB commodities: Those for which leading supermarkets or similar outlets independently plan, develop and establish their own brands for sale.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="G3" name="G3">G-3 Are discount stores included as survey subjects?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>In the RPS which collects the price data for the CPI, we choose representative retail stores that have greater sales volumes for each item in each survey district and investigate the retail prices of these stores. Therefore, if the discount store in a survey district is considered to be a representative retail stores that has greater sales volumes, it will be included in the survey.</p> 
+        <p>[For your reference]<br> <a href="/english/data/kouri/doukou/qa.html">Q&amp;A about the Retail Price Survey</a></p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="G4" name="G4">G-4 Will the CPI appropriately reflect the change of quality such as functional improvement of products?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The objective of the CPI is to measure the pure price movements which shall not include the influence of quality changes. Therefore, we remove price differences caused by quality changes in case where old products surveyed can be replaced by new products, etc., taking into account the differences in functions, characteristics, and volume (<a href="/english/data/cpi/1585.html#F1">See F-1)</a>.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="G5" name="G5">G-5 It is said that there is an upward bias in Japan's CPI. Is this true?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>It is pointed out that the upward bias in the CPI can be caused like when the item with a big price fall shows 1) the increase of relative amount of the expenditure ratio with the expansion of demand, or 2) the remarkable decline of its price index as the time passes. Therefore, we release the reference index calculated by the Laspeyres' chain index method as well as the fixed base Laspeyres index. The chain index is compiled with weights updated every year and "resets" its index reference period as the previous December, though the fixed base index is updated both the weights reference period and the index reference period every 5 years.</p> 
+        <p>When comparing change from the previous year of the "index for all items, less fresh food" between the fixed base Laspeyres index and the index calculated by Laspeyres' chain index method from 2012, the difference has been small. It suggests that the relative expenditure ratios of items with fall in prices do not always expand, and the "reset" effect became smaller because the continuous price down, typically shown on durable goods before, have been disappeared in this period.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="G6" name="G6">G-6 I heard that Japan has adopted a different method for selecting products subject to the RPS from that of the United States. Is Japan's selection method different from other countries?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The international standards for calculation of the CPI, which were established by the International Labour Organization (ILO), stipulate that the CPI aims to measure chronological changes of prices, and shall be calculated by measuring the cost of purchasing a fixed basket of goods and services of the same quality and attributes. In line with this basic concept, the international standards specifically define that, for each item surveyed, its detailed description such as the quality and attributes should be specified so that prices of the same quality should be surveyed continuously. In Japan, surveys have been conducted in accordance with these standards as in Canada and major European countries, including the UK (<a href="/english/data/cpi/1585.html#B2">See B-2</a>).<br> In addition, Japan has reviewed the survey specifications according to changes of an influx of products to ensure that prices of the most representative products which sell the best are surveyed consistently.<br> Thus, in Japan, the RPS has been conducted by paying close attention to detail in accordance with international standards.<br> Although the CPI is calculated almost entirely based on the international standards in the United States, the survey specifications in accordance with the international standards are not defined in advance. Instead, a unique method that allows enumerators to pick out items according to distribution of products for each shop and survey their prices, is adopted. In this method, products picked out vary according to shops, and they may include those which are classified as the same item but do not have the same quality. As a result, it is likely that there will be large fluctuations in prices within each item.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="G7" name="G7">G-7 Is there anything I should note when I compare the CPI and Corporate Goods Price Index (CGPI) published by Bank of Japan?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The CPI includes service items such as school fees, rent, eating out, etc., which account for almost 50% on the calculation weights basis though the CGPI does not include service items. Prices of services tend to fluctuate less than those of goods, since labor costs account for more service prices than prices of goods.<br> Also, the CPI covers goods purchased by households and does not include crude oil and other raw materials, intermediate materials like electric components, construction machinery and other types of equipment, etc. Thus, a price hike in these goods affects the CPI only indirectly.<br> For these reasons, the CPI and the CGPI do not necessarily show similar changes.<br> For your information, when the scopes of the two indices are narrowed down to cover the same items as far as possible, i.e., when we compare the CPI for "Goods, less fresh food" with the domestic CGPI for "Final consumer goods" alone, the two indices show similar fluctuations.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="G8" name="G8">G-8 I hear that the CPI and the GDP deflator (Published by the Cabinet Office) are different from each other. Why is this?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>Compared with the recent movement of the CPI and that of the GDP deflator, the change ratio of the GDP deflator has been lower than that of the CPI. The discrepancy between the CPI and the GDP deflator is mainly ascribable to the different things they cover. Other causes of the discrepancy include the different calculation formulae employed.</p> &nbsp; 
+        <p>(1) The Target<br> While the CPI focuses only on household consumption, the GDP deflator covers business investments in equipment, etc., in addition to household consumption. Since much of the investment in equipment today is made in information technology goods, whose quality is rapidly improving, price falls in such goods considerably affect the deflator. For this reason, the change ratios of the deflator tend to be lower than those of the CPI.<br> Also, while the prices of petroleum products and other imported goods are rising/falling, the CPI is usually pulled up/pushed down. On the other hand, the deflator tends to drop/hike until such price hikes/drops are all reflected in the relevant product prices. Thus, the discrepancy between the two grows wider.<br> If the scopes of the two indices are narrowed down to cover the same items as far as possible, i.e., if we compare the CPI for "All items" with the GDP deflator for "Final household consumption expenditure" alone, the two indices show quite similar fluctuations.</p> &nbsp; 
+        <p>(2) The Formula<br> While the CPI calculation employs the <a href="/english/data/cpi/1587.html#las">Laspeyres formula</a>, the GDP deflator employs the <a href="/english/data/cpi/1587.html#paa">Paasche formula</a>. Generally, the Paasche formula, which calculates a weighted average using the quantitative weights at the time of comparison, tends to provide a lower index, while the Laspeyres formula, which employs quantitative weights at reference period, usually produces higher values. In addition, since quality improvement is reflected in the form of an increase in volume, Paasche formula gives a larger weight to an item whose price has fallen due to quality improvement. For this reason, the rate of decline of the GDP deflator, which employs Paasche formula, tends to be getting larger.<br> Also note that the GDP deflator employs a "chain method" updating weights annually, to minimize the bias accompanying calculation of the index. Such a chain method is also used with the CPI as well, to provide and publish a referential value to the index&nbsp;(<a href="/english/data/cpi/1585.html#H1">See H-1</a>).</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="G9" name="G9">G-9 Recently, there have been instances in some media reports where price indices based on POS data are compared with the Consumer Price Index (CPI). What points should one keep in mind when reviewing such comparisons?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>Recently, thanks to advances in data utilization and processing technologies, the private sector has also begun attempting to create indices based on POS data. When using such indices, it is important to pay attention to the following points: (1) whether there is any bias toward specific items or stores; (2) whether prices drop when new products are introduced; (3) whether changes in product volume are being ignored; and (4) whether adjustments have been made for quality differences between old and new products (the Consumer Price Index measures price fluctuations and differs from a unit price index, which incorporates changes in quantity and quality).<br> The Consumer Price Index surveys prices at representative stores nationwide for a broad range of items - including services, which account for a large portion of household consumption - that cannot be obtained from POS information data. It takes appropriate measures regarding the introduction of new products, changes in product volume, and quality adjustments between old and new products. Furthermore, for televisions, personal computers, and cameras, quality-adjusted price indices are compiled using POS data and the hedonic method. In addition, for video recorders, tablet computers, printers, memory cards, and ink cartridge for printers, where price differences between old and new products are small and can be explained by a limited number of characteristics, indices are compiled using the fixed-specification method (<a href="/english/data/cpi/1585.html#G11">See G-11</a>).</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="G10" name="G10">G-10 Sometimes new products are released that have the same price but offer a smaller quantity or are lighter in weight. Are these so-called "hidden price increases" reflected in the Consumer Price Index?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>In the Consumer Price Index, when a product (brand) being surveyed is discontinued and a successor product is released, the index switches to a widely available product to ensure the new product is incorporated promptly (<a href="/english/data/cpi/1585.html#G1">See G-1</a>). In such cases, if there is no change in the quality of the surveyed brand and only the quantity or weight has decreased (or increased), that difference is evaluated as a real price increase (or decrease) and reflected in the Consumer Price Index.<br> For example, in the case of jam, where the price remains unchanged, but the weight is reduced from 165g to 150g - effectively a price increase - the index reflects this impact by multiplying the price of the newly surveyed 150g product by the weight ratio (165/150).<br> Furthermore, for food items such as potato chips and orange juice, as well as products like laundry detergent, prices are surveyed per unit of weight or quantity (e.g., 100g or 1,000mL); therefore, real price changes resulting from changes in weight or quantity are reflected in the index as they occur.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="G11" name="G11">G-11 What is the fixed specifications method?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The fixed specification method uses the characteristic information of each model from the POS information&nbsp;data (scanner data), and only products which have certain fixed specifications&nbsp;-&nbsp;for example, tablet computers which have a storage capacity of 128 to 256 GB and a display size of 10.5 to 12.0 inch&nbsp;-&nbsp;are selected from the POS information&nbsp;data. By the method, quality of the products becomes constant. The fixed specification method is similar to "detailed specifications" in Retail Price Survey, but fixed specification method leads the price movement more stable than detailed specifications, because more models are likely to be selected than detailed specifications. When changing a trademark due to the introduction of a new product such as a successor model, if it matches the selected specifications, it can be extracted from the month of release. The fixed specification method is simpler and easier to calculate than hedonic method.<br> In the&nbsp;CPI, the fixed specification method is used to make indices of "Video recorders", "Tablet computers", "Printers", "Memory cards" and "Ink cartridges for printer", which have less difference between old and new products, and whose price can be explained with few characteristics.</p> 
+        <p>[An example of model extraction by fixed specification method(tablet computers)]</p> 
+        <p><img alt="Characteristics that correlate with the price of tablet computers, such as SSD capacity and display size, are selected.The main specifications for each characteristic are selected.With fixing the selected specifications, models that match the specifications from the monthly POS data are extracted." height="264" width="480" src="/english/data/cpi/img/fig3.gif"></p> 
+        <p>-&gt; Characteristics that correlate with the price of tablet computers, such as SSD capacity and display size, are selected.</p> 
+        <p>-&gt; The main specifications for each characteristic are selected.</p> 
+        <p>-&gt; With fixing the selected specifications, models that match the specifications from the monthly POS information&nbsp;data are extracted.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --> 
+      <p class="faq_cate">[H. Consumer Price Index calculated by Laspeyres' chain index method]</p> <!-- FAQ QA area BEGIN --> 
+      <h2><a id="H1" name="H1">H-1 What kind of index is "Consumer Price Index calculated by Laspeyres' chain index method" compiled as one of the supplementary indices?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>We publish the CPI that the fixed base Laspeyres formula is applied to and the reference period and weights have been fixed for 5 years as basic classification indices. <!--However, the consumption structure of households might change from the one at the reference period as the time elapses because it changes due to influx of new products (goods and services) and change in consumer taste.--><br> On the other hand, "Consumer Price Index calculated by Laspeyres' chain index method" (hereinafter referred to as "chain index") is the index which is calculated with weights annually updated instead of fixed to the reference period so as to reflect changes in the consumption pattern more rapidly.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="H2" name="H2">H-2 How is the chain index calculated?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The chain index is calculated with the weights annually updated. We calculate the chain index as follows (an example of&nbsp;June 2026):</p> &nbsp; 
+        <p>(1) We calculate the link index in&nbsp;June 2026 with "the latest weights" (the weights in the previous year). That is, the link index in&nbsp;June&nbsp;2026 calculated by weighted averaging the ratio of the prices in&nbsp;June 2026 to the prices in December 2025 with the weights in 2025.</p> 
+        <p>(2) We calculate the chain index in&nbsp;June 2026 by multiplying the chain index in December 2025 by the link index in&nbsp;June 2026.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="H3" name="H3">H-3 What is the difference in the rate of change between the chain index and the fixed base Laspeyres index?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>In general, the chain index tends to rise to a smaller extent when the rate of change is positive, and it tends to fall to a larger extent when the rate of change is negative than the fixed base index.<br> For instance, when the item with a big price fall shows the increase of relative amount of the expenditure ratio with the expansion of demand, the change rate of the chain index declines greater than the fixed base index because of the weights of chain index are updated every year though the weights of fixed base index updated every 5 years. In addition, the chain index is calculated by multiplying the link indices based on December of the year before, therefore resetting the index to 100 also affects the rate of change.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="H4" name="H4">H-4 Why do you position the chain index as a supplementary index?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>It is said that a phenomenon called "drift", the index could be high, may occur in the chain index when the prices of some items repeat ups and downs. In the case of the chain index, the weighted averages of indices of lower-level groups or items do not match those of the corresponding upper-level groups (the chain index has no additivity).<br> Therefore, we publish the chain index as the reference index. In addition, the chain index is published on the same day as the indices of basic classification every month, so that either index is available.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --> 
+      <p class="faq_cate">[I. Consumer Tax]</p> <!-- FAQ QA area BEGIN --> 
+      <h2><a id="I1" name="I1">I-1 Does the CPI include the Consumer Tax?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The objective of the CPI is to measure the movements in prices of goods and services purchased by households. Therefore, the CPI reflects what consumers actually pay, including the Consumer Tax.<br> The international standards for calculation of the CPI, which were established by the International Labour Organization (ILO), stipulate that the CPI contains indirect taxes, which include the Consumer Tax in Japan.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a><br> &nbsp;</p> <!-- FAQ QA area END --> 
+      <p class="faq_cate">[Others]</p> <!-- FAQ QA area BEGIN --> 
+      <h2><a id="Others1" name="Others1">1 If price data cannot be collected due to the impact of the COVID-19 pandemic, such as temporary store closures or temporary product shortages, how is the Consumer Price Index calculated?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The Consumer Price Index is calculated primarily using price data obtained from the Retail Price Survey. When price data cannot be obtained due to temporary store closures, product shortages, or other factors, the previous month's prices are used for items where monthly price fluctuations are small and market supply is expected to remain uninterrupted.<br> For items subject to seasonal price fluctuations, such as fresh food and certain clothing items, the relevant price data is excluded when calculating the index for those items.<br> *For information on the Retail Price Survey, please refer to the "Retail Price Survey (Trend Survey)."</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> <!-- FAQ QA area END --><!-- FAQ QA area BEGIN --> 
+      <h2><a id="Others" name="Others2">2 Due to the COVID-19 pandemic, overseas package tours were suspended and resumed after 2020. Have you taken any measures regarding "Charges for package tours to overseas" index?</a></h2> 
+      <div class="faq_a"> 
+       <div class="faq_a_inner"> 
+        <p>The "Charges for package tours to overseas" index faced difficulties in stable price collection due to the impact of the COVID-19 pandemic, which led to the cancellation of many tours. As a result, from the January 2021 results onwards, the index was supplemented by substituting the "Charges for package tours to overseas" index of the same month in 2020. Because stable price collection became possible again as foreign package tours gradually resumed and it was confirmed that the unique movements of the "Charges for package tours to overseas" index, such as price increases during the travel season, generally matched past trends even after the resumption of collection, the index was created using prices collected through web scraping as before from the January 2024 results onwards.<br> Therefore, the year-on-year comparison of the "Charges for package tours to overseas" index for 2024 includes changes during the supplementation period from 2021.</p> 
+       </div> 
+      </div> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> 
+      <p class="backhome"><a href="/english/data/cpi/1584.html"><img alt="Back" height="40" width="40" src="/img/b_botan.gif"></a> <a href="/english/index.html"><img alt="Home" height="40" width="40" src="/img/h_botan.gif"></a></p> <!-- contents area END --> 
+     </article> 
+     <article> <!-- plugin area BEGIN --> 
+      <div class="plugin"> 
+       <p class="plugin_img"><a href="http://www.adobe.com/jp/products/acrobat/readstep2.html"><img alt="Download the latest version of Adobe Reader" height="33" width="112" src="/english/shared/images/shared/get_reader.gif"></a></p> 
+       <p>Some of the publications on this site are in PDF. To view them you will need to have Adobe Reader. Please click the graphic link to download Adobe Reader.</p> 
+      </div> <!-- plugin area END --> 
+      <p class="pnavi"><a href="#header">Top of this page</a></p> 
+     </article> <!-- main text end --> 
+    </section> 
+   </article> 
+  </div> 
+ </main> 
+</div> 
+   <!-- contents end --> 
+  </div> 
+  <!-- footer start --> 
+  <footer> 
+   <div> 
+    <small><span>19-1 Wakamatsu-cho, Shinjuku-ku, Tokyo 162-8668 Japan</span><br><span>&copy;1996 Statistics Bureau, Ministry of Internal Affairs and Communications (JCN2000012020001)</span></small> 
+    <ul id="footer_nav" style="margin-top: 1em;"> 
+     <li><a href="/english/info/guide/18guide.html#p8">Access Map</a></li> 
+     <li><a href="/english/info/riyou.html">Information for use of this Website</a></li> 
+    </ul> 
+   </div> 
+  </footer> 
+  <!-- footer end -->
+  <script type="text/javascript" src="/shared2017/js/setting_body.js"></script>
+  <script type="text/javascript" src="/shared2017/js/ac.js"></script>
+  
+ </body>
+</html>
