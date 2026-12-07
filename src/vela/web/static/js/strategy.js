@@ -212,6 +212,13 @@ function renderNotes(result) {
     notes.append(note('Deflated Sharpe hesaplanmadı: geçmişte bu dönemde en az iki kayıtlı test gerekir.'));
   }
 
+  // 07.12: piyasa rejimine göre tek satırlık özet (ayrıntı Sonuç sekmesindeki tabloda).
+  const regimeParts = (result.regimes?.rows ?? []).filter((row) => row.days > 0)
+    .map((row) => `${row.name.toLocaleLowerCase('tr-TR')} ${percent(row.strategy_return, true)} (al-tut ${percent(row.benchmark_return, true)})`);
+  if (regimeParts.length) {
+    notes.append(note(`Piyasa rejimine göre strateji: ${regimeParts.join(', ')}. Ayrıntı Sonuç sekmesinde.`));
+  }
+
   if (result.cutoff && result.period === 'gelistirme') {
     notes.append(note(`Final dönemi (${isoDay(result.cutoff)} ve sonrası) bu teste dahil değil.`));
   }
@@ -242,6 +249,37 @@ function renderMetricsTable(result) {
     body.append(row);
   }
   table.replaceChildren(head, body);
+}
+
+// 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay günlerde strateji ve al-tut getirisi).
+function renderRegimes(result) {
+  const table = $('strateji-rejimler');
+  const rows = result.regimes?.rows ?? [];
+  table.hidden = rows.length === 0;
+  if (table.hidden) return;
+  table.title = `Piyasa rejimi: ${result.regimes.method} Bir günün getirisi önceki kapanıştaki rejime yazılır.`;
+  const head = element('thead');
+  const headRow = element('tr');
+  for (const label of ['Rejim', 'Gün', 'Strateji', 'Al-tut', 'Fark', 'Pozisyonda']) headRow.append(element('th', '', label));
+  head.append(headRow);
+  const body = element('tbody');
+  for (const row of rows) {
+    const tr = element('tr');
+    const missing = row.days === 0;
+    const raw = missing ? null : row.strategy_return - row.benchmark_return;
+    const diff = raw !== null && Math.abs(raw) < 0.0005 ? 0 : raw; // yuvarlanınca sıfır olan fark "-%0,0" görünmesin
+    tr.append(
+      element('td', `rejim-oge ${row.regime}`, row.name),
+      element('td', '', missing ? '0' : `${row.days} (${percent(row.share)})`),
+      element('td', tone(row.strategy_return), missing ? '–' : percent(row.strategy_return, true)),
+      element('td', tone(row.benchmark_return), missing ? '–' : percent(row.benchmark_return, true)),
+      element('td', tone(diff), missing ? '–' : percent(diff, true)),
+      element('td', '', missing ? '–' : percent(row.in_market)),
+    );
+    body.append(tr);
+  }
+  const caption = element('caption', 'soluk-not', 'Piyasa rejimine göre');
+  table.replaceChildren(caption, head, body);
 }
 
 const TRADE_COLUMNS = [
@@ -333,6 +371,7 @@ async function runTest() {
     renderSummary(result, request);
     renderNotes(result);
     renderMetricsTable(result);
+    renderRegimes(result);
     renderTrades(result);
     renderEquityChart();
     setStatus('', 'tamam');
