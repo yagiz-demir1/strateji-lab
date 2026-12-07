@@ -1,0 +1,29 @@
+OK fed_fomc 168464 bayt https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+OK ecb_takvim 106203 bayt https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+OK ecb_kararlar 100771 bayt https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html
+OK ecb_faiz 1933 bayt https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata&lastNObservations=5
+OK boe_mpc 79235 bayt https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
+OK boj_mpm 42437 bayt https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+OK tcmb_takvim 33062 bayt https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
+OK tcmb_ppk 50551 bayt https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Temel+Faaliyetler/Para+Politikasi/PPK
+HATA bls_ics https://www.bls.gov/schedule/news_release/bls.ics: HTTP Error 403: Forbidden
+HATA bls_2026 https://www.bls.gov/schedule/2026/home.htm: HTTP Error 403: Forbidden
+OK bea_ics 43437 bayt https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics
+OK bea_takvim 127959 bayt https://www.bea.gov/news/schedule/full
+OK fred_cpi_takvim 70776 bayt https://fred.stlouisfed.org/releases/calendar?rid=10&y=2026
+OK alfred_cpi 17791 bayt https://alfred.stlouisfed.org/graph/alfredgraph.csv?id=CPIAUCSL
+HATA alfred_payems_ilk https://alfred.stlouisfed.org/graph/alfredgraph.csv?id=PAYEMS&vintage_date=2026-11-07: HTTP Error 504: Gateway Time-out
+OK eurostat_takvim 205950 bayt https://ec.europa.eu/eurostat/web/main/news/release-calendar
+OK eurostat_ical 914886 bayt https://ec.europa.eu/eurostat/o/calendars/eventsIcal?theme=0&category=0
+OK eurostat_hicp 4159 bayt https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_manr?geo=EA&coicop=CP00&lastTimePeriod=3
+HATA destatis_takvim https://www.destatis.de/EN/Press/Calendar/_node.html: HTTP Error 404: Not Found
+HATA destatis_takvim_de https://www.destatis.de/DE/Presse/Terminvorschau/_inhalt.html: HTTP Error 404: Not Found
+OK ons_takvim 61850 bayt https://www.ons.gov.uk/releasecalendar?query=consumer+price+inflation&view=upcoming
+OK ons_api 9742 bayt https://api.beta.ons.gov.uk/v1/search/releases?query=consumer%20price%20inflation&limit=10
+OK japonya_cpi_takvim 8810 bayt https://www.stat.go.jp/english/data/cpi/1581-z.html
+HATA japonya_takvim https://www.stat.go.jp/english/info/guide/2026cal.html: HTTP Error 404: Not Found
+HATA tuik_ana https://data.tuik.gov.tr/: The read operation timed out
+OK tuik_takvim 3692 bayt https://veriportali.tuik.gov.tr/Bulten/Takvim
+OK tuik_enflasyon 3692 bayt https://veriportali.tuik.gov.tr/Kategori/GetKategori?p=enflasyon-ve-fiyat-106
+OK evds_ana 1355 bayt https://evds3.tcmb.gov.tr/
+OK ff_hafta 13883 bayt https://nfs.faireconomy.media/ff_calendar_thisweek.json

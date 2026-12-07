@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/assets/images/favicon-BIeG2SoQ.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<!--      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />-->
+      <title>EVDS</title>
+    <script type="module" crossorigin src="/assets/index-B9h9YSEo.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/react-vendor-oJ9U2YUK.js">
+    <link rel="modulepreload" crossorigin href="/assets/semantic-ui-vendor-C_7rqj8k.js">
+    <link rel="modulepreload" crossorigin href="/assets/tcmb-ui-vendor-_sffmgx3.js">
+    <link rel="modulepreload" crossorigin href="/assets/utils-vendor-BPOaaJ6y.js">
+    <link rel="modulepreload" crossorigin href="/assets/date-vendor-tfm6Uoes.js">
+    <link rel="modulepreload" crossorigin href="/assets/redux-vendor-B98X70nl.js">
+    <link rel="modulepreload" crossorigin href="/assets/i18n-vendor-0lYs6xH7.js">
+    <link rel="modulepreload" crossorigin href="/assets/file-vendor-B115x-Xv.js">
+    <link rel="modulepreload" crossorigin href="/assets/charts-vendor-y3A-9t5-.js">
+    <link rel="stylesheet" crossorigin href="/assets/css/index-DxlH6ytd.css">
+  </head>
+  <body>
+    <div id="root" class="wrapper"></div>
+  </body>
+</html>
