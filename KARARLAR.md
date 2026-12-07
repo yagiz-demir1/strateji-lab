@@ -857,6 +857,14 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Hazır listelerin sırası:** API'de ilk dört liste (BIST30, DAX40, NASDAQ100, Emtia) yerinde kaldı, yeniler arkaya eklendi; G-083 kabul testi değişmedi. Sağ paneldeki sıra `lists.js`'tedir (BIST 30, BIST 100, DAX 40, MDAX …).
 - **Bilinen eksik:** GBP ve JPY faiz dosyası yok (nakit getirisi bu hisselerde 0 sayılır, not düşülür).
 
+## 2026-12-07 · Haberler → Ekonomik takvim
+
+- **İstek (Yağız, 07.12):** ekonomik takvim "Haberler" başlığının alt sayfası olsun (sonra başka haberler de eklenecek); resmi tarihler ve geçmişte açıklananlar görünsün.
+- **Ekran:** üst çubukta "Haberler" grubu (Strateji atölyesi gibi alt başlık şeridi; `pages.js` `GROUPS`). İlk alt sayfa "Ekonomik takvim": yaklaşan ve geçmiş olaylar, ülke ve tür süzgeci, saatler bilgisayarın saatiyle.
+- **Kaynaklar sadece resmi:** toplantı tarihleri bankaların kendi sayfaları (Fed, ECB, BoE, BoJ, TCMB); veri tarihleri FRED (BLS takvimi; BLS sitesi GitHub'a 403 veriyor), Eurostat iCal, ONS bülten sayfaları. Karar sonrası faiz BIS `WS_CBPOL`; değerler FRED, ECB veri API'si (Eurostat HICP; eski `prc_hicp_manr` 2025'te bitti), ONS `D7G7`. Hepsi GitHub makinesinden denendi (geçici teşhis iş akışı, silindi).
+- **Saklama:** `kayit/takvim` dalında tek `takvim.csv` (ileri test günlüğü gibi); ana dala veri önerisi açılmaz, program dosyayı indirir. Olay kodu sabit, `date`+`time_utc` açıklama anı; ilk yazılan `actual` değişmez (nedensellik aşaması "o gün ne biliniyordu"yu geleceğe bakmadan sorar). Geçmişe dönük ilk doldurmada istihdam, işsizlik ve Euro bölgesi enflasyonu bugünkü (revize) değerdir.
+- **Eksikler (sonraki adım):** Türkiye ve Japonya TÜFE tarihleri (TÜİK ve Japonya istatistik sayfaları programla okunamadı), piyasa beklentisi (resmi kaynak yok), GBP/JPY dışında yeni ülke.
+
 ## 2026-12-07 · Piyasaya göre maliyet ve BIST açığa satış kısıtı (güvenilirlik denetimi)
 
 - **Karar:** Test varsayımlarına iki seçenek: `costs` ("market": sembolün piyasasına göre komisyon + kayma [+ vergi], `engine/market_rules.py`; "fixed": kutudaki bps) ve `shorts` ("market": BIST hisselerinde kısa pozisyon 0; "allow": her yerde serbest). Ekranın varsayılanı ikisi de "market"; sunucunun varsayılanı eski davranış (eski istekler ve kayıtlar aynı sonucu verir).

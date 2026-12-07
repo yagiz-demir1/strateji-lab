@@ -248,7 +248,7 @@ a:hover { color: #ffffff; }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="alarmlar"], [data-sayfa="piyasa"], [data-sayfa="ileri"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="alarmlar"], [data-sayfa="piyasa"], [data-sayfa="ileri"], [data-sayfa="takvim"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -547,4 +547,20 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .alt-baslik[hidden] { display: none; }
 .alt-baslik .kucuk-baslik { margin-right: 6px; }
 .alt-baslik .dugme { white-space: nowrap; padding: 4px 10px; }
+
+/* Ekonomik takvim (07.12): sıradaki olay vurgulanır; açıklanan değer önceki değere göre renklenir. */
+.takvim-suzgec { display: flex; align-items: center; gap: 4px; color: var(--soluk); font-size: 12px; }
+.takvim-suzgec select { background: var(--kontrol); color: var(--yazi); border: 1px solid var(--kenar); border-radius: 4px; padding: 3px 6px; font: inherit; }
+.takvim-tablosu td.gun, .takvim-tablosu td.saat { white-space: nowrap; color: var(--ikincil); }
+.takvim-tablosu td.ulke { color: var(--soluk); font-size: 11px; letter-spacing: 0.04em; }
+.takvim-tablosu td.olay a { color: var(--yazi); text-decoration: none; }
+.takvim-tablosu td.olay a:hover { color: #fff; text-decoration: underline; }
+.takvim-tablosu td.deger { white-space: nowrap; }
+.takvim-tablosu td.deger.yukari { color: var(--yukari); }
+.takvim-tablosu td.deger.asagi { color: var(--asagi); }
+.takvim-tablosu tr.siradaki td { background: #1b1f26; }
+.takvim-tablosu tr.siradaki td.gun::after { content: " · sıradaki"; color: var(--vurgu); font-size: 11px; }
+#takvim-daha { align-self: flex-start; }
+.takvim-tablosu th, .takvim-tablosu td { text-align: left; }
+.takvim-tablosu th:nth-child(n+6), .takvim-tablosu td.deger { text-align: right; }
 .dugme.acik { color: #fff; border-color: var(--vurgu); } /* risk kuralı açık */

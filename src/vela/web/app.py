@@ -21,6 +21,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `/api/alarms...`: fiyat, koşul ve strateji alarmları (06.12, `alarms_api.py`).
 - `GET /api/forward`: ileri test günlüğü özeti (06.12, `forward_api.py`).
 - `/api/market-summary...`: piyasa özeti (06.12, `market_api.py`).
+- `/api/calendar`: ekonomik takvim (07.12, `calendar_api.py`).
 - `/api/custom-indicators...`: kendi göstergeleri (06.12, `custom_indicators_api.py`); `/api/indicators` ve
   `/api/indicator` onları `ozel:<dosya>` adıyla da verir.
 - `/api/history...`: sonuç geçmişi ve karşılaştırma (G-117, `history_api.py`); test yolları sonucu kendiliğinden kaydeder.
@@ -62,6 +63,7 @@ from vela.validation.holdout import holdout_start, split_holdout
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, measure_currency, measured,
                                   usd_window)
 from vela.web.alarms_api import register_alarm_routes
+from vela.web.calendar_api import register_calendar_routes
 from vela.web.forward_api import register_forward_routes
 from vela.web.market_api import register_market_routes
 from vela.web.custom_indicators_api import (
@@ -251,7 +253,8 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
 
 
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
-               results_db=None, research_proposer=None, research_runner=None, forward_fetch=None) -> FastAPI:
+               results_db=None, research_proposer=None, research_runner=None, forward_fetch=None,
+               calendar_fetch=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
@@ -262,6 +265,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     research_proposer, research_runner: araştırmanın modeli ve kod çalıştırıcısı (G-099); testlerde sahte,
     yoksa Gemini ve ayrı süreç.
     forward_fetch: ileri test günlüğünü indiren fonksiyon (06.12); testlerde sahte, yoksa GitHub.
+    calendar_fetch: ekonomik takvimi indiren fonksiyon (07.12); testlerde sahte, yoksa GitHub.
     """
     results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)
@@ -693,6 +697,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_quote_routes(app, read_daily=read_daily)
     register_market_routes(app, read_daily=read_daily)  # 06.12: piyasa özeti
     register_forward_routes(app, fetch=forward_fetch)  # 06.12: ileri test günlüğü
+    register_calendar_routes(app, fetch=calendar_fetch)  # 07.12: Haberler → ekonomik takvim
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
     register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page)  # 06.12: alarmlar
     register_custom_indicator_routes(app, check_own_page=check_own_page, read_candles=read_clean_candles,
