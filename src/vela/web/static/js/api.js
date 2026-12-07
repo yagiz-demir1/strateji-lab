@@ -189,3 +189,4 @@ export const fetchMarketRates = () => getJson('/api/market-summary/rates');
 
 // 06.12: ileri test günlüğü (G-053; GitHub'da her iş günü kaydedilir).
 export const fetchForward = (refresh = false) => getJson(`/api/forward?refresh=${refresh}`);
+export const fetchCalendar = (refresh = false) => getJson(`/api/calendar?refresh=${refresh}`); // 07.12

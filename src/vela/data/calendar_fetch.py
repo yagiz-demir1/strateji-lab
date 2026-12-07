@@ -1,0 +1,562 @@
+"""Ekonomik takvimi resmi kaynaklardan yeniler (07.12; olay listesi ve dosya biçimi `vela.data.calendar`).
+
+Kullanım: `python -m vela.data.calendar_fetch --file takvim.csv` (GitHub iş akışı çalıştırır; internete çıkar).
+
+Kaynaklar (hepsi anahtar istemez; 07.12.2026'da GitHub makinesinden denendi):
+- Toplantı tarihleri: Fed (FOMC takvimi), ECB (Yönetim Konseyi takvimi ve yıllık karar listeleri), BoE (MPC
+  tarihleri), BoJ (MPM takvimi), TCMB (PPK ve rapor takvimi). Hepsi bankanın kendi sayfası.
+- Karar sonrası faiz: BIS `WS_CBPOL` (merkez bankalarının günlük politika faizi; ABD'de hedef aralığın ortası).
+- ABD TÜFE ve istihdam açıklama tarihleri: FRED açıklama takvimi (BLS takvimini aynen verir; saatler Chicago
+  saatiyle yazılır, burada UTC'ye çevrilir). Değerler: FRED `CPIAUCNS` (mevsimsellikten arındırılmamış endeks, yıllık
+  değişim), `PAYEMS` (aylık fark, bin kişi), `UNRATE`.
+- Euro bölgesi öncü enflasyon: Eurostat açıklama takvimi (iCal) ve ECB veri API'sindeki Eurostat HICP serisi
+  `HICP.M.U2.N.000000.4D0.ANR` (yıllık değişim; 2026'dan beri yeni yöntem, Eurostat'ın eski `prc_hicp_manr` tablosu
+  2025'te bitiyor). Önce öncü tahmin, sonra kesin değer yazılır; dosyada ilk yazılan kalır.
+- Birleşik Krallık TÜFE: ONS TÜFE bülteninin önceki yayınlar ve son yayın sayfaları (yayın günleri ve sonraki yayın
+  günü) ve ONS `D7G7` serisi (yıllık değişim).
+
+Kaynaklarda olmayanlar (sonraki adım): Türkiye ve Japonya TÜFE tarihleri (TÜİK ve Japonya istatistik kurumu sayfaları
+programla okunamıyor), piyasa beklentileri (resmi bir kaynağı yok).
+
+Güvenlik ağları: bir kaynak okunamaz ya da beklenen biçimde değilse o olayların eski satırları olduğu gibi kalır;
+bir toplantı listesi akla yatkın değilse (ör. yılda 4'ten az toplantı) yazılmaz. Bir kaynağın hatası diğerlerini
+durdurmaz; biri bile başarısızsa çıkış kodu 1 olur.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import html
+import io
+import json
+import re
+import sys
+import time
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from typing import Callable
+from zoneinfo import ZoneInfo
+
+from vela.data import calendar
+
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; vela/1.0; +https://github.com/yagiz-demir1/vela)",
+           "Accept": "text/html,application/json,text/calendar,text/csv,*/*"}
+TIMEOUT_SECONDS = 60
+ATTEMPTS = 3
+HISTORY_START = "2024-01-01"  # bundan eski olaylar alınmaz (kaynakların çoğu da daha eskisini vermiyor)
+
+URLS = {
+    "fed": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+    "ecb": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+    "ecb_kararlar": "https://www.ecb.europa.eu/press/govcdec/mopo/{year}/html/index_include.en.html",
+    "boe": "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates",
+    "boj": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+    "tcmb": "https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim",
+    "bis": "https://stats.bis.org/api/v1/data/WS_CBPOL/D.{area}?format=csv&startPeriod=2023-01-01&detail=dataonly",
+    "fred_takvim": "https://fred.stlouisfed.org/releases/calendar?rid={rid}&y={year}",
+    "fred_seri": "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}",
+    "eurostat_takvim": "https://ec.europa.eu/eurostat/o/calendars/eventsIcal?theme=0&category=0",
+    "ecb_hicp": ("https://data-api.ecb.europa.eu/service/data/HICP/M.U2.N.000000.4D0.ANR"
+                 "?format=csvdata&startPeriod=2022-01"),
+    "ons_son": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/consumerpriceinflation/latest",
+    "ons_onceki": ("https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/consumerpriceinflation/"
+                   "previousreleases"),
+    "ons_seri": "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23/data",
+}
+
+# Karar saatleri (yerel saat; bankaların duyurduğu sabit saat). BoJ'un sabit saati yok: boş kalır.
+DECISION_TIMES = {
+    "fed_faiz": ("14:00", "America/New_York"),
+    "ecb_faiz": ("14:15", "Europe/Berlin"),
+    "boe_faiz": ("12:00", "Europe/London"),
+    "tcmb_faiz": ("14:00", "Europe/Istanbul"),
+}
+# Karar en geç bu kadar gün içinde günlük faiz serisinde görülür: ECB kararı ertesi haftanın çarşamba günü, BoJ kararı
+# birkaç iş günü sonra yürürlüğe girer (BIS serisinde 18.09.2026 kararı 24.09'da görünüyor).
+EFFECT_DAYS = 10
+BIS_AREAS = {"fed_faiz": "US", "ecb_faiz": "XM", "boe_faiz": "GB", "boj_faiz": "JP", "tcmb_faiz": "TR"}
+MIN_MEETINGS_PER_YEAR = 4  # akıl kontrolü: bir yılda bundan az toplantı okunursa sayfa biçimi değişmiş sayılır
+
+EN_MONTHS = {name: number for number, names in enumerate(
+    (("jan", "january"), ("feb", "february"), ("mar", "march"), ("apr", "april"), ("may",), ("jun", "june"),
+     ("jul", "july"), ("aug", "august"), ("sep", "sept", "september"), ("oct", "october"), ("nov", "november"),
+     ("dec", "december")), start=1) for name in names}
+TR_MONTHS = {name: number for number, name in enumerate(
+    ("ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"),
+    start=1)}
+
+
+# ---------- yardımcılar ----------
+
+def _text(fragment: str) -> str:
+    """HTML parçası → düz metin (etiketler atılır, boşluklar teke iner)."""
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
+
+
+def _month(name: str) -> int:
+    key = name.strip().strip(".").lower()
+    if key in EN_MONTHS:
+        return EN_MONTHS[key]
+    raise ValueError(f"Ay adı tanınmadı: {name!r}")
+
+
+def to_utc(day: str, clock: str, zone: str) -> str:
+    """Yerel gün ve saat → UTC saat "SS:DD" (yaz saati dahil). Gün değişmez varsayılır (bütün saatler gündüz)."""
+    local = datetime.fromisoformat(f"{day}T{clock}").replace(tzinfo=ZoneInfo(zone))
+    return local.astimezone(timezone.utc).strftime("%H:%M")
+
+
+def _previous_month(day: str) -> str:
+    year, month = int(day[:4]), int(day[5:7])
+    year, month = (year - 1, 12) if month == 1 else (year, month - 1)
+    return f"{year:04d}-{month:02d}"
+
+
+def _check_meetings(dates: list[str], label: str) -> list[str]:
+    """Toplantı listesi akla yatkın mı: boş değil ve listelenen her tam yılda en az `MIN_MEETINGS_PER_YEAR` toplantı."""
+    if not dates:
+        raise ValueError(f"{label}: sayfada toplantı tarihi bulunamadı (sayfa biçimi değişmiş olabilir).")
+    years: dict[str, int] = {}
+    for day in dates:
+        years[day[:4]] = years.get(day[:4], 0) + 1
+    thin = [year for year, count in years.items() if count < MIN_MEETINGS_PER_YEAR and year != max(years)]
+    if thin:
+        raise ValueError(f"{label}: {', '.join(thin)} yılında {MIN_MEETINGS_PER_YEAR}'ten az toplantı okundu.")
+    return sorted(set(dates))
+
+
+# ---------- toplantı takvimleri ----------
+
+def parse_fed(page: str) -> list[str]:
+    """FOMC takvimi → karar günleri (toplantının son günü). Ör. "January" + "27-28" → 2026-01-28;
+    "Apr/May" + "30-1" → 1 Mayıs. Not oylaması ya da olağanüstü toplantı satırları ("(notation vote)") alınmaz."""
+    heads = [(match.start(), int(match.group(1))) for match in re.finditer(r"(\d{4}) FOMC Meetings", page)]
+    dates = []
+    for index, (start, year) in enumerate(heads):
+        end = heads[index + 1][0] if index + 1 < len(heads) else len(page)
+        block = page[start:end]
+        months = re.findall(r'fomc-meeting__month[^"]*"[^>]*>\s*<strong>([^<]+)</strong>', block)
+        days = re.findall(r'fomc-meeting__date[^"]*"[^>]*>([^<]+)<', block)
+        for month_text, day_text in zip(months, days):
+            if re.search(r"notation|unscheduled|conference call", day_text, re.I):
+                continue
+            numbers = re.findall(r"\d+", day_text)
+            if not numbers:
+                continue
+            month_parts = [part for part in re.split(r"[/-]", month_text) if part.strip()]
+            month = _month(month_parts[-1])
+            dates.append(date(year, month, int(numbers[-1])).isoformat())
+    return _check_meetings(dates, "Fed")
+
+
+def parse_ecb(page: str) -> list[str]:
+    """ECB Yönetim Konseyi takvimi → para politikası kararı günleri ("monetary policy meeting", iki günlükse 2. gün).
+    Sayfa sadece önümüzdeki toplantıları verir; geçmiş toplantılar dosyada birikir."""
+    dates = []
+    for day_text, what in re.findall(r"<dt>\s*([\d/]+)\s*</dt>\s*<dd>(.*?)</dd>", page, re.S):
+        what = _text(what).lower()
+        if "monetary policy meeting" not in what or "non-monetary" in what or "day 1" in what:
+            continue
+        day, month, year = (int(part) for part in day_text.split("/"))
+        dates.append(date(year, month, day).isoformat())
+    if not dates:
+        raise ValueError("ECB: sayfada para politikası toplantısı bulunamadı (sayfa biçimi değişmiş olabilir).")
+    # Sayfa bazen 1. günü "(Day 1)" yazmadan verir (ör. 11/10/2028): ardışık iki günden sadece ikincisi karar günüdür.
+    unique = sorted(set(dates))
+    following = {(date.fromisoformat(day) - timedelta(days=1)).isoformat() for day in unique}
+    return [day for day in unique if day not in following]
+
+
+def parse_ecb_decisions(page: str) -> list[str]:
+    """ECB'nin yıllık "Monetary policy decisions" listesi → geçmiş karar günleri (`<dt isoDate="2026-10-29">`)."""
+    dates = []
+    for day, body in re.findall(r'<dt isoDate="(\d{4}-\d{2}-\d{2})">.*?</dt>\s*<dd>(.*?)</dd>', page, re.S):
+        title = re.search(r'<div class="title">(.*?)</div>', body, re.S)
+        if title and _text(title.group(1)) == "Monetary policy decisions":
+            dates.append(day)
+    return sorted(set(dates))
+
+
+def parse_boe(page: str) -> list[str]:
+    """BoE MPC tarihleri → karar günleri. Her yılın tablosu "<yıl> confirmed dates" (ya da provisional) başlığının
+    altındadır; satırlar "Thursday 5 February"."""
+    dates = []
+    for match in re.finditer(r"<h2[^>]*>\s*(\d{4}) (?:confirmed|provisional) dates\s*</h2>\s*<table(.*?)</table>",
+                             page, re.S | re.I):
+        year = int(match.group(1))
+        for cell in re.findall(r"<tr>\s*<td>(.*?)</td>", match.group(2), re.S):
+            found = re.search(r"(\d{1,2})\s+([A-Za-z]+)", _text(cell))
+            if found:
+                dates.append(date(year, _month(found.group(2)), int(found.group(1))).isoformat())
+    return _check_meetings(dates, "BoE")
+
+
+def parse_boj(page: str) -> list[str]:
+    """BoJ MPM takvimi → karar günleri (toplantının son günü). Satırın ilk hücresi "Jan. 22 (Thurs.), 23 (Fri.)";
+    yıl tablo başlığından ("Table : 2026")."""
+    dates = []
+    for match in re.finditer(r"<caption[^>]*>\s*Table\s*:\s*(\d{4})\s*</caption>(.*?)</table>", page, re.S):
+        year = int(match.group(1))
+        for cell in re.findall(r"<tr>\s*<td[^>]*>(.*?)</td>", match.group(2), re.S):
+            text = re.sub(r"\[PDF[^\]]*\]", "", _text(cell))
+            found = re.match(r"([A-Za-z]+)\.?\s+(\d{1,2})", text)
+            if not found:
+                continue
+            month = _month(found.group(1))
+            day = int(re.findall(r"(\d{1,2})\s*\(", text)[-1]) if "(" in text else int(found.group(2))
+            dates.append(date(year, month, day).isoformat())
+    return _check_meetings(dates, "BoJ")
+
+
+def parse_tcmb(page: str) -> list[str]:
+    """TCMB takvimi → PPK karar günleri: "PARA POLİTİKASI KURULU TOPLANTILARI" tablosunun ilk sütunu ("22 Ocak 2026")."""
+    table = re.search(r'<table[^>]*id="midTable"[^>]*>(.*?)</table>', page, re.S)
+    if not table:
+        raise ValueError("TCMB: PPK tablosu bulunamadı (sayfa biçimi değişmiş olabilir).")
+    dates = []
+    for cell in re.findall(r"<tr>\s*<td[^>]*>(.*?)</td>", table.group(1), re.S):
+        found = re.search(r"(\d{1,2})\s+(\w+)\s+(\d{4})", _text(cell))
+        if found and found.group(2).lower() in TR_MONTHS:
+            dates.append(date(int(found.group(3)), TR_MONTHS[found.group(2).lower()], int(found.group(1))).isoformat())
+    return _check_meetings(dates, "TCMB")
+
+
+MEETING_PARSERS: dict[str, tuple[str, Callable[[str], list[str]]]] = {
+    "fed_faiz": ("fed", parse_fed), "ecb_faiz": ("ecb", parse_ecb), "boe_faiz": ("boe", parse_boe),
+    "boj_faiz": ("boj", parse_boj), "tcmb_faiz": ("tcmb", parse_tcmb),
+}
+
+
+# ---------- veri açıklama takvimleri ----------
+
+def parse_fred_calendar(page: str) -> list[tuple[str, str]]:
+    """FRED açıklama takvimi → (gün, Chicago saati "SS:DD"). Gün satırı "Tuesday January 13, 2026", altında "7:30 am"."""
+    out = []
+    pattern = re.compile(r"<span[^>]*>\s*[A-Za-z]+ ([A-Za-z]+) (\d{1,2}), (\d{4})\s*</span>(.*?)(?=<span[^>]*>\s*[A-Za-z]+ "
+                         r"[A-Za-z]+ \d{1,2}, \d{4}\s*</span>|</tbody>)", re.S)
+    for month, day, year, rest in pattern.findall(page):
+        clock = re.search(r"(\d{1,2}):(\d{2})\s*(am|pm)", rest, re.I)
+        hhmm = ""
+        if clock:
+            hour = int(clock.group(1)) % 12 + (12 if clock.group(3).lower() == "pm" else 0)
+            hhmm = f"{hour:02d}:{clock.group(2)}"
+        out.append((date(int(year), _month(month), int(day)).isoformat(), hhmm))
+    return out
+
+
+def parse_ical_dates(text: str, summary: str) -> list[str]:
+    """iCal metni → başlığı tam olarak `summary` olan olayların günleri."""
+    out = []
+    for block in text.split("BEGIN:VEVENT")[1:]:
+        title = re.search(r"^SUMMARY:(.*)$", block, re.M)
+        start = re.search(r"^DTSTART[^:]*:(\d{8})", block, re.M)
+        if title and start and title.group(1).strip().replace("\\,", ",") == summary:
+            day = start.group(1)
+            out.append(f"{day[:4]}-{day[4:6]}-{day[6:]}")
+    return sorted(set(out))
+
+
+ONS_TIME = ("07:00", "Europe/London")  # ONS TÜFE bülteni sabah 07:00'de (İngiltere saati) yayımlanır
+
+
+def _day_en(text: str) -> str:
+    """"18 November 2026" → "2026-11-18"."""
+    day, month, year = text.split()
+    return date(int(year), _month(month), int(day)).isoformat()
+
+
+def parse_ons_previous(page: str) -> list[tuple[str, str]]:
+    """ONS TÜFE bülteninin önceki yayınlar sayfası → (dönem "YYYY-AA", yayın günü).
+    Satırlar "Consumer price inflation, UK: October 2026 ... Released on 18 November 2026"."""
+    text = _text(page)
+    out = []
+    for month, year, released in re.findall(
+            r"Consumer price inflation, UK: ([A-Za-z]+) (\d{4}) Released on (\d{1,2} [A-Za-z]+ \d{4})", text):
+        out.append((f"{int(year):04d}-{_month(month):02d}", _day_en(released)))
+    return out
+
+
+def parse_ons_latest(page: str) -> tuple[str, str, str]:
+    """ONS son TÜFE bülteni → (dönem, yayın günü, sonraki yayın günü). Sonraki yayın bir sonraki ayın verisidir."""
+    text = _text(page)
+    title = re.search(r"Consumer price inflation, UK: ([A-Za-z]+) (\d{4})", text)
+    released = re.search(r"Release date: (\d{1,2} [A-Za-z]+ \d{4})", text)
+    following = re.search(r"Next release: (\d{1,2} [A-Za-z]+ \d{4})", text)
+    if not (title and released):
+        raise ValueError("ONS: son bültenin dönemi ya da yayın günü bulunamadı (sayfa biçimi değişmiş olabilir).")
+    period = f"{int(title.group(2)):04d}-{_month(title.group(1)):02d}"
+    return period, _day_en(released.group(1)), _day_en(following.group(1)) if following else ""
+
+
+def _next_month(period: str) -> str:
+    year, month = int(period[:4]), int(period[5:7])
+    year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return f"{year:04d}-{month:02d}"
+
+
+# ---------- değer serileri ----------
+
+def parse_bis(text: str) -> dict[str, float]:
+    """BIS CSV (FREQ,REF_AREA,TIME_PERIOD,OBS_VALUE) → {gün: faiz}."""
+    out = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        value = (row.get("OBS_VALUE") or "").strip()
+        if value and value != "NaN":
+            out[row["TIME_PERIOD"]] = float(value)
+    if not out:
+        raise ValueError("BIS: seride değer yok.")
+    return out
+
+
+def parse_fred_series(text: str) -> dict[str, float]:
+    """FRED grafik CSV'si → {"YYYY-AA": değer} (aylık seriler; eksik değer "." atlanır)."""
+    out = {}
+    rows = csv.reader(io.StringIO(text))
+    next(rows, None)
+    for row in rows:
+        if len(row) >= 2 and row[1].strip() not in ("", "."):
+            out[row[0][:7]] = float(row[1])
+    if not out:
+        raise ValueError("FRED: seride değer yok.")
+    return out
+
+
+def parse_ecb_series(text: str) -> dict[str, float]:
+    """ECB veri API'sinin CSV'si (TIME_PERIOD, OBS_VALUE) → {"YYYY-AA": değer}."""
+    out = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        value = (row.get("OBS_VALUE") or "").strip()
+        if value and value != "NaN":
+            out[row["TIME_PERIOD"][:7]] = float(value)
+    if not out:
+        raise ValueError("ECB: seride değer yok.")
+    return out
+
+
+def parse_ons_series(text: str) -> dict[str, float]:
+    """ONS zaman serisi JSON'u → {"YYYY-AA": değer} (aylık kısım; "2026 SEP" → "2026-09")."""
+    out = {}
+    for item in json.loads(text).get("months", []):
+        year, month = item["date"].split()
+        if item.get("value") not in (None, ""):
+            out[f"{int(year):04d}-{_month(month):02d}"] = float(item["value"])
+    if not out:
+        raise ValueError("ONS: seride aylık değer yok.")
+    return out
+
+
+def rate_after(series: dict[str, float], day: str, effect_days: int = EFFECT_DAYS) -> tuple[str, str]:
+    """Karar günü → (karardan sonraki faiz, karardan önceki faiz) metin olarak.
+
+    Önceki: karar gününden önceki son değer. Sonraki: karar günü ile `effect_days` gün sonrası arasında değer
+    değiştiyse yeni değer (faiz değişti); değişmediyse ve seri o süreyi kapsıyorsa önceki değer (sabit bırakıldı).
+    Seri henüz o süreyi kapsamıyor ve değişiklik görünmüyorsa boş (karar seride henüz yok).
+    """
+    days = sorted(series)
+    before = [d for d in days if d < day]
+    if not before:
+        return "", ""
+    previous = series[before[-1]]
+    limit = (date.fromisoformat(day) + timedelta(days=effect_days)).isoformat()
+    for d in days:
+        if day <= d <= limit and series[d] != previous:
+            return _number(series[d], 3), _number(previous, 3)
+    if days[-1] >= limit:
+        return _number(previous, 3), _number(previous, 3)
+    return "", _number(previous, 3)
+
+
+def _number(value: float, digits: int = 2) -> str:
+    text = f"{value:.{digits}f}".rstrip("0").rstrip(".")
+    return "0" if text in ("-0", "") else text
+
+
+def yoy(index: dict[str, float], period: str) -> str:
+    year, month = period.split("-")
+    base = f"{int(year) - 1:04d}-{month}"
+    if period not in index or base not in index:
+        return ""
+    return _number((index[period] / index[base] - 1) * 100, 1)
+
+
+def monthly_change(levels: dict[str, float], period: str) -> str:
+    previous = _previous_month(period + "-01")
+    if period not in levels or previous not in levels:
+        return ""
+    return _number(levels[period] - levels[previous], 0)
+
+
+def level(levels: dict[str, float], period: str) -> str:
+    return _number(levels[period], 1) if period in levels else ""
+
+
+# ---------- satırları kurma ----------
+
+def meeting_rows(event: str, dates: list[str], rates: dict[str, float] | None, today: str) -> list[dict]:
+    clock, zone = DECISION_TIMES.get(event, ("", ""))
+    rows = []
+    for day in dates:
+        if day < HISTORY_START:
+            continue
+        actual = previous = ""
+        if rates and day <= today:
+            actual, previous = rate_after(rates, day)
+        elif rates:  # önümüzdeki toplantı: "önceki" bugünkü faizdir
+            previous = _number(rates[max(rates)], 3)
+        rows.append(calendar.make_row(event, day, time_utc=to_utc(day, clock, zone) if clock else "",
+                                      actual=actual, previous=previous))
+    return rows
+
+
+def release_rows(event: str, releases: list[tuple[str, str, str]], value: Callable[[str], str],
+                 previous_value: Callable[[str], str], today: str) -> list[dict]:
+    """(dönem, gün, UTC saat) listesi → satırlar. Değerler sadece açıklama günü geçmişse yazılır."""
+    rows = []
+    for period, day, clock in releases:
+        if day < HISTORY_START:
+            continue
+        actual = value(period) if day <= today else ""
+        rows.append(calendar.make_row(event, day, time_utc=clock, period=period, actual=actual,
+                                      previous=previous_value(period) if day <= today else ""))
+    return rows
+
+
+def fetch_text(url: str) -> str:
+    request = urllib.request.Request(url, headers=HEADERS)
+    last_error: Exception | None = None
+    for attempt in range(ATTEMPTS):
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https)
+                return response.read().decode("utf-8-sig", errors="replace")
+        except OSError as exc:
+            last_error = exc
+            if attempt + 1 < ATTEMPTS:
+                time.sleep(5 * (attempt + 1))
+    raise OSError(f"okunamadı ({ATTEMPTS} deneme): {url}: {last_error}")
+
+
+def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] = print) -> tuple[list[dict], set[str]]:
+    """Bütün kaynakları okur. Dönüş: (satırlar, kaynağı okunan olay kodları). Hata o kaynağı atlar ve yazılır."""
+    rows: list[dict] = []
+    refreshed: set[str] = set()
+    errors: list[str] = []
+
+    def attempt(label: str, job: Callable[[], list[dict]], events: tuple[str, ...]) -> None:
+        try:
+            found = job()
+        except Exception as exc:  # bir kaynağın hatası ötekileri durdurmasın
+            errors.append(label)
+            log(f"hata  {label}: {exc}")
+            return
+        rows.extend(found)
+        refreshed.update(events)
+        log(f"tamam {label}: {len(found)} olay")
+
+    def ecb_dates(page: str) -> list[str]:
+        """Önümüzdeki toplantılar takvimden, geçmiş kararlar yıllık karar listelerinden."""
+        dates = set(parse_ecb(page))
+        for year in range(int(HISTORY_START[:4]), int(today[:4]) + 1):
+            try:
+                dates.update(parse_ecb_decisions(fetch(URLS["ecb_kararlar"].format(year=year))))
+            except OSError as exc:
+                if year == int(today[:4]):
+                    raise
+                log(f"uyarı ecb_faiz: {year} karar listesi okunamadı ({exc}); o yılın eski satırları kalır")
+        return _check_meetings(sorted(dates), "ECB")
+
+    for event, (source, parser) in MEETING_PARSERS.items():
+        def job(event=event, source=source, parser=parser) -> list[dict]:
+            dates = (ecb_dates if event == "ecb_faiz" else parser)(fetch(URLS[source]))
+            try:
+                rates = parse_bis(fetch(URLS["bis"].format(area=BIS_AREAS[event])))
+            except Exception as exc:  # faiz serisi yoksa tarihler yine yazılır
+                log(f"uyarı {event}: karar sonrası faiz okunamadı ({exc})")
+                rates = None
+            return meeting_rows(event, dates, rates, today)
+        attempt(event, job, (event,))
+
+    def fred_releases(rid: int) -> list[tuple[str, str, str]]:
+        year = int(today[:4])
+        out = []
+        for y in range(int(HISTORY_START[:4]), year + 2):
+            try:
+                found = parse_fred_calendar(fetch(URLS["fred_takvim"].format(rid=rid, year=y)))
+            except OSError:
+                if y != year:  # gelecek yılın takvimi henüz yayımlanmamış olabilir; geçmiş yıl sonra tamamlanır
+                    continue
+                raise
+            out += [(_previous_month(day), day, to_utc(day, clock, "America/Chicago") if clock else "")
+                    for day, clock in found]
+        if not out:
+            raise ValueError("FRED takviminde açıklama bulunamadı.")
+        return out
+
+    def us_cpi() -> list[dict]:
+        index = parse_fred_series(fetch(URLS["fred_seri"].format(code="CPIAUCNS")))
+        return release_rows("us_tufe", fred_releases(10), lambda p: yoy(index, p),
+                            lambda p: yoy(index, _previous_month(p + "-01")), today)
+    attempt("us_tufe", us_cpi, ("us_tufe",))
+
+    def us_jobs() -> list[dict]:
+        releases = fred_releases(50)
+        payrolls = parse_fred_series(fetch(URLS["fred_seri"].format(code="PAYEMS")))
+        unemployment = parse_fred_series(fetch(URLS["fred_seri"].format(code="UNRATE")))
+        return (release_rows("us_istihdam", releases, lambda p: monthly_change(payrolls, p),
+                             lambda p: monthly_change(payrolls, _previous_month(p + "-01")), today)
+                + release_rows("us_issizlik", releases, lambda p: level(unemployment, p),
+                               lambda p: level(unemployment, _previous_month(p + "-01")), today))
+    attempt("us_istihdam, us_issizlik", us_jobs, ("us_istihdam", "us_issizlik"))
+
+    def ea_cpi() -> list[dict]:
+        days = parse_ical_dates(fetch(URLS["eurostat_takvim"]), "Flash estimate inflation euro area")
+        if not days:
+            raise ValueError("Eurostat takviminde öncü enflasyon bulunamadı.")
+        values = parse_ecb_series(fetch(URLS["ecb_hicp"]))
+        # Öncü tahmin ay sonunda ya da izleyen ayın başında açıklanır: 25'inden sonraki açıklama o ayındır.
+        releases = [(day[:7] if int(day[8:]) >= 25 else _previous_month(day), day, to_utc(day, "11:00", "Europe/Berlin"))
+                    for day in days]
+        return release_rows("ea_tufe", releases, lambda p: level(values, p),
+                            lambda p: level(values, _previous_month(p + "-01")), today)
+    attempt("ea_tufe", ea_cpi, ("ea_tufe",))
+
+    def uk_cpi() -> list[dict]:
+        found = dict(parse_ons_previous(fetch(URLS["ons_onceki"])))
+        period, released, following = parse_ons_latest(fetch(URLS["ons_son"]))
+        found[period] = released
+        if following:
+            found[_next_month(period)] = following
+        values = parse_ons_series(fetch(URLS["ons_seri"]))
+        releases = sorted(((p, day, to_utc(day, *ONS_TIME)) for p, day in found.items()), key=lambda item: item[1])
+        return release_rows("uk_tufe", releases, lambda p: level(values, p),
+                            lambda p: level(values, _previous_month(p + "-01")), today)
+    attempt("uk_tufe", uk_cpi, ("uk_tufe",))
+
+    if errors:
+        log(f"okunamayan kaynaklar: {', '.join(errors)}")
+    return rows, refreshed
+
+
+def update(path: str, fetch: Callable[[str], str] = fetch_text, today: str | None = None,
+           log: Callable[[str], None] = print) -> int:
+    """Dosyayı yeniler. Dönüş: çıkış kodu (her kaynak okunduysa 0)."""
+    today = today or date.today().isoformat()
+    old = calendar.load(path)
+    rows, refreshed = collect(fetch, today, log)
+    merged = calendar.fill_previous(calendar.merge(old, rows, refreshed=refreshed, today=today), today)
+    calendar.save(merged, path)
+    log(f"takvim: {len(merged)} satır ({len(old)} önceden)")
+    expected = set(calendar.EVENTS)
+    return 0 if refreshed == expected else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Ekonomik takvimi resmi kaynaklardan yeniler.")
+    parser.add_argument("--file", default="takvim.csv")
+    parser.add_argument("--today", default=None, help="YYYY-AA-GG (denemeler için)")
+    args = parser.parse_args(argv)
+    return update(args.file, today=args.today)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

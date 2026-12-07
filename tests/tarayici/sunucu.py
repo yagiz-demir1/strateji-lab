@@ -164,6 +164,24 @@ def fake_events_source(ticker: str) -> dict:
     return {"history": history, "earnings": earnings}
 
 
+def fake_calendar() -> str:
+    """Ekonomik takvim (07.12): bugüne göre iki geçmiş, üç yaklaşan olay; internete çıkılmaz."""
+    from datetime import date, timedelta
+
+    from vela.data import calendar
+
+    def day(offset: int) -> str:
+        return (date.today() + timedelta(days=offset)).isoformat()
+
+    return calendar.to_csv([
+        calendar.make_row("tcmb_faiz", day(-40), time_utc="11:00", actual="36", previous="37"),
+        calendar.make_row("us_tufe", day(-20), time_utc="13:30", period="2026-10", actual="3.1", previous="3"),
+        calendar.make_row("fed_faiz", day(3), time_utc="19:00", previous="3.875"),
+        calendar.make_row("tcmb_faiz", day(5), time_utc="11:00", previous="36"),
+        calendar.make_row("uk_tufe", day(9), time_utc="07:00", period="2026-11", previous="3.6"),
+    ])
+
+
 class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
@@ -173,7 +191,7 @@ class RunningServer:
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
                          research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
-                         events_source=fake_events_source)
+                         calendar_fetch=fake_calendar, events_source=fake_events_source)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 
