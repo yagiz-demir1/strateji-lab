@@ -1,16 +1,22 @@
 // Sayfa geçişi (G-101): grafik (ana ekran), yapay zeka araştırması ve tarayıcı; aynı anda biri açıktır.
 // Sayfa adı <body data-sayfa> üzerinde durur; CSS ana ekranı ona göre gizler.
 
-// Strateji atölyesi (Yağız, 06.12): geçmiş, ileri test ve araştırma tek başlık altında; alt başlıkları sayfanın
-// üstündeki şeritte durur. Üstteki "Strateji atölyesi" düğmesi son açılan alt sayfayı açar.
-const WORKSHOP = { button: 'sayfa-atolye', nav: 'atolye-sekmeleri', first: 'gecmis', key: 'vela.atolye.sayfa' };
+// Başlık grupları: birkaç sayfa tek başlık altında; alt başlıkları sayfanın üstündeki şeritte durur. Üstteki düğme
+// grubun son açılan alt sayfasını açar.
+// - Strateji atölyesi (Yağız, 06.12): geçmiş, ileri test ve araştırma.
+// - Haberler (Yağız, 07.12): ekonomik takvim; ileride başka haber sayfaları da buraya eklenir.
+const GROUPS = {
+  atolye: { button: 'sayfa-atolye', nav: 'atolye-sekmeleri', first: 'gecmis', key: 'vela.atolye.sayfa' },
+  haberler: { button: 'sayfa-haberler', nav: 'haberler-sekmeleri', first: 'takvim', key: 'vela.haberler.sayfa' },
+};
 const PAGES = {
-  arastirma: { section: 'arastirma', button: 'sayfa-arastirma', workshop: true },
+  arastirma: { section: 'arastirma', button: 'sayfa-arastirma', group: 'atolye' },
   tarayici: { section: 'tarayici', button: 'sayfa-tarayici' },
-  gecmis: { section: 'gecmis', button: 'sayfa-gecmis', workshop: true }, // G-117: sonuç geçmişi
+  gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi
   alarmlar: { section: 'alarmlar', button: 'sayfa-alarmlar' }, // 06.12: alarmlar
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa' }, // 06.12: piyasa özeti
-  ileri: { section: 'ileri', button: 'sayfa-ileri', workshop: true }, // 06.12: ileri test günlüğü
+  ileri: { section: 'ileri', button: 'sayfa-ileri', group: 'atolye' }, // 06.12: ileri test günlüğü
+  takvim: { section: 'takvim', button: 'sayfa-takvim', group: 'haberler' }, // 07.12: ekonomik takvim
 };
 const listeners = [];
 
@@ -31,13 +37,16 @@ export function showPage(name) {
     if (section) section.hidden = key !== name;
     if (button) button.setAttribute('aria-pressed', String(key === name));
   }
-  // Atölye: alt başlık şeridi sadece atölye sayfalarında görünür; son açılan alt sayfa hatırlanır.
-  const inWorkshop = Boolean(name && PAGES[name].workshop);
-  const nav = document.getElementById(WORKSHOP.nav);
-  if (nav) nav.hidden = !inWorkshop;
-  document.getElementById(WORKSHOP.button)?.setAttribute('aria-pressed', String(inWorkshop));
-  if (inWorkshop) {
-    try { localStorage.setItem(WORKSHOP.key, name); } catch { /* saklama kapalı */ }
+  // Gruplar: alt başlık şeridi sadece o grubun sayfalarında görünür; son açılan alt sayfa hatırlanır.
+  const group = name ? PAGES[name].group : undefined;
+  for (const [key, info] of Object.entries(GROUPS)) {
+    const inside = key === group;
+    const nav = document.getElementById(info.nav);
+    if (nav) nav.hidden = !inside;
+    document.getElementById(info.button)?.setAttribute('aria-pressed', String(inside));
+    if (inside) {
+      try { localStorage.setItem(info.key, name); } catch { /* saklama kapalı */ }
+    }
   }
   if (previous === name) return;
   for (const listener of listeners) listener(name, previous);
@@ -59,16 +68,23 @@ export function bindPageButton(name, onOpen) {
   });
 }
 
-/** "Strateji atölyesi" düğmesi: son açılan alt sayfayı açar; atölye açıkken basılırsa grafiğe döner. */
-export function bindWorkshopButton() {
-  document.getElementById(WORKSHOP.button).addEventListener('click', () => {
+/** Grup düğmesi (ör. "Strateji atölyesi", "Haberler"): grubun son açılan alt sayfasını açar; grup açıkken basılırsa
+ * grafiğe döner. */
+export function bindGroupButton(groupName) {
+  const info = GROUPS[groupName];
+  document.getElementById(info.button).addEventListener('click', () => {
     const current = currentPage();
-    if (current && PAGES[current].workshop) {
+    if (current && PAGES[current].group === groupName) {
       showPage(null);
       return;
     }
     let last = null;
-    try { last = localStorage.getItem(WORKSHOP.key); } catch { /* saklama kapalı */ }
-    showPage(Object.hasOwn(PAGES, last ?? '') && PAGES[last].workshop ? last : WORKSHOP.first);
+    try { last = localStorage.getItem(info.key); } catch { /* saklama kapalı */ }
+    showPage(Object.hasOwn(PAGES, last ?? '') && PAGES[last].group === groupName ? last : info.first);
   });
+}
+
+/** "Strateji atölyesi" düğmesi (06.12). */
+export function bindWorkshopButton() {
+  bindGroupButton('atolye');
 }

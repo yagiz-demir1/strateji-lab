@@ -28,6 +28,7 @@
   <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false">Tarayıcı</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, yapay zeka araştırması">Strateji atölyesi</button>
   <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Piyasa</button>
+  <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <button type="button" id="sayfa-alarmlar" class="dugme" aria-pressed="false" title="Fiyat, koşul ve strateji alarmları">Alarmlar <span id="alarm-sayisi" class="rozet" hidden></span></button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -38,6 +39,11 @@
   <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Sonuç geçmişi</button>
   <button type="button" id="sayfa-ileri" class="dugme" aria-pressed="false" title="Stratejilerin her gün kaydedilen gerçek zamanlı sonucu">İleri test</button>
   <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Model strateji önerir, program test eder">Yapay zeka araştırması</button>
+</nav>
+
+<nav id="haberler-sekmeleri" class="alt-baslik" aria-label="Haberler" hidden>
+  <span class="kucuk-baslik">Haberler</span>
+  <button type="button" id="sayfa-takvim" class="dugme" aria-pressed="false" title="Faiz kararları ve önemli veri açıklamaları: resmi tarihler ve açıklanan değerler">Ekonomik takvim</button>
 </nav>
 
 <div class="govde">
@@ -396,6 +402,39 @@
     <div id="piyasa-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div id="piyasa-gruplari" class="aday-kolonu"></div>
+</section>
+
+<section id="takvim" class="arastirma" aria-label="Ekonomik takvim" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="takvim-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Ekonomik takvim</span>
+      <span id="takvim-sayilar" class="soluk-not"></span>
+      <span class="bosluk"></span>
+      <label class="takvim-suzgec">Ülke <select id="takvim-ulke"><option value="hepsi">Hepsi</option></select></label>
+      <label class="takvim-suzgec">Tür <select id="takvim-tur"><option value="hepsi">Hepsi</option></select></label>
+      <button type="button" id="takvim-yenile" class="dugme">Yenile</button>
+    </div>
+    <p class="soluk-not">Tarihler resmi takvimlerden: merkez bankaları (Fed, ECB, BoE, BoJ, TCMB) ve istatistik kurumları (ABD: BLS, Euro bölgesi: Eurostat, Birleşik Krallık: ONS). Saatler bu bilgisayarın saatiyle. Faiz kararında "Açıklanan" karardan sonraki politika faizidir (ABD: hedef aralığın ortası), enflasyonda yıllık değişim, istihdamda aylık değişim. Takvim her iş günü GitHub'da yenilenir. Beklenti (piyasa tahmini) için resmi kaynak yok; sonra eklenecek. Olay adına tıklayınca resmi sayfası açılır.</p>
+    <div id="takvim-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <span class="kucuk-baslik">Yaklaşan</span>
+    <div class="tablo-cercevesi">
+      <table id="takvim-yaklasan" class="veri-tablosu aday-tablosu takvim-tablosu">
+        <thead><tr><th>Gün</th><th>Saat</th><th>Ülke</th><th>Olay</th><th>Dönem</th><th>Açıklanan</th><th>Önceki</th><th>Beklenti</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="8">Yükleniyor…</td></tr></tbody>
+      </table>
+    </div>
+    <span class="kucuk-baslik">Geçmiş</span>
+    <div class="tablo-cercevesi">
+      <table id="takvim-gecmis" class="veri-tablosu aday-tablosu takvim-tablosu">
+        <thead><tr><th>Gün</th><th>Saat</th><th>Ülke</th><th>Olay</th><th>Dönem</th><th>Açıklanan</th><th>Önceki</th><th>Beklenti</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <button type="button" id="takvim-daha" class="dugme" hidden>Bütün geçmişi göster</button>
+  </div>
 </section>
 
 <section id="ileri" class="arastirma" aria-label="İleri test günlüğü" hidden>
