@@ -10,16 +10,13 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; vela/1.0; +https://github.com/yagi
       "Accept": "text/html,application/xhtml+xml,application/json,text/calendar,text/csv,*/*"}
 
 URLS = {
-    "eurostat_geo": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_manr?geo=EA&geo=EA19&geo=EA20&geo=EA21&coicop=CP00&sinceTimePeriod=2025-06",
-    "ecb_hicp": "https://data-api.ecb.europa.eu/service/data/ICP/M.U2.N.000000.4.ANR?format=csvdata&startPeriod=2024-01",
-    "ecb_rss": "https://www.ecb.europa.eu/rss/press.html",
-    "ecb_pr_2026": "https://www.ecb.europa.eu/press/pr/date/2026/html/index.include.en.html",
-    "ecb_mopo_include": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.include.en.html",
-    "ons_q": "https://api.beta.ons.gov.uk/v1/search/releases?q=consumer+price+inflation&limit=50",
-    "ons_bulten": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/consumerpriceinflation/latest",
-    "ons_onceki": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/consumerpriceinflation/previousreleases",
-    "ons_takvim_html": "https://www.ons.gov.uk/releasecalendar?query=consumer%20price%20inflation%2C%20UK&view=upcoming",
+    "ecb_mopo_2026": "https://www.ecb.europa.eu/press/govcdec/mopo/2026/html/index_include.en.html",
+    "ecb_mopo_2025": "https://www.ecb.europa.eu/press/govcdec/mopo/2025/html/index_include.en.html",
+    "ecb_pressconf_2026": "https://www.ecb.europa.eu/press/pressconf/2026/html/index_include.en.html",
+    "ecb_hicp_anahtarlar": "https://data-api.ecb.europa.eu/service/data/HICP?lastNObservations=1&format=csvdata&detail=serieskeysonly",
+    "eurostat_toc": "https://ec.europa.eu/eurostat/api/dissemination/catalogue/toc/txt?lang=en",
 }
+FILTER = {"eurostat_toc": "hicp", "ecb_hicp_anahtarlar": "U2"}
 
 
 def main() -> None:
@@ -30,6 +27,9 @@ def main() -> None:
             with urllib.request.urlopen(request, timeout=40) as response:  # noqa: S310
                 body = response.read()
                 final = response.geturl()
+            if name in FILTER:
+                lines = body.decode("utf-8", "replace").splitlines()
+                body = "\n".join(line for line in lines if FILTER[name].lower() in line.lower()).encode()
             (OUT / f"{name}.txt").write_bytes(body[:3_000_000])
             print(f"OK {name} {len(body)} bayt {final}")
         except Exception as error:  # teşhis: her hata yazılır
