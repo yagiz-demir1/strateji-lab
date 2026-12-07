@@ -1,0 +1,47 @@
+"""Seçili sembolde strateji karşılaştırması (07.12): Karşılaştır… → stratejiler ve al-tut yan yana, Sonuç sekmesinde.
+
+Pencere açılınca editördeki kod ve ilk iki hazır strateji seçili gelir (üç strateji). Kod ayrı süreçte çalışır.
+"""
+
+from test_strateji_paneli import RESULT_TIMEOUT, run_test
+
+
+def run_compare(app):
+    app.page.click("#strateji-karsilastir")
+    app.page.wait_for_selector("#karsilastir-secenekleri input:checked")
+    assert "grafikteki sembolde" in app.page.inner_text("#karsilastir-not")
+    app.page.click("#karsilastir-tamam")
+    app._wait("() => document.getElementById('strateji-karsilastir').disabled === false"
+              " && document.getElementById('strateji-durum').dataset.durum !== 'calisiyor'",
+              None, RESULT_TIMEOUT, "Karşılaştırma bitmedi")
+
+
+def test_compare_shows_strategies_and_buy_and_hold_side_by_side(app):
+    app.open()
+    assert app.page.is_visible("#strateji-karsilastir")
+    run_compare(app)
+    assert "karşılaştırıldı" in app.page.inner_text("#strateji-durum")
+    assert app.page.is_visible("#alt-sonuc")  # sonuç sekmesine geçer
+    head = app.page.inner_text("#strateji-metrikler thead")
+    for column in ("Getiri", "Sharpe", "Düşüş", "İşlem", "Sonuç"):
+        assert column in head
+    assert "THYAO.IS" in app.page.inner_text("#strateji-metrikler caption")
+    assert app.page.locator("#strateji-metrikler tbody tr").count() == 4  # 3 strateji + al-tut
+    assert app.page.locator("#strateji-metrikler tr.karsilastirma-altut").count() == 1
+    verdicts = app.page.locator("#strateji-metrikler tr.karsilastirma-strateji td:nth-child(2)").all_inner_texts()
+    assert len(verdicts) == 3 and all(text in ("✓ Geçti", "✗ Elendi") for text in verdicts)
+    app.page.wait_for_selector("#sermaye-grafigi canvas")
+    assert "Al-tut'u geçen" in app.page.inner_text("#strateji-ozet")
+    # Sonra tek test: tablo ve özet yine tek stratejinin
+    run_test(app)
+    assert "Yıllık getiri" in app.page.inner_text("#strateji-metrikler")
+    assert app.page.locator("#strateji-metrikler caption").count() == 0
+    assert app.problems == []
+
+
+def test_compare_button_is_hidden_where_it_does_not_apply(app):
+    app.open()
+    app.page.click('[data-alt-sekme="toplu"]')
+    assert not app.page.is_visible("#strateji-karsilastir")
+    app.page.click('[data-alt-sekme="kod"]')
+    assert app.page.is_visible("#strateji-karsilastir")

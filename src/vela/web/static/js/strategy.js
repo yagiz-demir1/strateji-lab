@@ -14,6 +14,7 @@ import { setupStrategyBuilder } from './strategy-builder.js';
 import { setupStatusTab, showStatusTab } from './strategy-status.js';
 import { setupStrategyCompare } from './strategy-compare.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
+import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
@@ -41,7 +42,11 @@ const priceFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, m
 const smallPriceFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
-const panel = { result: null, equityChart: null, equitySeries: null, benchmarkSeries: null, getSymbol: () => '' };
+const panel = {
+  result: null, equityChart: null, equitySeries: null, benchmarkSeries: null, extraSeries: [], getSymbol: () => '',
+};
+// Karşılaştırmada her stratejinin sermaye eğrisi ayrı renkte (07.12); al-tut gri kalır.
+const COMPARE_COLORS = ['#2962ff', '#f7a600', '#26a69a', '#ef5350', '#ab47bc', '#29b6f6', '#d4e157', '#ff7043'];
 
 // --- Biçimlendirme -------------------------------------------------------------
 
@@ -99,8 +104,8 @@ const TABS = {
 // Üstteki ayarlardan hangisi hangi sekmede işe yarar (06.12): kullanılmayan ayar o sekmede gösterilmez.
 // Toplu test ve tarama hep geliştirme dönemindedir; Durum ve Kayıtlılar test yapmaz.
 const TAB_SETTINGS = {
-  kod: ['donem', 'maliyet', 'varsayim'], sonuc: ['donem', 'maliyet', 'varsayim'],
-  islemler: ['donem', 'maliyet', 'varsayim'], toplu: ['maliyet', 'varsayim'], param: ['maliyet', 'varsayim'],
+  kod: ['donem', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'maliyet', 'varsayim', 'karsilastir'],
+  islemler: ['donem', 'maliyet', 'varsayim', 'karsilastir'], toplu: ['maliyet', 'varsayim'], param: ['maliyet', 'varsayim'],
   kayitli: [], bugun: [],
 };
 
@@ -109,6 +114,7 @@ function showTabSettings(name) {
   $('strateji-donem').closest('label').hidden = !used.includes('donem');
   $('strateji-maliyet').closest('label').hidden = !used.includes('maliyet');
   $('varsayimlar').hidden = !used.includes('varsayim');
+  $('strateji-karsilastir').hidden = !used.includes('karsilastir'); // tek sembol karşılaştırması (07.12)
 }
 
 function showTab(name) {
@@ -296,9 +302,39 @@ function renderEquityChart() {
     panel.benchmarkSeries = panel.equityChart.addSeries(LineSeries, { color: BENCHMARK_COLOR, lineWidth: 1, title: 'Al-tut' });
     panel.equitySeries = panel.equityChart.addSeries(LineSeries, { color: STRATEGY_COLOR, lineWidth: 2, title: 'Strateji' });
   }
-  panel.equitySeries.setData(panel.result.equity);
+  for (const series of panel.extraSeries) panel.equityChart.removeSeries(series);
+  panel.extraSeries = [];
+  if (panel.result.rows) { // karşılaştırma sonucu (07.12): her strateji kendi renginde
+    panel.equitySeries.setData([]);
+    panel.result.rows.filter((row) => row.equity).forEach((row, index) => {
+      const series = panel.equityChart.addSeries(LineSeries, {
+        color: COMPARE_COLORS[index % COMPARE_COLORS.length], lineWidth: 2, title: chartTitle(row),
+      });
+      series.setData(row.equity);
+      panel.extraSeries.push(series);
+    });
+  } else {
+    panel.equitySeries.setData(panel.result.equity);
+  }
   panel.benchmarkSeries.setData(panel.result.benchmark_equity);
   panel.equityChart.timeScale().fitContent();
+}
+
+// Grafikte aynı adlı iki strateji parametreleriyle ayrılır; uzun etiket kısaltılır.
+function chartTitle(row) {
+  const label = strategyLabel(row);
+  return label.length > 32 ? `${label.slice(0, 31)}…` : label;
+}
+
+// Seçili sembolde karşılaştırma sonucu (07.12): tablo strategy-compare.js'de çizilir; burada grafik ve sekmeler.
+function showComparison(result) {
+  panel.result = result;
+  const table = $('islem-tablosu');
+  const row = element('tr');
+  row.append(element('td', 'soluk-not', 'Karşılaştırmada işlem listesi yok; bir stratejinin işlemleri için onu tek başına test et.'));
+  table.replaceChildren(row);
+  showTab('sonuc');
+  renderEquityChart();
 }
 
 // --- Test et -------------------------------------------------------------------
@@ -466,5 +502,8 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupSweep({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol });
   setupStrategyBuilder({ writeCode }); // G-129
   setupStatusTab({ getCode: () => $('strateji-kodu').value, onOpenSymbol }); // G-130
-  setupStrategyCompare({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol }); // G-131
+  setupStrategyCompare({ // G-131 (toplu) ve 07.12 (seçili sembolde)
+    getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol, getSymbol,
+    getPeriod: () => $('strateji-donem').value, showComparison,
+  });
 }

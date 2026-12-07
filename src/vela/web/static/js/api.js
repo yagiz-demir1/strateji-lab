@@ -143,6 +143,9 @@ export const postStrategyBatch = (code, universe, costBps, assumptions, risk = {
   code, universe, cost_bps: costBps, assumptions, risk,
 });
 
+// 07.12: seçili sembolde birkaç strateji ve al-tut yan yana (her strateji bir deneme sayılır).
+export const postStrategyCompare = (payload) => sendJson('POST', '/api/strategy/compare', payload);
+
 // G-116: parametre taraması (sadece geliştirme dönemi; her kombinasyon bir deneme sayılır).
 export const postStrategySweep = (payload) => sendJson('POST', '/api/strategy/sweep', payload);
 
