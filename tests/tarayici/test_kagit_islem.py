@@ -41,7 +41,9 @@ def test_paper_tracking_is_recorded_and_compared(app):
     assert app.page.is_hidden("#kagit-uyusmayan-kutu")
 
     app.page.uncheck(f"{ROWS} input[data-islem='ac-kapa']")
-    app.page.wait_for_function("() => fetch('/api/paper').then(r => r.json()).then(b => !b.trackings[0].active)")
+    # Liste yeniden çizilip ayrıntı yeniden yüklenene kadar beklenir: yoksa ilk "Sil" basışı eski düğmede kalır.
+    app.page.wait_for_selector("#kagit-takipler tbody tr[data-acik='false']")
+    app.page.wait_for_function("() => document.getElementById('kagit-durum').dataset.durum !== 'calisiyor'")
     app.page.click(f"{ROWS} button[data-islem='sil']")
     app.page.click(f"{ROWS} button[data-islem='sil']")  # iki basışlı onay
     app.page.wait_for_function("() => document.getElementById('kagit-takipler').innerText.includes('Henüz takip yok')")

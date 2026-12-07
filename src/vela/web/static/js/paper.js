@@ -56,6 +56,7 @@ function renderTrackings(items) {
   body.replaceChildren(...items.map((item) => {
     const row = element('tr');
     row.dataset.id = String(item.id);
+    row.dataset.acik = String(Boolean(item.active));
     row.classList.toggle('secili', view.selected === item.id);
     row.title = 'Ayrıntı ve backtest karşılaştırması';
     row.addEventListener('click', (event) => {
