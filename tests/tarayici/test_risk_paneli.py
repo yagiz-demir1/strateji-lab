@@ -1,0 +1,46 @@
+"""Risk penceresi: zarar kes, işlem başına risk ve azami düşüş seçilir; sonuçta özet satırı görünür."""
+
+from test_strateji_paneli import run_test
+
+
+def choose_risk(app, stop_kind="atr", stop="2", risk="1", drawdown="10"):
+    app.page.click("#risk-ayarlari")
+    app.page.select_option("#risk-zarar-turu", stop_kind)
+    app.page.fill("#risk-zarar-deger", stop)
+    app.page.fill("#risk-yuzde", risk)
+    app.page.fill("#risk-dusus", drawdown)
+    app.page.click("#risk-tamam")
+
+
+def test_risk_rules_are_sent_and_summarised(app):
+    app.open()
+    assert app.page.inner_text("#risk-ayarlari").strip() == "🛡 Risk"
+    choose_risk(app)
+    assert not app.page.is_visible("#risk-penceresi")
+    assert "✓" in app.page.inner_text("#risk-ayarlari")
+    assert "2 ATR" in app.page.get_attribute("#risk-ayarlari", "title")
+    run_test(app)
+    summary = app.page.inner_text("#strateji-ozet")
+    assert "risk %1" in summary and "zarar kes 2 ATR" in summary  # başlıkta hangi kuralla test edildiği
+    for label in ("Zarar kesle çıkış", "Ort. boyut", "Kurallarsız getiri"):
+        assert label in summary
+    assert "kapanışla kontrol" in app.page.inner_text("#strateji-notlar")
+    # Seçim saklanır: sayfa yenilenince düğme aynı
+    app.page.reload()
+    app.page.wait_for_selector("#risk-ayarlari")
+    assert "2 ATR" in app.page.get_attribute("#risk-ayarlari", "title")
+    assert app.problems == []
+
+
+def test_risk_without_stop_is_refused_and_rules_can_be_cleared(app):
+    app.open()
+    app.page.click("#risk-ayarlari")
+    app.page.fill("#risk-yuzde", "1")
+    app.page.click("#risk-tamam")
+    assert app.page.is_visible("#risk-penceresi")
+    assert "zarar kes" in app.page.inner_text("#risk-hata")
+    app.page.click("#risk-temizle")
+    app.page.click("#risk-tamam")
+    assert app.page.inner_text("#risk-ayarlari").strip() == "🛡 Risk"
+    run_test(app)
+    assert "Zarar kesle çıkış" not in app.page.inner_text("#strateji-ozet")

@@ -16,6 +16,7 @@ import { setupStrategyCompare } from './strategy-compare.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
+import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
 
 const CODE_KEY = 'vela.strateji.kod';
 const INDENT = '    ';
@@ -140,7 +141,8 @@ function renderSummary(result, request) {
   const last = result.equity.at(-1)?.time;
   const range = first !== undefined ? ` ${day(first)} – ${day(last)}` : '';
   const header = `${result.name} · ${request.symbol} · ${PERIOD_NAMES[result.period]} dönemi${range} · ${result.cost_bps ?? request.cost_bps} bps · `
-    + `${assumptionsLabel(result.assumptions)} · günlük`; // G-111: sonucun hangi varsayımla hesaplandığı
+    + `${assumptionsLabel(result.assumptions)} · günlük` // G-111: sonucun hangi varsayımla hesaplandığı
+    + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   summary.append(element('div', 'baslik', header));
 
   const { metrics, benchmark } = result;
@@ -162,6 +164,7 @@ function renderSummary(result, request) {
       ['Enflasyon (dönem)', percent(real.inflation, true)],
     ]));
   }
+  if (result.risk) cards.append(riskRow(result.risk));
   summary.append(cards);
 }
 
@@ -310,6 +313,7 @@ async function runTest() {
     period: $('strateji-donem').value,
     cost_bps: costBps(),
     assumptions: getAssumptions(),
+    risk: getRisk(),
   };
   button.disabled = true;
   setStatus(`${request.symbol} test ediliyor… (kod ayrı süreçte çalışıyor)`, 'calisiyor');
@@ -447,6 +451,7 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupTabs();
   setupControls();
   setupAssumptions();
+  setupRisk();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
   setupSweep({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol });
   setupStrategyBuilder({ writeCode }); // G-129

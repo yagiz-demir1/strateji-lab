@@ -20,7 +20,8 @@ import vela.ui.watchlists as watchlists
 from vela.data.symbols import get_symbol
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, trade_count
-from vela.research.evaluate import evaluate_candidate
+from vela.engine.portfolio import align_closes, run_portfolio
+from vela.research.evaluate import evaluate_candidate, portfolio_weights
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
@@ -30,6 +31,7 @@ from vela.web.history_api import remember
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
+from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
 
 MAX_SYMBOLS = 230  # en büyük hazır liste: Nikkei 225 (07.12)
 SUMMARY_KEYS = ("total_return", "sharpe", "max_drawdown")
@@ -42,6 +44,7 @@ class StrategyBatch(BaseModel):
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     params: dict | None = None
     assumptions: Assumptions = Assumptions()  # test varsayımları (G-111)
+    risk: RiskSettings = RiskSettings()  # zarar kes ve boyut her sembolde; azami düşüş portföy özetinde
 
 
 def _display_name(symbol: str) -> str:
@@ -136,6 +139,16 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         positions = result["positions"]
         if not positions:
             raise HTTPException(400, "Strateji hiçbir sembolde çalışmadı.")
+        # Risk kuralları: zarar kes ve işlem başına risk her sembolde kendi yerel mumlarıyla (engine/risk.py).
+        raw_positions = dict(positions)
+        risk_info = {"trades": 0, "stops": 0, "sizes": []}
+        if body.risk.active:
+            for symbol, series in list(positions.items()):
+                positions[symbol], info = sized_positions(development[symbol], series, body.risk)
+                risk_info["trades"] += info["trades"] or 0
+                risk_info["stops"] += info["stops"]
+                if info["avg_size"] is not None:
+                    risk_info["sizes"] += [info["avg_size"]] * (info["trades"] or 0)
 
         # G-111: her sembol kendi ölçüm serisiyle (USD çevrimi, açılış fiyatı). Çevrilemeyen sembol hata listesine girer.
         errors = dict(result.get("errors") or {})
@@ -152,6 +165,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 close, options, risk_free, symbol_notes = measured(window, symbol, body.assumptions, read_daily)
                 # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
                 series, short_note = allowed_positions(series, symbol, body.assumptions)
+                raw_positions[symbol] = allowed_positions(raw_positions[symbol], symbol, body.assumptions)[0]
                 row = symbol_row(symbol, close, series, effective_cost(symbol, body.cost_bps, body.assumptions),
                                  options, risk_free, None)
             except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
@@ -215,9 +229,37 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         portfolio_currency = portfolio_currencies(measured_frames, body.assumptions)[1]
         cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, body.assumptions, read_daily)
         notes += [text for text in cash_notes if text not in notes]  # faiz verisi notu satırlardan gelmiş olabilir
-        portfolio = evaluate_candidate(measured_frames, portfolio_positions,
-                                       portfolio_cost(measured_frames, body.cost_bps, body.assumptions),
-                                       cash_returns=cash_returns, risk_free=risk_free)
+        portfolio_costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions)  # 07.12
+
+        def portfolio_result(chosen: dict[str, pd.Series]) -> dict:
+            return evaluate_candidate(measured_frames, chosen, portfolio_costs, cash_returns=cash_returns,
+                                      risk_free=risk_free)
+
+        portfolio = portfolio_result(portfolio_positions)
+        halted, without = None, None
+        if body.risk.active:
+            # Azami düşüş sınırı portföyün sermayesine bakar: aşıldığı günden sonra bütün semboller nakitte.
+            closes = align_closes(measured_frames)
+
+            def portfolio_equity(weights: pd.DataFrame) -> pd.Series:
+                return run_portfolio(closes, weights, cost_bps=portfolio_costs, cash_returns=cash_returns)["equity"]
+
+            weights = portfolio_weights(closes, portfolio_positions)
+            limited, _, halted = limit_drawdown(weights, portfolio_equity, body.risk)
+            if halted is not None:
+                portfolio_positions = {symbol: series.where(series.index < halted, 0.0)
+                                       for symbol, series in portfolio_positions.items()}
+                portfolio = portfolio_result(portfolio_positions)
+            plain_positions, _ = lag_for_execution({symbol: raw_positions[symbol] for symbol in portfolio_positions},
+                                                   body.assumptions)
+            plain = portfolio_result(plain_positions)["metrics"]
+            without = {key: finite_or_none(plain[key]) for key in SUMMARY_KEYS}
+            notes += risk_notes(body.risk, None, None)
+            if body.risk.max_drawdown_pct is not None:
+                notes.append(f"Azami düşüş sınırı portföy özetine uygulanır (%{body.risk.max_drawdown_pct:g}); "
+                             "sembol satırlarında sadece zarar kes ve boyut var."
+                             + (f" Sınır {halted.date().isoformat()} tarihinde aşıldı; sonrasında işlem yapılmadı."
+                                if halted is not None else ""))
         portfolio_info, portfolio_real_note = inflation_between(portfolio["first_date"], portfolio["last_date"],
                                                                 portfolio_currency)
         if portfolio_info is None and not real_missing:
@@ -235,7 +277,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         portfolio_benchmark["real_total_return"] = real_return(portfolio_benchmark["total_return"], portfolio_inflation)
         history_id = remember(  # G-117: toplu testin portföy özeti geçmişe yazılır
             results_db, kind="toplu", strategy=result["name"], target=body.universe, period="gelistirme",
-            cost_bps=body.cost_bps, assumptions=body.assumptions.model_dump(), params=result["params"],
+            cost_bps=body.cost_bps, assumptions=stored_assumptions(body.assumptions, body.risk), params=result["params"],
             metrics={**portfolio_metrics, "trades": sum(row["trades"] for row in rows)}, benchmark=portfolio_benchmark,
             start=start, end=end, code=body.code)
         return {
@@ -262,6 +304,9 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "assumptions": body.assumptions.model_dump(),
             "notes": notes,
             "history_id": history_id,
+            "risk": risk_summary(body.risk, {"trades": risk_info["trades"], "stops": risk_info["stops"],
+                                             "avg_size": statistics.mean(risk_info["sizes"]) if risk_info["sizes"] else None},
+                                 halted, without),
             "failed": failed,
             "failed_reasons": failed_reasons,
             "data_warnings": data_warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)  # sembol → neden (indirilemedi, geliştirme döneminden sonra başlıyor)

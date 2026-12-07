@@ -6,6 +6,7 @@ import { fetchUniverses, postStrategyBatch } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card, statRow } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
+import { getRisk, riskLabel, riskRow } from './risk.js';
 
 const UNIVERSE_KEY = 'vela.toplu.evren';
 const DEFAULT_UNIVERSE = 'BIST30';
@@ -45,7 +46,8 @@ export async function showBatchTab() {
 function renderSummary(result, costBps) {
   const { summary } = result;
   $('toplu-baslik').textContent = `${result.name} · ${result.universe} · Geliştirme dönemi `
-    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${result.assumptions?.costs === 'market' ? '' : `${costBps} bps · `}${assumptionsLabel(result.assumptions)} · günlük`;
+    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${result.assumptions?.costs === 'market' ? '' : `${costBps} bps · `}${assumptionsLabel(result.assumptions)} · günlük`
+    + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   const beatTone = summary.beat * 2 > summary.tested ? 'yukari' : (summary.beat * 2 < summary.tested ? 'asagi' : '');
   $('toplu-ozet').replaceChildren(
     card("Al-tut'tan iyi", `${summary.beat} / ${summary.tested}`, beatTone),
@@ -64,6 +66,7 @@ function renderSummary(result, costBps) {
       ['Enflasyon', percent(result.real.inflation, true)],
     ]));
   }
+  if (result.risk) $('toplu-ozet').append(riskRow(result.risk)); // kurallarsız değerler portföy özetidir
 }
 
 function renderNotes(result) {
@@ -152,7 +155,7 @@ async function run() {
   button.disabled = true;
   setStatus('Toplu test çalışıyor… (ilk seferde listedeki sembollerin verisi indirilir)', 'calisiyor');
   try {
-    const result = await postStrategyBatch(batch.getCode(), universe, costBps, getAssumptions());
+    const result = await postStrategyBatch(batch.getCode(), universe, costBps, getAssumptions(), getRisk());
     try { localStorage.setItem(UNIVERSE_KEY, universe); } catch { /* saklama kapalı */ }
     renderSummary(result, costBps);
     renderNotes(result);
