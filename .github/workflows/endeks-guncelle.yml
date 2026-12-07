@@ -15,6 +15,7 @@ on:
   pull_request:
     paths:
       - ".github/kontrol/endeks_guncelle.py"
+      - ".github/kontrol/endeks_teshis.py"
       - ".github/workflows/endeks-guncelle.yml"
 
 permissions:
@@ -62,6 +63,12 @@ jobs:
           { echo "### Endeks kontrolü"; echo '```'; cat /tmp/endeks.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ -f /tmp/endeks/baslik.txt ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
           exit $kod
+
+      # Yeni bir endeks eklenirken aday kaynaklar burada denenir (betik varsa; yoksa adım atlanır).
+      - name: Kaynak teşhisi
+        if: env.ONERI != 'true' && hashFiles('.github/kontrol/endeks_teshis.py') != ''
+        continue-on-error: true
+        run: python -u .github/kontrol/endeks_teshis.py
 
       - name: Önizleme (öneri açılmaz)
         if: env.ONERI != 'true' && steps.guncelle.outputs.degisti == 'true'
