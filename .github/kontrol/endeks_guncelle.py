@@ -883,7 +883,8 @@ class Change:
     source: str
     entered: list[tuple[str, str, str, bool]] = field(default_factory=list)  # sembol, ad, sektör, sektör bulundu mu
     retagged: list[str] = field(default_factory=list)  # var olan satıra etiket eklendi
-    left: list[tuple[str, bool]] = field(default_factory=list)  # sembol, satır silindi mi
+    first_fill: bool = False  # liste katalogda yeni: girişler tarihli değişiklik değil
+    left: list[tuple[str, bool]] = field(default_factory=list)  # sembol, hiçbir listede kalmadı mı
 
     @property
     def any(self) -> bool:
@@ -971,16 +972,17 @@ def apply_changes(rows: list[dict], tag: str, reading: Reading, fetch: Callable[
     # İlk doldurmada (liste katalogda henüz yokken) hepsi "giren" olur; koruma
     # yalnız yerleşmiş listelerde anlamlıdır.
     established = len(current) >= spec.count[0] * 2 / 3
+    change.first_fill = not current
     if established and len(entering) > len(wanted) / 3:
         raise SourceError(f"{spec.label}: bir seferde çok değişiklik ({len(entering)} giren); kaynak bozuk olabilir.")
 
     for symbol in leaving:
         row = next(r for r in rows if r["symbol"] == symbol)
         row["indices"] = ";".join(t for t in _tags(row) if t != tag)
-        deleted = not row["indices"] and row["asset_class"] == "hisse"
-        if deleted:
-            rows.remove(row)
-        change.left.append((symbol, deleted))
+        # 07.12 (hayatta kalma yanılgısı): satır silinmez. Eski üye katalogda kalır ki geçmişe dönük testte
+        # üye olduğu günlerle (`veri/endeks_degisiklikleri.csv`) teste girebilsin; hiçbir listede görünmez.
+        orphan = not row["indices"] and row["asset_class"] == "hisse"
+        change.left.append((symbol, orphan))
 
     cache: dict = {}
     by_symbol = {row["symbol"]: row for row in rows}
@@ -1037,7 +1039,8 @@ def proposal(changes: list[Change], notes: list[str], sources: dict[str, str]) -
         for symbol in c.retagged:
             lines.append(f"- Giren (listede zaten vardı, etiket eklendi): `{symbol}`")
         for symbol, deleted in c.left:
-            what = "satır silindi" if deleted else "etiket silindi, satır başka etiketle kalıyor"
+            what = ("hiçbir listede kalmadı; satır eski üye olarak katalogda kalır" if deleted
+                    else "etiket silindi, satır başka etiketle kalıyor")
             lines.append(f"- Çıkan: `{symbol}` ({what})")
         lines.append("")
     lines.append("## Kaynaklar")
@@ -1047,13 +1050,34 @@ def proposal(changes: list[Change], notes: list[str], sources: dict[str, str]) -
     lines += ["", "## İncelemede",
               "- Yeni şirketlerin adı ve sektörü kontrol edilmeli (\"Diğer\" yazanlar elle düzeltilir).",
               "- Bu öneri kendiliğinden birleştirilmez.",
-              "- Bugünkü bileşenleri geçmişe uygulamak hayatta kalma yanlılığı yaratır (`HEDEF.md`)."]
+              "- Giriş ve çıkışlar tarihiyle `veri/endeks_degisiklikleri.csv`'ye yazıldı: toplu test eski üyeleri "
+              "üye oldukları günlerle test eder (hayatta kalma yanılgısı, `vela.data.membership`)."]
     return title, "\n".join(lines) + "\n"
 
 
+EVENT_HEADER = "date,index,symbol,change\n"
+
+
+def events_text(text: str, changes: list[Change], today: str) -> str:
+    """`endeks_degisiklikleri.csv`'nin yeni içeriği: eski satırlar + bugünün girişleri ve çıkışları (07.12).
+
+    Bir listenin ilk doldurması (katalogda hiç üyesi yokken) giriş sayılmaz: üyelerin ne zamandan beri endekste
+    olduğu bilinmiyor; kayıt yoksa bugünkü durum geçmişe uygulanır (`vela.data.membership`).
+    """
+    lines = [f"{today},{c.tag},{symbol},giris" for c in changes if not c.first_fill
+             for symbol in [s for s, *_ in c.entered] + c.retagged]
+    lines += [f"{today},{c.tag},{symbol},cikis" for c in changes for symbol, _ in c.left]
+    body = text if text.startswith(EVENT_HEADER) else EVENT_HEADER
+    return body + "".join(line + "\n" for line in lines)
+
+
 def update(root: Path, fetch: Callable[[str], str], today: str) -> Result:
-    """Listeleri okur, gerekiyorsa `semboller.csv` ve `semboller_kaynak.md`'yi yazar. Hata olursa hiçbiri yazılmaz."""
+    """Listeleri okur, gerekiyorsa `semboller.csv`, `semboller_kaynak.md` ve `endeks_degisiklikleri.csv`'yi yazar.
+
+    Hata olursa hiçbiri yazılmaz.
+    """
     csv_path, note_path = root / "veri" / "semboller.csv", root / "veri" / "semboller_kaynak.md"
+    events_path = root / "veri" / "endeks_degisiklikleri.csv"
     try:
         rows = _read_rows(csv_path)
         readings = {tag: read_index(tag, fetch) for tag in INDEXES}
@@ -1064,10 +1088,13 @@ def update(root: Path, fetch: Callable[[str], str], today: str) -> Result:
         if not any(c.any for c in changes):
             return Result(True, False, sources=sources, notes=notes)
         new_note = update_note(note, rows, changes, today)
+        new_events = events_text(events_path.read_text(encoding="utf-8") if events_path.is_file() else "",
+                                 changes, today)
     except SourceError as error:
         return Result(False, error=str(error))
     _write_rows(csv_path, rows)
     note_path.write_text(new_note, encoding="utf-8")
+    events_path.write_text(new_events, encoding="utf-8", newline="\n")
     title, body = proposal(changes, notes, sources)
     return Result(True, True, title, body, sources=sources, notes=notes)
 

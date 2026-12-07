@@ -17,6 +17,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
+from vela.data import membership
 from vela.data.symbols import get_symbol
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, trade_count
@@ -100,6 +101,21 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             raise HTTPException(400, f"Bilinmeyen ya da boş liste: {body.universe}")
         if len(symbols) > MAX_SYMBOLS:
             raise HTTPException(400, f"Toplu test en fazla {MAX_SYMBOLS} sembolle yapılır ({body.universe}: {len(symbols)}).")
+        # Hayatta kalma yanılgısı (07.12): endeks listesinde eski üyeler de teste girer; herkes sadece üye olduğu
+        # günlerde pozisyon alır (`vela.data.membership`). Katalogda olmayan eski üye test edilemez.
+        point_in_time = body.universe in membership.INDEX_TAGS
+        events = membership.load_events() if point_in_time else None
+        current_members = set(symbols)
+        former = []
+        if point_in_time:
+            for symbol in membership.former_members(body.universe, events=events):
+                try:
+                    get_symbol(symbol)
+                except KeyError:
+                    continue
+                if symbol not in current_members:
+                    former.append(symbol)
+            symbols = list(symbols) + former
 
         frames, failed, failed_reasons, data_warnings = {}, [], {}, {}
         for symbol in symbols:
@@ -139,6 +155,11 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         positions = result["positions"]
         if not positions:
             raise HTTPException(400, "Strateji hiçbir sembolde çalışmadı.")
+        if point_in_time:
+            for symbol, series in list(positions.items()):
+                mask = membership.member_mask(body.universe, symbol, series.index, current=symbol in current_members,
+                                              events=events)
+                positions[symbol] = series.where(mask.to_numpy(), 0.0)
         # Risk kuralları: zarar kes ve işlem başına risk her sembolde kendi yerel mumlarıyla (engine/risk.py).
         raw_positions = dict(positions)
         risk_info = {"trades": 0, "stops": 0, "sizes": []}
@@ -198,6 +219,14 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             latest = max(day for _, day in late_fx).date().isoformat()
             notes.append(f"USD ölçümü {len(late_fx)} sembolde kurun başladığı günden başladı ({fx_names}; en geç "
                          f"{latest}); önceki günler USD'ye çevrilemez.")
+        if point_in_time:
+            tested_former = [row["symbol"] for row in rows if row["symbol"] in former]
+            if tested_former:
+                notes.append(f"{len(tested_former)} eski üye teste girdi; sadece endekste oldukları günlerde pozisyon "
+                             f"alabildiler ({', '.join(tested_former[:5])}{'…' if len(tested_former) > 5 else ''}).")
+            first_day = min(frame.index[0] for frame in development.values())
+            if (text := membership.survivorship_note(body.universe, first_day)):
+                notes.append(text)
         if blocked:
             notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
                          "kısa pozisyon nakitte beklendi.")
