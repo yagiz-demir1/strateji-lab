@@ -25,7 +25,6 @@
     <button type="button" id="gostergeler" class="dugme">ƒx Göstergeler</button>
     <div id="gosterge-menusu" class="menu"></div>
   </div>
-  <button type="button" id="log-olcek" class="dugme" aria-pressed="false">Log ölçek</button>
   <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false">Tarayıcı</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, yapay zeka araştırması">Strateji atölyesi</button>
   <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Piyasa</button>
@@ -77,6 +76,7 @@
     <button type="button" class="arac" data-arac="dikdortgen" aria-pressed="false" aria-label="Dikdörtgen" title="Dikdörtgen: iki köşeye tıkla"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z" /></svg></button>
     <button type="button" class="arac" data-arac="metin" aria-pressed="false" aria-label="Metin" title="Metin: tıkla, yaz, Enter (çift tıklayınca düzenlenir)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14" /></svg></button>
     <span class="arac-ayirici" aria-hidden="true"></span>
+    <button type="button" id="log-olcek" class="arac" aria-pressed="false" aria-label="Logaritmik ölçek" title="Log ölçek: fiyat ekseninde eşit yüzdelik değişimler eşit aralıkta görünür"><span class="arac-yazi" aria-hidden="true">log</span></button>
     <button type="button" id="cizim-miknatis" class="arac" aria-pressed="false" aria-label="Mıknatıs" title="Mıknatıs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4" /></svg></button>
     <button type="button" id="cizim-kilit" class="arac" aria-pressed="false" aria-label="Çizimleri kilitle" title="Çizimleri kilitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg></button>
     <button type="button" id="cizim-gizle" class="arac" aria-pressed="false" aria-label="Çizimleri gizle" title="Çizimleri gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0" /></svg></button>
@@ -391,7 +391,7 @@
       <span class="bosluk"></span>
       <button type="button" id="piyasa-yenile" class="dugme">Yenile</button>
     </div>
-    <p class="soluk-not">Son günlük kapanışa göre (gecikmeli veri). 1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: bir hafta, ay, üç ay, yıl öncesine göre; YBB: yıl başından beri. Küçük grafik son 90 gün. Satıra tıklayınca grafiği açılır.</p>
+    <p class="soluk-not">Son günlük kapanışa göre (gecikmeli veri). 1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: bir hafta, ay, üç ay, yıl öncesine göre; YBB: yıl başından beri. Küçük grafik son 90 gün. Tahvil getirilerinde değişim yüzde değil puandır (4,00'dan 4,40'a çıkış: +0,40). Satıra tıklayınca grafiği açılır.</p>
     <div id="piyasa-faizler" class="faiz-kartlari"></div>
     <div id="piyasa-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>

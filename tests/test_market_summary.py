@@ -87,3 +87,29 @@ def test_rate_summary_logic():
 
     assert rate_summary(rates, as_of="2020-01-01") is None
     assert rate_summary(pd.Series([], dtype=float)) is None
+
+
+# --- 07.12: tahvil getirilerinde değişim puan olarak ------------------------------------------------------
+
+
+def test_period_changes_in_points_for_yields():
+    """Getiri 4,00'dan 4,40'a çıkınca yüzde değişim (+%10) yanıltıcıdır; fark puan olarak verilir (+0,40)."""
+    import pandas as pd
+    import pytest
+
+    from vela.data.market_summary import period_changes
+
+    index = pd.to_datetime(["2025-12-31", "2026-11-04", "2026-11-27", "2026-12-03", "2026-12-04"])
+    close = pd.Series([3.50, 4.00, 4.10, 4.30, 4.40], index=index)
+    result = period_changes(close, points=True)
+    assert result["last"] == pytest.approx(4.40)
+    assert result["1g"] == pytest.approx(0.10)
+    assert result["1h"] == pytest.approx(0.30)  # 27.11'e göre
+    assert result["1a"] == pytest.approx(0.40)  # 04.11'e göre
+    assert result["ybb"] == pytest.approx(0.90)
+    assert result["1y"] is None  # bir yıl öncesinin verisi yok
+    # Varsayılan (oran) değişmedi.
+    assert period_changes(close)["1g"] == pytest.approx(4.40 / 4.30 - 1)
+    # Eksi ya da sıfır getiride de fark hesaplanır (oranda taban ≤ 0 ise None).
+    negative = pd.Series([-0.20, 0.10], index=index[-2:])
+    assert period_changes(negative, points=True)["1g"] == pytest.approx(0.30)

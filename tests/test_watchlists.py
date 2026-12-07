@@ -21,6 +21,10 @@ def test_load_watchlists_initially_only_builtin(temp_watchlist_file):
     assert "DAX40" in wl
     assert "NASDAQ100" in wl
     assert "Emtia" in wl
+    # 07.12: yeni endeks listeleri de hazır liste (tarama, toplu test ve araştırmada evren olarak seçilebilir).
+    # İlk dört liste yerinde kalır (G-083 kabul testi), yeniler arkasına eklenir.
+    assert list(wl)[:9] == ["BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "FTSE100", "N225"]
+    assert (len(wl["BIST100"]), len(wl["MDAX"]), len(wl["N225"])) == (100, 50, 225)
 
 
 def test_save_and_load_watchlist(temp_watchlist_file, monkeypatch):
@@ -74,7 +78,7 @@ def test_delete_watchlist(temp_watchlist_file, monkeypatch):
 
 
 def test_cannot_delete_static_watchlist():
-    for name in ("BIST30", "DAX40", "NASDAQ100", "Emtia"):
+    for name in ("BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "FTSE100", "N225"):
         with pytest.raises(ValueError, match="silinemez"):
             watchlists.delete_watchlist(name)
 

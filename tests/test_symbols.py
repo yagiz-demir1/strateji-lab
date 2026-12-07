@@ -55,11 +55,13 @@ def test_select_symbols():
     # Grup süzgeci
     nasdaq_group = select_symbols(group="nasdaq")
     assert nasdaq_group == select_symbols(index="NASDAQ100")  # NASDAQ grubunda sadece NASDAQ-100 kıymetleri
+    assert set(select_symbols(group="nyse")) == set(select_symbols(index="SP100")) - set(nasdaq_group)  # 07.12
     assert "AAPL" in nasdaq_group
 
-    # Borsa süzgeci (DAX hisseleri + ^GDAXI endeksi)
+    # Borsa süzgeci (DAX ve MDAX hisseleri + ^GDAXI ve ^MDAXI endeksleri; MDAX 07.12'de eklendi)
     dax_exchange = select_symbols(exchange="XETRA")
-    assert len(dax_exchange) == len(select_symbols(index="DAX40")) + 1 == 41
+    assert len(dax_exchange) == len(select_symbols(index="DAX40")) + len(select_symbols(index="MDAX")) + 2 == 92
+    assert {"^GDAXI", "^MDAXI"} <= set(dax_exchange)
     assert "^GDAXI" in dax_exchange
 
     # Kombine süzgeç (BIST 30'dan çıkan pay BIST 100 etiketiyle listede kalabilir, G-080)
@@ -117,7 +119,7 @@ def test_validation_errors(tmp_path):
 
     # 3. Geçersiz para birimi
     p3 = tmp_path / "invalid_ccy.csv"
-    rows = base_header + "A,N,g,e,GBP,hisse,s,i,z\n"
+    rows = base_header + "A,N,g,e,XXX,hisse,s,i,z\n"  # GBP ve JPY 07.12'den beri geçerli
     p3.write_text(rows, encoding="utf-8")
     with pytest.raises(ValueError, match="Geçersiz para birimi"):
         load_symbols(path=p3)

@@ -14,12 +14,19 @@ import pandas as pd
 _REPO_RATES_DIR = Path(__file__).resolve().parents[3] / "veri" / "faiz"
 
 
+# Kodundan para birimi anlaşılmayan endeksler (07.12). Katalogla aynı olmalı (tests/test_symbol_universe.py).
+_INDEX_CURRENCIES = {"^GDAXI": "EUR", "^MDAXI": "EUR", "^STOXX50E": "EUR", "^FTSE": "GBP", "^N225": "JPY"}
+_SUFFIX_CURRENCIES = {".IS": "TRY", ".DE": "EUR", ".L": "GBP", ".T": "JPY"}
+
+
 def currency_of(ticker: str) -> str:
-    """Varlık kodundan para birimini bulur: `.IS` → TRY, `.DE` ya da `^GDAXI` → EUR, diğerleri USD."""
-    if ticker.endswith(".IS"):
-        return "TRY"
-    if ticker.endswith(".DE") or ticker == "^GDAXI":
-        return "EUR"
+    """Varlık kodundan para birimini bulur: `.IS` → TRY, `.DE` → EUR, `.L` → GBP, `.T` → JPY; bilinen endeksler
+    tablodan (ör. `^GDAXI` → EUR, `^N225` → JPY); diğerleri USD."""
+    if ticker in _INDEX_CURRENCIES:
+        return _INDEX_CURRENCIES[ticker]
+    for suffix, currency in _SUFFIX_CURRENCIES.items():
+        if ticker.endswith(suffix):
+            return currency
     return "USD"
 
 

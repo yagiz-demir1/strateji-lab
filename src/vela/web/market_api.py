@@ -1,6 +1,6 @@
 """Piyasa özeti API'si (06.12; hesaplar `vela.data.market_summary`, G-134).
 
-- `GET /api/market-summary?group=endeksler|doviz|emtia`: gruptaki her sembolün son kapanışı, dönem değişimleri
+- `GET /api/market-summary?group=endeksler|doviz|emtia|tahvil`: gruptaki her sembolün son kapanışı, dönem değişimleri
   (1g, 1h, 1a, 3a, ybb, 1y) ve son 90 günün küçük grafiği. Bir sembolün verisi alınamazsa o satır `error` ile
   döner; diğerleri etkilenmez. Veri grafiğin deposundan (gecikmeli günlük); satırlar 5 dakika önbellekte.
 - `GET /api/market-summary/rates`: TRY, USD ve EUR politika faizi: oran, hangi günden beri, bir önceki karar.
@@ -17,18 +17,20 @@ from vela.data.market_summary import period_changes, rate_summary, sparkline
 from vela.data.rates import load_rates
 from vela.data.symbols import select_symbols, get_symbol
 
-GROUPS = {"endeksler": "Endeksler", "doviz": "Döviz", "emtia": "Emtia"}
+GROUPS = {"endeksler": "Endeksler", "doviz": "Döviz", "emtia": "Emtia", "tahvil": "Tahvil getirileri"}
 CURRENCIES = {"TRY": "Türkiye (TCMB)", "USD": "ABD (Fed)", "EUR": "Euro bölgesi (ECB)"}
 CACHE_SECONDS = 300
 
 
 def summary_row(symbol: str, prices: pd.DataFrame) -> dict:
     info = get_symbol(symbol)
-    row = {"symbol": symbol, "name": info["name"], "currency": info["currency"]}
+    # Tahvil getirisi yüzde cinsinden bir seridir: değişimi oran değil puan olarak verilir (07.12).
+    points = info["asset_class"] == "tahvil"
+    row = {"symbol": symbol, "name": info["name"], "currency": info["currency"], "unit": "puan" if points else "oran"}
     if prices.empty:
         return {**row, "error": "Veri yok."}
     close = prices["close"]
-    return {**row, **period_changes(close), "spark": [value for _, value in sparkline(close)]}
+    return {**row, **period_changes(close, points=points), "spark": [value for _, value in sparkline(close)]}
 
 
 def register_market_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame]) -> None:

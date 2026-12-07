@@ -79,6 +79,11 @@ def test_unknown_search_shows_message(app):
 def test_log_scale_toggle(app):
     app.open()
     button = app.page.locator("#log-olcek")
+    # 07.12 (Yağız): tuş soldaki araç çubuğunda, mıknatısın hemen üstünde.
+    order = app.page.evaluate("() => [...document.querySelectorAll('#cizim-araclari > *')].map((el) => el.id)")
+    assert order.index("log-olcek") + 1 == order.index("cizim-miknatis")
+    assert app.page.locator(".ust #log-olcek").count() == 0  # üst çubukta değil
+    assert button.bounding_box()["y"] < app.page.locator("#cizim-miknatis").bounding_box()["y"]
     assert button.get_attribute("aria-pressed") == "false"
     button.click()
     assert button.get_attribute("aria-pressed") == "true"

@@ -1,19 +1,22 @@
-name: Endeks listeleri (haftalık)
+name: Endeks listeleri (günlük)
 
-# BIST 30, DAX 40 ve NASDAQ-100 bileşenleri kaynaklardan okunur (.github/kontrol/endeks_guncelle.py, G-080).
+# BIST 30, BIST 100, DAX 40, MDAX, NASDAQ-100, S&P 100, FTSE 100 ve Nikkei 225 bileşenleri kaynaklardan okunur
+# (.github/kontrol/endeks_guncelle.py, G-080; son beş liste 07.12.2026).
 # Fark varsa altyapi/endeks-<tarih> dalında öneri açılır; kendiliğinden birleştirilmez.
-# Kaynak okunamaz ya da akıl kontrolünden geçmezse (BIST 30 = 30, DAX 40 = 40, NASDAQ-100 = 100–110)
+# Kaynak okunamaz ya da akıl kontrolünden geçmezse (ör. BIST 30 = 30, NASDAQ-100 = 100–110, Nikkei 225 = 225)
 # dosyalar değişmez ve iş akışı kırmızı olur.
 # Betik değişen önerilerde canlı kaynaklarla denenir; o zaman öneri açılmaz, sadece sonuç gösterilir.
 
 on:
   schedule:
-    # Her pazartesi 05:17 UTC (Berlin kışın 06:17). Endeks değişiklikleri genelde pazartesi geçerli olur.
-    - cron: "17 5 * * 1"
+    # Hafta içi her gün 05:17 UTC (Berlin kışın 06:17). 07.12 (Yağız): haftalık yerine günlük; bir endeks
+    # değişikliği en geç ertesi iş günü öneri olarak gelir.
+    - cron: "17 5 * * 1-5"
   workflow_dispatch:
   pull_request:
     paths:
       - ".github/kontrol/endeks_guncelle.py"
+      - ".github/kontrol/endeks_teshis.py"
       - ".github/workflows/endeks-guncelle.yml"
 
 permissions:
@@ -61,6 +64,12 @@ jobs:
           { echo "### Endeks kontrolü"; echo '```'; cat /tmp/endeks.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ -f /tmp/endeks/baslik.txt ]; then echo "degisti=true" >> "$GITHUB_OUTPUT"; else echo "degisti=false" >> "$GITHUB_OUTPUT"; fi
           exit $kod
+
+      # Yeni bir endeks eklenirken aday kaynaklar burada denenir (betik varsa; yoksa adım atlanır).
+      - name: Kaynak teşhisi
+        if: env.ONERI != 'true' && hashFiles('.github/kontrol/endeks_teshis.py') != ''
+        continue-on-error: true
+        run: python -u .github/kontrol/endeks_teshis.py
 
       - name: Önizleme (öneri açılmaz)
         if: env.ONERI != 'true' && steps.guncelle.outputs.degisti == 'true'

@@ -82,3 +82,24 @@ test('isoDay: YYYY-AA-GG → GG.AA.YYYY; boş metin boş', () => {
   assert.equal(isoDay(undefined), '');
 });
 
+
+// 07.12: tahvil getirilerinde değişim puan olarak yazılır.
+import { changeText } from '../../src/vela/web/static/js/format.js';
+
+test('changeText: oran yüzde olarak, puan ondalık olarak; eksik değer –', () => {
+  assert.strictEqual(changeText(0.012), '+%1,2');
+  assert.strictEqual(changeText(0.012, 'oran'), '+%1,2');
+  assert.strictEqual(changeText(0.12, 'puan'), '+0,12');
+  assert.strictEqual(changeText(-0.4, 'puan'), '-0,40');
+  assert.strictEqual(changeText(null, 'puan'), '–');
+});
+
+import { quoteChangeText } from '../../src/vela/web/static/js/format.js';
+
+test('quoteChangeText: listedeki günlük değişim; tahvil getirisinde puan farkı', () => {
+  assert.strictEqual(quoteChangeText(110, 0.1, 'hisse'), '+%10,0');
+  // Getiri 4,00 → 4,40: oran +%10, fark +0,40 puan.
+  assert.strictEqual(quoteChangeText(4.4, 0.1, 'tahvil'), '+0,40');
+  assert.strictEqual(quoteChangeText(3.6, -0.1, 'tahvil'), '-0,40');
+  assert.strictEqual(quoteChangeText(4.4, null, 'tahvil'), '');
+});

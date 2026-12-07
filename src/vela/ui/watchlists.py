@@ -1,7 +1,7 @@
 """İzleme listeleri ve çoklu grafik yerleşimi (G-067).
 
 Kullanıcının listeleri `veri/izleme_listeleri.json` dosyasında `{ad: [sembol, ...]}` olarak tutulur
-(`VELA_IZLEME_DOSYASI` ile değişir). Hazır listeler (BIST30, DAX40, NASDAQ100, Emtia) dosyada olmasa da görünür,
+(`VELA_IZLEME_DOSYASI` ile değişir). Hazır listeler (endeks listeleri ve Emtia) dosyada olmasa da görünür,
 değiştirilemez ve silinemez. Listeleri yeni web arayüzünün sağ paneli kullanır.
 """
 
@@ -13,7 +13,9 @@ from pathlib import Path
 from vela.data.symbols import load_symbols, select_symbols
 
 DEFAULT_PATH = Path("veri") / "izleme_listeleri.json"
-BUILTIN = ("BIST30", "DAX40", "NASDAQ100", "Emtia")
+# Endeks listeleri `semboller.csv`'deki etiketlerdir (07.12: BIST100, MDAX, SP100, FTSE100, N225 eklendi).
+# İlk dört listenin sırası G-083 kabul testiyle sabittir; yeniler arkaya eklenir.
+BUILTIN = ("BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "FTSE100", "N225")
 
 
 def _path() -> Path:
@@ -21,12 +23,8 @@ def _path() -> Path:
 
 
 def _builtin_lists() -> dict[str, list[str]]:
-    return {
-        "BIST30": select_symbols(index="BIST30"),
-        "DAX40": select_symbols(index="DAX40"),
-        "NASDAQ100": select_symbols(index="NASDAQ100"),
-        "Emtia": select_symbols(group="emtia"),
-    }
+    return {name: select_symbols(group="emtia") if name == "Emtia" else select_symbols(index=name)
+            for name in BUILTIN}
 
 
 def _read_user_lists() -> dict[str, list[str]]:

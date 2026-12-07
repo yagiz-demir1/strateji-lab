@@ -33,6 +33,15 @@ def saved_pages() -> dict[str, str]:
         eg.URLS["wikipedia_dax"]: page("wikipedia_dax.html"),
         eg.URLS["nasdaq_ndx"]: page("nasdaq_ndx.json"),
         eg.URLS["stockanalysis_ndx"]: page("stockanalysis_ndx.html"),
+        # 07.12: BIST 100, S&P 100, MDAX, FTSE 100, Nikkei 225
+        eg.URLS["mynet_bist100"]: page("mynet_bist100.html"),
+        eg.URLS["wikipedia_sp100"]: page("wikipedia_sp100.html"),
+        eg.URLS["onvista_mdax"]: page("onvista_mdax.html"),
+        eg.URLS["wikipedia_mdax"]: page("wikipedia_mdax.html"),
+        eg.URLS["wikipedia_ftse100"]: page("wikipedia_ftse100.html"),
+        eg.URLS["hl_ftse100"]: page("hl_ftse100.html"),
+        eg.URLS["nikkei_n225"]: page("nikkei_n225.html"),
+        eg.URLS["nikkei_n225_csv"]: page("nikkei_n225.csv"),
     }
 
 
@@ -246,7 +255,9 @@ def test_secondary_source_is_used_when_primary_fails(repo):
     del pages[eg.URLS["onvista_dax"]]
     result = eg.update(repo, FakeWeb(pages), TODAY)
     assert result.ok and not result.changed
-    assert result.sources == {"BIST30": "Mynet Finans", "DAX40": "Wikipedia (de)", "NASDAQ100": "Nasdaq"}
+    assert result.sources == {"BIST30": "Mynet Finans", "BIST100": "Mynet Finans", "DAX40": "Wikipedia (de)",
+                              "MDAX": "onvista", "NASDAQ100": "Nasdaq", "SP100": "Wikipedia (en)",
+                              "FTSE100": "Wikipedia (en)", "N225": "Nikkei"}
 
 
 def test_too_many_changes_at_once_is_rejected(repo):
@@ -302,3 +313,155 @@ def test_main_without_changes_writes_no_proposal(repo):
     out_dir = repo / "cikti"
     assert eg.main(["--kok", str(repo), "--cikti", str(out_dir), "--tarih", TODAY], fetch=FakeWeb(saved_pages())) == 0
     assert not (out_dir / "baslik.txt").exists()
+
+
+# --- 07.12: yeni liste ilk kez doldurulurken "çok değişiklik" kuralı uygulanmaz ---------------------------------
+
+
+def test_first_fill_of_a_new_list_is_allowed(repo, monkeypatch):
+    """Kural kurulu bir listenin bozuk kaynaktan korunması içindir; etiketi henüz olmayan liste baştan dolar."""
+    spec = eg.IndexSpec("YENI", "Yeni liste", (6, 6), r"[A-Z]{2,5}", (),
+                        {"group": "nasdaq", "exchange": "NASDAQ", "currency": "USD", "asset_class": "hisse",
+                         "indices": "YENI", "timezone": "America/New_York"}, "")
+    monkeypatch.setitem(eg.INDEXES, "YENI", spec)
+    monkeypatch.setitem(eg.NOTE_UNITS, "YENI", "pay")
+    table = eg._read_rows(repo / "veri" / "semboller.csv")
+    members = [eg.Member(code, f"{code} Inc.") for code in ("AAPL", "MSFT", "QQAA", "QQBB", "QQCC", "QQDD")]
+    change = eg.apply_changes(table, "YENI", eg.Reading(members, "deneme"), FakeWeb({}))
+    by_symbol = {row["symbol"]: row for row in table}
+    assert change.retagged == ["AAPL", "MSFT"] and [s for s, *_ in change.entered] == ["QQAA", "QQBB", "QQCC", "QQDD"]
+    assert "YENI" in by_symbol["AAPL"]["indices"].split(";") and "NASDAQ100" in by_symbol["AAPL"]["indices"].split(";")
+    assert by_symbol["QQAA"]["indices"] == "YENI"
+    # Liste kurulduktan sonra aynı büyüklükte değişiklik reddedilir.
+    others = [eg.Member(code, code) for code in ("AAPL", "MSFT", "QQAA", "ZZAA", "ZZBB", "ZZCC")]
+    with pytest.raises(eg.SourceError, match="çok"):
+        eg.apply_changes(table, "YENI", eg.Reading(others, "deneme"), FakeWeb({}))
+
+
+# --- 07.12: BIST 100, S&P 100, MDAX, FTSE 100, Nikkei 225 -------------------------------------------------------
+
+
+def test_saved_pages_give_the_new_lists():
+    kap = eg.parse_kap_index(page("kap_endeksler.html"), "XU100")
+    assert len(kap) == 100 and {"THYAO", "BINHO", "AGHOL"} <= {m.code for m in kap}
+    assert {m.code for m in eg.parse_mynet(page("mynet_bist100.html"))} == {m.code for m in kap}
+
+    sp = {m.code: m for m in eg.parse_wikipedia_sp100(page("wikipedia_sp100.html"))}
+    assert len(sp) == 101 and {"BRK.B", "GOOG", "GOOGL", "JPM"} <= set(sp)
+    assert sp["XOM"].sector_hint == "Energy" and sp["AAPL"].name == "Apple Inc."
+
+    assert len(eg.parse_onvista(page("onvista_mdax.html"))) == 50
+
+    wiki = {m.code: m for m in eg.parse_wikipedia_ftse(page("wikipedia_ftse100.html"))}
+    assert len(wiki) == 100 and {"III", "BT.A", "RR", "BP"} <= set(wiki)  # "RR." ve "BP." noktasız okunur
+    assert wiki["III"].sector_hint == "Investment Banking and Brokerage Services" and wiki["III"].name == "3i"
+    assert {m.code for m in eg.parse_hl(page("hl_ftse100.html"))} == set(wiki)
+
+    nikkei = {m.code: m for m in eg.parse_nikkei(page("nikkei_n225.html"))}
+    assert len(nikkei) == 225 and {"285A", "7203", "9984"} <= set(nikkei)
+    assert nikkei["7203"].sector_hint == "Automobiles & Auto parts" and nikkei["7203"].name == "TOYOTA MOTOR CORP."
+    weights = {m.code: m for m in eg.parse_nikkei_csv(page("nikkei_n225.csv"))}
+    assert set(weights) == set(nikkei) and weights["9984"].sector_hint == "Information and Communications"
+
+
+def test_new_lists_use_yahoo_codes():
+    assert eg.INDEXES["BIST100"].symbol("BINHO") == "BINHO.IS"
+    assert eg.INDEXES["SP100"].symbol("BRK.B") == "BRK-B"
+    assert eg.INDEXES["MDAX"].symbol("8TRA") == "8TRA.DE"
+    assert eg.INDEXES["FTSE100"].symbol("BT.A") == "BT-A.L"
+    assert eg.INDEXES["N225"].symbol("285A") == "285A.T"
+    for tag, bad in (("N225", "72030"), ("FTSE100", "RR."), ("SP100", "aapl"), ("MDAX", "<b>")):
+        with pytest.raises(eg.SourceError):
+            eg.check_members(tag, [eg.Member(bad, "x")])
+
+
+def test_new_sector_tables():
+    assert eg.GICS_SECTORS["Health Care"] == "Sağlık"
+    assert eg.ICB_SECTORS["Banks"] == "Banka" and eg.ICB_SECTORS["Aerospace and Defense"] == "Havacılık ve savunma"
+    assert eg.NIKKEI_SECTORS["Automobiles & Auto parts"] == "Otomotiv" and eg.NIKKEI_SECTORS["Banking"] == "Banka"
+    # Kaydedilmiş sayfalardaki bütün sektör adları tablolarda var (yeni giren şirket "Diğer" kalmasın).
+    assert {m.sector_hint for m in eg.parse_wikipedia_sp100(page("wikipedia_sp100.html"))} <= set(eg.GICS_SECTORS)
+    assert {m.sector_hint for m in eg.parse_wikipedia_ftse(page("wikipedia_ftse100.html"))} <= set(eg.ICB_SECTORS)
+    assert {m.sector_hint for m in eg.parse_nikkei(page("nikkei_n225.html"))} <= set(eg.NIKKEI_SECTORS)
+    branches = eg.parse_wikipedia_branches(page("wikipedia_mdax.html"))
+    assert len(branches) == 50
+    assert eg.branch_by_name(branches, "Porsche AG Vz.") == "Automobilhersteller"
+    assert eg.branch_by_name(branches, "Porsche Automobil Holding") == "Holding"
+    assert eg.branch_by_name(branches, "Deutsche Lufthansa") == "Fluggesellschaft"
+    assert eg.branch_by_name(branches, "flatexDEGIRO") == "Finanztechnologie"
+    assert eg.branch_by_name(branches, "Neue Firma") is None
+    assert all(eg.sector_dax(branch) for branch in branches.values())  # bugünkü MDAX'in hepsi eşleniyor
+
+
+def test_ftse_entering_company_gets_sector_from_wikipedia(repo):
+    pages = saved_pages()
+    pages[eg.URLS["wikipedia_ftse100"]] = page("wikipedia_ftse100.html").replace(
+        "<td>III</td>", "<td>NEW.A</td>").replace(">3i</a>", ">Newco plc</a>")
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert result.ok and result.changed
+    after = rows(repo)
+    assert "III.L" not in after
+    assert after["NEW-A.L"] == {"symbol": "NEW-A.L", "name": "Newco", "group": "ftse", "exchange": "LSE",
+                               "currency": "GBP", "asset_class": "hisse", "sector": "Finansal hizmetler",
+                               "indices": "FTSE100", "timezone": "Europe/London"}
+    assert "Hargreaves Lansdown" in result.body  # ikinci kaynak hâlâ III diyor
+
+
+def test_nikkei_entering_company_name_and_sector(repo):
+    pages = saved_pages()
+    pages[eg.URLS["nikkei_n225"]] = page("nikkei_n225.html").replace(
+        "<td>7203</td>", "<td>999Z</td>").replace("TOYOTA MOTOR CORP.", "NEW MOBILITY CO., LTD.")
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert result.ok and result.changed
+    new = rows(repo)["999Z.T"]
+    assert (new["name"], new["sector"], new["currency"], new["indices"], new["timezone"]) == (
+        "New Mobility", "Otomotiv", "JPY", "N225", "Asia/Tokyo")
+    assert "7203.T" not in rows(repo)
+
+
+def test_mdax_entering_company_gets_sector_by_name(repo):
+    pages = saved_pages()
+    pages[eg.URLS["onvista_mdax"]] = page("onvista_mdax.html").replace('"AIXA"', '"NEU1"').replace(
+        '"name": "Aixtron"', '"name": "Neuwerk"')
+    pages[eg.URLS["wikipedia_mdax"]] = page("wikipedia_mdax.html").replace("Aixtron SE", "Neuwerk AG")
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert result.ok and result.changed
+    new = rows(repo)["NEU1.DE"]
+    assert (new["name"], new["sector"], new["indices"], new["group"]) == ("Neuwerk", "Makine", "MDAX", "dax")
+
+
+def test_sp100_member_already_listed_keeps_both_tags(repo):
+    assert rows(repo)["AAPL"]["indices"].split(";") == ["NASDAQ100", "SP100"]
+    assert rows(repo)["JPM"]["indices"] == "SP100" and rows(repo)["JPM"]["exchange"] == "NYSE"
+    # NASDAQ-100'den çıkan ama S&P 100'de kalan şirketin satırı silinmez.
+    pages = saved_pages()
+    pages[eg.URLS["nasdaq_ndx"]] = nasdaq_with("AAPL", "ZETA", "Zeta Systems, Inc. Common Stock")
+    del pages[eg.URLS["stockanalysis_ndx"]]
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert result.ok and rows(repo)["AAPL"]["indices"] == "SP100"
+
+
+def test_bist100_leaving_company_row_is_removed_and_bist30_stays_inside(repo):
+    before = rows(repo)
+    assert sum("BIST100" in r["indices"].split(";") for r in before.values()) == 100
+    assert all("BIST100" in r["indices"].split(";") for r in before.values() if "BIST30" in r["indices"].split(";"))
+    pages = saved_pages()
+    for key in ("kap_endeksler", "mynet_bist100"):
+        pages[eg.URLS[key]] = pages[eg.URLS[key]].replace("BINHO", "YENIA")
+    result = eg.update(repo, FakeWeb(pages), TODAY)
+    assert result.ok and "BINHO.IS" not in rows(repo) and rows(repo)["YENIA.IS"]["indices"] == "BIST100"
+
+
+def test_names_from_upper_case_sources_and_wikipedia_user_agent():
+    assert eg.clean_name("KIOXIA HOLDINGS CORP.", "N225") == "Kioxia Holdings"
+    assert eg.clean_name("NH FOODS LTD.", "N225") == "NH Foods"  # üç harfe kadar kısaltma büyük kalır
+    assert eg.clean_name("THE YOKOHAMA RUBBER CO., LTD.", "N225") == "The Yokohama Rubber"
+    assert eg.clean_name("MS&AD INSURANCE GROUP HOLDINGS, INC.", "N225") == "MS&AD Insurance Group Holdings"
+    assert eg.clean_name("NIPPON YUSEN K.K.", "N225") == "Nippon Yusen"
+    assert eg.clean_name("1000 YATIRIMLAR HOLDİNG A.Ş.", "BIST100") == "1000 Yatırımlar Holding"
+    assert eg.clean_name("3i Group Plc", "FTSE100") == "3i Group"
+    assert eg.clean_name("Merck & Co.", "SP100") == "Merck & Co."  # "&"ten sonraki "Co." adın parçasıdır
+    assert eg.clean_name("MITSUI & CO., LTD.", "N225") == "Mitsui & Co."
+    # Wikimedia tarayıcı gibi görünen otomatik istekleri 429 ile reddediyor; kendini tanıtan istek geçiyor.
+    assert "Mozilla" not in eg.headers_for("https://en.wikipedia.org/api/rest_v1/page/html/S%26P_100")["User-Agent"]
+    assert "Mozilla" in eg.headers_for("https://www.kap.org.tr/tr/Endeksler")["User-Agent"]

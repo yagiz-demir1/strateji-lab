@@ -1,15 +1,17 @@
 """Endeks listelerini kaynaklardan okuyup `veri/semboller.csv`'yi günceller (G-080).
 
-Üç liste: BIST 30, DAX 40, NASDAQ-100. Her liste için önce birinci kaynak okunur; okunamaz ya da akıl kontrolünden
-geçmezse ikinci kaynak. İki kaynak da okunabiliyorsa farkları öneride yazılır (biri gecikmiş olabilir).
+Sekiz liste: BIST 30, BIST 100, DAX 40, MDAX, NASDAQ-100, S&P 100, FTSE 100, Nikkei 225 (son beşi 07.12.2026).
+Her liste için önce birinci kaynak okunur; okunamaz ya da akıl kontrolünden geçmezse ikinci kaynak (MDAX ve
+S&P 100'de tek kaynak var). İki kaynak da okunabiliyorsa farkları öneride yazılır (biri gecikmiş olabilir).
 
 - Giren şirket: satır eklenir (Türkçe sektör eşleme tablosuyla; bulunamazsa "Diğer" ve öneride belirtilir) ya da
   var olan satıra endeks etiketi eklenir.
 - Çıkan şirket: etiketi silinir; başka etiketi kalmayan hisse satırı silinir. (BIST 30'dan çıkan pay BIST 100
   etiketiyle kalır.)
 - Değişiklik olunca `veri/semboller_kaynak.md`'deki otomatik bölüm (sayılar ve tarihli kayıt) güncellenir.
-- Akıl kontrolü: BIST 30 = 30, DAX 40 = 40, NASDAQ-100 = 100–110 kıymet; kodlar beklenen biçimde; bir seferde
-  listenin üçte birinden fazlası değişmez. Bir liste bile tutmazsa hiçbir dosya değişmez, çıkış kodu 1 olur.
+- Akıl kontrolü: her listenin sayısı beklenen aralıkta (BIST 30 = 30, NASDAQ-100 = 100–110, Nikkei 225 = 225 …);
+  kodlar beklenen biçimde; kurulu bir listenin bir seferde üçte birinden fazlası değişmez. Bir liste bile
+  tutmazsa hiçbir dosya değişmez, çıkış kodu 1 olur.
 
 Kaynaklardan gelen metin veridir: sadece kodlar ve adlar alınır, kodlar sıkı biçimde denetlenir, adlar temizlenir.
 Sektör adı kaynaktan doğrudan yazılmaz, eşleme tablosundan gelir.
@@ -23,12 +25,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import html
 import io
 import json
 import re
 import sys
 import time
 import unicodedata
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -49,6 +53,15 @@ URLS = {
     "nasdaq_ndx": "https://api.nasdaq.com/api/quote/list-type/nasdaq100",
     "stockanalysis_ndx": "https://stockanalysis.com/list/nasdaq-100-stocks/",
     "nasdaq_ozet": "https://api.nasdaq.com/api/quote/{symbol}/summary?assetclass=stocks",
+    # 07.12.2026: BIST 100, S&P 100, MDAX, FTSE 100, Nikkei 225
+    "mynet_bist100": "https://finans.mynet.com/borsa/endeks/xu100-bist-100/endekshisseleri/",
+    "wikipedia_sp100": "https://en.wikipedia.org/api/rest_v1/page/html/S%26P_100",
+    "onvista_mdax": "https://www.onvista.de/index/einzelwerte/MDAX-Index-323547",
+    "wikipedia_mdax": "https://de.wikipedia.org/api/rest_v1/page/html/MDAX",
+    "wikipedia_ftse100": "https://en.wikipedia.org/api/rest_v1/page/html/FTSE_100_Index",
+    "hl_ftse100": "https://www.hl.co.uk/shares/stock-market-summary/ftse-100",
+    "nikkei_n225": "https://indexes.nikkei.co.jp/en/nkave/index/component?idx=nk225",
+    "nikkei_n225_csv": "https://indexes.nikkei.co.jp/nkave/archives/file/nikkei_stock_average_weight_en.csv",
 }
 
 HEADERS = {
@@ -59,12 +72,22 @@ HEADERS = {
 }
 
 
+# Wikimedia, tarayıcı gibi görünen otomatik istekleri 429 ile reddediyor (07.12.2026'da GitHub'ın sunucusundan
+# görüldü); kendini otomatik istek olarak tanıtan başlık geçiyor.
+BOT_HEADERS = {"User-Agent": "endeks-kontrol/1.0 (GitHub Actions; gunluk liste kontrolu)", "Accept": "*/*"}
+
+
+def headers_for(url: str) -> dict[str, str]:
+    host = urllib.parse.urlsplit(url).hostname or ""
+    return BOT_HEADERS if host.endswith("wikipedia.org") else HEADERS
+
+
 def fetch_url(url: str) -> str:
     """Sayfayı indirir; geçici hatada bir kez daha dener."""
     last: Exception | None = None
     for attempt in range(2):
         try:
-            request = urllib.request.Request(url, headers=HEADERS)
+            request = urllib.request.Request(url, headers=headers_for(url))
             with urllib.request.urlopen(request, timeout=30) as response:
                 return response.read().decode("utf-8", errors="replace")
         except Exception as error:  # ağ, zaman aşımı, 4xx/5xx
@@ -193,6 +216,87 @@ def parse_wikipedia_dax(text: str) -> list[Member]:
     return [Member(row[s], row[n], row[b] or None) for row in rows if len(row) > max(n, s, b)]
 
 
+def parse_wikipedia_sp100(text: str) -> list[Member]:
+    """Wikipedia (en) S&P 100 bileşen tablosu: Symbol | Name | Sector (GICS)."""
+    header, rows = _table_with(text, ("Symbol", "Name", "Sector"))
+    s, n, k = header.index("Symbol"), header.index("Name"), header.index("Sector")
+    return [Member(row[s], row[n], row[k] or None) for row in rows if len(row) > max(s, n, k)]
+
+
+def _london_code(code: str) -> str:
+    """Londra kodları kaynağa göre "BP." ya da "BP" yazılır; sondaki nokta atılır ("BT.A" aynen kalır)."""
+    return code.strip().rstrip(".")
+
+
+def parse_wikipedia_ftse(text: str) -> list[Member]:
+    """Wikipedia (en) FTSE 100 bileşen tablosu: Company | Ticker | ISIN | FTSE industry classification … sector."""
+    header, rows = _table_with(text, ("Company", "Ticker"))
+    n, s = header.index("Company"), header.index("Ticker")
+    k = next((i for i, title in enumerate(header) if title.startswith("FTSE industry classification")), None)
+    if k is None:
+        raise SourceError("Wikipedia FTSE 100 tablosunda sektör sütunu bulunamadı.")
+    return [Member(_london_code(row[s]), row[n], row[k] or None) for row in rows if len(row) > max(n, s, k)]
+
+
+def parse_hl(text: str) -> list[Member]:
+    """Hargreaves Lansdown FTSE 100 tablosu: EPIC | Name | …"""
+    header, rows = _table_with(text, ("EPIC", "Name"))
+    s, n = header.index("EPIC"), header.index("Name")
+    return [Member(_london_code(row[s]), row[n]) for row in rows if len(row) > max(s, n)]
+
+
+_NIKKEI_SECTION = re.compile(r'<h3 class="idx-section-subheading">(.*?)</h3>\s*<table\b.*?>(.*?)</table>', re.S)
+_NIKKEI_ROW = re.compile(r"<tr>\s*<td>\s*([0-9A-Za-z]{1,8})\s*</td>\s*<td>(.*?)</td>\s*</tr>", re.S)
+
+
+def parse_nikkei(text: str) -> list[Member]:
+    """Nikkei bileşen sayfası: her sektör için <h3>sektör</h3> ve altında Code | Company Name tablosu."""
+    members = []
+    for heading, body in _NIKKEI_SECTION.findall(text):
+        sector = html.unescape(re.sub(r"<[^>]*>", "", heading)).strip()
+        for code, name in _NIKKEI_ROW.findall(body):
+            members.append(Member(code, html.unescape(name).strip(), sector or None))
+    if not members:
+        raise SourceError("Nikkei sayfasında bileşen tablosu bulunamadı.")
+    return members
+
+
+def parse_nikkei_csv(text: str) -> list[Member]:
+    """Nikkei ağırlık dosyası (ay sonu): Date of Data,Code,Company Name,Nikkei Industrial Classification,…"""
+    rows = list(csv.reader(io.StringIO(text)))
+    header = rows[0] if rows else []
+    try:
+        s, n, k = (header.index(title) for title in ("Code", "Company Name", "Nikkei Industrial Classification"))
+    except ValueError as error:
+        raise SourceError("Nikkei ağırlık dosyasının sütunları değişmiş.") from error
+    return [Member(row[s].strip(), row[n], row[k] or None) for row in rows[1:] if len(row) > max(s, n, k)]
+
+
+def parse_wikipedia_branches(text: str) -> dict[str, str]:
+    """Wikipedia (de) MDAX tablosu: şirket adı → "Branche". Bu tabloda sembol yok; eşleme ada göre yapılır."""
+    header, rows = _table_with(text, ("Name", "Branche"))
+    n, b = header.index("Name"), header.index("Branche")
+    return {row[n]: row[b] for row in rows if len(row) > max(n, b) and row[n] and row[b]}
+
+
+def _name_words(name: str) -> list[str]:
+    plain = unicodedata.normalize("NFKD", re.sub(r"\(.*?\)", " ", name)).encode("ascii", "ignore").decode()
+    return re.findall(r"[a-z0-9+]+", plain.casefold())
+
+
+def branch_by_name(branches: dict[str, str], name: str) -> str | None:
+    """Şirketin "Branche"si: önce ilk iki sözcüğü tutan ad ("Porsche AG"), sonra ilk sözcüğü tutan tek ad."""
+    words = _name_words(name)
+    if not words:
+        return None
+    table = [(_name_words(other), branch) for other, branch in branches.items()]
+    two = [branch for other, branch in table if other[:2] == words[:2]]
+    if len(words) >= 2 and len(two) == 1:
+        return two[0]
+    one = [branch for other, branch in table if other[:1] == words[:1]]
+    return one[0] if len(one) == 1 else None
+
+
 def parse_nasdaq(text: str) -> list[Member]:
     """Nasdaq API (list-type/nasdaq100): data.data.rows[{symbol, companyName}]."""
     try:
@@ -240,6 +344,8 @@ class IndexSpec:
     sources: tuple[Source, ...]
     row: dict  # yeni satırın sabit alanları
     suffix: str  # Yahoo kodu eki
+    names: str = "sirket"  # ad temizliği: "bist" (Türkçe baş harf), "buyuk" (kaynak BÜYÜK HARF yazar), "sirket"
+    sectors: str = "nasdaq"  # sektör: "kap", "dax", "mdax", "tablo" (kaynağın sektörü, SECTOR_TABLES), "nasdaq"
 
     def symbol(self, code: str) -> str:
         return code.replace(".", "-") + self.suffix
@@ -251,21 +357,54 @@ INDEXES = {
         (Source("KAP", "kap_endeksler", lambda text: parse_kap_index(text, "XU030")),
          Source("Mynet Finans", "mynet_bist30", parse_mynet)),
         {"group": "bist", "exchange": "BIST", "currency": "TRY", "asset_class": "hisse",
-         "indices": "BIST30;BIST100", "timezone": "Europe/Istanbul"}, ".IS"),
+         "indices": "BIST30;BIST100", "timezone": "Europe/Istanbul"}, ".IS", names="bist", sectors="kap"),
+    # BIST 30'dan sonra okunur: BIST 30'a giren pay BIST 100 etiketini de oradan alır.
+    "BIST100": IndexSpec(
+        "BIST100", "BIST 100", (100, 100), r"[A-Z][A-Z0-9]{2,5}",
+        (Source("KAP", "kap_endeksler", lambda text: parse_kap_index(text, "XU100")),
+         Source("Mynet Finans", "mynet_bist100", parse_mynet)),
+        {"group": "bist", "exchange": "BIST", "currency": "TRY", "asset_class": "hisse",
+         "indices": "BIST100", "timezone": "Europe/Istanbul"}, ".IS", names="bist", sectors="kap"),
     "DAX40": IndexSpec(
         "DAX40", "DAX 40", (40, 40), r"[A-Z0-9]{2,5}",
         (Source("onvista", "onvista_dax", parse_onvista),
          Source("Wikipedia (de)", "wikipedia_dax", parse_wikipedia_dax)),
         {"group": "dax", "exchange": "XETRA", "currency": "EUR", "asset_class": "hisse", "indices": "DAX40",
-         "timezone": "Europe/Berlin"}, ".DE"),
+         "timezone": "Europe/Berlin"}, ".DE", sectors="dax"),
+    # Tek kaynak: Wikipedia (de) MDAX tablosunda sembol yok (sadece sektör için ada göre kullanılır).
+    "MDAX": IndexSpec(
+        "MDAX", "MDAX", (50, 50), r"[A-Z0-9]{2,5}",
+        (Source("onvista", "onvista_mdax", parse_onvista),),
+        {"group": "dax", "exchange": "XETRA", "currency": "EUR", "asset_class": "hisse", "indices": "MDAX",
+         "timezone": "Europe/Berlin"}, ".DE", sectors="mdax"),
     "NASDAQ100": IndexSpec(
         "NASDAQ100", "NASDAQ-100", (100, 110), r"[A-Z]{1,5}(\.[A-Z])?",
         (Source("Nasdaq", "nasdaq_ndx", parse_nasdaq),
          Source("stockanalysis.com", "stockanalysis_ndx", parse_stockanalysis)),
         {"group": "nasdaq", "exchange": "NASDAQ", "currency": "USD", "asset_class": "hisse",
          "indices": "NASDAQ100", "timezone": "America/New_York"}, ""),
+    # NASDAQ-100'den sonra okunur: iki listede de olan şirket tek satırda iki etiket taşır. Yeni satır NYSE
+    # sayılır (S&P 100'ün NASDAQ'ta işlem gören büyük şirketleri zaten NASDAQ-100 satırıdır).
+    "SP100": IndexSpec(
+        "SP100", "S&P 100", (100, 103), r"[A-Z]{1,5}(\.[A-Z])?",
+        (Source("Wikipedia (en)", "wikipedia_sp100", parse_wikipedia_sp100),),
+        {"group": "nyse", "exchange": "NYSE", "currency": "USD", "asset_class": "hisse",
+         "indices": "SP100", "timezone": "America/New_York"}, ""),
+    "FTSE100": IndexSpec(
+        "FTSE100", "FTSE 100", (100, 101), r"[A-Z0-9]{2,4}(\.[A-Z])?",
+        (Source("Wikipedia (en)", "wikipedia_ftse100", parse_wikipedia_ftse),
+         Source("Hargreaves Lansdown", "hl_ftse100", parse_hl)),
+        {"group": "ftse", "exchange": "LSE", "currency": "GBP", "asset_class": "hisse",
+         "indices": "FTSE100", "timezone": "Europe/London"}, ".L", sectors="tablo"),
+    "N225": IndexSpec(
+        "N225", "Nikkei 225", (225, 225), r"[0-9]{3}[0-9A-Z]",
+        (Source("Nikkei", "nikkei_n225", parse_nikkei),
+         Source("Nikkei (ağırlık dosyası)", "nikkei_n225_csv", parse_nikkei_csv)),
+        {"group": "nikkei", "exchange": "TSE", "currency": "JPY", "asset_class": "hisse",
+         "indices": "N225", "timezone": "Asia/Tokyo"}, ".T", names="buyuk", sectors="tablo"),
 }
-NOTE_UNITS = {"BIST30": "pay", "DAX40": "pay", "NASDAQ100": "menkul kıymet"}
+NOTE_UNITS = {"BIST30": "pay", "BIST100": "pay", "DAX40": "pay", "MDAX": "pay", "NASDAQ100": "menkul kıymet",
+              "SP100": "menkul kıymet", "FTSE100": "pay", "N225": "pay"}
 
 
 def check_members(tag: str, members: list[Member]) -> list[Member]:
@@ -436,6 +575,39 @@ DAX_BRANCHES = {
     "Reisen": "Turizm",
     "Stahl": "Demir çelik",
     "Transport": "Ulaştırma",
+    # 07.12.2026: MDAX tablosundaki adlar
+    "Automobilzulieferer": "Otomotiv parçaları",
+    "Automobil- und Maschinenbauzulieferer": "Otomotiv parçaları",
+    "Automobilhersteller": "Otomotiv",
+    "Bremssysteme": "Otomotiv parçaları",
+    "Motorenhersteller": "Makine",
+    "Flurfördergeräte": "Makine",
+    "Anlagenbau": "Makine",
+    "Rohstoffe": "Metal sanayi",
+    "Stahlindustrie": "Demir çelik",
+    "Elektronischer Handel": "E-ticaret",
+    "IT-Dienstleistung": "Bilişim",
+    "Industriedienstleistungen": "İş hizmetleri",
+    "Ticketvertrieb": "Eğlence",
+    "Onlinedienste": "İnternet",
+    "Internetdienstanbieter": "İnternet",
+    "Internet-Provider": "İnternet",
+    "Fluggesellschaft": "Havayolu",
+    "Flughafenbetreiber": "Ulaştırma",
+    "Banken und Versicherungen": "Finansal hizmetler",
+    "Finanztechnologie": "Finansal teknoloji",
+    "Halbleiterhersteller": "Yarı iletken",
+    "Halbleiterindustrie": "Yarı iletken",
+    "Halbleitertechnik": "Yarı iletken ekipmanı",
+    "Spezial-Chemieprodukte": "Kimya",
+    "Düngemittel": "Kimya",
+    "Luft- und Raumfahrttechnik": "Havacılık ve savunma",
+    "Rüstungsindustrie": "Savunma",
+    "Photonik": "Teknoloji donanım",
+    "Holding": "Holding",
+    "Mischkonzern": "Holding",
+    "Labortechnologie": "Tıbbi cihaz",
+    "Werft": "Gemi inşa",
 }
 
 
@@ -451,6 +623,108 @@ def sector_dax(branche: str | None) -> str | None:
                 return DAX_BRANCHES[key]
     return None
 
+
+# Kaynağın kendi sektör adını verdiği listeler (07.12.2026): ad → semboller.csv'deki Türkçe sektör.
+GICS_SECTORS = {  # S&P 100 (Wikipedia): Nasdaq özeti alınamazsa
+    "Information Technology": "Teknoloji",
+    "Health Care": "Sağlık",
+    "Financials": "Finansal hizmetler",
+    "Industrials": "Sanayi",
+    "Communication Services": "İletişim hizmetleri",
+    "Consumer Discretionary": "Tüketim",
+    "Consumer Staples": "Temel tüketim",
+    "Energy": "Enerji",
+    "Utilities": "Elektrik hizmetleri",
+    "Real Estate": "Gayrimenkul",
+    "Materials": "Hammadde",
+}
+ICB_SECTORS = {  # FTSE 100 (Wikipedia): FTSE Industry Classification Benchmark
+    "Aerospace and Defense": "Havacılık ve savunma",
+    "Alternative Energy": "Enerji",
+    "Automobiles and Parts": "Otomotiv",
+    "Banks": "Banka",
+    "Beverages": "İçecek",
+    "Chemicals": "Kimya",
+    "Closed End Investments": "Yatırım ortaklığı",
+    "Construction and Materials": "İnşaat malzemeleri",
+    "Consumer Services": "Tüketici hizmetleri",
+    "Electricity": "Elektrik hizmetleri",
+    "Electronic and Electrical Equipment": "Elektrik ekipmanı",
+    "Finance and Credit Services": "Finansal hizmetler",
+    "Food Producers": "Gıda",
+    "Gas, Water and Multi-utilities": "Su ve gaz hizmetleri",
+    "General Industrials": "Sanayi",
+    "Health Care Providers": "Sağlık",
+    "Household Goods and Home Construction": "Konut ve ev ürünleri",
+    "Industrial Engineering": "Makine",
+    "Industrial Materials": "Hammadde",
+    "Industrial Metals and Mining": "Madencilik",
+    "Industrial Support Services": "İş hizmetleri",
+    "Industrial Transportation": "Ulaştırma",
+    "Investment Banking and Brokerage Services": "Finansal hizmetler",
+    "Leisure Goods": "Eğlence ürünleri",
+    "Life Insurance": "Sigorta",
+    "Media": "Medya",
+    "Medical Equipment and Services": "Tıbbi cihaz",
+    "Non-life Insurance": "Sigorta",
+    "Non-Renewable Energy": "Enerji",
+    "Oil, Gas and Coal": "Enerji",
+    "Personal Care, Drug and Grocery Stores": "Temel tüketim",
+    "Personal Goods": "Tüketim ürünleri",
+    "Pharmaceuticals and Biotechnology": "İlaç",
+    "Pharmaceuticals, Biotechnology and Marijuana Producers": "İlaç",
+    "Precious Metals and Mining": "Değerli metal",
+    "Real Estate Investment and Services": "Gayrimenkul",
+    "Real Estate Investment Trusts": "Gayrimenkul",
+    "Retailers": "Perakende",
+    "Software and Computer Services": "Yazılım",
+    "Technology Hardware and Equipment": "Teknoloji donanım",
+    "Telecommunications Equipment": "Ağ ekipmanı",
+    "Telecommunications Service Providers": "Telekomünikasyon",
+    "Tobacco": "Tütün",
+    "Travel and Leisure": "Turizm",
+    "Waste and Disposal Services": "İş hizmetleri",
+}
+NIKKEI_SECTORS = {  # Nikkei 225: Nikkei'nin 36 sanayi sınıfı
+    "Air Transport": "Havayolu",
+    "Automobiles & Auto parts": "Otomotiv",
+    "Banking": "Banka",
+    "Chemicals": "Kimya",
+    "Communications": "Telekomünikasyon",
+    "Construction": "İnşaat",
+    "Electric Machinery": "Elektrik ve elektronik",
+    "Electric Power": "Elektrik hizmetleri",
+    "Fishery": "Gıda",
+    "Foods": "Gıda",
+    "Gas": "Gaz dağıtımı",
+    "Glass & Ceramics": "Çimento, cam ve seramik",
+    "Information and Communications": "Bilişim ve iletişim",
+    "Insurance": "Sigorta",
+    "Land Transport": "Lojistik",
+    "Machinery": "Makine",
+    "Marine Transport": "Denizcilik",
+    "Mining": "Madencilik",
+    "Nonferrous Metals": "Metal sanayi",
+    "Other Financial Services": "Finansal hizmetler",
+    "Other Manufacturing": "Sanayi",
+    "Petroleum": "Enerji",
+    "Pharmaceuticals": "İlaç",
+    "Precision Instruments": "Hassas cihazlar",
+    "Pulp & Paper": "Kağıt",
+    "Railway & Bus": "Ulaştırma",
+    "Real Estate": "Gayrimenkul",
+    "Retail": "Perakende",
+    "Rubber": "Lastik",
+    "Securities": "Aracı kurum",
+    "Services": "Hizmet",
+    "Shipbuilding": "Gemi inşa",
+    "Steel": "Demir çelik",
+    "Textiles & Apparel": "Tekstil",
+    "Trading Companies": "Toptan ticaret",
+    "Transportation Equipment": "Ulaşım araçları",
+    "Warehousing": "Lojistik",
+}
+SECTOR_TABLES = {"SP100": GICS_SECTORS, "FTSE100": ICB_SECTORS, "N225": NIKKEI_SECTORS}
 
 # Nasdaq "Industry" metninde aranan sözcükler (ilk eşleşen); bulunmazsa "Sector".
 NASDAQ_INDUSTRY_WORDS = (
@@ -532,8 +806,26 @@ _BIST_SUFFIXES = (" T.A.Ş.", " T.A.O.", " A.Ş.", " A.O.", " A.S.", " AS")
 _US_TAILS = re.compile(
     r"\s+(Class [A-Z] )?(Common Stock|Capital Stock|Ordinary Shares?|American Depositary Shares?|ADS|"
     r"Subordinate Voting Shares|New York Registry Shares)\b.*$", re.I)
-_COMPANY_FORMS = re.compile(r",?\s+(Inc|Corp|Corporation|Co|Ltd|Limited|plc|N\.V|S\.A|SE|AG|KGaA|& Co\.? KGaA)\.?$",
-                            re.I)
+_COMPANY_FORMS = re.compile(r",?(?<!&)\s+(Inc|Corp|Corporation|Co|Ltd|Limited|plc|N\.V|S\.A|SE|AG|KGaA|& Co\.? KGaA|"
+                            r"K\.K|Holdings,? I)\.?$", re.I)
+# BÜYÜK HARF yazan kaynakta (Nikkei) üç harfe kadar sözcük kısaltma sayılır ve öyle kalır (NH, AGC); bunlar hariç.
+_SHORT_WORDS = {"THE", "AND", "OF", "GAS", "OIL", "AIR", "CO", "NEW", "SUN", "KAO", "OJI", "DAI", "TOA", "TOHO"}
+
+
+def _upper_source_title(name: str) -> str:
+    words = []
+    for i, word in enumerate(name.split()):
+        letters = re.sub(r"[^A-Za-z]", "", word)
+        plain = letters == word.strip(".,()")
+        if word.upper() in ("CO.", "CO.,"):
+            words.append("Co.")  # "Mitsui & Co."
+        elif not plain or (len(letters) <= 3 and word.upper() not in _SHORT_WORDS) or not word.isupper():
+            words.append(word)  # MS&AD, O.S.K.LINES, NH, M3 olduğu gibi
+        elif i and word.lower() in _SMALL_WORDS:
+            words.append(word.lower())
+        else:
+            words.append(word.capitalize())
+    return " ".join(words)
 
 
 def _tr_title(text: str) -> str:
@@ -560,7 +852,8 @@ def clean_name(raw: str, tag: str) -> str:
     name = re.sub(r"<[^>]*>", " ", name)
     name = re.sub(r"[^\w .,&'()/+-]", " ", name)
     name = " ".join(name.split())
-    if tag == "BIST30":
+    style = INDEXES[tag].names if tag in INDEXES else "sirket"
+    if style == "bist":
         for suffix in _BIST_SUFFIXES:
             if name.upper().endswith(suffix):
                 name = name[: -len(suffix)]
@@ -570,6 +863,8 @@ def clean_name(raw: str, tag: str) -> str:
         name = _US_TAILS.sub("", name)
         for _ in range(2):
             name = _COMPANY_FORMS.sub("", name).strip(" ,")
+        if style == "buyuk":
+            name = _upper_source_title(name)
     return name[:80].strip() or "?"
 
 
@@ -632,14 +927,24 @@ def _tags(row: dict) -> list[str]:
 
 
 def _find_sector(tag: str, member: Member, fetch: Callable[[str], str], cache: dict) -> str | None:
-    if tag == "BIST30":
+    kind = INDEXES[tag].sectors
+    if kind == "tablo":
+        return SECTOR_TABLES[tag].get(member.sector_hint or "")
+    if kind == "mdax":
+        if "mdax" not in cache:
+            try:
+                cache["mdax"] = parse_wikipedia_branches(fetch(URLS["wikipedia_mdax"]))
+            except (OSError, SourceError):
+                cache["mdax"] = {}
+        return sector_dax(branch_by_name(cache["mdax"], member.name))
+    if kind == "kap":
         if "kap" not in cache:
             try:
                 cache["kap"] = parse_kap_sectors(fetch(URLS["kap_sektorler"]))
             except OSError:
                 cache["kap"] = {}
         return sector_bist(cache["kap"].get(member.code), member.name)
-    if tag == "DAX40":
+    if kind == "dax":
         hint = member.sector_hint
         if hint is None:
             if "wiki" not in cache:
@@ -650,9 +955,10 @@ def _find_sector(tag: str, member: Member, fetch: Callable[[str], str], cache: d
             hint = cache["wiki"].get(member.code)
         return sector_dax(hint)
     try:
-        return sector_nasdaq(*parse_nasdaq_summary(fetch(URLS["nasdaq_ozet"].format(symbol=member.code))))
+        sector = sector_nasdaq(*parse_nasdaq_summary(fetch(URLS["nasdaq_ozet"].format(symbol=member.code))))
     except OSError:
-        return None
+        sector = None
+    return sector or SECTOR_TABLES.get(tag, {}).get(member.sector_hint or "")
 
 
 def apply_changes(rows: list[dict], tag: str, reading: Reading, fetch: Callable[[str], str]) -> Change:
@@ -662,7 +968,10 @@ def apply_changes(rows: list[dict], tag: str, reading: Reading, fetch: Callable[
     current = {row["symbol"] for row in rows if tag in _tags(row)}
     entering = [s for s in wanted if s not in current]  # kaynaktaki sırayla
     leaving = [row["symbol"] for row in rows if row["symbol"] in current - set(wanted)]
-    if len(entering) > len(wanted) / 3:
+    # İlk doldurmada (liste katalogda henüz yokken) hepsi "giren" olur; koruma
+    # yalnız yerleşmiş listelerde anlamlıdır.
+    established = len(current) >= spec.count[0] * 2 / 3
+    if established and len(entering) > len(wanted) / 3:
         raise SourceError(f"{spec.label}: bir seferde çok değişiklik ({len(entering)} giren); kaynak bozuk olabilir.")
 
     for symbol in leaving:
@@ -680,7 +989,7 @@ def apply_changes(rows: list[dict], tag: str, reading: Reading, fetch: Callable[
         if symbol in by_symbol:
             row = by_symbol[symbol]
             tags = _tags(row) + [t for t in spec.row["indices"].split(";") if t not in _tags(row)]
-            order = spec.row["indices"].split(";")
+            order = list(INDEXES)  # etiketler hep aynı sırada: BIST30;BIST100, NASDAQ100;SP100
             row["indices"] = ";".join(sorted(tags, key=lambda t: order.index(t) if t in order else len(order)))
             change.retagged.append(symbol)
             continue
@@ -719,7 +1028,7 @@ def update_note(text: str, rows: list[dict], changes: list[Change], today: str) 
 def proposal(changes: list[Change], notes: list[str], sources: dict[str, str]) -> tuple[str, str]:
     active = [c for c in changes if c.any]
     title = "Endeks listeleri güncellendi (" + "; ".join(c.short() for c in active) + ")"
-    lines = ["Haftalık endeks kontrolü (`.github/kontrol/endeks_guncelle.py`) bileşen değişikliği buldu.", ""]
+    lines = ["Günlük endeks kontrolü (`.github/kontrol/endeks_guncelle.py`) bileşen değişikliği buldu.", ""]
     for c in active:
         lines.append(f"## {INDEXES[c.tag].label} (kaynak: {c.source})")
         for symbol, name, sector, found in c.entered:
@@ -743,7 +1052,7 @@ def proposal(changes: list[Change], notes: list[str], sources: dict[str, str]) -
 
 
 def update(root: Path, fetch: Callable[[str], str], today: str) -> Result:
-    """Üç listeyi okur, gerekiyorsa `semboller.csv` ve `semboller_kaynak.md`'yi yazar. Hata olursa hiçbiri yazılmaz."""
+    """Listeleri okur, gerekiyorsa `semboller.csv` ve `semboller_kaynak.md`'yi yazar. Hata olursa hiçbiri yazılmaz."""
     csv_path, note_path = root / "veri" / "semboller.csv", root / "veri" / "semboller_kaynak.md"
     try:
         rows = _read_rows(csv_path)

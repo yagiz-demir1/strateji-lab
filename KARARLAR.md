@@ -847,3 +847,12 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-12-06: Kod paketi adı `vela`
 Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `src/vela`, ortam değişkenleri `VELA_*`. `src/stratlab` sadece eski başlatıcı için köprü (`python -m stratlab.web` → `vela.web`); yeni kod oraya eklenmez. Geçmiş kayıtlar (ILERLEME, BACKLOG_ARSIV, KARARLAR) eski adı korur. `HEDEF.md`'deki eski ad Yağız'ın onayıyla değişir.
+
+## 2026-12-07 · Endeks üyeleri: beş yeni liste ve kaynakları
+
+- **Karar:** BIST 100, MDAX, S&P 100, FTSE 100 ve Nikkei 225 üyeleri `semboller.csv`'ye eklendi ve günlük endeks kontrolüne bağlandı (Yağız, 07.12).
+- **Kaynaklar:** her aday kaynak GitHub'ın sunucusundan denendi (geçici teşhis betiği). BIST 100: KAP + Mynet. FTSE 100: Wikipedia (en) + Hargreaves Lansdown. Nikkei 225: Nikkei bileşen sayfası + Nikkei ağırlık dosyası. **S&P 100 ve MDAX tek kaynaklı:** S&P 100 için denenen diğer kaynaklar (stockanalysis, slickcharts, iShares) ya 404 verdi ya da tam listeyi vermedi; MDAX için Wikipedia tablosunda sembol yok, İngilizce Wikipedia eski. Tek kaynak okunamazsa iş akışı kırmızı olur, dosya değişmez.
+- **Wikipedia:** tarayıcı gibi görünen istek 429 alıyor; kendini otomatik istek olarak tanıtan başlıkla okunuyor (`headers_for`). Başlıkta depo ya da kişi adı yok.
+- **Satır kuralları:** iki listede olan şirket tek satırdır (`NASDAQ100;SP100`); S&P 100'ün yeni satırları `group` = `nyse`, borsa NYSE. Londra `KOD.L` (peni cinsinden fiyat, para birimi `GBP` yazılır; getiri hesabı etkilenmez), Tokyo `NNNN.T`.
+- **Hazır listelerin sırası:** API'de ilk dört liste (BIST30, DAX40, NASDAQ100, Emtia) yerinde kaldı, yeniler arkaya eklendi; G-083 kabul testi değişmedi. Sağ paneldeki sıra `lists.js`'tedir (BIST 30, BIST 100, DAX 40, MDAX …).
+- **Bilinen eksik:** GBP ve JPY faiz dosyası yok (nakit getirisi bu hisselerde 0 sayılır, not düşülür).

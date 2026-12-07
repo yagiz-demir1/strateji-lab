@@ -30,7 +30,7 @@ from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfo
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
 
-MAX_SYMBOLS = 150
+MAX_SYMBOLS = 230  # en büyük hazır liste: Nikkei 225 (07.12)
 SUMMARY_KEYS = ("total_return", "sharpe", "max_drawdown")
 
 

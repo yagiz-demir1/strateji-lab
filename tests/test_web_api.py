@@ -524,10 +524,10 @@ def test_get_watchlists_order_and_builtin_flag(client, watchlist_env):
     response = client.get("/api/watchlists")
     assert response.status_code == 200
     data = response.json()
-    # En az 4 hazır liste olmalı (BIST30, DAX40, NASDAQ100, Emtia)
+    # Hazır listeler önce gelir (07.12: endeks üyeleriyle 9 liste)
     names = [item["name"] for item in data]
-    assert names[:4] == ["BIST30", "DAX40", "NASDAQ100", "Emtia"]
-    assert all(item["builtin"] for item in data[:4])
+    assert names[:9] == ["BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "FTSE100", "N225"]
+    assert all(item["builtin"] for item in data[:9])
 
 
 def test_put_watchlist_creates_and_updates(client, watchlist_env):

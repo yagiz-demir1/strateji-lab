@@ -36,6 +36,21 @@ def test_group_rows_have_changes_and_sparkline(client):
     assert client.get("/api/market-summary", params={"group": "hisseler"}).status_code == 400
 
 
+def test_bond_yield_group_reports_changes_in_points(client):
+    """07.12: tahvil getirileri ayrı grup; değişimler oran değil puan (birim alanı `unit`)."""
+    body = client.get("/api/market-summary", params={"group": "tahvil"}).json()
+    assert body["title"] == "Tahvil getirileri"
+    rows = {row["symbol"]: row for row in body["rows"]}
+    assert set(rows) == {"^IRX", "^FVX", "^TNX", "^TYX"}
+    row = rows["^TNX"]
+    step = 100 / (len(INDEX) - 1)  # düzenli yükselen seride günlük fark
+    assert row["unit"] == "puan" and row["1g"] == pytest.approx(step)
+    assert row["1h"] == pytest.approx(5 * step)  # bir hafta = 5 iş günü
+    # Diğer gruplarda birim oran.
+    index_row = client.get("/api/market-summary", params={"group": "endeksler"}).json()["rows"][0]
+    assert index_row["unit"] == "oran"
+
+
 def test_one_failing_symbol_does_not_break_the_group(client):
     rows = {row["symbol"]: row for row in client.get("/api/market-summary", params={"group": "emtia"}).json()["rows"]}
     assert "Veri alınamadı" in rows["GC=F"]["error"] and "last" not in rows["GC=F"]
