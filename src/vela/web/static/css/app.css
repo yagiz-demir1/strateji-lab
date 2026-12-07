@@ -547,3 +547,4 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .alt-baslik[hidden] { display: none; }
 .alt-baslik .kucuk-baslik { margin-right: 6px; }
 .alt-baslik .dugme { white-space: nowrap; padding: 4px 10px; }
+.dugme.acik { color: #fff; border-color: var(--vurgu); } /* risk kuralı açık */

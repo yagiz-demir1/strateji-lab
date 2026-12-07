@@ -134,8 +134,8 @@ export const saveWatchlist = (name, symbols) => sendJson('PUT', `/api/watchlists
 export const deleteWatchlist = (name) => sendJson('DELETE', `/api/watchlists/${encodeURIComponent(name)}`);
 
 // G-108: Python stratejisini bir listenin bütün sembollerinde test eder.
-export const postStrategyBatch = (code, universe, costBps, assumptions) => sendJson('POST', '/api/strategy/batch', {
-  code, universe, cost_bps: costBps, assumptions,
+export const postStrategyBatch = (code, universe, costBps, assumptions, risk = {}) => sendJson('POST', '/api/strategy/batch', {
+  code, universe, cost_bps: costBps, assumptions, risk,
 });
 
 // G-116: parametre taraması (sadece geliştirme dönemi; her kombinasyon bir deneme sayılır).

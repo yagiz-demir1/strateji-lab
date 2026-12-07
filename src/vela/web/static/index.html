@@ -162,6 +162,7 @@
           <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
         </label>
         <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi, nakit faizi">Varsayımlar</button>
+        <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, işlem başına risk (pozisyon boyutu), azami düşüş sınırı">🛡 Risk</button>
         <button type="button" id="strateji-kaydet" class="dugme" title="Kodu stratejinin adıyla kaydet">Kaydet</button>
         <button type="button" id="strateji-test-et" class="dugme birincil">▶ Test et</button>
       </div>
@@ -473,6 +474,38 @@
     </div>
   </div>
 </section>
+
+<dialog id="risk-penceresi" class="pencere" aria-labelledby="risk-baslik">
+  <form id="risk-formu" novalidate>
+    <h2 id="risk-baslik">Risk yönetimi</h2>
+    <fieldset>
+      <label class="ayar-satiri genis">Zarar kes
+        <select id="risk-zarar-turu">
+          <option value="none">Yok</option>
+          <option value="atr">ATR katı (oynaklığa göre)</option>
+          <option value="pct">Yüzde</option>
+        </select>
+      </label>
+      <label class="ayar-satiri genis">Zarar kes mesafesi
+        <input id="risk-zarar-deger" type="number" min="0" step="0.5" placeholder="ör. 2">
+      </label>
+      <label class="ayar-satiri genis">İşlem başına risk (sermayenin %'si)
+        <input id="risk-yuzde" type="number" min="0" max="100" step="0.25" placeholder="boş: tam pozisyon">
+      </label>
+      <label class="ayar-satiri genis">Azami düşüş sınırı (%)
+        <input id="risk-dusus" type="number" min="0" max="99" step="1" placeholder="boş: sınır yok">
+      </label>
+    </fieldset>
+    <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
+    <p id="risk-hata" class="pencere-hata" role="alert"></p>
+    <div class="pencere-dugmeleri">
+      <button type="button" id="risk-temizle" class="dugme">Kuralları kaldır</button>
+      <span class="bosluk"></span>
+      <button type="button" id="risk-iptal" class="dugme">İptal</button>
+      <button type="submit" id="risk-tamam" class="dugme birincil">Tamam</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="varsayim-penceresi" class="pencere" aria-labelledby="varsayim-baslik">
   <form id="varsayim-formu" novalidate>
