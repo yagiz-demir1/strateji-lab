@@ -1,0 +1,234 @@
+// 07.12 (Yağız): grafikte temettü, bölünme ve bilanço işaretleri; işarete basınca kısa detay açılır.
+//
+// İşaretler grafiğin ana bölmesinin altında, zaman ekseninin hemen üstünde küçük yuvarlaklardır (T: temettü,
+// B: bilanço, ÷: bölünme). Grafiğin üstünde ayrı bir katmanda HTML düğmesidir: basış çizim araçlarına ve
+// grafiğe gitmez. Konumlar Lightweight Charts'ın zaman ölçeğinden hesaplanır (timeToCoordinate) ve grafik
+// kaydırılınca / boyutu değişince yenilenir. Veri: /api/events (vela/data/corporate_actions.py).
+//
+// Testler için #olay-katmani üzerinde: data-olay-sayisi (yerleşen olay sayısı), data-gizli.
+
+import { decimal, formatPrice, isMissing, isoDay, percent, tone } from './format.js';
+import { fetchEvents } from './api.js';
+
+const HIDDEN_KEY = 'vela.olaylar.gizli';
+const BADGE = 18; // px
+const NAMES = { temettu: 'Temettü', bolunme: 'Bölünme', bilanco: 'Bilanço' };
+
+/** "2024-05-10" → UNIX saniyesi (UTC gece yarısı; sunucunun günlük mum zamanlarıyla aynı). */
+export function eventTime(date) {
+  return Date.parse(`${date}T00:00:00Z`) / 1000;
+}
+
+/** Zamanı `time`'dan küçük olmayan ilk mumun sırası (yoksa bars.length). */
+function firstBarAtOrAfter(bars, time) {
+  let lo = 0;
+  let hi = bars.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (bars[mid].time < time) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * Olayları mumlara yerleştirir: olay gününden sonraki (ya da o günkü) ilk mum. Böylece tatile denk gelen
+ * olay sonraki işlem gününe, haftalık/aylık mumda (tarihi dönemin son günü) kendi dönemine, saatlik mumda
+ * günün ilk mumuna düşer. İlk mumdan önceki ve son mumdan sonraki olaylar atlanır.
+ * Döner: [{time, events}] (mum sırasıyla; aynı mumdaki olaylar tek grupta).
+ */
+export function placeEvents(events, bars) {
+  if (!bars.length) return [];
+  const groups = new Map();
+  for (const event of events) {
+    const time = eventTime(event.date);
+    if (Number.isNaN(time) || time < bars[0].time) continue;
+    const index = firstBarAtOrAfter(bars, time);
+    if (index >= bars.length) continue;
+    const barTime = bars[index].time;
+    if (!groups.has(barTime)) groups.set(barTime, { time: barTime, events: [] });
+    groups.get(barTime).events.push(event);
+  }
+  return [...groups.values()].sort((a, b) => a.time - b.time);
+}
+
+/** İşaretin harfi ve rengi (tone: bilançoda beklenti aşıldıysa "yukari", altında kaldıysa "asagi"). */
+export function badgeOf(event) {
+  if (event.type === 'temettu') return { letter: 'T', tone: '' };
+  if (event.type === 'bolunme') return { letter: '÷', tone: '' };
+  const { eps_actual: actual, eps_estimate: estimate } = event;
+  const beat = isMissing(actual) || isMissing(estimate) ? null : actual - estimate;
+  return { letter: 'B', tone: beat === null ? '' : (beat >= 0 ? 'yukari' : 'asagi') };
+}
+
+function money(value, currency) {
+  if (isMissing(value)) return '–';
+  const text = Math.abs(value) < 0.1 ? formatPrice(value, 4) : decimal(value);
+  return currency ? `${text} ${currency}` : text;
+}
+
+function shares(count) {
+  return `${Number.isInteger(count) ? count : decimal(count)} hisse`;
+}
+
+/** Detay kutusunun başlığı ve satırları ([etiket, değer]). */
+export function detailLines(event, currency) {
+  const title = `${NAMES[event.type] ?? event.type} · ${isoDay(event.date)}`;
+  if (event.type === 'temettu') {
+    const yieldText = isMissing(event.yield_pct) ? '–' : percent(event.yield_pct / 100);
+    return { title, rows: [['Hisse başı', money(event.amount, currency)], ['Verim', yieldText]] };
+  }
+  if (event.type === 'bolunme') {
+    const [after, before] = String(event.text).split(':').map(Number);
+    return { title, rows: [['Oran', event.text], ['Anlamı', `${shares(before)} → ${shares(after)}`]] };
+  }
+  const surprise = isMissing(event.surprise_pct) ? '–' : percent(event.surprise_pct / 100, true);
+  return {
+    title,
+    rows: [
+      ['Hisse başı kâr', money(event.eps_actual, currency)],
+      ['Beklenti', money(event.eps_estimate, currency)],
+      ['Sürpriz', surprise],
+    ],
+  };
+}
+
+// --- Ekran --------------------------------------------------------------------
+
+/**
+ * Katmanı kurar. chart: Lightweight Charts grafiği; host: grafiğin kabı (.grafik-alani); toggle: aç/kapa düğmesi.
+ * Döner: { load(symbol, bars) } — her yeni mum verisinden sonra çağrılır.
+ */
+export function setupEvents({ chart, host, toggle }) {
+  const layer = document.createElement('div');
+  layer.id = 'olay-katmani';
+  layer.className = 'olay-katmani';
+  layer.dataset.olaySayisi = '0';
+  const popup = document.createElement('div');
+  popup.id = 'olay-detayi';
+  popup.className = 'olay-detayi';
+  popup.setAttribute('role', 'dialog');
+  popup.hidden = true;
+  host.append(layer, popup);
+
+  let hidden = localStorage.getItem(HIDDEN_KEY) === '1';
+  let groups = [];
+  let data = null;
+  let request = 0;
+  let openTime = null;
+
+  const closePopup = () => {
+    popup.hidden = true;
+    openTime = null;
+  };
+
+  const showPopup = (group, badge) => {
+    popup.replaceChildren();
+    for (const event of group.events) {
+      const { title, rows } = detailLines(event, data?.currency);
+      const box = document.createElement('div');
+      box.className = 'olay';
+      const head = document.createElement('div');
+      head.className = 'olay-baslik';
+      head.textContent = title;
+      box.append(head);
+      for (const [label, value] of rows) {
+        const row = document.createElement('div');
+        row.className = 'olay-satir';
+        const left = document.createElement('span');
+        left.textContent = label;
+        const right = document.createElement('span');
+        right.textContent = value;
+        const cls = label === 'Sürpriz' ? tone(event.surprise_pct) : '';
+        if (cls) right.className = cls;
+        row.append(left, right);
+        box.append(row);
+      }
+      popup.append(box);
+    }
+    popup.hidden = false;
+    openTime = group.time;
+    const hostBox = host.getBoundingClientRect();
+    const badgeBox = badge.getBoundingClientRect();
+    const left = Math.min(Math.max(4, badgeBox.left - hostBox.left - 10), host.clientWidth - popup.offsetWidth - 4);
+    popup.style.left = `${left}px`;
+    popup.style.top = `${Math.max(4, badgeBox.top - hostBox.top - popup.offsetHeight - 6)}px`;
+  };
+
+  const render = () => {
+    layer.replaceChildren();
+    layer.dataset.gizli = String(hidden);
+    if (hidden || !groups.length) return;
+    const paneHeight = chart.panes()[0]?.getHeight() ?? host.clientHeight;
+    const plotWidth = host.clientWidth - chart.priceScale('right').width();
+    for (const group of groups) {
+      const x = chart.timeScale().timeToCoordinate(group.time);
+      if (x === null || x < 0 || x > plotWidth) continue;
+      group.events.forEach((event, i) => {
+        const { letter, tone: badgeTone } = badgeOf(event);
+        const badge = document.createElement('button');
+        badge.type = 'button';
+        badge.className = `olay-isareti ${event.type} ${badgeTone}`.trim();
+        badge.textContent = letter;
+        badge.title = detailLines(event, data?.currency).title;
+        badge.style.left = `${x - BADGE / 2}px`;
+        badge.style.top = `${paneHeight - (BADGE + 4) * (i + 1)}px`;
+        badge.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (openTime === group.time && !popup.hidden) closePopup(); else showPopup(group, badge);
+        });
+        layer.append(badge);
+      });
+    }
+  };
+
+  const update = (bars) => {
+    groups = data?.available ? placeEvents(data.events ?? [], bars) : [];
+    layer.dataset.olaySayisi = String(groups.reduce((n, g) => n + g.events.length, 0));
+    closePopup();
+    render();
+  };
+
+  const setHidden = (value) => {
+    hidden = value;
+    localStorage.setItem(HIDDEN_KEY, value ? '1' : '0');
+    toggle?.setAttribute('aria-pressed', String(!hidden));
+    closePopup();
+    render();
+  };
+  toggle?.setAttribute('aria-pressed', String(!hidden));
+  toggle?.addEventListener('click', () => setHidden(!hidden));
+
+  chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+    closePopup();
+    render();
+  });
+  chart.timeScale().subscribeSizeChange(render);
+  new ResizeObserver(render).observe(host);
+  document.addEventListener('click', (e) => {
+    if (!popup.hidden && !popup.contains(e.target)) closePopup();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closePopup();
+  });
+
+  let lastSymbol = null;
+  return {
+    async load(symbol, bars) {
+      const mine = ++request;
+      if (symbol !== lastSymbol) {
+        data = null;
+        update(bars);
+        lastSymbol = symbol;
+        try {
+          const result = await fetchEvents(symbol);
+          if (mine !== request) return;
+          data = result;
+        } catch {
+          if (mine !== request) return;
+          data = null; // işaretler olmadan grafik çalışmaya devam eder
+        }
+      }
+      update(bars);
+    },
+  };
+}
