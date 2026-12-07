@@ -13,6 +13,7 @@ import { setupSweep, showSweepTab } from './strategy-sweep.js';
 import { setupStrategyBuilder } from './strategy-builder.js';
 import { setupStatusTab, showStatusTab } from './strategy-status.js';
 import { setupStrategyCompare } from './strategy-compare.js';
+import { setupPortfolioTab, showPortfolioTab } from './strategy-portfolio.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
@@ -94,6 +95,7 @@ function setupEditor() {
 const TABS = {
   kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param',
   bugun: 'alt-bugun', // G-130: bugünkü durum
+  portfoy: 'alt-portfoy', // 07.12: portföy testi ve korelasyon
 };
 
 // Üstteki ayarlardan hangisi hangi sekmede işe yarar (06.12): kullanılmayan ayar o sekmede gösterilmez.
@@ -101,7 +103,7 @@ const TABS = {
 const TAB_SETTINGS = {
   kod: ['donem', 'maliyet', 'varsayim'], sonuc: ['donem', 'maliyet', 'varsayim'],
   islemler: ['donem', 'maliyet', 'varsayim'], toplu: ['maliyet', 'varsayim'], param: ['maliyet', 'varsayim'],
-  kayitli: [], bugun: [],
+  kayitli: [], bugun: [], portfoy: ['maliyet', 'varsayim'],
 };
 
 function showTabSettings(name) {
@@ -124,6 +126,7 @@ function showTab(name) {
   if (name === 'toplu') showBatchTab();
   if (name === 'param') showSweepTab();
   if (name === 'bugun') showStatusTab();
+  if (name === 'portfoy') showPortfolioTab();
 }
 
 function setupTabs() {
@@ -467,4 +470,5 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupStrategyBuilder({ writeCode }); // G-129
   setupStatusTab({ getCode: () => $('strateji-kodu').value, onOpenSymbol }); // G-130
   setupStrategyCompare({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol }); // G-131
+  setupPortfolioTab({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol }); // 07.12
 }
