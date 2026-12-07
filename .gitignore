@@ -16,3 +16,4 @@ __pycache__/
 /veri/ileri/
 # Gemini anahtarları (G-098): Yağız'ın bilgisayarında kalır, depoya girmez.
 /anahtarlar.env
+/tests/tarayici/veri/
