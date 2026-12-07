@@ -13,13 +13,16 @@ import numpy as np
 import pandas as pd
 
 
-def period_changes(close: pd.Series) -> dict[str, Any]:
+def period_changes(close: pd.Series, points: bool = False) -> dict[str, Any]:
     """Kapanış serisinden farklı dönemlerdeki getiri değişimlerini hesaplar.
 
     NaN değerler atılır, tarihe göre sıralanır. Boş seri için ValueError("boş") verir.
     Dönemler: 1g (bir önceki geçerli gün), 1h (7 takvim günü önce), 1a (1 ay),
     3a (3 ay), ybb (önceki yılın 31 Aralık kapanışı), 1y (1 yıl).
     İlgili tarihte veya öncesinde veri yoksa değer None döner.
+
+    `points=True` (tahvil getirisi gibi yüzde cinsinden seriler): değişim oran değil fark (puan) olarak verilir;
+    getiri 4,00'dan 4,40'a çıkınca +0,40. Oranda taban sıfır ya da eksiyse değer None'dır, farkta hesaplanır.
     """
     if close is None or close.empty:
         raise ValueError("boş")
@@ -37,12 +40,19 @@ def period_changes(close: pd.Series) -> dict[str, Any]:
 
     def _calc_change(target_dt: pd.Timestamp) -> float | None:
         base_val = s.asof(target_dt)
-        if pd.isna(base_val) or base_val <= 0:
+        if pd.isna(base_val):
             return None
-        return float(last_val / float(base_val) - 1.0)
+        return _change(float(base_val))
+
+    def _change(base_val: float) -> float | None:
+        if points:
+            return float(last_val - base_val)
+        if base_val <= 0:
+            return None
+        return float(last_val / base_val - 1.0)
 
     # 1g: bir önceki geçerli kapanış
-    change_1g = float(last_val / float(s.iloc[-2]) - 1.0) if len(s) >= 2 else None
+    change_1g = _change(float(s.iloc[-2])) if len(s) >= 2 else None
 
     # Diğer dönemler (asof ile hedef gün ya da öncesindeki son kapanış)
     change_1h = _calc_change(last_dt - pd.Timedelta(days=7))

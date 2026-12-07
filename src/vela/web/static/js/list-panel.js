@@ -2,7 +2,7 @@
 
 import { buildLists, displayCode, userLists, chooseList, listNameError } from './lists.js';
 import { fetchWatchlists, saveWatchlist, deleteWatchlist, fetchQuotes } from './api.js';
-import { formatPrice, priceDecimals, percent, tone } from './format.js';
+import { formatPrice, priceDecimals, quoteChangeText, tone } from './format.js';
 import { state } from './state.js';
 import { $, span, setStatus, confirmFirst } from './dom.js';
 
@@ -192,10 +192,11 @@ function fillQuotes() {
       change.textContent = '';
       continue;
     }
-    const decimals = priceDecimals(state.bySymbol.get(quote.symbol)?.asset_class);
+    const assetClass = state.bySymbol.get(quote.symbol)?.asset_class;
+    const decimals = priceDecimals(assetClass);
     price.textContent = formatPrice(quote.close, decimals);
     price.title = quote.date ? `Son kapanış: ${quote.date}` : '';
-    change.textContent = quote.change === null ? '' : percent(quote.change, true);
+    change.textContent = quoteChangeText(quote.close, quote.change, assetClass);
     change.className = `degisim ${tone(quote.change)}`.trim();
   }
 }

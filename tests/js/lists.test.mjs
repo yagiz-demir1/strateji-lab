@@ -14,13 +14,14 @@ const SYMBOLS = [
   { symbol: 'GC=F', name: 'Altın (vadeli)', asset_class: 'emtia', indices: [] },
   { symbol: 'USDTRY=X', name: 'USD/TRY', asset_class: 'doviz', indices: [] },
   { symbol: 'XU100.IS', name: 'BIST 100 endeksi', asset_class: 'endeks', indices: [] },
+  { symbol: '^TNX', name: 'ABD 10 yıllık tahvil getirisi', asset_class: 'tahvil', indices: [] },
 ];
 
 test('hazır listeler: sıra, adlar ve üyeler', () => {
   const lists = buildLists(SYMBOLS);
-  assert.deepEqual(lists.map((l) => l.label), ['BIST 30', 'DAX 40', 'NASDAQ 100', 'Emtia', 'Döviz', 'Endeksler']);
+  assert.deepEqual(lists.map((l) => l.label), ['BIST 30', 'DAX 40', 'NASDAQ 100', 'Emtia', 'Döviz', 'Endeksler', 'Tahvil']);
   assert.deepEqual(lists.map((l) => l.symbols.map((s) => s.symbol)),
-    [['THYAO.IS', 'ISCTR.IS'], ['SAP.DE'], ['INTC', 'AAPL'], ['GC=F'], ['USDTRY=X'], ['XU100.IS']]);
+    [['THYAO.IS', 'ISCTR.IS'], ['SAP.DE'], ['INTC', 'AAPL'], ['GC=F'], ['USDTRY=X'], ['XU100.IS'], ['^TNX']]);
   assert.equal(DEFAULT_LIST, 'BIST30');
 });
 

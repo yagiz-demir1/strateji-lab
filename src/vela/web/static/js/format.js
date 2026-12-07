@@ -87,6 +87,21 @@ export function decimal(value, signed = false) {
   return signed && value > 0 ? `+${text}` : text;
 }
 
+/** Dönem değişimi: oran ise "+%1,2"; puan ise (tahvil getirisi) "+0,12". Eksik değer "–". */
+export function changeText(value, unit = 'oran') {
+  return unit === 'puan' ? decimal(value, true) : percent(value, true);
+}
+
+/**
+ * Listedeki günlük değişim yazısı: kapanış ve önceki kapanışa göre oran verilir. Tahvil getirisinde oran yerine
+ * puan farkı yazılır (önceki kapanış = kapanış / (1 + oran)). Değişim yoksa boş metin.
+ */
+export function quoteChangeText(close, change, assetClass) {
+  if (isMissing(change)) return '';
+  if (assetClass !== 'tahvil') return percent(change, true);
+  return decimal(close - close / (1 + change), true);
+}
+
 /** Renk sınıfı: artı "yukari", eksi "asagi", sıfır ve eksik değer boş. */
 export function tone(value) {
   if (isMissing(value) || value === 0) return '';

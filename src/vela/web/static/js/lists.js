@@ -8,6 +8,7 @@ export const LISTS = [
   { key: 'emtia', label: 'Emtia', match: (s) => s.asset_class === 'emtia' },
   { key: 'doviz', label: 'Döviz', match: (s) => s.asset_class === 'doviz' },
   { key: 'endeks', label: 'Endeksler', match: (s) => s.asset_class === 'endeks' },
+  { key: 'tahvil', label: 'Tahvil', match: (s) => s.asset_class === 'tahvil' },
 ];
 
 export const DEFAULT_LIST = 'BIST30';

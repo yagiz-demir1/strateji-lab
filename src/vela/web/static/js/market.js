@@ -1,12 +1,12 @@
-// Piyasa özeti sayfası (06.12): endeksler, döviz, emtia ve politika faizleri tek ekranda.
+// Piyasa özeti sayfası (06.12): endeksler, döviz, emtia, tahvil getirileri (07.12) ve politika faizleri tek ekranda.
 // Hesaplar sunucuda (vela.data.market_summary, G-134). Her grup ayrı istenir: biri gecikirse ötekiler beklemez.
 
 import { fetchMarketGroup, fetchMarketRates } from './api.js';
-import { percent, decimal, tone, isoDay, formatPrice } from './format.js';
+import { changeText, decimal, tone, isoDay, formatPrice } from './format.js';
 import { $, element } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 
-const GROUPS = ['endeksler', 'doviz', 'emtia'];
+const GROUPS = ['endeksler', 'doviz', 'emtia', 'tahvil'];
 const PERIODS = [['1g', '1g'], ['1h', '1h'], ['1a', '1a'], ['3a', '3a'], ['ybb', 'YBB'], ['1y', '1y']];
 const SVG = 'http://www.w3.org/2000/svg';
 const UP = '#26a69a';
@@ -73,8 +73,10 @@ function groupTable(group) {
         showPage(null);
         openSymbol(item.symbol);
       });
-      row.append(element('td', '', formatPrice(item.last, item.last < 10 ? 4 : 2)));
-      for (const [key] of PERIODS) row.append(element('td', tone(item[key]), percent(item[key], true)));
+      // Tahvil getirisi (unit "puan"): son değer yüzde, değişimler puan.
+      const last = item.unit === 'puan' ? `%${decimal(item.last)}` : formatPrice(item.last, item.last < 10 ? 4 : 2);
+      row.append(element('td', '', last));
+      for (const [key] of PERIODS) row.append(element('td', tone(item[key]), changeText(item[key], item.unit)));
       const spark = element('td');
       spark.append(sparkline(item.spark));
       row.append(spark, element('td', 'ad', isoDay(item.last_date)));

@@ -107,3 +107,12 @@ def test_usd_conversion_knows_every_catalog_currency():
         assert currency in FX_SYMBOLS, currency
         assert FX_SYMBOLS[currency][0] in set(df["symbol"])
     assert FX_SYMBOLS["JPY"] == ("JPY=X", True)  # USD/JPY: 1 yen = 1 / kur dolar
+
+
+def test_us_treasury_yields_are_a_separate_asset_class():
+    """07.12: ABD tahvil getirileri (yüzde olarak getiri; fiyat değil) ayrı varlık sınıfı ve grup."""
+    df = load_symbols().set_index("symbol")
+    assert select_symbols(asset_class="tahvil") == ["^IRX", "^FVX", "^TNX", "^TYX"]  # vadeye göre sıralı
+    assert select_symbols(group="tahvil") == select_symbols(asset_class="tahvil")
+    for symbol in select_symbols(asset_class="tahvil"):
+        assert df.loc[symbol, "currency"] == "USD" and "getirisi" in df.loc[symbol, "name"]

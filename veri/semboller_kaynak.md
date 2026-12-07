@@ -42,6 +42,7 @@ Yahoo Finance kodları:
 - Endeksler: `XU100.IS`, `XU030.IS`, `^GDAXI`, `^NDX`, `^GSPC`.
 - Ek endeksler (07.12): `^DJI`, `^RUT`, `^VIX`, `DX-Y.NYB` (dolar endeksi), `^STOXX50E`, `^MDAXI`, `^FTSE`,
   `^N225`, `XBANK.IS`. `^FTSE` GBP, `^N225` JPY cinsindendir.
+- ABD tahvil getirileri (07.12; yüzde cinsinden getiri, fiyat değil): `^IRX` (13 hafta), `^FVX` (5 yıl), `^TNX` (10 yıl), `^TYX` (30 yıl).
 - Vadeli emtialar: `GC=F`, `SI=F`, `PL=F`, `CL=F`, `BZ=F`, `NG=F`, `HG=F`, `ZW=F`, `ZC=F`.
 - Dövizler: `USDTRY=X`, `EURTRY=X`, `GBPTRY=X`, `EURUSD=X`, `GBPUSD=X`, `JPY=X` (USD/JPY; yen → dolar çevrimi için).
 

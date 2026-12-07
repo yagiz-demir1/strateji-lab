@@ -199,3 +199,7 @@ GBPTRY=X,GBP/TRY,doviz,FX,TRY,doviz,Döviz,,Europe/London
 EURUSD=X,EUR/USD,doviz,FX,USD,doviz,Döviz,,Europe/London
 GBPUSD=X,GBP/USD,doviz,FX,USD,doviz,Döviz,,Europe/London
 JPY=X,USD/JPY,doviz,FX,JPY,doviz,Döviz,,Europe/London
+^IRX,ABD 13 haftalık hazine bonosu getirisi,tahvil,CBOE,USD,tahvil,,,America/Chicago
+^FVX,ABD 5 yıllık tahvil getirisi,tahvil,CBOE,USD,tahvil,,,America/Chicago
+^TNX,ABD 10 yıllık tahvil getirisi,tahvil,CBOE,USD,tahvil,,,America/Chicago
+^TYX,ABD 30 yıllık tahvil getirisi,tahvil,CBOE,USD,tahvil,,,America/Chicago
