@@ -158,6 +158,7 @@
         <button type="button" role="tab" id="sekme-kayitli" aria-controls="alt-kayitli" aria-selected="false" class="alt-sekme" data-alt-sekme="kayitli" title="Kayıtlı stratejilerim">Kayıtlılar</button>
         <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme" data-alt-sekme="toplu">Toplu test</button>
         <button type="button" role="tab" id="sekme-param" aria-controls="alt-param" aria-selected="false" class="alt-sekme" data-alt-sekme="param" title="Parametre taraması">Tarama</button>
+        <button type="button" role="tab" id="sekme-portfoy" aria-controls="alt-portfoy" aria-selected="false" class="alt-sekme" data-alt-sekme="portfoy" title="Birden çok strateji aynı hesapta, ortak sermayeyle; birbirine benzeyenler">Portföy</button>
         <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
         <span class="bosluk"></span>
         <label class="alan-etiketi">Dönem
@@ -246,6 +247,30 @@
             <thead></thead>
             <tbody><tr><td class="soluk-not">Henüz tarama yapılmadı.</td></tr></tbody>
           </table>
+        </div>
+      </div>
+      <div id="alt-portfoy" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-portfoy" hidden>
+        <div class="toplu-sol">
+          <div id="portfoy-kollar" class="portfoy-kollar"></div>
+          <div class="toplu-kontroller">
+            <button type="button" id="portfoy-ekle" class="dugme kucuk-dugme">+ Strateji</button>
+            <span class="bosluk"></span>
+            <button type="button" id="portfoy-test-et" class="dugme birincil">▶ Portföy testi</button>
+          </div>
+          <p class="soluk-not">Seçilen stratejiler aynı hesapta, sermayeyi paylaşarak çalışır (pay boşsa eşit). Sadece geliştirme dönemi; her strateji bir deneme sayılır.</p>
+          <div id="portfoy-durum" class="strateji-durum" role="status" data-durum="bos"></div>
+          <div id="portfoy-baslik" class="toplu-baslik"></div>
+          <div id="portfoy-ozet" class="kartlar"></div>
+          <div id="portfoy-notlar" class="strateji-notlar"></div>
+        </div>
+        <div class="tablo-kaydirma portfoy-sag">
+          <table id="portfoy-tablosu" class="veri-tablosu">
+            <thead><tr><th>Strateji</th><th>Nerede</th><th>Pay</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
+            <tbody><tr><td class="soluk-not" colspan="8">Henüz portföy testi yapılmadı.</td></tr></tbody>
+          </table>
+          <h3 class="portfoy-alt-baslik" id="portfoy-korelasyon-baslik" hidden>Benzerlik (günlük getiri korelasyonu)</h3>
+          <table id="portfoy-korelasyon" class="veri-tablosu" hidden></table>
+          <div id="portfoy-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Portföy sermaye eğrileri" hidden></div>
         </div>
       </div>
       <div id="alt-bugun" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-bugun" hidden>
