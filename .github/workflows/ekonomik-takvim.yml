@@ -60,11 +60,11 @@ jobs:
             echo '```'
             echo "### Bugünden önceki son 12 ve sonraki ilk 12 olay"
             echo '```'
-            python - <<'EOF'
+            python - <<'EOF' | tee /dev/stderr
           import csv, datetime
           rows = list(csv.DictReader(open("/tmp/takvim/takvim.csv", encoding="utf-8")))
           today = datetime.date.today().isoformat()
-          past = [r for r in rows if r["date"] < today][-12:]
+          past = [r for r in rows if r["date"] < today][-16:]
           future = [r for r in rows if r["date"] >= today][:12]
           for r in past + future:
               print(f'{r["date"]} {r["time_utc"] or "--:--"} {r["event"]:12} {r["period"]:7} '
