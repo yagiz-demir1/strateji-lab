@@ -143,6 +143,9 @@ export const postStrategyBatch = (code, universe, costBps, assumptions, risk = {
   code, universe, cost_bps: costBps, assumptions, risk,
 });
 
+// 07.12: portföy testi (birden çok strateji aynı hesapta) ve stratejilerin korelasyonu.
+export const postStrategyPortfolio = (payload) => sendJson('POST', '/api/strategy/portfolio', payload);
+
 // G-116: parametre taraması (sadece geliştirme dönemi; her kombinasyon bir deneme sayılır).
 export const postStrategySweep = (payload) => sendJson('POST', '/api/strategy/sweep', payload);
 
