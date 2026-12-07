@@ -40,7 +40,7 @@ def test_click_shows_detail_and_toggle_hides(app):
     assert app.page.locator("#olay-katmani .olay-isareti.bilanco.asagi").count() == 1
     app.page.locator("#olay-katmani .olay-isareti.bilanco.yukari").click()
     text = popup.inner_text()
-    assert "Bilanço" in text and "1,30" in text and "+%18,2" in text
+    assert "Bilanço" in text and "1,30" in text and "1,10" in text and "+%18,2" in text
 
     # Boş yere basınca kapanır.
     app.page.mouse.click(400, 200)

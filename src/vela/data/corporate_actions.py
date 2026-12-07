@@ -22,6 +22,8 @@ from vela.data.filenames import safe_stem
 from vela.data.symbols import get_symbol
 
 EARNINGS_LIMIT = 100  # Yahoo'nun üst sınırı; ~25 yıl çeyreklik
+# Bir temettü fiyatın yarısından büyükse kaynak verisi şüphelidir (ör. TUPRS.IS 2003: eski TL tutarı, %643.957 verim).
+SUSPECT_YIELD_PCT = 50.0
 
 
 def _yfinance_source(symbol: str) -> dict[str, Any]:
@@ -70,12 +72,11 @@ def _price_events(hist: pd.DataFrame | None) -> list[dict[str, Any]]:
         amount = _num(hist["Dividends"].iloc[i]) if "Dividends" in hist else None
         if amount and amount > 0:
             prev = _num(prev_close.iloc[i]) if prev_close is not None else None
-            events.append({
-                "date": _day(ts),
-                "type": "temettu",
-                "amount": amount,
-                "yield_pct": amount / prev * 100 if prev and prev > 0 else None,
-            })
+            yield_pct = amount / prev * 100 if prev and prev > 0 else None
+            event = {"date": _day(ts), "type": "temettu", "amount": amount, "yield_pct": yield_pct}
+            if yield_pct is not None and yield_pct > SUSPECT_YIELD_PCT:
+                event.update(yield_pct=None, suspect=True)
+            events.append(event)
         ratio = _num(hist["Stock Splits"].iloc[i]) if "Stock Splits" in hist else None
         if ratio and ratio > 0 and ratio != 1:
             events.append({"date": _day(ts), "type": "bolunme", "ratio": ratio, "text": split_text(ratio)})

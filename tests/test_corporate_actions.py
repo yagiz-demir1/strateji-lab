@@ -142,3 +142,11 @@ def test_source_currency_wins(tmp_path):
             return {**super().__call__(symbol), "currency": "GBp"}
     result = ca.get_corporate_actions("AAPL", source=Pence(), cache_dir=tmp_path)
     assert result["currency"] == "GBp"
+
+
+def test_implausible_dividend_is_flagged(tmp_path):
+    # TUPRS.IS 2003 (gerçek Yahoo verisi): eski TL tutarı yeni TL fiyatıyla → verim %643.957.
+    hist = history([("2003-04-10", 13.3, 0.0, 0.0), ("2003-04-11", 13.0, 8555.4, 0.0)])
+    result = ca.get_corporate_actions("AAPL", source=FakeSource(hist=hist), cache_dir=tmp_path)
+    [div] = by_type(result, "temettu")
+    assert div["yield_pct"] is None and div["suspect"] is True

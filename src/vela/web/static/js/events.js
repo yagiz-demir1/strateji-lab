@@ -75,7 +75,9 @@ export function detailLines(event, currency) {
   const title = `${NAMES[event.type] ?? event.type} · ${isoDay(event.date)}`;
   if (event.type === 'temettu') {
     const yieldText = isMissing(event.yield_pct) ? '–' : percent(event.yield_pct / 100);
-    return { title, rows: [['Hisse başı', money(event.amount, currency)], ['Verim', yieldText]] };
+    const rows = [['Hisse başı', money(event.amount, currency)], ['Verim', yieldText]];
+    if (event.suspect) rows.push(['Not', 'Kaynak verisi şüpheli']);
+    return { title, rows };
   }
   if (event.type === 'bolunme') {
     const [after, before] = String(event.text).split(':').map(Number);
@@ -85,8 +87,9 @@ export function detailLines(event, currency) {
   return {
     title,
     rows: [
-      ['Hisse başı kâr', money(event.eps_actual, currency)],
-      ['Beklenti', money(event.eps_estimate, currency)],
+      // Hisse başı kârın para birimi fiyatınkinden farklı olabilir (ör. HSBA.L: fiyat peni, kâr dolar): birim yazılmaz.
+      ['Hisse başı kâr', money(event.eps_actual)],
+      ['Beklenti', money(event.eps_estimate)],
       ['Sürpriz', surprise],
     ],
   };

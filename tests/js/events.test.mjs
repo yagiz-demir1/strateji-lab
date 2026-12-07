@@ -67,6 +67,8 @@ test('detailLines: temettü tutarı, para birimi ve verim', () => {
   assert.deepEqual(lines.rows, [['Hisse başı', '0,50 USD'], ['Verim', '%0,5']]);
   const small = detailLines({ date: '2024-05-10', type: 'temettu', amount: 0.0123, yield_pct: null }, 'USD');
   assert.deepEqual(small.rows, [['Hisse başı', '0,0123 USD'], ['Verim', '–']]);
+  const suspect = detailLines({ date: '2003-04-11', type: 'temettu', amount: 8555.4, yield_pct: null, suspect: true }, 'TRY');
+  assert.deepEqual(suspect.rows.at(-1), ['Not', 'Kaynak verisi şüpheli']);
 });
 
 test('detailLines: bölünme oranı ve anlamı', () => {
@@ -84,7 +86,7 @@ test('detailLines: bilanço; eksik değer "–"', () => {
     date: '2024-05-02', type: 'bilanco', eps_actual: 1.3, eps_estimate: 1.2, surprise_pct: 8.33,
   }, 'USD');
   assert.equal(lines.title, 'Bilanço · 02.05.2024');
-  assert.deepEqual(lines.rows, [['Hisse başı kâr', '1,30 USD'], ['Beklenti', '1,20 USD'], ['Sürpriz', '+%8,3']]);
+  assert.deepEqual(lines.rows, [['Hisse başı kâr', '1,30'], ['Beklenti', '1,20'], ['Sürpriz', '+%8,3']]);
   const empty = detailLines({ date: '2024-05-02', type: 'bilanco', eps_actual: null, eps_estimate: null, surprise_pct: null }, 'USD');
   assert.deepEqual(empty.rows, [['Hisse başı kâr', '–'], ['Beklenti', '–'], ['Sürpriz', '–']]);
 });
