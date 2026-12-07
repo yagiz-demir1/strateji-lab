@@ -302,3 +302,26 @@ def test_main_without_changes_writes_no_proposal(repo):
     out_dir = repo / "cikti"
     assert eg.main(["--kok", str(repo), "--cikti", str(out_dir), "--tarih", TODAY], fetch=FakeWeb(saved_pages())) == 0
     assert not (out_dir / "baslik.txt").exists()
+
+
+# --- 07.12: yeni liste ilk kez doldurulurken "çok değişiklik" kuralı uygulanmaz ---------------------------------
+
+
+def test_first_fill_of_a_new_list_is_allowed(repo, monkeypatch):
+    """Kural kurulu bir listenin bozuk kaynaktan korunması içindir; etiketi henüz olmayan liste baştan dolar."""
+    spec = eg.IndexSpec("YENI", "Yeni liste", (6, 6), r"[A-Z]{2,5}", (),
+                        {"group": "nasdaq", "exchange": "NASDAQ", "currency": "USD", "asset_class": "hisse",
+                         "indices": "YENI", "timezone": "America/New_York"}, "")
+    monkeypatch.setitem(eg.INDEXES, "YENI", spec)
+    monkeypatch.setitem(eg.NOTE_UNITS, "YENI", "pay")
+    table = eg._read_rows(repo / "veri" / "semboller.csv")
+    members = [eg.Member(code, f"{code} Inc.") for code in ("AAPL", "MSFT", "QQAA", "QQBB", "QQCC", "QQDD")]
+    change = eg.apply_changes(table, "YENI", eg.Reading(members, "deneme"), FakeWeb({}))
+    by_symbol = {row["symbol"]: row for row in table}
+    assert change.retagged == ["AAPL", "MSFT"] and [s for s, *_ in change.entered] == ["QQAA", "QQBB", "QQCC", "QQDD"]
+    assert "YENI" in by_symbol["AAPL"]["indices"].split(";") and "NASDAQ100" in by_symbol["AAPL"]["indices"].split(";")
+    assert by_symbol["QQAA"]["indices"] == "YENI"
+    # Liste kurulduktan sonra aynı büyüklükte değişiklik reddedilir.
+    others = [eg.Member(code, code) for code in ("AAPL", "MSFT", "QQAA", "ZZAA", "ZZBB", "ZZCC")]
+    with pytest.raises(eg.SourceError, match="çok"):
+        eg.apply_changes(table, "YENI", eg.Reading(others, "deneme"), FakeWeb({}))

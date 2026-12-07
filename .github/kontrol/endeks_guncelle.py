@@ -662,7 +662,10 @@ def apply_changes(rows: list[dict], tag: str, reading: Reading, fetch: Callable[
     current = {row["symbol"] for row in rows if tag in _tags(row)}
     entering = [s for s in wanted if s not in current]  # kaynaktaki sırayla
     leaving = [row["symbol"] for row in rows if row["symbol"] in current - set(wanted)]
-    if len(entering) > len(wanted) / 3:
+    # İlk doldurmada (liste katalogda henüz yokken) hepsi "giren" olur; koruma
+    # yalnız yerleşmiş listelerde anlamlıdır.
+    established = len(current) >= spec.count[0] * 2 / 3
+    if established and len(entering) > len(wanted) / 3:
         raise SourceError(f"{spec.label}: bir seferde çok değişiklik ({len(entering)} giren); kaynak bozuk olabilir.")
 
     for symbol in leaving:
