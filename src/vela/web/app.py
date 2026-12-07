@@ -7,6 +7,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/indicators`: kayıtlı teknik göstergelerin listesi ve tanımları.
 - `GET /api/indicator`: hesaplanmış gösterge değerleri.
 - `GET /api/financials`: şirketin finansal tabloları ve temel oranları.
+- `GET /api/events`: grafikteki işaretler için temettü, bölünme ve bilanço tarihleri (07.12).
 - `GET /api/watchlists`: hazır ve kullanıcı izleme listeleri.
 - `PUT /api/watchlists/{ad}`: kullanıcı listesi kaydeder.
 - `DELETE /api/watchlists/{ad}`: kullanıcı listesi siler.
@@ -49,6 +50,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from vela.data.fundamentals import get_financials
+from vela.data.corporate_actions import get_corporate_actions
 import vela.data.intraday as intraday
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
@@ -253,7 +255,7 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
 
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
                results_db=None, research_proposer=None, research_runner=None, forward_fetch=None,
-               calendar_fetch=None) -> FastAPI:
+               calendar_fetch=None, events_source=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
@@ -264,6 +266,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     research_proposer, research_runner: araştırmanın modeli ve kod çalıştırıcısı (G-099); testlerde sahte,
     yoksa Gemini ve ayrı süreç.
     forward_fetch: ileri test günlüğünü indiren fonksiyon (06.12); testlerde sahte, yoksa GitHub.
+    events_source: temettü, bölünme ve bilanço kaynağı (`get_corporate_actions` biçiminde); testlerde sahte.
     calendar_fetch: ekonomik takvimi indiren fonksiyon (07.12); testlerde sahte, yoksa GitHub.
     """
     results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
@@ -509,6 +512,19 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             )
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
+
+    @app.get("/api/events")
+    def events(symbol: str = Query(...)) -> dict:  # async değil: indirme diğer istekleri bekletmesin
+        """Grafikteki olay işaretleri: temettü, bölünme ve bilanço tarihleri (07.12)."""
+        try:
+            get_symbol(symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
+        cache_dir = Path(store_root) / "olaylar" if store_root is not None else None
+        try:
+            return get_corporate_actions(symbol, source=events_source, cache_dir=cache_dir)
+        except Exception as exc:
+            raise HTTPException(502, f"{symbol} için temettü ve bilanço tarihleri alınamadı: {exc}") from exc
 
     @app.get("/api/watchlists")
     def get_watchlists():

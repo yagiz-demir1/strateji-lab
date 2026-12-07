@@ -41,6 +41,11 @@ export function fetchFinancials(symbol, period = 'annual') {
   return getJson(`/api/financials?${query}`);
 }
 
+export function fetchEvents(symbol) {
+  // 07.12: temettü, bölünme ve bilanço tarihleri (grafikteki işaretler).
+  return getJson(`/api/events?${new URLSearchParams({ symbol })}`);
+}
+
 function errorMessage(body, status) {
   // FastAPI doğrulama hataları (422) liste döndürür; diğerleri metin.
   const detail = body?.detail;

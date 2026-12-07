@@ -141,6 +141,29 @@ def fake_journal() -> str:
     return "\n".join(lines) + "\n"
 
 
+def fake_events_source(ticker: str) -> dict:
+    """`get_corporate_actions`'ın `source` biçiminde sahte olaylar (bütün hisselerde aynı; 07.12).
+
+    Temettü: 2024-05-10 (1,50) ve 2025-05-12 (2,00); bölünme: 2025-06-10 (2:1); bilanço: 2025-02-05 (beklentinin
+    üstünde), 2025-08-06 (altında), 2025-11-05 (tahmin yok) ve gelecekte 2099-02-04. Değerlere `test_olay_isaretleri.py`
+    dayanır.
+    """
+    if ticker in FAILING_SYMBOLS:
+        raise ConnectionError(f"{ticker}: sahte olay kaynağı hatası (test)")
+    days = ["2024-05-09", "2024-05-10", "2025-05-09", "2025-05-12", "2025-06-10"]
+    history = pd.DataFrame({
+        "Close": [100.0, 98.0, 100.0, 99.0, 50.0],
+        "Dividends": [0.0, 1.5, 0.0, 2.0, 0.0],
+        "Stock Splits": [0.0, 0.0, 0.0, 0.0, 2.0],
+    }, index=pd.DatetimeIndex(days))
+    earnings = pd.DataFrame({
+        "EPS Estimate": [1.0, 1.2, 1.1, float("nan")],
+        "Reported EPS": [float("nan"), 1.1, 1.3, 0.9],
+        "Surprise(%)": [float("nan"), -8.33, 18.18, float("nan")],
+    }, index=pd.DatetimeIndex(["2099-02-04", "2025-08-06", "2025-02-05", "2025-11-05"]))
+    return {"history": history, "earnings": earnings}
+
+
 def fake_calendar() -> str:
     """Ekonomik takvim (07.12): bugüne göre iki geçmiş, üç yaklaşan olay; internete çıkılmaz."""
     from datetime import date, timedelta
@@ -168,7 +191,7 @@ class RunningServer:
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
                          research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
-                         calendar_fetch=fake_calendar)
+                         calendar_fetch=fake_calendar, events_source=fake_events_source)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 

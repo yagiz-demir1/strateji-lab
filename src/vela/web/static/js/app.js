@@ -26,6 +26,7 @@ import { setupFinancialControls, loadFinancials } from './financials-view.js';
 import { setupListPanel, followSymbol, renderSymbolList } from './list-panel.js';
 import { setupStrategyPanel } from './strategy.js';
 import { setupDrawings } from './drawings.js';
+import { setupEvents } from './events.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
@@ -78,6 +79,9 @@ chart.priceScale('hacim').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } 
 const drawings = setupDrawings({
   chart, series: candleSeries, container: $('grafik'), formatPrice: (price) => formatPrice(price, state.decimals),
 });
+
+// 07.12: temettü, bölünme ve bilanço işaretleri (events.js).
+const corporateEvents = setupEvents({ chart, host: document.querySelector('.grafik-alani'), toggle: $('olay-isaretleri') });
 
 chart.subscribeCrosshairMove((param) => {
   const index = param.time !== undefined ? state.indexByTime.get(param.time) : undefined;
@@ -133,6 +137,7 @@ async function loadChart() {
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     candleSeries.setData(state.bars);
     drawings.setBars(state.symbol, state.bars);
+    corporateEvents.load(state.symbol, state.bars);
     volumeSeries.setData(state.bars.map((bar, i) => ({
       time: bar.time,
       value: bar.volume,
@@ -154,6 +159,7 @@ async function loadChart() {
     volumeSeries.setData([]);
     state.bars = [];
     drawings.setBars(state.symbol, []);
+    corporateEvents.load(state.symbol, []);
     state.indexByTime = new Map();
     setStatus(error.message, true);
   }

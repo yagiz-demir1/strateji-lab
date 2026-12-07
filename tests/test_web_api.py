@@ -880,3 +880,47 @@ def test_candles_are_cleaned_and_the_chart_says_so(tmp_path, timeframe):
     assert max(closes) / min(closes) < 1.5  # birim kırılması düzeltildi (yoksa ×1000)
     assert all(candle["open"] > 0 for candle in data["candles"])
     assert "Veri uyarısı" in data["warning"] and "fiyat birimi" in data["warning"]
+
+
+# --- Olay işaretleri (07.12): temettü, bölünme, bilanço -----------------------
+
+class FakeEventsSource:
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, symbol):
+        self.calls += 1
+        index = pd.DatetimeIndex(["2024-05-09", "2024-05-10"]).tz_localize("America/New_York")
+        hist = pd.DataFrame({"Close": [100.0, 98.0], "Dividends": [0.0, 1.0], "Stock Splits": [0.0, 0.0]}, index=index)
+        return {"history": hist, "earnings": None, "earnings_error": "yok"}
+
+
+def test_events_endpoint(tmp_path):
+    source = FakeEventsSource()
+    store_root = tmp_path / "depo"
+    client = TestClient(create_app(store_root=store_root, events_source=source))
+    res = client.get("/api/events", params={"symbol": "AAPL"})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["available"] is True
+    assert data["events"] == [{"date": "2024-05-10", "type": "temettu", "amount": 1.0, "yield_pct": 1.0}]
+    assert list((store_root / "olaylar").glob("*.json"))
+    client.get("/api/events", params={"symbol": "AAPL"})
+    assert source.calls == 1
+
+
+def test_events_endpoint_non_stock_and_unknown(tmp_path):
+    source = FakeEventsSource()
+    client = TestClient(create_app(store_root=tmp_path / "depo", events_source=source))
+    assert client.get("/api/events", params={"symbol": "XU100.IS"}).json()["available"] is False
+    assert source.calls == 0
+    assert client.get("/api/events", params={"symbol": "YOKBOYLE"}).status_code == 404
+
+
+def test_events_endpoint_source_error_is_502(tmp_path):
+    def broken(_):
+        raise ConnectionError("ağ yok")
+    client = TestClient(create_app(store_root=tmp_path / "depo", events_source=broken))
+    res = client.get("/api/events", params={"symbol": "AAPL"})
+    assert res.status_code == 502
+    assert "ağ yok" in res.json()["detail"]
