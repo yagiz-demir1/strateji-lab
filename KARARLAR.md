@@ -993,3 +993,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Sadece eklenir:** satır ilk görüldüğü gibi kalır; `first_seen_utc` "o gün biliniyor muydu" için esas (TCMB
   akışında yayın zamanı yok).
 - **Sıklık:** üç saatte bir, gizli depoda ayda ~240 dk (gece işiyle birlikte ~300 dk / 2000).
+
+## 2026-12-08 · Nedensellik adımı: koşullu olasılık, dairesel kaydırmalı p-değeri
+
+- **Ölçü:** P(Y | X) ve taban oran P(Y). Getiri regresyonu yerine olasılık, çünkü Yağız zincirde her adımın ve bütün zincirin olasılığını istiyor; olasılıklar zincirde çarpılıp doğrudan gözlemle karşılaştırılabilir.
+- **Olay eşiği:** önceki 252 işlem gününün uç dilimi (varsayılan %10), o gün hariç. Sabit eşik (ör. −%2) farklı oynaklıktaki semboller ve dönemler için aynı anlama gelmez; kayan dilim geleceğe bakmaz.
+- **p-değeri:** olay dizisi zamanda dairesel kaydırılır (1000 kez, sabit tohum). Olayların kümelenmesi ve sonucun kendi gidişi korunur; rastgele karıştırma kümelenmeyi bozup p'yi olduğundan küçük gösterirdi. Yapay bağsız veride %5 eşiğinde yanlış alarm oranı 60 denemede %3.
+- **Örtüşme:** b günlük pencerede bir olaydan sonraki b gün içindeki olaylar atlanır; aksi halde aynı hareket birkaç kez sayılır ve n şişer.
+- **Bilinen sınır:** düzeltilmiş kapanışlar yüzünden fiyat düzeyi olayı reddedilir. Öngörü gücü nedensellik değildir; ortak bir üçüncü neden (ör. küresel risk iştahı) için endeksten arındırma tek kontroldür.
