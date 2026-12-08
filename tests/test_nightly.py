@@ -1,6 +1,8 @@
 """Gece veri hazırlama 1: bütün sembollerin günlük fiyatları (`vela.data.nightly`; iş akışı gizli `vela-veri` deposunda)."""
 
 import json
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -214,3 +216,56 @@ def test_empty_symbol_list_leaves_stored_files_alone(tmp_path):
     summary = nightly.run(tmp_path, [], fetch=FakeSource({}), today=TODAY)
     assert nightly.exit_code(summary) == 1
     assert ((tmp_path / nightly.PRICES_FILE).read_bytes(), (tmp_path / nightly.SUMMARY_FILE).read_bytes()) == before
+
+
+def test_prepare_writes_the_aligned_table_with_calendar_events(tmp_path):
+    from vela.data import calendar, panel
+
+    takvim = tmp_path / "takvim.csv"
+    calendar.save([calendar.make_row("us_tufe", "2026-12-03")], takvim)
+    out = tmp_path / "gece"
+    data = Path(__file__).resolve().parents[1] / "veri"
+    summary = nightly.prepare(out, ["AAA"], fetch=FakeSource({"AAA": bars("2026-11-02", "2026-12-08")}),
+                              today=TODAY, calendar_path=takvim, rates_dir=data / "faiz", macro_dir=data / "makro")
+    table = panel.read(out / panel.PANEL_FILE)
+    assert table.loc["2026-12-03", "olay:us_tufe"] == 1.0
+    assert table.loc["2026-12-08", "close:AAA"] == bars("2026-11-02", "2026-12-08")["close"].iloc[-1]
+    assert summary["panel"]["error"] == "" and summary["panel"]["events"] == 1
+    assert nightly.exit_code(summary) == 0
+    assert "Hizalanmış tablo" in nightly.report(summary)
+
+
+def test_prepare_reports_a_broken_table_and_keeps_prices(tmp_path):
+    rates = tmp_path / "faiz"
+    rates.mkdir()
+    (rates / "TRY.csv").write_text("date,annual_pct\nbozuk,1\n", encoding="utf-8")
+    summary = nightly.prepare(tmp_path, ["AAA"], fetch=FakeSource({"AAA": bars("2026-11-02", "2026-12-08")}),
+                              today=TODAY, rates_dir=rates, macro_dir=tmp_path)
+    assert summary["panel"]["error"]
+    assert nightly.exit_code(summary) == 1
+    assert "AAA" in nightly.read_prices(tmp_path / nightly.PRICES_FILE)
+
+
+def test_prepare_warns_when_the_calendar_or_external_series_are_missing(tmp_path):
+    out = tmp_path / "gece"
+    summary = nightly.prepare(out, ["AAA"], fetch=FakeSource({"AAA": bars("2026-11-02", "2026-12-08")}),
+                              today=TODAY, calendar_path=tmp_path / "yok.csv", rates_dir=tmp_path / "bos",
+                              macro_dir=tmp_path / "bos")
+    assert "takvim" in summary["panel"]["warning"] and "faiz" in summary["panel"]["warning"]
+    assert nightly.exit_code(summary) == 1
+    assert "uyarısı" in nightly.report(summary)
+
+
+def test_failed_table_removes_the_old_one(tmp_path):
+    from vela.data import panel
+
+    data = Path(__file__).resolve().parents[1] / "veri"
+    nightly.prepare(tmp_path, ["AAA"], fetch=FakeSource({"AAA": bars("2026-11-02", "2026-12-01")}),
+                    today=pd.Timestamp("2026-12-01"), rates_dir=data / "faiz", macro_dir=data / "makro")
+    assert (tmp_path / panel.PANEL_FILE).exists()
+    rates = tmp_path / "faiz"
+    rates.mkdir()
+    (rates / "TRY.csv").write_text("date,annual_pct\nbozuk,1\n", encoding="utf-8")
+    nightly.prepare(tmp_path, ["AAA"], fetch=FakeSource({"AAA": bars("2026-11-02", "2026-12-08")}),
+                    today=TODAY, rates_dir=rates, macro_dir=data / "makro")
+    assert not (tmp_path / panel.PANEL_FILE).exists()

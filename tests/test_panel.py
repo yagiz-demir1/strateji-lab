@@ -1,0 +1,93 @@
+"""Gece veri hazırlama 2: hizalanmış veri tablosu (`vela.data.panel`)."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from vela.data import external, panel
+
+
+def closes(values: dict) -> pd.DataFrame:
+    index = pd.DatetimeIndex(list(values))
+    c = list(values.values())
+    return pd.DataFrame({"open": c, "high": c, "low": c, "close": c, "volume": [1.0] * len(c)}, index=index)
+
+
+@pytest.fixture
+def dirs(tmp_path):
+    rates = tmp_path / "faiz"
+    rates.mkdir()
+    (rates / "TRY.csv").write_text("date,annual_pct\n2026-01-01,40.0\n2026-03-04,45.0\n", encoding="utf-8")
+    macro = tmp_path / "makro"
+    macro.mkdir()
+    return {"rates_dir": rates, "macro_dir": macro}
+
+
+PRICES = {
+    "AAA": closes({"2026-03-02": 10.0, "2026-03-03": 11.0, "2026-03-05": 12.1}),  # 4 Mart tatil
+    "BBB": closes({"2026-03-02": 5.0, "2026-03-03": 5.0, "2026-03-04": 4.0, "2026-03-05": 4.0}),
+}
+
+
+def test_rows_are_business_days_and_closes_are_not_filled(dirs):
+    table = panel.build(PRICES, start="2026-03-02", **dirs)
+    assert list(table.index) == list(pd.bdate_range("2026-03-02", "2026-03-05"))
+    assert np.isnan(table.loc["2026-03-04", "close:AAA"])
+    assert table.loc["2026-03-05", "close:AAA"] == 12.1
+    assert table.loc["2026-03-04", "close:BBB"] == 4.0
+
+
+def test_asof_close_fills_holidays_only_a_few_days(dirs):
+    table = panel.build(PRICES, start="2026-03-02", **dirs)
+    assert panel.asof_close(table, "AAA").loc["2026-03-04"] == 11.0
+    long_gap = panel.build({"AAA": closes({"2026-03-02": 1.0, "2026-03-20": 2.0})}, start="2026-03-02", **dirs)
+    filled = panel.asof_close(long_gap, "AAA", max_fill=5)
+    assert filled.loc["2026-03-09"] == 1.0 and np.isnan(filled.loc["2026-03-10"])
+
+
+def test_returns_skip_days_without_trading(dirs):
+    table = panel.build(PRICES, start="2026-03-02", **dirs)
+    ret = panel.returns(table, "AAA")
+    assert ret.loc["2026-03-03"] == pytest.approx(0.1)
+    assert np.isnan(ret.loc["2026-03-04"])
+    assert ret.loc["2026-03-05"] == pytest.approx(0.1)  # 3 Mart'tan 5 Mart'a, tatil sıfır getiri sayılmaz
+
+
+def test_external_series_are_known_values(dirs):
+    table = panel.build(PRICES, start="2026-03-02", **dirs)
+    assert table.loc["2026-03-03", "faiz:TRY"] == 40.0
+    assert table.loc["2026-03-04", "faiz:TRY"] == 45.0  # karar günü dahil
+    assert table["enflasyon:tufe_tr"].isna().all()  # dosya yok
+    assert {item["name"] for item in external.available()} <= set(table.columns)
+
+
+def test_calendar_events_mark_the_first_business_day(dirs):
+    rows = [{"event": "us_tufe", "date": "2026-03-03"}, {"event": "tr_faiz", "date": "2026-03-01"},  # pazar
+            {"event": "us_tufe", "date": "2026-04-10"},  # tablonun dışında
+            {"event": "us_tufe", "date": "2025-06-11"}]  # tablodan önce: ilk satıra düşmez
+    table = panel.build(PRICES, start="2026-02-27", calendar_rows=rows, **dirs)  # 27 Şubat cuma
+    assert table["olay:us_tufe"].tolist() == [0.0, 0.0, 1.0, 0.0, 0.0]
+    assert table["olay:tr_faiz"].tolist() == [0.0, 1.0, 0.0, 0.0, 0.0]  # pazar → pazartesi
+
+
+def test_earlier_rows_do_not_change_when_later_data_arrives(dirs):
+    """Geleceğe bakmama: D'ye kadarki satırlar D'den sonraki fiyatlardan etkilenmez."""
+    full = panel.build(PRICES, start="2026-03-02", **dirs)
+    cut = {s: df[df.index <= "2026-03-03"] for s, df in PRICES.items()}
+    early = panel.build(cut, start="2026-03-02", **dirs)
+    pd.testing.assert_frame_equal(early, full.loc[:"2026-03-03"], check_freq=False)
+
+
+def test_empty_prices_give_an_empty_table(dirs):
+    assert panel.build({}, **dirs).empty
+
+
+def test_write_and_read_round_trip(dirs, tmp_path):
+    table = panel.build(PRICES, start="2026-03-02", calendar_rows=[{"event": "x", "date": "2026-03-02"}], **dirs)
+    panel.write(table, tmp_path / panel.PANEL_FILE)
+    pd.testing.assert_frame_equal(panel.read(tmp_path / panel.PANEL_FILE), table, check_freq=False)
+
+
+def test_weekend_closes_are_counted():
+    prices = {"AAA": closes({"2026-03-06": 1.0, "2026-03-07": 2.0}), "BBB": closes({"2026-03-08": 3.0})}
+    assert panel.weekend_closes(prices) == 2

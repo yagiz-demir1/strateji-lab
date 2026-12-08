@@ -249,7 +249,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Örnek girdi → çıktı:** faiz kararları `45 (2024-01-26), 50 (2024-03-22), 47.5 (2024-12-27)` → `{"rate": 47.5, "since": "2024-12-27", "previous": 50.0, "change": -2.5}`.
 
-## [ ] G-135: Dış serileri mum tarihlerine oturtmak (`data/external.py`)
+## [x] G-135: Dış serileri mum tarihlerine oturtmak (`data/external.py`)
 
 **Hedef:** Politika faizi, yıllık enflasyon ve reel faiz grafiğin her mum gününde "o gün bilinen" değerle verilsin (geleceğe bakmadan). Grafikte alt panel (Claude) ve ileride strateji kodu bunu kullanacak.
 
@@ -293,8 +293,8 @@ Kalan parçalar taslaktır (ajan bunları almaz); sırası gelince şablona çev
 
 - [x] **1. Bütün sembollerin günlük fiyatı** (`data/nightly.py`): artımlı güncelleme, düzeltilmiş fiyat değişince
   baştan indirme, hata olursa eski satırlar kalır, `ozet.json`'da durum, eskilik ve kalite notları.
-- [ ] **2. Hizalanmış veri tablosu:** her işlem günü için kapanışlar, getiriler, politika faizi ve yayımlanmış
-  enflasyon (G-135 ile birlikte), ekonomik takvim olayları; geleceğe bakmadan (yayın günü).
+- [x] **2. Hizalanmış veri tablosu** (`data/panel.py`, `data/external.py` = G-135): her iş günü için kapanışlar
+  (doldurmasız), politika faizi, yayımlanmış yıllık enflasyon, reel faiz, takvim olayları; gece işi `hizali.parquet` yazar.
 - [ ] **3. Haber başlığı arşivi:** merkez bankası ve şirket duyurularının başlığı, bağlantısı, yayın zamanı; sadece
   sona eklenir, gizli depoda.
 - [ ] **4. Program hazır veriyi indirir:** gizli depodan okumak için salt okunur anahtar gerekir (Yağız'la kurulur).

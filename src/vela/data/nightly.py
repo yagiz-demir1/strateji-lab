@@ -7,11 +7,12 @@ sonuç yine oraya yüklenir.
 Nedensellik testleri ("petrol düşerse THY ne yaptı") bütün sembollerin hazır ve aynı gün güncellenmiş fiyatına
 dayanır; program tek tek indirmek zorunda kalmaz.
 
-Çıktı klasöründe iki dosya:
+Çıktı klasöründe üç dosya:
 - `fiyatlar.parquet`: uzun tablo (`symbol`, `date`, `open`, `high`, `low`, `close`, `volume`); temettü ve bölünme
   düzeltilmiş fiyatlar (programdaki `loader` ile aynı kaynak ve ayar). Temizlenmemiş: temizliği okuyan yapar.
 - `ozet.json`: her sembolün durumu, satır sayısı, ilk ve son günü, eskiyip eskimediği ve veri kalitesi notları
   (`vela.data.quality.clean_prices`). Veri uyarı paneli ve iş akışı özeti bunu okur.
+- `hizali.parquet`: her iş günü için o gün bilinen değerler (`vela.data.panel`, 2. parça).
 
 Kurallar:
 - Kaynak okunamaz ya da boş dönerse o sembolün eski satırları olduğu gibi kalır (durum "hata").
@@ -204,9 +205,11 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
 
 
 def exit_code(summary: dict) -> int:
-    """0: tamam; 1: hiç sembol yok ya da indirilemeyen sembol payı `MAX_FAIL_SHARE`'i aşıyor."""
+    """0: tamam; 1: hiç sembol yok, hizalanmış tablo kurulamadı ya da eksik kuruldu (uyarı) ya da indirilemeyen sembol payı `MAX_FAIL_SHARE`'i
+    aşıyor."""
     total = len(summary["symbols"])
-    if total == 0:
+    info = summary.get("panel", {})
+    if total == 0 or info.get("error") or info.get("warning"):
         return 1
     return 1 if len(summary["failed"]) / total > MAX_FAIL_SHARE else 0
 
@@ -226,16 +229,69 @@ def report(summary: dict) -> str:
             lines.append(f"- {symbol}: {info['note']}")
     noted = [s for s, info in summary["symbols"].items() if info["quality"]]
     lines.append(f"Kalite notu olan sembol: {len(noted)}")
+    if "panel" in summary:
+        info = summary["panel"]
+        lines.append(f"Hizalanmış tablo: HATA {info['error']}" if info["error"] else
+                     f"Hizalanmış tablo: {info['rows']} gün × {info['columns']} sütun ({info['events']} takvim olayı)")
+        if info.get("warning"):
+            lines.append(f"Hizalanmış tablo uyarısı: {info['warning']}")
     return "\n".join(lines)
+
+
+def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None = None,
+            today: pd.Timestamp | None = None, calendar_path: str | Path | None = None,
+            rates_dir=None, macro_dir=None) -> dict:
+    """Bütün gece: fiyatları günceller (`run`), sonra hizalanmış tabloyu (`panel.PANEL_FILE`) yazar.
+
+    Tablo kurulamazsa fiyat dosyası yine de yazılmış olur, eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın);
+    özette `panel.error` hatayı söyler. Verilen takvim dosyası yoksa ya da bütün dış seriler boşsa (faiz ve makro
+    klasörü bulunamadı) tablo yazılır ama `panel.warning` dolar; ikisi de iş akışını kırmızı yapar.
+    """
+    from vela.data import calendar, external, panel
+
+    summary = run(out_dir, symbols, fetch=fetch, today=today)
+    if not summary["symbols"]:
+        return summary
+    target = Path(out_dir) / panel.PANEL_FILE
+    warnings = []
+    try:
+        rows = []
+        if calendar_path is not None:
+            if Path(calendar_path).is_file():
+                rows = calendar.load(calendar_path)
+            else:
+                warnings.append(f"takvim dosyası yok ({calendar_path}); olay sütunu yok")
+        prices = read_prices(Path(out_dir) / PRICES_FILE)
+        table = panel.build(prices, calendar_rows=rows, rates_dir=rates_dir, macro_dir=macro_dir)
+        names = [item["name"] for item in external.available()]
+        if len(table) and table[names].isna().all().all():
+            warnings.append("bütün faiz ve enflasyon sütunları boş (veri/faiz ve veri/makro bulunamadı mı?)")
+        weekend = panel.weekend_closes(prices)
+        if weekend:
+            warnings.append(f"{weekend} hafta sonu tarihli kapanış tabloya girmedi")
+        panel.write(table, target)
+        summary["panel"] = {"rows": int(len(table)), "columns": int(len(table.columns)),
+                            "events": int(sum(c.startswith("olay:") for c in table.columns)), "error": "",
+                            "warning": "; ".join(warnings)}
+    except Exception as error:  # tablo hatası fiyatları bekletmesin; iş akışı kırmızı olur
+        target.unlink(missing_ok=True)
+        summary["panel"] = {"rows": 0, "columns": 0, "events": 0, "error": f"{type(error).__name__}: {error}",
+                            "warning": "; ".join(warnings)}
+    atomic_write_text(Path(out_dir) / SUMMARY_FILE, json.dumps(summary, ensure_ascii=False, indent=1), newline="")
+    return summary
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Bütün sembollerin günlük fiyatlarını günceller (gece veri hazırlama).")
-    parser.add_argument("--dir", default="gece", help="fiyatlar.parquet ve ozet.json klasörü")
+    parser.add_argument("--dir", default="gece", help="fiyatlar.parquet, hizali.parquet ve ozet.json klasörü")
+    parser.add_argument("--takvim", default=None, help="ekonomik takvim (takvim.csv); yoksa tabloda olay sütunu olmaz")
+    parser.add_argument("--faiz", default=None, help="politika faizi klasörü (varsayılan: depodaki veri/faiz)")
+    parser.add_argument("--makro", default=None, help="enflasyon serileri klasörü (varsayılan: depodaki veri/makro)")
     args = parser.parse_args(argv)
     from vela.data.symbols import load_symbols
 
-    summary = run(args.dir, load_symbols()["symbol"].tolist())
+    summary = prepare(args.dir, load_symbols()["symbol"].tolist(), calendar_path=args.takvim,
+                      rates_dir=args.faiz, macro_dir=args.makro)
     print(report(summary))
     return exit_code(summary)
 
