@@ -89,6 +89,7 @@ from vela.web.history_api import register_history_routes, remember
 from vela.web.quotes_api import register_quote_routes
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import register_regime_routes, strategy_regimes
+from vela.validation.monte_carlo import monte_carlo
 from vela.web.research_api import register_research_routes
 from vela.web.scan_api import register_scan_routes
 from vela.web.strategies_api import register_strategy_routes
@@ -800,6 +801,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "risk": risk_summary(body.risk, risk_info, halted, without),
             # 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay; yerel kapanışlardan, geleceğe bakmadan).
             "regimes": strategy_regimes(prices_all["close"], equity, benchmark, positions),
+            # G-137: Monte Carlo (işlem sırası karıştırma ve yeniden örnekleme; sabit tohum).
+            "monte_carlo": monte_carlo(equity, positions),
         }
 
     def read_daily(symbol: str) -> pd.DataFrame:
