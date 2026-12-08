@@ -892,7 +892,7 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 ## 2026-12-08 · Temizlik turu 2: ne yapıldı, ne bilerek yapılmadı (Yağız'ın isteği)
 
 - **Yapılanlar:** ortak atomik kayıt (`data/atomic.atomic_write_text`; Parquet deposu metin yazmadığı için kendi yolunda kalır), günlük veri belleği (`DAILY_MEMORY_MAX = 150`, sembol başına ~0,45 MB), denemelerin tek işlemde yazılması (`log_trials`; ya hepsi ya hiçbiri), test yalıtımı (`tests/helpers.temporary_paths`: programın okuduğu her dosya ayarı listede olmalı, `test_test_isolation.py` denetler), paralel testler.
-- **Paralel testler sadece GitHub'da zorunlu:** `test.yml` `-n auto` ile çalışır. `python -m pytest` yerelde ve ajanda eskisi gibi tek süreçtir (ajan pytest çıktısını okuyor; biçimi değişmesin). Yerelde hız için `python -m pytest -n auto`. Yeni kütüphane: `pytest-xdist` (sadece test).
+- **Paralel testler sadece GitHub'da zorunlu:** `test.yml` `-n auto` ile çalışır. `python -m pytest` yerelde ve ajanda eskisi gibi tek süreçtir (ajan pytest çıktısını okuyor; biçimi değişmesin). Yerelde hız için `python -m pytest -n auto`. Kazanç makineye bağlı: GitHub'da %13 (4 dk 07 sn → 3 dk 35 sn), 4 çekirdekli geliştirme makinesinde 2 kat. Yeni kütüphane: `pytest-xdist` (sadece test).
 - **Bilerek yapılmayanlar:**
   - `src/stratlab` köprüsü silinmedi: Yağız'ın bilgisayarındaki eski kaynak klasörünün (`Projeler\strateji-lab`, #216 sürümü) başlatıcısı hâlâ `python -m stratlab.web` çalıştırıyor.
   - `web/app.py`'deki `create_app` (çok uzun) bölünmedi: davranışı değiştirmeyen büyük bir taşıma, aynı dosyaya dokunan paralel işlerle çakışır; kazancı kullanıcıya görünmez. Yeni yollar zaten kendi modülünde (`register_*_routes`).

@@ -2,5 +2,5 @@
 # Windows başlatıcısı (baslat.ps1) bunu kurmaz, tarayıcı testleri orada atlanır.
 # Tarayıcı olarak bilgisayardaki Chrome kullanılır (GitHub sunucularında hazır); yoksa: python -m playwright install chromium
 playwright~=1.63.0
-# Testleri işlemci çekirdeklerine bölerek çalıştırır (08.12): GitHub'daki testler `-n auto` ile ~2 kat hızlı.
+# Testleri işlemci çekirdeklerine bölerek çalıştırır (08.12): `python -m pytest -n auto`. GitHub'daki testler böyle çalışır.
 pytest-xdist~=3.8
