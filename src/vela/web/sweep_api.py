@@ -9,6 +9,7 @@ sembolde, parametre ızgarasının her kombinasyonuyla dener.
 - Her çalışan kombinasyon bir deneme sayılır (kaynak "ekran").
 - Hesap (`vela.validation.code_sweep.sweep_report`): kombinasyon tablosu, en iyinin deflated Sharpe'ı ve
   kayan pencere (eğitimde seç, sonraki yılda ölç).
+- G-137: sağlamlık haritası (`vela.validation.robustness`): en iyinin komşu değerlerde de çalışıp çalışmadığı.
 """
 
 import itertools
@@ -23,6 +24,7 @@ from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_grid
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.code_sweep import sweep_report
+from vela.validation.robustness import robustness_map
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, measure_currency, measured,
                                   usd_window)
 from vela.web.history_api import remember
@@ -111,6 +113,8 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                     short_notes.append(short_note)
         notes += [text for text in (cost_note([body.symbol], body.assumptions), *short_notes) if text]
         report = sweep_report(result["results"], close, cost_bps=cost_bps, options=options, risk_free=risk_free)
+        robustness = robustness_map(report["combos"], {name: list(dict.fromkeys(values)) for name, values in body.grid.items()},
+                                    benchmark_sharpe=report["benchmark"]["sharpe"])
         info, real_note = inflation_between(close.index[0], close.index[-1], measure_currency(body.symbol, body.assumptions))
         real = None
         if info is None:
@@ -146,6 +150,7 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "notes": notes,
             "real": real,
             **report,
+            "robustness": robustness,
             "lookahead": len(result["lookahead"]) > 0,
             "trials": count_trials(results_db, "gelistirme", source="ekran"),
             "history_id": history_id,

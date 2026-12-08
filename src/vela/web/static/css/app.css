@@ -427,6 +427,21 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .toplu-sol code { color: var(--ikincil); }
 .pencere-listesi { margin: 0; padding-left: 16px; color: var(--ikincil); font-size: 12px; font-variant-numeric: tabular-nums; }
 .pencere-listesi li.iyi { color: var(--yukari); }
+/* G-137: parametre sağlamlık haritası (renk: en iyinin Sharpe'ını koruma oranı) */
+.param-harita { margin-bottom: 12px; }
+.param-harita[hidden] { display: none; }
+.harita-baslik { display: flex; align-items: center; gap: 10px; color: var(--ikincil); font-size: 12px; margin-bottom: 6px; }
+.harita-tablosu { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.harita-tablosu th { color: var(--soluk); font-weight: normal; padding: 3px 6px; text-align: right; }
+.harita-tablosu td { min-width: 44px; padding: 4px 6px; text-align: right; border: 1px solid var(--panel); color: #fff; }
+.harita-tablosu td.h3 { background: rgba(38, 166, 154, 0.75); }
+.harita-tablosu td.h2 { background: rgba(38, 166, 154, 0.4); }
+.harita-tablosu td.h1 { background: rgba(38, 166, 154, 0.15); }
+.harita-tablosu td.h0 { background: rgba(239, 83, 80, 0.35); }
+.harita-tablosu td.bos { color: var(--soluk); }
+.harita-tablosu td[data-en-iyi] { outline: 2px solid #fff; outline-offset: -2px; }
+.harita-tablosu td[data-saglam]::before { content: '◆ '; }
+.harita-aciklama { margin: 6px 0 0; color: var(--soluk); font-size: 11px; }
 
 /* Sonuç geçmişi sayfası (G-117) */
 .arastirma-baslik-satiri .bosluk { flex: 1; }

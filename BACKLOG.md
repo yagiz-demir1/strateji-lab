@@ -285,6 +285,25 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-137: Parametre sağlamlık haritası (`validation/robustness.py`, Yağız 08.12)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Parametre taramasında en iyi ayarın komşu değerlerde de çalışıp çalışmadığını (aşırı uyum) tek skorda ve ısı haritasında görmek.
+
+**Bitme şartı (test):**
+- Komşu: her parametrede ızgarada en çok bir adım uzak kombinasyon. Skor = komşuların en iyinin Sharpe'ını koruma oranının ortalaması (0–1'e kırpılır, hata veren komşu 0) × 100; ≥70 "sağlam", ≥40 "orta", altı "kırılgan"; en iyi Sharpe ≤ 0 ise 0; komşu yoksa skor yok (`tests/test_robustness.py`)
+- Sağlam bölge: kendisi ve komşularının ortalama Sharpe'ı en yüksek kombinasyon; tek sivri tepe yerine plato seçilir
+- Isı haritası: her parametre çifti için Sharpe tablosu, diğer parametreler en iyinin değerinde; tek parametrede tek satır; ızgarada olmayan ya da hata veren hücre boş
+- `POST /api/strategy/sweep` yanıtında `robustness`; her kombinasyon yine bir deneme sayılır (`tests/test_robustness.py`)
+- Tarama sekmesinde "Sağlamlık" kartı, ısı haritası (en iyi ve sağlam bölge işaretli) ve "Komşular" düğmesi (koddaki değerlerin ±%20 ve ±%40'ı) (`tests/js/sweep-grid.test.mjs`, `tests/tarayici/test_strateji_paneli.py`)
+
+**Dokunulacak dosyalar:** `src/vela/validation/robustness.py`, `src/vela/web/sweep_api.py`, `src/vela/web/static/{index.html,css/app.css,js/strategy-sweep.js,js/sweep-grid.js}`, testler
+
+**Kapsam dışı:** Hazır stratejilerin ızgaralı araştırması (`validation/sweep.py`), toplu testte sağlamlık, geçmiş kaydının alanları (`results/history.py`).
+
+**Örnek girdi → çıktı:** `n=10,20,30` Sharpe 0,2 / 1,0 / 0,2 → en iyi n=20, skor 20 "kırılgan"; 0,9 / 1,0 / 0,9 → skor 90 "sağlam".
+
 ## Gece veri hazırlama (2026-12-08, Yağız onayı: "1. ve 2. adımları atalım"; GitHub'da, veri gizli)
 
 Nedenselliğin (Faz 3–4) ön şartı: her iş günü gece veriler toplanır ve "o gün bilinen" değerlerle hizalanır.

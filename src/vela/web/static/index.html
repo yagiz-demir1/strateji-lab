@@ -242,6 +242,7 @@
           <div class="toplu-kontroller">
             <input id="param-izgara" class="kucuk-kontrol izgara" type="text" spellcheck="false" autocomplete="off" placeholder="hizli=10,20,30; yavas=50:200:50" aria-label="Parametre ızgarası">
             <button type="button" id="param-oner" class="dugme" title="Koddaki parametrelerden öneri yaz">Öner</button>
+            <button type="button" id="param-komsu" class="dugme" title="Koddaki değerlerin ±%20 ve ±%40 komşularını yaz (sağlamlık haritası)">Komşular</button>
             <button type="button" id="param-tara" class="dugme birincil">▶ Tara</button>
           </div>
           <p id="param-aciklama" class="soluk-not">Parametreleri ";" ile ayır. Liste: <code>hizli=10,20,30</code>. Aralık: <code>yavas=50:200:50</code> (başlangıç:bitiş:adım). Grafikteki sembolde, sadece geliştirme döneminde denenir; her kombinasyon bir deneme sayılır.</p>
@@ -251,6 +252,7 @@
           <div id="param-notlar" class="strateji-notlar"></div>
         </div>
         <div class="tablo-kaydirma">
+          <div id="param-harita" class="param-harita" hidden></div>
           <table id="param-tablosu" class="veri-tablosu">
             <thead></thead>
             <tbody><tr><td class="soluk-not">Henüz tarama yapılmadı.</td></tr></tbody>
