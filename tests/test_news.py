@@ -117,3 +117,44 @@ def test_every_source_is_an_official_https_feed():
     for code, source in news.SOURCES.items():
         assert source["url"].startswith("https://"), code
         assert source["title"] and source["country"], code
+
+
+def test_declared_encoding_is_respected():
+    data = '<?xml version="1.0" encoding="ISO-8859-1"?><rss><channel><item><title>Café crème ç</title>' \
+           '<link>https://x/1</link></item></channel></rss>'
+    assert news.parse_feed(data.encode("iso-8859-1"))[0]["title"] == "Café crème ç"
+    assert news.parse_feed(data)[0]["title"] == "Café crème ç"  # metin olarak da
+
+
+def test_atom_link_before_the_rss_link_and_guid_fallback():
+    text = ('<rss xmlns:atom="http://www.w3.org/2005/Atom"><channel>'
+            '<item><title>T</title><atom:link href="https://z" rel="self"/><link>https://a</link></item>'
+            '<item><title>G</title><guid>https://g</guid></item>'
+            '<item><title>Y</title><guid isPermaLink="false">https://y</guid></item></channel></rss>')
+    assert [item["url"] for item in news.parse_feed(text)] == ["https://a", "https://g"]
+
+
+def test_html_entities_do_not_break_the_feed():
+    text = "<rss><channel><item><title>a&nbsp;b &rsquo;c&rsquo; &amp; d</title><link>https://x</link></item></channel></rss>"
+    assert news.parse_feed(text)[0]["title"] == "a b ’c’ & d"
+
+
+def test_time_without_zone_is_left_empty():
+    text = ('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" '
+            'xmlns:dc="http://purl.org/dc/elements/1.1/"><item><title>X</title><link>https://x</link>'
+            '<dc:date>2025-12-19T12:05:00</dc:date></item></rdf:RDF>')
+    assert news.parse_feed(text)[0]["published_utc"] == ""
+
+
+def test_xhtml_atom_title_is_read():
+    text = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title type="xhtml">'
+            '<div xmlns="http://www.w3.org/1999/xhtml">Decision <b>now</b></div></title>'
+            '<link href="https://e"/></entry></feed>')
+    assert news.parse_feed(text)[0]["title"] == "Decision now"
+
+
+def test_feed_without_readable_items_counts_as_failed(tmp_path):
+    summary = news.run(tmp_path / "h.csv", fetch=lambda url: "<rss><channel></channel></rss>", now=NOW,
+                       sources=["fed"])
+    assert summary["failed"] == {"fed": "akışta okunabilen başlık yok"}
+    assert news.exit_code(summary) == 1

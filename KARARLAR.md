@@ -963,3 +963,13 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Eksik kurulum kırmızıdır:** takvim inmezse ya da bütün faiz/enflasyon sütunları boşsa tablo yazılır ama iş akışı kırmızı olur;
   tablo kurulamazsa eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın).
 - G-135 Gemini'nin göreviydi; ajan beklemede olduğu ve tablo buna dayandığı için Claude yaptı (kabul testi aynen).
+
+## 2026-12-08 · Haber başlığı arşivi: sadece resmi kaynak, sadece başlık
+
+- **Neden şimdi:** ücretsiz kaynaklar geçmiş başlıkları vermez; arşiv ancak bugünden itibaren birikir.
+- **Kaynaklar:** TCMB (basın duyuruları, PPK), Fed, ECB, BoE, BoJ, EIA (enerji). Hepsi kurumların kendi RSS/Atom akışı.
+  Uygulama ileride topluluğa açılacak (Yağız, 08.12): haber sitelerinin içeriği dağıtılmaz; sadece başlık, bağlantı,
+  zaman saklanır, metin saklanmaz. Şirket duyuruları (KAP) programla sorgulamayı engellediği için yok.
+- **Sadece eklenir:** satır ilk görüldüğü gibi kalır; `first_seen_utc` "o gün biliniyor muydu" için esas (TCMB
+  akışında yayın zamanı yok).
+- **Sıklık:** üç saatte bir, gizli depoda ayda ~240 dk (gece işiyle birlikte ~300 dk / 2000).

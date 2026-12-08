@@ -27,6 +27,7 @@ from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
+from html.entities import name2codepoint
 from pathlib import Path
 
 from vela.data.atomic import atomic_write_text
@@ -50,7 +51,8 @@ SOURCES = {
             "url": "https://www.eia.gov/rss/todayinenergy.xml"},
 }
 
-Fetch = Callable[[str], str]
+Fetch = Callable[[str], bytes | str]
+XML_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
 
 
 def _local(tag: str) -> str:
@@ -66,7 +68,36 @@ def _child(element, name: str):
 
 def _text(element, name: str) -> str:
     child = _child(element, name)
-    return (child.text or "").strip() if child is not None else ""
+    return "".join(child.itertext()).strip() if child is not None else ""
+
+
+def _rss_link(item) -> str:
+    """RSS öğesinin bağlantısı: ad alanı olmayan, metni dolu ilk `<link>` (önündeki `atom:link` değil); yoksa
+    kalıcı `<guid>`, o da yoksa bir `href`."""
+    for child in item:
+        if child.tag == "link" and (child.text or "").strip():
+            return child.text.strip()
+    for child in item:
+        if _local(child.tag) == "link" and "}" in str(child.tag) and child.text and child.text.strip():
+            return child.text.strip()  # RSS 1.0: bütün öğeler ad alanında
+    guid = _child(item, "guid")
+    if guid is not None and (guid.text or "").strip().startswith("http") and guid.get("isPermaLink", "true") != "false":
+        return guid.text.strip()
+    for child in item:
+        if _local(child.tag) == "link" and child.get("href"):
+            return child.get("href").strip()
+    return ""
+
+
+def _html_entities(data: bytes) -> bytes:
+    """XML'in tanımadığı HTML adlı karakterleri (`&nbsp;`, `&rsquo;`) sayıya çevirir; yoksa bütün akış düşerdi."""
+    def replace(match):
+        name = match.group(1).decode("ascii")
+        if name in XML_ENTITIES or name not in name2codepoint:
+            return match.group(0)
+        return f"&#{name2codepoint[name]};".encode("ascii")
+
+    return re.sub(rb"&([A-Za-z][A-Za-z0-9]*);", replace, data)
 
 
 def _utc(value: str) -> str:
@@ -81,8 +112,8 @@ def _utc(value: str) -> str:
             moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
         except ValueError:
             return ""
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
+    if moment.tzinfo is None:  # saat dilimi yazmayan zaman yanlış saate düşer; first_seen_utc yeter
+        return ""
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -91,10 +122,16 @@ def _clean_title(raw: str) -> str:
     return title[:MAX_TITLE]
 
 
-def parse_feed(text: str) -> list[dict]:
-    """RSS 2.0, RSS 1.0 (RDF) ya da Atom → [{"title", "url", "published_utc"}]; akış değilse `ValueError`."""
+def parse_feed(data: bytes | str) -> list[dict]:
+    """RSS 2.0, RSS 1.0 (RDF) ya da Atom → [{"title", "url", "published_utc"}]; akış değilse `ValueError`.
+
+    Bayt verilirse karakter kodlaması XML bildiriminden okunur (ISO-8859-1, Shift_JIS akışları bozulmaz).
+    """
+    raw = data.encode("utf-8") if isinstance(data, str) else data
+    if isinstance(data, str):  # metin zaten çözülmüş: bildirimdeki kodlama bir daha uygulanmasın
+        raw = re.sub(rb"^(\s*<\?xml[^>]*?)\s+encoding=([\"'])[^\"']*\2", rb"\1", raw, count=1)
     try:
-        root = ET.fromstring(text.encode("utf-8") if isinstance(text, str) else text)
+        root = ET.fromstring(_html_entities(raw))
     except ET.ParseError as error:
         raise ValueError(f"akış okunamadı: {error}") from error
     kind = _local(root.tag)
@@ -105,7 +142,7 @@ def parse_feed(text: str) -> list[dict]:
         name = _local(element.tag)
         if name == "item":
             title = _clean_title(_text(element, "title"))
-            url = _text(element, "link")
+            url = _rss_link(element)
             published = _utc(_text(element, "pubDate") or _text(element, "date"))
         elif name == "entry":
             title = _clean_title(_text(element, "title"))
@@ -154,13 +191,13 @@ def save(rows: list[dict], path: str | Path) -> None:
     atomic_write_text(path, buffer.getvalue(), newline="")
 
 
-def default_fetch(url: str) -> str:
+def default_fetch(url: str) -> bytes:
     request = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 (sabit resmi adresler)
         data = response.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("akış çok büyük")
-    return data.decode("utf-8", errors="replace")
+    return data
 
 
 def run(path: str | Path, *, fetch: Fetch | None = None, now: str | None = None,
@@ -178,6 +215,9 @@ def run(path: str | Path, *, fetch: Fetch | None = None, now: str | None = None,
             failed[code] = f"{type(error).__name__}: {error}"[:300]
             continue
         counts[code] = len(items)
+        if not items:  # akış okundu ama hiç başlık çıkmadı: biçim değişmiş olabilir, sessiz kalmasın
+            failed[code] = "akışta okunabilen başlık yok"
+            continue
         found.extend({"source": code, **item} for item in items)
     rows = merge(old, found, now=now)
     if len(rows) != len(old) or not Path(path).is_file():
