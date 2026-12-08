@@ -41,6 +41,7 @@ import mimetypes
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -111,6 +112,11 @@ REFRESH_AFTER = timedelta(hours=6)
 # Aynı sembolün süren indirmesi en fazla bu kadar beklenir (indirme takılırsa istekler sonsuza kadar beklemesin).
 LOCK_WAIT_SECONDS = 120
 REFRESH_HOURLY_AFTER = timedelta(hours=1)
+# Çok sembollü sayfalarda (tarayıcı, piyasa bakışı, fiyat sütunları, toplu/portföy testi, alarmlar, durum)
+# eskimiş semboller en fazla bu kadarı aynı anda indirilir (08.12 optimizasyon; önce tek tek indiriliyordu).
+PREFETCH_WORKERS = 6
+# Ön indirmede alınan hata en fazla bu kadar saniye hatırlanır (aynı isteğin döngüsü için; sonra yeniden denenir).
+PREFETCH_ERROR_SECONDS = 60
 
 SYMBOL_FIELDS = ("symbol", "name", "group", "exchange", "currency", "asset_class", "sector", "indices")
 
@@ -311,8 +317,17 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         path = store_path(symbol, "1h", root=store_root)
         return path.is_file() and time.time() - path.stat().st_mtime < REFRESH_HOURLY_AFTER.total_seconds()
 
+    # Ön indirmede (prefetch_daily) hata veren semboller: aynı isteğin döngüsü onları bir daha indirmeye
+    # çalışmasın diye hata bir kez hatırlanır ve ilk okumada kullanılır (sonraki istek yeniden dener).
+    prefetch_errors: dict[str, tuple[float, str]] = {}  # sembol → (an, hata); en fazla PREFETCH_ERROR_SECONDS
+    prefetch_guard = threading.Lock()
+
     def download(symbol: str) -> str | None:
         """Sembolü indirip depoya yazar. Döner: hata mesajı ya da None."""
+        with prefetch_guard:
+            remembered = prefetch_errors.pop(symbol, None)
+        if remembered is not None and time.monotonic() - remembered[0] < PREFETCH_ERROR_SECONDS:
+            return remembered[1]
         end = (today() + timedelta(days=1)).isoformat()  # [start, end): bugün dahil
         result = update_store([symbol], HISTORY_START, end, source=source, root=store_root)
         return result["hatalar"].get(symbol)
@@ -337,6 +352,43 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             return _read_or_download_locked(symbol, timeframe)
         finally:
             lock.release()
+
+    def prefetch_daily(symbols) -> None:
+        """Eskimiş (ya da depoda olmayan) günlük verileri aynı anda indirir; sonra her sembol depodan okunur.
+
+        Sonuç değişmez: okuma yine `read_or_download` ile yapılır, sadece bekleme kısalır. Hata veren sembolün
+        hatası, aynı istekteki okumada kullanılmak üzere bir kez hatırlanır (iki kez indirilmez).
+        """
+        stale = []
+        for symbol in dict.fromkeys(symbols):
+            try:
+                get_symbol(symbol)
+            except KeyError:
+                continue
+            if not is_fresh(symbol):
+                stale.append(symbol)
+        if len(stale) < 2:
+            return
+
+        def fetch(symbol: str) -> None:
+            lock = symbol_lock(symbol)
+            if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
+                return  # başka istek indiriyor; döngü onu bekler
+            try:
+                if is_fresh(symbol):
+                    return
+                try:
+                    error = download(symbol)
+                except Exception as exc:  # beklenmeyen hata da sadece bu sembolü etkiler
+                    error = str(exc)
+                if error is not None:
+                    with prefetch_guard:
+                        prefetch_errors[symbol] = (time.monotonic(), error)
+            finally:
+                lock.release()
+
+        with ThreadPoolExecutor(max_workers=min(PREFETCH_WORKERS, len(stale))) as pool:
+            list(pool.map(fetch, stale))
 
     def read_clean_candles(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
         """Grafiğin gördüğü mumlar (göstergeler bunlarla hesaplanır, G-078) ve varsa uyarı."""
@@ -730,29 +782,31 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                              proposer_factory=research_proposer, runner=research_runner)
-    register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d"), store_root=store_root)
+    register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d"), store_root=store_root,
+                         prefetch=prefetch_daily)
     register_strategy_routes(app, check_own_page=check_own_page)
     register_compare_routes(app, check_own_page=check_own_page,  # 07.12: tek sembolde strateji karşılaştırması
                             run_single=lambda request, payload: strategy_test(request, StrategyTest(**payload)))
     register_batch_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
-                          runner=research_runner)
+                          runner=research_runner, prefetch=prefetch_daily)
     register_sweep_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page)
     register_portfolio_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
-                              runner=research_runner)  # 07.12: portföy testi ve korelasyon
+                              runner=research_runner, prefetch=prefetch_daily)  # 07.12: portföy testi ve korelasyon
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
-    register_quote_routes(app, read_daily=read_daily)
-    register_market_routes(app, read_daily=read_daily)  # 06.12: piyasa özeti
+    register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
+    register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
     register_forward_routes(app, fetch=forward_fetch)  # 06.12: ileri test günlüğü
     register_paper_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 07.12: kağıt işlem
                           runner=research_runner, clock=paper_clock)
     register_calendar_routes(app, fetch=calendar_fetch)  # 07.12: Haberler → ekonomik takvim
     register_regime_routes(app, read_daily=read_daily)  # 07.12: piyasa rejimi bölgeleri
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
-    register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page)  # 06.12: alarmlar
+    register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 06.12: alarmlar
+                          prefetch=prefetch_daily)
     register_custom_indicator_routes(app, check_own_page=check_own_page, read_candles=read_clean_candles,
                                      valid_timeframes=VALID_TIMEFRAMES)  # 06.12: kendi göstergeleri
     register_status_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # G-130: bugünkü durum
-                           runner=research_runner)
+                           runner=research_runner, prefetch=prefetch_daily)
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

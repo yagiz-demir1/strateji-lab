@@ -43,6 +43,7 @@ def _with_text(alarm: dict) -> dict:
 
 
 def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
+                          prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None]) -> None:
     @app.get("/api/alarms")
     def alarm_list() -> dict:
@@ -76,6 +77,7 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         frames: dict[str, pd.DataFrame] = {}
         errors: dict[str, str] = {}
         new_events = 0
+        prefetch([a["symbol"] for a in active])  # eskimiş semboller aynı anda indirilir (08.12)
         for alarm in active:
             symbol = alarm["symbol"]
             try:

@@ -33,7 +33,8 @@ def summary_row(symbol: str, prices: pd.DataFrame) -> dict:
     return {**row, **period_changes(close, points=points), "spark": [value for _, value in sparkline(close)]}
 
 
-def register_market_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame]) -> None:
+def register_market_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
+                           prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     cache: dict[str, tuple[float, dict]] = {}
     guard = threading.Lock()
 
@@ -54,7 +55,11 @@ def register_market_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         if group not in GROUPS:
             raise HTTPException(400, f"Bilinmeyen grup: {group}. Geçerli: {', '.join(GROUPS)}")
         rows = []
-        for symbol in select_symbols(group=group):
+        symbols = select_symbols(group=group)
+        with guard:
+            due = [s for s in symbols if not (s in cache and time.monotonic() - cache[s][0] < CACHE_SECONDS)]
+        prefetch(due)  # eskimiş semboller aynı anda indirilir (08.12)
+        for symbol in symbols:
             with guard:
                 cached = cache.get(symbol)
             if cached and time.monotonic() - cached[0] < CACHE_SECONDS:

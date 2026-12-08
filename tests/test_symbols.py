@@ -130,3 +130,49 @@ def test_validation_errors(tmp_path):
     p4.write_text(rows, encoding="utf-8")
     with pytest.raises(ValueError, match="Geçersiz varlık sınıfı"):
         load_symbols(path=p4)
+
+
+# --- 08.12 optimizasyon: sembol dosyası her istekte yeniden okunmaz ---
+
+def _write_symbols(path, rows):
+    header = "symbol,name,group,exchange,currency,asset_class,sector,indices,timezone\n"
+    path.write_text(header + "".join(rows), encoding="utf-8")
+
+
+def test_symbol_file_is_read_once_until_it_changes(tmp_path, monkeypatch):
+    import os
+    import pandas as pd
+    from vela.data import symbols as symbols_module
+
+    path = tmp_path / "semboller.csv"
+    _write_symbols(path, ["AAA,Aaa,bist,BIST,TRY,hisse,,BIST30,Europe/Istanbul\n"])
+    reads = []
+    real_read_csv = pd.read_csv
+    monkeypatch.setattr(symbols_module.pd, "read_csv", lambda *a, **k: reads.append(1) or real_read_csv(*a, **k))
+
+    assert symbols_module.get_symbol("AAA", path)["name"] == "Aaa"
+    assert symbols_module.load_symbols(path)["symbol"].tolist() == ["AAA"]
+    assert symbols_module.select_symbols(index="BIST30", path=path) == ["AAA"]
+    assert len(reads) == 1  # üç çağrı, tek okuma
+
+    _write_symbols(path, ["AAA,Aaa,bist,BIST,TRY,hisse,,BIST30,Europe/Istanbul\n",
+                          "BBB,Bbb,bist,BIST,TRY,hisse,,,Europe/Istanbul\n"])
+    os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000_000))
+    assert symbols_module.load_symbols(path)["symbol"].tolist() == ["AAA", "BBB"]  # dosya değişince yeniden
+    assert len(reads) == 2
+
+
+def test_cached_symbols_cannot_be_changed_by_a_caller(tmp_path):
+    from vela.data.symbols import get_symbol, load_symbols
+
+    path = tmp_path / "semboller.csv"
+    _write_symbols(path, ["AAA,Aaa,bist,BIST,TRY,hisse,,BIST30;BIST100,Europe/Istanbul\n"])
+    table = load_symbols(path)
+    table.loc[0, "name"] = "değişti"
+    table.loc[0, "indices"].append("X")
+    info = get_symbol("AAA", path)
+    info["indices"].append("Y")
+    info["name"] = "değişti"
+    again = get_symbol("AAA", path)
+    assert again["name"] == "Aaa" and again["indices"] == ["BIST30", "BIST100"]
+    assert load_symbols(path).loc[0, "indices"] == ["BIST30", "BIST100"]

@@ -889,6 +889,13 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Neden:** açıklanabilir ve geleceğe bakmaz; nedensellik aşamasında rejim bir koşul olarak kullanılabilir. Eşikler sabit, veriye göre ayarlanmadı (aşırı uyum olmasın).
 - **Alternatifler:** gizli Markov modeli ya da kümeleme (açıklaması zor, geçmişe göre yeniden etiketler), ADX ile trend gücü (yön için ayrıca kural gerekir), oynaklık rejimi (ileride ayrı bir eksen olarak eklenebilir).
 
+## 2026-12-08 · Semboller aynı anda indirilir (optimizasyon)
+
+- **Karar:** Çok sembollü isteklerde eskimiş (6 saatten eski ya da depoda olmayan) günlük veriler önce aynı anda indirilir (`PREFETCH_WORKERS = 6`), sonra eskisi gibi sembol sembol depodan okunur. Hesaplar ve sonuçlar değişmez.
+- **Neden 6:** Yahoo'yu sıkıştırmadan bekleme süresini ~5'te 1'e indirir; yfinance'in kendi çoklu indirmesi de iş parçacığı kullanır.
+- **Hata:** ön indirmede hata veren sembolün hatası 60 sn boyunca bir kez hatırlanır; aynı isteğin döngüsü onu ikinci kez indirmeye çalışmaz. Sonraki istek yeniden dener.
+- **Sembol dosyası:** (yol, değişme zamanı, boyut) anahtarıyla bellekte; dosya değişince yeniden okunur, çağıran hep kopya alır.
+
 ## 2026-12-08 · BIST finansal tabloları İş Yatırım'dan
 
 - Yahoo'da BIST tabloları eksik ve eski (THYAO'da son kayıt 2022). İş Yatırım'ın mali tablo verisi anahtarsız, KAP'a gönderilen tabloların aynısı ve güncel (2026 9 ay dahil). `.IS` hisselerinde önce İş Yatırım, okunamazsa Yahoo.

@@ -1,6 +1,7 @@
 """Fiyat verisi indirme ve yerel önbellek katmanı (G-010, G-046)."""
 
 import json
+import threading
 import math
 import os
 from collections.abc import Callable
@@ -51,6 +52,7 @@ def _read_coverage(meta_path: Path, cached: pd.DataFrame) -> tuple[pd.Timestamp,
 
 _CSV_MEMO: dict[tuple, pd.DataFrame] = {}
 _CSV_MEMO_MAX = 64
+_CSV_MEMO_LOCK = threading.Lock()  # web sunucusu sembolleri aynı anda indirir (08.12)
 
 
 def _read_cache_csv(cache_path: Path) -> pd.DataFrame:
@@ -62,12 +64,14 @@ def _read_cache_csv(cache_path: Path) -> pd.DataFrame:
     """
     stat = cache_path.stat()
     key = (str(cache_path.resolve()), stat.st_mtime_ns, stat.st_size)
-    frame = _CSV_MEMO.get(key)
+    with _CSV_MEMO_LOCK:
+        frame = _CSV_MEMO.get(key)
     if frame is None:
         frame = pd.read_csv(cache_path, index_col=0, parse_dates=True, float_precision="round_trip")
-        if len(_CSV_MEMO) >= _CSV_MEMO_MAX:
-            _CSV_MEMO.pop(next(iter(_CSV_MEMO)))
-        _CSV_MEMO[key] = frame
+        with _CSV_MEMO_LOCK:
+            while len(_CSV_MEMO) >= _CSV_MEMO_MAX:
+                _CSV_MEMO.pop(next(iter(_CSV_MEMO)))
+            _CSV_MEMO[key] = frame
     return frame.copy()
 
 
