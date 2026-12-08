@@ -947,3 +947,19 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Hata:** indirilemeyen sembolün eski satırları kalır; indirilemeyen pay %10'u aşarsa iş akışı kırmızı olur. Kaynakta
   yeni gün yoksa (işlem durmuş) "degismedi" sayılır, hata değil; eskilik `ozet.json`'daki `stale` ile görünür.
   Sembol listesi boşsa dosyalara dokunulmaz; önceki gecenin dosyası indirilemezse yükleme yapılmaz.
+
+## 2026-12-08 · Hizalanmış veri tablosu: doldurmasız kapanış, yayın günü, iş günü satırları
+
+- **Satırlar** pazartesi–cuma; her piyasanın tatili ayrı olduğu için ortak takvim iş günüdür.
+- **Kapanışlar doldurulmaz:** işlem olmayan gün boş kalır (hangi günün gerçek işlem günü olduğu kaybolmasın).
+  Doldurma okuyanda (`asof_close`, en çok 5 iş günü); getiri sadece işlem günleri arasında (`returns`), tatil sıfır
+  getiri sayılmaz.
+- **Dış seriler yayın gününe göre** (`external`, G-135): enflasyon açıklandığı günden itibaren bilinir. Takvim olayı
+  açıklandığı ilk iş günü 1.
+- **Saat farkı:** D satırı D günü sonunda (UTC) bilinenlerdir; ABD aynı gün BIST'ten sonra kapanır, ABD → BIST
+  ilişkisinde en az bir gün gecikme kullanılmalı (modül notunda yazıyor).
+- **Bilinen sınırlar:** kapanışlar düzeltilmiş olduğu için fiyat **düzeyi** sonradan değişir (bölünme); düzey kuralları
+  ("10 TL altı") bu tabloyla sınanmaz, getiri ve oran kuralları güvenli. Enflasyonun ilk açıklanan değeri saklanmaz.
+- **Eksik kurulum kırmızıdır:** takvim inmezse ya da bütün faiz/enflasyon sütunları boşsa tablo yazılır ama iş akışı kırmızı olur;
+  tablo kurulamazsa eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın).
+- G-135 Gemini'nin göreviydi; ajan beklemede olduğu ve tablo buna dayandığı için Claude yaptı (kabul testi aynen).

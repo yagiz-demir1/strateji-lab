@@ -1,0 +1,105 @@
+"""Hizalanmış veri tablosu: her iş günü için o gün bilinen değerler tek tabloda (gece veri hazırlama 2. parça, 08.12).
+
+Nedensellik testleri ("petrol düştükten sonraki gün THY ne yaptı") bu tablodan okur. Satırlar pazartesi–cuma
+günleridir; sütunlar:
+- `close:<SEMBOL>`: o günün kapanışı; sembol o gün işlem görmediyse boş (NaN). Doldurma yapılmaz, böylece hangi
+  günün gerçek işlem günü olduğu kaybolmaz; doldurulmuş seri için `asof_close`, getiri için `returns`.
+- `faiz:…`, `enflasyon:…`, `reel:…`: `vela.data.external` serileri, o gün bilinen değer (yayın günü esas).
+- `olay:<kod>`: ekonomik takvimdeki olayın açıklandığı ilk iş günü 1, diğer günler 0 (hafta sonu açıklanan olay
+  pazartesiye düşer).
+
+Geleceğe bakmama kuralı: D satırındaki her değer D günü sonunda (UTC) biliniyordu. Ama piyasalar farklı saatlerde
+kapanır: aynı gün ABD kapanışı BIST kapanışından sonradır; aynı gündeki ABD → BIST karşılaştırmasında en az bir gün
+gecikme kullanılmalı. Tablonun D'ye kadarki satırları D'den sonraki veriden etkilenmez (testi var).
+
+Bilinen sınırlar:
+- Kapanışlar temettü ve bölünme **düzeltilmiş**tir: getiriler geleceğe bakmaz ama fiyat **düzeyi** sonradan değişir
+  (2027'deki 2'ye 1 bölünme 2026 kapanışlarını yarıya indirir). "Kapanış 10 TL'nin altında" gibi düzey kuralları
+  bu tabloyla geçmişte sınanmamalı; getiri ve oran kuralları güvenlidir.
+- Enflasyon değerleri dosyadaki bugünkü (düzeltilmiş olabilecek) değerlerdir; ilk açıklanan değer saklanmaz.
+  Yayın günü doğrudur, değerdeki küçük düzeltme farkı kalabilir.
+- Hafta sonu tarihli kapanışlar (nadir) tabloya girmez; `weekend_closes` sayar.
+"""
+
+from __future__ import annotations
+
+import os
+
+import numpy as np
+import pandas as pd
+
+from vela.data import external
+
+PANEL_FILE = "hizali.parquet"
+START = "2000-01-03"
+MAX_FILL_DAYS = 5  # `asof_close`: işlem görmeyen en çok 5 iş günü (tatil) son kapanışla doldurulur
+
+
+def _business_days(prices: dict[str, pd.DataFrame], start) -> pd.DatetimeIndex:
+    lasts = [df.index.max() for df in prices.values() if not df.empty]
+    if not lasts:
+        return pd.DatetimeIndex([])
+    return pd.bdate_range(pd.Timestamp(start), max(lasts))
+
+
+def _calendar_flags(rows: list[dict], days: pd.DatetimeIndex) -> dict[str, np.ndarray]:
+    flags: dict[str, np.ndarray] = {}
+    if len(days) == 0:
+        return flags
+    day_values = days.to_numpy(dtype="datetime64[ns]")
+    for row in rows:
+        event, date = row.get("event", ""), row.get("date", "")
+        if not event or not date:
+            continue
+        day = np.datetime64(pd.Timestamp(date).normalize())
+        column = flags.setdefault(f"olay:{event}", np.zeros(len(days)))
+        if day < day_values[0]:  # tablodan önceki olay ilk satıra düşmez
+            continue
+        pos = np.searchsorted(day_values, day, side="left")
+        if pos < len(days):
+            column[pos] = 1.0
+    return flags
+
+
+def build(prices: dict[str, pd.DataFrame], *, calendar_rows: list[dict] | None = None, start=START,
+          rates_dir: str | os.PathLike | None = None, macro_dir: str | os.PathLike | None = None) -> pd.DataFrame:
+    """Fiyatlar (`nightly.read_prices`), dış seriler ve takvimden hizalanmış tablo."""
+    days = _business_days(prices, start)
+    columns: dict[str, np.ndarray] = {}
+    for symbol in sorted(prices):
+        df = prices[symbol]
+        columns[f"close:{symbol}"] = df["close"].reindex(days).to_numpy(dtype="float64")
+    for item in external.available():
+        columns[item["name"]] = external.on_bars(item["name"], days, rates_dir=rates_dir,
+                                                 macro_dir=macro_dir).to_numpy()
+    columns.update(_calendar_flags(calendar_rows or [], days))
+    panel = pd.DataFrame(columns, index=days)
+    panel.index.name = "date"
+    return panel
+
+
+def weekend_closes(prices: dict[str, pd.DataFrame]) -> int:
+    """Cumartesi ya da pazar tarihli kapanış sayısı (tabloya girmezler)."""
+    return int(sum((df.index.dayofweek >= 5).sum() for df in prices.values()))
+
+
+def asof_close(panel: pd.DataFrame, symbol: str, max_fill: int = MAX_FILL_DAYS) -> pd.Series:
+    """Her gün o güne kadarki son kapanış; en çok `max_fill` iş günü ileri taşınır (sonrası boş)."""
+    return panel[f"close:{symbol}"].ffill(limit=max_fill)
+
+
+def returns(panel: pd.DataFrame, symbol: str) -> pd.Series:
+    """Getiri: bir işlem gününden sonrakine; sadece işlem günlerinde değer var (doldurulmuş günler sıfır sayılmaz)."""
+    close = panel[f"close:{symbol}"]
+    traded = close.dropna()
+    return (traded / traded.shift(1) - 1).reindex(close.index)
+
+
+def write(panel: pd.DataFrame, path: str | os.PathLike) -> None:
+    from vela.data.atomic import atomic_write_with
+
+    atomic_write_with(path, lambda temp: panel.to_parquet(temp, compression="zstd"))
+
+
+def read(path: str | os.PathLike) -> pd.DataFrame:
+    return pd.read_parquet(path)

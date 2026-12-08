@@ -1,0 +1,98 @@
+"""Dış seriler mum tarihlerinde: politika faizi, yıllık enflasyon ve reel faiz, o gün bilinen değerle (G-135).
+
+Gece veri hazırlamanın 2. parçasının ilk adımı (08.12): hizalanmış veri tablosu ve ileride grafik alt paneli ile
+strateji kodu bu serileri buradan alır. Geleceğe bakılmaz:
+- faiz: karar günü dahil o gün geçerli politika faizi (`veri/faiz/<PARA>.csv`).
+- enflasyon: o gün **yayımlanmış** son dönemin yıllık değişimi (`veri/makro/<seri>.csv`, `published` sütunu).
+  Dönemin kendisi değil yayın günü esas alınır: Şubat enflasyonu Mart'ta açıklandıysa Şubat'ta bilinmiyordu.
+- reel: `((1 + faiz) / (1 + enflasyon) − 1)`, yüzde.
+Dosya yoksa seri boştur (NaN), hata değildir; bozuk dosya ise `rates`/`macro` modüllerinin hatasını verir.
+"""
+
+from __future__ import annotations
+
+import os
+
+import numpy as np
+import pandas as pd
+
+from vela.data.macro import load_series
+from vela.data.rates import load_rates
+
+RATE_TITLES = {"TRY": "Türkiye", "EUR": "Euro bölgesi", "USD": "ABD"}
+INFLATION_TITLES = {"tufe_tr": "Türkiye", "cpi_us": "ABD", "cpi_de": "Almanya", "cpi_uk": "Birleşik Krallık"}
+REAL_INFLATION = {"TRY": "tufe_tr", "EUR": "cpi_de", "USD": "cpi_us"}  # reel faizde kullanılan enflasyon
+
+
+def available() -> list[dict]:
+    """Seçilebilen dış seriler: {"name", "title", "unit"}."""
+    items = [{"name": f"faiz:{c}", "title": f"Politika faizi – {t}", "unit": "%"} for c, t in RATE_TITLES.items()]
+    items += [{"name": f"enflasyon:{s}", "title": f"Yıllık enflasyon – {t}", "unit": "%"}
+              for s, t in INFLATION_TITLES.items()]
+    items += [{"name": f"reel:{c}", "title": f"Reel faiz – {t}", "unit": "%"} for c, t in RATE_TITLES.items()]
+    return items
+
+
+def _days(index) -> np.ndarray:
+    days = pd.DatetimeIndex(index)
+    if days.tz is not None:
+        days = days.tz_localize(None)
+    return days.normalize().to_numpy(dtype="datetime64[ns]")
+
+
+def _rate(currency: str, index: pd.DatetimeIndex, rates_dir) -> np.ndarray:
+    rates = load_rates(currency, rates_dir)
+    result = np.full(len(index), np.nan)
+    if rates.empty or len(index) == 0:
+        return result
+    dates = rates.index.normalize().to_numpy(dtype="datetime64[ns]")
+    pos = np.searchsorted(dates, _days(index), side="right") - 1
+    known = pos >= 0
+    result[known] = rates.to_numpy(dtype=float)[pos[known]]
+    return result
+
+
+def _inflation(series: str, index: pd.DatetimeIndex, macro_dir) -> np.ndarray:
+    result = np.full(len(index), np.nan)
+    if len(index) == 0:
+        return result
+    try:
+        frame = load_series(series, macro_dir=macro_dir)
+    except KeyError:  # dosya yok
+        return result
+    if frame.empty:
+        return result
+    periods = pd.to_datetime(frame["period"]).dt.normalize()
+    values = pd.Series(frame["value"].to_numpy(dtype=float), index=pd.DatetimeIndex(periods))
+    year_ago = values.reindex(pd.DatetimeIndex(periods) - pd.DateOffset(months=12)).to_numpy()
+    yoy = (frame["value"].to_numpy(dtype=float) / year_ago - 1) * 100
+
+    # Yayın gününe göre sırala; her yayın anında bilinen en geç dönemin satırı (yeniden yayın eski dönemi geri almaz).
+    published = pd.to_datetime(frame["published"]).dt.normalize().to_numpy(dtype="datetime64[ns]")
+    order = np.argsort(published, kind="stable")
+    period_ns = periods.to_numpy(dtype="datetime64[ns]")[order].astype("int64")
+    best = np.zeros(len(order), dtype=int)
+    for k in range(len(order)):
+        best[k] = k if k == 0 or period_ns[k] >= period_ns[best[k - 1]] else best[k - 1]
+    pos = np.searchsorted(published[order], _days(index), side="right") - 1
+    known = pos >= 0
+    result[known] = yoy[order][best[pos[known]]]
+    return result
+
+
+def on_bars(name: str, index, rates_dir: str | os.PathLike | None = None,
+            macro_dir: str | os.PathLike | None = None) -> pd.Series:
+    """`name` serisinin verilen her gündeki (o gün bilinen) değeri; `index` ile aynı sırada, float64."""
+    index = pd.DatetimeIndex(index)
+    kind, _, key = name.partition(":")
+    if kind == "faiz" and key in RATE_TITLES:
+        values = _rate(key, index, rates_dir)
+    elif kind == "enflasyon" and key in INFLATION_TITLES:
+        values = _inflation(key, index, macro_dir)
+    elif kind == "reel" and key in REAL_INFLATION:
+        rate = _rate(key, index, rates_dir)
+        inflation = _inflation(REAL_INFLATION[key], index, macro_dir)
+        values = ((1 + rate / 100) / (1 + inflation / 100) - 1) * 100
+    else:
+        raise ValueError(f"Bilinmeyen dış seri: {name}")
+    return pd.Series(np.asarray(values, dtype="float64"), index=index, name=name)
