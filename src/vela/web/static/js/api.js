@@ -204,6 +204,9 @@ export const tryCustomIndicator = (code, symbol, timeframe) => sendJson('POST', 
 // 06.12: piyasa özeti (G-134 hesapları).
 export const fetchMarketGroup = (group) => getJson(`/api/market-summary?${new URLSearchParams({ group })}`);
 export const fetchMarketRates = () => getJson('/api/market-summary/rates');
+// G-136: veri sağlığı (refresh: önce eskimiş verileri indir).
+export const fetchDataHealth = (universe, refresh = false) =>
+  getJson(`/api/data-health?${new URLSearchParams({ universe, refresh: String(refresh) })}`);
 
 // 06.12: ileri test günlüğü (G-053; GitHub'da her iş günü kaydedilir).
 export const fetchForward = (refresh = false) => getJson(`/api/forward?refresh=${refresh}`);
