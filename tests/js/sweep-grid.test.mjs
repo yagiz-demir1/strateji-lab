@@ -41,6 +41,7 @@ test('neighborGrid: koddaki değerlerin ±%20 ve ±%40 komşuları', () => {
   assert.equal(neighborGrid(code), 'hizli=12,16,20,24,28; yavas=30,40,50,60,70; k=1.2,1.6,2,2.4,2.8');
   // küçük tam sayıda tekrarlar düşer, 0 ve altı atlanır
   assert.equal(neighborGrid("parametreler={'n': 2}"), 'n=1,2,3');
+  assert.equal(neighborGrid("parametreler={'n': 1}"), 'n=1,2'); // yuvarlama tek değer bırakmasın
   // 4 ve fazla parametrede sadece ±%20 (kombinasyon sınırı 200)
   assert.equal(neighborGrid('parametreler={"a": 10, "b": 10, "c": 10, "d": 10}'), 'a=8,10,12; b=8,10,12; c=8,10,12; d=8,10,12');
   assert.equal(neighborGrid('@strateji(ad="K")'), '');

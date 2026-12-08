@@ -46,6 +46,9 @@ def test_label_thresholds():
     assert middle["score"] == 50 and middle["label"] == "orta"
     edge = robustness_map(combos_from(grid, lambda p: {1: 0.7, 2: 1.0, 3: 0.7}[p["n"]]), grid)
     assert edge["score"] == 70 and edge["label"] == "sağlam"
+    # eşiğin hemen altı üst etikete yuvarlanmaz
+    under = robustness_map(combos_from(grid, lambda p: {1: 0.6999, 2: 1.0, 3: 0.6999}[p["n"]]), grid)
+    assert under["score"] == 69 and under["label"] == "orta"
     low = robustness_map(combos_from(grid, lambda p: {1: 0.39, 2: 1.0, 3: 0.39}[p["n"]]), grid)
     assert low["score"] == 39 and low["label"] == "kırılgan"
 
@@ -127,6 +130,15 @@ def test_plateau_prefers_the_inside_of_the_grid_and_flags_an_edge_best():
     # iki değerli eksende iç yok: bütün kombinasyonlar aday
     two = robustness_map(combos_from({"n": [1, 2]}, lambda p: p["n"] * 1.0), {"n": [1, 2]})
     assert two["plateau"]["params"] == {"n": 2}
+
+
+def test_plateau_skips_cells_next_to_skipped_combinations():
+    # (2,2) içeride ama komşusu (3,1) atlanmış (ör. hızlı ≥ yavaş): öte tarafı bilinmiyor, aday değil
+    grid = {"a": [1, 2, 3, 4], "b": [1, 2, 3, 4]}
+    values = lambda p: 2.0 if p == {"a": 2, "b": 2} else (1.0 if p["b"] >= 3 else 0.0)  # noqa: E731
+    combos = [c for c in combos_from(grid, values) if c["params"] != {"a": 3, "b": 1}]
+    result = robustness_map(combos, grid)
+    assert result["plateau"]["params"] != {"a": 2, "b": 2}
 
 
 # --- ısı haritası -------------------------------------------------------------------------------------

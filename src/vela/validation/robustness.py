@@ -91,7 +91,7 @@ def robustness_map(combos: list[dict[str, Any]], grid: dict[str, list[Any]],
         score = 0
     else:
         kept = [0.0 if v is None else min(max(v / best_sharpe, 0.0), 1.0) for v in values_around]
-        score = round(100 * sum(kept) / len(kept))
+        score = math.floor(100 * sum(kept) / len(kept) + 1e-9)  # aşağı: 69,5 "sağlam" sayılmasın
     present = [v for v in values_around if v is not None]
     best = {
         "params": params_at[best_at],
@@ -107,8 +107,13 @@ def robustness_map(combos: list[dict[str, Any]], grid: dict[str, list[Any]],
         values = [working[where]] + [0.0 if cells[w] is None else cells[w] for w in neighbors(where)]
         return sum(values) / len(values)
 
+    def slots(where: tuple[int, ...]) -> int:  # ızgara içindeki komşu yerleri (atlananlar dahil)
+        return math.prod(min(i + 1, len(axes[name]) - 1) - max(i - 1, 0) + 1
+                         for i, name in zip(where, names)) - 1
+
     candidates = [w for w in order if w in working and neighbors(w)]
-    inside = [w for w in candidates if not on_edge(w, 3)]
+    # iç: ızgaranın kenarında değil ve yanında atlanmış kombinasyon yok (ör. hızlı ≥ yavaş köşegeni)
+    inside = [w for w in candidates if not on_edge(w, 3) and len(neighbors(w)) == slots(w)]
     pool = inside or candidates or [best_at]
     plateau_at = max(pool, key=lambda w: (hill(w), working[w]))  # eşitlikte kendi Sharpe'ı yüksek olan
     plateau = {"params": params_at[plateau_at], "sharpe": working[plateau_at], "neighborhood_mean": hill(plateau_at)}

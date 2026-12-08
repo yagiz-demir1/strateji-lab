@@ -160,8 +160,9 @@ function renderHeatmap(result) {
     const map = robust.heatmaps[index];
     holder.replaceChildren(heatTable(map, robust.best, robust.plateau));
     const fixed = Object.keys(map.fixed).length ? ` Sabit: ${paramsText(map.fixed)} (en iyinin değeri).` : '';
+    const marked = holder.querySelector('td[data-saglam]') ? '; ◆: sağlam bölge ortası' : '';
     legend.textContent = "Koyu yeşil: en iyinin Sharpe'ının %70'i ve üstü; açık: %40–70; soluk: %40 altı; kırmızı: "
-      + `kaybettiriyor; – : denenmedi ya da hata. Çerçeve: en iyi; ◆: sağlam bölge ortası.${fixed}`;
+      + `kaybettiriyor; – : denenmedi ya da hata. Çerçeve: en iyi${marked}.${fixed}`;
   };
   if (robust.heatmaps.length > 1) { // 3–4 parametrede eksen çifti seçilir
     const select = element('select', 'kucuk-kontrol');

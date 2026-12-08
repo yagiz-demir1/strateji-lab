@@ -88,7 +88,8 @@ export function neighborGrid(code) {
     const base = Number(token);
     const whole = !token.includes('.');
     const values = factors.map((factor) => (whole ? Math.round(base * factor) : round(base * factor)));
-    const unique = [...new Set(values)].filter((value) => value > 0 || base <= 0);
+    if (whole && new Set(values).size < 3) values.push(base - 1, base + 1); // küçük tam sayı (ör. 1): en az bir adım
+    const unique = [...new Set(values)].sort((a, b) => a - b).filter((value) => value > 0 || base <= 0);
     return `${name}=${unique.join(',')}`;
   }).join('; ');
 }
