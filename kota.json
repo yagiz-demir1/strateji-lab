@@ -1,13 +1,25 @@
 {
-  "gun": "2026-12-07",
+  "gun": "2026-12-08",
   "modeller": {
     "cursor": {
       "ok": 0,
       "busy": 0,
       "full": true,
       "last": "full"
+    },
+    "gemini-3.8-flash": {
+      "ok": 0,
+      "busy": 2,
+      "full": false,
+      "last": "busy"
+    },
+    "gemini-3-flash-preview": {
+      "ok": 4,
+      "busy": 0,
+      "full": false,
+      "last": "ok"
     }
   },
   "on_kontrol": [],
-  "guncelleme": "2026-12-07T08:53:01.148856+00:00"
+  "guncelleme": "2026-12-08T08:48:57.920391+00:00"
 }
