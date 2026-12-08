@@ -106,3 +106,18 @@ def test_single_strategy_test_reports_monte_carlo(tmp_path, monkeypatch):
     assert mc["actual"]["max_drawdown"] == pytest.approx(result["metrics"]["max_drawdown"])
     assert 0.0 <= mc["shuffle"]["worse_share"] <= 1.0
     assert 0.0 <= mc["bootstrap"]["loss_probability"] <= 1.0
+
+
+def test_equity_at_or_below_zero_is_not_simulated():
+    """Sermaye sıfıra inerse (ör. açığa satışta fiyat ikiye katlanır) bölme bozulur: hesaplanmaz, yanıt JSON kalır."""
+    equity, positions = build([0.02, -0.01] * 8)
+    equity.iloc[20:] = 0.0
+    result = monte_carlo(equity, positions)
+    assert result["shuffle"] is None and result["actual"] is None
+    assert "sıfır" in result["reason"]
+
+
+def test_misaligned_dates_are_rejected():
+    equity, positions = build([0.02, -0.01] * 8)
+    with pytest.raises(ValueError):
+        monte_carlo(equity, positions.shift(1, freq="B"))

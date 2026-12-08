@@ -420,6 +420,9 @@ function showComparison(result) {
   const row = element('tr');
   row.append(element('td', 'soluk-not', 'Karşılaştırmada işlem listesi yok; bir stratejinin işlemleri için onu tek başına test et.'));
   table.replaceChildren(row);
+  // Tek testin rejim ve Monte Carlo tabloları önceki stratejiye ait: karşılaştırmada gizlenir.
+  $('strateji-rejimler').hidden = true;
+  $('strateji-monte-carlo').hidden = true;
   showTab('sonuc');
   renderEquityChart();
 }

@@ -19,8 +19,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from vela.metrics.trades import _signs, _trade_starts
+from vela.metrics.trades import trade_start_indices
 
+CHUNK = 100  # aynı anda bellekte tutulan yol sayısı (8000 günde ~6 MB'lık diziler)
 MIN_TRADES = 10  # daha az işlemde blokların dağılımı anlamlı değil
 LUCKY_SHARE = 0.9  # karıştırılmış sıraların en az %90'ında düşüş daha derinse gerçek sıra şanslı
 METHOD = ("İşlemler (sonraki işleme kadarki nakit günleriyle) {n} kez rastgele sıraya dizildi ve {n} kez yerine "
@@ -38,14 +39,22 @@ def _percentiles(values: np.ndarray) -> dict:
     return {"p5": float(p5), "p50": float(p50), "p95": float(p95)}
 
 
-def _paths(start: np.ndarray, blocks: list[np.ndarray], orders: np.ndarray) -> np.ndarray:
-    """Her sıra için 1'den başlayan sermaye yolu: sabit başlangıç, sonra sırayla bloklar."""
-    rows = [np.concatenate([start, *(blocks[i] for i in order)]) for order in orders]
-    width = max(len(row) for row in rows)
-    factors = np.ones((len(rows), width + 1))
-    for number, row in enumerate(rows):  # yeniden örneklemede yol uzunlukları farklı; eksik kalan 1 (değişmez)
-        factors[number, 1:len(row) + 1] = row
-    return np.cumprod(factors, axis=1)
+def _simulate(start: np.ndarray, blocks: list[np.ndarray], orders: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Her sıra için 1'den başlayan sermaye yolu (sabit başlangıç, sonra sırayla bloklar).
+
+    Döner: (en büyük düşüşler, son değerler). Yollar CHUNK'lık gruplarla kurulur; bellek gün sayısıyla sınırlı kalır.
+    """
+    drawdowns, finals = [], []
+    for first in range(0, len(orders), CHUNK):
+        rows = [np.concatenate([start, *(blocks[i] for i in order)]) for order in orders[first:first + CHUNK]]
+        width = max(len(row) for row in rows)
+        factors = np.ones((len(rows), width + 1))
+        for number, row in enumerate(rows):  # yeniden örneklemede yol uzunlukları farklı; eksik kalan 1 (değişmez)
+            factors[number, 1:len(row) + 1] = row
+        paths = np.cumprod(factors, axis=1)
+        drawdowns.append(_drawdowns(paths))
+        finals.append(paths[:, -1])
+    return np.concatenate(drawdowns), np.concatenate(finals)
 
 
 def monte_carlo(equity: pd.Series, positions: pd.Series, n_sims: int = 1000, seed: int = 0,
@@ -57,10 +66,14 @@ def monte_carlo(equity: pd.Series, positions: pd.Series, n_sims: int = 1000, see
     (toplam getiri ve düşüş yüzdelikleri, `loss_probability`), `lucky` ve `method`. Yüzdeliklerde p5 kötü uçtur.
     `min_trades`'ten az işlemde `shuffle` ve `bootstrap` None olur, `reason` nedenini yazar.
     """
-    if len(equity) != len(positions):
-        raise ValueError("equity ve positions uzunlukları aynı olmalıdır.")
+    if not equity.index.equals(positions.index):
+        raise ValueError("equity ve positions aynı tarihlere sahip olmalıdır.")
     values = equity.to_numpy(dtype=float)
-    starts = np.flatnonzero(_trade_starts(_signs(positions))) if len(positions) else np.array([], dtype=int)
+    starts = trade_start_indices(positions)
+    if len(values) and not (np.isfinite(values).all() and (values > 0).all()):
+        return {"trades": int(len(starts)), "simulations": int(n_sims), "actual": None, "shuffle": None,
+                "bootstrap": None, "lucky": None, "method": METHOD.format(n=n_sims),
+                "reason": "sermaye sıfıra ya da altına indi."}
     actual = {"total_return": float(values[-1] / values[0] - 1.0) if len(values) else 0.0,
               "max_drawdown": float(_drawdowns(values[None, :] / values[0])[0]) if len(values) else 0.0}
     result = {"trades": int(len(starts)), "simulations": int(n_sims), "actual": actual,
@@ -76,15 +89,14 @@ def monte_carlo(equity: pd.Series, positions: pd.Series, n_sims: int = 1000, see
     count = len(blocks)
     rng = np.random.default_rng(seed)
 
-    shuffled = _paths(start, blocks, np.array([rng.permutation(count) for _ in range(n_sims)]))
-    shuffled_dd = _drawdowns(shuffled)
+    shuffled_dd, shuffled_final = _simulate(start, blocks, np.array([rng.permutation(count) for _ in range(n_sims)]))
     worse = float(np.mean(shuffled_dd < actual["max_drawdown"] - 1e-12))
-    result["shuffle"] = {"total_return": float(np.median(shuffled[:, -1]) - 1.0),
+    result["shuffle"] = {"total_return": float(np.median(shuffled_final) - 1.0),
                          "drawdown": _percentiles(shuffled_dd), "worse_share": worse}
 
-    sampled = _paths(start, blocks, rng.integers(0, count, size=(n_sims, count)))
-    totals = sampled[:, -1] - 1.0
-    result["bootstrap"] = {"total_return": _percentiles(totals), "drawdown": _percentiles(_drawdowns(sampled)),
+    sampled_dd, sampled_final = _simulate(start, blocks, rng.integers(0, count, size=(n_sims, count)))
+    totals = sampled_final - 1.0
+    result["bootstrap"] = {"total_return": _percentiles(totals), "drawdown": _percentiles(sampled_dd),
                            "loss_probability": float(np.mean(totals < 0))}
     result["lucky"] = worse >= LUCKY_SHARE
     return result

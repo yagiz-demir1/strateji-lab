@@ -67,6 +67,7 @@ from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import run_strategy_code
 from vela.validation.holdout import holdout_start, split_holdout
+from vela.validation.monte_carlo import monte_carlo
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, measure_currency, measured,
                                   usd_window)
 from vela.web.alarms_api import register_alarm_routes
@@ -89,7 +90,6 @@ from vela.web.history_api import register_history_routes, remember
 from vela.web.quotes_api import register_quote_routes
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import register_regime_routes, strategy_regimes
-from vela.validation.monte_carlo import monte_carlo
 from vela.web.research_api import register_research_routes
 from vela.web.scan_api import register_scan_routes
 from vela.web.strategies_api import register_strategy_routes

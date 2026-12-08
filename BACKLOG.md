@@ -295,7 +295,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Hepsi kazançsa zarar olasılığı 0, hepsi kayıpsa 1; aynı girdi aynı sonuç (sabit tohum); 10'dan az işlemde hesaplanmaz
 - `/api/strategy/test` yanıtında `monte_carlo`, gerçek değerler metriklerle aynı; ekranda not ve Sonuç sekmesinde tablo (`tests/tarayici/test_strateji_paneli.py`)
 
-**Dokunulacak dosyalar:** `src/vela/validation/monte_carlo.py`, `src/vela/web/app.py`, `src/vela/web/static/{index.html,js/strategy.js}`, testler
+**Dokunulacak dosyalar:** `src/vela/validation/monte_carlo.py`, `src/vela/metrics/trades.py` (işlem başlangıçları), `src/vela/web/app.py`, `src/vela/web/static/{index.html,js/strategy.js}`, testler
 
 **Kapsam dışı:** Toplu test, portföy testi ve tarama (sonra eklenebilir); geçmişe yazmak; motoru değiştirmek.
 
