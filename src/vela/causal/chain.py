@@ -17,12 +17,13 @@ penceresindeki getirisi (dış seride farkı) `direction` yönünde mi. Kapanı�
    (`p_last`) ve bütün yolun A'dan sonra gerçekleşme olasılığı (`p_chain`). `survivors`: her aşamada yolda kalan
    olay sayısı. n hızla düşer; `yetersiz` ayrı işaretlenir.
 
-`suspicious`: doğrudan okumanın %95 aralığı Markov çarpımını kapsamıyorsa (ya da bir okuma yetersizse) zincir
-şüphelidir: ya ara düğüm gerçek aracı değil ya da örnek az. Öngörü gücü nedensellik değildir (`note`).
+`suspicious`: doğrudan okumanın %95 aralığı ile çarpımın kaba aralığı (adım aralıklarının çarpımı) hiç örtüşmüyorsa
+(ya da bir okuma yetersizse) zincir şüphelidir: ya ara düğüm gerçek aracı değil ya da örnek az. Öngörü gücü nedensellik değildir (`note`).
 """
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from vela.causal import step
@@ -33,7 +34,9 @@ NOTE = ("Öngörü gücü nedensellik değildir: ortak bir üçüncü neden (ör
 
 
 def _step_args(item: dict) -> dict:
-    lag = tuple(int(v) for v in item.get("lag", (1, 1)))
+    lag = tuple(int(v) for v in (item.get("lag") or (1, 1)))
+    if len(lag) != 2:
+        raise ValueError(f"Adım {item.get('column')!r}: gecikme [a, b] biçiminde iki sayı olmalı")
     return {"lag": lag, "direction": item.get("direction", "up"), "threshold": float(item.get("threshold", 0.0)),
             "market": item.get("market") or None}
 
@@ -75,38 +78,43 @@ def run_chain(panel: pd.DataFrame, spec: dict) -> dict:
         step_results.append(result)
         offset += _step_args(item)["lag"][1]
 
-    # 2) çarpım (Markov)
-    p_markov = 1.0
+    # 2) çarpım (Markov): nokta tahmini ve adım aralıklarının çarpımından kaba bir aralık
+    p_markov, markov_low, markov_high = 1.0, 1.0, 1.0
     for result in step_results:
         p_markov *= result["p_cond"]
+        markov_low *= result["ci"][0]
+        markov_high *= result["ci"][1]
 
     # 3) doğrudan yol: X günü D; i. adımın penceresi D + (önceki b'lerin toplamı) gününden başlar.
-    # `aligned[i]`: D'ye, D+offset gününden başlayan pencerenin sonucunu yazar. Bütün yol `span` gün sürer; olaylar
-    # bu aralıkla seyreltilir ki aynı yol iki kez sayılmasın.
+    # `aligned[i]`: D'ye, D+offset gününden başlayan pencerenin sonucunu yazar. Bütün yol `span` gün sürer; olaylar bu
+    # aralıkla seyreltilir ki aynı yol iki kez sayılmasın. Huni (`survivors`) aynı olay kümesi üzerinde sayılır: yolun
+    # herhangi bir penceresi ölçülemeyen (tatil) günler baştan düşer; ilk sayı p_chain'in n'i, son sayı isabetidir.
     aligned, offset = [], 0
     for out, item in zip(outcomes, steps):
         aligned.append(out.shift(-offset))
         offset += _step_args(item)["lag"][1]
     span = offset
-    whole = aligned[0]
-    for shifted in aligned[1:]:
-        whole = (whole * shifted).where(whole.notna() & shifted.notna())
+    frame = pd.concat([events[0].rename("e"), *(a.rename(f"y{i}") for i, a in enumerate(aligned))], axis=1).dropna()
+    whole = frame.iloc[:, 1:].prod(axis=1).reindex(events[0].index)
     direct = step.stats(events[0], whole, spacing=span)
-    survivors, on_path = [], events[0]  # her aşamada yolda kalan olay sayısı (ilk sayı: X olayları)
-    for shifted in aligned:
-        stage = step.stats(on_path, shifted, spacing=span)
-        survivors.append(stage["n"])
-        on_path = (on_path * shifted).where(on_path.notna() & shifted.notna())
-    direct.update({"p_chain": direct.pop("p_cond"), "p_last": stage["p_cond"], "n_last": stage["n"],
-                   "p_value_last": stage["p_value"], "survivors": survivors, "span": span})
+    chosen = step._spaced(np.flatnonzero(frame["e"].to_numpy() > 0.5), span)
+    on_path = np.ones(len(chosen), dtype=bool)
+    survivors = [int(on_path.sum())]
+    for column in frame.columns[1:]:
+        on_path &= frame[column].to_numpy()[chosen] > 0.5
+        survivors.append(int(on_path.sum()))
+    n_last = survivors[-2]
+    p_last = survivors[-1] / n_last if n_last else float("nan")
+    direct.update({"p_chain": direct.pop("p_cond"), "p_last": p_last, "n_last": n_last,
+                   "ci_last": step.wilson(survivors[-1], n_last), "survivors": survivors, "span": span})
 
     low, high = direct["ci"]
-    yetersiz = any(result["yetersiz"] for result in step_results) or direct["yetersiz"]
-    suspicious = yetersiz or not (low <= p_markov <= high)
+    yetersiz = any(result["yetersiz"] for result in step_results) or direct["yetersiz"] or n_last < step.MIN_SAMPLE
+    suspicious = yetersiz or markov_high < low or markov_low > high  # aralıklar hiç örtüşmüyorsa
     return {
         "spec": spec,
         "steps": step_results,
-        "markov": {"p_chain": p_markov, "assumption": "her adım sadece bir öncekine bağlı"},
+        "markov": {"p_chain": p_markov, "ci": (markov_low, markov_high), "assumption": "her adım sadece bir öncekine bağlı"},
         "direct": direct,
         "suspicious": suspicious,
         "yetersiz": yetersiz,

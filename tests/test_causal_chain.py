@@ -76,8 +76,11 @@ def test_direct_reading_conditions_on_the_whole_path():
     panel = _panel(link=0.9, seed=1)
     res = chain.run_chain(panel, _spec())
     survivors = res["direct"]["survivors"]
-    assert survivors[0] >= survivors[1] >= res["direct"]["n_last"] > 0
-    assert survivors[0] == res["direct"]["n"]
+    assert len(survivors) == 3  # X, X∧B, X∧B∧C
+    assert survivors[0] >= survivors[1] >= survivors[2] > 0
+    assert survivors[0] == res["direct"]["n"] and survivors[2] == res["direct"]["hits"]
+    assert survivors[1] == res["direct"]["n_last"]
+    assert res["direct"]["p_last"] == pytest.approx(survivors[2] / survivors[1])
     assert 0.0 <= res["direct"]["p_last"] <= 1.0
     assert res["direct"]["ci"][0] <= res["direct"]["p_chain"] <= res["direct"]["ci"][1]
 
@@ -102,6 +105,29 @@ def test_small_sample_is_flagged_per_reading():
                                               {"column": "close:C", "direction": "down", "lag": [1, 5]}]))
     assert res["direct"]["yetersiz"] is True
     assert res["yetersiz"] is True
+
+
+def test_funnel_is_counted_on_the_same_events_when_a_window_end_is_a_holiday():
+    panel = _panel(link=0.9, seed=1)
+    panel.loc[panel.index[400:1200:7], "close:C"] = np.nan  # C'de tatiller: yolun son penceresi ölçülemez
+    res = chain.run_chain(panel, _spec())
+    survivors = res["direct"]["survivors"]
+    assert survivors[0] == res["direct"]["n"] and survivors[-1] == res["direct"]["hits"]
+
+
+def test_market_adjustment_is_refused_for_external_series():
+    with pytest.raises(ValueError):
+        step.outcome(_panel(), "faiz:F", lag=(1, 1), market="A")
+
+
+def test_missing_lag_uses_default_and_bad_lag_is_a_clear_error():
+    panel = _panel(link=0.9, seed=1)
+    res = chain.run_chain(panel, _spec(steps=[{"column": "close:B", "direction": "down", "lag": None},
+                                              {"column": "close:C", "direction": "down"}]))
+    assert res["steps"][0]["lag"] == [1, 1]
+    with pytest.raises(ValueError):
+        chain.run_chain(panel, _spec(steps=[{"column": "close:B", "direction": "down", "lag": [1]},
+                                            {"column": "close:C", "direction": "down"}]))
 
 
 def test_external_series_can_be_a_node():

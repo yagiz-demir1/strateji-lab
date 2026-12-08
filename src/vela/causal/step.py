@@ -62,6 +62,8 @@ def outcome(panel: pd.DataFrame, symbol: str, *, lag: tuple[int, int] = (1, 1), 
 
     `symbol` bir sembol ("THYAO.IS" → `close:THYAO.IS`) ya da tam sütun adı olabilir. Kapanışta getiri (oran),
     dış seride (`faiz:`, `enflasyon:`, `reel:`) aynı penceredeki fark ölçülür (G-141: zincir düğümü dış seri olabilir).
+    Dış seriler tabloda her iş günü "o gün bilinen değer"dir; değişmeyen gün gerçek "değişmedi" gözlemidir (`event` gibi).
+    `market` sadece kapanış sütunlarıyla kullanılır.
     D+b günü sembolün işlem günü değilse (tatil) sonuç boş kalır; yoksa sıfır getiri "yükselmedi" sayılırdı.
     """
     start, end = lag
@@ -82,6 +84,8 @@ def outcome(panel: pd.DataFrame, symbol: str, *, lag: tuple[int, int] = (1, 1), 
 
     ret = window_change(symbol)
     if market:
+        if (":" in symbol and not symbol.startswith("close:")) or (":" in market and not market.startswith("close:")):
+            raise ValueError("Endeksten arındırma sadece kapanış sütunlarında (oran ile fark toplanamaz)")
         ret = ret - window_change(market)
     hit = ret > threshold if direction == "up" else ret < -threshold
     result = hit.astype("float64").where(ret.notna())
