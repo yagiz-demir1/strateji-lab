@@ -86,6 +86,9 @@ def test_plugin_module_registers_itself(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
+    # Kayıt test bitince eski haline döner: aynı süreçte sonra çalışan testler (ör. test_batch "all") görmesin.
+    from vela.strategies import registry
+    monkeypatch.setattr(registry, "_REGISTRY", dict(registry._REGISTRY))
     assert load_plugins("ornek_eklentiler") == ["ortalama_ustu"]
     assert "test_ortalama_ustu" in names()
     prices = _prices()
