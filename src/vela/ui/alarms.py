@@ -8,12 +8,12 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
-import tempfile
 from typing import Any
 
 import pandas as pd
 
 from vela.indicators.formula import evaluate, parse_formula
+from vela.data.atomic import atomic_write_text
 
 DEFAULT_PATH = Path("veri") / "alarmlar.json"
 
@@ -42,15 +42,7 @@ def _read_store() -> dict[str, Any]:
 def _write_store(data: dict[str, Any]) -> None:
     """Atomik kayıt: geçici dosyaya yazılır, ardından hedef dosyanın üzerine taşınır."""
     path = _path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-        os.replace(temp, path)
-    except BaseException:
-        Path(temp).unlink(missing_ok=True)
-        raise
+    atomic_write_text(path, json.dumps(data, ensure_ascii=False, indent=2))
 
 
 def add_alarm(spec: dict[str, Any], user: str = "ben", now: datetime | None = None) -> dict[str, Any]:

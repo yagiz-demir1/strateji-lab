@@ -112,6 +112,8 @@ REFRESH_AFTER = timedelta(hours=6)
 # Aynı sembolün süren indirmesi en fazla bu kadar beklenir (indirme takılırsa istekler sonsuza kadar beklemesin).
 LOCK_WAIT_SECONDS = 120
 REFRESH_HOURLY_AFTER = timedelta(hours=1)
+# Temizlenmiş günlük verisi bellekte tutulan sembol sayısı (sembol başına ~0,4 MB; 150 sembol ~60 MB).
+DAILY_MEMORY_MAX = 150
 # Çok sembollü sayfalarda (tarayıcı, piyasa bakışı, fiyat sütunları, toplu/portföy testi, alarmlar, durum)
 # eskimiş semboller en fazla bu kadarı aynı anda indirilir (08.12 optimizasyon; önce tek tek indiriliyordu).
 PREFETCH_WORKERS = 6
@@ -420,12 +422,39 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                     warning = f"Veri güncellenemedi, son kaydedilen veri gösteriliyor ({error})"
             return checked_daily(symbol, timeframe, warning)
 
+    # Temizlenmiş günlük veri bellekte (08.12): sembol → (dosyanın değişme zamanı ve boyutu, tablo, notlar).
+    # Dosya değişmedikçe Parquet yeniden okunmaz ve temizlik yeniden yapılmaz; en son kullanılan
+    # DAILY_MEMORY_MAX sembol tutulur. Çağıran hep kopya alır.
+    daily_memory: dict[str, tuple[tuple[int, int], pd.DataFrame, list[str]]] = {}
+    daily_memory_guard = threading.Lock()
+
+    def cleaned_daily(symbol: str) -> tuple[pd.DataFrame, list[str]]:
+        """Depodaki günlük veri, temizlenmiş (`data.quality`) ve notlarıyla."""
+        try:
+            stat = store_path(symbol, "1d", root=store_root).stat()
+            key = (stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            key = None  # dosya yok: read_prices kendi hatasını verir
+        with daily_memory_guard:
+            hit = daily_memory.get(symbol)
+            if hit is not None and hit[0] == key:
+                daily_memory[symbol] = daily_memory.pop(symbol)  # en son kullanılan sona
+                return hit[1].copy(), list(hit[2])
+        daily, notes = clean_prices(read_prices(symbol, timeframe="1d", root=store_root))
+        if key is not None:
+            with daily_memory_guard:
+                daily_memory.pop(symbol, None)
+                daily_memory[symbol] = (key, daily.copy(), list(notes))
+                while len(daily_memory) > DAILY_MEMORY_MAX:
+                    daily_memory.pop(next(iter(daily_memory)))
+        return daily, notes
+
     def checked_daily(symbol: str, timeframe: str, warning: str | None) -> tuple[pd.DataFrame, str | None]:
         """Günlük veri temizlenir (`data.quality`); haftalık ve aylık mumlar temizlenmiş günlükten üretilir.
 
         Notlar uyarıya "Veri uyarısı:" diye eklenir ve `attrs["veri_uyarilari"]`da durur (toplu test sembolüyle gösterir).
         """
-        daily, notes = clean_prices(read_prices(symbol, timeframe="1d", root=store_root))
+        daily, notes = cleaned_daily(symbol)
         data = daily if timeframe == "1d" else resample_prices(daily, timeframe)
         data.attrs["veri_uyarilari"] = notes
         if notes:

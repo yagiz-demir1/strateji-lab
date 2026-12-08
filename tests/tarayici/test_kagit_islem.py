@@ -49,3 +49,22 @@ def test_paper_tracking_is_recorded_and_compared(app):
     app.page.wait_for_function("() => document.getElementById('kagit-takipler').innerText.includes('Henüz takip yok')")
     assert app.page.is_hidden("#kagit-ayrinti")
     assert app.problems == []
+
+
+def test_default_symbol_is_filled_before_the_lists_arrive(app):
+    """08.12: varsayılan sembol, liste cevabı beklenmeden yazılır. Eskiden iki cevaptan sonra yazılıyordu; o an
+    kutuya yazmaya başlayan kişinin (ve testin) yazdığı sembolün önüne eklenebiliyordu ("THYAO.ISAAPL")."""
+    held = []
+    app.page.route("**/api/research/universes", lambda route: held.append(route))  # liste cevabı bekletilir
+    app.open()
+    app.open_workshop("ileri")
+    app.page.wait_for_selector("#ileri", state="visible")
+    app.page.wait_for_function("() => document.querySelector('#kagit-strateji option') !== null")
+    assert len(held) == 1
+    assert app.page.input_value("#kagit-sembol") == app.page.evaluate("() => location.hash.slice(1).split('/')[0]")
+
+    app.page.fill("#kagit-sembol", "AAPL")
+    held[0].continue_()
+    app.page.wait_for_function("() => document.querySelector('#kagit-liste option') !== null")
+    assert app.page.input_value("#kagit-sembol") == "AAPL"
+    assert app.problems == []

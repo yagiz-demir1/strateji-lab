@@ -4,6 +4,44 @@ from pathlib import Path
 import pandas as pd
 
 
+def temporary_paths(root: Path) -> dict[str, str]:
+    """Programın dosya yazdığı ya da okuduğu her ayar (ortam değişkeni) için `root` altında geçici bir yol.
+
+    `tests/conftest.py` her testte bunları kendi geçici klasörüne çevirir; tarayıcı testlerinin sunucusu bütün
+    testler boyunca açık kaldığı için aynı liste orada oturum boyunca da ayarlanır (`tests/tarayici/conftest.py`).
+    Programa yeni bir dosya ayarı eklenince buraya da eklenir (`tests/test_test_isolation.py` denetler).
+    """
+    root = Path(root)
+    return {
+        # Deneme veritabanı (G-039). VELA_DB eski addır; `test_holdout_cutoff.py` hâlâ onu okur.
+        "VELA_DB": str(root / "test_sonuclar.sqlite"),
+        # Uygulamanın okuduğu ad (G-094): 08.12'ye kadar ayarlanmıyordu, testler depodaki results/'a yazıyordu.
+        "VELA_SONUC_DB": str(root / "test_sonuclar.sqlite"),
+        # Mum deposu (G-063): `store_root` vermeyen test depodaki .cache/depo'ya yazmasın.
+        "VELA_DEPO_DIR": str(root / "depo"),
+        # G-052: testler varsayılan olarak boş bir faiz klasörü görür; böylece eski sonuçlar değişmez.
+        "VELA_FAIZ_DIR": str(root / "empty_rates"),
+        # G-052: testler için temiz bir fiyat önbelleği klasörü kullanılır; stale veri engellenir.
+        "VELA_CACHE_DIR": str(root / "test_cache"),
+        # G-096: grafikteki çizimler depodaki veri/cizimler.json'a değil geçici dosyaya yazılır.
+        "VELA_CIZIM_DOSYASI": str(root / "cizimler.json"),
+        # G-098: testler depodaki anahtarlar.env'i görmez.
+        "VELA_ANAHTAR_DOSYASI": str(root / "anahtarlar.env"),
+        # G-103: kaydedilen stratejiler depodaki veri/stratejiler'e değil geçici klasöre yazılır.
+        "VELA_STRATEJI_DIR": str(root / "stratejiler"),
+        # G-105: izleme listeleri depodaki veri/izleme_listeleri.json'a değil geçici dosyaya yazılır.
+        "VELA_IZLEME_DOSYASI": str(root / "izleme_listeleri.json"),
+        # G-118: makro seriler depodaki veri/makro'dan değil geçici klasörden okunur (testler gerçek veriye bağlı olmasın).
+        "VELA_MAKRO_DIR": str(root / "makro"),
+        # G-133: alarmlar depodaki veri/alarmlar.json'a değil geçici dosyaya yazılır.
+        "VELA_ALARM_DOSYASI": str(root / "alarmlar.json"),
+        "VELA_GOSTERGE_DIR": str(root / "gostergeler"),  # 06.12: kendi göstergeleri
+        "VELA_ILERI_DOSYASI": str(root / "ileri" / "gunluk.csv"),  # 06.12: ileri test günlüğü
+        "VELA_KAGIT_DIR": str(root / "kagit"),  # 07.12: kağıt işlem kaydı
+        "VELA_TAKVIM_DOSYASI": str(root / "takvim" / "takvim.csv"),  # 07.12: ekonomik takvim
+    }
+
+
 def load_fixture(name: str) -> pd.DataFrame:
     """Verilen ada sahip CSV fikstürünü okur ve tarih indeksli DataFrame döndürür."""
     fixtures_dir = Path(__file__).parent / "fixtures"

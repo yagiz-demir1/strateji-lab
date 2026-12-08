@@ -23,7 +23,7 @@ from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, trade_count
 from vela.engine.portfolio import align_closes, run_portfolio
 from vela.research.evaluate import evaluate_candidate, portfolio_weights
-from vela.results.db import count_trials, log_trial
+from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (FX_SYMBOLS, Assumptions, allowed_positions, cost_note, effective_cost,
@@ -241,13 +241,12 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             notes.append(f"Reel getiri {len(real_missing)} sembolde hesaplanmadı (ör. {symbol}: "
                          f"{reason.removeprefix('Reel getiri hesaplanmadı: ')})")
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))
-        for row in rows:
-            prices = development[row["symbol"]]
-            log_trial(results_db, {
-                "ticker": row["symbol"], "strategy": f"python:{result['name']}", "params": result["params"],
-                "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
-                "period": "gelistirme", "source": "ekran",
-            })
+        log_trials(results_db, [{  # her sembol bir deneme; tek işlemde yazılır (08.12)
+            "ticker": row["symbol"], "strategy": f"python:{result['name']}", "params": result["params"],
+            "start": development[row["symbol"]].index[0].date().isoformat(),
+            "end": development[row["symbol"]].index[-1].date().isoformat(),
+            "period": "gelistirme", "source": "ekran",
+        } for row in rows])
 
         # Portföy özeti (G-123: araştırmayla ortak hesap, `portfolio_measure`): kapanış fiyatıyla; ertesi gün açılışı
         # seçiliyse pozisyonlar bir gün geciktirilir; boştaki para faiz kazanır, Sharpe ölçüm parasının faizine göre.

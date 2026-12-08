@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from vela.data.symbols import get_symbol
-from vela.results.db import count_trials, log_trial
+from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_grid
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.code_sweep import sweep_report
@@ -120,13 +120,10 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                     "benchmark_total_return": real_return(report["benchmark"]["total_return"], info["inflation"])}
 
         start, end = development.index[0].date().isoformat(), development.index[-1].date().isoformat()
-        for combo in report["combos"]:
-            if combo.get("error"):
-                continue
-            log_trial(results_db, {
-                "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": combo["params"],
-                "start": start, "end": end, "period": "gelistirme", "source": "ekran",
-            })
+        log_trials(results_db, [{  # her kombinasyon bir deneme; tek işlemde yazılır (08.12)
+            "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": combo["params"],
+            "start": start, "end": end, "period": "gelistirme", "source": "ekran",
+        } for combo in report["combos"] if not combo.get("error")])
         if report["walk_forward"] is None:
             notes.append("Kayan pencere hesaplanamadı: en az 4 yıllık geliştirme verisi gerekir (3 yıl eğitim + 1 yıl test).")
         history_id = remember(  # G-117: taramanın en iyi kombinasyonu geçmişe yazılır

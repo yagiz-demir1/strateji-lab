@@ -197,6 +197,8 @@ async function openDetail(id) {
 }
 
 async function fillChoices() {
+  // Varsayılan sembol cevaplar beklenmeden yazılır: sonradan yazılırsa o an kutuya yazılan sembolün önüne eklenebilir.
+  if (!$('kagit-sembol').value) $('kagit-sembol').value = state.symbol ?? '';
   const strategies = $('kagit-strateji');
   try {
     const saved = await fetchSavedStrategies();
@@ -212,7 +214,6 @@ async function fillChoices() {
   } catch {
     $('kagit-liste').replaceChildren(new Option('Listeler okunamadı', ''));
   }
-  if (!$('kagit-sembol').value) $('kagit-sembol').value = state.symbol ?? '';
 }
 
 function showFields() {

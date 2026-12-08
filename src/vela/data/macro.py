@@ -9,12 +9,12 @@ from __future__ import annotations
 import io
 import os
 import re
-import tempfile
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
+from vela.data.atomic import atomic_write_text
 
 # src/vela/data/macro.py → depo kökü üç klasör yukarıda.
 _REPO_MACRO_DIR = Path(__file__).resolve().parents[3] / "veri" / "makro"
@@ -124,17 +124,7 @@ def save_series(name: str, frame: pd.DataFrame, macro_dir: str | os.PathLike | N
         lines.append(f"{p_str},{v_str},{pub_str}\n")
     content = "".join(lines)
 
-    # Atomik yazma
-    fd, tmp_path_str = tempfile.mkstemp(dir=str(folder), suffix=".tmp")
-    tmp_path = Path(tmp_path_str)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            f.write(content)
-        os.replace(tmp_path, target_path)
-    except Exception:
-        if tmp_path.exists():
-            tmp_path.unlink()
-        raise
+    atomic_write_text(target_path, content, newline="\n")
 
 
 def as_of(

@@ -11,6 +11,7 @@ Playwright ya da tarayıcı yoksa testler atlanır (ör. Windows'ta kurulu deği
 import os
 
 import pytest
+from helpers import temporary_paths
 from sunucu import RunningServer
 from sayfa import PAGE_SIZE, AppPage, launch_browser
 
@@ -23,8 +24,16 @@ def skip_or_fail(reason: str) -> None:
 
 @pytest.fixture(scope="session")
 def server(tmp_path_factory):
-    with RunningServer(tmp_path_factory.mktemp("depo")) as running:
-        yield running
+    # Sunucu bütün testler boyunca açık. Test başına ayarlar (tests/conftest.py) her testin sonunda geri alınır;
+    # o anda süren ya da sonradan gelen bir istek varsayılan yollara, yani depodaki .cache/prices ve veri/'ye
+    # yazıyordu (08.12). Oturum boyunca geçerli geçici yollar bunu önler: geri alınan ayar bunlara döner.
+    between_tests = tmp_path_factory.mktemp("testler_arasi")
+    with pytest.MonkeyPatch.context() as session_settings:
+        for name, value in temporary_paths(between_tests).items():
+            session_settings.setenv(name, value)
+        with RunningServer(tmp_path_factory.mktemp("depo")) as running:
+            running.between_tests = between_tests
+            yield running
 
 
 @pytest.fixture(scope="session")

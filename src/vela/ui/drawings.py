@@ -23,9 +23,9 @@ import json
 import math
 import os
 import re
-import tempfile
 import threading
 from pathlib import Path
+from vela.data.atomic import atomic_write_text
 
 DEFAULT_PATH = Path("veri") / "cizimler.json"
 POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "kanal": 3, "metin": 1,
@@ -61,15 +61,7 @@ def _read_all() -> dict[str, list[dict]]:
 def _write_all(data: dict[str, list[dict]]) -> None:
     """Atomik kayıt: geçici dosyaya yazılır, sonra adı değiştirilir (yarım dosya kalmaz)."""
     path = _path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=1)
-        os.replace(temp, path)
-    except BaseException:
-        Path(temp).unlink(missing_ok=True)
-        raise
+    atomic_write_text(path, json.dumps(data, ensure_ascii=False, indent=1))
 
 
 def _number(value, what: str) -> float:

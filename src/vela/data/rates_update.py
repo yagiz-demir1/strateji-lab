@@ -4,7 +4,6 @@ Bu modül, günlük faiz verilerini sadece değerin değiştiği günleri içere
 kompakt bir yapıya dönüştürür ve mevcut veri dosyalarına güvenle ekler.
 """
 
-import numpy as np
 import pandas as pd
 
 def change_points(daily: pd.Series) -> pd.DataFrame:

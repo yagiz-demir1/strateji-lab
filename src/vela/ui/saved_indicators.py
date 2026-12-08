@@ -9,13 +9,13 @@ adından üretilir ("Yumuşak RSI" → `yumusak-rsi`; stratejilerdeki `slugify`)
 import ast
 import os
 import re
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from vela.strategies.sandbox import check_code
 from vela.ui.saved_strategies import slugify
+from vela.data.atomic import atomic_write_text
 
 DEFAULT_DIR = Path("veri") / "gostergeler"
 MAX_CODE = 50_000
@@ -103,14 +103,7 @@ def save_indicator(code: str, overwrite: bool = False) -> dict:
     path = folder / f"{file}.py"
     if path.exists() and not overwrite:
         raise FileExistsError(f"Bu adla kayıtlı bir gösterge var: {name}")
-    fd, temp = tempfile.mkstemp(dir=folder, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-            handle.write(code)
-        os.replace(temp, path)
-    except BaseException:
-        Path(temp).unlink(missing_ok=True)
-        raise
+    atomic_write_text(path, code, newline="")
     return {"file": file, "name": name}
 
 
