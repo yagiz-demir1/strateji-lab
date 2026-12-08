@@ -1001,3 +1001,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **p-değeri:** olay dizisi zamanda dairesel kaydırılır (1000 kez, sabit tohum). Olayların kümelenmesi ve sonucun kendi gidişi korunur; rastgele karıştırma kümelenmeyi bozup p'yi olduğundan küçük gösterirdi. Yapay bağsız veride %5 eşiğinde yanlış alarm oranı 60 denemede %3.
 - **Örtüşme:** b günlük pencerede bir olaydan sonraki b gün içindeki olaylar atlanır; aksi halde aynı hareket birkaç kez sayılır ve n şişer.
 - **Bilinen sınır:** düzeltilmiş kapanışlar yüzünden fiyat düzeyi olayı reddedilir. Öngörü gücü nedensellik değildir; ortak bir üçüncü neden (ör. küresel risk iştahı) için endeksten arındırma tek kontroldür.
+
+## 2026-12-08 · Nedensellik zinciri: üç okuma ve "şüpheli" kuralı (G-141)
+
+- **Karar:** Zincir tek sayıyla değil üç okumayla verilir. (1) Adım adım: 2. adımdan itibaren olay, önceki düğümün **koşulsuz** hareketidir (A'dan bağımsız, bütün günlerde), böylece n büyük kalır. (2) Çarpım: adım olasılıklarının çarpımı, "her adım sadece bir öncekine bağlı" (Markov) varsayımıyla. (3) Doğrudan: A olduktan sonra ara düğümler gerçekten beklenen yönde gittiğinde son düğümün olasılığı ve bütün yolun olasılığı; her aşamada yolda kalan olay sayısı gösterilir.
+- **Neden:** Çarpım, ara düğümün "herhangi bir düşüşü" ile "A'dan sonraki büyük düşüşü"nü aynı sayar; A'nın son düğüme ara düğümden geçmeyen bir yolu varsa (ortak neden ya da doğrudan etki) doğrudan okuma çarpımdan yüksek çıkar. İkisinin farkı tam olarak "ara düğüm gerçekten aracı mı" sorusunun cevabıdır. Doğrudan okuma tek başına da yetmez: adım arttıkça n hızla düşer (gerçek veride 3 adımda 331 → 81).
+- **Şüpheli:** doğrudan okumanın %95 Wilson aralığı çarpımı kapsamıyorsa ya da bir okuma n < 30 ise. Eşik veriye göre ayarlanmadı.
+- **Seyreltme:** doğrudan yolda olaylar bütün yolun uzunluğuyla (b'lerin toplamı) seyreltilir; adım okumalarında kendi penceresiyle. Bu yüzden doğrudan okumanın n'i ilk adımınkinden küçüktür.
+- **Dış seri düğüm:** kapanışta oran, faiz/enflasyon/reel seride fark ölçülür (`step.outcome` tam sütun adı kabul eder).
+- **Sınır:** p-değerleri çoklu deneme düzeltmesinden geçmedi (3. parça); öngörü gücü nedensellik değildir, sonuç notunda yazar.
