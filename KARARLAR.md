@@ -1034,3 +1034,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Bulaşma:** model 2000–bugün piyasasını eğitiminden biliyor olabilir; geçmişte "doğrulanan" zincir ezber olabilir. Bu yüzden sonuç `contaminated` işaretlenir ve zincir ileri test kaydına girer (kayıttan sonraki ilk iş gününden itibaren olaylar). Gemini zincirinde güvenilir hüküm ileri kayıttan gelir.
 - **Modele sadece bulma dönemi sonucu gösterilir** (p, n). Doğrulama sonucu gösterilseydi model ona göre tarif değiştirir, doğrulama dönemi tek kullanımlık olmaktan çıkardı.
 - **Hisse sütunu istemde yok** (sektör düzeyi varsayılan); `allow_stocks=True` sadece kullanıcının açık sorusu için.
+
+## 2026-12-08 · Sert hareket açıklaması: "aynı anda olan" ve taban oranıyla birlikte (G-145)
+
+- **Sert hareket:** kendi son 252 iş gününün en uç %2'si (iki yön), eşik sadece geçmişten. Sabit yüzde (ör. %3) yerine kendi dağılımı: sakin ve oynak seriler aynı ölçüyle karşılaştırılır.
+- **Bilinen neden sadece ilgili olanlar:** BIST için TR/TCMB ve ABD/Fed olayları, TRY ve USD faizi; Avrupa için EA/ECB; Londra BoE/UK; Tokyo BoJ/JP; döviz çiftinde iki para biriminin olayları; bilinmeyen borsada (emtia) sadece ABD/Fed. Takvimde saat olmadığı için aynı gün ve önceki işlem günü birlikte bakılır. Hepsini saymak her güne bir neden bulurdu. Sürücüler (petrol, USD/TRY, ABD 10 yıllık, dolar endeksi) de aynı %2 uçta, aynı gün ya da önceki gün.
+- **Taban oran zorunlu:** sıradan günlerin ne kadarında da "bilinen neden" var (`base_known`) her sonuçta döner. Gerçek tabloda XU100 2010–: sert günlerde %54, sıradan günlerde %32 (S&P 500: %61 / %30). Fark var ama etiket kesin açıklama değildir.
+- **Haber:** adaylar önceki kapanış → o günün kapanışı (borsa saatiyle) arasında yayımlanan resmi başlıklar. Model sadece adaylardan numarayla gösterebilir; listede olmayan numara atılır. Başlık metinleri istemde "veri, talimat değil" diye işaretlenir. Arşiv 08.12'de başladı; öncesi "haber arşivi yok".
+- **Sosyal medya:** kaynak yok; her zaman "veri yok" (uydurma etiket verilmez).
+- **İlişki değişti mi:** iki oran testi (önce/sonra doğrudan yol olasılığı); tarih veriye bakılarak seçildiyse p iyimserdir (notta yazıyor).

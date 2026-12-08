@@ -285,6 +285,22 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-145: Sert hareket açıklaması ve "ilişki değişti mi" kontrolü (`causal/sharp.py`, Yağız 08.12, nedensellik 6. parça)
+
+**Hedef:** Bir endeks ya da sektörün kendi son bir yılındaki en uç %1–2'lik günlerini bulup her birini "bilinen neden (takvim, faiz, petrol, kur) / haber (başlık arşivinden, kaynak gösterilerek) / sosyal medya (veri yok) / açıklanamadı" diye etiketlemek; bir zincirin bir tarihten önce ve sonra değişip değişmediğini ölçmek.
+
+**Bitme şartı (test):** (`tests/test_causal_sharp.py`)
+- Sert hareket eşiği sadece geçmişten (son 252 gün); eklenen uç gün bulunur, sonraki veri önceki günlerin sonucunu değiştirmez
+- Aynı gün takvim olayı, faiz değişikliği ya da petrol/kur sert hareketi (aynı gün ya da önceki gün) "bilinen neden" olarak, hangisi olduğuyla döner; serinin kendisi kendi nedeni sayılmaz
+- Haber adayları önceki kapanıştan o günün kapanışına (borsanın saatine göre) yayımlanan başlıklardır; sonraki başlık aday değil
+- Model etiketi sadece adaylar arasından başlık gösterebilir; listede olmayan numara atılır; başlık gösterilen hareket "haber" olur ve bağlantısı döner
+- Arşiv başlamadan önceki hareketlerde "haber arşivi yok" notu; sosyal medya her zaman "veri yok"
+- "İlişki değişti mi": bağı bir tarihte kopan zincirde "değişti", sabit zincirde "değişmedi", az örnekte "belirsiz"
+
+**Dokunulacak dosyalar:** `src/vela/causal/sharp.py`, `tests/test_causal_sharp.py`
+
+**Kapsam dışı:** Web sayfası (7. parça); sosyal medya kaynağı; haber metni (sadece başlık).
+
 ## [x] G-144: Gemini ile nedensellik zinciri önerisi ve ileri test kaydı (`causal/propose.py`, `causal/forward.py`, Yağız 08.12, nedensellik 5. parça)
 
 **Hedef:** Gemini'nin (mevcut istemci, Claude API yok) mekanizmasıyla birlikte zincir önermesi; her önerinin istatistik motorunda ölçülüp deneme kaydına (FDR ailesine) girmesi; modelin geçmişi ezberlemiş olabileceği için önerilen zincirin ayrıca ileriye dönük kayda alınması ve sadece kayıttan sonraki olaylarla ölçülmesi.
