@@ -115,3 +115,9 @@ def test_claude_guide_exists_and_matches_the_test_workflow():
     workflow = (ROOT / ".github" / "workflows" / "test.yml").read_text(encoding="utf-8")
     assert "-n auto --dist worksteal" in skill and "-n auto --dist worksteal" in workflow
     assert "[skip ci]" in skill
+
+
+def test_agents_reads_recent_decisions_in_full_and_old_ones_by_title():
+    """08.12 Yağız onayı: KARARLAR.md 108 KB; her çalışmada son 15 karar tam, eskilerin başlıkları okunur."""
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "son 15 kararın tamamını" in agents and "sadece başlıklarını" in agents

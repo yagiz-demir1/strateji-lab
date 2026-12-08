@@ -927,3 +927,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** `ajan.yml` sadece elle (Actions → Ajan → Run workflow) başlar; saatlik çalışma ve "öneri birleşince sıradaki görev" tetiklemesi kaldırıldı.
 - **Neden:** Ajanın son birleşen önerisi 06.12 (#215); sonraki iki önerisi (#226, #235) kapatıldı, 08.12'deki denemeler Google 503 hatasıyla düştü. 07.12'den beri birleşen bütün işler Claude'dan geldi; ajan saatte bir boşa çalışıyordu.
 - **Geri açmak:** `ajan.yml`'deki `on:` açıklamasında yazan iki tetikleyici geri eklenir ve `tests/test_is_akislari.py::test_agent_is_paused_and_only_starts_by_hand` güncellenir. Kota tablosu (ajan-kota) ve model yoklama değişmedi.
+
+## 2026-12-08 – KARARLAR.md kısaltılmış okunur (Yağız onayı)
+
+- **Karar:** `AGENTS.md` 1. adım: son 15 karar tam metin, eskilerin sadece `## ` başlıkları; işle ilgili eski karar gerekirse tamamı açılır.
+- **Neden:** dosya 121 karar, 108 KB (~30 bin token) ve her çalışmanın başında baştan sona okunuyordu. Gemini ajanı zaten son 12 kararla çalışıyordu (`ajan.py` `CONTEXT_DECISIONS`).
