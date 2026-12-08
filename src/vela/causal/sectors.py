@@ -45,6 +45,8 @@ def add_sector_series(panel: pd.DataFrame, symbols: pd.DataFrame, min_members: i
     """Tabloya sektör sütunlarını ekler (kopya döner); mevcut sütunlar aynen kalır."""
     groups = sector_members(symbols, min_members)
     added = {}
+    if panel.empty:
+        return panel.copy()
     for name, members in groups.items():
         rets = sector_returns(panel, members)
         level = 100 * (1 + rets.fillna(0)).cumprod()

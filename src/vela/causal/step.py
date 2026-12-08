@@ -134,8 +134,10 @@ def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutat
         # çoklu deneme düzeltmesi (FDR) bunu kullanır. Kaydırma testi (aşağıda) kümelenmeyi hesaba katar ama 1/1001'den
         # küçük p veremez; ikisi birlikte raporlanır.
         spread = math.sqrt(base * (1 - base) / n) if 0 < base < 1 else 0.0
-        z = abs(p_cond - base) / spread if spread else float("inf")
-        p_analytic = math.erfc(z / math.sqrt(2))
+        if spread:
+            p_analytic = math.erfc(abs(p_cond - base) / spread / math.sqrt(2))
+        else:
+            p_analytic = 1.0  # sonuç hep aynı (taban 0 ya da 1): fark yok, kanıt da yok
     p_value = p_analytic if permutations == 0 else float("nan")
     if n and permutations and len(o) > 2 * spacing + 2:
         rng = np.random.default_rng(seed)

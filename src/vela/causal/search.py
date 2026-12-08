@@ -40,8 +40,10 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
            depth: int = 2, beam: int = 3, lags=None, market_by_exchange: dict[str, str] | None = None,
            period=trials.DISCOVERY, label: str | None = None) -> dict:
     """Nedenden başlayan en iyi sektör zincirlerini arar. `symbols` verilirse sektör sütunları tabloya eklenir."""
-    if not 1 <= depth <= chain.MAX_STEPS:
-        raise ValueError(f"depth 1–{chain.MAX_STEPS} olmalı")
+    if not chain.MIN_STEPS <= depth <= chain.MAX_STEPS:
+        raise ValueError(f"depth {chain.MIN_STEPS}–{chain.MAX_STEPS} olmalı")
+    if not period:
+        raise ValueError("Arama sadece bulma döneminde yapılır (period gerekli)")
     if symbols is not None and not sectors.sector_columns(panel):
         panel = sectors.add_sector_series(panel, symbols)
     lags = [tuple(l) for l in (lags or DEFAULT_LAGS)]
@@ -60,9 +62,11 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
                 continue
             out = outcomes[(c["column"], c["direction"], tuple(c["lag"]), c["market"])]
             result = step.stats(event, out, permutations=0)
+            if result["n"] < step.MIN_SAMPLE:
+                screened_p.append(None)  # sayılır ama p'si yok (yetersiz örnek; küçük n'de p yanıltıcı)
+                continue
             screened_p.append(result["p_value"])
-            if result["n"] >= step.MIN_SAMPLE:
-                scored.append((result["p_value"], -abs(result["lift"]), c, result))
+            scored.append((result["p_value"], -abs(result["lift"]), c, result))
         scored.sort(key=lambda item: (item[0], item[1]))
         return [{"step": c, "screen": r} for _, _, c, r in scored[:beam]]
 
@@ -81,22 +85,22 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
         paths = grown
     specs = [{"cause": cause, "steps": path} for path, _, _ in paths if len(path) >= chain.MIN_STEPS]
 
-    if register is not None:
-        register.add({"source": "arama", "label": label, "cause": cause, "screened_p": screened_p,
-                      "depth": depth, "beam": beam})
-    results = []
-    for spec in specs:
-        if register is not None:
-            results.append(trials.evaluate(panel, spec, register, source="arama", label=label))
-        else:
-            scratch = trials.Register(_null_path())
-            results.append(trials.evaluate(panel, spec, scratch, source="arama", label=label))
+    # Kayıt verilmediyse geçici bir kayıt: aile yine tarananlar + bu aramanın zincirleri (sonuç aynı çıkar).
+    target = register if register is not None else trials.Register(_scratch_path())
+    target.add({"source": "arama", "label": label, "cause": cause, "screened_p": screened_p,
+                "depth": depth, "beam": beam, "chains": len(specs)})
+    results = [trials.evaluate(panel, spec, target, source="arama", label=label) for spec in specs]
     results.sort(key=lambda r: (r["discovery"]["direct"]["p_value"] if r["discovery"]["direct"]["p_value"] is not None else 1.0))
     return {"cause": cause, "chains": results, "screened": len(screened_p), "period": list(period),
             "depth": depth, "beam": beam, "note": "Taranan her aday bir denemedir ve şans düzeltmesine girer."}
 
 
-def _null_path():
+def _scratch_path():
+    """Kayıt verilmeyen arama için geçici dosya (kapanışta silinir)."""
+    import atexit
+    import shutil
     import tempfile
     from pathlib import Path
-    return Path(tempfile.mkdtemp(prefix="vela-arama-")) / trials.FILE
+    folder = tempfile.mkdtemp(prefix="vela-arama-")
+    atexit.register(shutil.rmtree, folder, True)
+    return Path(folder) / trials.FILE

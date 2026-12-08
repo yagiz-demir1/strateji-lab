@@ -18,11 +18,15 @@ def _symbols():
     return frame.reset_index(drop=True)
 
 
-def _panel(n=4500, seed=0, link=0.0):
-    """Petrol (BZ=F) düşünce ertesi gün BIST Enerji hisseleri düşer (`link`); diğerleri bağımsız."""
+def _panel(n=4500, seed=0, link=0.0, link_after=None, after_sector="Banka"):
+    """Petrol (BZ=F) düşünce ertesi gün BIST Enerji hisseleri düşer (`link`); diğerleri bağımsız.
+
+    `link_after`: 2018'den sonra `after_sector` hisselerine eklenen bağ (bulma döneminde yok).
+    """
     rng = np.random.default_rng(seed)
     days = pd.bdate_range("2003-01-01", periods=n)
     oil = rng.normal(0, 0.02, n)
+    late = (days >= pd.Timestamp("2018-01-01")).astype(float)
     data = {"close:BZ=F": 100 * np.cumprod(1 + oil)}
     for row in _symbols().itertuples(index=False):
         if row.asset_class != "hisse" and row.symbol != "XU100.IS":
@@ -30,6 +34,8 @@ def _panel(n=4500, seed=0, link=0.0):
         r = rng.normal(0, 0.015, n)
         if row.sector == "Enerji":
             r[1:] += link * 0.015 * np.sign(oil[:-1])
+        if link_after is not None and row.sector == after_sector:
+            r[1:] += link_after * 0.015 * np.sign(oil[:-1]) * late[1:]
         data[f"close:{row.symbol}"] = 100 * np.cumprod(1 + r)
     panel = pd.DataFrame(data, index=days)
     panel.loc[panel.index[100], "close:A1.IS"] = np.nan  # bir üyenin işlem görmediği gün
@@ -121,8 +127,27 @@ def test_screened_pvalues_enter_the_fdr_family(tmp_path):
 
 
 def test_search_screens_only_the_discovery_period(tmp_path):
-    panel = sectors.add_sector_series(_panel(link=1.0, seed=2), _symbols())
+    """Bağı sadece 2018'den sonra olan sektör (Banka) aramada ilk sıraya çıkmaz; Enerji (bulma döneminde bağlı) çıkar."""
+    panel = sectors.add_sector_series(_panel(n=5500, link=0.6, link_after=3.0, seed=2), _symbols())
     cause = {"column": "close:BZ=F", "direction": "down", "quantile": 0.1}
     res = search.search(panel, cause, _symbols(), register=None, depth=2, beam=1, lags=[(1, 1)])
     assert res["period"] == list(trials.DISCOVERY)
+    assert res["chains"][0]["spec"]["steps"][0]["column"] == sectors.column("BIST/Enerji")
     assert res["chains"][0]["verdict"] in ("destekleniyor", "desteklenmiyor", "belirsiz", "ters")
+
+
+def test_search_without_register_still_counts_screened_candidates_in_the_family():
+    panel = sectors.add_sector_series(_panel(link=1.0, seed=2), _symbols())
+    cause = {"column": "close:BZ=F", "direction": "down", "quantile": 0.1}
+    res = search.search(panel, cause, _symbols(), register=None, depth=2, beam=2, lags=[(1, 1)])
+    assert res["chains"][0]["fdr"]["family"] >= res["screened"] - res["screened"] // 2 + 1
+    with pytest.raises(ValueError):
+        search.search(panel, cause, _symbols(), register=None, depth=1)
+
+
+def test_degenerate_outcome_has_no_analytic_evidence():
+    panel = _panel()
+    ev = step.event(panel, "close:BZ=F", direction="down")
+    out = pd.Series(1.0, index=panel.index)
+    out.attrs["span"] = 1
+    assert step.stats(ev, out, permutations=0)["p_value"] == 1.0

@@ -84,7 +84,7 @@ class Register:
     """
 
     def __init__(self, path: str | os.PathLike | None = None):
-        self.path = Path(path) if path else Path(os.environ.get("VELA_NEDENSELLIK_DIR", DEFAULT_DIR)) / FILE
+        self.path = Path(path) if path else Path((os.environ.get("VELA_NEDENSELLIK_DIR") or DEFAULT_DIR)) / FILE
         self.skipped = 0
         self._rows: list[dict] = []
         self._load()
@@ -134,7 +134,7 @@ def _family(rows: list[dict]) -> tuple[list[float], list[int | None]]:
             pvalues.append(float(row["p_discovery"]))
             owners.append(i)
         for p in row.get("screened_p") or []:
-            pvalues.append(float("nan") if p is None else float(p))
+            pvalues.append(float("nan") if p is None else float(p))  # None: yetersiz örnek, sayılmaz
             owners.append(None)
     return pvalues, owners
 
@@ -188,7 +188,9 @@ def verdict(discovery: dict, confirmation: dict, fdr_passed: bool, alpha: float 
     if confirmation["yetersiz"] or confirmation["direct"]["n"] == 0:
         return "belirsiz", "doğrulama döneminde örnek yetersiz"
     p_conf = _direct_p(confirmation)
-    if confirmation["direct"]["lift"] > 0 and not math.isnan(p_conf) and p_conf < alpha:
+    if math.isnan(p_conf):
+        return "belirsiz", "doğrulama döneminde şans testi yapılamadı (dönem çok kısa)"
+    if confirmation["direct"]["lift"] > 0 and p_conf < alpha:
         reason = "bulma ve doğrulama dönemlerinde aynı yönde ve şans sınırının dışında"
         if discovery["suspicious"] or confirmation["suspicious"]:
             reason += "; ama okumalar tutarsız (ara adım gerçek aracı olmayabilir)"
