@@ -106,3 +106,12 @@ def test_model_checks_are_one_workflow():
     assert "OPENROUTER_API_KEY" in text and "CURSOR_API_KEY" in text
 
 
+
+def test_claude_guide_exists_and_matches_the_test_workflow():
+    """08.12: Claude'a özel çalışma düzeni bir beceride; CLAUDE.md onu gösterir. Test komutu GitHub'dakiyle aynı kalmalı."""
+    skill = (ROOT / ".claude" / "skills" / "vela-calisma" / "SKILL.md").read_text(encoding="utf-8")
+    assert skill.startswith("---\nname: vela-calisma\ndescription: ")
+    assert ".claude/skills/vela-calisma/SKILL.md" in (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    workflow = (ROOT / ".github" / "workflows" / "test.yml").read_text(encoding="utf-8")
+    assert "-n auto --dist worksteal" in skill and "-n auto --dist worksteal" in workflow
+    assert "[skip ci]" in skill
