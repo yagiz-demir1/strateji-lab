@@ -76,8 +76,11 @@ export function renderIndicatorLegend(index) {
 }
 
 /** Aynı gösterge iki kez eklenmesin: ad, parametreler ve kaynak zaman dilimi (08.12) birlikte. */
+// Kaynak grafikten büyük değilse etkisizdir (sunucu grafiğin kendi mumlarını kullanır): karşılaştırmada boş sayılır.
 function sameIndicator(ind, name, params, source) {
-  return ind.name === name && JSON.stringify(ind.params) === JSON.stringify(params) && (ind.source || '') === (source || '');
+  const effective = (s) => (isHigherTimeframe(s, state.timeframe) ? s : '');
+  return ind.name === name && JSON.stringify(ind.params) === JSON.stringify(params)
+    && effective(ind.source) === effective(source);
 }
 
 export async function addIndicator(name, params = null) {

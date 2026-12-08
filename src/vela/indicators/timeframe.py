@@ -31,6 +31,31 @@ def is_higher(source: str, chart: str) -> bool:
     return _ORDER.index(source) > _ORDER.index(chart)
 
 
+def data_timeframe(index: pd.DatetimeIndex) -> str:
+    """Mumların kabaca zaman dilimi, aralarındaki tipik süreden: "1h" (gün içi), "1d", "1w" ya da "1mo"."""
+    if len(index) < 2:
+        return "1d"
+    step = pd.Series(index).diff().median()
+    if step < pd.Timedelta(hours=20):
+        return "1h"
+    if step <= pd.Timedelta(days=4):
+        return "1d"
+    if step <= pd.Timedelta(days=12):
+        return "1w"
+    return "1mo"
+
+
+def _own_or_error(prices: pd.DataFrame, timeframe: str) -> bool:
+    """Veri zaten istenen zaman diliminde ya da daha büyükse True (mumların kendisi kullanılır).
+
+    Haftalık mumlardan aylık değer kurulamaz (ay sınırını aşan hafta tümüyle sonraki aya düşer): açık hata.
+    """
+    own = data_timeframe(prices.index)
+    if own == "1w" and timeframe == "1mo":
+        raise ValueError("Aylık değer haftalık mumlardan hesaplanamaz; günlük grafikte (veride) kullan.")
+    return not is_higher(timeframe, own)
+
+
 def _check(timeframe: str) -> str:
     if timeframe not in PERIOD_RULES:
         raise ValueError(f"Bilinmeyen üst zaman dilimi: {timeframe!r}. Geçerli: {', '.join(PERIOD_RULES)}")
@@ -66,12 +91,21 @@ def align(values: pd.Series | pd.DataFrame, target_index: pd.DatetimeIndex) -> p
 
 
 def higher_prices(prices: pd.DataFrame, timeframe: str) -> pd.DataFrame:
-    """Her mum için en son biten haftanın/ayın açılış, en yüksek, en düşük, kapanış ve hacmi."""
+    """Her mum için en son biten haftanın/ayın açılış, en yüksek, en düşük, kapanış ve hacmi.
+
+    Veri zaten haftalık (aylık) ise mumların kendisi döner: haftalık mum hafta kapanınca bilinir, gecikme gerekmez.
+    """
+    _check(timeframe)
+    if _own_or_error(prices, timeframe):
+        return prices[[c for c in _AGGREGATION if c in prices.columns]].copy()
     return align(higher_bars(prices, timeframe), prices.index)
 
 
 def higher_indicator(prices: pd.DataFrame, timeframe: str, name: str, **params) -> pd.DataFrame:
     """Göstergeyi haftalık/aylık mumlarda hesaplar ve günlük mumlara yazar (sütunlar göstergenin çıktıları)."""
+    _check(timeframe)
+    if _own_or_error(prices, timeframe):
+        return registry.compute(name, prices, **params)
     bars = higher_bars(prices, timeframe)
     result = registry.compute(name, bars, **params)
     return align(result, prices.index)

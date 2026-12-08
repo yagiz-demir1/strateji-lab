@@ -297,7 +297,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Dokunulacak dosyalar:** `src/vela/indicators/timeframe.py`, `src/vela/strategies/{python_strategy,rule_code}.py`, `src/vela/web/{app,builder_api}.py`, `src/vela/web/static/js/{api,indicators,indicator-panel,strategy-builder,strategy,timeframes}.js`, testler
 
-**Kapsam dışı:** Kendi göstergelerinde ve formül dilinde başka zaman dilimi; gelişen (bitmemiş) haftanın değeri.
+**Kapsam dışı:** Kendi göstergesini grafikte başka zaman diliminde çizmek (kodunda `g.haftalik` yine kullanılabilir); formül dili; gelişen (bitmemiş) haftanın değeri.
 
 ## Gece veri hazırlama (2026-12-08, Yağız onayı: "1. ve 2. adımları atalım"; GitHub'da, veri gizli)
 

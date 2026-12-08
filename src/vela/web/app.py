@@ -572,7 +572,12 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         df, warning = read_or_download(symbol, timeframe)
         df = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlarla aynı (G-078)
         try:
-            if source_timeframe:
+            if source_timeframe and timeframe == "1w":
+                # Haftalık grafikte aylık değer günlük veriden kurulur (haftalık mumlar ay sınırını aşar),
+                # sonra her haftanın son işlem gününe okunur.
+                daily_df = clean_candles(read_or_download(symbol, "1d")[0])
+                result_df = higher_indicator(daily_df, source_timeframe, name, **params).reindex(df.index)
+            elif source_timeframe:
                 result_df = higher_indicator(df, source_timeframe, name, **params)
             else:
                 result_df = registry.compute(name, df, **params)

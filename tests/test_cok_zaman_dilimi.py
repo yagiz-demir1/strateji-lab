@@ -242,3 +242,34 @@ def test_rules_code_endpoint_accepts_timeframes(client):
     assert "g.haftalik.ema(" in response.json()["code"]
     body["entry"][0]["left"]["timeframe"] = "2d"
     assert client.post("/api/strategy/rules-code", json=body).status_code == 422
+
+
+# --- İnceleme bulguları: veri zaten haftalık/aylıksa ------------------------------------------------
+
+def test_weekly_value_on_weekly_bars_is_the_bar_itself():
+    """Haftalık mumlarda "haftalık" değer mumun kendisidir (bir mum gecikme yok)."""
+    from vela.data.store import resample_prices
+    weekly_bars = resample_prices(daily(200), "1w")
+    pd.testing.assert_frame_equal(higher_prices(weekly_bars, "1w"), weekly_bars[higher_prices(weekly_bars, "1w").columns])
+    own = registry.compute("sma", weekly_bars, window=4)
+    pd.testing.assert_frame_equal(higher_indicator(weekly_bars, "1w", "sma", window=4), own)
+
+
+def test_monthly_value_cannot_be_built_from_weekly_bars():
+    """Ay sınırını aşan hafta yanlış aya düşerdi: haftalık veriden aylık değer istenince açık hata."""
+    from vela.data.store import resample_prices
+    weekly_bars = resample_prices(daily(200), "1w")
+    with pytest.raises(ValueError, match="günlük"):
+        higher_prices(weekly_bars, "1mo")
+
+
+def test_indicator_api_monthly_on_weekly_chart_uses_daily_data(client):
+    """Haftalık grafikte aylık gösterge günlük veriden kurulur: ocak kapanışı 31 Ocak kapanışıdır."""
+    prices = daily(300)
+    body = client.get("/api/indicator", params={"symbol": "AAPL", "name": "sma", "window": 1, "timeframe": "1w",
+                                                "source_timeframe": "1mo"}).json()
+    assert body["source_timeframe"] == "1mo"
+    weekly = client.get("/api/candles", params={"symbol": "AAPL", "timeframe": "1w"}).json()["candles"]
+    points = {p["time"]: p["value"] for p in body["series"][0]["points"]}
+    first_feb_week = next(c["time"] for c in weekly if pd.Timestamp(c["time"], unit="s") >= pd.Timestamp("2024-02-02"))
+    assert points[first_feb_week] == pytest.approx(prices.loc["2024-01", "close"].iloc[-1])
