@@ -137,3 +137,22 @@ def test_collect_reads_every_page_of_pulls_and_runs(monkeypatch):
     assert len(stats.pulls) == 130
     assert (stats.runs_ok, stats.runs_failed) == (100, 7)
     assert not any("page=3" in p and "/pulls?" in p for p in asked)  # haftadan eskiye gelince durur
+
+
+def test_gh_json_reads_one_page_of_workflow_runs(monkeypatch):
+    # 07.12: ajan çalışmaları 100'ü geçince `gh api --paginate --slurp` sayfaları liste olarak döndürüyordu ve
+    # collect() `batch.get` ile çöküyordu. Sayfalamayı collect() kendisi yapar; gh_json tek sayfa okur.
+    import json as _json
+    import subprocess as _subprocess
+
+    page = {"total_count": 250, "workflow_runs": [{"conclusion": "success"}] * 100}
+    called = []
+
+    def fake_run(cmd, capture_output, text):
+        called.append(cmd)
+        return _subprocess.CompletedProcess(cmd, 0, stdout=_json.dumps(page), stderr="")
+
+    monkeypatch.setattr(olcum.subprocess, "run", fake_run)
+    got = olcum.gh_json("repos/k/d/actions/workflows/ajan.yml/runs?per_page=100&page=1")
+    assert got == page
+    assert "--paginate" not in called[0]

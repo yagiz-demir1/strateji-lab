@@ -188,16 +188,15 @@ def insert_row(text: str, row: str) -> tuple[str, bool]:
 
 def gh_json(path: str, attempts: int = 3) -> list | dict:
     for attempt in range(1, attempts + 1):
-        proc = subprocess.run(["gh", "api", "--paginate", "--slurp", path], capture_output=True, text=True)
+        # Tek sayfa: sayfalamayı collect() `page=` ile kendisi yapar. --paginate ile çok sayfalı cevap
+        # sayfa listesi olarak geliyor ve collect() çöküyordu (07.12).
+        proc = subprocess.run(["gh", "api", path], capture_output=True, text=True)
         if proc.returncode == 0:
             break
         if attempt == attempts:
             raise RuntimeError(f"gh api {path} başarısız: {proc.stderr.strip()[:300]}")
         time.sleep(5 * attempt)  # geçici ağ hatası ya da hız sınırı
-    pages = json.loads(proc.stdout)
-    if pages and isinstance(pages[0], list):
-        return [item for page in pages for item in page]
-    return pages[0] if len(pages) == 1 else pages
+    return json.loads(proc.stdout)
 
 
 MAX_PAGES = 10  # sayfa başına 100: haftada 1000 öneriye ve 1000 çalışmaya kadar

@@ -65,7 +65,12 @@ def test_every_path_setting_the_program_reads_is_covered():
 def test_github_runs_the_tests_in_parallel():
     """Testler birbirinden bağımsız olduğu için çekirdeklere bölünerek çalışır (yerelde: python -m pytest -n auto)."""
     workflow = (REPO / ".github" / "workflows" / "test.yml").read_text(encoding="utf-8")
-    assert "run: python -m pytest -n auto\n" in workflow
+    # 08.12: iki ayrı makinede aynı anda (tarayıcı testleri / diğerleri); ikisi birlikte bütün testleri kapsar.
+    # --dist worksteal: işi biten çekirdek diğerinin sırasından alır (yerelde 2 dk 4 sn → 1 dk 30 sn).
+    assert "run: python -m pytest -n auto --dist worksteal tests/tarayici\n" in workflow
+    assert "run: python -m pytest -n auto --dist worksteal --ignore=tests/tarayici\n" in workflow
+    # İkinci iş `tests` klasörünün tarayıcı dışındaki her şeyini çalıştırır.
+    assert 'testpaths = ["tests"]' in (REPO / "pyproject.toml").read_text(encoding="utf-8")
     requirements = (REPO / "requirements-test.txt").read_text(encoding="utf-8")
     assert "\npytest-xdist~=" in requirements
 
