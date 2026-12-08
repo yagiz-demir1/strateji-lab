@@ -590,6 +590,24 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .takvim-tablosu th:nth-child(n+6), .takvim-tablosu td.deger { text-align: right; }
 .dugme.acik { color: #fff; border-color: var(--vurgu); } /* risk kuralı açık */
 
+/* 07.12: piyasa rejimi bölgeleri (regime.js): grafiğin üstünde soluk şeritler, sağ üstte açıklama. */
+.rejim-katmani { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.rejim-bolge { position: absolute; top: 0; }
+.rejim-bolge.yukselis { background: rgba(38, 166, 154, 0.13); }
+.rejim-bolge.dusus { background: rgba(239, 83, 80, 0.13); }
+.rejim-bolge.yatay { background: rgba(160, 160, 160, 0.07); }
+.rejim-aciklama {
+  position: absolute; z-index: 5; top: 8px; display: flex; gap: 10px; align-items: center;
+  font-size: 11px; color: var(--soluk, #8f8f8f); pointer-events: auto; cursor: help; text-shadow: 0 0 4px #0b0b0b;
+}
+.rejim-aciklama[hidden] { display: none; }
+.rejim-oge::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
+.rejim-oge.yukselis::before { background: rgba(38, 166, 154, 0.55); }
+.rejim-oge.dusus::before { background: rgba(239, 83, 80, 0.55); }
+.rejim-oge.yatay::before { background: rgba(160, 160, 160, 0.45); }
+.rejim-simdi { color: #d6d6d6; font-weight: 600; }
+.rejim-tablosu { margin-top: 10px; }
+
 /* Seçili sembolde strateji karşılaştırması (07.12): sonuç sütunu renkli, al-tut satırı ayrık. */
 #strateji-metrikler caption { text-align: left; padding: 4px 8px; }
 #strateji-metrikler tr.sonuc-gecti td:nth-child(2) { color: var(--yukari); }

@@ -83,6 +83,7 @@ from vela.web.status_api import register_status_routes
 from vela.web.history_api import register_history_routes, remember
 from vela.web.quotes_api import register_quote_routes
 from vela.web.real_returns import real_summary
+from vela.web.regime_api import register_regime_routes, strategy_regimes
 from vela.web.research_api import register_research_routes
 from vela.web.scan_api import register_scan_routes
 from vela.web.strategies_api import register_strategy_routes
@@ -711,6 +712,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             **single_deflated_sharpe(results_db, history_id),
             "real": real,
             "risk": risk_summary(body.risk, risk_info, halted, without),
+            # 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay; yerel kapanışlardan, geleceğe bakmadan).
+            "regimes": strategy_regimes(prices_all["close"], equity, benchmark, positions),
         }
 
     def read_daily(symbol: str) -> pd.DataFrame:
@@ -738,6 +741,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_market_routes(app, read_daily=read_daily)  # 06.12: piyasa özeti
     register_forward_routes(app, fetch=forward_fetch)  # 06.12: ileri test günlüğü
     register_calendar_routes(app, fetch=calendar_fetch)  # 07.12: Haberler → ekonomik takvim
+    register_regime_routes(app, read_daily=read_daily)  # 07.12: piyasa rejimi bölgeleri
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
     register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page)  # 06.12: alarmlar
     register_custom_indicator_routes(app, check_own_page=check_own_page, read_candles=read_clean_candles,
