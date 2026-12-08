@@ -5,7 +5,7 @@
 // grubun son açılan alt sayfasını açar.
 // - Strateji atölyesi (Yağız, 06.12): geçmiş, ileri test ve araştırma.
 // - Haberler (Yağız, 07.12): ekonomik takvim; ileride başka haber sayfaları da buraya eklenir.
-// - Piyasa bakışı (Yağız, 08.12): genel bakış (piyasa özeti) ve tarayıcı.
+// - Piyasa bakışı (Yağız, 08.12): genel bakış (piyasa özeti), tarayıcı ve veri sağlığı (G-136).
 const GROUPS = {
   atolye: { button: 'sayfa-atolye', nav: 'atolye-sekmeleri', first: 'gecmis', key: 'vela.atolye.sayfa' },
   haberler: { button: 'sayfa-haberler', nav: 'haberler-sekmeleri', first: 'takvim', key: 'vela.haberler.sayfa' },
@@ -19,6 +19,7 @@ const PAGES = {
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa', group: 'piyasa' }, // 06.12: piyasa özeti; 08.12: Piyasa bakışı → Genel bakış
   ileri: { section: 'ileri', button: 'sayfa-ileri', group: 'atolye' }, // 06.12: ileri test günlüğü
   takvim: { section: 'takvim', button: 'sayfa-takvim', group: 'haberler' }, // 07.12: ekonomik takvim
+  'veri-sagligi': { section: 'veri-sagligi', button: 'sayfa-veri-sagligi', group: 'piyasa' }, // G-136: veri sağlığı
 };
 const listeners = [];
 

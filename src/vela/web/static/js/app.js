@@ -33,6 +33,7 @@ import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
 import { setupAlarmsPage } from './alarms.js';
 import { setupMarketPage } from './market.js';
+import { setupHealthPage } from './health.js';
 import { setupForwardPage } from './forward.js';
 import { setupCalendarPage } from './calendar.js';
 import { setupCustomIndicatorEditor } from './custom-indicators.js';
@@ -352,6 +353,7 @@ async function start() {
   bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, tarayıcı)
   setupAlarmsPage(); // 06.12: alarmlar
   setupMarketPage({ onOpenSymbol: selectSymbol }); // 06.12: piyasa özeti
+  setupHealthPage({ onOpenSymbol: selectSymbol }); // G-136: veri sağlığı
   setupForwardPage({ onOpenSymbol: selectSymbol }); // 06.12: ileri test günlüğü
   setupCalendarPage(); // 07.12: ekonomik takvim
   onPageChange((now) => {

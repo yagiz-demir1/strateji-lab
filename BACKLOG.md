@@ -271,6 +271,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Örnek girdi → çıktı:** TRY kararları `40 (2024-01-01)`, `50 (2024-03-15)` → 14 Mart'ta 40.0, 15 Mart'ta 50.0.
 
+## [x] G-136: Veri sağlığı sayfası (`data/health.py`, Yağız 08.12)
+
+**Hedef:** Bir listedeki sembollerin verisindeki sessiz hataları (veri yok, eski veri, eksik gün, sıfır/negatif fiyat, büyük sıçrama, donmuş hacim) uygulamada tek tabloda görmek.
+
+**Bitme şartı (test):**
+- Veri yoksa "hata" ve indirme hatası satırda; son mum 3 iş gününden eskiyse "uyari" (`tests/test_data_health.py`)
+- Kapanış 0/negatifse "hata"; aynı borsadaki en az 3 eş işlem görürken eksik gün "uyari"; son bir yılda ±%40 hareket "uyari", eskisi "bilgi"
+- `GET /api/data-health` `refresh=false` hiçbir şey indirmez, `refresh=true` önce indirir (`tests/test_data_health_api.py`)
+- Piyasa bakışı → Veri sağlığı sayfası listeyi denetler, satırdan grafiğe geçer (`tests/tarayici/test_veri_sagligi.py`)
+
+**Dokunulacak dosyalar:** `src/vela/data/health.py`, `src/vela/web/health_api.py`, `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/health.js,js/pages.js,js/api.js,js/app.js}`, testler
+
+**Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
+
 ## Gece veri hazırlama (2026-12-08, Yağız onayı: "1. ve 2. adımları atalım"; GitHub'da, veri gizli)
 
 Nedenselliğin (Faz 3–4) ön şartı: her iş günü gece veriler toplanır ve "o gün bilinen" değerlerle hizalanır.

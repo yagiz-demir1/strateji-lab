@@ -37,6 +37,7 @@
   <span class="kucuk-baslik">Piyasa bakışı</span>
   <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Genel bakış</button>
   <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false" title="Formül koşuluyla bir listedeki bütün sembolleri tara">Tarayıcı</button>
+  <button type="button" id="sayfa-veri-sagligi" class="dugme" aria-pressed="false" title="Bir listedeki sembollerin verisinde eksik gün, eski veri, sıfır fiyat gibi sessiz hataları göster">Veri sağlığı</button>
 </nav>
 
 <nav id="atolye-sekmeleri" class="alt-baslik" aria-label="Strateji atölyesi" hidden>
@@ -438,6 +439,30 @@
     <div id="piyasa-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div id="piyasa-gruplari" class="aday-kolonu"></div>
+</section>
+
+<section id="veri-sagligi" class="arastirma" aria-label="Veri sağlığı" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="saglik-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Veri sağlığı</span>
+      <select id="saglik-liste" class="kucuk-kontrol" aria-label="Denetlenecek liste"></select>
+      <label class="takvim-suzgec"><input type="checkbox" id="saglik-guncelle"> Önce güncelle</label>
+      <label class="takvim-suzgec"><input type="checkbox" id="saglik-sorunlu" checked> Sadece sorunlu</label>
+      <span class="bosluk"></span>
+      <button type="button" id="saglik-denetle" class="dugme birincil">Denetle</button>
+    </div>
+    <p id="saglik-not" class="soluk-not">Depodaki günlük veri denetlenir; veri değiştirilmez. "Önce güncelle" işaretliyse eskimiş veriler önce indirilir. Satıra tıklayınca grafiği açılır.</p>
+    <div id="saglik-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <div class="tablo-cercevesi">
+      <table id="saglik-tablosu" class="veri-tablosu aday-tablosu saglik-tablosu">
+        <thead><tr><th>Sembol</th><th>Ad</th><th>Son veri</th><th>Durum</th><th>Sorunlar</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="5">Listeyi seçip "Denetle"ye bas.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
 </section>
 
 <section id="takvim" class="arastirma" aria-label="Ekonomik takvim" hidden>
