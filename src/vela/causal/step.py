@@ -1,0 +1,151 @@
+"""Tek adım: "X olayı olduktan sonra Y ne yaptı?" (G-140).
+
+Okuma sırası:
+1. `event`: X'in olay günleri (1/0, karar verilemeyen gün NaN). Getiri eşiği sadece o güne kadarki veriyle,
+   önceki `window` günün `quantile` diliminden hesaplanır (geleceğe bakmaz).
+2. `outcome`: olaydan `lag=(a, b)` iş günü sonrası Y'nin getirisi istenen yönde mi (a ≥ 1: farklı saatlerde
+   kapanan piyasalar için en az bir gün gecikme). `market` verilirse aynı penceredeki endeks getirisi çıkarılır.
+3. `stats`: P(Y | X), taban oran P(Y), fark, örnek sayısı, %95 Wilson aralığı ve şans p-değeri.
+   - Örtüşen pencereler iki kez sayılmaz: bir olaydan sonra pencere boyunca gelen olaylar atlanır.
+   - p-değeri: olay dizisi zamanda dairesel kaydırılır (kendi kümelenmesi korunur), 1000 kez; çift yönlü.
+
+Fiyatlar temettü ve bölünme düzeltilmiş olduğu için fiyat **düzeyi** olayı (`kind="level"`) kapanışlarda
+reddedilir; getiri ve dış serilerin düzeyi güvenlidir. Öngörü gücü nedensellik değildir.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pandas as pd
+
+MIN_SAMPLE = 30  # bundan az olaylı sonuç "yetersiz"
+PERMUTATIONS = 1000
+SEED = 7
+
+
+def event(panel: pd.DataFrame, column: str, *, direction: str = "down", quantile: float = 0.1,
+          window: int = 252, kind: str = "return") -> pd.Series:
+    """`column` için olay günleri. `olay:` sütunları kendi bayrağıdır; diğerlerinde uç dilim (kayan eşik)."""
+    if direction not in ("up", "down"):
+        raise ValueError("direction 'up' ya da 'down' olmalı")
+    if column.startswith("olay:"):
+        return panel[column].astype("float64").rename(column)
+    is_price = column.startswith("close:")
+    if kind == "level" and is_price:
+        raise ValueError("Düzeltilmiş kapanışlarda fiyat düzeyi olayı geçmişte sınanamaz; getiri kullanın")
+    if kind not in ("return", "level"):
+        raise ValueError("kind 'return' ya da 'level' olmalı")
+    if kind == "return":
+        if is_price:
+            close = panel[column]
+            traded = close.dropna()
+            value = (traded / traded.shift(1) - 1).reindex(close.index)
+        else:
+            series = panel[column].ffill()
+            value = series.diff().where(panel[column].notna() | series.notna())
+    else:
+        value = panel[column].ffill()
+    q = quantile if direction == "down" else 1 - quantile
+    past = value.dropna()
+    threshold = past.rolling(window, min_periods=window).quantile(q).shift(1).reindex(value.index)
+    hit = value <= threshold if direction == "down" else value >= threshold
+    return hit.astype("float64").where(value.notna() & threshold.notna()).rename(column)
+
+
+def outcome(panel: pd.DataFrame, symbol: str, *, lag: tuple[int, int] = (1, 1), direction: str = "up",
+            threshold: float = 0.0, market: str | None = None) -> pd.Series:
+    """D günü için: D+a−1 kapanışından D+b kapanışına getiri `direction` yönde `threshold`'u geçti mi.
+
+    D+b günü sembolün işlem günü değilse (tatil) sonuç boş kalır; yoksa sıfır getiri "yükselmedi" sayılırdı.
+    """
+    start, end = lag
+    if start < 1 or end < start:
+        raise ValueError("Gecikme (a, b) için 1 ≤ a ≤ b olmalı (aynı gün karşılaştırma geleceğe bakabilir)")
+    if direction not in ("up", "down"):
+        raise ValueError("direction 'up' ya da 'down' olmalı")
+
+    def window_return(sym: str) -> pd.Series:
+        raw = panel[f"close:{sym}"]
+        close = raw.ffill(limit=5)
+        ret = close.shift(-end) / close.shift(-(start - 1)) - 1
+        return ret.where(raw.shift(-end).notna())  # pencere sonu işlem günü değilse (tatil) karar yok
+
+    ret = window_return(symbol)
+    if market:
+        ret = ret - window_return(market)
+    hit = ret > threshold if direction == "up" else ret < -threshold
+    result = hit.astype("float64").where(ret.notna())
+    result.attrs["span"] = end
+    return result.rename(symbol)
+
+
+def wilson(hits: int, n: int, z: float = 1.959964) -> tuple[float, float]:
+    if n == 0:
+        return (0.0, 1.0)
+    p = hits / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return (max(0.0, centre - half), min(1.0, centre + half))
+
+
+def _spaced(positions: np.ndarray, spacing: int) -> np.ndarray:
+    if spacing <= 1 or len(positions) == 0:
+        return positions
+    kept, last = [], -spacing
+    for pos in positions:
+        if pos - last >= spacing:
+            kept.append(pos)
+            last = pos
+    return np.asarray(kept, dtype=int)
+
+
+def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutations: int = PERMUTATIONS,
+          seed: int = SEED) -> dict:
+    """Olay `ev` (1/0/NaN) ile sonuç `out` (1/0/NaN) arasındaki koşullu olasılık özeti."""
+    spacing = int(spacing or out.attrs.get("span", 1))
+    frame = pd.concat([ev.rename("e"), out.rename("o")], axis=1).dropna()
+    e = frame["e"].to_numpy() > 0.5
+    o = frame["o"].to_numpy() > 0.5
+    base = float(o.mean()) if len(o) else float("nan")
+    chosen = _spaced(np.flatnonzero(e), spacing)
+    n, hits = len(chosen), int(o[chosen].sum()) if len(chosen) else 0
+    p_cond = hits / n if n else float("nan")
+    p_value = float("nan")
+    if n and len(o) > 2 * spacing + 2:
+        rng = np.random.default_rng(seed)
+        observed = abs(p_cond - base)
+        low = max(spacing, 1)
+        shifts = rng.integers(low, len(o) - low, size=permutations)
+        extreme = 0
+        for shift in shifts:
+            picked = _spaced(np.flatnonzero(np.roll(e, shift)), spacing)
+            if len(picked) and abs(o[picked].mean() - base) >= observed - 1e-12:
+                extreme += 1
+        p_value = (extreme + 1) / (permutations + 1)
+    return {
+        "n": n,
+        "hits": hits,
+        "p_cond": p_cond,
+        "base_rate": base,
+        "lift": p_cond - base if n else float("nan"),
+        "ci": wilson(hits, n),
+        "p_value": p_value,
+        "days": int(len(o)),
+        "yetersiz": n < MIN_SAMPLE,
+    }
+
+
+def run_step(panel: pd.DataFrame, cause: str, effect: str, *, direction: str = "down", quantile: float = 0.1,
+              window: int = 252, kind: str = "return", lag: tuple[int, int] = (1, 1),
+              outcome_direction: str = "up", threshold: float = 0.0, market: str | None = None) -> dict:
+    """Tek adım X → Y: olay, sonuç ve özet bir arada; sonuçta kullanılan ayarlar da döner."""
+    ev = event(panel, cause, direction=direction, quantile=quantile, window=window, kind=kind)
+    out = outcome(panel, effect, lag=lag, direction=outcome_direction, threshold=threshold, market=market)
+    result = stats(ev, out)
+    result.update({"cause": cause, "effect": effect, "lag": list(lag), "direction": direction,
+                   "outcome_direction": outcome_direction, "market": market})
+    return result
+
+

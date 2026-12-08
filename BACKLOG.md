@@ -285,6 +285,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-140: Nedensellik tek adım motoru (`causal/step.py`, Yağız 08.12, nedensellik 1. parça)
+
+**Hedef:** Hizalı tablodan "X olayı olduktan sonra a–b gün içinde Y ne yaptı" sorusunu olasılık, taban oran, örnek sayısı, güven aralığı ve şans p-değeriyle cevaplamak; 2–5 adımlı zincirlerin yapı taşı.
+
+**Bitme şartı (test):** (`tests/test_causal_step.py`)
+- Olay eşiği sadece geçmiş veriyle hesaplanır: D'den sonraki veri değişince D'ye kadarki olaylar aynı; ilk `window` gün boş
+- Gecikme a < 1 reddedilir; sonuç D+a−1 → D+b getirisinin yönü; pencere sonu tatilse boş; `market` verilirse endeks getirisi çıkarılır
+- Güçlü bağ (yapay veri) p < 0,01 ile bulunur; bağ yoksa p > 0,05; örtüşen pencereler iki kez sayılmaz; n < 30 "yetersiz"
+- Wilson aralığı bilinen değerle aynı; kapanışlarda fiyat düzeyi olayı reddedilir
+
+**Dokunulacak dosyalar:** `src/vela/causal/{__init__,step}.py`, `tests/test_causal_step.py`
+
+**Kapsam dışı:** Zincir (2. parça), deneme sayacı ve FDR düzeltmesi, bulma/doğrulama dönemi (3. parça), otomatik arama, web sayfası.
+
 ## [x] G-139: Çoklu zaman dilimi: günlük grafikte ve stratejide haftalık/aylık değer (Yağız 08.12)
 
 **Hedef:** Günlük grafikte haftalık (aylık) göstergeyi görmek; strateji kodunda ve kural kurucuda "haftalık trend yukarıyken" gibi koşul yazabilmek; gelecek verisi sızdırmadan.
