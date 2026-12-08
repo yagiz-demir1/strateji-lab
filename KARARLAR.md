@@ -941,6 +941,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
   burada. Gizli depoda Actions ayda 2000 dk ücretsiz; bir gece ~5 dk.
 - **Saklama:** depoya işlenmez, `gece-veri` sürüm ekinde tek `fiyatlar.parquet` (uzun tablo, ~100 MB) her gece üzerine
   yazılır; depo şişmez. Haber arşivi (sadece sona eklenen) aynı gizli depoda olacak.
-- **Düzeltilmiş fiyatlar:** son günlerle önceki 10 gün de indirilir; ortak günlerde kapanış %0,2'den fazla değişmişse
-  (temettü, bölünme) sembol baştan indirilir. Saklanan son gün karşılaştırılmaz (vadeliler gece de işlem görür).
-- **Hata:** indirilemeyen sembolün eski satırları kalır; indirilemeyen pay %10'u aşarsa iş akışı kırmızı olur.
+- **Düzeltilmiş fiyatlar:** son günlerle önceki 10 gün de indirilir; ortak günlerde kapanış %0,01'den fazla değişmişse
+  (küçük temettü dahil) ya da ortak gün yoksa sembol baştan indirilir. Saklanan son gün karşılaştırılmaz (vadeliler gece
+  de işlem görür). Tam indirme saklanandan bir yıldan fazla kısa dönerse eski geçmiş korunur.
+- **Hata:** indirilemeyen sembolün eski satırları kalır; indirilemeyen pay %10'u aşarsa iş akışı kırmızı olur. Kaynakta
+  yeni gün yoksa (işlem durmuş) "degismedi" sayılır, hata değil; eskilik `ozet.json`'daki `stale` ile görünür.
+  Sembol listesi boşsa dosyalara dokunulmaz; önceki gecenin dosyası indirilemezse yükleme yapılmaz.

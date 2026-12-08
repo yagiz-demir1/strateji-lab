@@ -39,7 +39,8 @@ from vela.data.quality import clean_prices
 COLUMNS = ["open", "high", "low", "close", "volume"]
 START = "2000-01-01"
 OVERLAP_DAYS = 10
-ADJUST_TOLERANCE = 0.002  # ortak günlerde kapanış farkı (oran) bundan büyükse geçmiş yeniden ölçeklenmiştir
+ADJUST_TOLERANCE = 1e-4  # ortak günlerde kapanış farkı (oran) bundan büyükse geçmiş yeniden ölçeklenmiştir (%0,15'lik temettü de)
+SHORT_HISTORY_DAYS = 365  # tam indirme saklanandan bu kadar geç başlıyorsa kısa dönmüştür; eski geçmiş korunur
 STALE_DAYS = 7  # son günü bundan eski sembol "eski" sayılır (takvim günü; hafta sonu ve tatil sığar)
 MAX_FAIL_SHARE = 0.10  # indirilemeyen sembol payı bunu aşarsa iş akışı kırmızı olur
 WORKERS = 6  # programdaki toplu indirme ile aynı (`web/app.py` PREFETCH_WORKERS)
@@ -80,10 +81,11 @@ def _default_fetch(symbol: str, start: str, end: str) -> pd.DataFrame:
 
 
 def _rescaled(old: pd.DataFrame, fresh: pd.DataFrame) -> bool:
-    """Saklanan son gün hariç ortak günlerde kapanış değişmiş mi?"""
+    """Saklanan son gün hariç ortak günlerde kapanış değişmiş mi? Ortak gün yoksa bilinemez: değişmiş sayılır
+    (ör. 10 günden uzun işlem durdurmasından sonra bedelsiz bölünme)."""
     common = old.index[:-1].intersection(fresh.index)
     if common.empty:
-        return False
+        return True
     before = old.loc[common, "close"]
     after = fresh.loc[common, "close"]
     change = ((after - before).abs() / before.abs().where(before != 0)).fillna(0)
@@ -92,7 +94,8 @@ def _rescaled(old: pd.DataFrame, fresh: pd.DataFrame) -> bool:
 
 def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timestamp) -> tuple[pd.DataFrame, str, str]:
     """(yeni tablo, durum, not). Durum: "yeni" (ilk indirme), "guncel" (son günler eklendi),
-    "yeniden" (geçmiş değişmiş, baştan indirildi), "hata" (eski tablo değişmeden döner)."""
+    "yeniden" (geçmiş değişmiş, baştan indirildi), "degismedi" (kaynakta yeni gün yok: işlem durmuş ya da
+    kaynak gecikmiş; eskilik `stale` ile görünür), "hata" (eski tablo değişmeden döner)."""
     end = (pd.Timestamp(today).normalize() + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
 
     def full(status: str, note: str):
@@ -102,6 +105,9 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
             return old, "hata", f"indirilemedi: {error}"
         if fresh.empty:
             return old, "hata", "kaynak boş döndü"
+        if not old.empty and fresh.index.min() > old.index.min() + pd.Timedelta(days=SHORT_HISTORY_DAYS):
+            return old, "hata", (f"tam indirme kısa döndü ({fresh.index.min():%Y-%m-%d} başlıyor, saklanan "
+                                 f"{old.index.min():%Y-%m-%d}); eski geçmiş korundu")
         return fresh, status, note
 
     if old.empty:
@@ -112,10 +118,11 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
     except Exception as error:
         return old, "hata", f"indirilemedi: {error}"
     if fresh.empty:
-        return old, "hata", "kaynak boş döndü"
+        return old, "degismedi", "kaynakta yeni gün yok"
     if _rescaled(old, fresh):
         return full("yeniden", "fiyat geçmişi değişmiş (temettü ya da bölünme); baştan yeniden indirildi")
-    combined = pd.concat([old[old.index < fresh.index.min()], fresh])
+    # Kaynağın verdiği günler yenisiyle değişir; vermediği saklı günler (aradaki ya da sondaki eksik) kalır.
+    combined = pd.concat([old[~old.index.isin(fresh.index)], fresh]).sort_index()
     return combined, "guncel", ""
 
 
@@ -172,6 +179,8 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
     fetch = fetch or _default_fetch
     today = pd.Timestamp(today if today is not None else pd.Timestamp.now(tz="UTC").tz_localize(None)).normalize()
     symbols = list(dict.fromkeys(symbols))
+    if not symbols:  # sembol listesi okunamadı: saklanan dosyalara dokunulmaz
+        return {"date": today.strftime("%Y-%m-%d"), "counts": {}, "failed": [], "stale": [], "symbols": {}}
     stored = read_prices(out_dir / PRICES_FILE)
 
     def one(symbol: str):

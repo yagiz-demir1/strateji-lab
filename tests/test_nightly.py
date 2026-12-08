@@ -92,9 +92,10 @@ def test_source_error_keeps_old_data():
 
 
 def test_empty_source_keeps_old_data():
+    """İşlemi durmuş sembol listede kalabilir; her gece "hata" sayılırsa iş akışı boşuna kırmızı olur."""
     old = bars("2026-01-01", "2026-12-01")
     df, status, _ = nightly.update_symbol("AAA", old, FakeSource({}), TODAY)
-    assert status == "hata"
+    assert status == "degismedi"
     pd.testing.assert_frame_equal(df, old)
 
 
@@ -167,3 +168,49 @@ def test_exit_code_is_red_when_many_symbols_fail(tmp_path):
 def test_exit_code_is_red_when_no_symbol_is_listed(tmp_path):
     assert nightly.exit_code(nightly.run(tmp_path, [], fetch=FakeSource({}), today=TODAY)) == 1
 
+
+
+def test_stored_days_missing_from_the_source_window_are_kept():
+    full = bars("2026-01-01", "2026-12-01")
+    late = full[full.index <= "2026-11-27"].drop(pd.Timestamp("2026-11-25"))  # kaynak gecikmiş ve bir gün eksik
+    df, status, _ = nightly.update_symbol("AAA", full, FakeSource({"AAA": late}), TODAY)
+    assert status == "guncel"
+    pd.testing.assert_frame_equal(df, full, check_freq=False)
+
+
+def test_no_common_day_means_full_download():
+    """10 günden uzun durdurmadan sonra bölünme: karşılaştıracak gün yoksa geçmiş baştan indirilir."""
+    full = bars("2026-01-01", "2026-12-08")
+    old = full[(full.index <= "2026-09-30") | (full.index == "2026-11-10")]  # son saklı gün tek başına
+    after = full[(full.index <= "2026-09-30") | (full.index == "2026-11-10") | (full.index >= "2026-12-01")].copy()
+    after[["open", "high", "low", "close"]] *= 0.5
+    df, status, _ = nightly.update_symbol("AAA", old, FakeSource({"AAA": after}), TODAY)
+    assert status == "yeniden"
+    pd.testing.assert_frame_equal(df, after, check_freq=False)
+
+
+def test_small_dividend_adjustment_triggers_a_full_download():
+    old = bars("2026-01-01", "2026-12-01")
+    adjusted = bars("2026-01-01", "2026-12-08")
+    adjusted[["open", "high", "low", "close"]] *= 0.9985  # %0,15 temettü
+    _, status, _ = nightly.update_symbol("AAA", old, FakeSource({"AAA": adjusted}), TODAY)
+    assert status == "yeniden"
+
+
+def test_short_full_download_keeps_the_stored_history():
+    old = bars("2020-01-01", "2026-12-01")
+    short = bars("2025-01-01", "2026-12-08")
+    short[["open", "high", "low", "close"]] *= 0.5
+    df, status, note = nightly.update_symbol("AAA", old, FakeSource({"AAA": short}), TODAY)
+    assert status == "hata"
+    assert "kısa" in note
+    pd.testing.assert_frame_equal(df, old)
+
+
+def test_empty_symbol_list_leaves_stored_files_alone(tmp_path):
+    nightly.run(tmp_path, ["AAA"], fetch=FakeSource({"AAA": bars("2026-11-01", "2026-12-01")}),
+                today=pd.Timestamp("2026-12-01"))
+    before = (tmp_path / nightly.PRICES_FILE).read_bytes(), (tmp_path / nightly.SUMMARY_FILE).read_bytes()
+    summary = nightly.run(tmp_path, [], fetch=FakeSource({}), today=TODAY)
+    assert nightly.exit_code(summary) == 1
+    assert ((tmp_path / nightly.PRICES_FILE).read_bytes(), (tmp_path / nightly.SUMMARY_FILE).read_bytes()) == before
