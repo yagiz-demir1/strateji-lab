@@ -56,7 +56,8 @@ export function setupRegimes({ chart, host, toggle }) {
   legend.className = 'rejim-aciklama';
   host.append(layer, legend);
 
-  let hidden = localStorage.getItem(HIDDEN_KEY) === '1';
+  // 08.12 (Yağız): varsayılan kapalı; sadece düğmeyle açan kullanıcıda ('0' kayıtlıysa) açık gelir.
+  let hidden = localStorage.getItem(HIDDEN_KEY) !== '0';
   let runs = [];
   let data = null;
   let request = 0;
