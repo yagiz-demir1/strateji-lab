@@ -32,3 +32,28 @@ test('suggestGrid: koddaki parametreler sözlüğünden öneri', () => {
   assert.equal(suggestGrid('@strateji(ad="K")\ndef k(f, g, p): pass'), '');
   assert.equal(suggestGrid("@strateji(ad='K', parametreler={'n': 1})"), 'n=1,2');
 });
+
+// G-138: sağlamlık haritası
+import { neighborGrid, heatLevel } from '../../src/vela/web/static/js/sweep-grid.js';
+
+test('neighborGrid: koddaki değerlerin ±%20 ve ±%40 komşuları', () => {
+  const code = '@strateji(ad="K", parametreler={"hizli": 20, "yavas": 50, "k": 2.0, "tur": "sma"})\ndef k(f, g, p): pass';
+  assert.equal(neighborGrid(code), 'hizli=12,16,20,24,28; yavas=30,40,50,60,70; k=1.2,1.6,2,2.4,2.8');
+  // küçük tam sayıda tekrarlar düşer, 0 ve altı atlanır
+  assert.equal(neighborGrid("parametreler={'n': 2}"), 'n=1,2,3');
+  assert.equal(neighborGrid("parametreler={'n': 1}"), 'n=1,2'); // yuvarlama tek değer bırakmasın
+  // 4 ve fazla parametrede sadece ±%20 (kombinasyon sınırı 200)
+  assert.equal(neighborGrid('parametreler={"a": 10, "b": 10, "c": 10, "d": 10}'), 'a=8,10,12; b=8,10,12; c=8,10,12; d=8,10,12');
+  assert.equal(neighborGrid('@strateji(ad="K")'), '');
+});
+
+test('heatLevel: hücrenin rengi en iyinin Sharpe\'ını koruma oranına göre (skorla aynı eşikler)', () => {
+  assert.equal(heatLevel(null, 1), 'bos');
+  assert.equal(heatLevel(-0.2, 1), 'h0');
+  assert.equal(heatLevel(0, 1), 'h0');
+  assert.equal(heatLevel(0.3, 1), 'h1');
+  assert.equal(heatLevel(0.4, 1), 'h2');
+  assert.equal(heatLevel(0.7, 1), 'h3');
+  assert.equal(heatLevel(1, 1), 'h3');
+  assert.equal(heatLevel(-0.1, -0.1), 'h0'); // en iyi bile kaybettiriyor
+});

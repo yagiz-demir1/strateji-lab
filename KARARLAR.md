@@ -964,6 +964,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
   tablo kurulamazsa eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın).
 - G-135 Gemini'nin göreviydi; ajan beklemede olduğu ve tablo buna dayandığı için Claude yaptı (kabul testi aynen).
 
+## 2026-12-08 · Parametre sağlamlık haritası: komşuların koruma oranı (G-138)
+
+- **Karar:** Skor = en iyi ayarın komşularının (her parametrede ızgarada en çok bir adım) en iyinin Sharpe'ını koruma oranının ortalaması × 100; oran 0–1'e kırpılır, hata veren komşu 0. ≥70 "sağlam", ≥40 "orta", altı "kırılgan"; en iyi Sharpe ≤ 0 ise 0. "Sağlam bölge" = kendisi ve komşularının ortalama Sharpe'ı en yüksek iç kombinasyon (kenardakilerin öte tarafı denenmedi). Isı haritasında diğer parametreler en iyinin değerinde.
+- **Neden:** Aşırı uyumun en açık belirtisi sivri tepe; oran açıklanabilir ve stratejinin Sharpe ölçeğinden bağımsız. Deflated Sharpe "çok denemede şans mı?" sorusunu, bu skor "ayar kırılgan mı?" sorusunu cevaplar; ikisi birlikte gösterilir. Eşikler sabit, veriye göre ayarlanmadı. Hesap saf Python (`validation/robustness.py`), web'e taşınırken aynen kullanılır.
+- **Alternatifler:** komşuların Sharpe standart sapması (ölçeğe bağlı, yorumu zor), parametreye gürültü ekleyip yeniden test (ek deneme sayısı ve süre), sadece en kötü komşu (tek kötü noktaya aşırı duyarlı).
+
 ## 2026-12-08 · Monte Carlo: işlem blokları, sabit tohum, 10 işlem alt sınırı (G-137)
 
 - **Karar:** Monte Carlo günlük getirileri değil işlem bloklarını karıştırır (işlemin başladığı günden sonraki işleme kadar, nakit günleri dahil; blok içinde gün gün yol korunur). İki yöntem: sıra karıştırma (düşüş dağılımı; karıştırmaların ≥%90'ında düşüş daha derinse "şanslı sıra") ve yerine koyarak yeniden örnekleme (getiri dağılımı, zarar olasılığı). 1000 deneme, sabit tohum; 10'dan az işlemde hesaplanmaz. Maliyet, nakit faizi ve risk kuralları sermaye eğrisinden gelir.
