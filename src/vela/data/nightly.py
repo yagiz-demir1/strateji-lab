@@ -1,0 +1,244 @@
+"""Gece veri hazırlama 1: sembol listesindeki her sembolün günlük fiyatı (08.12, Yağız isteği).
+
+GitHub her iş günü gece çalıştırır; iş akışı ve veri gizli `yagiz-demir1/vela-veri` deposundadır (Yağız: veri gizli
+kalsın; bu depo herkese açık ve Yahoo verisini açıkça dağıtmak kullanım şartlarıyla çelişebilir). Önceki gecenin
+dosyası oradaki `gece-veri` sürüm ekinden indirilir, her sembol için sadece son günler Yahoo'dan alınıp eklenir,
+sonuç yine oraya yüklenir.
+Nedensellik testleri ("petrol düşerse THY ne yaptı") bütün sembollerin hazır ve aynı gün güncellenmiş fiyatına
+dayanır; program tek tek indirmek zorunda kalmaz.
+
+Çıktı klasöründe iki dosya:
+- `fiyatlar.parquet`: uzun tablo (`symbol`, `date`, `open`, `high`, `low`, `close`, `volume`); temettü ve bölünme
+  düzeltilmiş fiyatlar (programdaki `loader` ile aynı kaynak ve ayar). Temizlenmemiş: temizliği okuyan yapar.
+- `ozet.json`: her sembolün durumu, satır sayısı, ilk ve son günü, eskiyip eskimediği ve veri kalitesi notları
+  (`vela.data.quality.clean_prices`). Veri uyarı paneli ve iş akışı özeti bunu okur.
+
+Kurallar:
+- Kaynak okunamaz ya da boş dönerse o sembolün eski satırları olduğu gibi kalır (durum "hata").
+- Düzeltilmiş fiyatlar her temettü ve bölünmede geriye doğru değişir: son günlerle birlikte önceki
+  `OVERLAP_DAYS` gün de indirilir; ortak günlerin kapanışı değişmişse sembolün bütün geçmişi yeniden indirilir.
+  Saklanan son gün karşılaştırılmaz (vadeli işlemler gece de işlem görür; o gün kaynakta bitmemiş olabilir).
+- Listeden çıkan sembol dosyadan da çıkar (endeksten çıkan hisseler listede kaldığı için bu sadece silinen satırdır).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pandas as pd
+
+from vela.data.atomic import atomic_write_text, atomic_write_with
+from vela.data.quality import clean_prices
+
+COLUMNS = ["open", "high", "low", "close", "volume"]
+START = "2000-01-01"
+OVERLAP_DAYS = 10
+ADJUST_TOLERANCE = 1e-4  # ortak günlerde kapanış farkı (oran) bundan büyükse geçmiş yeniden ölçeklenmiştir (%0,15'lik temettü de)
+SHORT_HISTORY_DAYS = 365  # tam indirme saklanandan bu kadar geç başlıyorsa kısa dönmüştür; eski geçmiş korunur
+STALE_DAYS = 7  # son günü bundan eski sembol "eski" sayılır (takvim günü; hafta sonu ve tatil sığar)
+MAX_FAIL_SHARE = 0.10  # indirilemeyen sembol payı bunu aşarsa iş akışı kırmızı olur
+WORKERS = 6  # programdaki toplu indirme ile aynı (`web/app.py` PREFETCH_WORKERS)
+PRICES_FILE = "fiyatlar.parquet"
+SUMMARY_FILE = "ozet.json"
+RELEASE_TAG = "gece-veri"
+
+Fetch = Callable[[str, str, str], pd.DataFrame]
+
+
+def empty_prices() -> pd.DataFrame:
+    return pd.DataFrame({col: pd.Series(dtype="float64") for col in COLUMNS}, index=pd.DatetimeIndex([]))
+
+
+def _normalize(raw: pd.DataFrame | None) -> pd.DataFrame:
+    """Kaynağın tablosunu küçük harfli OHLCV, float ve sıralı, tekrarsız tarih indeksine çevirir."""
+    if raw is None or raw.empty:
+        return empty_prices()
+    df = raw.copy()
+    df.columns = [str(col).lower() for col in df.columns]
+    missing = [col for col in COLUMNS if col not in df.columns]
+    if missing:
+        raise ValueError(f"Veride gerekli sütunlar eksik: {missing}")
+    df = df[COLUMNS].astype("float64")
+    index = pd.to_datetime(df.index)
+    if index.tz is not None:
+        index = index.tz_localize(None)
+    df.index = index.normalize()
+    df.index.name = None
+    df = df[~df["close"].isna()]
+    return df[~df.index.duplicated(keep="last")].sort_index()
+
+
+def _default_fetch(symbol: str, start: str, end: str) -> pd.DataFrame:
+    from vela.data.loader import _fetch_yfinance
+
+    return _fetch_yfinance(symbol, start, end)
+
+
+def _rescaled(old: pd.DataFrame, fresh: pd.DataFrame) -> bool:
+    """Saklanan son gün hariç ortak günlerde kapanış değişmiş mi? Ortak gün yoksa bilinemez: değişmiş sayılır
+    (ör. 10 günden uzun işlem durdurmasından sonra bedelsiz bölünme)."""
+    common = old.index[:-1].intersection(fresh.index)
+    if common.empty:
+        return True
+    before = old.loc[common, "close"]
+    after = fresh.loc[common, "close"]
+    change = ((after - before).abs() / before.abs().where(before != 0)).fillna(0)
+    return bool((change > ADJUST_TOLERANCE).any())
+
+
+def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timestamp) -> tuple[pd.DataFrame, str, str]:
+    """(yeni tablo, durum, not). Durum: "yeni" (ilk indirme), "guncel" (son günler eklendi),
+    "yeniden" (geçmiş değişmiş, baştan indirildi), "degismedi" (kaynakta yeni gün yok: işlem durmuş ya da
+    kaynak gecikmiş; eskilik `stale` ile görünür), "hata" (eski tablo değişmeden döner)."""
+    end = (pd.Timestamp(today).normalize() + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+
+    def full(status: str, note: str):
+        try:
+            fresh = _normalize(fetch(symbol, START, end))
+        except Exception as error:  # kaynak hatası tek sembolü durdurur, geceyi değil
+            return old, "hata", f"indirilemedi: {error}"
+        if fresh.empty:
+            return old, "hata", "kaynak boş döndü"
+        if not old.empty and fresh.index.min() > old.index.min() + pd.Timedelta(days=SHORT_HISTORY_DAYS):
+            return old, "hata", (f"tam indirme kısa döndü ({fresh.index.min():%Y-%m-%d} başlıyor, saklanan "
+                                 f"{old.index.min():%Y-%m-%d}); eski geçmiş korundu")
+        return fresh, status, note
+
+    if old.empty:
+        return full("yeni", "")
+    since = (old.index.max() - pd.Timedelta(days=OVERLAP_DAYS)).strftime("%Y-%m-%d")
+    try:
+        fresh = _normalize(fetch(symbol, since, end))
+    except Exception as error:
+        return old, "hata", f"indirilemedi: {error}"
+    if fresh.empty:
+        return old, "degismedi", "kaynakta yeni gün yok"
+    if _rescaled(old, fresh):
+        return full("yeniden", "fiyat geçmişi değişmiş (temettü ya da bölünme); baştan yeniden indirildi")
+    # Kaynağın verdiği günler yenisiyle değişir; vermediği saklı günler (aradaki ya da sondaki eksik) kalır.
+    combined = pd.concat([old[~old.index.isin(fresh.index)], fresh]).sort_index()
+    return combined, "guncel", ""
+
+
+def read_prices(path: str | Path) -> dict[str, pd.DataFrame]:
+    """`fiyatlar.parquet` → {sembol: OHLCV tablosu}; dosya yoksa boş sözlük."""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    long = pd.read_parquet(path)
+    result = {}
+    for symbol, part in long.groupby("symbol", sort=True):
+        df = part.set_index("date")[COLUMNS].astype("float64")
+        df.index = pd.DatetimeIndex(df.index)
+        df.index.name = None
+        result[str(symbol)] = df.sort_index()
+    return result
+
+
+def write_prices(path: str | Path, prices: dict[str, pd.DataFrame]) -> None:
+    """Sözlüğü uzun tablo olarak atomik yazar (yarım dosya kalmaz)."""
+    parts = []
+    for symbol in sorted(prices):
+        df = prices[symbol]
+        if df.empty:
+            continue
+        part = df[COLUMNS].copy()
+        part.insert(0, "date", part.index)
+        part.insert(0, "symbol", symbol)
+        parts.append(part.reset_index(drop=True))
+    long = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(
+        {"symbol": pd.Series(dtype="object"), "date": pd.Series(dtype="datetime64[ns]"),
+         **{col: pd.Series(dtype="float64") for col in COLUMNS}})
+    atomic_write_with(path, lambda temp: long.to_parquet(temp, index=False, compression="zstd"))
+
+
+def _symbol_summary(df: pd.DataFrame, status: str, note: str, today: pd.Timestamp) -> dict:
+    last = df.index.max() if not df.empty else None
+    stale = last is None or (pd.Timestamp(today).normalize() - last).days > STALE_DAYS
+    return {
+        "status": status,
+        "note": note,
+        "rows": int(len(df)),
+        "first": df.index.min().strftime("%Y-%m-%d") if last is not None else None,
+        "last": last.strftime("%Y-%m-%d") if last is not None else None,
+        "stale": bool(stale),
+        "quality": clean_prices(df)[1] if not df.empty else [],
+    }
+
+
+def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
+        today: pd.Timestamp | None = None, workers: int = WORKERS) -> dict:
+    """Klasördeki fiyat dosyasını günceller, özeti yazar ve döndürür."""
+    out_dir = Path(out_dir)
+    fetch = fetch or _default_fetch
+    today = pd.Timestamp(today if today is not None else pd.Timestamp.now(tz="UTC").tz_localize(None)).normalize()
+    symbols = list(dict.fromkeys(symbols))
+    if not symbols:  # sembol listesi okunamadı: saklanan dosyalara dokunulmaz
+        return {"date": today.strftime("%Y-%m-%d"), "counts": {}, "failed": [], "stale": [], "symbols": {}}
+    stored = read_prices(out_dir / PRICES_FILE)
+
+    def one(symbol: str):
+        return symbol, *update_symbol(symbol, stored.get(symbol, empty_prices()), fetch, today)
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        results = list(pool.map(one, symbols))
+
+    prices = {symbol: df for symbol, df, _, _ in results}
+    write_prices(out_dir / PRICES_FILE, prices)
+    per_symbol = {symbol: _symbol_summary(df, status, note, today) for symbol, df, status, note in results}
+    summary = {
+        "date": today.strftime("%Y-%m-%d"),
+        "counts": dict(Counter(info["status"] for info in per_symbol.values())),
+        "failed": [s for s, info in per_symbol.items() if info["status"] == "hata"],
+        "stale": [s for s, info in per_symbol.items() if info["stale"]],
+        "symbols": per_symbol,
+    }
+    atomic_write_text(out_dir / SUMMARY_FILE, json.dumps(summary, ensure_ascii=False, indent=1), newline="")
+    return summary
+
+
+def exit_code(summary: dict) -> int:
+    """0: tamam; 1: hiç sembol yok ya da indirilemeyen sembol payı `MAX_FAIL_SHARE`'i aşıyor."""
+    total = len(summary["symbols"])
+    if total == 0:
+        return 1
+    return 1 if len(summary["failed"]) / total > MAX_FAIL_SHARE else 0
+
+
+def report(summary: dict) -> str:
+    """İş akışı özeti için kısa metin."""
+    lines = [f"Gün: {summary['date']} · sembol: {len(summary['symbols'])} · "
+             + ", ".join(f"{k}: {v}" for k, v in sorted(summary["counts"].items()))]
+    rows = sum(info["rows"] for info in summary["symbols"].values())
+    lines.append(f"Toplam satır: {rows}")
+    for title, key in (("İndirilemeyen", "failed"), ("Eski (son günü bir haftadan eski)", "stale")):
+        names = summary[key]
+        lines.append(f"{title} ({len(names)}): " + (", ".join(names[:40]) + (" …" if len(names) > 40 else "")
+                                                     if names else "yok"))
+    for symbol, info in summary["symbols"].items():
+        if info["status"] in ("hata", "yeniden") and info["note"]:
+            lines.append(f"- {symbol}: {info['note']}")
+    noted = [s for s, info in summary["symbols"].items() if info["quality"]]
+    lines.append(f"Kalite notu olan sembol: {len(noted)}")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Bütün sembollerin günlük fiyatlarını günceller (gece veri hazırlama).")
+    parser.add_argument("--dir", default="gece", help="fiyatlar.parquet ve ozet.json klasörü")
+    args = parser.parse_args(argv)
+    from vela.data.symbols import load_symbols
+
+    summary = run(args.dir, load_symbols()["symbol"].tolist())
+    print(report(summary))
+    return exit_code(summary)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

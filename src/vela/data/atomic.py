@@ -27,3 +27,20 @@ def atomic_write_text(path: str | os.PathLike, text: str, *, newline: str | None
     except BaseException:
         Path(temp).unlink(missing_ok=True)
         raise
+
+
+def atomic_write_with(path: str | os.PathLike, write) -> None:
+    """`write(geçici_yol)` dosyayı yazar (ör. Parquet), sonra asıl dosyanın yerine konur; hata olursa eski dosya kalır.
+
+    Metin olmayan dosyalar için (08.12: gece veri hazırlamanın fiyat dosyası, `data/nightly.py`).
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    os.close(fd)
+    try:
+        write(Path(temp))
+        os.replace(temp, path)
+    except BaseException:
+        Path(temp).unlink(missing_ok=True)
+        raise

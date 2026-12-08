@@ -285,6 +285,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## Gece veri hazırlama (2026-12-08, Yağız onayı: "1. ve 2. adımları atalım"; GitHub'da, veri gizli)
+
+Nedenselliğin (Faz 3–4) ön şartı: her iş günü gece veriler toplanır ve "o gün bilinen" değerlerle hizalanır.
+İş akışı ve veri gizli `yagiz-demir1/vela-veri` deposunda; kod bu depoda. Her parça tek öneri, Claude yapar.
+Kalan parçalar taslaktır (ajan bunları almaz); sırası gelince şablona çevrilir.
+
+- [x] **1. Bütün sembollerin günlük fiyatı** (`data/nightly.py`): artımlı güncelleme, düzeltilmiş fiyat değişince
+  baştan indirme, hata olursa eski satırlar kalır, `ozet.json`'da durum, eskilik ve kalite notları.
+- [ ] **2. Hizalanmış veri tablosu:** her işlem günü için kapanışlar, getiriler, politika faizi ve yayımlanmış
+  enflasyon (G-135 ile birlikte), ekonomik takvim olayları; geleceğe bakmadan (yayın günü).
+- [ ] **3. Haber başlığı arşivi:** merkez bankası ve şirket duyurularının başlığı, bağlantısı, yayın zamanı; sadece
+  sona eklenir, gizli depoda.
+- [ ] **4. Program hazır veriyi indirir:** gizli depodan okumak için salt okunur anahtar gerekir (Yağız'la kurulur).
+
 ## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
 
 Ekranın parçaları:
