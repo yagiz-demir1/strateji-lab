@@ -883,6 +883,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Tek strateji testinin sonucu, Karşılaştır'daki hesapla (`history.comparison`) aynı deflated Sharpe'ı ve hesaba giren deneme sayısını da döndürür; notlarda 0,95 eşiğine göre yorumlanır. Geçmişte aynı dönemde iki kayıt yoksa hesaplanmaz.
 - **Neden:** Yağız (07.12) aşırı uyum kontrolünü onayladı. Kayıt, deneme sayımı ve ayrılmış final dönemi zaten vardı; tek testte sadece deneme sayısı uyarısı görünüyordu, şans düzeltmesi görünmüyordu.
 
+## 2026-12-07 · Piyasa rejimi: tek uzun ortalamaya dayanan basit kural
+
+- **Kural:** kapanış 200 günlük ortalamanın üstünde ve ortalama 20 günde en az %1 yükselmişse yükseliş; altında ve en az %1 düşmüşse düşüş; diğer günler yatay. Rejim, yenisi art arda 5 gün sürünce değişir. Bir günün getirisi önceki kapanıştaki rejime yazılır.
+- **Neden:** açıklanabilir ve geleceğe bakmaz; nedensellik aşamasında rejim bir koşul olarak kullanılabilir. Eşikler sabit, veriye göre ayarlanmadı (aşırı uyum olmasın).
+- **Alternatifler:** gizli Markov modeli ya da kümeleme (açıklaması zor, geçmişe göre yeniden etiketler), ADX ile trend gücü (yön için ayrıca kural gerekir), oynaklık rejimi (ileride ayrı bir eksen olarak eklenebilir).
+
 ## 2026-12-08 · BIST finansal tabloları İş Yatırım'dan
 
 - Yahoo'da BIST tabloları eksik ve eski (THYAO'da son kayıt 2022). İş Yatırım'ın mali tablo verisi anahtarsız, KAP'a gönderilen tabloların aynısı ve güncel (2026 9 ay dahil). `.IS` hisselerinde önce İş Yatırım, okunamazsa Yahoo.
