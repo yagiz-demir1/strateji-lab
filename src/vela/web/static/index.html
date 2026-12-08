@@ -25,14 +25,19 @@
     <button type="button" id="gostergeler" class="dugme">ƒx Göstergeler</button>
     <div id="gosterge-menusu" class="menu"></div>
   </div>
-  <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false">Tarayıcı</button>
+  <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler) ve tarayıcı">Piyasa bakışı</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, yapay zeka araştırması">Strateji atölyesi</button>
-  <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Piyasa</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <button type="button" id="sayfa-alarmlar" class="dugme" aria-pressed="false" title="Fiyat, koşul ve strateji alarmları">Alarmlar <span id="alarm-sayisi" class="rozet" hidden></span></button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
 </header>
+
+<nav id="piyasa-sekmeleri" class="alt-baslik" aria-label="Piyasa bakışı" hidden>
+  <span class="kucuk-baslik">Piyasa bakışı</span>
+  <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Genel bakış</button>
+  <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false" title="Formül koşuluyla bir listedeki bütün sembolleri tara">Tarayıcı</button>
+</nav>
 
 <nav id="atolye-sekmeleri" class="alt-baslik" aria-label="Strateji atölyesi" hidden>
   <span class="kucuk-baslik">Strateji atölyesi</span>

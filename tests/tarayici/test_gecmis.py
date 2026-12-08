@@ -64,12 +64,15 @@ def test_back_and_forward_open_and_close_pages(app):
     key_requests = []
     app.page.on("request", lambda request: key_requests.append(request.url) if "/api/research/keys" in request.url else None)
 
-    app.page.click("#sayfa-tarayici")
+    app.open_market("tarayici")  # 08.12: Piyasa bakışı önce genel bakışla açılır, sonra tarayıcıya geçilir
     app.page.wait_for_selector("#tarayici", state="visible")
     app.page.go_back()
-    app.page.wait_for_selector("#tarayici", state="hidden")
+    app.page.wait_for_selector("#piyasa", state="visible")
+    app.page.go_back()
+    app.page.wait_for_selector("#piyasa", state="hidden")
     assert app.page.evaluate("() => document.body.dataset.sayfa") == ""
     assert app.page.is_visible(".grafik-alani")
+    app.page.go_forward()
     app.page.go_forward()
     app.page.wait_for_selector("#tarayici", state="visible")
     assert app.page.get_attribute("#sayfa-tarayici", "aria-pressed") == "true"

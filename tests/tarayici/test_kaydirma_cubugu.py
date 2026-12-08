@@ -11,7 +11,7 @@ def test_scrollbars_use_theme_colors_on_every_page(app):
     for selector in ("html", ".sembol-listesi"):
         assert app.page.evaluate(COLOR, selector) == EXPECTED, selector
     # Tam sayfalar: kaydırılan kolon.
-    for button, column in (("#sayfa-piyasa", "#piyasa .aday-kolonu"), ("#sayfa-alarmlar", "#alarmlar .aday-kolonu")):
+    for button, column in (("#sayfa-piyasa-bakisi", "#piyasa .aday-kolonu"), ("#sayfa-alarmlar", "#alarmlar .aday-kolonu")):
         app.page.click(button)
         app.page.wait_for_selector(column, state="visible")
         assert app.page.evaluate(COLOR, column) == EXPECTED, column

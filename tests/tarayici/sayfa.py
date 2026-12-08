@@ -56,6 +56,13 @@ class AppPage:
         if self.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
             self.page.click(f"#sayfa-{name}")
 
+    def open_market(self, name: str) -> None:
+        """Piyasa bakışının alt sayfasını açar (08.12): 'piyasa' (genel bakış) ya da 'tarayici'."""
+        if not self.page.is_visible("#piyasa-sekmeleri"):
+            self.page.click("#sayfa-piyasa-bakisi")
+        if self.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
+            self.page.click(f"#sayfa-{name}")
+
     def wait_until_ready(self, timeout: float = 20_000) -> None:
         self._wait(READY_SCRIPT, None, timeout, "Sayfa hazır olmadı (grafik ya da hata mesajı gelmedi)")
 
