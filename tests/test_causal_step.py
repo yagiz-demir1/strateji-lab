@@ -114,3 +114,14 @@ def test_holiday_at_window_end_gives_no_outcome():
     out = step.outcome(panel, "B", lag=(1, 1))
     assert np.isnan(out[panel.index[199]])
     assert not np.isnan(out[panel.index[198]])
+
+
+def test_analytic_p_value_is_always_reported_and_used_when_no_permutations():
+    """G-143: tarama ve FDR için normal yaklaşımı; kaydırma testi ayrıca."""
+    panel = _panel(link=0.8, seed=1)
+    ev = step.event(panel, "close:A", direction="down")
+    out = step.outcome(panel, "B", direction="down")
+    full = step.stats(ev, out)
+    fast = step.stats(ev, out, permutations=0)
+    assert 0 <= full["p_analytic"] <= 1 and full["p_analytic"] < 0.01
+    assert fast["p_value"] == fast["p_analytic"] == full["p_analytic"]

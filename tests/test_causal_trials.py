@@ -75,6 +75,8 @@ def test_evaluate_supported_chain(tmp_path):
     res = trials.evaluate(panel, SPEC, register, source="hipotez")
     assert res["verdict"] == "destekleniyor"
     assert res["discovery"]["direct"]["p_value"] < 0.05 and res["confirmation"]["direct"]["p_value"] < 0.05
+    assert register.all()[-1]["p_discovery"] == res["discovery"]["direct"]["p_analytic"]  # FDR'ye giren
+    assert register.all()[-1]["p_discovery_shift"] == res["discovery"]["direct"]["p_value"]
     assert res["trials"] == 1 and register.count() == 1
     assert res["fdr"]["passed"] is True
 

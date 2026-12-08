@@ -6,7 +6,8 @@ Neden: bir zincir ne kadar çok denemeyle bulunduysa p-değeri o kadar az şey s
 2. **Bulma dönemi** 2000–2017, **doğrulama dönemi** 2018'den bugüne (`DISCOVERY`, `CONFIRMATION`). Zincir önce bulma
    döneminde ölçülür; sonra aynı tarif, hiç değiştirilmeden, doğrulama döneminde tekrar ölçülür.
 3. **Benjamini-Hochberg:** kayıttaki bütün denemelerin bulma p-değerleri birlikte düzeltilir (yanlış keşif oranı
-   `q`, varsayılan 0,05). Yeni deneme eklendikçe eskilerin düzeltilmiş değeri de değişir; `fdr_table` güncel hâli verir.
+   `q`, varsayılan 0,05). Düzeltmeye giren p, normal yaklaşımı (`p_analytic`): kaydırma testi 1/1001'den küçük p
+   veremez ve büyük ailede hiçbir şey geçemezdi. Kaydırma p'si ayrıca < 0,05 olmalı (kümelenme kontrolü). Yeni deneme eklendikçe eskilerin düzeltilmiş değeri de değişir; `fdr_table` güncel hâli verir.
 
 Hüküm (`verdict`):
 - `destekleniyor`: bulma döneminde FDR'den geçti ve doğrulama döneminde aynı yönde p < 0,05 (doğrudan yol okuması).
@@ -83,7 +84,7 @@ class Register:
     """
 
     def __init__(self, path: str | os.PathLike | None = None):
-        self.path = Path(path) if path else Path(os.environ.get("VELA_NEDENSELLIK_DIR", DEFAULT_DIR)) / FILE
+        self.path = Path(path) if path else Path((os.environ.get("VELA_NEDENSELLIK_DIR") or DEFAULT_DIR)) / FILE
         self.skipped = 0
         self._rows: list[dict] = []
         self._load()
@@ -122,6 +123,26 @@ class Register:
         return row
 
 
+def _family(rows: list[dict]) -> tuple[list[float], list[int | None]]:
+    """Ailedeki bütün p-değerleri: her satırın `p_discovery`'si ve arama satırlarının taradığı adayların p'leri.
+
+    Döner: (p listesi, her p için satır sırası). Taranan adaylar sonuçta tek tek görünmez ama düzeltmede sayılır.
+    """
+    pvalues, owners = [], []
+    for i, row in enumerate(rows):
+        if row.get("p_discovery") is not None:
+            pvalues.append(float(row["p_discovery"]))
+            owners.append(i)
+        for p in row.get("screened_p") or []:
+            pvalues.append(float("nan") if p is None else float(p))  # None: yetersiz örnek, sayılmaz
+            owners.append(None)
+    return pvalues, owners
+
+
+def family_size(register: Register) -> int:
+    return len(_family(register.all())[0])
+
+
 def fdr_table(register: Register, q: float = Q) -> list[dict]:
     """Kayıttaki bütün denemeler için güncel FDR sonucu (kayıt sırasıyla).
 
@@ -129,22 +150,27 @@ def fdr_table(register: Register, q: float = Q) -> list[dict]:
     eşiğin üstüne ittiyse "destekleniyor" artık "desteklenmiyor" okunur.
     """
     rows = register.all()
-    pvalues = [row.get("p_discovery") if row.get("p_discovery") is not None else float("nan") for row in rows]
+    pvalues, owners = _family(rows)
     passed, adjusted = benjamini_hochberg(pvalues, q)
+    by_row = {owner: k for k, owner in enumerate(owners) if owner is not None}
     table = []
     for i, row in enumerate(rows):
+        if i not in by_row:
+            continue  # arama satırı: kendi p'si yok, taradıkları aileye girdi
+        k = by_row[i]
         original = row.get("verdict")
         now = original
-        if original == "destekleniyor" and not passed[i]:
+        if original == "destekleniyor" and not passed[k]:
             now = "desteklenmiyor"  # sonraki denemeler düzeltilmiş değeri eşiğin üstüne itti
         table.append({"id": row.get("id"), "source": row.get("source"), "label": row.get("label"),
-                      "p_discovery": row.get("p_discovery"), "q_value": adjusted[i], "passed": passed[i],
-                      "verdict": original, "verdict_now": now, "suspicious": row.get("suspicious")})
+                      "p_discovery": row.get("p_discovery"), "q_value": adjusted[k], "passed": passed[k],
+                      "verdict": original, "verdict_now": now, "suspicious": row.get("suspicious"),
+                      "family": len(pvalues)})
     return table
 
 
-def _direct_p(result: dict) -> float:
-    value = result["direct"]["p_value"]
+def _direct_p(result: dict, key: str = "p_value") -> float:
+    value = result["direct"][key]
     return float("nan") if value is None else float(value)
 
 
@@ -154,12 +180,17 @@ def verdict(discovery: dict, confirmation: dict, fdr_passed: bool, alpha: float 
         return "belirsiz", "bulma döneminde örnek yetersiz (n < 30)"
     if not fdr_passed:
         return "desteklenmiyor", "bulma döneminde çoklu deneme düzeltmesinden geçemedi"
+    p_disc = _direct_p(discovery)
+    if math.isnan(p_disc) or p_disc >= alpha:
+        return "desteklenmiyor", "bulma döneminde kaydırma testi şans sınırının içinde (kümelenme)"
     if discovery["direct"]["lift"] <= 0:
         return "ters", "bulma döneminde yol, yazıldığı yönün tersine daha az gerçekleşiyor (fark ≤ 0)"
     if confirmation["yetersiz"] or confirmation["direct"]["n"] == 0:
         return "belirsiz", "doğrulama döneminde örnek yetersiz"
     p_conf = _direct_p(confirmation)
-    if confirmation["direct"]["lift"] > 0 and not math.isnan(p_conf) and p_conf < alpha:
+    if math.isnan(p_conf):
+        return "belirsiz", "doğrulama döneminde şans testi yapılamadı (dönem çok kısa)"
+    if confirmation["direct"]["lift"] > 0 and p_conf < alpha:
         reason = "bulma ve doğrulama dönemlerinde aynı yönde ve şans sınırının dışında"
         if discovery["suspicious"] or confirmation["suspicious"]:
             reason += "; ama okumalar tutarsız (ara adım gerçek aracı olmayabilir)"
@@ -172,14 +203,14 @@ def evaluate(panel: pd.DataFrame, spec: dict, register: Register, *, source: str
     """Zinciri bulma ve doğrulama döneminde ölçer, denemeyi kaydeder, FDR'yi kayıttaki herkesle birlikte uygular."""
     discovery = chain.run_chain(panel, spec, period=DISCOVERY)
     confirmation = chain.run_chain(panel, spec, period=CONFIRMATION)
-    p_discovery = _direct_p(discovery)
-    pvalues = [row.get("p_discovery") if row.get("p_discovery") is not None else float("nan")
-               for row in register.all()] + [p_discovery]
+    p_discovery = _direct_p(discovery, "p_analytic")  # FDR için çözünürlüğü sınırsız olan; kaydırma p'si ayrıca saklanır
+    pvalues = _family(register.all())[0] + [p_discovery]
     passed, adjusted = benjamini_hochberg(pvalues, q)
     fdr = {"passed": passed[-1], "q_value": adjusted[-1], "q": q, "family": len(pvalues)}
     decision, reason = verdict(discovery, confirmation, fdr["passed"])
     record = register.add({"spec": spec, "source": source, "label": label, "p_discovery": p_discovery,
-                           "p_confirmation": _direct_p(confirmation), "verdict": decision, "reason": reason,
+                           "p_discovery_shift": _direct_p(discovery), "p_confirmation": _direct_p(confirmation),
+                           "verdict": decision, "reason": reason,
                            "n_discovery": discovery["direct"]["n"], "n_confirmation": confirmation["direct"]["n"],
                            "suspicious": bool(discovery["suspicious"] or confirmation["suspicious"])})
     return _clean({

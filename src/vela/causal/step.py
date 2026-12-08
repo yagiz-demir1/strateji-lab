@@ -115,7 +115,11 @@ def _spaced(positions: np.ndarray, spacing: int) -> np.ndarray:
 
 def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutations: int = PERMUTATIONS,
           seed: int = SEED) -> dict:
-    """Olay `ev` (1/0/NaN) ile sonuç `out` (1/0/NaN) arasındaki koşullu olasılık özeti."""
+    """Olay `ev` (1/0/NaN) ile sonuç `out` (1/0/NaN) arasındaki koşullu olasılık özeti.
+
+    `p_value`: dairesel kaydırma testi (kümelenmeyi hesaba katar; en küçük 1/(permutations+1)). `p_analytic`: normal
+    yaklaşımı (hızlı, çözünürlüğü sınırsız; FDR bunu kullanır). `permutations=0`: p_value = p_analytic (tarama).
+    """
     spacing = int(spacing or out.attrs.get("span", 1))
     frame = pd.concat([ev.rename("e"), out.rename("o")], axis=1).dropna()
     e = frame["e"].to_numpy() > 0.5
@@ -124,8 +128,18 @@ def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutat
     chosen = _spaced(np.flatnonzero(e), spacing)
     n, hits = len(chosen), int(o[chosen].sum()) if len(chosen) else 0
     p_cond = hits / n if n else float("nan")
-    p_value = float("nan")
-    if n and len(o) > 2 * spacing + 2:
+    p_analytic = float("nan")
+    if n:
+        # Normal yaklaşımı, çift yönlü (G-143): kümelenmeyi saymaz ama çözünürlüğü sınırsız; tarama sıralaması ve
+        # çoklu deneme düzeltmesi (FDR) bunu kullanır. Kaydırma testi (aşağıda) kümelenmeyi hesaba katar ama 1/1001'den
+        # küçük p veremez; ikisi birlikte raporlanır.
+        spread = math.sqrt(base * (1 - base) / n) if 0 < base < 1 else 0.0
+        if spread:
+            p_analytic = math.erfc(abs(p_cond - base) / spread / math.sqrt(2))
+        else:
+            p_analytic = 1.0  # sonuç hep aynı (taban 0 ya da 1): fark yok, kanıt da yok
+    p_value = p_analytic if permutations == 0 else float("nan")
+    if n and permutations and len(o) > 2 * spacing + 2:
         rng = np.random.default_rng(seed)
         observed = abs(p_cond - base)
         low = max(spacing, 1)
@@ -144,6 +158,7 @@ def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutat
         "lift": p_cond - base if n else float("nan"),
         "ci": wilson(hits, n),
         "p_value": p_value,
+        "p_analytic": p_analytic,
         "days": int(len(o)),
         "yetersiz": n < MIN_SAMPLE,
     }

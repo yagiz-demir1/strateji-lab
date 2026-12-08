@@ -285,6 +285,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-143: Sektör serileri ve sektör düzeyinde sınırlı zincir araması (`causal/sectors.py`, `causal/search.py`, Yağız 08.12, nedensellik 4. parça)
+
+**Hedef:** Makro etkileri (petrol, faiz, kur) hisse yerine sektör düzeyinde ölçmek: aynı borsadaki aynı sektörün hisselerinden eşit ağırlıklı seri; verilen nedenden başlayıp en iyi sektör zincirlerini bulan dar bir arama; taranan her aday deneme sayılır.
+
+**Bitme şartı (test):** (`tests/test_causal_sectors.py`, `tests/test_causal_step.py`)
+- En az 2 üyesi olan sektörler listelenir; tek hisseli sektör yok
+- Sektör serisi üyelerin eşit ağırlıklı günlük getirisinden kurulur; o gün fiyatı olmayan üye atlanır, hiçbir üye yoksa gün boş; hisse sütunları aynen kalır
+- Sektör serisi tek adımda neden ve sonuç olabilir (`close:` gibi); kaydırmasız (normal yaklaşımı) p-değeri etkinin yönünü doğru verir ve her sonuçta `p_analytic` döner
+- Arama yapay veride bağlı sektörü ilk sırada bulur, taranan aday sayısını doğru sayar, zincirleri ve tarama p-değerlerini kayda yazar; hisse sütunu hiç kullanmaz; sadece bulma döneminde tarar
+- Taranan adayların p-değerleri FDR ailesine girer (300 taramanın yanında p=0,01 geçmez)
+
+**Dokunulacak dosyalar:** `src/vela/causal/{sectors,search,step,trials}.py`, `tests/test_causal_sectors.py`, `tests/test_causal_step.py`, `tests/test_causal_trials.py`
+
+**Kapsam dışı:** Gemini önerisi (5. parça); sert hareket kontrolü (6. parça); web sayfası (7. parça); tarihsel sektör üyeliği.
+
 ## [x] G-142: Nedensellik deneme kaydı, FDR düzeltmesi, bulma/doğrulama dönemi (`causal/trials.py`, Yağız 08.12, nedensellik 3. parça)
 
 **Hedef:** Her denenen zinciri kaydetmek; bütün denemelerin p-değerlerini Benjamini-Hochberg ile birlikte düzeltmek; zinciri 2000–2017'de bulup 2018'den bugüne hiç değiştirmeden doğrulamak ve "destekleniyor / desteklenmiyor / belirsiz" hükmü vermek.
