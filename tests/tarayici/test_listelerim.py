@@ -172,6 +172,11 @@ def test_watchlist_has_column_lines_and_distinct_new_list_button(app):
     assert chip_border != new_border
     assert app.page.evaluate(style, ["#yeni-liste", "fontWeight"]) in ("600", "700", "bold")
     assert app.page.inner_text("#yeni-liste").startswith("+")
+    # Uzun şirket adı kesilmez, alt satıra iner (08.12).
+    assert app.page.evaluate(style, [f"{ROWS} .ad", "whiteSpace"]) == "normal"
+    assert app.page.evaluate(style, [f"{ROWS} .ad", "textOverflow"]) == "clip"
+    assert app.page.evaluate("""() => [...document.querySelectorAll('#sembol-listesi .ad')]
+      .every((el) => el.scrollWidth <= el.clientWidth + 1)""")
     # Kendi listem endeks düğmelerinden ayrı renkte.
     create_list(app, "Benim")
     assert app.page.get_attribute('#liste-secimi button[aria-pressed="true"]', "class") == "kullanici-listesi"

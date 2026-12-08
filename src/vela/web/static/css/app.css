@@ -664,4 +664,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .liste-baslik .son-baslik, .liste-baslik .degisim-baslik { text-align: right; min-width: 0; }
 .sembol-listesi li > button { padding: 6px 0; }
 .sembol-listesi .ad { border-left: 0 !important; padding-left: 0 !important; }
+/* 08.12 (Yağız): uzun şirket adı "…" ile kesilmez, alt satıra iner */
+.sembol-listesi .ad { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; font-size: 12px; }
+.sembol-listesi li > button { align-items: start; }
+.sembol-listesi .kod, .sembol-listesi .fiyat, .sembol-listesi .degisim { line-height: 1.25; }
 .sembol-listesi .fiyat, .sembol-listesi .degisim { min-width: 0; }
