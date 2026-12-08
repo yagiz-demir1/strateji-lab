@@ -1,0 +1,169 @@
+"""Gece veri hazırlama 1: bütün sembollerin günlük fiyatları (`vela.data.nightly`; iş akışı gizli `vela-veri` deposunda)."""
+
+import json
+import pandas as pd
+import pytest
+
+from vela.data import nightly
+
+TODAY = pd.Timestamp("2026-12-08")
+
+
+def bars(start, end, close=100.0, step=1.0):
+    """İş günlerinde artan kapanışlı OHLCV tablosu."""
+    index = pd.bdate_range(start, end)
+    closes = [close + step * i for i in range(len(index))]
+    return pd.DataFrame(
+        {"open": closes, "high": [c + 1 for c in closes], "low": [c - 1 for c in closes], "close": closes,
+         "volume": [1000.0] * len(index)},
+        index=index,
+    )
+
+
+class FakeSource:
+    """Sembol → tam geçmiş; istenen [start, end) aralığını döner ve çağrıları kaydeder."""
+
+    def __init__(self, data, fail=()):
+        self.data = data
+        self.fail = set(fail)
+        self.calls = []
+
+    def __call__(self, symbol, start, end):
+        self.calls.append((symbol, start, end))
+        if symbol in self.fail:
+            raise RuntimeError("kaynak kapalı")
+        df = self.data.get(symbol)
+        if df is None:
+            return pd.DataFrame()
+        return df[(df.index >= pd.Timestamp(start)) & (df.index < pd.Timestamp(end))]
+
+
+def test_new_symbol_downloads_full_history():
+    full = bars("2026-01-01", "2026-12-08")
+    source = FakeSource({"AAA": full})
+    df, status, _ = nightly.update_symbol("AAA", nightly.empty_prices(), source, TODAY)
+    assert status == "yeni"
+    assert source.calls == [("AAA", nightly.START, "2026-12-09")]
+    pd.testing.assert_frame_equal(df, full, check_freq=False)
+
+
+def test_existing_symbol_downloads_only_the_last_days_and_appends():
+    full = bars("2026-01-01", "2026-12-08")
+    old = full[full.index <= "2026-12-01"]
+    source = FakeSource({"AAA": full})
+    df, status, _ = nightly.update_symbol("AAA", old, source, TODAY)
+    assert status == "guncel"
+    assert len(source.calls) == 1
+    assert pd.Timestamp(source.calls[0][1]) == pd.Timestamp("2026-12-01") - pd.Timedelta(days=nightly.OVERLAP_DAYS)
+    pd.testing.assert_frame_equal(df, full, check_freq=False)
+
+
+def test_changed_adjusted_prices_trigger_a_full_download():
+    """Temettü ya da bölünmede kaynak geçmişi yeniden ölçekler; eski parçayla birleştirmek sahte sıçrama yapar."""
+    old = bars("2026-01-01", "2026-12-01")
+    rescaled = bars("2026-01-01", "2026-12-08")
+    rescaled[["open", "high", "low", "close"]] *= 0.5
+    source = FakeSource({"AAA": rescaled})
+    df, status, note = nightly.update_symbol("AAA", old, source, TODAY)
+    assert status == "yeniden"
+    assert "yeniden" in note
+    assert source.calls[-1] == ("AAA", nightly.START, "2026-12-09")
+    pd.testing.assert_frame_equal(df, rescaled, check_freq=False)
+
+
+def test_last_stored_day_may_differ_without_full_download():
+    """Saklanan son gün kaynakta henüz bitmemiş olabilir (vadeli işlemler gece de işlem görür)."""
+    full = bars("2026-01-01", "2026-12-08")
+    old = full[full.index <= "2026-12-01"].copy()
+    old.loc[old.index[-1], "close"] += 3.0
+    source = FakeSource({"AAA": full})
+    df, status, _ = nightly.update_symbol("AAA", old, source, TODAY)
+    assert status == "guncel"
+    assert len(source.calls) == 1
+    assert df.loc["2026-12-01", "close"] == full.loc["2026-12-01", "close"]
+
+
+def test_source_error_keeps_old_data():
+    old = bars("2026-01-01", "2026-12-01")
+    df, status, note = nightly.update_symbol("AAA", old, FakeSource({}, fail={"AAA"}), TODAY)
+    assert status == "hata"
+    assert "kaynak kapalı" in note
+    pd.testing.assert_frame_equal(df, old)
+
+
+def test_empty_source_keeps_old_data():
+    old = bars("2026-01-01", "2026-12-01")
+    df, status, _ = nightly.update_symbol("AAA", old, FakeSource({}), TODAY)
+    assert status == "hata"
+    pd.testing.assert_frame_equal(df, old)
+
+
+def test_empty_source_for_new_symbol_is_an_error():
+    df, status, _ = nightly.update_symbol("AAA", nightly.empty_prices(), FakeSource({}), TODAY)
+    assert status == "hata"
+    assert df.empty
+
+
+def test_run_writes_one_price_file_and_a_summary(tmp_path):
+    source = FakeSource({"AAA": bars("2026-01-01", "2026-12-08"), "BBB": bars("2026-06-01", "2026-12-08", 50)})
+    summary = nightly.run(tmp_path, ["AAA", "BBB"], fetch=source, today=TODAY)
+    prices = nightly.read_prices(tmp_path / nightly.PRICES_FILE)
+    assert sorted(prices) == ["AAA", "BBB"]
+    pd.testing.assert_frame_equal(prices["BBB"], bars("2026-06-01", "2026-12-08", 50), check_freq=False)
+    stored = json.loads((tmp_path / nightly.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert stored == summary
+    assert summary["date"] == "2026-12-08"
+    assert summary["counts"] == {"yeni": 2}
+    assert summary["symbols"]["AAA"]["last"] == "2026-12-08"
+    assert summary["symbols"]["AAA"]["rows"] == len(bars("2026-01-01", "2026-12-08"))
+
+
+def test_second_run_updates_from_the_stored_file(tmp_path):
+    full = bars("2026-01-01", "2026-12-08")
+    nightly.run(tmp_path, ["AAA"], fetch=FakeSource({"AAA": full[full.index <= "2026-12-01"]}),
+                today=pd.Timestamp("2026-12-01"))
+    source = FakeSource({"AAA": full})
+    summary = nightly.run(tmp_path, ["AAA"], fetch=source, today=TODAY)
+    assert summary["counts"] == {"guncel": 1}
+    assert source.calls[0][1] != nightly.START
+    pd.testing.assert_frame_equal(nightly.read_prices(tmp_path / nightly.PRICES_FILE)["AAA"], full, check_freq=False)
+
+
+def test_failed_symbol_keeps_stored_rows_and_is_reported(tmp_path):
+    nightly.run(tmp_path, ["AAA"], fetch=FakeSource({"AAA": bars("2026-01-01", "2026-12-01")}),
+                today=pd.Timestamp("2026-12-01"))
+    summary = nightly.run(tmp_path, ["AAA"], fetch=FakeSource({}, fail={"AAA"}), today=TODAY)
+    assert summary["symbols"]["AAA"]["status"] == "hata"
+    assert len(nightly.read_prices(tmp_path / nightly.PRICES_FILE)["AAA"]) == len(bars("2026-01-01", "2026-12-01"))
+
+
+def test_summary_marks_stale_symbols_and_quality_notes(tmp_path):
+    broken = bars("2026-01-01", "2026-12-08")
+    broken.loc["2026-06-01":, ["open", "high", "low", "close"]] *= 100  # birim kırılması (kuruş/lira)
+    source = FakeSource({"OLD": bars("2026-01-01", "2026-11-20"), "BRK": broken})
+    summary = nightly.run(tmp_path, ["OLD", "BRK"], fetch=source, today=TODAY)
+    assert summary["symbols"]["OLD"]["stale"] is True
+    assert summary["symbols"]["BRK"]["stale"] is False
+    assert summary["symbols"]["BRK"]["quality"]
+    assert summary["stale"] == ["OLD"]
+
+
+def test_symbols_not_in_the_list_are_dropped(tmp_path):
+    nightly.run(tmp_path, ["AAA", "OLD"], fetch=FakeSource({"AAA": bars("2026-11-01", "2026-12-01"),
+                                                             "OLD": bars("2026-11-01", "2026-12-01")}),
+                today=pd.Timestamp("2026-12-01"))
+    nightly.run(tmp_path, ["AAA"], fetch=FakeSource({"AAA": bars("2026-11-01", "2026-12-08")}), today=TODAY)
+    assert sorted(nightly.read_prices(tmp_path / nightly.PRICES_FILE)) == ["AAA"]
+
+
+def test_exit_code_is_red_when_many_symbols_fail(tmp_path):
+    ok = {f"S{i}": bars("2026-11-01", "2026-12-08") for i in range(9)}
+    summary = nightly.run(tmp_path, [*ok, "BAD"], fetch=FakeSource(ok, fail={"BAD"}), today=TODAY)
+    assert nightly.exit_code(summary) == 0  # 10'da 1: sınırda
+    summary = nightly.run(tmp_path, [*ok, "BAD", "BAD2"], fetch=FakeSource(ok, fail={"BAD", "BAD2"}), today=TODAY)
+    assert nightly.exit_code(summary) == 1
+
+
+def test_exit_code_is_red_when_no_symbol_is_listed(tmp_path):
+    assert nightly.exit_code(nightly.run(tmp_path, [], fetch=FakeSource({}), today=TODAY)) == 1
+

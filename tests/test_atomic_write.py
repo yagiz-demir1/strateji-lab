@@ -64,3 +64,20 @@ def test_no_other_module_repeats_the_temp_file_dance():
     users = sorted(path.relative_to(SRC).as_posix() for path in SRC.rglob("*.py")
                    if re.search(r"\bmkstemp\(", path.read_text(encoding="utf-8")))
     assert users == ["data/atomic.py", "data/store.py"]
+
+
+def test_atomic_write_with_keeps_old_file_when_writer_fails(tmp_path):
+    from vela.data.atomic import atomic_write_with
+
+    target = tmp_path / "a" / "f.bin"
+    atomic_write_with(target, lambda temp: temp.write_bytes(b"ilk"))
+    assert target.read_bytes() == b"ilk"
+
+    def broken(temp):
+        temp.write_bytes(b"yarim")
+        raise OSError("disk dolu")
+
+    with pytest.raises(OSError):
+        atomic_write_with(target, broken)
+    assert target.read_bytes() == b"ilk"
+    assert [p.name for p in target.parent.iterdir()] == ["f.bin"]
