@@ -23,7 +23,8 @@ jobs:
         env:
           # Tarayıcı testleri burada atlanamaz (Chrome sunucuda kurulu); açılamazsa hata verir (G-079).
           VELA_TARAYICI_ZORUNLU: "1"
-        run: python -m pytest
+        # -n auto (08.12): testler çekirdeklere bölünür (pytest-xdist); 4 çekirdekte 4 dk → 2 dk.
+        run: python -m pytest -n auto
 
   ajan-testleri:
     if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz

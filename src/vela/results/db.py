@@ -211,41 +211,46 @@ def load_runs(db_path: str) -> pd.DataFrame:
 
 def log_trial(db_path: str, trial: dict) -> int:
     """Arayüzde yapılan bir denemeyi trials tablosuna kaydeder ve ID döndürür (G-039)."""
+    return log_trials(db_path, [trial])[0]
+
+
+def log_trials(db_path: str, trials: list[dict]) -> list[int]:
+    """Denemeleri tek işlemde kaydeder ve ID'lerini döndürür (toplu test, tarama: sembol başına ayrı kayıt onayı yok).
+
+    Ya hepsi yazılır ya hiçbiri: bir satır yazılamazsa işlem geri alınır. Boş listede veritabanına dokunulmaz.
+    """
+    if not trials:
+        return []
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
-    created_at = trial.get("created_at")
-    if not created_at:
-        created_at = datetime.now(timezone.utc).isoformat()
-
-    params = trial.get("params", {})
-    if isinstance(params, dict):
-        params_str = json.dumps(params, ensure_ascii=False)
-    else:
-        params_str = str(params)
-
     columns = ["created_at", "ticker", "strategy", "params", "start", "end", "period", "source"]
-    values = [
-        created_at,
-        trial.get("ticker"),
-        trial.get("strategy"),
-        params_str,
-        trial.get("start"),
-        trial.get("end"),
-        trial.get("period", "gelistirme"),
-        trial.get("source", "arayuz"),
-    ]
-
     placeholders = ", ".join(["?"] * len(columns))
     cols_str = ", ".join(columns)
-    values = [_to_sql_value(v) for v in values]
-
+    ids = []
     with closing(_get_connection(db_path)) as conn:
-        cursor = conn.execute(
-            f"INSERT INTO trials ({cols_str}) VALUES ({placeholders})",
-            values,
-        )
-        conn.commit()
-        return cursor.lastrowid
+        try:
+            for trial in trials:
+                params = trial.get("params", {})
+                values = [
+                    trial.get("created_at") or datetime.now(timezone.utc).isoformat(),
+                    trial.get("ticker"),
+                    trial.get("strategy"),
+                    json.dumps(params, ensure_ascii=False) if isinstance(params, dict) else str(params),
+                    trial.get("start"),
+                    trial.get("end"),
+                    trial.get("period", "gelistirme"),
+                    trial.get("source", "arayuz"),
+                ]
+                cursor = conn.execute(
+                    f"INSERT INTO trials ({cols_str}) VALUES ({placeholders})",
+                    [_to_sql_value(v) for v in values],
+                )
+                ids.append(cursor.lastrowid)
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+    return ids
 
 
 def count_trials(db_path: str, period: str, source: str | None = None) -> int:

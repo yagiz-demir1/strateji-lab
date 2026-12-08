@@ -6,7 +6,6 @@ mevcut durumu, değişim zamanını ve girişten bu yana getiriyi hesaplar.
 
 from typing import Any
 import pandas as pd
-import numpy as np
 
 def position_status(positions: pd.Series, close: pd.Series) -> dict[str, Any]:
     """Pozisyon ve fiyat serisinden güncel durumu hesaplar."""

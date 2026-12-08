@@ -1,7 +1,7 @@
 """Kural kurucudan Python strateji kodu üreten modül (G-126)."""
 
 import json
-from typing import Any, Dict, List, Union
+from typing import List
 from vela.indicators import registry as indicator_registry
 
 OPERATOR_TEXT = {">": "büyüktür", "<": "küçüktür", "crosses_above": "yukarı keser", "crosses_below": "aşağı keser"}

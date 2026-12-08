@@ -17,9 +17,9 @@ from __future__ import annotations
 import csv
 import io
 import os
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from vela.data.atomic import atomic_write_text
 
 COLUMNS = ("id", "event", "country", "category", "title", "date", "time_utc", "period", "actual", "forecast",
            "previous", "unit", "source", "url")
@@ -113,16 +113,7 @@ def load(path: str | os.PathLike) -> list[dict]:
 
 def save(rows: list[dict], path: str | os.PathLike) -> None:
     """Geçici dosyaya yazıp yerine koyar (yarım dosya kalmasın)."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-            handle.write(to_csv(rows))
-        os.replace(temp, path)
-    except BaseException:
-        Path(temp).unlink(missing_ok=True)
-        raise
+    atomic_write_text(path, to_csv(rows), newline="")
 
 
 def merge(old: list[dict], new: list[dict], *, refreshed: set[str], today: str) -> list[dict]:

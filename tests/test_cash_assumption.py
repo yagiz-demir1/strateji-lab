@@ -72,6 +72,9 @@ def test(client, code=ALWAYS, symbol="GARAN.IS", **assumptions):
     return response.json()
 
 
+test.__test__ = False  # yardımcı fonksiyon: pytest bunu adı yüzünden test sanıp çalıştırıyordu (08.12)
+
+
 def test_idle_cash_earns_interest(client):
     write_rates(TRY=40.0)
     assert test(client, NEVER, cash="none")["metrics"]["total_return"] == 0

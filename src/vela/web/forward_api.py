@@ -13,7 +13,6 @@ Dosya: `veri/ileri/gunluk.csv` (`VELA_ILERI_DOSYASI` ile değişir).
 """
 
 import os
-import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -25,6 +24,7 @@ from fastapi import FastAPI, Query
 from vela.data.symbols import get_symbol
 from vela.forward.journal import forward_equity
 from vela.metrics import finite_or_none
+from vela.data.atomic import atomic_write_text
 
 JOURNAL_URL = "https://raw.githubusercontent.com/yagiz-demir1/vela/kayit/ileri/gunluk.csv"
 DEFAULT_PATH = Path("veri") / "ileri" / "gunluk.csv"
@@ -52,15 +52,7 @@ def save_journal(text: str, path: Path) -> None:
     missing = [column for column in COLUMNS if column not in header]
     if missing:
         raise ValueError(f"İndirilen günlük beklenen biçimde değil (eksik sütun: {', '.join(missing)}).")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-            handle.write(text)
-        os.replace(temp, path)
-    except BaseException:
-        Path(temp).unlink(missing_ok=True)
-        raise
+    atomic_write_text(path, text, newline="")
 
 
 def _name(ticker: str) -> str:

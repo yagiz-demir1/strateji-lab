@@ -7,10 +7,10 @@ değiştirilemez ve silinemez. Listeleri yeni web arayüzünün sağ paneli kull
 
 import json
 import os
-import tempfile
 from pathlib import Path
 
 from vela.data.symbols import load_symbols, select_symbols
+from vela.data.atomic import atomic_write_text
 
 DEFAULT_PATH = Path("veri") / "izleme_listeleri.json"
 # Endeks listeleri `semboller.csv`'deki etiketlerdir (07.12: BIST100, MDAX, SP100, FTSE100, N225 eklendi).
@@ -42,15 +42,7 @@ def _read_user_lists() -> dict[str, list[str]]:
 def _write_user_lists(lists: dict[str, list[str]]) -> None:
     """Atomik kayıt: geçici dosyaya yazılır, sonra adı değiştirilir (yarım dosya kalmaz)."""
     path = _path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(lists, handle, ensure_ascii=False, indent=2)
-        os.replace(temp, path)
-    except BaseException:
-        Path(temp).unlink(missing_ok=True)
-        raise
+    atomic_write_text(path, json.dumps(lists, ensure_ascii=False, indent=2))
 
 
 def load_watchlists() -> dict[str, list[str]]:

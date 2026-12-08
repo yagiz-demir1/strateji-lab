@@ -22,7 +22,6 @@ import csv
 import hashlib
 import json
 import os
-import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -33,6 +32,7 @@ import pandas as pd
 
 from vela.data.symbols import get_symbol
 from vela.engine.market_rules import restrict_shorts, trade_cost_bps
+from vela.data.atomic import atomic_write_text
 
 DEFAULT_DIR = Path("veri") / "kagit"
 MAX_SYMBOLS = 100
@@ -80,18 +80,6 @@ def _now(now: datetime | None) -> datetime:
     return (now or datetime.now(UTC)).astimezone(UTC)
 
 
-def _atomic_write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-            handle.write(text)
-        os.replace(temp, path)
-    except BaseException:
-        Path(temp).unlink(missing_ok=True)
-        raise
-
-
 # --- kapanış saati -------------------------------------------------------------------------------------------
 
 
@@ -127,7 +115,7 @@ def _read_store() -> dict[str, Any]:
 
 
 def _write_store(data: dict[str, Any]) -> None:
-    _atomic_write(_store_path(), json.dumps(data, ensure_ascii=False, indent=2))
+    atomic_write_text(_store_path(), json.dumps(data, ensure_ascii=False, indent=2), newline="")
 
 
 def code_hash(code: str) -> str:
@@ -190,7 +178,7 @@ def delete_tracking(tracking_id: int) -> None:
     journal = read_journal()
     if not journal.empty:
         journal = journal[journal["takip"] != tracking_id]
-        _atomic_write(_journal_path(), journal.to_csv(index=False, columns=COLUMNS))
+        atomic_write_text(_journal_path(), journal.to_csv(index=False, columns=COLUMNS), newline="")
 
 
 # --- günlük ---------------------------------------------------------------------------------------------------
