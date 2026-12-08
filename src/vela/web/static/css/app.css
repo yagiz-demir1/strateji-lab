@@ -11,6 +11,8 @@
   --vurgu: #e6e6e6;
   --yukari: #26a69a;
   --asagi: #ef5350;
+  /* 08.12 (Yağız): tarayıcının kendi parçaları (sayı kutusu okları, açılır listeler, takvim) da koyu çizilsin. */
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }

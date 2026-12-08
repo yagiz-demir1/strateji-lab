@@ -265,3 +265,14 @@ def test_indicator_can_be_computed_on_weekly_bars(app):
     app.page.wait_for_function("() => { const t = document.getElementById('gosterge-listesi').innerText;"
                                " return t.includes('(20)') && !t.includes('Haftalık'); }")
     assert app.problems == []
+
+
+def test_native_controls_follow_the_dark_theme(app):
+    """08.12 (Yağız): ayar penceresindeki sayı kutusunun okları beyaz değil, koyu temada çizilir."""
+    app.open()
+    add_sma(app)
+    legend_has(app, "(20)")
+    app.page.click('button[data-ayar="sma"]')
+    app.page.wait_for_selector(DIALOG, state="visible")
+    for selector in (f'{DIALOG} input[data-param="window"]', "#gosterge-ayar-kaynak"):
+        assert app.page.eval_on_selector(selector, "(el) => getComputedStyle(el).colorScheme") == "dark"
