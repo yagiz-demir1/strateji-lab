@@ -185,3 +185,29 @@ def test_fib_and_volume_types_check_point_counts(kind, count):
     wrong = [P1, P2, P3][:count - 1] if count > 1 else [P1, P2]
     with pytest.raises(ValueError):
         save_drawings("THYAO.IS", [{"id": "w", "type": kind, "color": "#f5d27a", "points": wrong}])
+
+
+# --- 08.12 (Yağız): çizgi türü (düz / kesik / noktalı) ve saydamlık ---------------------------------------
+
+
+@pytest.mark.parametrize("style", ["duz", "kesik", "noktali"])
+@pytest.mark.parametrize("opacity", [0.25, 0.5, 0.75, 1])
+def test_line_style_and_opacity_round_trip(style, opacity):
+    drawing = {"id": "s1", "type": "dikdortgen", "color": "#9c27b0", "points": [P1, P2], "style": style,
+               "opacity": opacity}
+    save_drawings("THYAO.IS", [drawing])
+    [stored] = load_drawings("THYAO.IS")
+    assert stored["style"] == style and stored["opacity"] == opacity
+
+
+@pytest.mark.parametrize("change", [{"style": "dalgali"}, {"style": 1}, {"opacity": 0}, {"opacity": 1.5},
+                                    {"opacity": 0.3}, {"opacity": "0.5"}, {"opacity": True}])
+def test_line_style_and_opacity_are_checked(change):
+    with pytest.raises(ValueError):
+        save_drawings("THYAO.IS", [{**TREND, **change}])
+
+
+def test_line_style_and_opacity_are_optional():
+    save_drawings("THYAO.IS", [TREND])
+    stored = load_drawings("THYAO.IS")[0]
+    assert "style" not in stored and "opacity" not in stored

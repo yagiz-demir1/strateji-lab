@@ -491,3 +491,55 @@ def test_volume_profile_fixed_range_and_anchored(app):
     wait_count(app, 1)
     assert list(profiles(app, 1)) == [anchored["id"]]
     assert app.problems == []
+
+
+# --- 08.12 (Yağız): dikdörtgen kesik çizgi; çizgi türü ve görünürlük seçimi ----------------------------
+
+
+def test_rectangle_is_dashed_and_line_style_and_visibility_can_be_changed(app):
+    app.open()
+    pick(app, "dikdortgen")
+    click(app, 300, 150)
+    click(app, 500, 300)
+    wait_count(app, 1)
+    app.page.wait_for_selector("#cizim-stili", state="visible")
+    # Dikdörtgen varsayılan olarak kesik çizgiyle: çubukta "Kesik" seçili, görünürlük %100.
+    assert app.page.get_attribute('#cizim-stili [data-cizgi-turu="kesik"]', "aria-pressed") == "true"
+    assert app.page.get_attribute('#cizim-stili [data-saydamlik="1"]', "aria-pressed") == "true"
+
+    app.page.click('#cizim-stili [data-cizgi-turu="noktali"]')
+    app.page.click('#cizim-stili [data-saydamlik="0.5"]')
+    for _ in range(50):
+        [drawing] = saved(app, count=1)
+        if drawing.get("style") == "noktali" and drawing.get("opacity") == 0.5:
+            break
+        app.page.wait_for_timeout(100)
+    assert drawing["style"] == "noktali" and drawing["opacity"] == 0.5
+    assert app.page.get_attribute('#cizim-stili [data-cizgi-turu="noktali"]', "aria-pressed") == "true"
+    assert app.page.get_attribute('#cizim-stili [data-saydamlik="0.5"]', "aria-pressed") == "true"
+
+    # Yeniden yükleyince seçimler durur.
+    app.page.reload()
+    app.wait_until_ready()
+    wait_count(app, 1)
+    [drawing] = saved(app, count=1)
+    assert drawing["style"] == "noktali" and drawing["opacity"] == 0.5
+    assert app.problems == []
+
+
+def test_trend_line_can_be_dashed(app):
+    app.open()
+    pick(app, "trend")
+    click(app, 300, 200)
+    click(app, 600, 260)
+    wait_count(app, 1)
+    app.page.wait_for_selector("#cizim-stili", state="visible")
+    assert app.page.get_attribute('#cizim-stili [data-cizgi-turu="duz"]', "aria-pressed") == "true"
+    app.page.click('#cizim-stili [data-cizgi-turu="kesik"]')
+    for _ in range(50):
+        [drawing] = saved(app, count=1)
+        if drawing.get("style") == "kesik":
+            break
+        app.page.wait_for_timeout(100)
+    assert drawing["style"] == "kesik"
+    assert app.problems == []

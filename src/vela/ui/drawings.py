@@ -13,6 +13,8 @@ Sadece `metin` bir `text` alanı taşır (1–200 karakter).
 07.12 (Yağız): Fibonacci uzatma (`fib-uzatma`, 3), kanal (`fib-kanal`, 3), zaman bölgeleri (`fib-zaman`, 2),
 yelpaze (`fib-yelpaze`, 2); hacim profili: sabit aralık (`hacim-aralik`, 2) ve çapalı (`hacim-capa`, 1: seçilen
 mumdan son muma kadar). Profil kaydedilmez; tarayıcıda mumlardan hesaplanır.
+08.12 (Yağız): isteğe bağlı çizgi türü `style` ("duz", "kesik", "noktali"; yoksa aracın varsayılanı) ve
+saydamlık `opacity` (0.25, 0.5, 0.75, 1; yoksa 1).
 
 Noktalar mumun zamanına ve serbest fiyata bağlıdır; böylece çizim başka zaman diliminde de aynı yerde durur.
 """
@@ -30,8 +32,10 @@ POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "
                 "isin": 2, "uzatilmis": 2, "yatay-isin": 1, "dikey": 1,
                 "fib-uzatma": 3, "fib-kanal": 3, "fib-zaman": 2, "fib-yelpaze": 2,
                 "hacim-aralik": 2, "hacim-capa": 1}
-FIELDS = {"id", "type", "color", "points", "text", "width"}
+FIELDS = {"id", "type", "color", "points", "text", "width", "style", "opacity"}
 WIDTHS = (1, 2, 3, 4)
+STYLES = ("duz", "kesik", "noktali")
+OPACITIES = (0.25, 0.5, 0.75, 1)
 MAX_TEXT = 200
 MAX_DRAWINGS = 500
 MAX_ID_LENGTH = 64
@@ -107,6 +111,15 @@ def validate_drawing(drawing) -> dict:
         if isinstance(width, bool) or width not in WIDTHS:
             raise ValueError(f"Çizgi kalınlığı {WIDTHS[0]}–{WIDTHS[-1]} arasında bir tam sayı olmalı: {width!r}")
         clean["width"] = int(width)
+    if "style" in drawing:
+        if drawing["style"] not in STYLES:
+            raise ValueError(f"Çizgi türü {', '.join(STYLES)} olmalı: {drawing['style']!r}")
+        clean["style"] = drawing["style"]
+    if "opacity" in drawing:
+        opacity = drawing["opacity"]
+        if isinstance(opacity, bool) or not isinstance(opacity, (int, float)) or opacity not in OPACITIES:
+            raise ValueError(f"Saydamlık {', '.join(map(str, OPACITIES))} olmalı: {opacity!r}")
+        clean["opacity"] = opacity
     if kind == "metin":
         text = drawing.get("text")
         if not isinstance(text, str) or not 0 < len(text.strip()) <= MAX_TEXT:

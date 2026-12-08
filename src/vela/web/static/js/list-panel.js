@@ -108,6 +108,8 @@ export function renderListChips() {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = list.label;
+    if (list.user) button.className = 'kullanici-listesi'; // kendi listelerim hazır endekslerden ayrı görünür (08.12)
+    button.title = list.user ? 'Kendi listem' : 'Hazır liste';
     button.setAttribute('aria-pressed', String(list.key === state.list));
     button.addEventListener('click', () => {
       setList(list.key);
@@ -120,8 +122,8 @@ export function renderListChips() {
   add.type = 'button';
   add.id = 'yeni-liste';
   add.className = 'yeni-liste';
-  add.textContent = '+ Liste';
-  add.title = 'Yeni liste oluştur';
+  add.textContent = '+ Yeni liste';
+  add.title = 'Kendi izleme listeni oluştur';
   add.addEventListener('click', () => {
     $('yeni-liste-kutusu').hidden = false;
     $('yeni-liste-adi').focus();

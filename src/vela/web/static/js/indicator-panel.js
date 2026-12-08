@@ -1,5 +1,6 @@
 // Grafikteki göstergeler (G-081) ve gösterge ayarları penceresi (G-104). G-110'da app.js'den ayrıldı.
 // Göstergeler state.indicators'ta durur; seçim tarayıcıda saklanır (vela.gostergeler).
+// 08.12 (Yağız): menü gruplu, en üstte "Kendin yap", altında arama kutusu; ek göstergeler (vela/indicators/extra.py).
 
 import { HistogramSeries, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { formatPrice } from './format.js';
@@ -158,25 +159,67 @@ function setupIndicatorMenu() {
   const menu = $('gosterge-menusu');
   const btn = $('gostergeler');
   if (!menu || !btn) return;
-  
+
+  const close = () => { menu.style.display = 'none'; };
+  const open = () => {
+    menu.style.display = 'block';
+    const search = $('gosterge-ara');
+    if (search) {
+      search.value = '';
+      filterIndicatorMenu('');
+      search.focus();
+    }
+  };
   btn.onclick = (e) => {
     e.stopPropagation();
-    menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+    if (menu.style.display === 'block') close(); else open();
   };
 
   renderIndicatorMenu();
 
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.style.display = 'none'; });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#gosterge-menusu') && !e.target.closest('#gostergeler')) menu.style.display = 'none';
+    if (!e.target.closest('#gosterge-menusu') && !e.target.closest('#gostergeler')) close();
   });
 }
 
 let openCustomEditor = null; // custom-indicators.js verir (06.12)
 
-/** Menüdeki "Kendi göstergeni yaz" düğmesinin açacağı editör. */
+/** Menüdeki "Kendin yap" düğmesinin açacağı editör. */
 export function setCustomEditorOpener(open) {
   openCustomEditor = open;
+}
+
+// 08.12 (Yağız): menü gruplu; "Kendin yap" en üstte, altında arama kutusu. Yeni gösterge buraya da eklenir.
+const GROUPS = [
+  ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma']],
+  ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku']],
+  ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome']],
+  ['Hacim', ['obv', 'mfi', 'cmf']],
+  ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev']],
+];
+// Arama: harf büyüklüğü ve Türkçe harfler fark etmez ("süper" → supertrend, "Hareketli" → hareketli).
+const FOLD = { ç: 'c', ğ: 'g', ı: 'i', i̇: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
+export function foldText(text) {
+  return String(text ?? '').toLocaleLowerCase('tr').replace(/[çğıöşüâîû]/g, (ch) => FOLD[ch] ?? ch);
+}
+
+/** Menüyü süzer: eşleşen gösterge düğmeleri kalır, boş kalan grup başlığı gizlenir. Döner: görünen ilk düğme. */
+function filterIndicatorMenu(query) {
+  const menu = $('gosterge-menusu');
+  const needle = foldText(query).trim();
+  let first = null;
+  for (const button of menu.querySelectorAll('button[data-gosterge]')) {
+    const show = needle === '' || button.dataset.arama.includes(needle);
+    button.hidden = !show;
+    if (show && !first) first = button;
+  }
+  for (const group of menu.querySelectorAll('.menu-grup')) {
+    group.hidden = ![...group.querySelectorAll('button[data-gosterge]')].some((b) => !b.hidden);
+  }
+  const empty = menu.querySelector('.menu-bos');
+  if (empty) empty.hidden = first !== null;
+  return first;
 }
 
 function renderIndicatorMenu() {
@@ -192,22 +235,66 @@ function renderIndicatorMenu() {
     };
     return b;
   };
-  const defs = Array.from(state.indicatorDefs.values());
-  const builtin = defs.filter((def) => !def.custom).map((def) => {
-    const b = item(def.title, () => addIndicator(def.name));
+  const entry = (def, groupTitle, prefix = '') => {
+    const b = item(`${prefix}${def.title}`, () => addIndicator(def.name));
     b.dataset.gosterge = def.name;
+    // Arama başlık, kod adı, çıktı adları ve grup adında ("hacim" → OBV, MFI, CMF, VWMA) geçer.
+    b.dataset.arama = foldText(`${def.title} ${def.name} ${(def.outputs || []).join(' ')} ${groupTitle}`);
     return b;
-  });
-  const custom = defs.filter((def) => def.custom).map((def) => {
-    const b = item(`★ ${def.title}`, () => addIndicator(def.name));
-    b.dataset.gosterge = def.name;
-    return b;
-  });
-  const divider = document.createElement('div');
-  divider.className = 'menu-ayirici';
-  const write = item('✎ Kendi göstergeni yaz…', () => openCustomEditor?.(), 'menu-ozel');
+  };
+  const group = (title, buttons) => {
+    const box = document.createElement('div');
+    box.className = 'menu-grup';
+    const heading = document.createElement('div');
+    heading.className = 'menu-grup-basligi';
+    heading.textContent = title;
+    box.append(heading, ...buttons);
+    return box;
+  };
+
+  const write = item('✎ Kendin yap…', () => openCustomEditor?.(), 'menu-ozel');
   write.id = 'gosterge-yaz';
-  menu.replaceChildren(...builtin, divider, ...custom, write);
+  write.title = 'Kendi göstergeni Python ile yaz';
+
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.id = 'gosterge-ara';
+  search.className = 'menu-arama';
+  search.placeholder = 'Gösterge ara…';
+  search.autocomplete = 'off';
+  search.setAttribute('aria-label', 'Gösterge ara');
+  search.addEventListener('input', () => filterIndicatorMenu(search.value));
+  search.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const first = filterIndicatorMenu(search.value);
+      if (first) first.click();
+    } else if (e.key === 'Escape') {
+      menu.style.display = 'none';
+      $('gostergeler')?.focus();
+    }
+    e.stopPropagation(); // harfler grafiğin kısayollarına gitmesin
+  });
+
+  const defs = Array.from(state.indicatorDefs.values());
+  const byName = new Map(defs.filter((def) => !def.custom).map((def) => [def.name, def]));
+  const sections = [];
+  const custom = defs.filter((def) => def.custom);
+  if (custom.length) sections.push(group('Kendi göstergelerim', custom.map((def) => entry(def, 'kendi', '★ '))));
+  const placed = new Set();
+  for (const [title, names] of GROUPS) {
+    const buttons = names.filter((name) => byName.has(name)).map((name) => { placed.add(name); return entry(byName.get(name), title); });
+    if (buttons.length) sections.push(group(title, buttons));
+  }
+  const rest = defs.filter((def) => !def.custom && !placed.has(def.name)).map((def) => entry(def, 'Diğer'));
+  if (rest.length) sections.push(group('Diğer', rest));
+
+  const empty = document.createElement('div');
+  empty.className = 'menu-bos';
+  empty.textContent = 'Gösterge bulunamadı.';
+  empty.hidden = true;
+
+  menu.replaceChildren(write, search, ...sections, empty);
 }
 
 /** Gösterge tanımlarını yeniden okur (kendi göstergesi kaydedilince ya da silinince, 06.12). */
