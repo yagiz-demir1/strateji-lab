@@ -255,7 +255,7 @@ a:hover { color: #ffffff; }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="alarmlar"], [data-sayfa="piyasa"], [data-sayfa="ileri"], [data-sayfa="takvim"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="alarmlar"], [data-sayfa="piyasa"], [data-sayfa="ileri"], [data-sayfa="takvim"], [data-sayfa="veri-sagligi"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -676,3 +676,20 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .ust > .dugme[id^="sayfa-"] { padding: 6px 10px; color: var(--soluk); background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
 .ust > .dugme[id^="sayfa-"]:hover { color: #fff; background: transparent; }
 .ust > .dugme[id^="sayfa-"][aria-pressed="true"] { color: #fff; background: transparent; border-bottom-color: var(--vurgu); }
+
+/* G-136: veri sağlığı sayfası */
+#saglik-durum[data-durum="hata"] { color: #ffb4b4; }
+#saglik-durum[data-durum="uyari"] { color: #ffd88a; }
+.saglik-tablosu td { vertical-align: top; }
+.saglik-tablosu tbody tr[data-sembol] { cursor: pointer; }
+.saglik-tablosu td.ad { color: var(--ikincil); text-align: left; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saglik-tablosu td.saglik-sorunlar { text-align: left; white-space: normal; }
+.saglik-seviye { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 11px; line-height: 16px; }
+.saglik-seviye.tamam { color: #9fd8d2; background: #12302d; }
+.saglik-seviye.bilgi { color: var(--ikincil); background: #2a2a2a; }
+.saglik-seviye.uyari { color: #ffd88a; background: #3a2e10; }
+.saglik-seviye.hata { color: #ffb4b4; background: #2a1010; }
+.saglik-sorun { font-size: 12px; line-height: 1.4; }
+.saglik-sorun.bilgi { color: var(--soluk); }
+.saglik-sorun.uyari { color: #ffd88a; }
+.saglik-sorun.hata { color: #ffb4b4; }

@@ -27,6 +27,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `/api/calendar`: ekonomik takvim (07.12, `calendar_api.py`).
 - `/api/custom-indicators...`: kendi göstergeleri (06.12, `custom_indicators_api.py`); `/api/indicators` ve
   `/api/indicator` onları `ozel:<dosya>` adıyla da verir.
+- `GET /api/data-health`: veri sağlığı, bir listedeki sessiz veri hataları (G-136, `health_api.py`).
 - `/api/history...`: sonuç geçmişi ve karşılaştırma (G-117, `history_api.py`); test yolları sonucu kendiliğinden kaydeder.
 - `POST /api/strategy/test`: ekranda yazılan Python stratejisini seçili sembolde test eder (G-094). Kod çalıştıran
   istek sadece kendi sayfamızdan kabul edilir (`check_own_page`, KARARLAR 29.11). Test sabit final sınırına uyar:
@@ -83,6 +84,7 @@ from vela.web.risk_settings import (RiskSettings, limit_drawdown, risk_notes, ri
                                    stored_assumptions)
 from vela.web.builder_api import register_builder_routes
 from vela.web.status_api import register_status_routes
+from vela.web.health_api import register_health_routes
 from vela.web.history_api import register_history_routes, remember
 from vela.web.quotes_api import register_quote_routes
 from vela.web.real_returns import real_summary
@@ -836,6 +838,16 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                                      valid_timeframes=VALID_TIMEFRAMES)  # 06.12: kendi göstergeleri
     register_status_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # G-130: bugünkü durum
                            runner=research_runner, prefetch=prefetch_daily)
+    def refresh_daily_error(symbol: str) -> str | None:
+        """Veri sağlığı için (G-136): sembolü kilitle günceller; döner: indirme hatası ya da None."""
+        try:
+            _, warning = read_or_download(symbol, "1d")
+        except HTTPException as exc:
+            return str(exc.detail)
+        return warning if warning and warning.startswith("Veri güncellenemedi") else None
+
+    register_health_routes(app, store_root=store_root, clock=lambda: today(),  # G-136: veri sağlığı
+                           prefetch=prefetch_daily, refresh_one=refresh_daily_error)
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
