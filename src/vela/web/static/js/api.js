@@ -186,6 +186,14 @@ export const deleteAlarm = (id) => sendJson('DELETE', `/api/alarms/${id}`);
 export const fetchAlarmEvents = () => getJson('/api/alarms/events');
 export const markAlarmEventsSeen = () => sendJson('POST', '/api/alarms/events/seen');
 
+// 07.12: kağıt işlem kaydı (kendi stratejilerin gerçek zamanlı sinyali; paper_api.py).
+export const fetchPaper = () => getJson('/api/paper');
+export const fetchPaperDetail = (id) => getJson(`/api/paper/${id}`);
+export const addPaper = (spec) => sendJson('POST', '/api/paper', spec);
+export const checkPaper = () => sendJson('POST', '/api/paper/check');
+export const setPaperActive = (id, active) => sendJson('POST', `/api/paper/${id}/active`, { active });
+export const deletePaper = (id) => sendJson('DELETE', `/api/paper/${id}`);
+
 // 06.12: kendi göstergeleri (G-132 hesabı; kod sunucuda ayrı süreçte çalışır).
 export const fetchCustomIndicators = () => getJson('/api/custom-indicators');
 export const fetchCustomIndicator = (file) => getJson(`/api/custom-indicators/${encodeURIComponent(file)}`);

@@ -1,0 +1,146 @@
+"""Kağıt işlem API'si (07.12; kayıt ve hesap `vela.forward.paper`).
+
+- `GET /api/paper`: takipler ve günlükten özetleri (veri okumaz).
+- `POST /api/paper` `{"strategy": dosya, "symbol"?: str, "universe"?: liste adı}`: takip başlar (kod kopyalanır).
+- `POST /api/paper/check`: açık takiplerin kesinleşmiş yeni günleri kaydedilir. Ekran açılışta ve saatte bir çağırır.
+- `GET /api/paper/{id}`: ayrıntı ve aynı kodun bugünkü veriyle backtesti (aynı günlerde), işlemler, uyuşmayan günler.
+- `POST /api/paper/{id}/active` `{"active": bool}`, `DELETE /api/paper/{id}`.
+Kayıt bu bilgisayarda kalır (`veri/kagit/`, .gitignore'da). Değiştiren istekler sadece kendi sayfamızdan.
+"""
+
+from datetime import UTC, datetime
+from typing import Callable
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, Field
+
+import vela.ui.watchlists as watchlists
+from vela.data.symbols import get_symbol
+from vela.forward import paper
+from vela.strategies.sandbox import run_strategy_code_many
+from vela.ui import saved_strategies
+
+NOTES = [
+    "Sinyal her günün kapanışına göre, o güne kadarki veriyle kaydedilir ve sonradan değişmez. Gün, piyasa "
+    "kapandıktan yarım saat sonra kesinleşir; uygulama kapalıysa kaçan günler açılınca yazılır ve 'geç' işaretlenir.",
+    "İşlem fiyatı o günün kapanışıdır; maliyet piyasaya göre düşülür, BIST hisselerinde açığa satış yoktur.",
+    "Backtest sütunu aynı kodun bugünkü veriyle, aynı günlerdeki sonucudur. Fark ve uyuşmayan gün varsa strateji "
+    "geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir. Süre kısayken getiriler anlam taşımaz.",
+]
+
+
+class PaperSpec(BaseModel):
+    strategy: str = Field(min_length=1, max_length=120)
+    symbol: str | None = Field(default=None, max_length=40)
+    universe: str | None = Field(default=None, max_length=120)
+
+
+class Active(BaseModel):
+    active: bool
+
+
+def _with_code_note(item: dict) -> dict:
+    """Kayıtlı dosya takipten sonra değiştiyse ya da silindiyse not (takip eski kodla sürer)."""
+    try:
+        current = saved_strategies.load_strategy(item["strategy_file"])["code"]
+        changed = paper.code_hash(current) != item["code_hash"]
+        note = "Kayıtlı strateji takipten sonra değişti; takip başladığı andaki kodla sürüyor." if changed else None
+    except (KeyError, OSError, ValueError):
+        note = "Kayıtlı strateji dosyası silinmiş; takip başladığı andaki kodla sürüyor."
+    return {**item, "code_note": note}
+
+
+def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
+                          check_own_page: Callable[[Request], None], runner: Callable | None = None,
+                          clock: Callable[[], datetime] | None = None) -> None:
+    """`runner`: strateji çalıştırıcısı (testlerde sahte); `clock`: şimdiki an (testlerde sabit)."""
+    now = clock or (lambda: datetime.now(UTC))
+    if runner is None:
+        def run(code, frames):  # geleceğe bakma denetimi burada gerekmez; karşılaştırma bunu zaten gösterir
+            return run_strategy_code_many(code, frames, lookahead_symbols=0)
+    else:
+        def run(code, frames):
+            return runner(code, frames)
+
+    @app.get("/api/paper")
+    def paper_list() -> dict:
+        try:
+            items = [_with_code_note(paper.summary(t)) for t in paper.list_trackings()]
+        except ValueError as exc:  # bozuk takip dosyası
+            raise HTTPException(500, f"Kağıt işlem kaydı okunamadı: {exc}") from None
+        return {"trackings": items, "notes": NOTES}
+
+    @app.post("/api/paper")
+    def paper_add(request: Request, body: PaperSpec) -> dict:
+        check_own_page(request)
+        try:
+            saved = saved_strategies.load_strategy(body.strategy)
+        except (KeyError, OSError, ValueError):
+            raise HTTPException(404, f"Kayıtlı strateji bulunamadı: {body.strategy}") from None
+        if body.universe:
+            symbols = watchlists.load_watchlists().get(body.universe)
+            if not symbols:
+                raise HTTPException(400, f"Bilinmeyen ya da boş liste: {body.universe}")
+            source = body.universe
+        elif body.symbol:
+            try:
+                get_symbol(body.symbol)
+            except KeyError:
+                raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
+            symbols, source = [body.symbol], body.symbol
+        else:
+            raise HTTPException(400, "Sembol ya da liste seçin.")
+        try:
+            tracking = paper.add_tracking(strategy_file=saved["file"], name=saved["name"], code=saved["code"],
+                                          symbols=symbols, source=source, now=now())
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return _with_code_note(paper.summary(tracking))
+
+    @app.post("/api/paper/check")
+    def paper_check(request: Request) -> dict:  # async değil: veri okuma ve hesap sunucuyu bekletmesin
+        check_own_page(request)
+        recorded, remaining, errors = 0, 0, {}
+        for tracking in paper.list_trackings():
+            if not tracking.get("active"):
+                continue
+            try:
+                result = paper.record_tracking(tracking, read_daily, run, now=now())
+            except Exception as exc:  # bir takibin hatası ötekileri durdurmaz
+                errors[str(tracking["id"])] = {"*": f"{getattr(exc, 'detail', None) or exc}"}
+                continue
+            recorded += result["recorded"]
+            remaining += result["remaining"]
+            if result["errors"]:
+                errors[str(tracking["id"])] = result["errors"]
+        return {"recorded": recorded, "remaining": remaining, "errors": errors}
+
+    @app.get("/api/paper/{tracking_id}")
+    def paper_detail(tracking_id: int) -> dict:
+        try:
+            tracking = paper.get_tracking(tracking_id)
+        except KeyError:
+            raise HTTPException(404, f"Takip bulunamadı: {tracking_id}") from None
+        try:
+            detail = paper.compare(tracking, read_daily, run)
+        except ValueError as exc:  # strateji kodu artık çalışmıyor
+            raise HTTPException(400, str(exc)) from None
+        return {**_with_code_note(detail), "notes": NOTES}
+
+    @app.post("/api/paper/{tracking_id}/active")
+    def paper_active(request: Request, tracking_id: int, body: Active) -> dict:
+        check_own_page(request)
+        try:
+            return _with_code_note(paper.summary(paper.set_active(tracking_id, body.active, now=now())))
+        except KeyError:
+            raise HTTPException(404, f"Takip bulunamadı: {tracking_id}") from None
+
+    @app.delete("/api/paper/{tracking_id}")
+    def paper_delete(request: Request, tracking_id: int) -> dict:
+        check_own_page(request)
+        try:
+            paper.delete_tracking(tracking_id)
+        except KeyError:
+            raise HTTPException(404, f"Takip bulunamadı: {tracking_id}") from None
+        return {"deleted": tracking_id}

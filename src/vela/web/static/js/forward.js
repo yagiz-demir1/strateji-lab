@@ -5,6 +5,7 @@ import { fetchForward } from './api.js';
 import { percent, tone, isoDay, formatPrice } from './format.js';
 import { $, element } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
+import { setupPaper, openPaperSection } from './paper.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const UP = '#26a69a';
@@ -137,5 +138,9 @@ export function setupForwardPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
   $('ileri-geri').addEventListener('click', () => showPage(null));
   $('ileri-yenile').addEventListener('click', () => load(true));
-  bindPageButton('ileri', () => load(false));
+  setupPaper({ onOpenSymbol: openSymbol }); // 07.12: kağıt işlem kaydı (sayfanın üst bölümü)
+  bindPageButton('ileri', () => {
+    openPaperSection();
+    return load(false);
+  });
 }

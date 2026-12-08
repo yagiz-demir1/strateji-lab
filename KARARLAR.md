@@ -894,3 +894,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Yahoo'da BIST tabloları eksik ve eski (THYAO'da son kayıt 2022). İş Yatırım'ın mali tablo verisi anahtarsız, KAP'a gönderilen tabloların aynısı ve güncel (2026 9 ay dahil). `.IS` hisselerinde önce İş Yatırım, okunamazsa Yahoo.
 - Hisse başı kâr İş Yatırım'da yuvarlanmış (0) geliyor: net kâr / ödenmiş sermaye ile hesaplanır (BIST'te pay başı nominal 1 TL). FAVÖK = brüt kâr − pazarlama − genel yönetim − Ar-Ge + amortisman.
 - Grup seçimi: en yeni yılı dolu grup (AKGRT'de konsolide tablo 2023'te kalmış).
+
+## 2026-12-07 · Kağıt işlem kaydı (Faz 6: kendi stratejilerin)
+
+- **İstek (Yağız, 07.12):** sinyaller canlı kaydedilsin ve aynı dönemin backtestiyle karşılaştırılsın; gerçek paradan önce 1–3 ay izlenecek.
+- **Karar:** İleri test sayfasının üstünde "Kağıt işlem" bölümü (`forward/paper.py`, `web/paper_api.py`, `js/paper.js`). Kayıtlı bir strateji bir sembolde ya da listede (en çok 100 sembol) takibe alınır; kod o andaki haliyle kopyalanır (dosya sonradan değişse de takip aynı kodla sürer, ekranda not). Kayıt bu bilgisayarda (`veri/kagit/`, .gitignore'da); program açıkken açılışta ve saatte bir kontrol edilir.
+- **Kesinleşmiş gün:** bir gün ancak piyasanın kapanışından 30 dakika sonra yazılır (borsa başına saat dilimi ve kapanış saati `MARKET_CLOSE`); gün içindeki yarım Yahoo mumu kaydedilmez. Takipten önce kapanmış gün yazılmaz. Her günün sinyali veri o günde kesilerek hesaplanır. Uygulama kapalıyken kaçan günler sonradan yazılır ama kapanıştan 24 saatten fazla sonra yazılan satır "geç" işaretlenir.
+- **Hesap:** işlem o günün kapanışından (programın varsayılanı); maliyet piyasa profilinden, BIST hisselerinde kısa pozisyon yok (backtestle aynı kurallar). Karşılaştırma: aynı kod bugünkü veriyle çalıştırılır, aynı günlerde pozisyon ve getiri karşılaştırılır; "uyuşmayan gün" geleceğe bakan kodu ya da sonradan düzeltilen veriyi gösterir.
+- **Neden GitHub değil:** kayıtlı stratejiler kullanıcının bilgisayarında; GitHub günlüğü (beş sabit strateji) olduğu gibi kalır. Bilgisayar kapalı kalırsa "geç" işareti bunu dürüstçe gösterir.
+- **Sınır:** risk ayarları (zarar kes, boyut) ve açılış fiyatıyla işlem kağıt kayda uygulanmaz.

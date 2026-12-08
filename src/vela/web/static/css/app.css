@@ -509,6 +509,10 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .alarm-formu label.kutu-etiketi { flex-direction: row; align-items: center; }
 .alarm-formu :is(input[type="text"], input[type="number"], select) { padding: 5px 8px; color: #fff; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; }
 #alarm-olaylari tr.yeni td { color: #fff; font-weight: 600; }
+/* Kağıt işlem (07.12) */
+#kagit-formu { margin: 4px 0 6px; }
+#kagit-takipler tbody tr[data-id] { cursor: pointer; }
+.kagit-ozet { margin: 4px 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
 
 /* Kendi göstergesi editörü (06.12) */
 .pencere.genis-pencere { max-width: 760px; width: min(760px, 92vw); }

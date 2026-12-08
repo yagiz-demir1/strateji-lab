@@ -22,6 +22,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/quotes`: izleme listesi için son kapanış ve günlük değişim (G-114, `quotes_api.py`).
 - `/api/alarms...`: fiyat, koşul ve strateji alarmları (06.12, `alarms_api.py`).
 - `GET /api/forward`: ileri test günlüğü özeti (06.12, `forward_api.py`).
+- `/api/paper...`: kağıt işlem kaydı, kendi stratejilerin gerçek zamanlı sinyali ve backtestle farkı (07.12, `paper_api.py`).
 - `/api/market-summary...`: piyasa özeti (06.12, `market_api.py`).
 - `/api/calendar`: ekonomik takvim (07.12, `calendar_api.py`).
 - `/api/custom-indicators...`: kendi göstergeleri (06.12, `custom_indicators_api.py`); `/api/indicators` ve
@@ -70,6 +71,7 @@ from vela.web.alarms_api import register_alarm_routes
 from vela.web.calendar_api import register_calendar_routes
 from vela.web.compare_api import register_compare_routes
 from vela.web.forward_api import register_forward_routes
+from vela.web.paper_api import register_paper_routes
 from vela.web.market_api import register_market_routes
 from vela.web.custom_indicators_api import (
     custom_definitions, custom_indicator_response, register_custom_indicator_routes,
@@ -274,7 +276,7 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
 
 
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
-               results_db=None, research_proposer=None, research_runner=None, forward_fetch=None,
+               results_db=None, research_proposer=None, research_runner=None, forward_fetch=None, paper_clock=None,
                calendar_fetch=None, events_source=None) -> FastAPI:
     """Uygulamayı kurar.
 
@@ -286,6 +288,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     research_proposer, research_runner: araştırmanın modeli ve kod çalıştırıcısı (G-099); testlerde sahte,
     yoksa Gemini ve ayrı süreç.
     forward_fetch: ileri test günlüğünü indiren fonksiyon (06.12); testlerde sahte, yoksa GitHub.
+    paper_clock: kağıt işlem kaydının şimdiki anı (07.12); testlerde sabit, yoksa saat.
     events_source: temettü, bölünme ve bilanço kaynağı (`get_corporate_actions` biçiminde); testlerde sahte.
     calendar_fetch: ekonomik takvimi indiren fonksiyon (07.12); testlerde sahte, yoksa GitHub.
     """
@@ -740,6 +743,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_quote_routes(app, read_daily=read_daily)
     register_market_routes(app, read_daily=read_daily)  # 06.12: piyasa özeti
     register_forward_routes(app, fetch=forward_fetch)  # 06.12: ileri test günlüğü
+    register_paper_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 07.12: kağıt işlem
+                          runner=research_runner, clock=paper_clock)
     register_calendar_routes(app, fetch=calendar_fetch)  # 07.12: Haberler → ekonomik takvim
     register_regime_routes(app, read_daily=read_daily)  # 07.12: piyasa rejimi bölgeleri
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
