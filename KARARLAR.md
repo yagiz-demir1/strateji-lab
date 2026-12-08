@@ -972,8 +972,24 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Veri zaten haftalıksa:** "haftalık" değer mumun kendisidir (gecikme yok). Haftalık mumlardan aylık değer kurulmaz (ay sınırını aşan hafta yanlış aya düşer): strateji kodunda açık hata; grafikte haftalık grafiğin aylık göstergesi günlük veriden hesaplanıp haftanın son işlem gününe okunur.
 - **Parametreler:** kural kurucuda haftalık parçanın parametresi ayrı adla yazılır (`haftalik_sma_window`), tarama günlük ve haftalık uzunluğu ayrı değiştirebilsin.
 
+## 2026-12-08 · Parametre sağlamlık haritası: komşuların koruma oranı (G-138)
+
+- **Karar:** Skor = en iyi ayarın komşularının (her parametrede ızgarada en çok bir adım) en iyinin Sharpe'ını koruma oranının ortalaması × 100; oran 0–1'e kırpılır, hata veren komşu 0. ≥70 "sağlam", ≥40 "orta", altı "kırılgan"; en iyi Sharpe ≤ 0 ise 0. "Sağlam bölge" = kendisi ve komşularının ortalama Sharpe'ı en yüksek iç kombinasyon (kenardakilerin öte tarafı denenmedi). Isı haritasında diğer parametreler en iyinin değerinde.
+- **Neden:** Aşırı uyumun en açık belirtisi sivri tepe; oran açıklanabilir ve stratejinin Sharpe ölçeğinden bağımsız. Deflated Sharpe "çok denemede şans mı?" sorusunu, bu skor "ayar kırılgan mı?" sorusunu cevaplar; ikisi birlikte gösterilir. Eşikler sabit, veriye göre ayarlanmadı. Hesap saf Python (`validation/robustness.py`), web'e taşınırken aynen kullanılır.
+- **Alternatifler:** komşuların Sharpe standart sapması (ölçeğe bağlı, yorumu zor), parametreye gürültü ekleyip yeniden test (ek deneme sayısı ve süre), sadece en kötü komşu (tek kötü noktaya aşırı duyarlı).
+
 ## 2026-12-08 · Monte Carlo: işlem blokları, sabit tohum, 10 işlem alt sınırı (G-137)
 
 - **Karar:** Monte Carlo günlük getirileri değil işlem bloklarını karıştırır (işlemin başladığı günden sonraki işleme kadar, nakit günleri dahil; blok içinde gün gün yol korunur). İki yöntem: sıra karıştırma (düşüş dağılımı; karıştırmaların ≥%90'ında düşüş daha derinse "şanslı sıra") ve yerine koyarak yeniden örnekleme (getiri dağılımı, zarar olasılığı). 1000 deneme, sabit tohum; 10'dan az işlemde hesaplanmaz. Maliyet, nakit faizi ve risk kuralları sermaye eğrisinden gelir.
 - **Neden:** Soru "sonuç işlemlerin sırasına/şansına mı dayanıyor"; günlük getirileri karıştırmak işlemleri parçalar ve trend stratejilerinin yapısını bozar. Sabit tohum "her çalıştırmada aynı sonuç" ilkesi için. Eşik %90 ve 10 işlem ayarlanmadı, açıklanabilir sabitler.
 - **Bilinen sınır:** bir işlemin giriş maliyeti önceki bloğun son gününe düşer (toplam değişmez). Bloklar birbirinden bağımsız varsayılır (rejim bağımlılığı yok sayılır).
+
+## 2026-12-08 · Haber başlığı arşivi: sadece resmi kaynak, sadece başlık
+
+- **Neden şimdi:** ücretsiz kaynaklar geçmiş başlıkları vermez; arşiv ancak bugünden itibaren birikir.
+- **Kaynaklar:** TCMB (basın duyuruları, PPK), Fed, ECB, BoE, BoJ, EIA (enerji). Hepsi kurumların kendi RSS/Atom akışı.
+  Uygulama ileride topluluğa açılacak (Yağız, 08.12): haber sitelerinin içeriği dağıtılmaz; sadece başlık, bağlantı,
+  zaman saklanır, metin saklanmaz. Şirket duyuruları (KAP) programla sorgulamayı engellediği için yok.
+- **Sadece eklenir:** satır ilk görüldüğü gibi kalır; `first_seen_utc` "o gün biliniyor muydu" için esas (TCMB
+  akışında yayın zamanı yok).
+- **Sıklık:** üç saatte bir, gizli depoda ayda ~240 dk (gece işiyle birlikte ~300 dk / 2000).

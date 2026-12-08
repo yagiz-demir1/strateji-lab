@@ -74,3 +74,30 @@ export function suggestGrid(code) {
   }
   return parts.join('; ');
 }
+
+/**
+ * G-138: koddaki sayı parametrelerinin komşu değerleri (sağlamlık haritası için): ±%20 ve ±%40.
+ * 4 ve fazla parametrede sadece ±%20 (3⁴ = 81 kombinasyon; 5⁴ sınırı aşar). Tam sayılar tam sayı kalır.
+ */
+export function neighborGrid(code) {
+  const block = /parametreler\s*=\s*\{([^}]*)\}/.exec(code ?? '');
+  if (!block) return '';
+  const found = [...block[1].matchAll(/["'](\w+)["']\s*:\s*(-?\d+(?:\.\d+)?)\s*(?=,|$)/g)];
+  const factors = found.length >= 4 ? [0.8, 1, 1.2] : [0.6, 0.8, 1, 1.2, 1.4];
+  return found.map(([, name, token]) => {
+    const base = Number(token);
+    const whole = !token.includes('.');
+    const values = factors.map((factor) => (whole ? Math.round(base * factor) : round(base * factor)));
+    if (whole && new Set(values).size < 3) values.push(base - 1, base + 1); // küçük tam sayı (ör. 1): en az bir adım
+    const unique = [...new Set(values)].sort((a, b) => a - b).filter((value) => value > 0 || base <= 0);
+    return `${name}=${unique.join(',')}`;
+  }).join('; ');
+}
+
+/** G-138: ısı haritası hücresinin seviyesi; en iyinin Sharpe'ını koruma oranı, skorla aynı eşikler (0,7 / 0,4). */
+export function heatLevel(value, best) {
+  if (value === null || value === undefined) return 'bos';
+  if (value <= 0 || best <= 0) return 'h0';
+  const kept = value / best;
+  return kept >= 0.7 ? 'h3' : (kept >= 0.4 ? 'h2' : 'h1');
+}

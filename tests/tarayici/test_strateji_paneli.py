@@ -321,6 +321,29 @@ def test_sweep_reports_bad_grids_in_turkish_without_sending_a_request(app):
     assert all("400" in problem for problem in app.problems), app.problems
 
 
+
+def test_sweep_neighbors_button_and_robustness_heatmap(app):
+    """G-138: "Komşular" koddaki değerlerin ±%20/±%40'ını yazar; sonuçta sağlamlık kartı ve ısı haritası."""
+    app.open()
+    app.page.click('[data-alt-sekme="param"]')
+    app.page.click("#param-komsu")
+    assert app.page.input_value("#param-izgara") == "hizli=12,16,20,24,28; yavas=30,40,50,60,70"
+    assert app.page.is_hidden("#param-harita")
+    run_sweep(app)
+
+    assert app.page.locator(SWEEP_ROWS).count() == 25
+    assert "Sağlamlık" in app.page.inner_text("#param-ozet")
+    notes = app.page.inner_text("#param-notlar")
+    assert "Sağlamlık" in notes and "Sharpe 0'ın üstünde" in notes
+    assert app.page.is_visible("#param-harita")
+    cells = app.page.locator("#param-harita td")
+    assert cells.count() == 25  # 5 × 5; diğer parametre yok
+    assert app.page.locator("#param-harita td[data-en-iyi]").count() == 1
+    assert app.page.locator("#param-harita td[data-saglam]").count() == 1
+    assert app.page.locator("#param-harita-eksen").count() == 0  # iki parametrede eksen seçimi yok
+    assert "Çerçeve: en iyi" in app.page.inner_text("#param-harita")
+    assert app.problems == []
+
 def write_inflation(monthly: float = 0.03) -> None:
     """G-118: testin geçici makro klasörüne Türkiye TÜFE'si yazar (sunucu aynı süreçte, klasörü istek anında okur)."""
     import os
