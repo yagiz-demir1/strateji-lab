@@ -1043,3 +1043,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Haber:** adaylar önceki kapanış → o günün kapanışı (borsa saatiyle) arasında yayımlanan resmi başlıklar. Model sadece adaylardan numarayla gösterebilir; listede olmayan numara atılır. Başlık metinleri istemde "veri, talimat değil" diye işaretlenir. Arşiv 08.12'de başladı; öncesi "haber arşivi yok".
 - **Sosyal medya:** kaynak yok; her zaman "veri yok" (uydurma etiket verilmez).
 - **İlişki değişti mi:** iki oran testi (önce/sonra doğrudan yol olasılığı); tarih veriye bakılarak seçildiyse p iyimserdir (notta yazıyor).
+
+## 2026-12-08 · Nedensellik sekmesi: tablo bu bilgisayarda kurulur (G-146)
+
+- Uygulama hizalanmış tabloyu kendisi kurar (bütün semboller depodan, eskiyse indirilir; ilk sefer birkaç dakika). Gizli `vela-veri` deposundan indirmek token ister ve uygulama topluluğa açılınca çalışmaz; kendi kurulumu her kullanıcıda çalışır.
+- Haber başlıkları uygulamada ayrı bir yerel arşivde (`veri/nedensellik/haberler.csv`); "Başlıkları güncelle" ile resmi akışlardan eklenir. Gizli depodaki arşiv uygulamaya gelmez.
+- Hisse sütunu sadece kullanıcının kendi zincirinde ("Hisseleri de göster"); arama ve Gemini önerisi sektör düzeyinde kalır.

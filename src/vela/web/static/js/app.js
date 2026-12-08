@@ -35,6 +35,7 @@ import { setupAlarmsPage } from './alarms.js';
 import { setupMarketPage } from './market.js';
 import { setupHealthPage } from './health.js';
 import { setupForwardPage } from './forward.js';
+import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
 import { setupCustomIndicatorEditor } from './custom-indicators.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
@@ -355,6 +356,7 @@ async function start() {
   setupMarketPage({ onOpenSymbol: selectSymbol }); // 06.12: piyasa özeti
   setupHealthPage({ onOpenSymbol: selectSymbol }); // G-136: veri sağlığı
   setupForwardPage({ onOpenSymbol: selectSymbol }); // 06.12: ileri test günlüğü
+  setupCausalPage(); // G-146: Strateji atölyesi → Nedensellik
   setupCalendarPage(); // 07.12: ekonomik takvim
   onPageChange((now) => {
     if (applyingHistory) return; // G-106: geri/ileride sekmeyi geçmiş kaydı belirler; yeni kayıt da açılmaz

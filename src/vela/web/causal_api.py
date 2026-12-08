@@ -1,0 +1,210 @@
+"""Nedensellik sekmesinin API'si (G-146, nedensellik 7. parça; Strateji atölyesi → Nedensellik).
+
+Sektör düzeyi varsayılandır; hisse sütunu sadece kullanıcının kendi yazdığı zincirde (açık soru) kullanılabilir,
+arama ve Gemini önerisinde hiç yoktur.
+
+- `GET  /api/causal/status`: tablonun durumu (kuruluyor mu, kaçıncı sembolde, son gün).
+- `POST /api/causal/build`: tabloyu arka planda kurar ya da günceller.
+- `GET  /api/causal/columns`: seçilebilir sütunlar (gruplu); `stocks=true` ile hisseler de.
+- `POST /api/causal/chain`: kullanıcının zinciri (hipotez): bulma + doğrulama + FDR, kayda girer.
+- `POST /api/causal/search`: verilen nedenden sektör zinciri araması (taranan her aday deneme).
+- `POST /api/causal/propose`: Gemini zincir önerir, motor ölçer, ileri kayda alır.
+- `GET  /api/causal/trials`: bütün denemelerin güncel FDR tablosu; `GET /api/causal/forward`: ileri kayıt durumu.
+- `POST /api/causal/sharp`: bir serinin sert hareketleri ve açıklamaları (isteğe bağlı Gemini haber etiketi).
+- `POST /api/causal/relation`: zincir bir tarihten önce / sonra değişti mi.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from vela.causal import forward, propose, search, sharp, trials, workspace
+from vela.data import news
+
+MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
+           "LSE": "close:^FTSE", "TSE": "close:^N225"}
+
+
+class ChainBody(BaseModel):
+    spec: dict
+    label: str | None = Field(None, max_length=300)
+
+
+class SearchBody(BaseModel):
+    cause: dict
+    depth: int = Field(2, ge=2, le=3)
+    beam: int = Field(3, ge=1, le=4)
+    market: bool = False
+
+
+class ProposeBody(BaseModel):
+    request: str = Field(..., min_length=3, max_length=1000)
+    count: int = Field(3, ge=1, le=propose.MAX_COUNT)
+
+
+class SharpBody(BaseModel):
+    column: str
+    since: str | None = None
+    label: bool = False
+    refresh_news: bool = False
+
+
+class RelationBody(BaseModel):
+    spec: dict
+    split: str
+
+
+def _headlines_path() -> Path:
+    return workspace.folder() / "haberler.csv"
+
+
+def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own_page: Callable[[Request], None],
+                           ask_factory: Callable[[], Callable[[str], str]] | None = None,
+                           news_fetch: Callable[[str], bytes | str] | None = None) -> None:
+    """ask_factory(): istem → metin döndüren işlev (Gemini); testlerde sahte. news_fetch: başlık akışı okuyucu."""
+
+    def ask_default() -> Callable[[str], str]:
+        from vela.research.gemini import GeminiProposer, QuotaExhausted
+        from vela.research.keys import load_keys
+        try:
+            return GeminiProposer(load_keys()).ask
+        except QuotaExhausted as error:
+            raise HTTPException(400, str(error)) from None
+
+    make_ask = ask_factory or ask_default
+
+    def table() -> pd.DataFrame:
+        try:
+            return work.load()
+        except FileNotFoundError:
+            raise HTTPException(409, "Veri tablosu henüz kurulmadı: önce \"Veriyi hazırla\"ya bas.") from None
+
+    def register() -> trials.Register:
+        return trials.Register(workspace.folder() / trials.FILE)
+
+    def forward_log() -> forward.ForwardLog:
+        return forward.ForwardLog(workspace.folder() / forward.FILE)
+
+    def checked_spec(spec: dict, panel: pd.DataFrame) -> dict:
+        """Kullanıcının zinciri: bütün sütunlar tabloda olmalı (hisse serbest: açık soru)."""
+        allowed = {c for c in panel.columns}
+        try:
+            return propose.normalize({"mechanism": "-", **spec}, allowed)["spec"]
+        except ValueError as error:
+            raise HTTPException(400, f"Zincir geçersiz: {error}") from None
+
+    @app.get("/api/causal/status")
+    def causal_status() -> dict:
+        state = work.status()
+        state.update({"trials": trials.family_size(register()), "forward": len(forward_log().all())})
+        return state
+
+    @app.post("/api/causal/build")
+    def causal_build(request: Request) -> dict:
+        check_own_page(request)
+        started = work.start()
+        return {"started": started, **work.status()}
+
+    @app.get("/api/causal/columns")
+    def causal_columns(stocks: bool = False) -> dict:
+        panel = table()
+        guide = propose.allowed_columns(panel, work.symbols, allow_stocks=stocks)
+        return {"groups": [{"title": title, "columns": [{"column": c, "label": label} for c, label in items]}
+                           for title, items in guide.items()]}
+
+    @app.post("/api/causal/chain")
+    def causal_chain(body: ChainBody, request: Request) -> dict:
+        check_own_page(request)
+        panel = table()
+        spec = checked_spec(body.spec, panel)
+        return trials.evaluate(panel, spec, register(), source="hipotez", label=body.label)
+
+    @app.post("/api/causal/search")
+    def causal_search(body: SearchBody, request: Request) -> dict:
+        check_own_page(request)
+        panel = table()
+        try:
+            cause = propose.normalize_cause(body.cause, set(panel.columns), propose.stock_columns(work.symbols))
+            return search.search(panel, cause, register=register(), depth=body.depth, beam=body.beam,
+                                 market_by_exchange=MARKETS if body.market else None, label="arama")
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+
+    @app.post("/api/causal/propose")
+    def causal_propose(body: ProposeBody, request: Request) -> dict:
+        check_own_page(request)
+        panel = table()
+        ask = make_ask()
+        try:
+            return propose.propose(panel, body.request, ask, register(), forward_log(), count=body.count,
+                                   symbols=work.symbols)
+        except HTTPException:
+            raise
+        except Exception as error:  # model hatası (kota, ağ) ekranda okunur
+            raise HTTPException(502, f"Gemini: {error}") from None
+
+    @app.get("/api/causal/trials")
+    def causal_trials() -> dict:
+        reg = register()
+        return {"rows": list(reversed(trials.fdr_table(reg))), "family": trials.family_size(reg), "q": trials.Q}
+
+    @app.get("/api/causal/forward")
+    def causal_forward() -> dict:
+        panel = table()
+        return {"rows": list(reversed(forward.check_all(panel, forward_log(), symbols=work.symbols)))}
+
+    @app.post("/api/causal/sharp")
+    def causal_sharp(body: SharpBody, request: Request) -> dict:
+        check_own_page(request)
+        panel = table()
+        if body.column not in panel.columns:
+            raise HTTPException(400, f"Tabloda yok: {body.column}")
+        path = _headlines_path()
+        warning = None
+        if body.refresh_news:
+            try:
+                summary = news.run(path, fetch=news_fetch)
+                if summary["failed"]:
+                    warning = "Okunamayan başlık kaynakları: " + "; ".join(
+                        f"{code} ({reason})" for code, reason in summary["failed"].items())
+            except OSError as error:
+                warning = f"Başlıklar güncellenemedi: {error}"
+        ask = make_ask() if body.label else None
+        try:
+            since = pd.Timestamp(body.since) if body.since else None
+        except ValueError:
+            raise HTTPException(400, f"Tarih okunamadı: {body.since}") from None
+        result = sharp.explain(panel, body.column, headlines=news.load(path), ask=ask, since=since)
+        result["warning"] = warning
+        result["moves"] = list(reversed(result["moves"]))  # en yeni üstte
+        return result
+
+    @app.post("/api/causal/relation")
+    def causal_relation(body: RelationBody, request: Request) -> dict:
+        check_own_page(request)
+        panel = table()
+        try:
+            return sharp.relation_change(panel, checked_spec(body.spec, panel), body.split)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+
+
+def default_workspace(*, read_daily, prefetch) -> workspace.Workspace:
+    from vela.data.symbols import load_symbols
+    from vela.web.calendar_api import calendar_path
+    from vela.data import calendar
+
+    def rows():
+        path = calendar_path()
+        try:
+            return calendar.load(path) if path.is_file() else []
+        except Exception:
+            return []
+
+    return workspace.Workspace(symbols=load_symbols, read_daily=read_daily, prefetch=prefetch,
+                               calendar_rows=rows)

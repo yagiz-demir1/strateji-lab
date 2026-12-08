@@ -213,3 +213,15 @@ export const fetchDataHealth = (universe, refresh = false) =>
 // 06.12: ileri test günlüğü (G-053; GitHub'da her iş günü kaydedilir).
 export const fetchForward = (refresh = false) => getJson(`/api/forward?refresh=${refresh}`);
 export const fetchCalendar = (refresh = false) => getJson(`/api/calendar?refresh=${refresh}`); // 07.12
+
+// G-146: Strateji atölyesi → Nedensellik
+export const fetchCausalStatus = () => getJson('/api/causal/status');
+export const buildCausalTable = () => sendJson('POST', '/api/causal/build');
+export const fetchCausalColumns = (stocks = false) => getJson(`/api/causal/columns?stocks=${stocks}`);
+export const testCausalChain = (spec, label) => sendJson('POST', '/api/causal/chain', { spec, label });
+export const searchCausal = (body) => sendJson('POST', '/api/causal/search', body);
+export const proposeCausal = (request, count) => sendJson('POST', '/api/causal/propose', { request, count });
+export const fetchCausalTrials = () => getJson('/api/causal/trials');
+export const fetchCausalForward = () => getJson('/api/causal/forward');
+export const explainSharpMoves = (body) => sendJson('POST', '/api/causal/sharp', body);
+export const compareCausalRelation = (spec, split) => sendJson('POST', '/api/causal/relation', { spec, split });

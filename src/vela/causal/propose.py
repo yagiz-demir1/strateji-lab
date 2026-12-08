@@ -147,6 +147,46 @@ def _reject(item, reason: str) -> dict:
     return {"chain": item, "reason": reason}
 
 
+def _check_column(column, role, allowed, stock_columns):
+    if not isinstance(column, str) or not column:
+        raise ValueError(f"{role}: sütun yok")
+    if stock_columns and column in stock_columns:
+        raise ValueError(f"{role}: {column} bir hisse; otomatik öneride sadece sektör düzeyi")
+    if allowed is not None and column not in allowed:
+        raise ValueError(f"{role}: {column} kullanılabilir sütunlarda yok")
+    return column
+
+
+def _check_direction(value, role):
+    if value not in ("up", "down"):
+        raise ValueError(f"{role}: yön 'up' ya da 'down' olmalı ({value!r})")
+    return value
+
+
+def normalize_cause(cause, allowed: set[str] | None = None, stock_columns: set[str] | None = None) -> dict:
+    """Zincirin nedeni: sütun, yön, dilim, pencere (varsayılanlar doldurulur); hatada ValueError."""
+    if not isinstance(cause, dict):
+        raise ValueError("cause gerekli")
+    column = _check_column(cause.get("column"), "neden", allowed, stock_columns)
+    kind = cause.get("kind", "return")
+    if kind != "return":
+        raise ValueError("neden: sadece getiri olayı (kind='return'); düzeltilmiş fiyatta düzey kuralı yok")
+    try:
+        quantile = float(cause.get("quantile", 0.1))
+        window = int(cause.get("window", 252))
+    except (TypeError, ValueError):
+        raise ValueError("neden: quantile/window sayı olmalı") from None
+    if not 0.01 <= quantile <= 0.5 or not 60 <= window <= 1000:
+        raise ValueError("neden: quantile 0,01–0,5 ve window 60–1000 olmalı")
+    spec_cause = {"column": column, "direction": _check_direction(cause.get("direction", "down"), "neden"),
+                  "quantile": quantile, "window": window, "kind": "return"}
+    if column.startswith("olay:"):
+        # Takvim olayı kendi bayrağıdır: yön, dilim ve pencere ölçümü değiştirmez; sabitlenir ki aynı zincir iki kez
+        # ayrı deneme sayılmasın.
+        spec_cause.update({"direction": "up", "quantile": 0.1, "window": 252})
+    return spec_cause
+
+
 def normalize(item: dict, allowed: set[str] | None = None, stock_columns: set[str] | None = None) -> dict:
     """Model cevabındaki bir zinciri motorun tarifine çevirir. Döner: {"spec", "mechanism"}; hatada ValueError."""
     if not isinstance(item, dict):
@@ -161,36 +201,11 @@ def normalize(item: dict, allowed: set[str] | None = None, stock_columns: set[st
         raise ValueError(f"zincir {chain.MIN_STEPS}–{chain.MAX_STEPS} adım olmalı ({len(steps)} adım)")
 
     def check_column(column, role):
-        if not isinstance(column, str) or not column:
-            raise ValueError(f"{role}: sütun yok")
-        if stock_columns and column in stock_columns:
-            raise ValueError(f"{role}: {column} bir hisse; otomatik öneride sadece sektör düzeyi")
-        if allowed is not None and column not in allowed:
-            raise ValueError(f"{role}: {column} kullanılabilir sütunlarda yok")
-        return column
+        return _check_column(column, role, allowed, stock_columns)
 
-    def check_direction(value, role):
-        if value not in ("up", "down"):
-            raise ValueError(f"{role}: yön 'up' ya da 'down' olmalı ({value!r})")
-        return value
-
-    column = check_column(cause.get("column"), "neden")
-    kind = cause.get("kind", "return")
-    if kind != "return":
-        raise ValueError("neden: sadece getiri olayı (kind='return'); düzeltilmiş fiyatta düzey kuralı yok")
-    try:
-        quantile = float(cause.get("quantile", 0.1))
-        window = int(cause.get("window", 252))
-    except (TypeError, ValueError):
-        raise ValueError("neden: quantile/window sayı olmalı") from None
-    if not 0.01 <= quantile <= 0.5 or not 60 <= window <= 1000:
-        raise ValueError("neden: quantile 0,01–0,5 ve window 60–1000 olmalı")
-    spec_cause = {"column": column, "direction": check_direction(cause.get("direction", "down"), "neden"),
-                  "quantile": quantile, "window": window, "kind": "return"}
-    if column.startswith("olay:"):
-        # Takvim olayı kendi bayrağıdır: yön, dilim ve pencere ölçümü değiştirmez; sabitlenir ki aynı zincir iki kez
-        # ayrı deneme sayılmasın.
-        spec_cause.update({"direction": "up", "quantile": 0.1, "window": 252})
+    check_direction = _check_direction
+    spec_cause = normalize_cause(cause, allowed, stock_columns)
+    column = spec_cause["column"]
 
     spec_steps, seen = [], {column}
     for number, raw in enumerate(steps, 1):

@@ -1,0 +1,414 @@
+// Strateji atölyesi → Nedensellik (G-146, Yağız 08.12; nedensellik 7. parça).
+// Hesap sunucuda (vela.causal); sayfa tabloyu hazırlatır, zinciri kurdurur ve sonuçları okunur biçimde yazar.
+
+import {
+  buildCausalTable, compareCausalRelation, explainSharpMoves, fetchCausalColumns, fetchCausalForward,
+  fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
+} from './api.js';
+import { $, element } from './dom.js';
+import { bindPageButton, showPage } from './pages.js';
+
+const VERDICTS = {
+  destekleniyor: 'Destekleniyor', desteklenmiyor: 'Desteklenmiyor', ters: 'Ters yönde', belirsiz: 'Belirsiz',
+};
+const FORWARD = { bekliyor: 'Bekliyor', tutuyor: 'Tutuyor', tutmuyor: 'Tutmuyor', hata: 'Hata' };
+const CATEGORY_KIND = { 'bilinen neden': 'tamam', haber: 'bilgi', 'açıklanamadı': 'uyari' };
+const DIRECTION = { up: '↑', down: '↓' };
+const MAX_STEPS = 5;
+let groups = []; // kendi zincirinin seçimleri (hisseler işaretliyse onlar da)
+let sectorGroups = []; // arama ve sert hareket: hisse yok
+let poll = null;
+let lastBuiltAt = null;
+let reportedError = null;
+
+const pct = (value, digits = 1) => (value === null || value === undefined || Number.isNaN(value)
+  ? '–' : `${value < 0 ? '−' : ''}%${Math.abs(value * 100).toFixed(digits).replace('.', ',')}`);
+const num = (value, digits = 3) => (value === null || value === undefined ? '–'
+  : value < 0.001 && value > 0 ? '<0,001' : value.toFixed(digits).replace('.', ','));
+
+function labelOf(column) {
+  for (const group of [...groups, ...sectorGroups]) {
+    const found = group.columns.find((item) => item.column === column);
+    if (found) return found.label && found.label !== column ? `${found.label}` : column;
+  }
+  return column.replace(/^close:sektor:/, '').replace(/^close:/, '');
+}
+
+export function chainText(spec) {
+  const parts = [`${labelOf(spec.cause.column)} ${DIRECTION[spec.cause.direction] ?? ''}`.trim()];
+  for (const item of spec.steps) parts.push(`${labelOf(item.column)} ${DIRECTION[item.direction]} (${item.lag[0]}–${item.lag[1]} gün)`);
+  return parts.join(' → ');
+}
+
+function setStatus(text, kind = 'bos') {
+  const box = $('nd-durum');
+  box.textContent = text;
+  box.dataset.durum = kind;
+}
+
+function badge(text, kind) {
+  return element('span', `saglik-seviye ${kind}`, text);
+}
+
+function verdictKind(verdict) {
+  return { destekleniyor: 'tamam', desteklenmiyor: 'uyari', ters: 'hata', belirsiz: 'bilgi' }[verdict] ?? 'bilgi';
+}
+
+function table(headers, rows) {
+  const node = element('table', 'veri-tablosu nd-tablo');
+  const head = element('tr');
+  head.append(...headers.map((h) => element('th', '', h)));
+  node.createTHead().append(head);
+  const body = node.createTBody();
+  for (const cells of rows) {
+    const row = element('tr');
+    for (const cell of cells) {
+      const td = element('td');
+      if (cell instanceof Node) td.append(cell); else td.textContent = cell ?? '';
+      row.append(td);
+    }
+    body.append(row);
+  }
+  return node;
+}
+
+// --- sütun seçimi ----------------------------------------------------------------------------------------------
+
+const OWN_CHAIN = '#nd-neden, #nd-adimlar select.nd-sutun';
+
+function fillSelect(select, keep = true, list = groups) {
+  const previous = select.value;
+  select.replaceChildren(...list.map((group) => {
+    const optgroup = element('optgroup');
+    optgroup.label = group.title;
+    optgroup.append(...group.columns.map((item) => {
+      const option = element('option', '', item.label && item.label !== item.column ? `${item.label}` : item.column);
+      option.value = item.column;
+      return option;
+    }));
+    return optgroup;
+  }));
+  if (keep && previous && [...select.options].some((o) => o.value === previous)) select.value = previous;
+}
+
+async function loadColumns() {
+  try {
+    sectorGroups = (await fetchCausalColumns(false)).groups;
+    groups = $('nd-hisseler').checked ? (await fetchCausalColumns(true)).groups : sectorGroups;
+  } catch (error) {
+    groups = [];
+    sectorGroups = [];
+    return false;
+  }
+  for (const select of document.querySelectorAll(OWN_CHAIN)) fillSelect(select);
+  for (const id of ['nd-ara-neden', 'nd-sert-sutun']) fillSelect($(id), true, sectorGroups);
+  const cause = $('nd-neden');
+  if (!cause.dataset.ilk && [...cause.options].some((o) => o.value === 'close:BZ=F')) {
+    cause.value = 'close:BZ=F';
+    $('nd-ara-neden').value = 'close:BZ=F';
+    cause.dataset.ilk = '1';
+  }
+  const sharp = $('nd-sert-sutun');
+  if (!sharp.dataset.ilk && [...sharp.options].some((o) => o.value === 'close:XU100.IS')) {
+    sharp.value = 'close:XU100.IS';
+    sharp.dataset.ilk = '1';
+  }
+  if (!$('nd-adimlar').children.length) { addStep(); addStep(); }
+  return true;
+}
+
+function addStep() {
+  const box = $('nd-adimlar');
+  if (box.children.length >= MAX_STEPS) return;
+  const row = element('div', 'nd-satir nd-adim');
+  const column = element('select', 'kucuk-kontrol nd-sutun');
+  column.setAttribute('aria-label', 'Adımın serisi');
+  fillSelect(column, false);
+  const direction = element('select', 'kucuk-kontrol nd-yon');
+  direction.setAttribute('aria-label', 'Adımın yönü');
+  for (const [value, text] of [['up', 'yükselir'], ['down', 'düşer']]) {
+    const option = element('option', '', text);
+    option.value = value;
+    direction.append(option);
+  }
+  const from = element('input', 'kucuk-kontrol nd-gun');
+  const to = element('input', 'kucuk-kontrol nd-gun');
+  for (const input of [from, to]) { input.type = 'number'; input.min = '1'; input.max = '20'; input.value = '1'; }
+  from.setAttribute('aria-label', 'Pencere başı (gün)');
+  to.setAttribute('aria-label', 'Pencere sonu (gün)');
+  const remove = element('button', 'dugme', '×');
+  remove.type = 'button';
+  remove.title = 'Adımı sil';
+  remove.addEventListener('click', () => { row.remove(); numberSteps(); });
+  row.append(element('span', 'etiket nd-no'), column, direction, element('span', 'soluk-not', 'sonraki'), from,
+    element('span', 'soluk-not', '–'), to, element('span', 'soluk-not', 'iş günü içinde'), remove);
+  box.append(row);
+  numberSteps();
+}
+
+function numberSteps() {
+  [...$('nd-adimlar').children].forEach((row, index) => { row.querySelector('.nd-no').textContent = `${index + 1}. adım`; });
+  $('nd-adim-ekle').disabled = $('nd-adimlar').children.length >= MAX_STEPS;
+}
+
+export function currentSpec() {
+  return {
+    cause: { column: $('nd-neden').value, direction: $('nd-neden-yon').value },
+    steps: [...$('nd-adimlar').children].map((row) => ({
+      column: row.querySelector('.nd-sutun').value,
+      direction: row.querySelector('.nd-yon').value,
+      lag: [...row.querySelectorAll('.nd-gun')].map((input) => Number.parseInt(input.value, 10) || 1),
+    })),
+  };
+}
+
+// --- sonuç kartları -------------------------------------------------------------------------------------------------
+
+function readingRows(result) {
+  const rows = [];
+  for (const [name, part] of [['2000–2017 (bulma)', result.discovery], ['2018– (doğrulama)', result.confirmation]]) {
+    const d = part.direct;
+    rows.push([name, String(d.n), pct(d.p_chain), pct(d.base_rate), pct(part.markov.p_chain), num(d.p_value),
+      d.survivors.join(' → ')]);
+  }
+  return table(['Dönem', 'Olay', 'Yol olasılığı', 'Taban oran', 'Adımların çarpımı', 'Şans p', 'Yolda kalan'], rows);
+}
+
+function stepRows(result) {
+  return table(['Adım', 'Bulma: olasılık / taban', 'p', 'Doğrulama: olasılık / taban', 'p'],
+    result.discovery.steps.map((step, index) => {
+      const other = result.confirmation.steps[index];
+      return [`${index + 1}. ${labelOf(step.column)} ${DIRECTION[step.direction]}`,
+        `${pct(step.p_cond)} / ${pct(step.base_rate)} (n=${step.n})`, num(step.p_value),
+        `${pct(other.p_cond)} / ${pct(other.base_rate)} (n=${other.n})`, num(other.p_value)];
+    }));
+}
+
+function resultCard(result) {
+  const box = element('div', 'nd-kart');
+  box.dataset.hukum = result.verdict;
+  const head = element('div', 'nd-satir');
+  head.append(badge(VERDICTS[result.verdict] ?? result.verdict, verdictKind(result.verdict)),
+    element('span', 'nd-zincir', chainText(result.spec)));
+  box.append(head, element('p', 'soluk-not', `${result.reason}. Şans düzeltmesi: ${result.fdr.family} deneme, `
+    + `düzeltilmiş değer ${num(result.fdr.q_value)} (eşik ${num(result.fdr.q, 2)}).`));
+  if (result.mechanism) box.append(element('p', 'nd-mekanizma', `Mekanizma: ${result.mechanism}`));
+  if (result.contaminated) box.append(element('p', 'soluk-not nd-uyari', result.contamination_note));
+  if (result.discovery.suspicious || result.confirmation.suspicious) {
+    box.append(element('p', 'soluk-not nd-uyari', 'Şüpheli: adımların çarpımı ile doğrudan yol tutmuyor ya da örnek az; ara adım gerçek aracı olmayabilir.'));
+  }
+  box.append(readingRows(result), stepRows(result), element('p', 'soluk-not', result.note));
+  return box;
+}
+
+// --- işler ----------------------------------------------------------------------------------------------------------
+
+async function run(button, message, job) {
+  button.disabled = true;
+  setStatus(message, 'calisiyor');
+  try {
+    await job();
+    setStatus('', 'bos');
+  } catch (error) {
+    setStatus(error.message, 'hata');
+  } finally {
+    button.disabled = false;
+    refreshStatus(); // deneme sayısı üst satırda güncellensin (durum satırına dokunmaz)
+  }
+}
+
+async function testChain() {
+  await run($('nd-test'), 'Zincir ölçülüyor (bulma, doğrulama, şans düzeltmesi)…', async () => {
+    const result = await testCausalChain(currentSpec(), $('nd-etiket').value.trim() || null);
+    $('nd-sonuc').replaceChildren(resultCard(result));
+  });
+}
+
+async function compareRelation() {
+  await run($('nd-degisim'), 'Önce / sonra karşılaştırılıyor…', async () => {
+    const result = await compareCausalRelation(currentSpec(), $('nd-ayrim').value);
+    const kind = { 'değişti': 'hata', 'değişmedi': 'tamam', belirsiz: 'bilgi' }[result.status] ?? 'bilgi';
+    const box = element('div', 'nd-kart');
+    box.dataset.durum = result.status;
+    box.append(badge(result.status === 'değişti' ? 'Değişti' : result.status === 'değişmedi' ? 'Değişmedi' : 'Belirsiz', kind),
+      table(['Dönem', 'Olay', 'Yol olasılığı', 'Taban oran'], [
+        [`${result.split} öncesi`, String(result.before.n), pct(result.before.p_chain), pct(result.before.base_rate)],
+        [`${result.split} sonrası`, String(result.after.n), pct(result.after.p_chain), pct(result.after.base_rate)],
+      ]), element('p', 'soluk-not', `Fark testi p = ${num(result.p_value)}. ${result.note}`));
+    $('nd-degisim-sonuc').replaceChildren(box);
+  });
+}
+
+async function runSearch() {
+  await run($('nd-ara'), 'Sektör zincirleri aranıyor (birkaç saniye)…', async () => {
+    const result = await searchCausal({
+      cause: { column: $('nd-ara-neden').value, direction: $('nd-ara-yon').value },
+      depth: Number($('nd-ara-derinlik').value), beam: 3, market: $('nd-ara-endeks').checked,
+    });
+    const rows = result.chains.map((item) => [badge(VERDICTS[item.verdict] ?? item.verdict, verdictKind(item.verdict)),
+      chainText(item.spec), pct(item.discovery.direct.p_chain), pct(item.discovery.direct.base_rate),
+      num(item.discovery.direct.p_value), num(item.fdr.q_value), pct(item.confirmation.direct.p_chain)]);
+    $('nd-ara-sonuc').replaceChildren(
+      element('p', 'soluk-not', `${result.screened} aday tarandı; her biri deneme sayıldı. ${result.note}`),
+      table(['Hüküm', 'Zincir', 'Bulma: olasılık', 'Taban', 'p', 'Düzeltilmiş', 'Doğrulama: olasılık'], rows));
+  });
+}
+
+async function runPropose() {
+  const question = $('nd-soru').value.trim();
+  if (question.length < 3) { setStatus('Bir soru yaz.', 'hata'); return; }
+  await run($('nd-oner'), 'Gemini zincir öneriyor, motor ölçüyor…', async () => {
+    const result = await proposeCausal(question, Number($('nd-oneri-sayi').value));
+    const nodes = result.chains.map(resultCard);
+    if (!nodes.length) nodes.push(element('p', 'soluk-not', 'Ölçülen öneri yok.'));
+    if (result.rejected.length) {
+      const list = element('ul', 'soluk-not nd-reddedilen');
+      list.append(...result.rejected.map((item) => element('li', '', item.reason)));
+      nodes.push(element('span', 'kucuk-baslik', 'Ölçülmeyen öneriler (deneme sayılmadı)'), list);
+    }
+    $('nd-oneri-sonuc').replaceChildren(element('p', 'soluk-not', result.note), ...nodes);
+  });
+}
+
+function causesText(move) {
+  return move.known_causes.map((c) => `${c.kind}: ${c.detail}`).join('; ');
+}
+
+function headlineCell(move) {
+  const cell = element('div');
+  for (const item of move.cited) {
+    const text = `[${item.source}] ${item.title}`;
+    if (/^https?:\/\//i.test(item.url ?? '')) { // akıştan gelen adres: sadece http(s) bağlantı olur
+      const link = element('a', '', text);
+      link.href = item.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      cell.append(link, element('br'));
+    } else {
+      cell.append(element('span', '', text), element('br'));
+    }
+  }
+  if (move.news_reason) cell.append(element('span', 'soluk-not', move.news_reason));
+  if (!move.cited.length) cell.append(element('span', 'soluk-not', move.news_note ?? `${move.headlines.length} aday başlık`));
+  return cell;
+}
+
+async function runSharp() {
+  await run($('nd-sert'), 'Sert hareketler bulunuyor…', async () => {
+    const result = await explainSharpMoves({
+      column: $('nd-sert-sutun').value, since: $('nd-sert-bas').value || null,
+      label: $('nd-sert-gemini').checked, refresh_news: $('nd-sert-haber').checked,
+    });
+    const counts = Object.entries(result.counts).map(([k, v]) => `${k}: ${v}`).join(' · ');
+    const summary = `${result.moves.length} sert gün · ${counts || 'yok'}. Bilinen nedeni olan gün oranı: sert günlerde `
+      + `${pct(result.share_known, 0)}, sıradan günlerde ${pct(result.base_known, 0)}. Sosyal medya: veri yok.`;
+    const rows = result.moves.map((move) => {
+      const tag = badge(move.category, CATEGORY_KIND[move.category] ?? 'bilgi');
+      return [move.date, pct(move.return), tag, causesText(move) || '–', headlineCell(move)];
+    });
+    const nodes = [element('p', 'soluk-not', summary)];
+    for (const note of [result.warning, result.label_error]) if (note) nodes.push(element('p', 'soluk-not nd-uyari', note));
+    nodes.push(table(['Gün', 'Getiri', 'Sınıf', 'Bilinen neden', 'Haber'], rows), element('p', 'soluk-not', result.note));
+    $('nd-sert-sonuc').replaceChildren(...nodes);
+  });
+}
+
+async function loadRecords() {
+  try {
+    const trials = await fetchCausalTrials();
+    $('nd-denemeler').replaceChildren(
+      element('p', 'soluk-not', `Ailede ${trials.family} deneme (taranan adaylar dahil). Yeni deneme eklendikçe eski sonuçların eşiği de yükselir.`),
+      table(['#', 'Kaynak', 'Not', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)'], trials.rows.map((row) => [
+        String(row.id), row.source, row.label ?? '', num(row.p_discovery), num(row.q_value),
+        badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now))])));
+  } catch (error) {
+    $('nd-denemeler').replaceChildren(element('p', 'soluk-not', error.message));
+  }
+  try {
+    const forward = await fetchCausalForward();
+    $('nd-ileri').replaceChildren(table(['#', 'Not', 'Başlangıç', 'Olay', 'Yol olasılığı', 'Taban', 'Durum'],
+      forward.rows.map((row) => [String(row.id), row.label ?? '', row.start, String(row.n ?? '–'), pct(row.p_chain),
+        pct(row.base_rate), badge(FORWARD[row.status] ?? row.status, row.status === 'tutuyor' ? 'tamam'
+          : row.status === 'tutmuyor' || row.status === 'hata' ? 'uyari' : 'bilgi')])));
+  } catch (error) {
+    $('nd-ileri').replaceChildren(element('p', 'soluk-not', error.message));
+  }
+}
+
+// --- tablo durumu --------------------------------------------------------------------------------------------------
+
+function describe(status) {
+  if (status.building) {
+    const phase = status.phase === 'okunuyor' ? `okunuyor ${status.done}/${status.total}` : status.phase ?? '';
+    return `Veri hazırlanıyor: ${phase}…`;
+  }
+  if (!status.ready) return 'Veri tablosu yok: "Veriyi hazırla"ya bas (ilk sefer birkaç dakika).';
+  const failed = status.failed?.length ? ` · okunamayan ${status.failed.length} sembol` : '';
+  return `Veri: ${status.first_date} – ${status.last_date} · ${status.sectors} sektör · ${status.trials} deneme${failed}`;
+}
+
+async function refreshStatus() {
+  let status;
+  try {
+    status = await fetchCausalStatus();
+  } catch (error) {
+    $('nd-veri').textContent = error.message;
+    return null;
+  }
+  $('nd-veri').textContent = describe(status);
+  $('nd-hazirla').disabled = Boolean(status.building);
+  $('nd-hazirla').textContent = status.ready ? 'Veriyi güncelle' : 'Veriyi hazırla';
+  // Kurulum hatası bir kez gösterilir; sonraki işlerin kendi mesajını ezmez.
+  if (status.error && !status.building && status.error !== reportedError) {
+    reportedError = status.error;
+    setStatus(`Veri hazırlanamadı: ${status.error}`, 'hata');
+  }
+  if (status.ready && status.built_at !== lastBuiltAt && !status.building) {
+    lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
+    await loadColumns();
+  }
+  for (const id of ['nd-test', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim']) $(id).disabled = !status.ready || status.building;
+  if (status.building && !poll) {
+    poll = setInterval(async () => {
+      const next = await refreshStatus();
+      if (next && !next.building) {
+        clearInterval(poll);
+        poll = null;
+      }
+    }, 1500);
+  }
+  return status;
+}
+
+async function build() {
+  try {
+    await buildCausalTable();
+  } catch (error) {
+    setStatus(error.message, 'hata');
+  }
+  await refreshStatus();
+}
+
+function selectSection(name) {
+  for (const button of document.querySelectorAll('#nedensellik .alt-sekme')) {
+    button.classList.toggle('secili', button.dataset.bolum === name);
+  }
+  for (const part of document.querySelectorAll('#nedensellik .nd-bolum')) part.hidden = part.dataset.bolum !== name;
+  if (name === 'kayit') loadRecords();
+}
+
+export function setupCausalPage() {
+  $('nd-geri').addEventListener('click', () => showPage(null));
+  $('nd-hazirla').addEventListener('click', build);
+  $('nd-adim-ekle').addEventListener('click', addStep);
+  $('nd-test').addEventListener('click', testChain);
+  $('nd-degisim').addEventListener('click', compareRelation);
+  $('nd-ara').addEventListener('click', runSearch);
+  $('nd-oner').addEventListener('click', runPropose);
+  $('nd-sert').addEventListener('click', runSharp);
+  $('nd-hisseler').addEventListener('change', loadColumns);
+  for (const button of document.querySelectorAll('#nedensellik .alt-sekme')) {
+    button.addEventListener('click', () => selectSection(button.dataset.bolum));
+  }
+  bindPageButton('nedensellik', () => refreshStatus());
+}
