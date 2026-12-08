@@ -14,6 +14,12 @@ export function indicatorLabel(def, params) {
   return `${title} (${values.join(', ')})`;
 }
 
+/** 08.12 çoklu zaman dilimi: etiketin sonuna eklenen kaynak adı (" · Haftalık"); grafikle aynıysa boş. */
+export function sourceSuffix(source, chartTimeframe, isHigher) {
+  if (!source || !isHigher(source, chartTimeframe)) return '';
+  return source === '1w' ? ' · Haftalık' : source === '1mo' ? ' · Aylık' : '';
+}
+
 /**
  * Seçili göstergelerin hangi bölmede (pane) çizileceğini hesaplar.
  */

@@ -3,6 +3,8 @@
 
 import { fetchIndicators, fetchStrategyTemplates, postRulesCode } from './api.js';
 import { $, element } from './dom.js';
+import { SOURCE_TIMEFRAMES } from './timeframes.js';
+import { paramLabel, outputLabel } from './indicators.js';
 
 const OPERATORS = [
   ['crosses_above', 'yukarı keser'],
@@ -84,7 +86,7 @@ async function loadSeries() {
       const many = indicator.outputs.length > 1;
       series.push({
         value: `${indicator.name}:${output}`,
-        label: many ? `${indicator.title} · ${output}` : indicator.title,
+        label: many ? `${indicator.title} · ${outputLabel(output)}` : indicator.title,
         name: indicator.name,
         column: many ? output : null,
         params: indicator.params ?? {},
@@ -108,11 +110,17 @@ function seriesPicker(initial, label) {
   select.setAttribute('aria-label', label);
   select.append(...builder.series.map((item) => new Option(item.label, item.value)));
   select.value = seriesValue(initial);
+  // 08.12 çoklu zaman dilimi: seri haftalık/aylık mumlardan da alınabilir (ör. "haftalık kapanış > haftalık SMA").
+  const timeframe = element('select', 'kucuk-kontrol zaman-dilimi');
+  timeframe.setAttribute('aria-label', `${label} zaman dilimi`);
+  timeframe.title = 'Haftalık/aylık değer, hafta (ay) bittikten sonraki ilk günden itibaren kullanılır.';
+  timeframe.append(...SOURCE_TIMEFRAMES.map((item) => new Option(item.code ? item.label : 'Grafik', item.code)));
+  timeframe.value = initial.timeframe ?? '';
   const params = element('span', 'parametreler');
   const renderParams = (values = {}) => {
     const item = builder.series.find((s) => s.value === select.value);
     params.replaceChildren(...Object.entries(item.params).map(([key, spec]) => {
-      const box = element('label', 'param', key);
+      const box = element('label', 'param', paramLabel(key, item.name)); // "window" değil "Uzunluk" (08.12, Yağız)
       const input = element('input', 'kucuk-kontrol sayi');
       input.type = 'number';
       input.dataset.param = key;
@@ -127,7 +135,7 @@ function seriesPicker(initial, label) {
   };
   renderParams(initial.params ?? {});
   select.addEventListener('change', () => renderParams());
-  wrap.append(select, params);
+  wrap.append(timeframe, select, params);
   return {
     node: wrap,
     read() {
@@ -135,10 +143,10 @@ function seriesPicker(initial, label) {
       const values = {};
       for (const input of params.querySelectorAll('input[data-param]')) {
         const number = Number(input.value);
-        if (input.value.trim() === '' || !Number.isFinite(number)) throw new Error(`${item.label}: "${input.dataset.param}" sayı olmalı.`);
+        if (input.value.trim() === '' || !Number.isFinite(number)) throw new Error(`${item.label}: "${paramLabel(input.dataset.param, item.name)}" sayı olmalı.`);
         values[input.dataset.param] = input.dataset.tip === 'int' ? Math.round(number) : number;
       }
-      return { name: item.name, params: values, column: item.column };
+      return { name: item.name, params: values, column: item.column, ...(timeframe.value ? { timeframe: timeframe.value } : {}) };
     },
   };
 }
@@ -153,7 +161,7 @@ function ruleRow(initial, container) {
   op.value = initial.op;
   const kind = element('select', 'kucuk-kontrol sag-tur');
   kind.setAttribute('aria-label', 'Sağ taraf türü');
-  kind.append(new Option('sayı', NUMBER), new Option('seri', 'seri'));
+  kind.append(new Option('bir sayıyla', NUMBER), new Option('başka göstergeyle', 'seri'));
   const numeric = typeof initial.right === 'number';
   kind.value = numeric ? NUMBER : 'seri';
   const threshold = element('input', 'kucuk-kontrol esik');

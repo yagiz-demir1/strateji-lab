@@ -96,3 +96,14 @@ test('outputLabel: bilinen çıktılar Türkçe, diğerleri büyük harf', () =>
   assert.strictEqual(outputLabel('sma'), 'SMA');
 });
 
+
+// 08.12 çoklu zaman dilimi: etiket eki.
+import { sourceSuffix } from '../../src/vela/web/static/js/indicators.js';
+import { isHigherTimeframe } from '../../src/vela/web/static/js/timeframes.js';
+
+test('sourceSuffix: haftalık/aylık kaynak etikette görünür, etkisizse görünmez', () => {
+  assert.equal(sourceSuffix('1w', '1d', isHigherTimeframe), ' · Haftalık');
+  assert.equal(sourceSuffix('1mo', '1d', isHigherTimeframe), ' · Aylık');
+  assert.equal(sourceSuffix('1w', '1w', isHigherTimeframe), '');
+  assert.equal(sourceSuffix(undefined, '1d', isHigherTimeframe), '');
+});

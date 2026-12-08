@@ -19,3 +19,17 @@ test('timeframeByCode ve isIntraday', () => {
   assert.equal(isIntraday('4h'), true);
   assert.equal(isIntraday('1d'), false);
 });
+
+// 08.12 çoklu zaman dilimi: göstergenin kaynağı grafikten büyükse kullanılır.
+import { isHigherTimeframe, SOURCE_TIMEFRAMES } from '../../src/vela/web/static/js/timeframes.js';
+
+test('isHigherTimeframe: sadece grafikten büyük kaynak', () => {
+  assert.equal(isHigherTimeframe('1w', '1d'), true);
+  assert.equal(isHigherTimeframe('1mo', '1w'), true);
+  assert.equal(isHigherTimeframe('1w', '4h'), true);
+  assert.equal(isHigherTimeframe('1w', '1w'), false);
+  assert.equal(isHigherTimeframe('1w', '1mo'), false);
+  assert.equal(isHigherTimeframe('', '1d'), false);
+  assert.equal(isHigherTimeframe(undefined, '1d'), false);
+  assert.deepEqual(SOURCE_TIMEFRAMES.map((t) => t.code), ['', '1w', '1mo']);
+});

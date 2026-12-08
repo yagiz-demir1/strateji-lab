@@ -3,6 +3,7 @@
 import json
 from typing import List
 from vela.indicators import registry as indicator_registry
+from vela.indicators.timeframe import CODE_NAMES, TIMEFRAME_NAMES
 
 OPERATOR_TEXT = {">": "büyüktür", "<": "küçüktür", "crosses_above": "yukarı keser", "crosses_below": "aşağı keser"}
 
@@ -14,7 +15,8 @@ def _describe(rule: dict) -> str:
             return f"{spec:g}" if isinstance(spec, (int, float)) else str(spec)
         params = ", ".join(f"{k}={v}" for k, v in (spec.get("params") or {}).items())
         text = spec["name"] if spec["name"] == "close" and not params else f"{spec['name']}({params})"
-        return f"{text}[{spec['column']}]" if spec.get("column") else text
+        text = f"{text}[{spec['column']}]" if spec.get("column") else text
+        return f"{text} ({TIMEFRAME_NAMES[spec['timeframe']]})" if spec.get("timeframe") else text
     return " ".join([part(rule["left"]), OPERATOR_TEXT.get(rule["op"], str(rule["op"])), part(rule["right"])])
 
 
@@ -58,6 +60,10 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
                     continue
                 
                 ind_name = spec["name"]
+                timeframe = spec.get("timeframe")
+                # 08.12: parçanın zaman dilimi; boşsa grafiğin (stratejinin) kendi mumları.
+                if timeframe and timeframe not in CODE_NAMES:
+                    raise ValueError(f"bilinmeyen zaman dilimi: {timeframe} (haftalık için 1w, aylık için 1mo)")
                 if ind_name == "close":
                     continue
                 
@@ -79,11 +85,13 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
                         raise ValueError(f"{ind_name} göstergesinin {pk} parametresi sayı olmalı: {pv!r}")
                 if p_dict:
                     p_items = tuple(sorted(p_dict.items()))
-                    key = (ind_name, p_items)
+                    key = (ind_name, p_items, timeframe)
                     if key not in unique_indicator_defs:
                         mapping = {}
                         for pk, pv in p_items:
-                            base = f"{ind_name}_{pk}"
+                            # Haftalık/aylık parçanın parametresi ayrı ad alır (tarama ikisini ayrı değiştirebilsin).
+                            prefix = f"{CODE_NAMES[timeframe]}_" if timeframe else ""
+                            base = f"{prefix}{ind_name}_{pk}"
                             count = param_base_counts.get(base, 0)
                             p_name = base if count == 0 else f"{base}_{count + 1}"
                             param_base_counts[base] = count + 1
@@ -112,7 +120,8 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
         p_dict = spec.get("params") or {}
         p_items = tuple(sorted(p_dict.items()))
         col = spec.get("column")
-        key = (ind_name, p_items, col)
+        timeframe = spec.get("timeframe")
+        key = (ind_name, p_items, col, timeframe)
         
         if key in unique_vars:
             return unique_vars[key]
@@ -121,14 +130,15 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
         v_counter += 1
         unique_vars[key] = v_name
         
+        within = f"{CODE_NAMES[timeframe]}." if timeframe else ""  # f.haftalik.close, g.aylik.rsi(...)
         if ind_name == "close":
-            var_lines.append(f"    {v_name} = f.close")
+            var_lines.append(f"    {v_name} = f.{within}close")
         else:
-            p_map = unique_indicator_defs.get((ind_name, p_items), {})
+            p_map = unique_indicator_defs.get((ind_name, p_items, timeframe), {})
             args = ", ".join(f"{k}=p.{v}" for k, v in p_map.items())
             defn = indicator_registry.get(ind_name)
             
-            call = f"g.{ind_name}({args})"
+            call = f"g.{within}{ind_name}({args})"
             if col:
                 if len(defn.outputs) > 1:
                     var_lines.append(f"    {v_name} = {call}[{json.dumps(col)}]")

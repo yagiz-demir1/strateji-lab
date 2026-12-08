@@ -20,6 +20,7 @@ class IndicatorPart(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     params: dict[str, float | int] = Field(default_factory=dict)
     column: str | None = None
+    timeframe: Literal["1w", "1mo"] | None = None  # 08.12: haftalık/aylık değer (boş: stratejinin kendi mumları)
 
 
 class RulePart(BaseModel):

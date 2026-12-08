@@ -120,3 +120,48 @@ def test_compare_strategies_side_by_side(app):
     app._wait("() => document.getElementById('toplu-durum').dataset.durum === 'tamam'", None, TIMEOUT, "Toplu test bitmedi")
     assert app.page.is_hidden("#karsilastirma-matrisi") and app.page.is_visible("#toplu-tablosu")
     assert app.problems == []
+
+
+def test_rule_builder_can_use_a_weekly_trend_filter(app):
+    """08.12 çoklu zaman dilimi: "haftalık kapanış > haftalık SMA(10)" koşulu koda ve teste girer."""
+    app.open()
+    app.page.click("#kural-kurucu")
+    app.page.wait_for_selector("#kural-penceresi[open]")
+    app.page.fill("#kural-adi", "Haftalık trend filtresi")
+    app.page.click("#kural-giris-ekle")
+    row = app.page.locator("#kural-giris-satirlari .kural-satiri").nth(1)
+    left = row.locator(".seri-secici").first
+    assert left.locator("select.zaman-dilimi").input_value() == ""  # varsayılan: grafik
+    left.locator("select.zaman-dilimi").select_option("1w")
+    left.locator("select.seri").select_option("close")
+    row.locator("select.islem").select_option(">")
+    row.locator("select.sag-tur").select_option("seri")
+    right = row.locator(".seri-secici").nth(1)
+    right.locator("select.zaman-dilimi").select_option("1w")
+    right.locator("select.seri").select_option("sma:sma")
+    right.locator('input[data-param="window"]').fill("10")
+    app.page.click("#kural-tamam")
+    app.page.wait_for_selector("#kural-penceresi", state="hidden")
+    text = code(app)
+    assert "f.haftalik.close" in text and "g.haftalik.sma(window=p.haftalik_sma_window)" in text
+    app.page.click("#strateji-test-et")
+    app._wait("() => document.getElementById('strateji-test-et').disabled === false"
+              " && document.getElementById('strateji-durum').dataset.durum !== 'calisiyor'",
+              None, TIMEOUT, "Strateji testi bitmedi")
+    assert "Haftalık trend filtresi" in app.page.inner_text("#strateji-ozet")
+    assert app.problems == []
+
+
+def test_rule_builder_texts_are_plain_turkish_and_fields_are_dark(app):
+    """08.12 (Yağız): "window" yerine "Uzunluk", "seri" yerine "başka göstergeyle"; Strateji adı kutusu koyu."""
+    app.open()
+    app.page.click("#kural-kurucu")
+    app.page.wait_for_selector("#kural-penceresi[open]")
+    row = app.page.locator("#kural-giris-satirlari .kural-satiri").first
+    assert row.locator("label.param").first.inner_text().strip() == "Uzunluk"
+    assert "window" not in row.inner_text()
+    kinds = row.locator("select.sag-tur option").all_inner_texts()
+    assert kinds == ["bir sayıyla", "başka göstergeyle"]
+    background = app.page.eval_on_selector("#kural-adi", "(el) => getComputedStyle(el).backgroundColor")
+    assert background == "rgb(26, 26, 26)"  # --kontrol
+    assert "zaman dilimi" in app.page.inner_text("#kural-penceresi .pencere-not")

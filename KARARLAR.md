@@ -964,6 +964,14 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
   tablo kurulamazsa eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın).
 - G-135 Gemini'nin göreviydi; ajan beklemede olduğu ve tablo buna dayandığı için Claude yaptı (kabul testi aynen).
 
+## 2026-12-08 · Çoklu zaman dilimi: hafta bitmeden haftalık değer kullanılmaz (G-139)
+
+- **Karar:** Haftalık (aylık) değer, hafta takvimde bittikten (pazar) sonraki ilk günden itibaren kullanılır; bitmemiş haftanın "gelişen" değeri grafikte de stratejide de yok. Hesap tek yerde (`vela.indicators.timeframe`); grafik (`source_timeframe`), strateji kodu (`g.haftalik`, `f.aylik`) ve kural kurucu (`timeframe`) bunu kullanır.
+- **Neden:** Böylece veri hangi günde kesilirse kesilsin sonuç aynı çıkar (geleceğe bakma denetimi geçer; kağıt işlem kaydı backtestle uyuşur). Gelişen değer TradingView'daki gibi daha güncel görünür ama backtestte cuma kapanışını hafta içine sızdırır.
+- **Bedeli:** cuma kapanışıyla oluşan haftalık değer pazartesi kullanılabilir (bir iş günü gecikme). Haftalık grafikte "haftalık" kaynak yok sayılır (grafikten büyük olmayan kaynak).
+- **Veri zaten haftalıksa:** "haftalık" değer mumun kendisidir (gecikme yok). Haftalık mumlardan aylık değer kurulmaz (ay sınırını aşan hafta yanlış aya düşer): strateji kodunda açık hata; grafikte haftalık grafiğin aylık göstergesi günlük veriden hesaplanıp haftanın son işlem gününe okunur.
+- **Parametreler:** kural kurucuda haftalık parçanın parametresi ayrı adla yazılır (`haftalik_sma_window`), tarama günlük ve haftalık uzunluğu ayrı değiştirebilsin.
+
 ## 2026-12-08 · Parametre sağlamlık haritası: komşuların koruma oranı (G-138)
 
 - **Karar:** Skor = en iyi ayarın komşularının (her parametrede ızgarada en çok bir adım) en iyinin Sharpe'ını koruma oranının ortalaması × 100; oran 0–1'e kırpılır, hata veren komşu 0. ≥70 "sağlam", ≥40 "orta", altı "kırılgan"; en iyi Sharpe ≤ 0 ise 0. "Sağlam bölge" = kendisi ve komşularının ortalama Sharpe'ı en yüksek iç kombinasyon (kenardakilerin öte tarafı denenmedi). Isı haritasında diğer parametreler en iyinin değerinde.

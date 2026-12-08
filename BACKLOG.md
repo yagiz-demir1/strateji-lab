@@ -285,6 +285,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-139: Çoklu zaman dilimi: günlük grafikte ve stratejide haftalık/aylık değer (Yağız 08.12)
+
+**Hedef:** Günlük grafikte haftalık (aylık) göstergeyi görmek; strateji kodunda ve kural kurucuda "haftalık trend yukarıyken" gibi koşul yazabilmek; gelecek verisi sızdırmadan.
+
+**Bitme şartı (test):**
+- Haftanın (ayın) değeri, dönem takvimde bittikten sonraki ilk günden itibaren görünür; kesilmiş veriyle hesap tam verideki aynı günlerle aynı (`tests/test_cok_zaman_dilimi.py`)
+- `g.haftalik.sma(20)`, `g.aylik.rsi(14)`, `f.haftalik.close` çalışır ve geleceğe bakma denetimini geçer; kural kurucu `timeframe` alanıyla bunları yazar
+- `GET /api/indicator?source_timeframe=1w` günlük mumlara haftalık değerleri yazar; grafikten büyük olmayan kaynak yok sayılır, bilinmeyen kaynak 400
+- Gösterge ayarlarında "Zaman dilimi" seçimi (varsayılan "Grafikle aynı"), saklanır; kural kurucuda her seri için zaman dilimi (`tests/tarayici/test_gostergeler.py`, `test_strateji_kurma.py`)
+
+**Dokunulacak dosyalar:** `src/vela/indicators/timeframe.py`, `src/vela/strategies/{python_strategy,rule_code}.py`, `src/vela/web/{app,builder_api}.py`, `src/vela/web/static/js/{api,indicators,indicator-panel,strategy-builder,strategy,timeframes}.js`, testler
+
+**Kapsam dışı:** Kendi göstergesini grafikte başka zaman diliminde çizmek (kodunda `g.haftalik` yine kullanılabilir); formül dili; gelişen (bitmemiş) haftanın değeri.
+
 ## [x] G-137: Monte Carlo testi (`validation/monte_carlo.py`, Yağız 08.12, doğrulama aşaması)
 
 **Hedef:** Tek testin sonucu işlemlerin şanslı bir sırasına mı dayanıyor görmek: işlem sırası karıştırılınca en büyük düşüşün dağılımı, işlemler yeniden örneklenince toplam getirinin dağılımı ve zarar olasılığı.

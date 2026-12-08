@@ -61,6 +61,7 @@ from vela.data.store import read_prices, resample_prices, store_path, update_sto
 from vela.data.symbols import get_symbol, load_symbols
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from vela.indicators import registry
+from vela.indicators.timeframe import TIMEFRAME_NAMES, higher_indicator, is_higher
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.results import history as results_history
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
@@ -524,9 +525,20 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         if timeframe not in VALID_TIMEFRAMES:
             raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(VALID_TIMEFRAMES)}")
 
+        # 08.12 çoklu zaman dilimi: göstergeyi haftalık/aylık mumlarda hesaplayıp bu grafiğin mumlarına yaz.
+        # Grafikten büyük olmayan kaynak yok sayılır (ör. haftalık grafikte "haftalık").
+        source_timeframe = request.query_params.get("source_timeframe") or None
+        if source_timeframe is not None and source_timeframe not in TIMEFRAME_NAMES:
+            raise HTTPException(400, f"Bilinmeyen kaynak zaman dilimi: {source_timeframe!r}. Geçerli: 1w, 1mo")
+        if source_timeframe is not None and not is_higher(source_timeframe, timeframe):
+            source_timeframe = None
+
         if name.startswith("ozel:"):  # 06.12: kayıtlı kendi göstergesi (kod ayrı süreçte çalışır)
+            if source_timeframe:
+                raise HTTPException(400, "Kendi göstergelerinde başka zaman dilimi henüz seçilemiyor.")
             check_own_page(request)
-            query = {k: v for k, v in request.query_params.items() if k not in ("symbol", "timeframe", "name")}
+            query = {k: v for k, v in request.query_params.items()
+                     if k not in ("symbol", "timeframe", "name", "source_timeframe")}
             return custom_indicator_response(name, symbol, timeframe, query, read_candles=read_clean_candles,
                                              unix_seconds=unix_seconds)
 
@@ -538,7 +550,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         # Parametrelerin query string'den ayıklanması ve tür dönüşümü
         params = {}
         query_dict = dict(request.query_params)
-        fixed_params = {"symbol", "timeframe", "name"}
+        fixed_params = {"symbol", "timeframe", "name", "source_timeframe"}
 
         for key, val in query_dict.items():
             if key in fixed_params:
@@ -561,7 +573,15 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         df, warning = read_or_download(symbol, timeframe)
         df = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlarla aynı (G-078)
         try:
-            result_df = registry.compute(name, df, **params)
+            if source_timeframe and timeframe == "1w":
+                # Haftalık grafikte aylık değer günlük veriden kurulur (haftalık mumlar ay sınırını aşar),
+                # sonra her haftanın son işlem gününe okunur.
+                daily_df = clean_candles(read_or_download(symbol, "1d")[0])
+                result_df = higher_indicator(daily_df, source_timeframe, name, **params).reindex(df.index)
+            elif source_timeframe:
+                result_df = higher_indicator(df, source_timeframe, name, **params)
+            else:
+                result_df = registry.compute(name, df, **params)
         except ValueError as e:
             raise HTTPException(400, str(e))
 
@@ -591,6 +611,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "display": defn.display,
             "levels": list(defn.levels),
             "params": final_params,
+            "source_timeframe": source_timeframe,
             "series": series,
             "warning": warning
         }

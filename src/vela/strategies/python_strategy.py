@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from vela.indicators import registry as indicator_registry
+from vela.indicators.timeframe import higher_indicator, higher_prices
 
 
 @dataclass
@@ -86,12 +87,29 @@ class ProxyF:
     @property
     def volume(self): return self._df["volume"]
 
+    # 08.12 çoklu zaman dilimi: f.haftalik.close, f.aylik.high … (en son biten haftanın/ayın değeri;
+    # dönem bitmeden kullanılmaz, bkz. vela.indicators.timeframe)
+    @property
+    def haftalik(self): return ProxyF(higher_prices(self._df, "1w"))
+    @property
+    def aylik(self): return ProxyF(higher_prices(self._df, "1mo"))
+
 
 class ProxyG:
-    """Kayıt sistemindeki göstergelere (indicator_registry) erişim sağlayan yardımcı."""
+    """Kayıt sistemindeki göstergelere (indicator_registry) erişim sağlayan yardımcı.
 
-    def __init__(self, prices: pd.DataFrame):
+    `g.haftalik.sma(20)` ve `g.aylik.rsi(14)` göstergeyi haftalık/aylık mumlarda hesaplar; her güne en son
+    biten haftanın/ayın değeri yazılır (08.12, `vela.indicators.timeframe`).
+    """
+
+    def __init__(self, prices: pd.DataFrame, timeframe: Optional[str] = None):
         self._prices = prices
+        self._timeframe = timeframe
+
+    @property
+    def haftalik(self): return ProxyG(self._prices, "1w")
+    @property
+    def aylik(self): return ProxyG(self._prices, "1mo")
 
     def __getattr__(self, name: str):
         if name.startswith("_"):  # Python'un iç adları (kopyalama, hasattr) gösterge sayılmaz
@@ -109,7 +127,10 @@ class ProxyG:
                 if i < len(p_specs):
                     final_kwargs[p_specs[i]] = val
 
-            res = indicator_registry.compute(name, self._prices, **final_kwargs)
+            if self._timeframe:
+                res = higher_indicator(self._prices, self._timeframe, name, **final_kwargs)
+            else:
+                res = indicator_registry.compute(name, self._prices, **final_kwargs)
             # Tek çıktılı gösterge seri, çok çıktılı tablo döndürür
             if len(defn.outputs) == 1:
                 return res.iloc[:, 0]
