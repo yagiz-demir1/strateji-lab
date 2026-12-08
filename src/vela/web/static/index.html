@@ -45,6 +45,7 @@
   <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Sonuç geçmişi</button>
   <button type="button" id="sayfa-ileri" class="dugme" aria-pressed="false" title="Stratejilerin her gün kaydedilen gerçek zamanlı sonucu">İleri test</button>
   <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Model strateji önerir, program test eder">Yapay zeka araştırması</button>
+  <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir olaydan sonra ne oldu: olasılıklı zincirler, şans düzeltmesi, sert hareketlerin açıklaması">Nedensellik</button>
 </nav>
 
 <nav id="haberler-sekmeleri" class="alt-baslik" aria-label="Haberler" hidden>
@@ -498,6 +499,92 @@
       </table>
     </div>
     <button type="button" id="takvim-daha" class="dugme" hidden>Bütün geçmişi göster</button>
+  </div>
+</section>
+
+<section id="nedensellik" class="arastirma" aria-label="Nedensellik" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="nd-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Nedensellik</span>
+      <span id="nd-veri" class="soluk-not"></span>
+      <span class="bosluk"></span>
+      <button type="button" id="nd-hazirla" class="dugme" title="Bütün sembolleri depodan okur (eskiyse indirir), takvim ve faizle tek tabloda hizalar. İlk sefer birkaç dakika sürer.">Veriyi hazırla</button>
+    </div>
+    <p class="soluk-not">"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür. Zincir önce 2000–2017'de bulunur, sonra hiç değiştirilmeden 2018'den bugüne doğrulanır; bütün denemeler birlikte şans düzeltmesinden geçer. Varsayılan düzey sektördür; hisse sadece kendi yazdığın zincirde. Öngörü gücü nedensellik değildir.</p>
+    <div id="nd-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+    <nav class="alt-sekmeler" aria-label="Nedensellik bölümleri">
+      <button type="button" class="alt-sekme secili" data-bolum="zincir">Zincir</button>
+      <button type="button" class="alt-sekme" data-bolum="arama">Sektör araması</button>
+      <button type="button" class="alt-sekme" data-bolum="gemini">Gemini önerisi</button>
+      <button type="button" class="alt-sekme" data-bolum="sert">Sert hareketler</button>
+      <button type="button" class="alt-sekme" data-bolum="kayit">Kayıt</button>
+    </nav>
+  </div>
+  <div class="aday-kolonu nd-govde">
+    <div class="nd-bolum" data-bolum="zincir">
+      <div class="nd-satir">
+        <span class="etiket">Neden</span>
+        <select id="nd-neden" class="kucuk-kontrol nd-sutun" aria-label="Neden"></select>
+        <select id="nd-neden-yon" class="kucuk-kontrol" aria-label="Nedenin yönü"><option value="down">sert düşüş (en kötü %10)</option><option value="up">sert yükseliş (en iyi %10)</option></select>
+        <label class="takvim-suzgec"><input type="checkbox" id="nd-hisseler"> Hisseleri de göster</label>
+      </div>
+      <div id="nd-adimlar"></div>
+      <div class="nd-satir">
+        <button type="button" id="nd-adim-ekle" class="dugme">+ Adım</button>
+        <input id="nd-etiket" class="kucuk-kontrol" placeholder="Not (isteğe bağlı)" maxlength="300">
+        <span class="bosluk"></span>
+        <button type="button" id="nd-test" class="dugme birincil">Test et</button>
+      </div>
+      <div id="nd-sonuc"></div>
+      <div class="nd-satir">
+        <span class="etiket">İlişki değişti mi?</span>
+        <input id="nd-ayrim" type="date" class="kucuk-kontrol" value="2018-01-01" aria-label="Ayrım tarihi">
+        <button type="button" id="nd-degisim" class="dugme">Önce / sonra karşılaştır</button>
+      </div>
+      <div id="nd-degisim-sonuc"></div>
+    </div>
+    <div class="nd-bolum" data-bolum="arama" hidden>
+      <div class="nd-satir">
+        <span class="etiket">Neden</span>
+        <select id="nd-ara-neden" class="kucuk-kontrol nd-sutun" aria-label="Aramanın nedeni"></select>
+        <select id="nd-ara-yon" class="kucuk-kontrol" aria-label="Yön"><option value="down">sert düşüş</option><option value="up">sert yükseliş</option></select>
+        <select id="nd-ara-derinlik" class="kucuk-kontrol" aria-label="Adım sayısı"><option value="2">2 adım</option><option value="3">3 adım</option></select>
+        <label class="takvim-suzgec"><input type="checkbox" id="nd-ara-endeks"> Sektörü kendi endeksinden arındır</label>
+        <span class="bosluk"></span>
+        <button type="button" id="nd-ara" class="dugme birincil">Ara</button>
+      </div>
+      <p class="soluk-not">Sadece sektörlerde arar. Taranan her aday bir deneme sayılır: geniş arama düzeltmeden geçmeyi zorlaştırır. Bulunan zinciri hipotez olarak not al ve ileriye dönük izle.</p>
+      <div id="nd-ara-sonuc"></div>
+    </div>
+    <div class="nd-bolum" data-bolum="gemini" hidden>
+      <textarea id="nd-soru" class="kucuk-kontrol nd-soru" rows="3" maxlength="1000" placeholder="Örn. Petrol fiyatı Türkiye'deki sektörleri nasıl etkiler?"></textarea>
+      <div class="nd-satir">
+        <select id="nd-oneri-sayi" class="kucuk-kontrol" aria-label="Öneri sayısı"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+        <span class="soluk-not">Gemini mekanizmasıyla zincir önerir, motor ölçer. Her öneri deneme sayılır ve ileri test kaydına girer (model geçmişi biliyor olabilir).</span>
+        <span class="bosluk"></span>
+        <button type="button" id="nd-oner" class="dugme birincil">Öner</button>
+      </div>
+      <div id="nd-oneri-sonuc"></div>
+    </div>
+    <div class="nd-bolum" data-bolum="sert" hidden>
+      <div class="nd-satir">
+        <select id="nd-sert-sutun" class="kucuk-kontrol nd-sutun" aria-label="Seri"></select>
+        <label class="takvim-suzgec">Başlangıç <input id="nd-sert-bas" type="date" class="kucuk-kontrol" value="2020-01-01"></label>
+        <label class="takvim-suzgec"><input type="checkbox" id="nd-sert-haber"> Başlıkları güncelle</label>
+        <label class="takvim-suzgec"><input type="checkbox" id="nd-sert-gemini"> Gemini ile haber etiketi</label>
+        <span class="bosluk"></span>
+        <button type="button" id="nd-sert" class="dugme birincil">Göster</button>
+      </div>
+      <p class="soluk-not">Sert hareket: serinin kendi son bir yılının en uç %2'lik günü. Bilinen neden: aynı gün ya da önceki işlem günü ilgili takvim olayı, faiz kararı ya da petrol, kur, ABD faizinde sert hareket. Haber: resmi kaynak başlıkları ("Başlıkları güncelle" ile bu bilgisayarda biriken arşivden; arşivden önceki günlerde haber yok). Sosyal medya: veri yok.</p>
+      <div id="nd-sert-sonuc"></div>
+    </div>
+    <div class="nd-bolum" data-bolum="kayit" hidden>
+      <span class="kucuk-baslik">Denemeler (şans düzeltmesiyle)</span>
+      <div id="nd-denemeler"></div>
+      <span class="kucuk-baslik">İleri test kaydı (Gemini önerileri)</span>
+      <div id="nd-ileri"></div>
+    </div>
   </div>
 </section>
 

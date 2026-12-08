@@ -285,6 +285,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-146: Strateji atölyesi → Nedensellik sekmesi (`web/causal_api.py`, `causal/workspace.py`, `js/causal.js`, Yağız 08.12, nedensellik 7. parça)
+
+**Hedef:** Nedensellik motorunu uygulamadan kullanmak: veriyi bu bilgisayarda hazırlamak, zincir kurup test etmek, sektör araması, Gemini önerisi, sert hareketler ve deneme/ileri kayıt tablosu; varsayılan düzey sektör.
+
+**Bitme şartı (test):** (`tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- Tablo yokken uç noktalar "Veriyi hazırla" der; kurulum bütün sembolleri önce indirir, okunamayanı atlayıp listeler, sektör serilerini ekler
+- Sütun listesi varsayılan olarak hisse içermez; `stocks=true` ile içerir; kullanıcının zinciri hisse kullanabilir ve kayda "hipotez" olarak girer
+- Arama sadece sektör adımı döndürür; Gemini istemi hisse içermez, öneri ileri kayda girer; sert hareketler en yeni üstte, sosyal medya "veri yok"; önce/sonra karşılaştırması
+- Başka siteden gelen istek reddedilir
+- Ekranda: tablo yoksa uyarı ve düğme kapalı; zincir testi kartı (bulma/doğrulama, şans düzeltmesi), Gemini önerisi, sert hareket tablosu, kayıt tabloları; sayfa grafiğin yerine açılır
+
+**Dokunulacak dosyalar:** `src/vela/causal/{workspace,propose,sharp}.py`, `src/vela/web/{causal_api,app}.py`, `src/vela/web/static/{index.html,css/app.css,js/causal.js,js/api.js,js/pages.js,js/app.js}`, `tests/test_causal_api.py`, `tests/tarayici/{test_nedensellik.py,sunucu.py,sayfa.py,test_atolye.py}` (atölyenin dördüncü alt sayfası)
+
+**Kapsam dışı:** Gizli depodan veri indirme (token); sosyal medya kaynağı.
+
 ## [x] G-145: Sert hareket açıklaması ve "ilişki değişti mi" kontrolü (`causal/sharp.py`, Yağız 08.12, nedensellik 6. parça)
 
 **Hedef:** Bir endeks ya da sektörün kendi son bir yılındaki en uç %1–2'lik günlerini bulup her birini "bilinen neden (takvim, faiz, petrol, kur) / haber (başlık arşivinden, kaynak gösterilerek) / sosyal medya (veri yok) / açıklanamadı" diye etiketlemek; bir zincirin bir tarihten önce ve sonra değişip değişmediğini ölçmek.

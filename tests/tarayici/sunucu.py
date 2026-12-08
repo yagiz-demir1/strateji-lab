@@ -183,6 +183,18 @@ def fake_calendar() -> str:
     ])
 
 
+def fake_causal_ask(prompt: str) -> str:
+    """Nedensellik sekmesinin sahte modeli (G-146): istemdeki ilk iki sektörden bir zincir önerir."""
+    import json
+    import re
+
+    sectors = re.findall(r"- (close:sektor:[^ ]+) ", prompt)[:2]
+    chain = {"mechanism": "Sahte mekanizma: petrol düşünce sektörler etkilenir",
+             "cause": {"column": "close:BZ=F", "direction": "down"},
+             "steps": [{"column": column, "direction": "down", "lag": [1, 1]} for column in sectors]}
+    return "```json\n" + json.dumps([chain]) + "\n```"
+
+
 # Kağıt işlem kaydının "şimdi"si (07.12): testler değiştirir (takip anı ve kayıt anı); sahte veri 27.11'de biter.
 PAPER_CLOCK = {"now": datetime(2026, 11, 2, 12, 0, tzinfo=UTC)}
 
@@ -197,7 +209,7 @@ class RunningServer:
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
                          research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
-                         paper_clock=lambda: PAPER_CLOCK["now"])
+                         paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=lambda: fake_causal_ask)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 

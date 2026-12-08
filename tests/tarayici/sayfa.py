@@ -47,7 +47,7 @@ class AppPage:
         self.wait_until_ready()
 
     def open_workshop(self, name: str) -> None:
-        """Strateji atölyesinin alt sayfasını açar (06.12): 'gecmis', 'ileri' ya da 'arastirma'.
+        """Strateji atölyesinin alt sayfasını açar (06.12): 'gecmis', 'ileri', 'arastirma' ya da 'nedensellik'.
 
         Alt başlıklar ancak atölye açıkken görünür; atölye son açılan alt sayfayla açılır.
         """

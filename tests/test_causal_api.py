@@ -1,0 +1,165 @@
+"""G-146: Nedensellik sekmesinin API'si ve tablonun bu bilgisayarda kurulması. Ağa çıkılmaz."""
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from vela.causal import sectors, workspace
+from vela.web.app import check_own_page
+from vela.web.causal_api import register_causal_routes
+
+ROWS = [("BZ=F", "NYMEX", "", "emtia"), ("USDTRY=X", "FX", "", "doviz"), ("XU100.IS", "BIST", "", "endeks"),
+        ("B1.IS", "BIST", "Enerji", "hisse"), ("B2.IS", "BIST", "Enerji", "hisse"), ("B3.IS", "BIST", "Enerji", "hisse"),
+        ("A1.IS", "BIST", "Banka", "hisse"), ("A2.IS", "BIST", "Banka", "hisse"), ("A3.IS", "BIST", "Banka", "hisse"),
+        ("YOK.IS", "BIST", "Banka", "hisse")]
+SYMBOLS = pd.DataFrame(ROWS, columns=["symbol", "exchange", "sector", "asset_class"]).assign(name=lambda f: f["symbol"])
+DAYS = pd.bdate_range("2001-01-01", periods=6000)
+
+
+def _prices():
+    rng = np.random.default_rng(0)
+    n = len(DAYS)
+    oil = rng.normal(0, 0.02, n)
+    out = {"BZ=F": oil}
+    for symbol, *_ in ROWS:
+        if symbol in ("BZ=F", "YOK.IS"):
+            continue
+        r = rng.normal(0, 0.012, n)
+        if symbol.startswith("B"):
+            r[1:] += 0.012 * np.sign(oil[:-1])  # petrol düşünce ertesi gün enerji düşer
+        out[symbol] = r
+    return {s: pd.DataFrame({"close": 100 * np.cumprod(1 + r)}, index=DAYS) for s, r in out.items()}
+
+
+PRICES = _prices()
+
+
+def read_daily(symbol):
+    if symbol not in PRICES:
+        raise ConnectionError("indirilemedi")
+    return PRICES[symbol]
+
+
+@pytest.fixture
+def setup(tmp_path, monkeypatch):
+    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
+    prefetched = []
+    work = workspace.Workspace(symbols=SYMBOLS, read_daily=read_daily, prefetch=prefetched.extend, root=tmp_path)
+    asked = []
+
+    def ask_factory():
+        def ask(prompt):
+            asked.append(prompt)
+            chain = {"mechanism": "Petrol düşünce enerji düşer, bankalar etkilenir",
+                     "cause": {"column": "close:BZ=F", "direction": "down"},
+                     "steps": [{"column": sectors.column("BIST/Enerji"), "direction": "down", "lag": [1, 1]},
+                               {"column": sectors.column("BIST/Banka"), "direction": "up", "lag": [1, 2]}]}
+            return "```json\n" + json.dumps([chain]) + "\n```"
+        return ask
+
+    app = FastAPI()
+    register_causal_routes(app, work=work, check_own_page=check_own_page, ask_factory=ask_factory)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    return client, work, prefetched, asked
+
+
+SPEC = {"cause": {"column": "close:BZ=F", "direction": "down"},
+        "steps": [{"column": "close:B1.IS", "direction": "down", "lag": [1, 1]},
+                  {"column": "close:USDTRY=X", "direction": "up", "lag": [1, 1]}]}
+
+
+def test_requires_table_then_builds_it(setup):
+    client, work, prefetched, _ = setup
+    assert client.get("/api/causal/status").json()["ready"] is False
+    response = client.post("/api/causal/chain", json={"spec": SPEC})
+    assert response.status_code == 409 and "Veriyi hazırla" in response.json()["detail"]
+    meta = work.build()
+    assert set(prefetched) == set(SYMBOLS["symbol"])  # bütün semboller önce indirilir
+    assert meta["failed"] == ["YOK.IS"] and meta["sectors"] == 2  # okunamayan atlanır; ≥3 üyeli sektörler
+    status = client.get("/api/causal/status").json()
+    assert status["ready"] and status["last_date"] == DAYS[-1].strftime("%Y-%m-%d") and not status["building"]
+    panel = work.load()
+    assert sectors.column("BIST/Enerji") in panel.columns and "close:B1.IS" in panel.columns
+
+
+def test_columns_are_sector_level_by_default(setup):
+    client, work, _, _ = setup
+    work.build()
+    names = {c["column"] for g in client.get("/api/causal/columns").json()["groups"] for c in g["columns"]}
+    assert sectors.column("BIST/Enerji") in names and "close:BZ=F" in names and "close:B1.IS" not in names
+    with_stocks = client.get("/api/causal/columns?stocks=true").json()
+    assert "close:B1.IS" in {c["column"] for g in with_stocks["groups"] for c in g["columns"]}
+
+
+def test_user_chain_may_use_stocks_and_is_recorded(setup):
+    client, work, _, _ = setup
+    work.build()
+    result = client.post("/api/causal/chain", json={"spec": SPEC, "label": "deneme"}).json()
+    assert result["source"] == "hipotez" and result["verdict"] in {"destekleniyor", "desteklenmiyor", "ters", "belirsiz"}
+    assert result["discovery"]["steps"][0]["lift"] > 0.1  # petrol → enerji hissesi bağı görünür
+    rows = client.get("/api/causal/trials").json()["rows"]
+    assert rows[0]["label"] == "deneme" and rows[0]["source"] == "hipotez"
+    bad = client.post("/api/causal/chain", json={"spec": {**SPEC, "steps": SPEC["steps"][:1]}})
+    assert bad.status_code == 400 and "adım" in bad.json()["detail"]
+
+
+def test_search_propose_forward_sharp_and_relation(setup):
+    client, work, _, asked = setup
+    work.build()
+    found = client.post("/api/causal/search", json={"cause": {"column": "close:BZ=F", "direction": "down"},
+                                                    "depth": 2, "beam": 1}).json()
+    assert found["screened"] > 0 and found["chains"]
+    assert all(s["column"].startswith(sectors.PREFIX) for c in found["chains"] for s in c["spec"]["steps"])
+    proposed = client.post("/api/causal/propose", json={"request": "Petrol bankaları nasıl etkiler?"}).json()
+    assert len(asked) == 1 and "close:B1.IS" not in asked[0]
+    assert len(proposed["chains"]) == 1 and proposed["chains"][0]["contaminated"] is True
+    fwd = client.get("/api/causal/forward").json()["rows"]
+    assert len(fwd) == 1 and fwd[0]["status"] == "bekliyor"  # başlangıç gelecekte: henüz olay yok
+    moves = client.post("/api/causal/sharp", json={"column": sectors.column("BIST/Enerji"),
+                                                   "since": "2020-01-01"}).json()
+    assert moves["moves"] and moves["moves"][0]["date"] >= moves["moves"][-1]["date"]  # en yeni üstte
+    assert all(m["social_media"] == "veri yok" for m in moves["moves"])
+    relation = client.post("/api/causal/relation", json={"spec": SPEC, "split": "2012-01-01"}).json()
+    assert relation["status"] == "değişmedi"
+    status = client.get("/api/causal/status").json()
+    assert status["trials"] > 2 and status["forward"] == 1
+
+
+def test_post_from_another_site_is_rejected(setup):
+    client, work, _, _ = setup
+    response = client.post("/api/causal/build", headers={"origin": "http://evil.example"})
+    assert response.status_code == 403
+
+
+def test_search_rejects_stock_cause_and_bad_dates(setup):
+    client, work, _, _ = setup
+    work.build()
+    stock = client.post("/api/causal/search", json={"cause": {"column": "close:B1.IS", "direction": "down"}})
+    assert stock.status_code == 400 and "hisse" in stock.json()["detail"]
+    bad = client.post("/api/causal/sharp", json={"column": "close:XU100.IS", "since": "2020-13-01"})
+    assert bad.status_code == 400
+
+
+def test_second_build_does_not_start_while_first_runs(tmp_path):
+    import threading
+    gate = threading.Event()
+
+    def slow_prefetch(names):
+        gate.wait(5)
+
+    work = workspace.Workspace(symbols=lambda: SYMBOLS, read_daily=read_daily, prefetch=slow_prefetch, root=tmp_path)
+    assert work.start() is True
+    assert work.status()["building"] is True  # hemen işaretlenir
+    assert work.start() is False
+    with pytest.raises(RuntimeError):
+        work.build()
+    gate.set()
+    for _ in range(200):
+        if not work.status()["building"]:
+            break
+        threading.Event().wait(0.05)
+    assert work.status()["ready"] and work.status()["error"] is None

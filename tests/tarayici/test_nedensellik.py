@@ -1,0 +1,90 @@
+"""Strateji atölyesi → Nedensellik (G-146): tablo yoksa uyarı, zincir testi, Gemini önerisi, sert hareketler, kayıt."""
+
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ENERJI = "close:sektor:BIST/Enerji"
+BANKA = "close:sektor:BIST/Banka"
+
+
+def _write_panel() -> None:
+    """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer."""
+    folder = Path(os.environ["VELA_NEDENSELLIK_DIR"])
+    folder.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(3)
+    days = pd.bdate_range("2001-01-01", periods=6300)
+    n = len(days)
+    oil = rng.normal(0, 0.02, n)
+    energy = rng.normal(0, 0.012, n)
+    energy[1:] += 0.012 * np.sign(oil[:-1])
+    data = {"close:BZ=F": oil, "close:USDTRY=X": rng.normal(0, 0.005, n), "close:XU100.IS": rng.normal(0, 0.015, n),
+            ENERJI: energy, BANKA: rng.normal(0, 0.014, n)}
+    panel = pd.DataFrame({k: 100 * np.cumprod(1 + v) for k, v in data.items()}, index=days)
+    panel["olay:tcmb_faiz"] = 0.0
+    panel.to_parquet(folder / "hizali.parquet")
+    meta = {"built_at": "2026-12-08T22:00:00+00:00", "rows": n, "columns": len(panel.columns),
+            "first_date": days[0].strftime("%Y-%m-%d"), "last_date": days[-1].strftime("%Y-%m-%d"),
+            "sectors": 2, "failed": []}
+    (folder / "tablo.json").write_text(json.dumps(meta), encoding="utf-8")
+
+
+def test_causal_page_without_table_asks_to_prepare(app):
+    app.open()
+    app.open_workshop("nedensellik")
+    app.page.wait_for_selector("#nedensellik", state="visible")
+    assert app.page.is_hidden("#grafik")  # sayfa grafiğin yerine açılır
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.includes('Veri tablosu yok')")
+    assert app.page.is_disabled("#nd-test")
+    assert app.page.inner_text("#nd-hazirla") == "Veriyi hazırla"
+    assert app.problems == []
+
+
+def test_causal_page_chain_gemini_sharp_and_records(app):
+    _write_panel()
+    app.open()
+    app.open_workshop("nedensellik")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
+    assert app.page.input_value("#nd-neden") == "close:BZ=F"
+    steps = app.page.locator("#nd-adimlar .nd-adim")
+    steps.nth(0).locator(".nd-sutun").select_option(ENERJI)
+    steps.nth(0).locator(".nd-yon").select_option("down")
+    steps.nth(1).locator(".nd-sutun").select_option(BANKA)
+    app.page.fill("#nd-etiket", "petrol → enerji → banka")
+    app.page.click("#nd-test")
+    app.page.wait_for_selector("#nd-sonuc .nd-kart")
+    card = app.page.inner_text("#nd-sonuc .nd-kart")
+    assert "2000–2017 (bulma)" in card and "2018– (doğrulama)" in card and "Şans düzeltmesi" in card
+    assert "Enerji" in card and "Banka" in card
+    # Hisseler varsayılan listede yok; işaretlenince gelmez (sahte tabloda hisse yok) ama liste yeniden dolar
+    assert app.page.locator("#nd-neden option[value='close:THYAO.IS']").count() == 0
+
+    app.page.click("#nd-degisim")
+    app.page.wait_for_selector("#nd-degisim-sonuc .nd-kart")
+    assert "öncesi" in app.page.inner_text("#nd-degisim-sonuc")
+
+    app.page.click("#nedensellik .alt-sekme[data-bolum='gemini']")
+    assert app.page.is_visible("#nd-soru") and app.page.is_hidden("#nd-test")
+    app.page.fill("#nd-soru", "Petrol sektörleri nasıl etkiler?")
+    app.page.click("#nd-oner")
+    app.page.wait_for_selector("#nd-oneri-sonuc .nd-kart")
+    proposal = app.page.inner_text("#nd-oneri-sonuc")
+    assert "Sahte mekanizma" in proposal and "ileri test" in proposal
+
+    app.page.click("#nedensellik .alt-sekme[data-bolum='sert']")
+    app.page.select_option("#nd-sert-sutun", "close:XU100.IS")
+    app.page.fill("#nd-sert-bas", "2020-01-01")
+    app.page.click("#nd-sert")
+    app.page.wait_for_selector("#nd-sert-sonuc table tbody tr")
+    sharp = app.page.inner_text("#nd-sert-sonuc")
+    assert "sert gün" in sharp and "Sosyal medya: veri yok" in sharp and "sıradan günlerde" in sharp and "sert günlerde" in sharp
+
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-ileri table tbody tr")
+    assert app.page.locator("#nd-denemeler table tbody tr").count() == 2  # elle zincir + Gemini önerisi
+    assert "Bekliyor" in app.page.inner_text("#nd-ileri")
+    assert app.problems == []

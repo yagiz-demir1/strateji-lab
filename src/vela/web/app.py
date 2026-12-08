@@ -87,6 +87,7 @@ from vela.web.risk_settings import (RiskSettings, limit_drawdown, risk_notes, ri
 from vela.web.builder_api import register_builder_routes
 from vela.web.status_api import register_status_routes
 from vela.web.health_api import register_health_routes
+from vela.web.causal_api import default_workspace, register_causal_routes
 from vela.web.history_api import register_history_routes, remember
 from vela.web.quotes_api import register_quote_routes
 from vela.web.real_returns import real_summary
@@ -289,7 +290,7 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
 
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
                results_db=None, research_proposer=None, research_runner=None, forward_fetch=None, paper_clock=None,
-               calendar_fetch=None, events_source=None) -> FastAPI:
+               calendar_fetch=None, events_source=None, causal_ask=None, news_fetch=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
@@ -303,6 +304,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     paper_clock: kağıt işlem kaydının şimdiki anı (07.12); testlerde sabit, yoksa saat.
     events_source: temettü, bölünme ve bilanço kaynağı (`get_corporate_actions` biçiminde); testlerde sahte.
     calendar_fetch: ekonomik takvimi indiren fonksiyon (07.12); testlerde sahte, yoksa GitHub.
+    causal_ask: nedensellik sekmesinin modeli (istem → metin işlevi döndüren fabrika; G-146); testlerde sahte, yoksa
+    Gemini. news_fetch: başlık akışı okuyucu; testlerde sahte, yoksa internet.
     """
     results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)
@@ -872,6 +875,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     register_health_routes(app, store_root=store_root, clock=lambda: today(),  # G-136: veri sağlığı
                            prefetch=prefetch_daily, refresh_one=refresh_daily_error)
+    # G-146: Strateji atölyesi → Nedensellik (tablo bu bilgisayarda kurulur)
+    register_causal_routes(app, work=default_workspace(read_daily=read_daily, prefetch=prefetch_daily),
+                           check_own_page=check_own_page, ask_factory=causal_ask, news_fetch=news_fetch)
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

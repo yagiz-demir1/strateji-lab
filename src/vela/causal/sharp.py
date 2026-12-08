@@ -49,6 +49,11 @@ def _returns(panel: pd.DataFrame, column: str) -> pd.Series:
     return series.diff().where(series.shift(1).notna())
 
 
+def _pct(value: float) -> str:
+    """+0,029 → "+%2,9" (Türkçe yazım)."""
+    return f"{'+' if value >= 0 else '−'}%{abs(value) * 100:.1f}".replace(".", ",")
+
+
 def _day(value) -> str:
     return pd.Timestamp(value).strftime("%Y-%m-%d")
 
@@ -167,7 +172,7 @@ def _causes_on(flags: list[dict], panel: pd.DataFrame, column: str, day: pd.Time
                 position = value.index.get_loc(when)
                 detail = f"{value.iloc[position - 1]:g} → {value.iloc[position]:g} ({when_text})"
             else:
-                detail = f"{value[when]:+.1%} ({when_text})"
+                detail = f"{_pct(value[when])} ({when_text})"
             causes.append({"kind": item["kind"], "column": item["column"], "date": _day(when), "detail": detail})
     return causes
 
@@ -326,7 +331,7 @@ def explain(panel: pd.DataFrame, column: str, *, headlines: list[dict] | None = 
         if archive is None:
             move["news_note"] = "haber arşivi yok"
         elif end < archive:
-            move["news_note"] = f"haber arşivi yok (arşiv {archive:%d.%m.%Y}'de başladı)"
+            move["news_note"] = f"haber arşivi yok (arşiv başlangıcı {archive:%d.%m.%Y})"
         elif start < archive:
             move["news_note"] = f"haber arşivi bu aralığın ortasında başladı ({archive:%d.%m.%Y %H:%M} UTC); eksik olabilir"
         elif not move["headlines"]:

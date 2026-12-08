@@ -1,0 +1,158 @@
+"""Nedensellik sekmesinin verisi: hizalanmış tabloyu bu bilgisayarda kurar ve saklar (G-146, nedensellik 7. parça).
+
+Yağız'ın seçimi bekleniyor; varsayılan (önerilen) yol: token gerekmez, uygulama tabloyu kendisi kurar. Bu yol
+topluluğa açılınca da aynen çalışır (her kullanıcı kendi bilgisayarında kurar).
+
+- Kurulum (`build`): sembol dosyasındaki bütün semboller depodan okunur (eskiyse önce indirilir, `prefetch`), takvim
+  ve dış serilerle `data.panel.build` ile hizalanır, sektör serileri eklenir; `veri/nedensellik/hizali.parquet`'e
+  yazılır. İlk kurulum birkaç dakika sürer (2000'den bu yana ~700 sembol); sonrakiler sadece eskiyenleri indirir.
+- Kurulum arka planda çalışır (`start`); durum `status()` ile okunur (kaçıncı sembolde, hata, son kurulum).
+- Okunamayan sembol atlanır ve `failed`'de listelenir; tablo yine kurulur.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pandas as pd
+
+from vela.causal import sectors, trials
+from vela.data import panel as panel_mod
+from vela.data.atomic import atomic_write_text
+
+PANEL_FILE = "hizali.parquet"
+META_FILE = "tablo.json"
+
+
+def folder() -> Path:
+    return Path(os.environ.get("VELA_NEDENSELLIK_DIR") or trials.DEFAULT_DIR)
+
+
+class Workspace:
+    """read_daily(sembol) → günlük mumlar (saat dilimsiz tarih); prefetch(semboller): eskiyenleri aynı anda indirir;
+    calendar_rows() → takvim satırları; symbols: sembol tablosu (`veri/semboller.csv`)."""
+
+    def __init__(self, *, symbols: pd.DataFrame | Callable[[], pd.DataFrame], read_daily: Callable[[str], pd.DataFrame],
+                 prefetch: Callable[[list[str]], None] | None = None,
+                 calendar_rows: Callable[[], list[dict]] | None = None, root: str | os.PathLike | None = None):
+        self._symbols = symbols  # tablo ya da her seferinde okuyan işlev (sembol dosyası uygulama açıkken değişebilir)
+        self.read_daily = read_daily
+        self.prefetch = prefetch or (lambda names: None)
+        self.calendar_rows = calendar_rows or (lambda: [])
+        self._root = Path(root) if root else None  # verilmezse her seferinde ayardan (testler klasörü değiştirir)
+        self._lock = threading.Lock()
+        self._state = {"building": False, "done": 0, "total": 0, "error": None, "phase": None}
+        self._cache: tuple[float, pd.DataFrame] | None = None
+
+    @property
+    def symbols(self) -> pd.DataFrame:
+        return self._symbols() if callable(self._symbols) else self._symbols
+
+    @property
+    def root(self) -> Path:
+        return self._root or folder()
+
+    @property
+    def panel_path(self) -> Path:
+        return self.root / PANEL_FILE
+
+    def _meta(self) -> dict:
+        try:
+            return json.loads((self.root / META_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def status(self) -> dict:
+        with self._lock:
+            state = dict(self._state)
+        meta = self._meta() if self.panel_path.is_file() else {}
+        return {"ready": self.panel_path.is_file(), **state, **{k: meta.get(k) for k in
+                ("built_at", "rows", "columns", "first_date", "last_date", "sectors", "failed")}}
+
+    def _claim(self) -> bool:
+        """Kurulumu başlatma hakkı (kilit altında): zaten sürüyorsa False."""
+        with self._lock:
+            if self._state["building"]:
+                return False
+            self._state = {"building": True, "done": 0, "total": 0, "error": None, "phase": "indiriliyor"}
+            return True
+
+    def build(self, *, claimed: bool = False) -> dict:
+        """Tabloyu kurar (bekletir). Aynı anda ikinci kurulum başlamaz."""
+        if not claimed and not self._claim():
+            raise RuntimeError("Tablo zaten kuruluyor")
+        try:
+            symbols = self.symbols
+            names = list(dict.fromkeys(symbols["symbol"]))
+            with self._lock:
+                self._state["total"] = len(names)
+            self.prefetch(names)
+            with self._lock:
+                self._state["phase"] = "okunuyor"
+            prices, failed = {}, []
+            for number, name in enumerate(names, 1):
+                try:
+                    frame = self.read_daily(name)
+                except Exception:  # indirilemeyen sembol atlanır
+                    frame = None
+                if frame is None or frame.empty or "close" not in frame:
+                    failed.append(name)
+                else:
+                    prices[name] = frame[["close"]]
+                with self._lock:
+                    self._state["done"] = number
+            if not prices:
+                raise RuntimeError("Hiç sembolün verisi okunamadı (internet bağlantısını kontrol et)")
+            with self._lock:
+                self._state["phase"] = "hizalanıyor"
+            table = panel_mod.build(prices, calendar_rows=self.calendar_rows())
+            if table.empty:
+                raise RuntimeError("Tablo boş: okunan sembollerin verisi 2000'den önce bitiyor")
+            table = sectors.add_sector_series(table, symbols, min_members=3)
+            self.root.mkdir(parents=True, exist_ok=True)
+            panel_mod.write(table, self.panel_path)
+            meta = {"built_at": datetime.now(UTC).isoformat(timespec="seconds"), "rows": int(len(table)),
+                    "columns": int(len(table.columns)),
+                    "first_date": table.index.min().strftime("%Y-%m-%d"),
+                    "last_date": table.index.max().strftime("%Y-%m-%d"),
+                    "sectors": len(sectors.sector_columns(table)), "failed": failed}
+            atomic_write_text(self.root / META_FILE, json.dumps(meta, ensure_ascii=False), newline="")
+            return meta
+        except Exception as error:
+            with self._lock:
+                self._state["error"] = str(error)
+            raise
+        finally:
+            with self._lock:
+                self._state["building"] = False
+                self._state["phase"] = None
+
+    def start(self) -> bool:
+        """Kurulumu arka planda başlatır; zaten sürüyorsa False."""
+        if not self._claim():
+            return False
+
+        def run():
+            try:
+                self.build(claimed=True)
+            except Exception:  # hata durumda (`status()["error"]`)
+                pass
+
+        threading.Thread(target=run, daemon=True).start()
+        return True
+
+    def load(self) -> pd.DataFrame:
+        """Kurulmuş tablo (dosya değişmedikçe bellekten). Yoksa FileNotFoundError."""
+        path = self.panel_path
+        mtime = path.stat().st_mtime
+        if self._cache is None or self._cache[0] != mtime:
+            table = panel_mod.read(path)
+            if not sectors.sector_columns(table):
+                table = sectors.add_sector_series(table, self.symbols, min_members=3)
+            self._cache = (mtime, table)
+        return self._cache[1]
