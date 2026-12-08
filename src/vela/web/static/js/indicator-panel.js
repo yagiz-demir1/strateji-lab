@@ -2,13 +2,14 @@
 // Göstergeler state.indicators'ta durur; seçim tarayıcıda saklanır (vela.gostergeler).
 // 08.12 (Yağız): menü gruplu, en üstte "Kendin yap", altında arama kutusu; ek göstergeler (vela/indicators/extra.py).
 
-import { HistogramSeries, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { HistogramSeries, LineSeries, LineType } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { formatPrice } from './format.js';
 import { fetchIndicators, fetchIndicatorData } from './api.js';
 import {
   alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, outputStyle, paramLabel, outputLabel,
-  LINE_WIDTHS,
+  sourceSuffix, LINE_WIDTHS,
 } from './indicators.js';
+import { SOURCE_TIMEFRAMES, isHigherTimeframe } from './timeframes.js';
 import { state } from './state.js';
 import { $, span, setStatus } from './dom.js';
 
@@ -56,7 +57,8 @@ export function renderIndicatorLegend(index) {
   for (const ind of state.indicators) {
     const row = list.querySelector(`[data-id="${ind.id}"]`);
     if (!row) continue;
-    row.querySelector('.etiket').textContent = indicatorLabel(ind.def, ind.params);
+    row.querySelector('.etiket').textContent = indicatorLabel(ind.def, ind.params)
+      + sourceSuffix(ind.source, state.timeframe, isHigherTimeframe);
     // Her çıktının değeri kendi çizgi rengiyle yazılır (G-104).
     const values = [];
     if (ind.data && index >= 0 && index < ind.data.length) {
@@ -73,13 +75,17 @@ export function renderIndicatorLegend(index) {
   }
 }
 
+/** Aynı gösterge iki kez eklenmesin: ad, parametreler ve kaynak zaman dilimi (08.12) birlikte. */
+function sameIndicator(ind, name, params, source) {
+  return ind.name === name && JSON.stringify(ind.params) === JSON.stringify(params) && (ind.source || '') === (source || '');
+}
+
 export async function addIndicator(name, params = null) {
   const def = state.indicatorDefs.get(name);
   if (!def) return;
   const currentParams = params || defaultParams(def);
 
-  const paramKey = JSON.stringify(currentParams);
-  if (state.indicators.some((i) => i.name === name && JSON.stringify(i.params) === paramKey)) return;
+  if (state.indicators.some((i) => sameIndicator(i, name, currentParams, ''))) return;
 
   const { panelCount } = paneLayout(state.indicators);
   if (def.display === 'panel' && panelCount >= 3) {
@@ -103,7 +109,9 @@ function removeIndicator(id) {
 }
 
 function saveIndicators() {
-  const data = state.indicators.map((i) => ({ name: i.name, params: i.params, ...(i.style ? { style: i.style } : {}) }));
+  const data = state.indicators.map((i) => ({
+    name: i.name, params: i.params, ...(i.style ? { style: i.style } : {}), ...(i.source ? { source: i.source } : {}),
+  }));
   localStorage.setItem('vela.gostergeler', JSON.stringify(data));
 }
 
@@ -119,7 +127,7 @@ export async function updateIndicators() {
 
     try {
       if (!ind.data || ind.symbol !== state.symbol || ind.timeframe !== state.timeframe) {
-        const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params);
+        const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params, ind.source);
         // Kendi göstergelerinde (06.12) çıktı adları ancak kod çalışınca bilinir: cevaptan alınır.
         if (Array.isArray(result.outputs)) ind.def.outputs = result.outputs;
         ind.data = alignToBars(result.series, state.bars.map((bar) => bar.time));
@@ -132,6 +140,8 @@ export async function updateIndicators() {
         const type = isHist ? HistogramSeries : LineSeries;
         const options = {
           ...outputStyle(ind.def, ind.style, col, i), // renk ve kalınlık: ayar penceresinden ya da varsayılan (G-104)
+          // Haftalık/aylık değer dönem boyunca sabit: basamaklı çizgi (08.12).
+          ...(isHigherTimeframe(ind.source, state.timeframe) && !isHist ? { lineType: LineType.WithSteps } : {}),
           priceFormat: { type: 'custom', formatter: (p) => formatPrice(p, state.decimals) },
         };
         const s = chart.addSeries(type, options, paneIndex);
@@ -327,12 +337,24 @@ function settingsRow(labelText, ...controls) {
   return row;
 }
 
-function fillIndicatorSettings(def, params, style) {
+/** 08.12 çoklu zaman dilimi: göstergenin hesaplandığı mumlar (grafikle aynı, haftalık, aylık). */
+function sourceRow(def, source) {
+  if (def.custom) return []; // kendi göstergelerinde henüz yok
+  const select = document.createElement('select');
+  select.id = 'gosterge-ayar-kaynak';
+  select.append(...SOURCE_TIMEFRAMES.map((item) => new Option(item.label, item.code)));
+  select.value = source || '';
+  select.title = 'Haftalık/aylık değer, hafta (ay) bittikten sonraki ilk günden itibaren gösterilir. '
+    + 'Grafik o zaman diliminden büyük ya da eşitse grafiğin kendi mumları kullanılır.';
+  return [settingsRow('Zaman dilimi', select)];
+}
+
+function fillIndicatorSettings(def, params, style, source = '') {
   const paramBox = $('gosterge-ayar-parametreler');
   const specs = Object.entries(def.params || {});
   const paramTitle = document.createElement('legend');
   paramTitle.textContent = 'Parametreler';
-  paramBox.replaceChildren(paramTitle, ...specs.map(([key, spec]) => {
+  paramBox.replaceChildren(paramTitle, ...sourceRow(def, source), ...specs.map(([key, spec]) => {
     const input = document.createElement('input');
     input.type = 'number';
     input.dataset.param = key;
@@ -342,7 +364,7 @@ function fillIndicatorSettings(def, params, style) {
     input.value = String(params?.[key] ?? spec.default);
     return settingsRow(paramLabel(key, def.name), input);
   }));
-  paramBox.hidden = specs.length === 0;
+  paramBox.hidden = paramBox.children.length === 1;
 
   const styleTitle = document.createElement('legend');
   styleTitle.textContent = 'Görünüm';
@@ -367,7 +389,7 @@ function fillIndicatorSettings(def, params, style) {
 function openIndicatorSettings(ind) {
   settingsTarget = ind;
   $('gosterge-ayar-baslik').textContent = ind.def.title || ind.name;
-  fillIndicatorSettings(ind.def, ind.params, ind.style);
+  fillIndicatorSettings(ind.def, ind.params, ind.style, ind.source);
   $('gosterge-ayarlari').showModal();
   $('gosterge-ayarlari').querySelector('input')?.focus();
 }
@@ -386,15 +408,18 @@ async function applyIndicatorSettings() {
     return;
   }
   const key = JSON.stringify(params);
-  if (state.indicators.some((other) => other !== ind && other.name === ind.name && JSON.stringify(other.params) === key)) {
+  const source = $('gosterge-ayar-kaynak')?.value || '';
+  if (state.indicators.some((other) => other !== ind && sameIndicator(other, ind.name, params, source))) {
     $('gosterge-ayar-hata').textContent = 'Bu ayarlarla aynı gösterge zaten var.';
     return;
   }
   const style = {};
   for (const input of form.querySelectorAll('[data-renk]')) style[input.dataset.renk] = { color: input.value };
   for (const select of form.querySelectorAll('[data-kalinlik]')) style[select.dataset.kalinlik].lineWidth = Number(select.value);
-  if (JSON.stringify(ind.params) !== key) ind.data = null; // parametre değişti: veri yeniden alınır
+  // Parametre ya da zaman dilimi değişti: veri yeniden alınır.
+  if (JSON.stringify(ind.params) !== key || (ind.source || '') !== source) ind.data = null;
   ind.params = params;
+  ind.source = source || undefined;
   ind.style = style;
   $('gosterge-ayarlari').close();
   saveIndicators();
@@ -408,7 +433,7 @@ function setupIndicatorSettings() {
   });
   $('gosterge-ayar-iptal').addEventListener('click', () => $('gosterge-ayarlari').close());
   $('gosterge-ayar-varsayilan').addEventListener('click', () => {
-    if (settingsTarget) fillIndicatorSettings(settingsTarget.def, defaultParams(settingsTarget.def), null);
+    if (settingsTarget) fillIndicatorSettings(settingsTarget.def, defaultParams(settingsTarget.def), null, '');
   });
   $('gosterge-ayarlari').addEventListener('close', () => { settingsTarget = null; });
 }
@@ -434,6 +459,7 @@ function restoreIndicators() {
             state.indicators.push({
               id: Math.random().toString(36).slice(2), name: item.name,
               params, style: item.style && typeof item.style === 'object' ? item.style : undefined,
+              source: ['1w', '1mo'].includes(item.source) && !def.custom ? item.source : undefined,
               def, data: null, series: [],
             });
           }

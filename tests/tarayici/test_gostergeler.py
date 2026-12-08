@@ -234,3 +234,34 @@ def test_new_panel_indicator_is_drawn_in_its_own_pane(app):
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Parabolik')")
     assert app.page.get_attribute("#grafik", "data-bolme-sayisi") == "2"  # fiyat üstü
     assert app.problems == []
+
+
+def test_indicator_can_be_computed_on_weekly_bars(app):
+    """08.12 çoklu zaman dilimi: günlük grafikte haftalık SMA; seçim saklanır, haftalık grafikte etkisiz."""
+    app.open()
+    add_sma(app)
+    legend_has(app, "(20)")
+    daily_values = app.page.inner_text("#gosterge-listesi .degerler")
+    requests = []
+    app.page.on("request", lambda r: requests.append(r.url) if "/api/indicator?" in r.url else None)
+    app.page.click('button[data-ayar="sma"]')
+    app.page.wait_for_selector(DIALOG, state="visible")
+    assert app.page.input_value("#gosterge-ayar-kaynak") == ""  # varsayılan: grafikle aynı
+    app.page.select_option("#gosterge-ayar-kaynak", "1w")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_selector(DIALOG, state="hidden")
+    legend_has(app, "(20) · Haftalık")
+    app.page.wait_for_function("(old) => document.querySelector('#gosterge-listesi .degerler').innerText !== old",
+                               arg=daily_values)
+    assert any("source_timeframe=1w" in url for url in requests)
+
+    app.page.reload()
+    app.wait_until_ready()
+    legend_has(app, "(20) · Haftalık")  # seçim saklanır
+    app.page.click('button[data-ayar="sma"]')
+    assert app.page.input_value("#gosterge-ayar-kaynak") == "1w"
+    app.page.keyboard.press("Escape")
+    app.page.click("#zaman-dilimleri button:text-is('1H')")
+    app.page.wait_for_function("() => { const t = document.getElementById('gosterge-listesi').innerText;"
+                               " return t.includes('(20)') && !t.includes('Haftalık'); }")
+    assert app.problems == []

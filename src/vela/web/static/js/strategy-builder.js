@@ -3,6 +3,7 @@
 
 import { fetchIndicators, fetchStrategyTemplates, postRulesCode } from './api.js';
 import { $, element } from './dom.js';
+import { SOURCE_TIMEFRAMES } from './timeframes.js';
 
 const OPERATORS = [
   ['crosses_above', 'yukarı keser'],
@@ -108,6 +109,12 @@ function seriesPicker(initial, label) {
   select.setAttribute('aria-label', label);
   select.append(...builder.series.map((item) => new Option(item.label, item.value)));
   select.value = seriesValue(initial);
+  // 08.12 çoklu zaman dilimi: seri haftalık/aylık mumlardan da alınabilir (ör. "haftalık kapanış > haftalık SMA").
+  const timeframe = element('select', 'kucuk-kontrol zaman-dilimi');
+  timeframe.setAttribute('aria-label', `${label} zaman dilimi`);
+  timeframe.title = 'Haftalık/aylık değer, hafta (ay) bittikten sonraki ilk günden itibaren kullanılır.';
+  timeframe.append(...SOURCE_TIMEFRAMES.map((item) => new Option(item.code ? item.label : 'Grafik', item.code)));
+  timeframe.value = initial.timeframe ?? '';
   const params = element('span', 'parametreler');
   const renderParams = (values = {}) => {
     const item = builder.series.find((s) => s.value === select.value);
@@ -127,7 +134,7 @@ function seriesPicker(initial, label) {
   };
   renderParams(initial.params ?? {});
   select.addEventListener('change', () => renderParams());
-  wrap.append(select, params);
+  wrap.append(timeframe, select, params);
   return {
     node: wrap,
     read() {
@@ -138,7 +145,7 @@ function seriesPicker(initial, label) {
         if (input.value.trim() === '' || !Number.isFinite(number)) throw new Error(`${item.label}: "${input.dataset.param}" sayı olmalı.`);
         values[input.dataset.param] = input.dataset.tip === 'int' ? Math.round(number) : number;
       }
-      return { name: item.name, params: values, column: item.column };
+      return { name: item.name, params: values, column: item.column, ...(timeframe.value ? { timeframe: timeframe.value } : {}) };
     },
   };
 }

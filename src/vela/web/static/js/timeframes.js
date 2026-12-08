@@ -15,6 +15,19 @@ export function timeframeByCode(code) {
   return TIMEFRAMES.find((t) => t.code === code);
 }
 
+// 08.12 çoklu zaman dilimi: göstergenin ve kuralın hesaplanabileceği üst zaman dilimleri.
+export const SOURCE_TIMEFRAMES = [
+  { code: '', label: 'Grafikle aynı' },
+  { code: '1w', label: 'Haftalık' },
+  { code: '1mo', label: 'Aylık' },
+];
+
+/** `source` grafiğin zaman diliminden büyük mü? Değilse gösterge grafiğin kendi mumlarıyla hesaplanır. */
+export function isHigherTimeframe(source, chart) {
+  const order = TIMEFRAMES.map((t) => t.code);
+  return Boolean(source) && order.includes(source) && order.indexOf(source) > order.indexOf(chart);
+}
+
 export function isIntraday(code) {
   return ['1h', '2h', '4h'].includes(code);
 }

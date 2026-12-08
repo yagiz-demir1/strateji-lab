@@ -963,3 +963,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Eksik kurulum kırmızıdır:** takvim inmezse ya da bütün faiz/enflasyon sütunları boşsa tablo yazılır ama iş akışı kırmızı olur;
   tablo kurulamazsa eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın).
 - G-135 Gemini'nin göreviydi; ajan beklemede olduğu ve tablo buna dayandığı için Claude yaptı (kabul testi aynen).
+
+## 2026-12-08 · Çoklu zaman dilimi: hafta bitmeden haftalık değer kullanılmaz (G-137)
+
+- **Karar:** Haftalık (aylık) değer, hafta takvimde bittikten (pazar) sonraki ilk günden itibaren kullanılır; bitmemiş haftanın "gelişen" değeri grafikte de stratejide de yok. Hesap tek yerde (`vela.indicators.timeframe`); grafik (`source_timeframe`), strateji kodu (`g.haftalik`, `f.aylik`) ve kural kurucu (`timeframe`) bunu kullanır.
+- **Neden:** Böylece veri hangi günde kesilirse kesilsin sonuç aynı çıkar (geleceğe bakma denetimi geçer; kağıt işlem kaydı backtestle uyuşur). Gelişen değer TradingView'daki gibi daha güncel görünür ama backtestte cuma kapanışını hafta içine sızdırır.
+- **Bedeli:** cuma kapanışıyla oluşan haftalık değer pazartesi kullanılabilir (bir iş günü gecikme). Haftalık grafikte "haftalık" kaynak yok sayılır (grafikten büyük olmayan kaynak).
+- **Parametreler:** kural kurucuda haftalık parçanın parametresi ayrı adla yazılır (`haftalik_sma_window`), tarama günlük ve haftalık uzunluğu ayrı değiştirebilsin.

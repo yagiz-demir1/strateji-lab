@@ -27,9 +27,11 @@ export function fetchIndicators() {
   return getJson('/api/indicators');
 }
 
-export function fetchIndicatorData(name, symbol, timeframe, params = {}) {
+export function fetchIndicatorData(name, symbol, timeframe, params = {}, sourceTimeframe = '') {
   // API her parametreyi ayrı sorgu alanı olarak bekler (G-078): ?name=rsi&window=14
   const query = new URLSearchParams({ symbol, timeframe, name });
+  // 08.12: göstergeyi haftalık/aylık mumlarda hesaplat (en son biten haftanın değeri her güne yazılır).
+  if (sourceTimeframe) query.set('source_timeframe', sourceTimeframe);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null) query.set(key, String(value));
   }
