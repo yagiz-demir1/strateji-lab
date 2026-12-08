@@ -120,3 +120,17 @@ def test_address_with_unknown_symbol_falls_back_to_default(app):
     assert app.legend().startswith("THYAO.IS")
     assert app.page.evaluate("location.hash") == "#THYAO.IS/1w"
     assert app.problems == []
+
+
+def test_page_buttons_look_like_tabs(app):
+    """08.12 (Yağız): üstteki Tarayıcı / Piyasa / Haberler… düğmeleri Grafik ve Finansallar sekmeleri gibi görünür."""
+    app.open()
+    style = "([sel, prop]) => getComputedStyle(document.querySelector(sel))[prop]"
+    tab = app.page.evaluate(style, ["#sekme-grafik", "borderBottomColor"])
+    assert app.page.evaluate(style, ["#sayfa-piyasa", "backgroundColor"]) == "rgba(0, 0, 0, 0)"
+    app.page.click("#sayfa-piyasa")
+    app.page.wait_for_function("() => document.getElementById('sayfa-piyasa').getAttribute('aria-pressed') === 'true'")
+    assert app.page.evaluate(style, ["#sayfa-piyasa", "borderBottomColor"]) == tab  # seçili sekmenin alt çizgisi
+    assert app.page.evaluate(style, ["#sayfa-piyasa", "backgroundColor"]) == "rgba(0, 0, 0, 0)"
+    assert app.page.evaluate(style, ["#sayfa-tarayici", "borderBottomColor"]) != tab
+    assert app.problems == []

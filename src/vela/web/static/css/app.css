@@ -664,8 +664,15 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .liste-baslik .son-baslik, .liste-baslik .degisim-baslik { text-align: right; min-width: 0; }
 .sembol-listesi li > button { padding: 6px 0; }
 .sembol-listesi .ad { border-left: 0 !important; padding-left: 0 !important; }
-/* 08.12 (Yağız): uzun şirket adı "…" ile kesilmez, alt satıra iner */
-.sembol-listesi .ad { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; font-size: 12px; }
-.sembol-listesi li > button { align-items: start; }
-.sembol-listesi .kod, .sembol-listesi .fiyat, .sembol-listesi .degisim { line-height: 1.25; }
+/* 08.12 (Yağız): sütun çizgileri satır satır kopuk değil, yukarıdan aşağı kesintisiz: çizgi hücrenin tam yüksekliğinde */
+.liste-baslik, .sembol-listesi li > button { align-items: stretch; padding: 0; }
+.liste-baslik > span { padding-top: 4px; padding-bottom: 4px; }
+.sembol-listesi li > button > span { padding-top: 6px; padding-bottom: 6px; line-height: 18px; }
+.sembol-listesi li > button { padding: 0; }
+.sembol-listesi .ad { padding-left: 0 !important; }
 .sembol-listesi .fiyat, .sembol-listesi .degisim { min-width: 0; }
+
+/* Üst çubuktaki sayfa düğmeleri (08.12, Yağız): Grafik / Finansallar sekmeleri gibi görünür, yeri değişmez */
+.ust > .dugme[id^="sayfa-"] { padding: 6px 10px; color: var(--soluk); background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+.ust > .dugme[id^="sayfa-"]:hover { color: #fff; background: transparent; }
+.ust > .dugme[id^="sayfa-"][aria-pressed="true"] { color: #fff; background: transparent; border-bottom-color: var(--vurgu); }
