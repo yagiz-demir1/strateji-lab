@@ -58,8 +58,25 @@ def _cause_event(panel: pd.DataFrame, cause: dict) -> pd.Series:
                       kind=cause.get("kind", "return"))
 
 
-def run_chain(panel: pd.DataFrame, spec: dict) -> dict:
-    """Zinciri üç okumayla ölçer; sonuç JSON'a uygun sözlüktür."""
+def within(series: pd.Series, period: tuple[str | None, str | None] | None) -> pd.Series:
+    """Olay serisini döneme kırpar: dönem dışındaki günler NaN olur (veri kesilmez, eşik penceresi bozulmaz)."""
+    if not period:
+        return series
+    start, end = period
+    mask = pd.Series(True, index=series.index)
+    if start:
+        mask &= series.index >= pd.Timestamp(start)
+    if end:
+        mask &= series.index <= pd.Timestamp(end)
+    return series.where(mask)
+
+
+def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str | None] | None = None) -> dict:
+    """Zinciri üç okumayla ölçer; sonuç JSON'a uygun sözlüktür.
+
+    `period=(başlangıç, bitiş)`: sadece bu aralıktaki **olaylar** sayılır (bulma / doğrulama dönemi, G-142). Veri
+    kesilmez: eşik penceresi ve dönem sonundaki sonuç pencereleri bütün tablodan okunur.
+    """
     steps = list(spec.get("steps") or [])
     if not MIN_STEPS <= len(steps) <= MAX_STEPS:
         raise ValueError(f"Zincir {MIN_STEPS}–{MAX_STEPS} adım olmalı; {len(steps)} verildi")
@@ -67,9 +84,9 @@ def run_chain(panel: pd.DataFrame, spec: dict) -> dict:
     outcomes = [step.outcome(panel, item["column"], **_step_args(item)) for item in steps]
 
     # 1) adım adım: ilk olay X'in kendisi, sonrakiler bir önceki düğümün koşulsuz hareketi
-    events = [_cause_event(panel, cause)]
+    events = [within(_cause_event(panel, cause), period)]
     for item in steps[:-1]:
-        events.append(move_event(panel, item["column"], **_step_args(item)))
+        events.append(within(move_event(panel, item["column"], **_step_args(item)), period))
     step_results, offset = [], 0
     for index, (ev, out, item) in enumerate(zip(events, outcomes, steps)):
         result = step.stats(ev, out)
@@ -113,6 +130,7 @@ def run_chain(panel: pd.DataFrame, spec: dict) -> dict:
     suspicious = yetersiz or markov_high < low or markov_low > high  # aralıklar hiç örtüşmüyorsa
     return {
         "spec": spec,
+        "period": list(period) if period else None,
         "steps": step_results,
         "markov": {"p_chain": p_markov, "ci": (markov_low, markov_high), "assumption": "her adım sadece bir öncekine bağlı"},
         "direct": direct,

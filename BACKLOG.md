@@ -285,6 +285,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-142: Nedensellik deneme kaydı, FDR düzeltmesi, bulma/doğrulama dönemi (`causal/trials.py`, Yağız 08.12, nedensellik 3. parça)
+
+**Hedef:** Her denenen zinciri kaydetmek; bütün denemelerin p-değerlerini Benjamini-Hochberg ile birlikte düzeltmek; zinciri 2000–2017'de bulup 2018'den bugüne hiç değiştirmeden doğrulamak ve "destekleniyor / desteklenmiyor / belirsiz" hükmü vermek.
+
+**Bitme şartı (test):** (`tests/test_causal_trials.py`)
+- Benjamini-Hochberg bilinen örnekte doğru p-değerlerini geçirir, düzeltilmiş değerler 0–1 arasında ve sıra korunur; NaN sayılmaz
+- Dönem veriyi değil olayları böler: 2018 verisi bulma dönemi sonucunu değiştirmez; eşik penceresi kesilmez
+- Kayıt her denemeyi sayar ve dosyadan geri okunur (id, zaman, kaynak)
+- Gerçek zincir "destekleniyor"; doğrulamada bağı kaybolan zincir "desteklenmiyor"; 40 bağsız deneme arasında p=0,03 olan zincir FDR'den geçemez; doğrulamada örnek azsa "belirsiz"
+- Sonuç JSON'a uygun (NaN yok) ve "öngörü gücü nedensellik değildir" notu var
+
+**Dokunulacak dosyalar:** `src/vela/causal/{chain,trials}.py`, `tests/test_causal_trials.py`
+
+**Kapsam dışı:** Sektör serileri ve arama (4. parça); Gemini önerisi (5. parça); sert hareket kontrolü; web sayfası.
+
 ## [x] G-141: Nedensellik zinciri: 2–5 adım, üç okuma (`causal/chain.py`, Yağız 08.12, nedensellik 2. parça)
 
 **Hedef:** "Petrol düştü → kur düştü → THY endeksten iyi gitti" gibi 2–5 adımlı bir zinciri hizalı tablodan üç okumayla ölçmek: adım adım, çarpım (Markov) ve doğrudan gözlenen yol; okumalar tutmuyorsa zinciri "şüpheli" işaretlemek.
