@@ -43,8 +43,10 @@ def event(panel: pd.DataFrame, column: str, *, direction: str = "down", quantile
             traded = close.dropna()
             value = (traded / traded.shift(1) - 1).reindex(close.index)
         else:
+            # Dış seriler tabloda zaten "o gün bilinen değer"dir (her iş günü dolu); değişmeyen gün gerçek
+            # "değişmedi" gözlemidir. İlk yayından önceki günler boş kalır.
             series = panel[column].ffill()
-            value = series.diff().where(panel[column].notna() | series.notna())
+            value = series.diff().where(series.shift(1).notna())
     else:
         value = panel[column].ffill()
     q = quantile if direction == "down" else 1 - quantile
