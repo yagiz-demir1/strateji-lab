@@ -81,6 +81,16 @@ def test_package_setup_is_in_one_shared_step_with_pip_cache():
     assert {"test.yml", "ajan.yml", "arsiv.yml", "ileri-gunluk.yml"} <= set(users)
 
 
+def test_agent_is_paused_and_only_starts_by_hand():
+    """08.12 Yağız: Gemini ajanı beklemeye alındı. Saatlik ve öneri birleşince çalışma yok; Actions'tan elle başlar.
+    Yeniden açmak için `schedule` ve `pull_request: types: [closed]` geri eklenir (KARARLAR.md 2026-12-08)."""
+    import yaml
+
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "ajan.yml").read_text(encoding="utf-8"))
+    triggers = workflow.get("on", workflow.get(True))
+    assert set(triggers) == {"workflow_dispatch"}
+
+
 def test_agent_workflow_does_not_run_the_test_suite_again():
     """Ajan testleri kendi içinde iki kez çalıştırır (run_full_tests); öneri açılınca "Testler" bir kez daha.
     İş akışında üçüncü bir çalıştırma gereksiz (01.12, ~50 sn)."""

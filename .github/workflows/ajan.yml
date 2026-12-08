@@ -9,14 +9,10 @@ name: Ajan
 # sonraki çalışma oradan devam eder.
 
 on:
-  schedule:
-    # Saatte bir (:41). GitHub zamanlanmış çalışmaları bu depoda 6–8 saat geciktiriyor (28–30.11); günde iki
-    # çalışma bu yüzden akşama kayıyordu. Saatlik çalışma gecikse de gün içinde düzenli başlar.
-    # Yapacak iş yoksa (açık öneri sınırı dolu, görev yok) ya da model kotası bugün dolduysa birkaç saniyede biter.
-    # Gemini'nin günlük kotası Pasifik saatiyle gece yarısı (Berlin kışın 09:00) sıfırlanır.
-    - cron: "41 * * * *"
-  pull_request:
-    types: [closed] # ajanın önerisi birleştirilince sıradaki göreve geç
+  # 08.12 (Yağız): ajan beklemede, sadece Actions sekmesinden elle başlar. 07.12'den beri bütün işler Claude'dan
+  # geliyordu, ajan ise saatte bir boşa (ya da Google 503 hatasıyla) çalışıyordu. Yeniden açmak için şunlar geri eklenir:
+  #   schedule: [{cron: "41 * * * *"}]   (saatte bir; GitHub zamanlanmış çalışmaları geciktirebiliyor)
+  #   pull_request: {types: [closed]}    (ajanın önerisi birleştirilince sıradaki göreve geçer)
   workflow_dispatch: # Actions sekmesinden elle çalıştırmak için
     inputs:
       model:

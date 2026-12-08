@@ -921,3 +921,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Hesap:** işlem o günün kapanışından (programın varsayılanı); maliyet piyasa profilinden, BIST hisselerinde kısa pozisyon yok (backtestle aynı kurallar). Karşılaştırma: aynı kod bugünkü veriyle çalıştırılır, aynı günlerde pozisyon ve getiri karşılaştırılır; "uyuşmayan gün" geleceğe bakan kodu ya da sonradan düzeltilen veriyi gösterir.
 - **Neden GitHub değil:** kayıtlı stratejiler kullanıcının bilgisayarında; GitHub günlüğü (beş sabit strateji) olduğu gibi kalır. Bilgisayar kapalı kalırsa "geç" işareti bunu dürüstçe gösterir.
 - **Sınır:** risk ayarları (zarar kes, boyut) ve açılış fiyatıyla işlem kağıt kayda uygulanmaz.
+
+## 2026-12-08 – Gemini ajanı beklemede (Yağız kararı)
+
+- **Karar:** `ajan.yml` sadece elle (Actions → Ajan → Run workflow) başlar; saatlik çalışma ve "öneri birleşince sıradaki görev" tetiklemesi kaldırıldı.
+- **Neden:** Ajanın son birleşen önerisi 06.12 (#215); sonraki iki önerisi (#226, #235) kapatıldı, 08.12'deki denemeler Google 503 hatasıyla düştü. 07.12'den beri birleşen bütün işler Claude'dan geldi; ajan saatte bir boşa çalışıyordu.
+- **Geri açmak:** `ajan.yml`'deki `on:` açıklamasında yazan iki tetikleyici geri eklenir ve `tests/test_is_akislari.py::test_agent_is_paused_and_only_starts_by_hand` güncellenir. Kota tablosu (ajan-kota) ve model yoklama değişmedi.
