@@ -964,6 +964,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
   tablo kurulamazsa eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın).
 - G-135 Gemini'nin göreviydi; ajan beklemede olduğu ve tablo buna dayandığı için Claude yaptı (kabul testi aynen).
 
+## 2026-12-08 · Monte Carlo: işlem blokları, sabit tohum, 10 işlem alt sınırı (G-137)
+
+- **Karar:** Monte Carlo günlük getirileri değil işlem bloklarını karıştırır (işlemin başladığı günden sonraki işleme kadar, nakit günleri dahil; blok içinde gün gün yol korunur). İki yöntem: sıra karıştırma (düşüş dağılımı; karıştırmaların ≥%90'ında düşüş daha derinse "şanslı sıra") ve yerine koyarak yeniden örnekleme (getiri dağılımı, zarar olasılığı). 1000 deneme, sabit tohum; 10'dan az işlemde hesaplanmaz. Maliyet, nakit faizi ve risk kuralları sermaye eğrisinden gelir.
+- **Neden:** Soru "sonuç işlemlerin sırasına/şansına mı dayanıyor"; günlük getirileri karıştırmak işlemleri parçalar ve trend stratejilerinin yapısını bozar. Sabit tohum "her çalıştırmada aynı sonuç" ilkesi için. Eşik %90 ve 10 işlem ayarlanmadı, açıklanabilir sabitler.
+- **Bilinen sınır:** bir işlemin giriş maliyeti önceki bloğun son gününe düşer (toplam değişmez). Bloklar birbirinden bağımsız varsayılır (rejim bağımlılığı yok sayılır).
+
 ## 2026-12-08 · Haber başlığı arşivi: sadece resmi kaynak, sadece başlık
 
 - **Neden şimdi:** ücretsiz kaynaklar geçmiş başlıkları vermez; arşiv ancak bugünden itibaren birikir.
