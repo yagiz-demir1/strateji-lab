@@ -3,7 +3,7 @@
 
 def test_market_page_shows_groups_and_opens_a_symbol(app):
     app.open()
-    app.page.click("#sayfa-piyasa")
+    app.open_market("piyasa")
     app.page.wait_for_selector("#piyasa", state="visible")
     app.page.wait_for_function("() => document.querySelectorAll('#piyasa-gruplari table').length === 4",
                                timeout=60_000)

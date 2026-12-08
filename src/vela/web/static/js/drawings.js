@@ -11,6 +11,9 @@
 // kaymaz); boş yerde grafik eskisi gibi kayar. Noktalar mumun zamanına ve serbest fiyata bağlıdır
 // (drawing-geometry.js). Çizimler sembol başına sunucuya kaydedilir (/api/drawings).
 //
+// 08.12 (Yağız): çizgi türü (düz, kesik, noktalı) ve saydamlık da üstteki küçük çubuktan değişir; dikdörtgen
+// varsayılan olarak kesik çizgiyle çizilir.
+//
 // Testler için #grafik üzerinde: data-cizim-sayisi, data-secili-cizim, data-cizim-araci, data-cizimler-gizli,
 // data-hacim-profilleri ({çizim kimliği: {mum, toplam}}).
 
@@ -64,6 +67,16 @@ const HORIZONTAL = new Set(['yatay', 'yatay-isin']);
 const NO_HANDLES = new Set(['yatay', 'dikey']); // bütün genişlikte/yükseklikte: uç noktası gösterilmez
 export const PALETTE = ['#2962ff', '#26a69a', '#ef5350', '#f5d27a', '#ff9800', '#9c27b0', '#d6d6d6', '#ffffff'];
 export const WIDTHS = [1, 2, 3, 4];
+export const STYLES = ['duz', 'kesik', 'noktali'];
+export const OPACITIES = [1, 0.75, 0.5, 0.25];
+const defaultStyle = (type) => (type === 'dikdortgen' ? 'kesik' : 'duz');
+
+/** Çizgi türünün kesik deseni (kalınlıkla büyür); düz çizgide boş. */
+export function dashPattern(style, width) {
+  if (style === 'kesik') return [4 + 2 * width, 3 + width];
+  if (style === 'noktali') return [width, 2 + width];
+  return [];
+}
 
 const ratioFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 });
 const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -439,9 +452,16 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     for (const shape of shapes) {
       const selected = shape.id === state.selected || shape.id === '__onizleme';
       context.save();
-      const base = shape.source?.width ?? defaultWidth(shape.source?.type ?? shape.type);
+      const type = shape.source?.type ?? shape.type;
+      const base = shape.source?.width ?? defaultWidth(type);
       context.lineWidth = selected ? base + 0.5 : base;
+      const style = shape.source?.style ?? defaultStyle(type);
+      context.setLineDash(dashPattern(style, base));
+      if (style === 'noktali') context.lineCap = 'round';
+      context.globalAlpha = shape.source?.opacity ?? 1;
       drawShape(context, shape, width, height);
+      context.setLineDash([]);
+      context.globalAlpha = 1; // seçim tutamaçları her zaman tam görünür
       if (selected && shape.type === 'metin') {
         const box = shape.box;
         context.strokeStyle = '#8f8f8f';
@@ -518,9 +538,11 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   function payload() {
-    return state.drawings.map(({ id, type, color, points, text, width }) => {
+    return state.drawings.map(({ id, type, color, points, text, width, style, opacity }) => {
       const item = type === 'metin' ? { id, type, color, points, text } : { id, type, color, points };
       if (width !== undefined && type !== 'metin') item.width = width;
+      if (style !== undefined && type !== 'metin') item.style = style;
+      if (opacity !== undefined) item.opacity = opacity;
       return item;
     });
   }
@@ -678,6 +700,15 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       button.setAttribute('aria-pressed', String(Number(button.dataset.kalinlik) === width));
       button.disabled = drawing.type === 'metin';
     }
+    const style = drawing.style ?? defaultStyle(drawing.type);
+    for (const button of styleBar.querySelectorAll('[data-cizgi-turu]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.cizgiTuru === style));
+      button.disabled = drawing.type === 'metin';
+    }
+    const opacity = drawing.opacity ?? 1;
+    for (const button of styleBar.querySelectorAll('[data-saydamlik]')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.saydamlik) === opacity));
+    }
   }
 
   function restyle(change) {
@@ -724,6 +755,12 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     }
     for (const button of styleBar.querySelectorAll('[data-kalinlik]')) {
       button.addEventListener('click', () => restyle({ width: Number(button.dataset.kalinlik) }));
+    }
+    for (const button of styleBar.querySelectorAll('[data-cizgi-turu]')) {
+      button.addEventListener('click', () => restyle({ style: button.dataset.cizgiTuru }));
+    }
+    for (const button of styleBar.querySelectorAll('[data-saydamlik]')) {
+      button.addEventListener('click', () => restyle({ opacity: Number(button.dataset.saydamlik) }));
     }
     styleBar.querySelector('#cizim-stili-sil')?.addEventListener('click', () => {
       if (state.selected && !state.locked) remove(state.selected);

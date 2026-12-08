@@ -1,4 +1,4 @@
-"""Yerleşik 14 teknik göstergenin kayıt sistemine eklenmesi (G-064)."""
+"""Yerleşik teknik göstergelerin kayıt sistemine eklenmesi (G-064; 08.12: ek göstergeler)."""
 
 import pandas as pd
 
@@ -168,3 +168,110 @@ register(IndicatorDef(
     levels=(),
     title="On-Balance Volume"
 ))
+
+
+# --- 08.12 (Yağız): ek göstergeler (vela.indicators.extra) ---------------------------------------------
+
+from vela.indicators import extra  # noqa: E402
+
+_WINDOW = lambda default, least=1, most=500: {  # noqa: E731
+    "type": "int", "min": least, "max": most, "step": 1, "default": default}
+
+register(IndicatorDef(
+    name="wma",
+    func=lambda prices, window=20: pd.DataFrame({"wma": extra.wma(prices["close"], window)}),
+    param_specs={"window": _WINDOW(20)}, outputs=["wma"], display="fiyat",
+    title="Ağırlıklı Hareketli Ortalama"))
+
+register(IndicatorDef(
+    name="hma",
+    func=lambda prices, window=20: pd.DataFrame({"hma": extra.hma(prices["close"], window)}),
+    param_specs={"window": _WINDOW(20, 2)}, outputs=["hma"], display="fiyat",
+    title="Hull Hareketli Ortalaması"))
+
+register(IndicatorDef(
+    name="dema",
+    func=lambda prices, window=20: pd.DataFrame({"dema": extra.dema(prices["close"], window)}),
+    param_specs={"window": _WINDOW(20)}, outputs=["dema"], display="fiyat",
+    title="Çift Üstel Hareketli Ortalama (DEMA)"))
+
+register(IndicatorDef(
+    name="tema",
+    func=lambda prices, window=20: pd.DataFrame({"tema": extra.tema(prices["close"], window)}),
+    param_specs={"window": _WINDOW(20)}, outputs=["tema"], display="fiyat",
+    title="Üçlü Üstel Hareketli Ortalama (TEMA)"))
+
+register(IndicatorDef(
+    name="vwma",
+    func=lambda prices, window=20: pd.DataFrame({"vwma": extra.vwma(prices["close"], prices["volume"], window)}),
+    param_specs={"window": _WINDOW(20)}, outputs=["vwma"], display="fiyat",
+    title="Hacim Ağırlıklı Hareketli Ortalama"))
+
+register(IndicatorDef(
+    name="psar",
+    func=lambda prices, step=0.02, max_step=0.2: pd.DataFrame(
+        {"psar": extra.psar(prices["high"], prices["low"], step, max_step)}),
+    param_specs={
+        "step": {"type": "float", "min": 0.001, "max": 0.5, "step": 0.001, "default": 0.02},
+        "max_step": {"type": "float", "min": 0.01, "max": 1.0, "step": 0.01, "default": 0.2},
+    },
+    outputs=["psar"], display="fiyat", title="Parabolik SAR"))
+
+register(IndicatorDef(
+    name="supertrend",
+    func=lambda prices, window=10, mult=3.0: pd.DataFrame(
+        {"supertrend": extra.supertrend(prices["high"], prices["low"], prices["close"], window, mult)}),
+    param_specs={"window": _WINDOW(10, 1, 200),
+                 "mult": {"type": "float", "min": 0.1, "max": 10.0, "step": 0.1, "default": 3.0}},
+    outputs=["supertrend"], display="fiyat", title="Supertrend"))
+
+register(IndicatorDef(
+    name="mfi",
+    func=lambda prices, window=14: pd.DataFrame(
+        {"mfi": extra.mfi(prices["high"], prices["low"], prices["close"], prices["volume"], window)}),
+    param_specs={"window": _WINDOW(14, 1, 200)}, outputs=["mfi"], display="panel", levels=(20, 80),
+    title="Para Akışı Endeksi (MFI)"))
+
+register(IndicatorDef(
+    name="cmf",
+    func=lambda prices, window=20: pd.DataFrame(
+        {"cmf": extra.cmf(prices["high"], prices["low"], prices["close"], prices["volume"], window)}),
+    param_specs={"window": _WINDOW(20, 1, 200)}, outputs=["cmf"], display="panel", levels=(0,),
+    title="Chaikin Para Akışı"))
+
+register(IndicatorDef(
+    name="roc",
+    func=lambda prices, window=12: pd.DataFrame({"roc": extra.roc(prices["close"], window)}),
+    param_specs={"window": _WINDOW(12, 1, 200)}, outputs=["roc"], display="panel", levels=(0,),
+    title="Değişim Oranı (ROC)"))
+
+register(IndicatorDef(
+    name="momentum",
+    func=lambda prices, window=10: pd.DataFrame({"momentum": extra.momentum(prices["close"], window)}),
+    param_specs={"window": _WINDOW(10, 1, 200)}, outputs=["momentum"], display="panel", levels=(0,),
+    title="Momentum"))
+
+register(IndicatorDef(
+    name="stoch_rsi",
+    func=lambda prices, window=14, stoch_window=14, k=3, d=3: extra.stoch_rsi(prices["close"], window, stoch_window, k, d),
+    param_specs={"window": _WINDOW(14, 2, 200), "stoch_window": _WINDOW(14, 1, 200),
+                 "k": _WINDOW(3, 1, 50), "d": _WINDOW(3, 1, 50)},
+    outputs=["k", "d"], display="panel", levels=(20, 80), title="Stokastik RSI"))
+
+register(IndicatorDef(
+    name="aroon",
+    func=lambda prices, window=25: extra.aroon(prices["high"], prices["low"], window),
+    param_specs={"window": _WINDOW(25, 1, 200)}, outputs=["aroon_up", "aroon_down"], display="panel",
+    levels=(30, 70), title="Aroon"))
+
+register(IndicatorDef(
+    name="awesome",
+    func=lambda prices, fast=5, slow=34: pd.DataFrame({"hist": extra.awesome(prices["high"], prices["low"], fast, slow)}),
+    param_specs={"fast": _WINDOW(5, 1, 200), "slow": _WINDOW(34, 1, 200)}, outputs=["hist"], display="panel",
+    levels=(0,), title="Awesome Oscillator"))
+
+register(IndicatorDef(
+    name="stddev",
+    func=lambda prices, window=20: pd.DataFrame({"stddev": extra.stddev(prices["close"], window)}),
+    param_specs={"window": _WINDOW(20, 2, 500)}, outputs=["stddev"], display="panel",
+    title="Standart Sapma"))

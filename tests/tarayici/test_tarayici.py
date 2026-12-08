@@ -3,7 +3,7 @@
 
 def open_scanner(app):
     app.open()
-    app.page.click("#sayfa-tarayici")
+    app.open_market("tarayici")
     assert app.page.is_visible("#tarayici") and not app.page.is_visible("#grafik")
     app._wait("() => document.querySelectorAll('#tarama-evren option').length > 0", None, 10_000,
               "Evren listesi gelmedi")

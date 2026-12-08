@@ -154,3 +154,32 @@ def test_list_rows_show_last_price_and_daily_change(app):
     app.page.click("#listeyi-sil")
     app.page.click("#listeyi-sil")
     assert app.problems == []
+
+
+# --- 08.12 (Yağız): sütun çizgileri; endeks seçimi ile "+ Yeni liste" düğmesi ayrı görünür ------------
+
+
+def test_watchlist_has_column_lines_and_distinct_new_list_button(app):
+    app.open()
+    app.page.wait_for_selector(ROWS)
+    style = "([sel, prop]) => getComputedStyle(document.querySelector(sel))[prop]"
+    # Son ve Günlük sütunlarının solunda çizgi (satırda ve başlıkta).
+    for selector in (f"{ROWS} .fiyat", f"{ROWS} .degisim", ".liste-baslik .son-baslik", ".liste-baslik .degisim-baslik"):
+        assert app.page.evaluate(style, [selector, "borderLeftWidth"]) == "1px", selector
+    # "+ Yeni liste" düğmesi endeks düğmelerinden farklı: kenar rengi ve yazı ağırlığı başka.
+    chip_border = app.page.evaluate(style, ['#liste-secimi button[aria-pressed="false"]', "borderColor"])
+    new_border = app.page.evaluate(style, ["#yeni-liste", "borderColor"])
+    assert chip_border != new_border
+    assert app.page.evaluate(style, ["#yeni-liste", "fontWeight"]) in ("600", "700", "bold")
+    assert app.page.inner_text("#yeni-liste").startswith("+")
+    # Sütun çizgisi satırın tam yüksekliğinde: satırlar arasında kopmaz (08.12, Yağız).
+    assert app.page.evaluate("""() => [...document.querySelectorAll('#sembol-listesi li[data-sembol]')].every((li) => {
+      const row = li.querySelector('button').getBoundingClientRect();
+      const cell = li.querySelector('.fiyat').getBoundingClientRect();
+      return Math.abs(cell.top - row.top) < 1 && Math.abs(cell.bottom - row.bottom) < 1;
+    })""")
+    assert app.page.evaluate(style, [f"{ROWS} .ad", "textOverflow"]) == "ellipsis"  # uzun ad yine "…" ile kesilir
+    # Kendi listem endeks düğmelerinden ayrı renkte.
+    create_list(app, "Benim")
+    assert app.page.get_attribute('#liste-secimi button[aria-pressed="true"]', "class") == "kullanici-listesi"
+    assert app.problems == []

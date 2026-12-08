@@ -23,7 +23,7 @@ def test_workshop_groups_three_pages_under_one_heading(app):
     app.page.click("#sayfa-atolye")  # son açılan alt sayfa hatırlanır
     app.page.wait_for_selector("#ileri", state="visible")
 
-    app.page.click("#sayfa-piyasa")  # atölye dışı sayfada alt başlıklar gizlenir
+    app.open_market("piyasa")  # atölye dışı sayfada alt başlıklar gizlenir
     app.page.wait_for_selector("#piyasa", state="visible")
     assert app.page.is_hidden("#atolye-sekmeleri")
     assert app.page.get_attribute("#sayfa-atolye", "aria-pressed") == "false"

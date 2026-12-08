@@ -177,3 +177,60 @@ def test_indicator_settings_defaults_cancel_and_duplicates(app):
     text = app.page.inner_text("#gosterge-listesi")
     assert "(50)" in text and "(20)" in text
     assert app.problems == []
+
+
+# --- 08.12 (Yağız): menüde "Kendin yap" en üstte, arama kutusu, daha fazla gösterge ------------------------
+
+
+def menu_names(app):
+    items = app.page.locator('#gosterge-menusu button[data-gosterge]:visible')
+    return [items.nth(i).get_attribute("data-gosterge") for i in range(items.count())]
+
+
+def test_menu_starts_with_custom_button_and_search_filters(app):
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    # İlk öğe "Kendin yap", hemen altında arama kutusu, arama odakta.
+    first = app.page.locator("#gosterge-menusu > *").first
+    assert first.get_attribute("id") == "gosterge-yaz"
+    assert app.page.evaluate("() => document.activeElement?.id") == "gosterge-ara"
+    names = menu_names(app)
+    for name in ("sma", "rsi", "supertrend", "psar", "mfi", "stoch_rsi", "aroon", "hma", "vwma", "cmf"):
+        assert name in names
+    assert app.page.locator("#gosterge-menusu .menu-grup-basligi").count() >= 4  # gruplar
+
+    app.page.fill("#gosterge-ara", "süper")  # Türkçe harf, büyük-küçük fark etmez
+    assert menu_names(app) == ["supertrend"]
+    app.page.fill("#gosterge-ara", "hacim")  # grup adı da aranır
+    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma"}
+    app.page.fill("#gosterge-ara", "ortalama")
+    filtered = menu_names(app)
+    assert "sma" in filtered and "ema" in filtered and "rsi" not in filtered
+    app.page.fill("#gosterge-ara", "yokböylebirşey")
+    assert menu_names(app) == []
+    assert "bulunamadı" in app.page.inner_text("#gosterge-menusu").lower()
+
+    # Enter: süzülen ilk gösterge eklenir, menü kapanır.
+    app.page.fill("#gosterge-ara", "supertrend")
+    app.page.press("#gosterge-ara", "Enter")
+    app.page.wait_for_selector("#gosterge-menusu", state="hidden")
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Supertrend')")
+    # Menü yeniden açılınca arama temiz.
+    app.page.click("#gostergeler")
+    assert app.page.input_value("#gosterge-ara") == ""
+    assert len(menu_names(app)) > 20
+    assert app.problems == []
+
+
+def test_new_panel_indicator_is_drawn_in_its_own_pane(app):
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.click('button[data-gosterge="mfi"]')
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('MFI')")
+    app.page.click("#gostergeler")
+    app.page.click('button[data-gosterge="psar"]')
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Parabolik')")
+    assert app.page.get_attribute("#grafik", "data-bolme-sayisi") == "2"  # fiyat üstü
+    assert app.problems == []

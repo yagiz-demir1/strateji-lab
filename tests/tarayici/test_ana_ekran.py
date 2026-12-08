@@ -120,3 +120,38 @@ def test_address_with_unknown_symbol_falls_back_to_default(app):
     assert app.legend().startswith("THYAO.IS")
     assert app.page.evaluate("location.hash") == "#THYAO.IS/1w"
     assert app.problems == []
+
+
+def test_page_buttons_look_like_tabs(app):
+    """08.12 (Yağız): üstteki Tarayıcı / Piyasa / Haberler… düğmeleri Grafik ve Finansallar sekmeleri gibi görünür."""
+    app.open()
+    style = "([sel, prop]) => getComputedStyle(document.querySelector(sel))[prop]"
+    tab = app.page.evaluate(style, ["#sekme-grafik", "borderBottomColor"])
+    assert app.page.evaluate(style, ["#sayfa-piyasa-bakisi", "backgroundColor"]) == "rgba(0, 0, 0, 0)"
+    app.page.click("#sayfa-piyasa-bakisi")
+    app.page.wait_for_function("() => document.getElementById('sayfa-piyasa-bakisi').getAttribute('aria-pressed') === 'true'")
+    assert app.page.evaluate(style, ["#sayfa-piyasa-bakisi", "borderBottomColor"]) == tab  # seçili sekmenin alt çizgisi
+    assert app.page.evaluate(style, ["#sayfa-piyasa-bakisi", "backgroundColor"]) == "rgba(0, 0, 0, 0)"
+    assert app.page.evaluate(style, ["#sayfa-atolye", "borderBottomColor"]) != tab
+    assert app.problems == []
+
+
+def test_market_group_has_overview_and_scanner_subpages(app):
+    """08.12 (Yağız): üstte tek "Piyasa bakışı"; altında Genel bakış (eski Piyasa) ve Tarayıcı."""
+    app.open()
+    assert app.page.is_hidden("#piyasa-sekmeleri")
+    assert app.page.locator(".ust > #sayfa-tarayici").count() == 0  # üst çubukta artık ayrı Tarayıcı düğmesi yok
+    app.page.click("#sayfa-piyasa-bakisi")  # ilk açılış: genel bakış
+    app.page.wait_for_selector("#piyasa", state="visible")
+    assert app.page.is_visible("#piyasa-sekmeleri")
+    assert app.page.inner_text("#sayfa-piyasa") == "Genel bakış"
+    assert app.page.get_attribute("#sayfa-piyasa", "aria-pressed") == "true"
+    app.page.click("#sayfa-tarayici")
+    app.page.wait_for_selector("#tarayici", state="visible")
+    assert app.page.is_hidden("#piyasa") and app.page.is_visible("#piyasa-sekmeleri")
+    app.page.click("#sayfa-piyasa-bakisi")  # başlık açıkken basılırsa grafiğe döner
+    app.page.wait_for_selector("#grafik", state="visible")
+    assert app.page.is_hidden("#piyasa-sekmeleri")
+    app.page.click("#sayfa-piyasa-bakisi")  # son açılan alt sayfa hatırlanır
+    app.page.wait_for_selector("#tarayici", state="visible")
+    assert app.problems == []

@@ -239,7 +239,7 @@ a:hover { color: #ffffff; }
   padding: 4px 6px; background: var(--kontrol); border: 1px solid #3a3a3a; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 .cizim-stili[hidden] { display: none; }
-.cizim-stili .renkler, .cizim-stili .kalinliklar { display: flex; gap: 4px; }
+.cizim-stili .renkler, .cizim-stili .kalinliklar, .cizim-stili .cizgi-turleri, .cizim-stili .saydamliklar { display: flex; gap: 4px; }
 .cizim-stili .renk { width: 18px; height: 18px; padding: 0; border: 1px solid #555; border-radius: 3px; cursor: pointer; }
 .cizim-stili .renk[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 1px; }
 .cizim-stili .kalinlik { width: 26px; height: 22px; display: flex; align-items: center; justify-content: center; padding: 0 4px; color: var(--ikincil); background: transparent; border: 0; border-radius: 3px; cursor: pointer; }
@@ -248,6 +248,10 @@ a:hover { color: #ffffff; }
 .cizim-stili .kalinlik:hover, .cizim-stili .kalinlik[aria-pressed="true"] { color: #fff; background: var(--kenar); }
 .cizim-stili .kalinlik:disabled { opacity: 0.3; cursor: not-allowed; }
 .cizim-stili-ayirici { width: 1px; align-self: stretch; background: #3a3a3a; }
+/* 08.12: çizgi türü ve görünürlük (saydamlık): kare, içi o oranda dolu */
+.cizim-stili .cizgi-turu svg { width: 18px; stroke-width: 2; }
+.cizim-stili .saydamlik { width: 22px; }
+.cizim-stili .saydamlik span { width: 12px; height: 12px; border-radius: 2px; background: #fff; outline: 1px solid #666; }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
@@ -521,6 +525,12 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .editor-ust select { padding: 5px 8px; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; }
 .menu .menu-ayirici { height: 1px; margin: 4px 0; background: var(--kenar); }
 .menu button.menu-ozel { color: var(--ikincil); }
+/* Gösterge menüsü (08.12): Kendin yap en üstte, arama, gruplar */
+#gosterge-menusu { min-width: 260px; max-height: min(70vh, 560px); }
+#gosterge-menusu #gosterge-yaz { color: #fff; font-weight: 500; border-bottom: 1px solid var(--kenar); }
+.menu .menu-arama { display: block; width: calc(100% - 16px); margin: 6px 8px; padding: 5px 8px; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; font-size: 12px; }
+.menu .menu-grup-basligi { padding: 6px 14px 2px; color: var(--soluk); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+.menu .menu-bos { padding: 8px 14px; color: var(--soluk); font-size: 12px; }
 
 /* Piyasa özeti sayfası (06.12) */
 .faiz-kartlari { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -638,3 +648,31 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #portfoy-korelasyon td.portfoy-korelasyon-hucre { text-align: center; min-width: 48px; }
 .portfoy-grafigi { flex: 0 0 220px; min-height: 220px; border: 1px solid var(--kenar); }
 .portfoy-grafigi[hidden] { display: none; }
+
+/* İzleme listesi (08.12, Yağız): sütunlar arasında çizgi; üstteki endeks seçimi ile "+ Liste" düğmesi ayrı görünür */
+.liste-secimi { gap: 4px 3px; padding: 8px 10px; border-bottom: 1px solid var(--izgara); }
+.liste-secimi button { border-radius: 4px; }
+.liste-secimi button.kullanici-listesi { border-color: #5a4b1f; color: var(--vurgu); }
+.liste-secimi button.kullanici-listesi[aria-pressed="true"] { color: #0b0b0b; }
+.liste-secimi button.yeni-liste { margin-left: auto; padding: 3px 10px; border: 1px solid var(--vurgu); border-radius: 12px; color: var(--vurgu); background: rgba(245, 210, 122, 0.08); font-weight: 600; }
+.liste-secimi button.yeni-liste:hover { background: rgba(245, 210, 122, 0.2); }
+.liste-baslik, .sembol-listesi li > button { display: grid; grid-template-columns: 66px minmax(0, 1fr) 68px 58px; gap: 0; align-items: baseline; padding: 0; }
+.liste-baslik { padding: 4px 0; }
+.liste-baslik > span, .sembol-listesi li > button > span { padding: 0 8px; border-left: 1px solid var(--izgara); min-width: 0; }
+.liste-baslik > span:first-child, .sembol-listesi li > button > span:first-child { padding-left: 12px; border-left: 0; }
+.liste-baslik .bosluk { display: block; flex: none; }
+.liste-baslik .son-baslik, .liste-baslik .degisim-baslik { text-align: right; min-width: 0; }
+.sembol-listesi li > button { padding: 6px 0; }
+.sembol-listesi .ad { border-left: 0 !important; padding-left: 0 !important; }
+/* 08.12 (Yağız): sütun çizgileri satır satır kopuk değil, yukarıdan aşağı kesintisiz: çizgi hücrenin tam yüksekliğinde */
+.liste-baslik, .sembol-listesi li > button { align-items: stretch; padding: 0; }
+.liste-baslik > span { padding-top: 4px; padding-bottom: 4px; }
+.sembol-listesi li > button > span { padding-top: 6px; padding-bottom: 6px; line-height: 18px; }
+.sembol-listesi li > button { padding: 0; }
+.sembol-listesi .ad { padding-left: 0 !important; }
+.sembol-listesi .fiyat, .sembol-listesi .degisim { min-width: 0; }
+
+/* Üst çubuktaki sayfa düğmeleri (08.12, Yağız): Grafik / Finansallar sekmeleri gibi görünür, yeri değişmez */
+.ust > .dugme[id^="sayfa-"] { padding: 6px 10px; color: var(--soluk); background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+.ust > .dugme[id^="sayfa-"]:hover { color: #fff; background: transparent; }
+.ust > .dugme[id^="sayfa-"][aria-pressed="true"] { color: #fff; background: transparent; border-bottom-color: var(--vurgu); }
