@@ -107,11 +107,42 @@ def test_verdict_is_uncertain_when_confirmation_sample_is_small(tmp_path):
     assert res["verdict"] == "belirsiz"
 
 
+def test_chain_running_against_its_stated_direction_is_not_supported(tmp_path):
+    """B, A düştükten sonra düşmek yerine yükseliyorsa 'A↓ → B↓' zinciri desteklenmez; 'ters' diye işaretlenir."""
+    panel = _panel(link=-0.9, seed=6)
+    res = trials.evaluate(panel, SPEC, trials.Register(tmp_path / "d.jsonl"))
+    assert res["discovery"]["direct"]["lift"] < 0
+    assert res["verdict"] == "ters"
+
+
+def test_register_sees_rows_written_by_another_instance_and_skips_corrupt_lines(tmp_path):
+    path = tmp_path / "d.jsonl"
+    first, second = trials.Register(path), trials.Register(path)
+    first.add({"spec": SPEC, "p_discovery": 0.01})
+    row = second.add({"spec": SPEC, "p_discovery": 0.02})
+    assert row["id"] == 2 and first.count() == 2
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write('{"spec": {"cau')  # yarım kalmış satır
+    again = trials.Register(path)
+    assert again.count() == 2 and again.skipped == 1
+    assert again.add({"spec": SPEC, "p_discovery": 0.03})["id"] == 3
+
+
+def test_fdr_table_shows_todays_verdict_when_later_trials_change_it(tmp_path):
+    register = trials.Register(tmp_path / "d.jsonl")
+    register.add({"spec": SPEC, "p_discovery": 0.03, "verdict": "destekleniyor"})
+    for seed in range(40):
+        register.add({"spec": SPEC, "p_discovery": 0.2 + seed * 0.01, "verdict": "desteklenmiyor"})
+    first = trials.fdr_table(register)[0]
+    assert first["verdict"] == "destekleniyor" and first["verdict_now"] == "desteklenmiyor"
+
+
 def test_record_is_json_and_has_the_warning(tmp_path):
     panel = _panel(link=0.9, seed=2)
     register = trials.Register(tmp_path / "d.jsonl")
     res = trials.evaluate(panel, SPEC, register, source="gemini")
     text = json.dumps(res)
-    assert "nedensellik" in res["note"].lower()
+    assert "nedensellik" in res["note"].lower() and "düzeltildi" in res["note"]
     assert register.all()[-1]["source"] == "gemini" and register.all()[-1]["verdict"] == res["verdict"]
-    assert '"NaN"' not in text
+    json.dumps(res, allow_nan=False)  # NaN kalmış olsa hata verirdi
+    assert "NaN" not in text
