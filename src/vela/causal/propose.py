@@ -1,0 +1,308 @@
+"""Gemini ile nedensellik zinciri önerisi (G-144, nedensellik 5. parça).
+
+Yağız'ın seçimi: sadece mevcut Gemini istemcisi (`research/gemini.py`), Claude API yok. Model **önerir**, istatistik
+motoru **karar verir**:
+1. İstemde sadece izinli sütunlar listelenir (`allowed_columns`): sektör serileri, endeks/emtia/döviz/tahvil, dış seriler
+   (faiz, enflasyon, reel faiz) ve takvim olayları (sadece neden). Hisse sütunları sadece `allow_stocks=True` ile
+   (açık soru); otomatik öneride hiç yoktur.
+2. Model her zincir için bir **mekanizma** (neden böyle olmalı) yazar; zincir JSON olarak okunur ve doğrulanır
+   (`parse_chains`). Geçersiz ya da daha önce denenmiş zincir reddedilir ve deneme sayılmaz (hiç ölçülmedi).
+3. Geçerli her öneri `trials.evaluate(source="gemini")` ile ölçülür: kayda girer ve FDR ailesini büyütür.
+4. **Bulaşma:** model geçmiş piyasayı eğitiminden biliyor olabilir; geçmişte "bulunan" bağ ezberden gelebilir. Bu yüzden
+   sonuç `contaminated` işaretlenir ve her öneri ayrıca ileri test kaydına (`forward.ForwardLog`) girer: asıl sınav
+   kayıttan sonraki olaylardır.
+5. Modele gösterilen geçmiş sadece **bulma dönemi** sonuçlarıdır (p, n). Doğrulama p-değeri ve hüküm gösterilmez:
+   model doğrulama sonucuna göre tarif değiştirirse doğrulama dönemi tek kullanımlık olmaktan çıkar.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Callable
+
+import pandas as pd
+
+from vela.causal import chain, forward, sectors, trials
+
+MAX_COUNT = 5
+MAX_LAG = 20
+MAX_MECHANISM = 500
+EXTERNAL_PREFIXES = ("faiz:", "enflasyon:", "reel:")
+NON_STOCK = {"endeks": "Endeksler", "emtia": "Emtialar", "doviz": "Döviz", "tahvil": "Tahvil getirileri"}
+JSON_BLOCK = re.compile(r"```[ \t]*(?:json)?[ \t]*\n?(.*?)```", re.S | re.I)
+CONTAMINATION = ("Model geçmiş piyasayı eğitiminden biliyor olabilir: geçmişteki sonuç ezberden gelmiş olabilir. "
+                 "Asıl sınav ileri test kaydıdır (sadece kayıttan sonraki olaylar).")
+
+Guide = dict[str, list[tuple[str, str]]]
+
+
+def _label(row) -> str:
+    name = getattr(row, "name", None)
+    return name if isinstance(name, str) and name.strip() else str(row.symbol)
+
+
+def allowed_columns(panel: pd.DataFrame, symbols: pd.DataFrame | None = None, *, allow_stocks: bool = False) -> Guide:
+    """{grup başlığı: [(sütun, açıklama)]}: istemde gösterilen ve zincirde kabul edilen sütunlar (tabloda olanlar)."""
+    columns = set(panel.columns)
+    guide: Guide = {}
+    sector_cols = sectors.sector_columns(panel)
+    if sector_cols:
+        guide["Sektörler (eşit ağırlıklı)"] = [(c, c[len(sectors.PREFIX):]) for c in sector_cols]
+    if symbols is not None:
+        for kind, title in NON_STOCK.items():
+            rows = symbols[symbols["asset_class"] == kind]
+            items = [(f"close:{r.symbol}", _label(r)) for r in rows.itertuples(index=False)
+                     if f"close:{r.symbol}" in columns]
+            if items:
+                guide[title] = items
+        if allow_stocks:
+            rows = symbols[symbols["asset_class"] == "hisse"]
+            items = [(f"close:{r.symbol}", _label(r)) for r in rows.itertuples(index=False)
+                     if f"close:{r.symbol}" in columns]
+            if items:
+                guide["Hisseler"] = items
+    external = [(c, c) for c in panel.columns if c.startswith(EXTERNAL_PREFIXES)]
+    if external:
+        guide["Dış seriler (o gün bilinen değer; fark ölçülür)"] = external
+    events = [(c, c[len("olay:"):]) for c in panel.columns if c.startswith("olay:")]
+    if events:
+        guide["Takvim olayları (sadece neden olabilir)"] = events
+    return guide
+
+
+def stock_columns(symbols: pd.DataFrame) -> set[str]:
+    """Hisse sütunları: otomatik öneride reddedilir (sebep "hisse" diye yazılır)."""
+    return {f"close:{s}" for s in symbols.loc[symbols["asset_class"] == "hisse", "symbol"]}
+
+
+def _names(guide: Guide) -> set[str]:
+    return {column for items in guide.values() for column, _ in items}
+
+
+def history(register: trials.Register, limit: int = 30) -> list[dict]:
+    """Modele gösterilecek önceki Gemini önerileri: sadece mekanizma, tarif ve bulma dönemi p / n."""
+    rows = [r for r in register.all() if r.get("source") == "gemini"][-limit:]
+    return [{"label": r.get("label"), "spec": r.get("spec"), "p_discovery": r.get("p_discovery"),
+             "n_discovery": r.get("n_discovery")} for r in rows]
+
+
+def _history_lines(items: list[dict]) -> str:
+    if not items:
+        return "Henüz öneri yok."
+    lines = []
+    for number, item in enumerate(items, 1):
+        spec = item.get("spec") or {}
+        path = " → ".join([str((spec.get("cause") or {}).get("column"))] +
+                          [f"{s.get('column')} {s.get('direction')}" for s in spec.get("steps") or []])
+        p = item.get("p_discovery")
+        p_text = "ölçülemedi" if p is None else f"{p:.4g}"
+        lines.append(f"{number}. {item.get('label')}: {path} (2000–2017 p={p_text}, n={item.get('n_discovery')})")
+    return "\n".join(lines)
+
+
+FORMAT = """Cevap biçimi: tek bir ```json bloğunda zincir listesi. Örnek:
+
+```json
+[{"mechanism": "Petrol düşünce cari açık daralır, TL güçlenir; ithal girdisi yüksek sektörün maliyeti düşer",
+  "cause": {"column": "close:BZ=F", "direction": "down"},
+  "steps": [{"column": "close:USDTRY=X", "direction": "down", "lag": [1, 1]},
+            {"column": "close:sektor:BIST/Ulaştırma", "direction": "up", "lag": [1, 3]}]}]
+```
+
+- cause: zinciri başlatan olay. Kapanış ve dış seride "direction" yönündeki son 1 yılın en uç %10 günü (eşik sadece
+  geçmişten); "olay:" sütununda olayın açıklandığı gün. İsteğe bağlı: "quantile" (0.01–0.5), "window" (60–1000 gün).
+- steps: 2–5 adım. Her adım bir önceki adımdan sonraki "lag": [a, b] iş günü penceresinde (1 ≤ a ≤ b ≤ 20) sütunun
+  "direction" ("up"/"down") yönünde hareketi. İsteğe bağlı "market": kapanıştan çıkarılacak endeks sütunu.
+- Sadece aşağıdaki listedeki sütunları kullan; "olay:" sütunları sadece cause olabilir.
+- Kapanışlar temettü ve bölünme düzeltilmiştir: fiyat düzeyi kuralı yok, sadece getiri yönü.
+- mechanism: neden böyle olmalı, ekonomik gerekçe (tek cümle, Türkçe). Gerekçesiz zincir önerme.
+"""
+
+
+def build_prompt(request: str, guide: Guide, past: list[dict], count: int) -> str:
+    """Modelin göreceği istem (Türkçe)."""
+    columns = "\n".join(f"{title}:\n" + "\n".join(f"- {c} ({desc})" for c, desc in items)
+                        for title, items in guide.items())
+    return f"""Sen bir makroekonomi ve piyasa araştırmacısısın. Kullanıcının sorusuna uygun, ekonomik mekanizması olan
+nedensellik zincirleri öneriyorsun. Önerilerini bir istatistik motoru ölçecek: her öneri 2000–2017'de bulunur, sonra
+hiç değiştirilmeden sonraki yıllarda doğrulanır; bütün öneriler çoklu deneme düzeltmesinden geçer (ne kadar çok öneri,
+o kadar sıkı eşik). Bu yüzden az sayıda, gerekçesi güçlü ve birbirinden farklı zincir öner; aynı fikri gecikme ya da
+yön değiştirerek tekrarlama. Geçmişte gördüğün belirli bir fiyat hareketini ezberden yazma: mekanizmayı düşün.
+
+Kullanıcının sorusu: {request}
+
+{FORMAT}
+Kullanılabilir sütunlar:
+{columns}
+
+Önceki öneriler (sadece 2000–2017 sonucu):
+{_history_lines(past)}
+
+Görev: {count} yeni zincir öner.
+"""
+
+
+def _reject(item, reason: str) -> dict:
+    return {"chain": item, "reason": reason}
+
+
+def normalize(item: dict, allowed: set[str] | None = None, stock_columns: set[str] | None = None) -> dict:
+    """Model cevabındaki bir zinciri motorun tarifine çevirir. Döner: {"spec", "mechanism"}; hatada ValueError."""
+    if not isinstance(item, dict):
+        raise ValueError("zincir bir JSON nesnesi değil")
+    mechanism = str(item.get("mechanism") or "").strip()
+    if not mechanism:
+        raise ValueError("mekanizma yok")
+    cause, steps = item.get("cause"), item.get("steps")
+    if not isinstance(cause, dict) or not isinstance(steps, list):
+        raise ValueError("cause ve steps gerekli")
+    if not chain.MIN_STEPS <= len(steps) <= chain.MAX_STEPS:
+        raise ValueError(f"zincir {chain.MIN_STEPS}–{chain.MAX_STEPS} adım olmalı ({len(steps)} adım)")
+
+    def check_column(column, role):
+        if not isinstance(column, str) or not column:
+            raise ValueError(f"{role}: sütun yok")
+        if stock_columns and column in stock_columns:
+            raise ValueError(f"{role}: {column} bir hisse; otomatik öneride sadece sektör düzeyi")
+        if allowed is not None and column not in allowed:
+            raise ValueError(f"{role}: {column} kullanılabilir sütunlarda yok")
+        return column
+
+    def check_direction(value, role):
+        if value not in ("up", "down"):
+            raise ValueError(f"{role}: yön 'up' ya da 'down' olmalı ({value!r})")
+        return value
+
+    column = check_column(cause.get("column"), "neden")
+    kind = cause.get("kind", "return")
+    if kind != "return":
+        raise ValueError("neden: sadece getiri olayı (kind='return'); düzeltilmiş fiyatta düzey kuralı yok")
+    try:
+        quantile = float(cause.get("quantile", 0.1))
+        window = int(cause.get("window", 252))
+    except (TypeError, ValueError):
+        raise ValueError("neden: quantile/window sayı olmalı") from None
+    if not 0.01 <= quantile <= 0.5 or not 60 <= window <= 1000:
+        raise ValueError("neden: quantile 0,01–0,5 ve window 60–1000 olmalı")
+    spec_cause = {"column": column, "direction": check_direction(cause.get("direction", "down"), "neden"),
+                  "quantile": quantile, "window": window, "kind": "return"}
+    if column.startswith("olay:"):
+        # Takvim olayı kendi bayrağıdır: yön, dilim ve pencere ölçümü değiştirmez; sabitlenir ki aynı zincir iki kez
+        # ayrı deneme sayılmasın.
+        spec_cause.update({"direction": "up", "quantile": 0.1, "window": 252})
+
+    spec_steps, seen = [], {column}
+    for number, raw in enumerate(steps, 1):
+        role = f"{number}. adım"
+        if not isinstance(raw, dict):
+            raise ValueError(f"{role}: JSON nesnesi değil")
+        step_column = check_column(raw.get("column"), role)
+        if step_column.startswith("olay:"):
+            raise ValueError(f"{role}: takvim olayı ({step_column}) sadece neden olabilir")
+        if step_column in seen:
+            raise ValueError(f"{role}: {step_column} zincirde tekrar ediyor")
+        seen.add(step_column)
+        lag = raw.get("lag", [1, 1])
+        if (not isinstance(lag, (list, tuple)) or len(lag) != 2 or not all(isinstance(v, int) for v in lag)
+                or not all(type(v) is int for v in lag) or not 1 <= lag[0] <= lag[1] <= MAX_LAG):
+            raise ValueError(f"{role}: gecikme [a, b] ve 1 ≤ a ≤ b ≤ {MAX_LAG} olmalı ({lag!r})")
+        market = raw.get("market") or None
+        if market is not None:
+            check_column(market, f"{role} endeksi")
+            if not (market.startswith("close:") and step_column.startswith("close:")):
+                raise ValueError(f"{role}: endeksten arındırma sadece kapanış sütunlarında")
+        spec_steps.append({"column": step_column, "direction": check_direction(raw.get("direction"), role),
+                           "lag": [int(lag[0]), int(lag[1])], "market": market, "threshold": 0.0})
+    return {"spec": {"cause": spec_cause, "steps": spec_steps}, "mechanism": mechanism[:MAX_MECHANISM]}
+
+
+def _key(spec: dict) -> str:
+    """Zincirin ölçümü belirleyen hâli: eksik varsayılanlar doldurulur (arama ve hipotez tarifleriyle aynı anahtar)."""
+    try:
+        spec = normalize({"mechanism": "-", "cause": spec.get("cause"), "steps": spec.get("steps")})["spec"]
+    except (ValueError, AttributeError):
+        pass
+    return json.dumps(spec, sort_keys=True, ensure_ascii=False)
+
+
+def _blocks(text: str) -> list[str]:
+    """Cevaptaki JSON metinleri: kod blokları; yoksa ilk "[" ile son "]" (ya da "{"…"}") arası."""
+    blocks = [b for b in JSON_BLOCK.findall(text or "") if b.strip()]
+    if blocks:
+        return blocks
+    for left, right in (("[", "]"), ("{", "}")):
+        start, end = (text or "").find(left), (text or "").rfind(right)
+        if 0 <= start < end:
+            return [text[start:end + 1]]
+    return []
+
+
+def parse_chains(text: str, guide: Guide, *, stock_columns: set[str] | None = None) -> tuple[list[dict], list[dict]]:
+    """Cevaptaki ```json bloklarından (geçerli zincirler, reddedilenler). Aynı cevapta tekrar eden zincir reddedilir."""
+    allowed = _names(guide)
+    chains, rejected, seen = [], [], set()
+    blocks = _blocks(text)
+    if not blocks:
+        return [], [_reject((text or "").strip()[:300], "cevapta JSON zincir listesi yok")]
+    for block in blocks:
+        try:
+            data = json.loads(block)
+        except ValueError as error:
+            rejected.append(_reject(block.strip()[:300], f"JSON okunamadı: {error}"))
+            continue
+        for item in data if isinstance(data, list) else [data]:
+            try:
+                parsed = normalize(item, allowed, stock_columns)
+            except ValueError as error:
+                rejected.append(_reject(item, str(error)))
+                continue
+            key = _key(parsed["spec"])
+            if key in seen:
+                rejected.append(_reject(item, "aynı cevapta tekrar eden zincir"))
+                continue
+            seen.add(key)
+            chains.append(parsed)
+    return chains, rejected
+
+
+def propose(panel: pd.DataFrame, request: str, ask: Callable[[str], str], register: trials.Register,
+            forward_log: forward.ForwardLog, *, count: int = 3, symbols: pd.DataFrame | None = None,
+            allow_stocks: bool = False, now: pd.Timestamp | None = None) -> dict:
+    """Modelden zincir ister, geçerlileri ölçer (deneme kaydı) ve ileri test kaydına alır.
+
+    `ask`: istemi alıp metin döndüren işlev (`GeminiProposer.ask`). `symbols` verilirse ve tabloda sektör serisi yoksa
+    sektör sütunları eklenir. `count` en çok `MAX_COUNT`; fazlası ölçülmeden reddedilir.
+    """
+    count = max(1, min(int(count), MAX_COUNT))
+    if symbols is not None and not sectors.sector_columns(panel):
+        panel = sectors.add_sector_series(panel, symbols)
+    guide = allowed_columns(panel, symbols, allow_stocks=allow_stocks)
+    stocks = stock_columns(symbols) if symbols is not None and not allow_stocks else None
+    prompt = build_prompt(request, guide, history(register), count)
+    text = ask(prompt)
+    chains, rejected = parse_chains(text, guide, stock_columns=stocks)
+
+    tried = {_key(r["spec"]) for r in register.all() if r.get("spec")}
+    start = forward.start_after(now)
+    results = []
+    for item in chains:
+        if _key(item["spec"]) in tried:
+            rejected.append(_reject(item["spec"], "bu zincir zaten denendi (yeni deneme sayılmaz)"))
+            continue
+        if len(results) >= count:
+            rejected.append(_reject(item["spec"], f"istenenden fazla öneri ({count}); ölçülmedi"))
+            continue
+        try:
+            result = trials.evaluate(panel, item["spec"], register, source="gemini", label=item["mechanism"])
+        except (KeyError, ValueError) as error:  # ölçülemedi (kayda girmeden önce düşer): deneme sayılmaz
+            rejected.append(_reject(item["spec"], f"ölçülemedi: {error}"))
+            continue
+        tried.add(_key(item["spec"]))
+        entry = forward_log.add_chain(item["spec"], source="gemini", label=item["mechanism"], trial_id=result["id"],
+                                      start=start)
+        result.update({"mechanism": item["mechanism"], "contaminated": True, "contamination_note": CONTAMINATION,
+                       "forward_id": entry["id"], "forward_start": start})
+        results.append(result)
+    return trials._clean({"request": request, "chains": results, "rejected": rejected, "forward_start": start,
+                          "note": "Model önerir, istatistik motoru karar verir. " + CONTAMINATION})
