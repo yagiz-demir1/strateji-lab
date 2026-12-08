@@ -150,3 +150,18 @@ def test_rule_builder_can_use_a_weekly_trend_filter(app):
               None, TIMEOUT, "Strateji testi bitmedi")
     assert "Haftalık trend filtresi" in app.page.inner_text("#strateji-ozet")
     assert app.problems == []
+
+
+def test_rule_builder_texts_are_plain_turkish_and_fields_are_dark(app):
+    """08.12 (Yağız): "window" yerine "Uzunluk", "seri" yerine "başka göstergeyle"; Strateji adı kutusu koyu."""
+    app.open()
+    app.page.click("#kural-kurucu")
+    app.page.wait_for_selector("#kural-penceresi[open]")
+    row = app.page.locator("#kural-giris-satirlari .kural-satiri").first
+    assert row.locator("label.param").first.inner_text().strip() == "Uzunluk"
+    assert "window" not in row.inner_text()
+    kinds = row.locator("select.sag-tur option").all_inner_texts()
+    assert kinds == ["bir sayıyla", "başka göstergeyle"]
+    background = app.page.eval_on_selector("#kural-adi", "(el) => getComputedStyle(el).backgroundColor")
+    assert background == "rgb(26, 26, 26)"  # --kontrol
+    assert "zaman dilimi" in app.page.inner_text("#kural-penceresi .pencere-not")
