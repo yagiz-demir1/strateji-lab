@@ -285,6 +285,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-141: Nedensellik zinciri: 2–5 adım, üç okuma (`causal/chain.py`, Yağız 08.12, nedensellik 2. parça)
+
+**Hedef:** "Petrol düştü → kur düştü → THY endeksten iyi gitti" gibi 2–5 adımlı bir zinciri hizalı tablodan üç okumayla ölçmek: adım adım, çarpım (Markov) ve doğrudan gözlenen yol; okumalar tutmuyorsa zinciri "şüpheli" işaretlemek.
+
+**Bitme şartı (test):** (`tests/test_causal_chain.py`)
+- Adım sayısı 2'den az ya da 5'ten çok ise hata
+- Ara düğümün olayı önceki adımın sonucunun pencere sonuna taşınmış hâlidir ve geleceğe bakmaz (D'den sonraki veri değişince D'ye kadarki olaylar aynı)
+- Gerçek (yöne bağlı) Markov zincirinde çarpım ile doğrudan okuma birbirine yakındır ve zincir şüpheli değildir; A'nın C'ye B'den geçmeyen ek yolu varsa doğrudan okuma çarpımdan yüksek çıkar ve zincir şüpheli olur
+- Doğrudan okumada her aşamada yolda kalan olay sayısı azalarak gider; bağ yoksa p > 0,05; az örnekte okuma "yetersiz"
+- Dış seri (faiz) düğüm olabilir (fark ölçülür); gecikmeler yol boyunca toplanır; sonuçta tarif ve "öngörü gücü nedensellik değildir" notu bulunur
+
+**Dokunulacak dosyalar:** `src/vela/causal/{__init__,chain,step}.py`, `tests/test_causal_chain.py`
+
+**Kapsam dışı:** Deneme sayacı ve FDR düzeltmesi, bulma/doğrulama dönemi (3. parça); sektör serileri ve arama (4. parça); yapay zeka önerisi; web sayfası.
+
 ## [x] G-140: Nedensellik tek adım motoru (`causal/step.py`, Yağız 08.12, nedensellik 1. parça)
 
 **Hedef:** Hizalı tablodan "X olayı olduktan sonra a–b gün içinde Y ne yaptı" sorusunu olasılık, taban oran, örnek sayısı, güven aralığı ve şans p-değeriyle cevaplamak; 2–5 adımlı zincirlerin yapı taşı.

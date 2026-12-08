@@ -60,6 +60,10 @@ def outcome(panel: pd.DataFrame, symbol: str, *, lag: tuple[int, int] = (1, 1), 
             threshold: float = 0.0, market: str | None = None) -> pd.Series:
     """D günü için: D+a−1 kapanışından D+b kapanışına getiri `direction` yönde `threshold`'u geçti mi.
 
+    `symbol` bir sembol ("THYAO.IS" → `close:THYAO.IS`) ya da tam sütun adı olabilir. Kapanışta getiri (oran),
+    dış seride (`faiz:`, `enflasyon:`, `reel:`) aynı penceredeki fark ölçülür (G-141: zincir düğümü dış seri olabilir).
+    Dış seriler tabloda her iş günü "o gün bilinen değer"dir; değişmeyen gün gerçek "değişmedi" gözlemidir (`event` gibi).
+    `market` sadece kapanış sütunlarıyla kullanılır.
     D+b günü sembolün işlem günü değilse (tatil) sonuç boş kalır; yoksa sıfır getiri "yükselmedi" sayılırdı.
     """
     start, end = lag
@@ -68,15 +72,21 @@ def outcome(panel: pd.DataFrame, symbol: str, *, lag: tuple[int, int] = (1, 1), 
     if direction not in ("up", "down"):
         raise ValueError("direction 'up' ya da 'down' olmalı")
 
-    def window_return(sym: str) -> pd.Series:
-        raw = panel[f"close:{sym}"]
-        close = raw.ffill(limit=5)
-        ret = close.shift(-end) / close.shift(-(start - 1)) - 1
-        return ret.where(raw.shift(-end).notna())  # pencere sonu işlem günü değilse (tatil) karar yok
+    def window_change(name: str) -> pd.Series:
+        column = name if ":" in name else f"close:{name}"
+        raw = panel[column]
+        if column.startswith("close:"):
+            close = raw.ffill(limit=5)
+            ret = close.shift(-end) / close.shift(-(start - 1)) - 1
+            return ret.where(raw.shift(-end).notna())  # pencere sonu işlem günü değilse (tatil) karar yok
+        series = raw.ffill()
+        return (series.shift(-end) - series.shift(-(start - 1))).where(series.shift(-(start - 1)).notna())
 
-    ret = window_return(symbol)
+    ret = window_change(symbol)
     if market:
-        ret = ret - window_return(market)
+        if (":" in symbol and not symbol.startswith("close:")) or (":" in market and not market.startswith("close:")):
+            raise ValueError("Endeksten arındırma sadece kapanış sütunlarında (oran ile fark toplanamaz)")
+        ret = ret - window_change(market)
     hit = ret > threshold if direction == "up" else ret < -threshold
     result = hit.astype("float64").where(ret.notna())
     result.attrs["span"] = end
