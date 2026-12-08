@@ -9,7 +9,7 @@ sembolde, parametre ızgarasının her kombinasyonuyla dener.
 - Her çalışan kombinasyon bir deneme sayılır (kaynak "ekran").
 - Hesap (`vela.validation.code_sweep.sweep_report`): kombinasyon tablosu, en iyinin deflated Sharpe'ı ve
   kayan pencere (eğitimde seç, sonraki yılda ölç).
-- G-137: sağlamlık haritası (`vela.validation.robustness`): en iyinin komşu değerlerde de çalışıp çalışmadığı.
+- G-138: sağlamlık haritası (`vela.validation.robustness`): en iyinin komşu değerlerde de çalışıp çalışmadığı.
 """
 
 import itertools

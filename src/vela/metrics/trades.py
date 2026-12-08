@@ -16,6 +16,13 @@ def _trade_starts(signs: np.ndarray) -> np.ndarray:
     return (signs != 0) & (signs != previous)
 
 
+def trade_start_indices(positions: pd.Series) -> np.ndarray:
+    """İşlemlerin başladığı günlerin sıra numaraları (`trade_count` ile aynı işlemler; G-137 Monte Carlo)."""
+    if positions.empty:
+        return np.array([], dtype=int)
+    return np.flatnonzero(_trade_starts(_signs(positions)))
+
+
 def trade_count(positions: pd.Series) -> int:
     """Stratejinin yaptığı toplam işlem sayısını hesaplar.
 

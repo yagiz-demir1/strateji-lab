@@ -1,7 +1,7 @@
 // Parametre taraması sekmesi (G-116): editördeki stratejinin parametreleri bir ızgarada denenir.
 // Sonuç: kombinasyon tablosu, en iyinin şans eseri olma olasılığını gösteren deflated Sharpe ve kayan pencere
 // (her yıl, önceki 3 yılda en iyi olan parametreyle ölçülür). Sadece geliştirme dönemi; her kombinasyon bir deneme.
-// G-137: sağlamlık haritası: en iyi ayarın komşu değerlerde de çalışıp çalışmadığı (skor, ısı haritası).
+// G-138: sağlamlık haritası: en iyi ayarın komşu değerlerde de çalışıp çalışmadığı (skor, ısı haritası).
 
 import { postStrategySweep } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
@@ -47,7 +47,7 @@ function renderSummary(result, costBps) {
       walk ? (walk.beat * 2 > walk.count ? 'yukari' : (walk.beat * 2 < walk.count ? 'asagi' : '')) : ''),
   );
   const robust = result.robustness;
-  if (robust) { // G-137
+  if (robust) { // G-138
     const robustTone = { 'sağlam': 'yukari', 'kırılgan': 'asagi' }[robust.label] ?? '';
     $('param-ozet').append(card('Sağlamlık', robust.score === null ? '–' : `${robust.score} · ${robust.label}`, robustTone));
   }

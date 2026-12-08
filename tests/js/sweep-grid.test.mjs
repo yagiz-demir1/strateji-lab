@@ -33,7 +33,7 @@ test('suggestGrid: koddaki parametreler sözlüğünden öneri', () => {
   assert.equal(suggestGrid("@strateji(ad='K', parametreler={'n': 1})"), 'n=1,2');
 });
 
-// G-137: sağlamlık haritası
+// G-138: sağlamlık haritası
 import { neighborGrid, heatLevel } from '../../src/vela/web/static/js/sweep-grid.js';
 
 test('neighborGrid: koddaki değerlerin ±%20 ve ±%40 komşuları', () => {

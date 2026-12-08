@@ -427,7 +427,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .toplu-sol code { color: var(--ikincil); }
 .pencere-listesi { margin: 0; padding-left: 16px; color: var(--ikincil); font-size: 12px; font-variant-numeric: tabular-nums; }
 .pencere-listesi li.iyi { color: var(--yukari); }
-/* G-137: parametre sağlamlık haritası (renk: en iyinin Sharpe'ını koruma oranı) */
+/* G-138: parametre sağlamlık haritası (renk: en iyinin Sharpe'ını koruma oranı) */
 .param-harita { margin-bottom: 12px; }
 .param-harita[hidden] { display: none; }
 .harita-baslik { display: flex; align-items: center; gap: 10px; color: var(--ikincil); font-size: 12px; margin-bottom: 6px; }

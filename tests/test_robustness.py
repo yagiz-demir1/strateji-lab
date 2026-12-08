@@ -1,4 +1,4 @@
-"""G-137: parametre sağlamlık haritası (`vela.validation.robustness`).
+"""G-138: parametre sağlamlık haritası (`vela.validation.robustness`).
 
 Aşırı uyumun en net belirtisi: en iyi ayar tek bir sivri tepe, bir adım yanındaki ayarlar çalışmıyor.
 Skor, en iyinin komşularının en iyinin Sharpe'ını ne kadar koruduğudur.

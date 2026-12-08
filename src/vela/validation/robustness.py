@@ -1,4 +1,4 @@
-"""Parametre sağlamlık haritası (G-137): en iyi ayar komşu değerlerde de çalışıyor mu?
+"""Parametre sağlamlık haritası (G-138): en iyi ayar komşu değerlerde de çalışıyor mu?
 
 Aşırı uyumun en net belirtisi tek bir sivri tepedir: en iyi ayarın bir adım yanındaki ayarlar çalışmaz.
 Bu modül taramanın sonuçlarından (kombinasyon başına Sharpe) üç şey çıkarır:

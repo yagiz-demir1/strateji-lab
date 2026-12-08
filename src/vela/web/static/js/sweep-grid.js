@@ -76,7 +76,7 @@ export function suggestGrid(code) {
 }
 
 /**
- * G-137: koddaki sayı parametrelerinin komşu değerleri (sağlamlık haritası için): ±%20 ve ±%40.
+ * G-138: koddaki sayı parametrelerinin komşu değerleri (sağlamlık haritası için): ±%20 ve ±%40.
  * 4 ve fazla parametrede sadece ±%20 (3⁴ = 81 kombinasyon; 5⁴ sınırı aşar). Tam sayılar tam sayı kalır.
  */
 export function neighborGrid(code) {
@@ -94,7 +94,7 @@ export function neighborGrid(code) {
   }).join('; ');
 }
 
-/** G-137: ısı haritası hücresinin seviyesi; en iyinin Sharpe'ını koruma oranı, skorla aynı eşikler (0,7 / 0,4). */
+/** G-138: ısı haritası hücresinin seviyesi; en iyinin Sharpe'ını koruma oranı, skorla aynı eşikler (0,7 / 0,4). */
 export function heatLevel(value, best) {
   if (value === null || value === undefined) return 'bos';
   if (value <= 0 || best <= 0) return 'h0';

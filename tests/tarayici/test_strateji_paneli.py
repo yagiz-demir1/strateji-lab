@@ -323,7 +323,7 @@ def test_sweep_reports_bad_grids_in_turkish_without_sending_a_request(app):
 
 
 def test_sweep_neighbors_button_and_robustness_heatmap(app):
-    """G-137: "Komşular" koddaki değerlerin ±%20/±%40'ını yazar; sonuçta sağlamlık kartı ve ısı haritası."""
+    """G-138: "Komşular" koddaki değerlerin ±%20/±%40'ını yazar; sonuçta sağlamlık kartı ve ısı haritası."""
     app.open()
     app.page.click('[data-alt-sekme="param"]')
     app.page.click("#param-komsu")
@@ -422,3 +422,31 @@ def test_single_test_notes_show_deflated_sharpe(app):
     run_single(app)
     notes = app.page.inner_text("#strateji-notlar")
     assert "Deflated Sharpe" in notes and "denemeye göre" in notes
+
+
+MANY_TRADES_CODE = '''@strateji(ad="Kısa ortalama", parametreler={"n": 5})
+def k(f, g, p):
+    return f.close > g.sma(p.n), f.close < g.sma(p.n)
+'''
+
+
+def test_single_test_shows_monte_carlo_note_and_table(app):
+    """G-137: notlarda Monte Carlo satırı; Sonuç sekmesinde gerçek sıra, karıştırma ve yeniden örnekleme tablosu.
+
+    Örnek strateji sahte veride 10'dan az işlem yapar: önce "yapılmadı" notu, sonra çok işlemli kodla tablo.
+    """
+    app.open()
+    run_single(app)
+    assert "Monte Carlo yapılmadı" in app.page.inner_text("#strateji-notlar")
+    assert "en az 10 işlem" in app.page.inner_text("#strateji-notlar")
+    assert not app.page.is_visible("#strateji-monte-carlo")
+
+    app.page.fill("#strateji-kodu", MANY_TRADES_CODE)
+    run_single(app)
+    notes = app.page.inner_text("#strateji-notlar")
+    assert "Monte Carlo (" in notes and "zarar etme olasılığı" in notes
+    app.page.click('[data-alt-sekme="sonuc"]')
+    text = app.page.locator("#strateji-monte-carlo").inner_text()
+    for label in ("Gerçek sıra", "Sıra karıştırma", "Yeniden örnekleme", "En büyük düşüş", "Toplam getiri"):
+        assert label in text
+    assert app.problems == []

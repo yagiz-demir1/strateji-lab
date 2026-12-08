@@ -285,7 +285,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
-## [x] G-137: Parametre sağlamlık haritası (`validation/robustness.py`, Yağız 08.12)
+## [x] G-137: Monte Carlo testi (`validation/monte_carlo.py`, Yağız 08.12, doğrulama aşaması)
+
+**Hedef:** Tek testin sonucu işlemlerin şanslı bir sırasına mı dayanıyor görmek: işlem sırası karıştırılınca en büyük düşüşün dağılımı, işlemler yeniden örneklenince toplam getirinin dağılımı ve zarar olasılığı.
+
+**Bitme şartı (test):**
+- Sıra karıştırmada toplam getiri değişmez, gerçek düşüş `max_drawdown` ile aynı, yüzdelikler sıralı (`tests/test_monte_carlo.py`)
+- Kazanç/kayıp sırayla dizilmişse "şanslı sıra" (≥%90 karıştırmada düşüş daha derin); kayıplar baştaysa değil
+- Hepsi kazançsa zarar olasılığı 0, hepsi kayıpsa 1; aynı girdi aynı sonuç (sabit tohum); 10'dan az işlemde hesaplanmaz
+- `/api/strategy/test` yanıtında `monte_carlo`, gerçek değerler metriklerle aynı; ekranda not ve Sonuç sekmesinde tablo (`tests/tarayici/test_strateji_paneli.py`)
+
+**Dokunulacak dosyalar:** `src/vela/validation/monte_carlo.py`, `src/vela/metrics/trades.py` (işlem başlangıçları), `src/vela/web/app.py`, `src/vela/web/static/{index.html,js/strategy.js}`, testler
+
+**Kapsam dışı:** Toplu test, portföy testi ve tarama (sonra eklenebilir); geçmişe yazmak; motoru değiştirmek.
+
+## [x] G-138: Parametre sağlamlık haritası (`validation/robustness.py`, Yağız 08.12)
 
 **Yapan:** Claude. Ajan bu görevi almaz.
 
