@@ -229,6 +229,20 @@ function renderNotes(result) {
     notes.append(note(`Piyasa rejimine göre strateji: ${regimeParts.join(', ')}. Ayrıntı Sonuç sekmesinde.`));
   }
 
+  // G-137: Monte Carlo (işlem sırası karıştırma ve yeniden örnekleme); ayrıntı Sonuç sekmesindeki tabloda.
+  const mc = result.monte_carlo;
+  if (mc && !mc.shuffle) {
+    notes.append(note(`Monte Carlo yapılmadı: ${mc.reason}`));
+  } else if (mc) {
+    const dd = mc.shuffle.drawdown;
+    notes.append(note(`Monte Carlo (${mc.trades} işlem, ${mc.simulations} deneme): işlemlerin sırası karıştırılınca `
+      + `en büyük düşüş ortanca ${percent(dd.p50)}, kötü %5'te ${percent(dd.p5)} (gerçek ${percent(mc.actual.max_drawdown)}); `
+      + `karıştırılmış sıralarda düşüşün gerçekten derin çıkma oranı ${percent(mc.shuffle.worse_share)}. Yeniden örneklemede `
+      + `zarar etme olasılığı ${percent(mc.bootstrap.loss_probability)}.`
+      + (mc.lucky ? ' Gerçek sıra şanslı görünüyor: aynı işlemlerle daha derin bir düşüş beklenmeli.' : ''),
+    mc.lucky ? 'uyari-kutusu' : 'not'));
+  }
+
   if (result.cutoff && result.period === 'gelistirme') {
     notes.append(note(`Final dönemi (${isoDay(result.cutoff)} ve sonrası) bu teste dahil değil.`));
   }
@@ -289,6 +303,38 @@ function renderRegimes(result) {
     body.append(tr);
   }
   const caption = element('caption', 'soluk-not', 'Piyasa rejimine göre');
+  table.replaceChildren(caption, head, body);
+}
+
+// G-137: Monte Carlo tablosu (gerçek sıra, sıra karıştırma, yeniden örnekleme). Her sütunun yüzdeliği ayrı hesaplanır.
+function renderMonteCarlo(result) {
+  const table = $('strateji-monte-carlo');
+  const mc = result.monte_carlo;
+  table.hidden = !mc?.shuffle;
+  if (table.hidden) return;
+  table.title = `${mc.method} "Kötü %5" ve "iyi %5" her sütunda ayrı hesaplanır.`;
+  const { actual, shuffle, bootstrap } = mc;
+  const rows = [
+    ['Gerçek sıra', actual.total_return, actual.max_drawdown],
+    ['Sıra karıştırma, ortanca', shuffle.total_return, shuffle.drawdown.p50],
+    ['Sıra karıştırma, kötü %5', shuffle.total_return, shuffle.drawdown.p5],
+    ['Yeniden örnekleme, ortanca', bootstrap.total_return.p50, bootstrap.drawdown.p50],
+    ['Yeniden örnekleme, kötü %5', bootstrap.total_return.p5, bootstrap.drawdown.p5],
+    ['Yeniden örnekleme, iyi %5', bootstrap.total_return.p95, bootstrap.drawdown.p95],
+  ];
+  const head = element('thead');
+  const headRow = element('tr');
+  for (const label of ['Monte Carlo', 'Toplam getiri', 'En büyük düşüş']) headRow.append(element('th', '', label));
+  head.append(headRow);
+  const body = element('tbody');
+  for (const [label, total, drawdown] of rows) {
+    const tr = element('tr');
+    tr.append(element('td', '', label), element('td', tone(total), percent(total, true)),
+      element('td', drawdown < 0 ? 'asagi' : '', percent(drawdown)));
+    body.append(tr);
+  }
+  const caption = element('caption', 'soluk-not',
+    `Monte Carlo (${mc.simulations} deneme) · zarar olasılığı ${percent(bootstrap.loss_probability)}`);
   table.replaceChildren(caption, head, body);
 }
 
@@ -375,6 +421,9 @@ function showComparison(result) {
   const row = element('tr');
   row.append(element('td', 'soluk-not', 'Karşılaştırmada işlem listesi yok; bir stratejinin işlemleri için onu tek başına test et.'));
   table.replaceChildren(row);
+  // Tek testin rejim ve Monte Carlo tabloları önceki stratejiye ait: karşılaştırmada gizlenir.
+  $('strateji-rejimler').hidden = true;
+  $('strateji-monte-carlo').hidden = true;
   showTab('sonuc');
   renderEquityChart();
 }
@@ -412,6 +461,7 @@ async function runTest() {
     renderNotes(result);
     renderMetricsTable(result);
     renderRegimes(result);
+    renderMonteCarlo(result);
     renderTrades(result);
     renderEquityChart();
     setStatus('', 'tamam');

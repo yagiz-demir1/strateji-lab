@@ -68,6 +68,7 @@ from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import run_strategy_code
 from vela.validation.holdout import holdout_start, split_holdout
+from vela.validation.monte_carlo import monte_carlo
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, measure_currency, measured,
                                   usd_window)
 from vela.web.alarms_api import register_alarm_routes
@@ -821,6 +822,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "risk": risk_summary(body.risk, risk_info, halted, without),
             # 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay; yerel kapanışlardan, geleceğe bakmadan).
             "regimes": strategy_regimes(prices_all["close"], equity, benchmark, positions),
+            # G-137: Monte Carlo (işlem sırası karıştırma ve yeniden örnekleme; sabit tohum).
+            "monte_carlo": monte_carlo(equity, positions),
         }
 
     def read_daily(symbol: str) -> pd.DataFrame:

@@ -971,3 +971,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Bedeli:** cuma kapanışıyla oluşan haftalık değer pazartesi kullanılabilir (bir iş günü gecikme). Haftalık grafikte "haftalık" kaynak yok sayılır (grafikten büyük olmayan kaynak).
 - **Veri zaten haftalıksa:** "haftalık" değer mumun kendisidir (gecikme yok). Haftalık mumlardan aylık değer kurulmaz (ay sınırını aşan hafta yanlış aya düşer): strateji kodunda açık hata; grafikte haftalık grafiğin aylık göstergesi günlük veriden hesaplanıp haftanın son işlem gününe okunur.
 - **Parametreler:** kural kurucuda haftalık parçanın parametresi ayrı adla yazılır (`haftalik_sma_window`), tarama günlük ve haftalık uzunluğu ayrı değiştirebilsin.
+
+## 2026-12-08 · Monte Carlo: işlem blokları, sabit tohum, 10 işlem alt sınırı (G-137)
+
+- **Karar:** Monte Carlo günlük getirileri değil işlem bloklarını karıştırır (işlemin başladığı günden sonraki işleme kadar, nakit günleri dahil; blok içinde gün gün yol korunur). İki yöntem: sıra karıştırma (düşüş dağılımı; karıştırmaların ≥%90'ında düşüş daha derinse "şanslı sıra") ve yerine koyarak yeniden örnekleme (getiri dağılımı, zarar olasılığı). 1000 deneme, sabit tohum; 10'dan az işlemde hesaplanmaz. Maliyet, nakit faizi ve risk kuralları sermaye eğrisinden gelir.
+- **Neden:** Soru "sonuç işlemlerin sırasına/şansına mı dayanıyor"; günlük getirileri karıştırmak işlemleri parçalar ve trend stratejilerinin yapısını bozar. Sabit tohum "her çalıştırmada aynı sonuç" ilkesi için. Eşik %90 ve 10 işlem ayarlanmadı, açıklanabilir sabitler.
+- **Bilinen sınır:** bir işlemin giriş maliyeti önceki bloğun son gününe düşer (toplam değişmez). Bloklar birbirinden bağımsız varsayılır (rejim bağımlılığı yok sayılır).
