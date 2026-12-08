@@ -46,3 +46,18 @@ def test_only_known_issues_pass_and_resolved_ones_are_reported():
 def test_repository_known_issues_file_is_valid():
     known = sk.load_known(sk.KNOWN_FILE)
     assert all(isinstance(until, date) and reason for until, reason in known.values())
+
+
+def test_warm_asks_for_quotes_in_chunks_of_at_most_sixty():
+    """08.12: semboller programdaki gibi toplu istenir (aynı anda indirme gerçek veriyle de sınansın)."""
+    calls = []
+
+    class Client:
+        def get(self, path, params):
+            calls.append((path, params["symbols"].split(",")))
+
+    symbols = [f"S{i}" for i in range(130)]
+    sk.warm(Client(), symbols)
+    assert [path for path, _ in calls] == ["/api/quotes"] * 3
+    assert [len(chunk) for _, chunk in calls] == [60, 60, 10]
+    assert [s for _, chunk in calls for s in chunk] == symbols

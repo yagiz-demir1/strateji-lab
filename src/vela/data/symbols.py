@@ -5,20 +5,46 @@ borsalarını, para birimlerini ve dahil oldukları endeksleri yönetir.
 """
 
 import os
+import threading
 from pathlib import Path
 import pandas as pd
 
 # src/vela/data/symbols.py → depo kökü üç klasör yukarıda.
 _REPO_SYMBOLS_FILE = Path(__file__).resolve().parents[3] / "veri" / "semboller.csv"
 
+# Okunan dosya (yol, değişme zamanı, boyut) bellekte tutulur (08.12 optimizasyon): dosya her istekte, taramada her
+# sembol için yeniden okunuyordu (okuma başına ~3,5 ms). Dosya değişince anahtar değişir ve yeniden okunur.
+# Çağıranlar hep kopya alır; bellekteki tablo değiştirilemez.
+_CACHE: dict[tuple, tuple[pd.DataFrame, dict[str, dict]]] = {}
+_CACHE_LOCK = threading.Lock()
 
-def load_symbols(path: str | Path | None = None) -> pd.DataFrame:
-    """Sembol dosyasını okur ve doğrular.
 
-    path verilmezse VELA_SEMBOL_DOSYASI ortam değişkeni, o da yoksa depo kökündeki
-    veri/semboller.csv dosyası kullanılır. Boş hücreler boş metin olarak okunur.
-    indices sütunu ';' karakterine göre bölünmüş listeler içerir.
-    """
+def _copy_table(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.copy()
+    out["indices"] = [list(value) for value in df["indices"]]
+    return out
+
+
+def _copy_row(row: dict) -> dict:
+    return {**row, "indices": list(row["indices"])}
+
+
+def _cached(path: str | Path | None) -> tuple[pd.DataFrame, dict[str, dict]]:
+    resolved = _resolve_path(path)
+    stat = resolved.stat()
+    key = (str(resolved.resolve()), stat.st_mtime_ns, stat.st_size)
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+    if hit is None:
+        df = _read_symbols(resolved)
+        hit = (df, {row["symbol"]: row for row in df.to_dict("records")})
+        with _CACHE_LOCK:
+            _CACHE.clear()  # sadece son okunan dosya tutulur
+            _CACHE[key] = hit
+    return hit
+
+
+def _resolve_path(path: str | Path | None) -> Path:
     if path is None:
         path = os.environ.get("VELA_SEMBOL_DOSYASI")
 
@@ -31,7 +57,21 @@ def load_symbols(path: str | Path | None = None) -> pd.DataFrame:
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"Sembol dosyası bulunamadı: {path}")
+    return path
 
+
+def load_symbols(path: str | Path | None = None) -> pd.DataFrame:
+    """Sembol dosyasını okur ve doğrular.
+
+    path verilmezse VELA_SEMBOL_DOSYASI ortam değişkeni, o da yoksa depo kökündeki
+    veri/semboller.csv dosyası kullanılır. Boş hücreler boş metin olarak okunur.
+    indices sütunu ';' karakterine göre bölünmüş listeler içerir.
+    """
+    return _copy_table(_cached(path)[0])
+
+
+def _read_symbols(path: Path) -> pd.DataFrame:
+    """Sembol dosyasını diskten okur ve doğrular (`load_symbols`'un önbelleksiz hali)."""
     # Boş hücreler NaN yerine boş metin olmalı; pandas 3'te dtype=str StringDtype verir,
     # bu yüzden object kullanılır (metin sütunları object kalır).
     df = pd.read_csv(path, dtype=object).fillna("")
@@ -72,11 +112,10 @@ def load_symbols(path: str | Path | None = None) -> pd.DataFrame:
 
 def get_symbol(symbol: str, path: str | Path | None = None) -> dict:
     """Sembol detaylarını sözlük olarak döndürür. indices anahtarı listedir."""
-    df = load_symbols(path)
-    row = df[df["symbol"] == symbol]
-    if row.empty:
+    row = _cached(path)[1].get(symbol)
+    if row is None:
         raise KeyError(f"Sembol bulunamadı: {symbol}")
-    return row.iloc[0].to_dict()
+    return _copy_row(row)
 
 
 def select_symbols(
@@ -87,7 +126,7 @@ def select_symbols(
     path: str | Path | None = None
 ) -> list[str]:
     """Verilen süzgeçlere uyan sembollerin kodlarını dosyadaki sırayla döndürür."""
-    df = load_symbols(path)
+    df = _cached(path)[0]  # sadece okunur; kopya gerekmez
     mask = pd.Series(True, index=df.index)
 
     if index:

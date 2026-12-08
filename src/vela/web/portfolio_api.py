@@ -74,6 +74,7 @@ def _metrics(equity: pd.Series, sharpe_base: pd.Series | None) -> dict:
 
 
 def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
+                              prefetch: Callable[[list[str]], None] = lambda symbols: None,
                               check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     """Portföy testi yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu sembollerde çalıştıran fonksiyon."""
     run_code = runner or run_strategy_code_many
@@ -121,6 +122,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
 
         # 2) Veri: her sembol bir kez okunur; sadece geliştirme dönemi.
         frames, failed = {}, {}
+        prefetch(unique)  # eskimiş semboller aynı anda indirilir (08.12)
         for symbol in unique:
             try:
                 frame = read_daily(symbol)

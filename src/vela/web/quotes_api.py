@@ -31,7 +31,8 @@ def quote(symbol: str, prices: pd.DataFrame) -> dict:
             "date": close.index[-1].date().isoformat() if len(close) else None}
 
 
-def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame]) -> None:
+def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
+                          prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     """read_daily(sembol): grafiğin gördüğü günlük mumlar (gerekirse yenilenir)."""
     cache: dict[str, tuple[float, dict]] = {}  # sembol → (okunduğu an, satır); sadece başarılı satırlar
     guard = threading.Lock()
@@ -44,6 +45,9 @@ def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if len(wanted) > MAX_SYMBOLS:
             raise HTTPException(422, f"Bir istekte en fazla {MAX_SYMBOLS} sembol sorulabilir.")
         rows = []
+        with guard:
+            due = [s for s in wanted if not (s in cache and time.monotonic() - cache[s][0] < CACHE_SECONDS)]
+        prefetch(due)  # eskimiş semboller aynı anda indirilir (08.12)
         for symbol in wanted:
             empty = {"symbol": symbol, "close": None, "prev_close": None, "change": None, "date": None}
             try:

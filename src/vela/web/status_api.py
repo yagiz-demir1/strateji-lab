@@ -37,6 +37,7 @@ def _display_name(symbol: str) -> str:
 
 
 def register_status_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
+                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                            check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     run_code = runner or run_strategy_code_many
 
@@ -53,6 +54,7 @@ def register_status_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         if len(symbols) > MAX_SYMBOLS:
             raise HTTPException(400, f"Durum en fazla {MAX_SYMBOLS} sembolde gösterilir ({body.universe}: {len(symbols)}).")
         frames, errors = {}, {}
+        prefetch(list(symbols))  # eskimiş semboller aynı anda indirilir (08.12)
         for symbol in symbols:
             try:
                 frame = read_daily(symbol)

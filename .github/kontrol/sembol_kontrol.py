@@ -25,6 +25,7 @@ from vela.web.app import create_app
 
 TIMEFRAMES = ("1d", "1w", "1mo")
 STALE_DAYS = 7
+QUOTE_CHUNK = 60  # `/api/quotes` bir istekte en fazla 60 sembol kabul eder
 KNOWN_FILE = Path(__file__).with_name("bilinen_sorunlar.csv")
 
 
@@ -53,6 +54,16 @@ def check(client, symbol: str) -> dict:
         if timeframe == "1d":
             row["last_time"] = candles[-1]["time"]
     return row
+
+
+def warm(client, symbols: list[str], chunk: int = QUOTE_CHUNK) -> None:
+    """Sembolleri programın yaptığı gibi toplu ister (`/api/quotes`): eskimiş semboller aynı anda indirilir (08.12).
+
+    Böylece aynı anda indirme gerçek veriyle de sınanır ve kontrol kısalır; sonuçlara tek tek `check` bakar
+    (ön indirmede kaçan sembol orada yeniden denenir).
+    """
+    for start in range(0, len(symbols), chunk):
+        client.get("/api/quotes", params={"symbols": ",".join(symbols[start:start + chunk])})
 
 
 def has_problem(row: dict) -> bool:
@@ -105,11 +116,15 @@ def main() -> int:
         os.environ["VELA_CACHE_DIR"] = str(Path(tmp) / "onbellek")
         client = TestClient(create_app(store_root=Path(tmp) / "depo"), raise_server_exceptions=False)
         rows = []
+        started = time.monotonic()
+        warm(client, list(symbols["symbol"]))
+        print(f"Toplu indirme: {len(symbols)} sembol, {time.monotonic() - started:.0f} sn", flush=True)
         for symbol in symbols["symbol"]:
             row = check(client, symbol)
             rows.append(row)
             print(("SORUN " if has_problem(row) else "tamam ") + " | ".join(str(row[k]) for k in ("symbol", *TIMEFRAMES)), flush=True)
-            time.sleep(0.3)
+            if has_problem(row):  # sorunsuz sembol depodan okundu; Yahoo'ya gidilmedi, beklemeye gerek yok
+                time.sleep(0.3)
 
     # Eski veri: en yeni sembole göre STALE_DAYS günden fazla geride kalanlar.
     latest = max((r["last_time"] for r in rows if "last_time" in r), default=None)

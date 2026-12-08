@@ -31,8 +31,12 @@ def test_price_alarm_is_added_toggled_and_deleted(app):
     assert "THYAO.IS" in row and "123.5" in row and "destek" in row
     assert app.page.get_attribute("#alarm-durum", "data-durum") == "tamam"
 
+    old_row = app.page.query_selector(ROWS)
     app.page.uncheck(f"{ROWS} input[data-islem='ac-kapa']")
     app.page.wait_for_function("() => fetch('/api/alarms').then(r => r.json()).then(b => !b.alarms[0].active)")
+    # 08.12 (ara sıra zaman aşımı): aç/kapa sonrası tablo yeniden çizilir. Sil'e o çizimden önce basılırsa ikinci
+    # basış yeni düğmeye denk gelir ve onay yeniden başlar; önce tablonun yenilenmesi beklenir.
+    app.page.wait_for_function(f"(old) => document.querySelector('{ROWS}') !== old", arg=old_row)
 
     app.page.click(f"{ROWS} button[data-islem='sil']")
     app.page.click(f"{ROWS} button[data-islem='sil']")  # iki basışlı onay

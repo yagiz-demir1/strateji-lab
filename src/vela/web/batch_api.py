@@ -84,6 +84,7 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
 
 
 def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
+                          prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     """Toplu test yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu evrende çalıştıran fonksiyon."""
     run_code = runner or run_strategy_code_many
@@ -118,6 +119,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             symbols = list(symbols) + former
 
         frames, failed, failed_reasons, data_warnings = {}, [], {}, {}
+        prefetch(list(symbols))  # eskimiş semboller aynı anda indirilir (08.12)
         for symbol in symbols:
             try:
                 frame = read_daily(symbol)

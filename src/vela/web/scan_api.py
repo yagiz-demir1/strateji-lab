@@ -31,7 +31,8 @@ def _value(value):
     return number if math.isfinite(number) else None
 
 
-def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], store_root) -> None:
+def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], store_root,
+                         prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     """Tarayıcı yolunu ekler. refresh_daily(sembol): depodaki günlük veriyi gerekirse indirir ya da yeniler."""
 
     @app.get("/api/scan")
@@ -41,6 +42,7 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
             raise HTTPException(400, f"Bilinmeyen ya da boş evren: {universe}")
         symbols = lists[universe]
         errors = {}
+        prefetch(symbols)  # eskimiş semboller aynı anda indirilir (08.12)
         for symbol in symbols:
             try:
                 refresh_daily(symbol)
