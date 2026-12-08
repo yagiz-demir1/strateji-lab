@@ -964,7 +964,7 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
   tablo kurulamazsa eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın).
 - G-135 Gemini'nin göreviydi; ajan beklemede olduğu ve tablo buna dayandığı için Claude yaptı (kabul testi aynen).
 
-## 2026-12-08 · Çoklu zaman dilimi: hafta bitmeden haftalık değer kullanılmaz (G-137)
+## 2026-12-08 · Çoklu zaman dilimi: hafta bitmeden haftalık değer kullanılmaz (G-139)
 
 - **Karar:** Haftalık (aylık) değer, hafta takvimde bittikten (pazar) sonraki ilk günden itibaren kullanılır; bitmemiş haftanın "gelişen" değeri grafikte de stratejide de yok. Hesap tek yerde (`vela.indicators.timeframe`); grafik (`source_timeframe`), strateji kodu (`g.haftalik`, `f.aylik`) ve kural kurucu (`timeframe`) bunu kullanır.
 - **Neden:** Böylece veri hangi günde kesilirse kesilsin sonuç aynı çıkar (geleceğe bakma denetimi geçer; kağıt işlem kaydı backtestle uyuşur). Gelişen değer TradingView'daki gibi daha güncel görünür ama backtestte cuma kapanışını hafta içine sızdırır.

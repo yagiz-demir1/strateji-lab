@@ -285,7 +285,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
-## [x] G-137: Çoklu zaman dilimi: günlük grafikte ve stratejide haftalık/aylık değer (Yağız 08.12)
+## [x] G-139: Çoklu zaman dilimi: günlük grafikte ve stratejide haftalık/aylık değer (Yağız 08.12)
 
 **Hedef:** Günlük grafikte haftalık (aylık) göstergeyi görmek; strateji kodunda ve kural kurucuda "haftalık trend yukarıyken" gibi koşul yazabilmek; gelecek verisi sızdırmadan.
 
