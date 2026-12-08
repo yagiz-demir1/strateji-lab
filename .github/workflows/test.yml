@@ -1,6 +1,7 @@
 name: Testler
 
-# İki iş paralel çalışır: proje testleri ve ajan/kontrol betiklerinin testleri.
+# Üç iş aynı anda çalışır: tarayıcı testleri, diğer proje testleri ve ajan/kontrol betiklerinin testleri.
+# (08.12: proje testleri iki makineye bölündü; tek makinede ~3,5 dk sürüyordu.)
 # Kurulum ortak adımda (.github/actions/kurulum, pip önbelleği).
 
 # workflow_dispatch: botun (ajan, veri iş akışları) açtığı önerilerde GitHub bu iş akışını onaysız çalıştırmaz
@@ -23,9 +24,20 @@ jobs:
         env:
           # Tarayıcı testleri burada atlanamaz (Chrome sunucuda kurulu); açılamazsa hata verir (G-079).
           VELA_TARAYICI_ZORUNLU: "1"
-        # -n auto (08.12): testler çekirdeklere bölünür (pytest-xdist). Ölçüm: burada 4 dk 07 sn → 3 dk 35 sn;
-        # 4 çekirdekli geliştirme makinesinde 4 dk 04 sn → 2 dk 03 sn.
-        run: python -m pytest -n auto
+        # -n auto: testler çekirdeklere bölünür (pytest-xdist). --dist worksteal: işi biten çekirdek diğerinin
+        # sırasından alır; 4 çekirdekli makinede bütün testler 2 dk 4 sn → 1 dk 30 sn (08.12).
+        run: python -m pytest -n auto --dist worksteal --ignore=tests/tarayici
+
+  tarayici:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - name: Tarayıcı testleri
+        env:
+          VELA_TARAYICI_ZORUNLU: "1"
+        run: python -m pytest -n auto --dist worksteal tests/tarayici
 
   ajan-testleri:
     if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
