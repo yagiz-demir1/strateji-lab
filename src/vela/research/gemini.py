@@ -212,5 +212,9 @@ class GeminiProposer:
                 continue
         raise ModelError("Gemini birkaç denemede cevap vermedi; bağlantıyı kontrol et.")
 
+    def ask(self, prompt: str) -> str:
+        """İstemi gönderir, cevap metnini döndürür (nedensellik önerisi, G-144); kota ve yeniden deneme aynı."""
+        return self._generate(prompt)
+
     def propose(self, request: str, history: list[dict], count: int) -> list[str]:
         return extract_codes(self._generate(build_prompt(request, history, count, self.conditions)))

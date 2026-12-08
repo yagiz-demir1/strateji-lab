@@ -285,6 +285,22 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-144: Gemini ile nedensellik zinciri önerisi ve ileri test kaydı (`causal/propose.py`, `causal/forward.py`, Yağız 08.12, nedensellik 5. parça)
+
+**Hedef:** Gemini'nin (mevcut istemci, Claude API yok) mekanizmasıyla birlikte zincir önermesi; her önerinin istatistik motorunda ölçülüp deneme kaydına (FDR ailesine) girmesi; modelin geçmişi ezberlemiş olabileceği için önerilen zincirin ayrıca ileriye dönük kayda alınması ve sadece kayıttan sonraki olaylarla ölçülmesi.
+
+**Bitme şartı (test):** (`tests/test_causal_propose.py`)
+- İstemde sadece izinli sütunlar var (sektör, endeks/emtia/döviz/tahvil, dış seri, takvim olayı); hisse sütunu yok (açıkça istenmedikçe)
+- İstemdeki geçmişte sadece bulma dönemi sonuçları var; doğrulama p-değeri ve hüküm modele gösterilmez
+- Cevaptaki JSON zincirleri okunur; bilinmeyen sütun, hisse sütunu, 2–5 dışı adım, geçersiz gecikme/yön, mekanizması olmayan, aynı cevapta ya da kayıtta zaten denenmiş zincir nedeniyle reddedilir ve deneme sayılmaz
+- Geçerli her öneri `gemini` kaynağıyla kayda girer (FDR ailesi büyür), sonuçta "model geçmişi görmüş olabilir" işareti ve mekanizma var
+- Geçerli her öneri ileri test kaydına girer; başlangıç kayıttan sonraki iş günü; ileri ölçümde başlangıçtan önceki olaylar sayılmaz, az örnekte "bekliyor", gerçek bağda "tutuyor", bağsızda "tutmuyor"
+- `GeminiProposer.ask` istemi gönderip metni döndürür (sahte bağlantıyla)
+
+**Dokunulacak dosyalar:** `src/vela/causal/{propose,forward}.py`, `src/vela/research/gemini.py` (`ask`), `tests/test_causal_propose.py`
+
+**Kapsam dışı:** Sert hareket etiketleme ve haber başlıkları (6. parça); "ilişki değişti mi" kontrolü (6. parça); web sayfası (7. parça); Claude API.
+
 ## [x] G-143: Sektör serileri ve sektör düzeyinde sınırlı zincir araması (`causal/sectors.py`, `causal/search.py`, Yağız 08.12, nedensellik 4. parça)
 
 **Hedef:** Makro etkileri (petrol, faiz, kur) hisse yerine sektör düzeyinde ölçmek: aynı borsadaki aynı sektörün hisselerinden eşit ağırlıklı seri; verilen nedenden başlayıp en iyi sektör zincirlerini bulan dar bir arama; taranan her aday deneme sayılır.

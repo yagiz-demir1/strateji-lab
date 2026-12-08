@@ -1026,3 +1026,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Taranan her aday deneme:** tarama p-değerleri tek bir arama satırında (`screened_p`) kayda yazılır ve FDR ailesine girer (n < 30 olan aday sayılır ama p'si yok: küçük n'de p yanıltıcı). Kayıt verilmeyen aramada bile aile aynı kurulur (geçici kayıt). Sonuç: 1444 adaylık bir aramada p = 0,001'lik zincir bile düzeltmeden geçemez. Bu bilerek böyle: arama bir eleme aracıdır, hükmü hipotez gibi az denemeyle ve ileriye dönük testle alınır. Aramayı geniş tutmak sonucu daha "iyi" göstermez, sadece aileyi büyütür.
 - **FDR'ye giren p:** normal yaklaşımı (`p_analytic`), çünkü kaydırma testi 1/1001'den küçük p veremez ve büyük ailede rank-1 eşiği (0,05/1445 ≈ 3·10⁻⁵) hiç geçilemezdi. Kaydırma p'si (kümelenme kontrolü) ayrıca < 0,05 olmalı; ikisi de raporda.
 - **Piyasa arındırma:** aramada sektör kendi borsa endeksinden arındırılabilir (`market_by_exchange`: BIST→XU100, XETRA→DAX, NASDAQ→NDX, NYSE→S&P 500, LSE→FTSE, TSE→Nikkei); varsayılan yok, çağıran verir.
+
+## 2026-12-08 · Gemini zincir önerisi: model önerir, motor karar verir; asıl sınav ileri kayıt (G-144)
+
+- **Sadece mevcut Gemini istemcisi** (`GeminiProposer.ask`); Claude API yok (Yağız'ın seçimi).
+- **Her geçerli öneri bir deneme:** `trials.evaluate(source="gemini")` ile kayda ve FDR ailesine girer. Geçersiz (bilinmeyen sütun, hisse, adım sayısı, gecikme) ya da kayıtta zaten olan zincir ölçülmez ve deneme sayılmaz; aynı tarifi tekrar ölçmek aynı veriye ikinci kez bakmaktır.
+- **Bulaşma:** model 2000–bugün piyasasını eğitiminden biliyor olabilir; geçmişte "doğrulanan" zincir ezber olabilir. Bu yüzden sonuç `contaminated` işaretlenir ve zincir ileri test kaydına girer (kayıttan sonraki ilk iş gününden itibaren olaylar). Gemini zincirinde güvenilir hüküm ileri kayıttan gelir.
+- **Modele sadece bulma dönemi sonucu gösterilir** (p, n). Doğrulama sonucu gösterilseydi model ona göre tarif değiştirir, doğrulama dönemi tek kullanımlık olmaktan çıkardı.
+- **Hisse sütunu istemde yok** (sektör düzeyi varsayılan); `allow_stocks=True` sadece kullanıcının açık sorusu için.
