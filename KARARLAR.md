@@ -1018,3 +1018,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Neden FDR (Benjamini-Hochberg):** Bonferroni'den daha az tutucu, aramada yüzlerce deneme olacak; yanlış keşif oranı "bulduklarımızın kaçı şans" sorusuna doğrudan cevap verir. Aile = kayıttaki bütün denemeler (hipotez, arama, Gemini birlikte); yeni deneme geldikçe eskilerin düzeltilmiş değeri değişir, `fdr_table` güncel hâlini verir.
 - **Dönem olayları kırpar, veriyi değil:** eşik penceresi (252 gün) ve dönem sonundaki sonuç pencereleri bütün tablodan okunur; böylece 2018 başındaki olaylar 2017 eşiğiyle ölçülür ve 2017 sonundaki olayların sonucu kaybolmaz.
 - **Bilinen sınır:** FDR tek bir p-değeri (doğrudan yol) üzerinden; adım adım okumalar ve çarpım bilgi amaçlı. Gemini önerileri için ayrıca ileriye dönük test şart (model geçmişi biliyor).
+
+## 2026-12-08 · Sektör serileri eşit ağırlıklı; arama dar ve her taranan aday deneme (G-143)
+
+- **Sektör serisi:** aynı borsadaki aynı sektör hisselerinin eşit ağırlıklı günlük getirisi (o gün fiyatı olan üyeler). Piyasa değeri ağırlığı yok: tablo piyasa değeri tutmuyor ve eşit ağırlık küçük sektörlerde tek hissenin baskınlığını önler. En az 2 üye (aramada 3). Bugünkü üyelik geçmişe uygulanır (bilinen hayatta kalma yanlılığı).
+- **Arama sadece sektörde:** hisse sütunları aramaya girmez (Yağız: hisse düzeyi sadece açık soruda). Işın araması: her adımda sektör × yön × gecikme adayları hızlı p ile sıralanır, en iyi `beam` (3) alınır, `depth` (2) adım. Aynı sektör yolda iki kez kullanılmaz.
+- **Taranan her aday deneme:** tarama p-değerleri tek bir arama satırında (`screened_p`) kayda yazılır ve FDR ailesine girer. Sonuç: 1444 adaylık bir aramada p = 0,001'lik zincir bile düzeltmeden geçemez. Bu bilerek böyle: arama bir eleme aracıdır, hükmü hipotez gibi az denemeyle ve ileriye dönük testle alınır. Aramayı geniş tutmak sonucu daha "iyi" göstermez, sadece aileyi büyütür.
+- **FDR'ye giren p:** normal yaklaşımı (`p_analytic`), çünkü kaydırma testi 1/1001'den küçük p veremez ve büyük ailede rank-1 eşiği (0,05/1445 ≈ 3·10⁻⁵) hiç geçilemezdi. Kaydırma p'si (kümelenme kontrolü) ayrıca < 0,05 olmalı; ikisi de raporda.
+- **Piyasa arındırma:** aramada sektör kendi borsa endeksinden arındırılabilir (`market_by_exchange`: BIST→XU100, XETRA→DAX, NASDAQ→NDX, NYSE→S&P 500, LSE→FTSE, TSE→Nikkei); varsayılan yok, çağıran verir.
