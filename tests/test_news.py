@@ -158,3 +158,58 @@ def test_feed_without_readable_items_counts_as_failed(tmp_path):
                        sources=["fed"])
     assert summary["failed"] == {"fed": "akışta okunabilen başlık yok"}
     assert news.exit_code(summary) == 1
+
+
+def _row(source, published, first_seen=NOW, url=None):
+    return {"id": url or f"{source}{published}", "source": source, "title": "t", "url": url or f"https://x/{published}",
+            "published_utc": published, "first_seen_utc": first_seen}
+
+
+def test_every_source_has_a_quiet_limit():
+    """G-148: her kaynak için "bu kadar gün yeni başlık yoksa akış bozulmuş olabilir" sınırı."""
+    for code, source in news.SOURCES.items():
+        assert isinstance(source["max_quiet_days"], int) and source["max_quiet_days"] > 0, code
+
+
+def test_source_health_flags_quiet_untimed_and_empty_sources():
+    """G-148: sessizleşen akış (ör. TCMB PPK, son kayıt 2025-03), yayın zamanı vermeyen akış ve hiç kaydı olmayan kaynak."""
+    rows = [_row("fed", "2026-12-04T21:30:00Z"), _row("fed", "2026-11-01T14:00:00Z"),
+            _row("tcmb_ppk", "2025-03-20T16:49:57Z"), _row("tcmb_ppk", "", first_seen="2026-12-08T17:25:32Z", url="u1"),
+            _row("tcmb_basin", "", first_seen="2026-12-08T17:25:32Z")]
+    health = news.source_health(rows, now=NOW, sources=["fed", "tcmb_ppk", "tcmb_basin", "ecb"])
+    assert health["fed"]["status"] == "tamam" and health["fed"]["rows"] == 2
+    assert health["fed"]["newest_utc"] == "2026-12-04T21:30:00Z" and health["fed"]["quiet_days"] == 3
+    # arşivin ilk çalışmasında görülen zamansız satır "yeni" sayılmaz: eski akış taze görünmesin
+    assert health["tcmb_ppk"]["status"] == "sessiz" and health["tcmb_ppk"]["quiet_days"] > 600
+    assert health["tcmb_basin"]["status"] == "tamam"  # zaman hiç yoksa sessizlik arşivin başından ölçülür
+    assert health["tcmb_basin"]["newest_utc"] is None and health["tcmb_basin"]["quiet_days"] == 0
+    assert health["tcmb_basin"]["untimed_share"] == 1.0 and health["fed"]["untimed_share"] == 0.0
+    later = rows + [_row("tcmb_basin", "", first_seen="2026-12-09T03:46:06Z", url="u2")]
+    assert news.source_health(later, now=NOW, sources=["tcmb_basin"])["tcmb_basin"]["newest_utc"] == "2026-12-09T03:46:06Z"
+    assert health["ecb"] == {"status": "kayıt yok", "rows": 0, "newest_utc": None, "quiet_days": None,
+                             "untimed_share": None, "max_quiet_days": news.SOURCES["ecb"]["max_quiet_days"]}
+
+
+def test_main_writes_run_summary_with_health(tmp_path, monkeypatch):
+    """G-148: iş akışı her çalışmada özeti (zaman, yeni satır, okunamayan, kaynak sağlığı) dosyaya yazar; boş geçen
+    çalışma da iz bırakır (arşivde yeni satır olmasa bile)."""
+    import json
+
+    monkeypatch.setattr(news, "default_fetch", lambda url: RSS2 if url == news.SOURCES["fed"]["url"] else RDF)
+    archive, summary_file = tmp_path / "haberler.csv", tmp_path / "haber-ozet.json"
+    assert news.main(["--dosya", str(archive), "--ozet", str(summary_file)]) == 0
+    summary = json.loads(summary_file.read_text(encoding="utf-8"))
+    assert summary["new"] == 2 + len(news.SOURCES) - 1 and set(summary["health"]) == set(news.SOURCES)
+    assert summary["health"]["fed"]["rows"] == 2
+    assert news.main(["--dosya", str(archive), "--ozet", str(summary_file)]) == 0
+    assert json.loads(summary_file.read_text(encoding="utf-8"))["new"] == 0
+
+
+def test_source_added_later_is_judged_from_its_own_first_read():
+    """G-148 (inceleme): başlangıç kaynak başına; sonradan eklenen eski akışın zamansız satırları onu taze göstermez."""
+    rows = [_row("fed", "2026-12-04T21:30:00Z", first_seen="2026-12-01T00:00:00Z"),
+            _row("tcmb_ppk", "2025-03-20T16:49:57Z", first_seen="2026-12-08T17:25:32Z"),
+            _row("tcmb_ppk", "", first_seen="2026-12-08T17:25:32Z", url="u1")]
+    health = news.source_health(rows, now=NOW, sources=["tcmb_ppk"])
+    assert health["tcmb_ppk"]["status"] == "sessiz"
+    assert health["tcmb_ppk"]["newest_utc"] == "2025-03-20T16:49:57Z"
