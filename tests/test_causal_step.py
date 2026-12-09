@@ -156,3 +156,52 @@ def test_design_effect_is_reported_and_close_to_one_for_independent_outcomes():
     assert res["p_analytic"] < 0.01
     clustered = step.stats(*_clustered_null(3), permutations=0)
     assert clustered["design_effect"] > 2  # kalıcı sonuç + kümelenmiş olay: etkin örnek sayısı çok daha küçük
+
+
+def _reference_shift_extremes(e, o, spacing, shifts, base, observed):
+    """G-150: kaydırma testinin eski (yavaş, döngülü) hâli; yeni hızlı hâl bununla birebir aynı sayıyı vermeli."""
+    extreme = 0
+    for shift in shifts:
+        picked = step._spaced(np.flatnonzero(np.roll(e, shift)), spacing)
+        if len(picked) and abs(o[picked].mean() - base) >= observed - 1e-12:
+            extreme += 1
+    return extreme
+
+
+@pytest.mark.parametrize("density,spacing", [(0.1, 1), (0.1, 3), (0.5, 3), (0.9, 5), (0.02, 20), (1.0, 2)])
+def test_fast_shift_test_matches_the_reference_loop(density, spacing):
+    rng = np.random.default_rng(int(density * 100) + spacing)
+    days = 1500
+    e = rng.random(days) < density
+    o = rng.random(days) < 0.45
+    base = float(o.mean())
+    chosen = step._spaced(np.flatnonzero(e), spacing)
+    observed = abs(o[chosen].mean() - base)
+    shifts = rng.integers(spacing, days - spacing, size=300)
+    fast = step._shift_extremes(e, o, spacing, shifts, base, observed)
+    assert fast == _reference_shift_extremes(e, o, spacing, shifts, base, observed)
+
+
+def test_shift_test_on_dense_events_is_fast():
+    """G-150: zincirin ara adımlarında olay günlerin yarısı olabilir; 7000 gün, 1000 kaydırma < 0,3 sn (eskisi ~0,6 sn)."""
+    import time
+
+    rng = np.random.default_rng(0)
+    days = pd.bdate_range("2000-01-03", periods=7000)
+    ev = pd.Series((rng.random(7000) < 0.5).astype(float), index=days)
+    out = pd.Series((rng.random(7000) < 0.5).astype(float), index=days)
+    began = time.perf_counter()
+    step.stats(ev, out, spacing=3)
+    assert time.perf_counter() - began < 0.3
+
+
+def test_design_effect_matches_the_pairwise_sum():
+    """G-150: hızlı (FFT ile çift sayma) kümelenme katsayısı, çiftler üzerinden doğrudan toplamla aynı."""
+    rng = np.random.default_rng(5)
+    o = np.cumsum(rng.normal(size=2000)) > 0  # kalıcı sonuç
+    chosen = step._spaced(np.flatnonzero(rng.random(2000) < 0.2), 3)
+    x = o - o.mean()
+    acf = np.array([x[: len(x) - k] @ x[k:] for k in range(step.MAX_LAG + 1)]) / (x @ x)
+    acf *= 1 - np.arange(step.MAX_LAG + 1) / (step.MAX_LAG + 1)
+    total = sum(acf[b - a] for i, a in enumerate(chosen) for b in chosen[i + 1:] if b - a <= step.MAX_LAG)
+    assert step.design_effect(o, chosen) == pytest.approx(max(1.0, 1 + 2 * total / len(chosen)), rel=1e-9)

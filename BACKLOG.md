@@ -298,6 +298,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Kayıt biçimini değiştirmek, eski kayıtları onarmak, arayüz.
 
+## [x] G-150: Nedensellik hesabını hızlandırma (`causal/step.py`, Yağız 09.12, güçlendirme 4. parça)
+
+**Hedef:** Zincir testi ve sektör araması, sonuçları hiç değişmeden daha kısa sürsün.
+
+**Bitme şartı (test):** (`tests/test_causal_step.py`)
+- Hızlı kaydırma testi eski döngüyle 6 farklı yoğunluk/seyreltme durumunda birebir aynı sayıyı verir
+- Olayların yarısının olay olduğu 7000 günde 1000 kaydırmalı `stats` < 0,3 sn (eskisi ~0,6 sn)
+- Hızlı kümelenme katsayısı (FFT ile çift sayma) çiftler üzerinden doğrudan toplamla aynı
+
+**Dokunulacak dosyalar:** `src/vela/causal/step.py`, `tests/test_causal_step.py`
+
+**Kapsam dışı:** Paralel çalıştırma, önbellek, arayüz.
 ## [x] G-149: Haber kaynağı arayüzü (`data/news.py`, Yağız 09.12, güçlendirme 3. parça)
 
 **Hedef:** KAP, sosyal medya gibi yeni bir başlık kaynağı tek bir `news.register(Source(...))` çağrısıyla eklenebilsin; arşiv, kaynak sağlığı ve sert hareket açıklaması onu kendiliğinden kullansın.

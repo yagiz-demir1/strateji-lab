@@ -114,6 +114,42 @@ def _spaced(positions: np.ndarray, spacing: int) -> np.ndarray:
     return np.asarray(kept, dtype=int)
 
 
+def _shift_extremes(e: np.ndarray, o: np.ndarray, spacing: int, shifts: np.ndarray, base: float,
+                    observed: float) -> int:
+    """Kaydırma testi (G-150, hızlı hâl): kaç kaydırmada |P(sonuç | kaydırılmış olay) − taban| ≥ gözlenen.
+
+    Eski hâl her kaydırmada olayları `np.roll` ile kaydırıp `_spaced`'i Python döngüsüyle çalıştırıyordu (yoğun olayda
+    kaydırma başına binlerce adım). Aynı sonuç: dairesel kaydırılmış olay sırası, olay konumlarının iki kat uzatılmış
+    dizisinde (`konum`, `konum + N`) `c`'den başlayan `m` uzunluklu bir penceredir; seyreltme ("bir öncekinden en az
+    `spacing` gün sonra") her olay için bir kez hesaplanan "sonraki uygun olay" adımıyla yürünür. Bütün kaydırmalar
+    aynı anda (vektör olarak) yürür; döngü sayısı seçilen olay sayısı kadardır.
+    """
+    days = len(e)
+    positions = np.flatnonzero(e)
+    m = len(positions)
+    if m == 0 or len(shifts) == 0:
+        return 0
+    doubled = np.concatenate([positions, positions + days])
+    step_to = np.searchsorted(doubled, doubled + max(spacing, 1), side="left")
+    step_to = np.append(step_to, 2 * m)  # sınır bekçisi
+    shifts = np.asarray(shifts, dtype=np.int64)
+    current = np.searchsorted(positions, days - shifts, side="left")  # ilk olay: başa sarılanların ilki
+    end = current + m
+    hits = np.zeros(len(shifts), dtype=np.int64)
+    count = np.zeros(len(shifts), dtype=np.int64)
+    active = current < end
+    outcome = o.astype(np.int64)
+    while active.any():
+        index = np.flatnonzero(active)
+        here = current[index]
+        hits[index] += outcome[(positions[here % m] + shifts[index]) % days]
+        count[index] += 1
+        current[index] = step_to[here]
+        active[index] = current[index] < end[index]
+    rate = hits / np.maximum(count, 1)
+    return int(np.sum((count > 0) & (np.abs(rate - base) >= observed - 1e-12)))
+
+
 def design_effect(o: np.ndarray, chosen: np.ndarray, *, max_lag: int = MAX_LAG) -> float:
     """Kümelenme düzeltmesi (G-147): seçilen olay günlerindeki sonuçların ortalamasının varyansı, bağımsız olsalardı
     olacağının kaç katı.
@@ -135,11 +171,13 @@ def design_effect(o: np.ndarray, chosen: np.ndarray, *, max_lag: int = MAX_LAG) 
     spectrum = np.fft.rfft(x, size)
     acf = np.fft.irfft(spectrum * np.conj(spectrum), size)[: max_lag + 1] / variance
     acf *= 1 - np.arange(max_lag + 1) / (max_lag + 1)  # Bartlett: uzak gecikmelerin gürültüsünü bastırır
-    total = 0.0
-    for i, position in enumerate(chosen[:-1]):
-        stop = np.searchsorted(chosen, position + max_lag, side="right")
-        if stop > i + 1:
-            total += float(acf[chosen[i + 1:stop] - position].sum())
+    # Σ_{i<j} ρ(t_j − t_i) = Σ_k ρ(k) · (k gün arayla seçilmiş olay çifti sayısı); çift sayıları da tek FFT ile (G-150:
+    # olay başına döngü aramayı yavaşlatıyordu)
+    marks = np.zeros(len(x))
+    marks[chosen] = 1.0
+    spectrum = np.fft.rfft(marks, size)
+    pairs = np.rint(np.fft.irfft(spectrum * np.conj(spectrum), size)[: max_lag + 1])
+    total = float(acf[1:] @ pairs[1:])
     return max(1.0, 1 + 2 * total / n)
 
 
@@ -177,11 +215,7 @@ def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutat
         observed = abs(p_cond - base)
         low = max(spacing, 1)
         shifts = rng.integers(low, len(o) - low, size=permutations)
-        extreme = 0
-        for shift in shifts:
-            picked = _spaced(np.flatnonzero(np.roll(e, shift)), spacing)
-            if len(picked) and abs(o[picked].mean() - base) >= observed - 1e-12:
-                extreme += 1
+        extreme = _shift_extremes(e, o, spacing, shifts, base, observed)
         p_value = (extreme + 1) / (permutations + 1)
     return {
         "n": n,
