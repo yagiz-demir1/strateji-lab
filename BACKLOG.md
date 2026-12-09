@@ -297,6 +297,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/causal/step.py`, `tests/test_causal_step.py`
 
 **Kapsam dışı:** Paralel çalıştırma, önbellek, arayüz.
+## [x] G-149: Haber kaynağı arayüzü (`data/news.py`, Yağız 09.12, güçlendirme 3. parça)
+
+**Hedef:** KAP, sosyal medya gibi yeni bir başlık kaynağı tek bir `news.register(Source(...))` çağrısıyla eklenebilsin; arşiv, kaynak sağlığı ve sert hareket açıklaması onu kendiliğinden kullansın.
+
+**Bitme şartı (test):** (`tests/test_news_sources.py`)
+- Yerleşik kaynaklar `Source` (tür `resmi`, https RSS); kayıt aynı kodu, bilinmeyen türü, https olmayan adresi, adressiz ve okuyucusuz kaynağı reddeder
+- Kendi okuyucusu olan kaynak (ör. JSON) arşive girer: başlık temizlenir, zaman UTC'ye çevrilir, fazla alan (gövde metni) ve http(s) olmayan bağlantı atılır; sağlık tablosunda görünür
+- Okuyucusu hata veren kaynak diğerlerini durdurmaz
+- Sert hareket adaylarında kaynak türü döner; sosyal medya kaynağı yoksa "veri yok", varsa not kalkar
+
+**Dokunulacak dosyalar:** `src/vela/data/news.py`, `src/vela/causal/sharp.py`, `tests/test_news_sources.py`, `tests/test_news.py` (sözlük yerine alan erişimi)
+
+**Kapsam dışı:** Gerçek KAP ya da sosyal medya okuyucusu (KAP sık sorguyu engelliyor; sosyal medya için lisans/erişim kararı Yağız'da), ekran.
 
 ## [x] G-148: Haber kaynağı sağlığı ve çalışma özeti (`data/news.py`, Yağız 09.12, güçlendirme 2. parça)
 
