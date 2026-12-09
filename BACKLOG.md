@@ -285,6 +285,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-150: Nedensellik hesabını hızlandırma (`causal/step.py`, Yağız 09.12, güçlendirme 4. parça)
+
+**Hedef:** Zincir testi ve sektör araması, sonuçları hiç değişmeden daha kısa sürsün.
+
+**Bitme şartı (test):** (`tests/test_causal_step.py`)
+- Hızlı kaydırma testi eski döngüyle 6 farklı yoğunluk/seyreltme durumunda birebir aynı sayıyı verir
+- Olayların yarısının olay olduğu 7000 günde 1000 kaydırmalı `stats` < 0,3 sn (eskisi ~0,6 sn)
+- Hızlı kümelenme katsayısı (FFT ile çift sayma) çiftler üzerinden doğrudan toplamla aynı
+
+**Dokunulacak dosyalar:** `src/vela/causal/step.py`, `tests/test_causal_step.py`
+
+**Kapsam dışı:** Paralel çalıştırma, önbellek, arayüz.
+
 ## [x] G-148: Haber kaynağı sağlığı ve çalışma özeti (`data/news.py`, Yağız 09.12, güçlendirme 2. parça)
 
 **Hedef:** Hata vermeden terk edilen ya da bozulan haber akışı (ör. TCMB PPK: son kayıt 2025-03) ve atlanan zamanlanmış çalışmalar görünür olsun.
