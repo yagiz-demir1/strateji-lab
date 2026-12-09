@@ -26,6 +26,7 @@ import io
 import json
 import re
 import sys
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable
@@ -65,6 +66,7 @@ class Source:
     max_quiet_days: int = 21
     url: str = ""
     reader: Callable[[Fetch], list[dict]] | None = None
+    default: bool = True  # False: sadece açıkça istenince okunur (`--kaynak`; çok istek atan kaynaklar)
 
     def read(self, fetch: Fetch) -> list[dict]:
         raw = self.reader(fetch) if self.reader else parse_feed(fetch(self.url))
@@ -101,6 +103,17 @@ def kind_of(code: str) -> str:
     return source.kind if source else "resmi"
 
 
+def default_sources() -> list[str]:
+    """Kaynak verilmeden okunanlar (uygulamadaki "Başlıkları güncelle" ve saatlik arşiv)."""
+    return [code for code, source in SOURCES.items() if source.default]
+
+
+def _sec_reader(fetch: Fetch) -> list[dict]:
+    from vela.data import sec_edgar
+
+    return sec_edgar.read(fetch)
+
+
 def has_kind(kind: str) -> bool:
     return any(source.kind == kind for source in SOURCES.values())
 
@@ -120,6 +133,9 @@ for _source in (
            url="https://www.eia.gov/rss/todayinenergy.xml"),
 ):
     register(_source)
+# ABD şirket bildirimleri (KAP'ın ABD karşılığı): ~170 şirket = ~170 istek; ayrı ve seyrek çalışır (`--kaynak sec_edgar`).
+register(Source("sec_edgar", "ABD şirket bildirimleri (SEC EDGAR: 8-K, 10-Q, 10-K, 6-K)", "US", kind="sirket",
+                max_quiet_days=7, reader=_sec_reader, default=False))
 
 XML_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
 
@@ -261,7 +277,14 @@ def save(rows: list[dict], path: str | Path) -> None:
 
 
 def default_fetch(url: str) -> bytes:
-    request = urllib.request.Request(url, headers=HEADERS)
+    headers = HEADERS
+    host = urllib.parse.urlsplit(url).hostname or ""
+    if host == "sec.gov" or host.endswith(".sec.gov"):  # SEC kuralı: iletişimli ad, saniyede sınırlı istek
+        from vela.data import sec_edgar
+
+        headers = {"User-Agent": sec_edgar.user_agent(), "Accept": "application/json, */*"}
+        sec_edgar.GATE.wait()
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 (sabit resmi adresler)
         data = response.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
@@ -274,7 +297,7 @@ def run(path: str | Path, *, fetch: Fetch | None = None, now: str | None = None,
     """Kaynakları okur, arşive ekler, özet döndürür."""
     fetch = fetch or default_fetch
     now = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    codes = list(sources) if sources is not None else list(SOURCES)
+    codes = list(sources) if sources is not None else default_sources()
     old = load(path)
     found, failed, counts = [], {}, {}
     for code in codes:
@@ -313,7 +336,7 @@ def source_health(rows: list[dict], *, now: str, sources: Iterable[str] | None =
     # yeni değildir (akışta ne kadar eski olduklarını bilmiyoruz). Onlar sayılmaz; zamanı hiç bilinmeyen kaynakta
     # sessizlik kaynağın ilk okunduğu andan ölçülür. Başlangıç kaynak başınadır: sonradan eklenen kaynak da aynı kurala uyar.
     health = {}
-    for code in (list(sources) if sources is not None else list(SOURCES)):
+    for code in (list(sources) if sources is not None else default_sources()):
         limit = SOURCES[code].max_quiet_days
         own = [row for row in rows if row.get("source") == code]
         if not own:
@@ -344,8 +367,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Resmi kurumların duyuru başlıklarını arşive ekler.")
     parser.add_argument("--dosya", default="haberler.csv", help="arşiv dosyası (CSV)")
     parser.add_argument("--ozet", help="çalışma özetinin yazılacağı JSON (G-148: boş geçen çalışma da iz bırakır)")
+    parser.add_argument("--kaynak", action="append", help="sadece bu kaynak(lar) (ör. sec_edgar); tekrar verilebilir")
     args = parser.parse_args(argv)
-    summary = run(args.dosya)
+    if args.kaynak and (unknown := [code for code in args.kaynak if code not in SOURCES]):
+        parser.error(f"bilinmeyen kaynak: {', '.join(unknown)}")
+    summary = run(args.dosya, sources=args.kaynak)
     text = json.dumps(summary, ensure_ascii=False, indent=1)
     print(text)
     if args.ozet:

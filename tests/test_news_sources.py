@@ -24,7 +24,8 @@ def _kap_reader(fetch):
 
 
 def test_builtin_sources_are_official_rss_sources():
-    for code, source in news.SOURCES.items():
+    for code in news.default_sources():
+        source = news.SOURCES[code]
         assert source.code == code and source.kind == "resmi" and source.url.startswith("https://")
         assert source.reader is None  # RSS/Atom: adres yeter
 

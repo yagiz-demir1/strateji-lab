@@ -225,11 +225,18 @@ def _headline_time(row: dict) -> pd.Timestamp | None:
     return moment.tz_localize("UTC") if moment.tzinfo is None else moment.tz_convert("UTC")
 
 
-def candidate_headlines(headlines: list[dict], start: pd.Timestamp, end: pd.Timestamp) -> list[dict]:
-    """`start` < yayın zamanı ≤ `end` olan başlıklar (yayın zamanı yoksa ilk görüldüğü an)."""
+def candidate_headlines(headlines: list[dict], start: pd.Timestamp, end: pd.Timestamp, *,
+                        column: str | None = None) -> list[dict]:
+    """`start` < yayın zamanı ≤ `end` olan başlıklar (yayın zamanı yoksa ilk görüldüğü an).
+
+    `column` verilirse şirket bildirimi (tür `sirket`, başlık "SEMBOL ..." ile başlar) sadece o şirketin kendi
+    sütununda aday olur; yoksa yüzlerce şirketin bildirimi her endeks hareketine aday olurdu."""
+    own = column.split(":", 1)[-1].upper() + " " if column else None
     found = []
     for row in headlines or []:
         moment = _headline_time(row)
+        if own and news.kind_of(row.get("source", "")) == "sirket" and not str(row.get("title", "")).upper().startswith(own):
+            continue
         if moment is not None and start < moment <= end:
             item = {k: row.get(k, "") for k in ("id", "source", "title", "url", "published_utc", "first_seen_utc")}
             item["kind"] = news.kind_of(item["source"])  # G-149: resmi / sirket / sosyal
@@ -336,7 +343,7 @@ def explain(panel: pd.DataFrame, column: str, *, headlines: list[dict] | None = 
         move["known_causes"] = _causes_on(flags, panel, column, pd.Timestamp(move["date"]))
         previous = _previous_day(panel, column, move["date"])
         start, end = headline_window(column, move["date"], previous if previous is not None else move["date"])
-        move["headlines"] = candidate_headlines(headlines or [], start, end)
+        move["headlines"] = candidate_headlines(headlines or [], start, end, column=column)
         if archive is None:
             move["news_note"] = "haber arşivi yok"
         elif end < archive:
