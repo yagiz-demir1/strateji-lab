@@ -285,6 +285,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-152: ABD şirket bildirimleri (SEC EDGAR) başlık kaynağı (`data/sec_edgar.py`, Yağız 09.12)
+
+**Hedef:** KAP'ın ABD karşılığı: izlenen ABD hisselerinin 8-K, 10-Q, 10-K, 6-K bildirimleri haber arşivine başlık, bağlantı ve zaman olarak girsin; sert hareket açıklamasında sadece o şirketin kendi hareketine aday olsun.
+
+**Bitme şartı (test):** (`tests/test_sec_edgar.py`)
+- Sembol dosyasındaki NYSE/NASDAQ hisseleri izlenir; SEC listesinde karşılığı olmayan sorulmaz; şirket listesi bir kez indirilir
+- Sadece seçilen formlar ve son 30 gün; başlık maddelerden kurulur, bağlantı bildirime gider, metin yok; kabul zamanı New York saati sayılıp UTC'ye çevrilir
+- Şirketlerin yarısı ya da fazlası okunamazsa hata; azı okunamazsa diğerleri gelir
+- İletişim e-postası tanımlı değilse istek atılmaz (açık hata); istekler saniyede en çok 5
+- Kaynak kayıtlı (`sirket`) ama varsayılan çalışmada yok (`--kaynak sec_edgar`); şirket bildirimi sadece kendi sütununun hareketinde aday
+
+**Dokunulacak dosyalar:** `src/vela/data/{sec_edgar,news}.py`, `src/vela/causal/sharp.py`, `tests/test_sec_edgar.py`, `tests/{test_news,test_news_sources}.py` (varsayılan kaynak listesi); gizli `vela-veri`'de yeni iş akışı
+
+**Kapsam dışı:** KAP, Avrupa kaynakları, bildirim metni, ekran.
+
 ## [x] G-151: Deneme ve ileri test kaydının sağlamlığı (`causal/trials.py`, Yağız 09.12, güçlendirme 5. parça)
 
 **Hedef:** Deneme kaydı (`denemeler.jsonl`) ve ileri test kaydı (`ileri.jsonl`), yazarken kapanan program ya da aynı anda yazan işler yüzünden satır kaybetmesin, numara çakıştırmasın (FDR ailesi bu kayda dayanır).

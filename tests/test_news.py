@@ -113,8 +113,9 @@ def test_exit_code_is_red_when_most_sources_fail(tmp_path):
 
 def test_every_source_is_an_official_https_feed():
     """Topluluğa açılacak üründe sadece resmi kaynakların başlık ve bağlantısı saklanır."""
-    assert len(news.SOURCES) >= 6
-    for code, source in news.SOURCES.items():
+    assert len(news.default_sources()) >= 6
+    for code in news.default_sources():  # varsayılan kaynaklar resmi RSS; şirket kaynakları test_sec_edgar.py'de
+        source = news.SOURCES[code]
         assert source.url.startswith("https://"), code
         assert source.title and source.country, code
 
@@ -199,7 +200,7 @@ def test_main_writes_run_summary_with_health(tmp_path, monkeypatch):
     archive, summary_file = tmp_path / "haberler.csv", tmp_path / "haber-ozet.json"
     assert news.main(["--dosya", str(archive), "--ozet", str(summary_file)]) == 0
     summary = json.loads(summary_file.read_text(encoding="utf-8"))
-    assert summary["new"] == 2 + len(news.SOURCES) - 1 and set(summary["health"]) == set(news.SOURCES)
+    assert summary["new"] == 2 + len(news.default_sources()) - 1 and set(summary["health"]) == set(news.default_sources())
     assert summary["health"]["fed"]["rows"] == 2
     assert news.main(["--dosya", str(archive), "--ozet", str(summary_file)]) == 0
     assert json.loads(summary_file.read_text(encoding="utf-8"))["new"] == 0

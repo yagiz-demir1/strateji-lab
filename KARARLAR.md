@@ -1056,3 +1056,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Çözüm:** varyans `design_effect` ile büyütülür: D = 1 + 2/n · Σ ρ(olaylar arası gün farkı); ρ sonuç serisinin öz ilişkisi (Bartlett ağırlıklı, 252 güne kadar), D en az 1. Sıfır hipotezi kaydırma testininkiyle aynı (olay günleri sabit, sonuç serisi bağımsız ama kendi içinde ilişkili). Hızlı kalır, çözünürlüğü sınırsız kalır.
 - **Sonuç:** aynı yapay veride yanlış alarm %1–2,5 (biraz temkinli); bağımsız sonuçta D ≈ 1, güç kaybı yok. Gerçek tabloda D fiyat adımlarında 1,0–1,5, faiz/enflasyon düğümlerinde 1,4–2,5.
 - **Eski kayıt:** daha önce kaydedilmiş denemelerin `p_discovery` değeri eski yöntemle; FDR tablosu kayıttaki değeri kullanır. Kayıt 08.12'de başladığı için yeniden ölçülmedi.
+
+## 2026-12-09 · ABD şirket bildirimleri: SEC EDGAR, ayrı ve seyrek (G-152)
+
+- **Kaynak:** SEC'in ücretsiz resmi JSON arayüzü (şirket başına `submissions`). Formlar 8-K (madde numaralarından kısa Türkçe başlık), 10-Q, 10-K, 6-K, 20-F, 40-F. Metin indirilmez (topluluğa açılacak üründe başkasının içeriği dağıtılmaz).
+- **SEC kuralları:** istekte ad ve iletişim e-postası (`VELA_SEC_KULLANICI`; koda yazılmaz, vela-veri'de gizli değişken) ve saniyede en çok 10 istek (burada 5).
+- **Zaman:** `acceptanceDateTime` sonunda "Z" olsa da New York saatidir; New York sayılır. Yanılırsak zaman ileri kayar, geriye değil: başlık kapanıştan önce yayımlanmış gibi görünmez.
+- **Seyrek ve ayrı:** ~170 şirket = ~170 istek. Saatlik arşive girmez (varsayılan değil), 4 saatte bir ayrı iş akışıyla çalışır; uygulamadaki "Başlıkları güncelle" de çağırmaz.
+- **İlgi:** şirket bildirimi sadece kendi hissesinin sert hareketine aday olur; yoksa her endeks hareketine yüzlerce aday düşerdi.
