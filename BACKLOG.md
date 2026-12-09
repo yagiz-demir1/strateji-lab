@@ -297,6 +297,17 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/data/news.py`, `tests/test_news.py`; gizli `vela-veri` deposunda `haber-arsivi.yml` (saatlik, özet dosyası) ve `gece-veri.yml` (yedek zamanlama)
 
 **Kapsam dışı:** Yeni haber kaynağı (3. parça: kaynak arayüzü), uygulama ekranı.
+## [x] G-147: Nedensellik p-değerinde kümelenme düzeltmesi ve yanlış alarm testi (`causal/step.py`, Yağız 09.12, güçlendirme 1. parça)
+
+**Hedef:** FDR'ye giren hızlı p-değeri (`p_analytic`), olaylar kümelendiğinde ve sonuç kalıcı olduğunda (faiz, enflasyon gibi dış seriler) sahte bağ bulmasın.
+
+**Bitme şartı (test):** (`tests/test_causal_step.py`)
+- Bağ olmayan yapay veride (15 günlük olay patlamaları, uzun artış/indirim dönemli faiz serisi) 60 denemede `p_analytic < 0,05` oranı ≤ %10 (düzeltmeden önce ~%35)
+- `design_effect` her sonuçta döner; bağımsız sonuçta 1 ile 1,3 arası ve güçlü bağ yine p < 0,01 ile bulunur; kümelenmiş yapay veride > 2
+
+**Dokunulacak dosyalar:** `src/vela/causal/step.py`, `src/vela/causal/trials.py` (sadece açıklama), `tests/test_causal_step.py`
+
+**Kapsam dışı:** Kaydırma testinin hızı (4. parça), "ilişki değişti mi" iki oran testi, arayüz.
 
 ## [x] G-146: Strateji atölyesi → Nedensellik sekmesi (`web/causal_api.py`, `causal/workspace.py`, `js/causal.js`, Yağız 08.12, nedensellik 7. parça)
 
