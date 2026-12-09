@@ -29,6 +29,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from vela.causal import chain, propose, sectors, step, trials
+from vela.data import news
 from vela.forward import paper
 
 TAIL = 0.02
@@ -230,8 +231,15 @@ def candidate_headlines(headlines: list[dict], start: pd.Timestamp, end: pd.Time
     for row in headlines or []:
         moment = _headline_time(row)
         if moment is not None and start < moment <= end:
-            found.append({k: row.get(k, "") for k in ("id", "source", "title", "url", "published_utc", "first_seen_utc")})
+            item = {k: row.get(k, "") for k in ("id", "source", "title", "url", "published_utc", "first_seen_utc")}
+            item["kind"] = news.kind_of(item["source"])  # G-149: resmi / sirket / sosyal
+            found.append(item)
     return found
+
+
+def social_media_note() -> str | None:
+    """G-149: kayıtta sosyal medya kaynağı yoksa "veri yok" (uydurma etiket verilmez); varsa başlıkları adaylara girer."""
+    return None if news.has_kind("sosyal") else SOCIAL
 
 
 def _archive_start(headlines: list[dict]) -> pd.Timestamp | None:
@@ -258,7 +266,7 @@ def _move_lines(moves: list[dict]) -> str:
     for number, move in enumerate(moves, 1):
         lines.append(f"{number}. {move['date']} {move['column']}: {move['return']:+.2%}")
         for h in move.get("headlines") or []:
-            lines.append(f"   - id={h['id']} [{h['source']}] {h['title']}")
+            lines.append(f"   - id={h['id']} [{h['source']}, {news.KINDS.get(h.get('kind'), 'resmi kurum duyurusu')}] {h['title']}")
         if not move.get("headlines"):
             lines.append("   (aday başlık yok)")
     return "\n".join(lines)
@@ -304,6 +312,7 @@ def explain(panel: pd.DataFrame, column: str, *, headlines: list[dict] | None = 
     """Serinin sert hareketleri ve her birinin açıklaması. `ask` verilmezse haber etiketi yapılmaz (adaylar yine döner)."""
     moves = sharp_moves(panel, column, tail=tail, window=window, since=since)
     archive = _archive_start(headlines or [])
+    social_note = social_media_note()
     flags = cause_flags(panel, column, drivers=drivers, tail=tail, window=window)
     # Taban oran: sıradan (sert olmayan) bir işlem gününde de "bilinen neden" ne sıklıkla var? Aynı kural: o gün ile
     # önceki işlem günü arası. Sadece serinin eşiğinin hesaplanabildiği günler (ilk yıl yok).
@@ -338,7 +347,7 @@ def explain(panel: pd.DataFrame, column: str, *, headlines: list[dict] | None = 
             move["news_note"] = "bu aralıkta resmi kaynaklardan başlık yok"
         else:
             move["news_note"] = None
-        move["social_media"] = SOCIAL
+        move["social_media"] = social_note
     label_error = None
     # model etiketi: sadece adayı olan son hareketler (istem kısa kalsın)
     labelled = [m for m in moves if m["headlines"]][-MAX_LABEL_MOVES:]
