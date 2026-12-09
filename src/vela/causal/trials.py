@@ -23,6 +23,8 @@ from __future__ import annotations
 import json
 import math
 import os
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -76,6 +78,44 @@ def _clean(value):
     return value
 
 
+_THREAD_LOCKS: dict[str, threading.Lock] = {}
+_THREAD_LOCKS_GUARD = threading.Lock()
+
+
+@contextmanager
+def _locked(path: Path):
+    """Dosya başına kilit (G-151): aynı süreçte iş parçacığı kilidi, süreçler arasında yanındaki `.kilit` dosyasında
+    işletim sistemi kilidi (Windows'ta msvcrt, diğerlerinde fcntl). Kilit dosyası silinmez; boştur."""
+    key = str(Path(path).resolve())
+    with _THREAD_LOCKS_GUARD:
+        thread_lock = _THREAD_LOCKS.setdefault(key, threading.Lock())
+    with thread_lock, open(f"{key}.kilit", "a+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+
+            handle.seek(0)
+            for attempt in range(6):  # her deneme ~10 sn bekler; bir dakikada alınamazsa hata
+                try:
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:
+                    if attempt == 5:
+                        raise
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 class Register:
     """Deneme kaydı: her satır bir JSON nesnesi; sadece eklenir.
 
@@ -110,16 +150,27 @@ class Register:
         return len(self.all())
 
     def add(self, record: dict) -> dict:
-        self._load()
-        row = _clean(dict(record))
-        row.setdefault("id", max([r.get("id") or 0 for r in self._rows] + [0]) + 1)
-        row.setdefault("created_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        """Satır ekler. Okuma, numara verme ve yazma tek kilit altında (G-151): aynı anda yazan iş parçacıkları ve
+        süreçler aynı numarayı almaz. Dosya satır sonu olmadan bitiyorsa (yazarken kapanmış) önce satır sonu eklenir;
+        yoksa yeni satır yarım satıra yapışır, ikisi birden okunamazdı."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.path, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        self._rows.append(row)
+        with _locked(self.path):
+            self._load()
+            row = _clean(dict(record))
+            row.setdefault("id", max([r.get("id") or 0 for r in self._rows] + [0]) + 1)
+            row.setdefault("created_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            with open(self.path, "ab+") as handle:
+                handle.seek(0, os.SEEK_END)
+                prefix = b""
+                if handle.tell():
+                    handle.seek(-1, os.SEEK_END)
+                    if handle.read(1) != b"\n":
+                        prefix = b"\n"
+                handle.seek(0, os.SEEK_END)
+                handle.write(prefix + (json.dumps(row, ensure_ascii=False) + "\n").encode("utf-8"))
+                handle.flush()
+                os.fsync(handle.fileno())
+            self._rows.append(row)
         return row
 
 
