@@ -10,6 +10,9 @@ Kurallar:
 - Arşive sadece eklenir: bir satır ilk görüldüğü gibi kalır (başlık sonradan değişse de). `first_seen_utc` satırın
   ilk görüldüğü an: yayın zamanı olmayan ya da geriye tarihlenen duyuruda "o gün biliniyor muydu" buna göre sorulur.
 - Bir kaynak okunamazsa diğerleri yine kaydedilir; kaynakların yarısından fazlası düşerse çıkış kodu 1.
+- Yeni kaynak (G-149): `register(Source(...))`. RSS/Atom için adres yeter; KAP, sosyal medya gibi başka biçimler
+  `reader` verir. Tür (`resmi` / `sirket` / `sosyal`) sert hareket açıklamasında görünür; sosyal medya kaynağı
+  kayıtlı değilse açıklama "veri yok" der.
 - Kaynak sağlığı (G-148): her çalışmanın özeti kaynak başına en yeni başlığı ve sessizlik süresini verir; hata vermeden
   terk edilen akış (`max_quiet_days`'i aşan) "sessiz" görünür. `--ozet` özeti dosyaya yazar.
 """
@@ -26,6 +29,7 @@ import sys
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
@@ -40,23 +44,83 @@ MAX_BYTES = 5_000_000
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; vela/1.0; +https://github.com/yagiz-demir1/vela)",
            "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"}
 
-SOURCES = {
-    "tcmb_basin": {"title": "TCMB basın duyuruları", "country": "TR",
-                   "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/Basin+Duyurulari", "max_quiet_days": 30},
-    "tcmb_ppk": {"title": "TCMB PPK kararları", "country": "TR",
-                 "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/PPK+Kararlari", "max_quiet_days": 60},
-    "fed": {"title": "Fed basın duyuruları", "country": "US", "url": "https://www.federalreserve.gov/feeds/press_all.xml", "max_quiet_days": 21},
-    "ecb": {"title": "ECB basın duyuruları", "country": "EA", "url": "https://www.ecb.europa.eu/rss/press.html", "max_quiet_days": 21},
-    "boe": {"title": "Bank of England haberleri", "country": "GB", "url": "https://www.bankofengland.co.uk/rss/news", "max_quiet_days": 21},
-    "boj": {"title": "Bank of Japan yenilikler", "country": "JP", "url": "https://www.boj.or.jp/en/rss/whatsnew.xml", "max_quiet_days": 21},
-    "eia": {"title": "ABD Enerji Bilgi İdaresi (EIA) günlük", "country": "US",
-            "url": "https://www.eia.gov/rss/todayinenergy.xml", "max_quiet_days": 10},
-}
-
-# `max_quiet_days` (G-148): bu kadar gün yeni başlık gelmezse kaynak "sessiz" sayılır (akış adresi değişmiş ya da
-# terk edilmiş olabilir). PPK yılda ~8 karar: 60 gün; günlük yayın yapan EIA: 10 gün.
-
 Fetch = Callable[[str], bytes | str]
+
+# Kaynak türleri (G-149). Uygulama topluluğa açılacak: her türde sadece başlık, bağlantı ve zaman saklanır.
+KINDS = {"resmi": "resmi kurum duyurusu", "sirket": "şirket duyurusu (ör. KAP)", "sosyal": "sosyal medya"}
+CODE = re.compile(r"^[a-z0-9_]+$")
+
+
+@dataclass(frozen=True)
+class Source:
+    """Bir başlık kaynağı (G-149). RSS/Atom akışı için `url` yeter; başka biçim (ör. KAP, sosyal medya) `reader` verir:
+    `reader(fetch)` → [{"title", "url", "published_utc"}] (fazla alanlar atılır, başlık temizlenir, zaman UTC'ye
+    çevrilir, http(s) olmayan bağlantı atlanır). `max_quiet_days` (G-148): bu kadar gün yeni başlık gelmezse kaynak
+    "sessiz" (akış adresi değişmiş ya da terk edilmiş olabilir)."""
+
+    code: str
+    title: str
+    country: str
+    kind: str = "resmi"
+    max_quiet_days: int = 21
+    url: str = ""
+    reader: Callable[[Fetch], list[dict]] | None = None
+
+    def read(self, fetch: Fetch) -> list[dict]:
+        raw = self.reader(fetch) if self.reader else parse_feed(fetch(self.url))
+        items = []
+        for item in raw:
+            title, url = _clean_title(str(item.get("title") or "")), str(item.get("url") or "").strip()
+            if title and url.startswith(("https://", "http://")):
+                published = str(item.get("published_utc") or "")
+                items.append({"title": title, "url": url, "published_utc": _utc(published) if published else ""})
+        return items
+
+
+def register(source: Source, *, replace: bool = False) -> Source:
+    """Kaynağı kayda ekler; arşiv (`run`), kaynak sağlığı ve sert hareket açıklaması onu kendiliğinden kullanır."""
+    if not CODE.match(source.code):
+        raise ValueError(f"Kaynak kodu küçük harf, rakam ve _ olmalı: {source.code!r}")
+    if source.code in SOURCES and not replace:
+        raise ValueError(f"Kaynak zaten kayıtlı: {source.code}")
+    if source.kind not in KINDS:
+        raise ValueError(f"Bilinmeyen kaynak türü {source.kind!r}; olabilecekler: {', '.join(KINDS)}")
+    if not source.reader and not source.url.startswith("https://"):
+        raise ValueError("RSS kaynağı https adresi ister (ya da `reader` verilmeli)")
+    if source.url and not source.url.startswith("https://"):
+        raise ValueError("Kaynak adresi https olmalı")
+    if not source.title or not source.country or source.max_quiet_days <= 0:
+        raise ValueError("Kaynağın adı, ülkesi ve pozitif `max_quiet_days`'i olmalı")
+    SOURCES[source.code] = source
+    return source
+
+
+def kind_of(code: str) -> str:
+    """Arşivdeki satırın kaynak türü; kayıtta olmayan (eski) kaynak resmi sayılır."""
+    source = SOURCES.get(code)
+    return source.kind if source else "resmi"
+
+
+def has_kind(kind: str) -> bool:
+    return any(source.kind == kind for source in SOURCES.values())
+
+
+SOURCES: dict[str, Source] = {}
+for _source in (
+    # PPK yılda ~8 karar: 60 gün; günlük yayın yapan EIA: 10 gün.
+    Source("tcmb_basin", "TCMB basın duyuruları", "TR", max_quiet_days=30,
+           url="https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/Basin+Duyurulari"),
+    Source("tcmb_ppk", "TCMB PPK kararları", "TR", max_quiet_days=60,
+           url="https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/PPK+Kararlari"),
+    Source("fed", "Fed basın duyuruları", "US", url="https://www.federalreserve.gov/feeds/press_all.xml"),
+    Source("ecb", "ECB basın duyuruları", "EA", url="https://www.ecb.europa.eu/rss/press.html"),
+    Source("boe", "Bank of England haberleri", "GB", url="https://www.bankofengland.co.uk/rss/news"),
+    Source("boj", "Bank of Japan yenilikler", "JP", url="https://www.boj.or.jp/en/rss/whatsnew.xml"),
+    Source("eia", "ABD Enerji Bilgi İdaresi (EIA) günlük", "US", max_quiet_days=10,
+           url="https://www.eia.gov/rss/todayinenergy.xml"),
+):
+    register(_source)
+
 XML_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
 
 
@@ -215,7 +279,7 @@ def run(path: str | Path, *, fetch: Fetch | None = None, now: str | None = None,
     found, failed, counts = [], {}, {}
     for code in codes:
         try:
-            items = parse_feed(fetch(SOURCES[code]["url"]))
+            items = SOURCES[code].read(fetch)
         except Exception as error:  # bir kaynak diğerlerini durdurmaz
             failed[code] = f"{type(error).__name__}: {error}"[:300]
             continue
@@ -250,7 +314,7 @@ def source_health(rows: list[dict], *, now: str, sources: Iterable[str] | None =
     # sessizlik kaynağın ilk okunduğu andan ölçülür. Başlangıç kaynak başınadır: sonradan eklenen kaynak da aynı kurala uyar.
     health = {}
     for code in (list(sources) if sources is not None else list(SOURCES)):
-        limit = SOURCES[code]["max_quiet_days"]
+        limit = SOURCES[code].max_quiet_days
         own = [row for row in rows if row.get("source") == code]
         if not own:
             health[code] = {"status": "kayıt yok", "rows": 0, "newest_utc": None, "quiet_days": None,

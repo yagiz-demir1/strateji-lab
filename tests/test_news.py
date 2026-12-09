@@ -87,7 +87,7 @@ def test_run_saves_archive_and_reports_failed_sources(tmp_path):
 
     def fetch(url):
         for code, text in feeds.items():
-            if url == news.SOURCES[code]["url"]:
+            if url == news.SOURCES[code].url:
                 return text
         raise OSError("403")
 
@@ -115,8 +115,8 @@ def test_every_source_is_an_official_https_feed():
     """Topluluğa açılacak üründe sadece resmi kaynakların başlık ve bağlantısı saklanır."""
     assert len(news.SOURCES) >= 6
     for code, source in news.SOURCES.items():
-        assert source["url"].startswith("https://"), code
-        assert source["title"] and source["country"], code
+        assert source.url.startswith("https://"), code
+        assert source.title and source.country, code
 
 
 def test_declared_encoding_is_respected():
@@ -168,7 +168,7 @@ def _row(source, published, first_seen=NOW, url=None):
 def test_every_source_has_a_quiet_limit():
     """G-148: her kaynak için "bu kadar gün yeni başlık yoksa akış bozulmuş olabilir" sınırı."""
     for code, source in news.SOURCES.items():
-        assert isinstance(source["max_quiet_days"], int) and source["max_quiet_days"] > 0, code
+        assert isinstance(source.max_quiet_days, int) and source.max_quiet_days > 0, code
 
 
 def test_source_health_flags_quiet_untimed_and_empty_sources():
@@ -187,7 +187,7 @@ def test_source_health_flags_quiet_untimed_and_empty_sources():
     later = rows + [_row("tcmb_basin", "", first_seen="2026-12-09T03:46:06Z", url="u2")]
     assert news.source_health(later, now=NOW, sources=["tcmb_basin"])["tcmb_basin"]["newest_utc"] == "2026-12-09T03:46:06Z"
     assert health["ecb"] == {"status": "kayıt yok", "rows": 0, "newest_utc": None, "quiet_days": None,
-                             "untimed_share": None, "max_quiet_days": news.SOURCES["ecb"]["max_quiet_days"]}
+                             "untimed_share": None, "max_quiet_days": news.SOURCES["ecb"].max_quiet_days}
 
 
 def test_main_writes_run_summary_with_health(tmp_path, monkeypatch):
@@ -195,7 +195,7 @@ def test_main_writes_run_summary_with_health(tmp_path, monkeypatch):
     çalışma da iz bırakır (arşivde yeni satır olmasa bile)."""
     import json
 
-    monkeypatch.setattr(news, "default_fetch", lambda url: RSS2 if url == news.SOURCES["fed"]["url"] else RDF)
+    monkeypatch.setattr(news, "default_fetch", lambda url: RSS2 if url == news.SOURCES["fed"].url else RDF)
     archive, summary_file = tmp_path / "haberler.csv", tmp_path / "haber-ozet.json"
     assert news.main(["--dosya", str(archive), "--ozet", str(summary_file)]) == 0
     summary = json.loads(summary_file.read_text(encoding="utf-8"))
