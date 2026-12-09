@@ -285,6 +285,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-148: Haber kaynağı sağlığı ve çalışma özeti (`data/news.py`, Yağız 09.12, güçlendirme 2. parça)
+
+**Hedef:** Hata vermeden terk edilen ya da bozulan haber akışı (ör. TCMB PPK: son kayıt 2025-03) ve atlanan zamanlanmış çalışmalar görünür olsun.
+
+**Bitme şartı (test):** (`tests/test_news.py`)
+- Her kaynağın `max_quiet_days` sınırı var
+- `source_health`: kaynak başına satır sayısı, en yeni başlık zamanı, sessiz gün sayısı, yayın zamanı olmayan pay, durum (`tamam` / `sessiz` / `kayıt yok`); arşivin ilk çalışmasında görülen zamansız satır eski akışı taze göstermez
+- `--ozet` her çalışmada (yeni satır olmasa da) özeti ve kaynak sağlığını JSON'a yazar
+
+**Dokunulacak dosyalar:** `src/vela/data/news.py`, `tests/test_news.py`; gizli `vela-veri` deposunda `haber-arsivi.yml` (saatlik, özet dosyası) ve `gece-veri.yml` (yedek zamanlama)
+
+**Kapsam dışı:** Yeni haber kaynağı (3. parça: kaynak arayüzü), uygulama ekranı.
+
 ## [x] G-146: Strateji atölyesi → Nedensellik sekmesi (`web/causal_api.py`, `causal/workspace.py`, `js/causal.js`, Yağız 08.12, nedensellik 7. parça)
 
 **Hedef:** Nedensellik motorunu uygulamadan kullanmak: veriyi bu bilgisayarda hazırlamak, zincir kurup test etmek, sektör araması, Gemini önerisi, sert hareketler ve deneme/ileri kayıt tablosu; varsayılan düzey sektör.

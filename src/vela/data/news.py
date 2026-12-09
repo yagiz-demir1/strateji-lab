@@ -10,6 +10,8 @@ Kurallar:
 - Arşive sadece eklenir: bir satır ilk görüldüğü gibi kalır (başlık sonradan değişse de). `first_seen_utc` satırın
   ilk görüldüğü an: yayın zamanı olmayan ya da geriye tarihlenen duyuruda "o gün biliniyor muydu" buna göre sorulur.
 - Bir kaynak okunamazsa diğerleri yine kaydedilir; kaynakların yarısından fazlası düşerse çıkış kodu 1.
+- Kaynak sağlığı (G-148): her çalışmanın özeti kaynak başına en yeni başlığı ve sessizlik süresini verir; hata vermeden
+  terk edilen akış (`max_quiet_days`'i aşan) "sessiz" görünür. `--ozet` özeti dosyaya yazar.
 """
 
 from __future__ import annotations
@@ -40,16 +42,19 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; vela/1.0; +https://github.com
 
 SOURCES = {
     "tcmb_basin": {"title": "TCMB basın duyuruları", "country": "TR",
-                   "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/Basin+Duyurulari"},
+                   "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/Basin+Duyurulari", "max_quiet_days": 30},
     "tcmb_ppk": {"title": "TCMB PPK kararları", "country": "TR",
-                 "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/PPK+Kararlari"},
-    "fed": {"title": "Fed basın duyuruları", "country": "US", "url": "https://www.federalreserve.gov/feeds/press_all.xml"},
-    "ecb": {"title": "ECB basın duyuruları", "country": "EA", "url": "https://www.ecb.europa.eu/rss/press.html"},
-    "boe": {"title": "Bank of England haberleri", "country": "GB", "url": "https://www.bankofengland.co.uk/rss/news"},
-    "boj": {"title": "Bank of Japan yenilikler", "country": "JP", "url": "https://www.boj.or.jp/en/rss/whatsnew.xml"},
+                 "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/PPK+Kararlari", "max_quiet_days": 60},
+    "fed": {"title": "Fed basın duyuruları", "country": "US", "url": "https://www.federalreserve.gov/feeds/press_all.xml", "max_quiet_days": 21},
+    "ecb": {"title": "ECB basın duyuruları", "country": "EA", "url": "https://www.ecb.europa.eu/rss/press.html", "max_quiet_days": 21},
+    "boe": {"title": "Bank of England haberleri", "country": "GB", "url": "https://www.bankofengland.co.uk/rss/news", "max_quiet_days": 21},
+    "boj": {"title": "Bank of Japan yenilikler", "country": "JP", "url": "https://www.boj.or.jp/en/rss/whatsnew.xml", "max_quiet_days": 21},
     "eia": {"title": "ABD Enerji Bilgi İdaresi (EIA) günlük", "country": "US",
-            "url": "https://www.eia.gov/rss/todayinenergy.xml"},
+            "url": "https://www.eia.gov/rss/todayinenergy.xml", "max_quiet_days": 10},
 }
+
+# `max_quiet_days` (G-148): bu kadar gün yeni başlık gelmezse kaynak "sessiz" sayılır (akış adresi değişmiş ya da
+# terk edilmiş olabilir). PPK yılda ~8 karar: 60 gün; günlük yayın yapan EIA: 10 gün.
 
 Fetch = Callable[[str], bytes | str]
 XML_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
@@ -223,7 +228,47 @@ def run(path: str | Path, *, fetch: Fetch | None = None, now: str | None = None,
     if len(rows) != len(old) or not Path(path).is_file():
         save(rows, path)
     return {"time": now, "new": len(rows) - len(old), "total": len(rows), "items": counts, "failed": failed,
-            "sources": len(codes)}
+            "sources": len(codes), "health": source_health(rows, now=now, sources=codes)}
+
+
+def _moment(value: str | None) -> datetime | None:
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) if value else None
+    except ValueError:
+        return None
+
+
+def source_health(rows: list[dict], *, now: str, sources: Iterable[str] | None = None) -> dict[str, dict]:
+    """Kaynak başına arşiv sağlığı (G-148): satır sayısı, en yeni başlığın zamanı (yayın zamanı yoksa ilk görülme),
+    kaç gündür yeni başlık yok, yayın zamanı vermeyen satırların payı ve durum (`tamam` / `sessiz` / `kayıt yok`).
+
+    Okuma hatası tek çalışmayı gösterir; sessizlik akışın bozulduğunu ya da terk edildiğini gösterir (hata vermeden).
+    """
+    current = _moment(now) or datetime.now(timezone.utc)
+    # Yayın zamanı olmayan satırda ilk görülme zamanı kullanılır; ama arşivin ilk çalışmasında görülenler o an yeni
+    # değildir (akışta ne kadar eski olduklarını bilmiyoruz). Onlar sayılmaz; zamanı hiç bilinmeyen kaynakta sessizlik
+    # arşivin başından ölçülür.
+    archive_start = min((t for t in (_moment(row.get("first_seen_utc")) for row in rows) if t), default=None)
+    health = {}
+    for code in (list(sources) if sources is not None else list(SOURCES)):
+        limit = SOURCES[code]["max_quiet_days"]
+        own = [row for row in rows if row.get("source") == code]
+        if not own:
+            health[code] = {"status": "kayıt yok", "rows": 0, "newest_utc": None, "quiet_days": None,
+                            "untimed_share": None, "max_quiet_days": limit}
+            continue
+        times = []
+        for row in own:
+            seen = _moment(row.get("first_seen_utc"))
+            times.append(_moment(row.get("published_utc")) or (seen if seen and seen > archive_start else None))
+        newest = max((t for t in times if t), default=None)
+        reference = newest or archive_start
+        quiet = (current - reference).days if reference else None
+        health[code] = {"status": "sessiz" if quiet is None or quiet > limit else "tamam", "rows": len(own),
+                        "newest_utc": newest.strftime("%Y-%m-%dT%H:%M:%SZ") if newest else None, "quiet_days": quiet,
+                        "untimed_share": round(sum(not row.get("published_utc") for row in own) / len(own), 3),
+                        "max_quiet_days": limit}
+    return health
 
 
 def exit_code(summary: dict) -> int:
@@ -234,9 +279,13 @@ def exit_code(summary: dict) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Resmi kurumların duyuru başlıklarını arşive ekler.")
     parser.add_argument("--dosya", default="haberler.csv", help="arşiv dosyası (CSV)")
+    parser.add_argument("--ozet", help="çalışma özetinin yazılacağı JSON (G-148: boş geçen çalışma da iz bırakır)")
     args = parser.parse_args(argv)
     summary = run(args.dosya)
-    print(json.dumps(summary, ensure_ascii=False, indent=1))
+    text = json.dumps(summary, ensure_ascii=False, indent=1)
+    print(text)
+    if args.ozet:
+        atomic_write_text(args.ozet, text + "\n", newline="")
     return exit_code(summary)
 
 
