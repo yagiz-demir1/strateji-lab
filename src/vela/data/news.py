@@ -245,10 +245,9 @@ def source_health(rows: list[dict], *, now: str, sources: Iterable[str] | None =
     Okuma hatası tek çalışmayı gösterir; sessizlik akışın bozulduğunu ya da terk edildiğini gösterir (hata vermeden).
     """
     current = _moment(now) or datetime.now(timezone.utc)
-    # Yayın zamanı olmayan satırda ilk görülme zamanı kullanılır; ama arşivin ilk çalışmasında görülenler o an yeni
-    # değildir (akışta ne kadar eski olduklarını bilmiyoruz). Onlar sayılmaz; zamanı hiç bilinmeyen kaynakta sessizlik
-    # arşivin başından ölçülür.
-    archive_start = min((t for t in (_moment(row.get("first_seen_utc")) for row in rows) if t), default=None)
+    # Yayın zamanı olmayan satırda ilk görülme zamanı kullanılır; ama kaynağın ilk okunduğu çalışmada görülenler o an
+    # yeni değildir (akışta ne kadar eski olduklarını bilmiyoruz). Onlar sayılmaz; zamanı hiç bilinmeyen kaynakta
+    # sessizlik kaynağın ilk okunduğu andan ölçülür. Başlangıç kaynak başınadır: sonradan eklenen kaynak da aynı kurala uyar.
     health = {}
     for code in (list(sources) if sources is not None else list(SOURCES)):
         limit = SOURCES[code]["max_quiet_days"]
@@ -257,12 +256,13 @@ def source_health(rows: list[dict], *, now: str, sources: Iterable[str] | None =
             health[code] = {"status": "kayıt yok", "rows": 0, "newest_utc": None, "quiet_days": None,
                             "untimed_share": None, "max_quiet_days": limit}
             continue
+        source_start = min((t for t in (_moment(row.get("first_seen_utc")) for row in own) if t), default=None)
         times = []
         for row in own:
             seen = _moment(row.get("first_seen_utc"))
-            times.append(_moment(row.get("published_utc")) or (seen if seen and seen > archive_start else None))
+            times.append(_moment(row.get("published_utc")) or (seen if seen and seen > source_start else None))
         newest = max((t for t in times if t), default=None)
-        reference = newest or archive_start
+        reference = newest or source_start
         quiet = (current - reference).days if reference else None
         health[code] = {"status": "sessiz" if quiet is None or quiet > limit else "tamam", "rows": len(own),
                         "newest_utc": newest.strftime("%Y-%m-%dT%H:%M:%SZ") if newest else None, "quiet_days": quiet,

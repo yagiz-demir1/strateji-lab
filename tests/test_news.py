@@ -203,3 +203,13 @@ def test_main_writes_run_summary_with_health(tmp_path, monkeypatch):
     assert summary["health"]["fed"]["rows"] == 2
     assert news.main(["--dosya", str(archive), "--ozet", str(summary_file)]) == 0
     assert json.loads(summary_file.read_text(encoding="utf-8"))["new"] == 0
+
+
+def test_source_added_later_is_judged_from_its_own_first_read():
+    """G-148 (inceleme): başlangıç kaynak başına; sonradan eklenen eski akışın zamansız satırları onu taze göstermez."""
+    rows = [_row("fed", "2026-12-04T21:30:00Z", first_seen="2026-12-01T00:00:00Z"),
+            _row("tcmb_ppk", "2025-03-20T16:49:57Z", first_seen="2026-12-08T17:25:32Z"),
+            _row("tcmb_ppk", "", first_seen="2026-12-08T17:25:32Z", url="u1")]
+    health = news.source_health(rows, now=NOW, sources=["tcmb_ppk"])
+    assert health["tcmb_ppk"]["status"] == "sessiz"
+    assert health["tcmb_ppk"]["newest_utc"] == "2025-03-20T16:49:57Z"
