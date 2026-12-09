@@ -125,3 +125,34 @@ def test_analytic_p_value_is_always_reported_and_used_when_no_permutations():
     fast = step.stats(ev, out, permutations=0)
     assert 0 <= full["p_analytic"] <= 1 and full["p_analytic"] < 0.01
     assert fast["p_value"] == fast["p_analytic"] == full["p_analytic"]
+
+
+def _clustered_null(seed: int, *, n: int = 3000, persistence: float = 0.8) -> tuple[pd.Series, pd.Series]:
+    """G-147: X ile Y arasında bağ yok, ama olaylar kümelenir (15 günlük patlamalar) ve sonuç kalıcıdır (faiz gibi
+    uzun artış/indirim dönemleri). Kümelenmeyi saymayan p-değeri burada sahte bağ bulur."""
+    rng = np.random.default_rng(seed)
+    days = pd.bdate_range("2005-01-03", periods=n)
+    flag = np.zeros(n)
+    for start in np.flatnonzero(rng.random(n) < 0.01):
+        flag[start:start + 15] = rng.random(len(flag[start:start + 15])) < 0.5
+    regime = np.sign(np.sin(np.arange(n) / rng.uniform(40, 90) + rng.uniform(0, 6)))
+    rate = np.cumsum(np.where(rng.random(n) < persistence, regime * 0.25, 0.0))
+    panel = pd.DataFrame({"olay:E": flag, "faiz:Y": rate}, index=days)
+    return step.event(panel, "olay:E"), step.outcome(panel, "faiz:Y", lag=(1, 1), direction="up")
+
+
+def test_analytic_p_value_keeps_false_alarm_rate_when_events_cluster_and_outcome_persists():
+    """G-147: bağ yokken p < 0,05 oranı %5 civarında kalmalı (FDR'ye giren p bu). Eski normal yaklaşımı ~%35 veriyordu."""
+    false_alarms = sum(step.stats(*_clustered_null(seed), permutations=0)["p_analytic"] < 0.05 for seed in range(60))
+    assert false_alarms / 60 <= 0.10
+
+
+def test_design_effect_is_reported_and_close_to_one_for_independent_outcomes():
+    """G-147: kümelenme düzeltmesi bağımsız sonuçta neredeyse hiç ceza kesmez (gerçek bağ yine bulunur)."""
+    panel = _panel(link=0.8, seed=1)
+    res = step.stats(step.event(panel, "close:A", direction="down"), step.outcome(panel, "B", direction="down"),
+                     permutations=0)
+    assert 1.0 <= res["design_effect"] < 1.3
+    assert res["p_analytic"] < 0.01
+    clustered = step.stats(*_clustered_null(3), permutations=0)
+    assert clustered["design_effect"] > 2  # kalıcı sonuç + kümelenmiş olay: etkin örnek sayısı çok daha küçük

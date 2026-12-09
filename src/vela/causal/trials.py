@@ -6,7 +6,7 @@ Neden: bir zincir ne kadar çok denemeyle bulunduysa p-değeri o kadar az şey s
 2. **Bulma dönemi** 2000–2017, **doğrulama dönemi** 2018'den bugüne (`DISCOVERY`, `CONFIRMATION`). Zincir önce bulma
    döneminde ölçülür; sonra aynı tarif, hiç değiştirilmeden, doğrulama döneminde tekrar ölçülür.
 3. **Benjamini-Hochberg:** kayıttaki bütün denemelerin bulma p-değerleri birlikte düzeltilir (yanlış keşif oranı
-   `q`, varsayılan 0,05). Düzeltmeye giren p, normal yaklaşımı (`p_analytic`): kaydırma testi 1/1001'den küçük p
+   `q`, varsayılan 0,05). Düzeltmeye giren p, kümelenme düzeltmeli normal yaklaşımı (`p_analytic`, G-147): kaydırma testi 1/1001'den küçük p
    veremez ve büyük ailede hiçbir şey geçemezdi. Kaydırma p'si ayrıca < 0,05 olmalı (kümelenme kontrolü). Yeni deneme eklendikçe eskilerin düzeltilmiş değeri de değişir; `fdr_table` güncel hâli verir.
 
 Hüküm (`verdict`):

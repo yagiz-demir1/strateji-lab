@@ -285,6 +285,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-147: Nedensellik p-değerinde kümelenme düzeltmesi ve yanlış alarm testi (`causal/step.py`, Yağız 09.12, güçlendirme 1. parça)
+
+**Hedef:** FDR'ye giren hızlı p-değeri (`p_analytic`), olaylar kümelendiğinde ve sonuç kalıcı olduğunda (faiz, enflasyon gibi dış seriler) sahte bağ bulmasın.
+
+**Bitme şartı (test):** (`tests/test_causal_step.py`)
+- Bağ olmayan yapay veride (15 günlük olay patlamaları, uzun artış/indirim dönemli faiz serisi) 60 denemede `p_analytic < 0,05` oranı ≤ %10 (düzeltmeden önce ~%35)
+- `design_effect` her sonuçta döner; bağımsız sonuçta 1 ile 1,3 arası ve güçlü bağ yine p < 0,01 ile bulunur; kümelenmiş yapay veride > 2
+
+**Dokunulacak dosyalar:** `src/vela/causal/step.py`, `src/vela/causal/trials.py` (sadece açıklama), `tests/test_causal_step.py`
+
+**Kapsam dışı:** Kaydırma testinin hızı (4. parça), "ilişki değişti mi" iki oran testi, arayüz.
+
 ## [x] G-146: Strateji atölyesi → Nedensellik sekmesi (`web/causal_api.py`, `causal/workspace.py`, `js/causal.js`, Yağız 08.12, nedensellik 7. parça)
 
 **Hedef:** Nedensellik motorunu uygulamadan kullanmak: veriyi bu bilgisayarda hazırlamak, zincir kurup test etmek, sektör araması, Gemini önerisi, sert hareketler ve deneme/ileri kayıt tablosu; varsayılan düzey sektör.

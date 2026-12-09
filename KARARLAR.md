@@ -1049,3 +1049,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Uygulama hizalanmış tabloyu kendisi kurar (bütün semboller depodan, eskiyse indirilir; ilk sefer birkaç dakika). Gizli `vela-veri` deposundan indirmek token ister ve uygulama topluluğa açılınca çalışmaz; kendi kurulumu her kullanıcıda çalışır.
 - Haber başlıkları uygulamada ayrı bir yerel arşivde (`veri/nedensellik/haberler.csv`); "Başlıkları güncelle" ile resmi akışlardan eklenir. Gizli depodaki arşiv uygulamaya gelmez.
 - Hisse sütunu sadece kullanıcının kendi zincirinde ("Hisseleri de göster"); arama ve Gemini önerisi sektör düzeyinde kalır.
+
+## 2026-12-09 · FDR'ye giren p-değeri kümelenmeyi sayar (G-147)
+
+- **Sorun:** `p_analytic` (normal yaklaşımı) olayları bağımsız sayıyordu. Olaylar kümelendiğinde (aynı haftaya düşen uç günler) ve sonuç kalıcı olduğunda (faiz, enflasyon: aylarca aynı yön) yakın olaylar aynı sonucu paylaşır, etkin örnek sayısı küçülür. Bağ olmayan yapay veride p < 0,05 oranı %15–35 çıktı; FDR ailesi bu p'yi kullandığı için düzeltme koruma sağlamıyordu (kaydırma testi doğruydu: %3–5).
+- **Çözüm:** varyans `design_effect` ile büyütülür: D = 1 + 2/n · Σ ρ(olaylar arası gün farkı); ρ sonuç serisinin öz ilişkisi (Bartlett ağırlıklı, 252 güne kadar), D en az 1. Sıfır hipotezi kaydırma testininkiyle aynı (olay günleri sabit, sonuç serisi bağımsız ama kendi içinde ilişkili). Hızlı kalır, çözünürlüğü sınırsız kalır.
+- **Sonuç:** aynı yapay veride yanlış alarm %1–2,5 (biraz temkinli); bağımsız sonuçta D ≈ 1, güç kaybı yok. Gerçek tabloda D fiyat adımlarında 1,0–1,5, faiz/enflasyon düğümlerinde 1,4–2,5.
+- **Eski kayıt:** daha önce kaydedilmiş denemelerin `p_discovery` değeri eski yöntemle; FDR tablosu kayıttaki değeri kullanır. Kayıt 08.12'de başladığı için yeniden ölçülmedi.
