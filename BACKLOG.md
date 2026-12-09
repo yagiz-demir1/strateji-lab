@@ -285,6 +285,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-151: Deneme ve ileri test kaydının sağlamlığı (`causal/trials.py`, Yağız 09.12, güçlendirme 5. parça)
+
+**Hedef:** Deneme kaydı (`denemeler.jsonl`) ve ileri test kaydı (`ileri.jsonl`), yazarken kapanan program ya da aynı anda yazan işler yüzünden satır kaybetmesin, numara çakıştırmasın (FDR ailesi bu kayda dayanır).
+
+**Bitme şartı (test):** (`tests/test_causal_register.py`)
+- Son satırı yarım (satır sonu yok) kalmış dosyaya eklenen satır okunur; yarım satır `skipped` sayılır
+- 8 iş parçacığı × 25 ekleme: 200 satır, numaralar 1–200 tekrarsız
+- 3 süreç × 15 ekleme: numaralar 1–45 tekrarsız
+
+**Dokunulacak dosyalar:** `src/vela/causal/trials.py`, `tests/test_causal_register.py`
+
+**Kapsam dışı:** Kayıt biçimini değiştirmek, eski kayıtları onarmak, arayüz.
+
 ## [x] G-150: Nedensellik hesabını hızlandırma (`causal/step.py`, Yağız 09.12, güçlendirme 4. parça)
 
 **Hedef:** Zincir testi ve sektör araması, sonuçları hiç değişmeden daha kısa sürsün.
