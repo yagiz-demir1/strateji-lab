@@ -278,7 +278,8 @@ def save(rows: list[dict], path: str | Path) -> None:
 
 def default_fetch(url: str) -> bytes:
     headers = HEADERS
-    if urllib.parse.urlsplit(url).hostname.endswith("sec.gov"):  # SEC kuralı: iletişimli ad, saniyede sınırlı istek
+    host = urllib.parse.urlsplit(url).hostname or ""
+    if host == "sec.gov" or host.endswith(".sec.gov"):  # SEC kuralı: iletişimli ad, saniyede sınırlı istek
         from vela.data import sec_edgar
 
         headers = {"User-Agent": sec_edgar.user_agent(), "Accept": "application/json, */*"}
