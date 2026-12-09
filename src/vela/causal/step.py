@@ -23,6 +23,7 @@ import pandas as pd
 MIN_SAMPLE = 30  # bundan az olaylı sonuç "yetersiz"
 PERMUTATIONS = 1000
 SEED = 7
+MAX_LAG = 252  # kümelenme düzeltmesinde bakılan en uzak gün farkı (~1 yıl)
 
 
 def event(panel: pd.DataFrame, column: str, *, direction: str = "down", quantile: float = 0.1,
@@ -113,12 +114,42 @@ def _spaced(positions: np.ndarray, spacing: int) -> np.ndarray:
     return np.asarray(kept, dtype=int)
 
 
+def design_effect(o: np.ndarray, chosen: np.ndarray, *, max_lag: int = MAX_LAG) -> float:
+    """Kümelenme düzeltmesi (G-147): seçilen olay günlerindeki sonuçların ortalamasının varyansı, bağımsız olsalardı
+    olacağının kaç katı.
+
+    Sıfır hipotezi kaydırma testininkiyle aynı: olay günleri sabit, sonuç serisi olaylardan bağımsız ama kendi içinde
+    ilişkili olabilir (faiz gibi kalıcı seriler, aynı haftaya düşen olaylar). Varyans = taban·(1−taban)/n · D;
+    D = 1 + 2/n · Σ_{i<j} ρ(t_j − t_i). ρ, sonuç serisinin bütün günlerdeki öz ilişkisi (Bartlett ağırlıklı, `max_lag`
+    güne kadar). D < 1 çıkarsa 1 alınır: düzeltme p-değerini hiç küçültmez.
+    """
+    n = len(chosen)
+    if n < 2 or len(o) < 3:
+        return 1.0
+    x = o.astype("float64") - o.mean()
+    variance = float(x @ x)
+    if variance == 0:
+        return 1.0
+    max_lag = min(max_lag, len(x) - 1)
+    size = 1 << int(2 * len(x) - 1).bit_length()
+    spectrum = np.fft.rfft(x, size)
+    acf = np.fft.irfft(spectrum * np.conj(spectrum), size)[: max_lag + 1] / variance
+    acf *= 1 - np.arange(max_lag + 1) / (max_lag + 1)  # Bartlett: uzak gecikmelerin gürültüsünü bastırır
+    total = 0.0
+    for i, position in enumerate(chosen[:-1]):
+        stop = np.searchsorted(chosen, position + max_lag, side="right")
+        if stop > i + 1:
+            total += float(acf[chosen[i + 1:stop] - position].sum())
+    return max(1.0, 1 + 2 * total / n)
+
+
 def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutations: int = PERMUTATIONS,
           seed: int = SEED) -> dict:
     """Olay `ev` (1/0/NaN) ile sonuç `out` (1/0/NaN) arasındaki koşullu olasılık özeti.
 
     `p_value`: dairesel kaydırma testi (kümelenmeyi hesaba katar; en küçük 1/(permutations+1)). `p_analytic`: normal
-    yaklaşımı (hızlı, çözünürlüğü sınırsız; FDR bunu kullanır). `permutations=0`: p_value = p_analytic (tarama).
+    yaklaşımı, varyansı kümelenme katsayısıyla (`design_effect`, G-147) büyütülmüş (hızlı, çözünürlüğü sınırsız; FDR bunu
+    kullanır). `permutations=0`: p_value = p_analytic (tarama).
     """
     spacing = int(spacing or out.attrs.get("span", 1))
     frame = pd.concat([ev.rename("e"), out.rename("o")], axis=1).dropna()
@@ -129,11 +160,13 @@ def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutat
     n, hits = len(chosen), int(o[chosen].sum()) if len(chosen) else 0
     p_cond = hits / n if n else float("nan")
     p_analytic = float("nan")
+    inflation = design_effect(o, chosen) if n else 1.0
     if n:
-        # Normal yaklaşımı, çift yönlü (G-143): kümelenmeyi saymaz ama çözünürlüğü sınırsız; tarama sıralaması ve
+        # Normal yaklaşımı, çift yönlü (G-143), kümelenme katsayısıyla (G-147); çözünürlüğü sınırsız; tarama sıralaması ve
         # çoklu deneme düzeltmesi (FDR) bunu kullanır. Kaydırma testi (aşağıda) kümelenmeyi hesaba katar ama 1/1001'den
         # küçük p veremez; ikisi birlikte raporlanır.
-        spread = math.sqrt(base * (1 - base) / n) if 0 < base < 1 else 0.0
+        # G-147: varyans kümelenme katsayısıyla büyütülür (kalıcı sonuç + kümelenen olay sahte bağ üretmesin)
+        spread = math.sqrt(base * (1 - base) * inflation / n) if 0 < base < 1 else 0.0
         if spread:
             p_analytic = math.erfc(abs(p_cond - base) / spread / math.sqrt(2))
         else:
@@ -159,6 +192,7 @@ def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutat
         "ci": wilson(hits, n),
         "p_value": p_value,
         "p_analytic": p_analytic,
+        "design_effect": inflation,
         "days": int(len(o)),
         "yetersiz": n < MIN_SAMPLE,
     }
