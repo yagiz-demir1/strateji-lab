@@ -1,7 +1,7 @@
 """İngiltere şirket bildirimleri: FCA National Storage Mechanism (NSM) başlıkları (Yağız 10.12).
 
 Haber arşivine (`data/news.py`) `nsm` kaynağı olarak girer (tür: `sirket`). Kurallar:
-- Seyrek ve az istek: bir çalışma en yeni bildirimleri `PAGE_SIZE`'lık sayfalarla okur, son `LOOKBACK_HOURS` saate
+- Seyrek ve az istek: bir çalışma en yeni bildirimleri `PAGE_SIZE`'lık sayfalarla okur, son `LOOKBACK_HOURS` (36) saate (gece ve hafta sonu boşluğu kapansın)
   inince ya da `MAX_PAGES` sayfada durur; sayfalar arasında `PAUSE` saniye beklenir. (Arama sayfasının kullandığı
   uç nokta: `api.data.fca.org.uk/search?index=nsm-search`; belgesiz, biçimi değişirse okuma hata verir.)
 - FCA kullanım şartları ana sayfa dışına bağlantı vermeyi yasaklar: her satırın bağlantısı `LINK` (ana sayfa); satır
@@ -25,7 +25,7 @@ SEARCH_URL = "https://api.data.fca.org.uk/search?index=nsm-search"
 LINK = "https://data.fca.org.uk/"
 PAGE_SIZE = 500
 MAX_PAGES = 3
-LOOKBACK_HOURS = 8
+LOOKBACK_HOURS = 36
 PAUSE = 2.0
 MAX_BYTES = 20_000_000
 SKIP_TYPES = {"NAV"}

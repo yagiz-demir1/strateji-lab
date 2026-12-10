@@ -31,7 +31,7 @@ def test_tracked_companies_home_page_link_and_own_key(monkeypatch):
              _hit(2, "AMUNDI ETF", "Net Asset Value(s)", "2026-12-09T20:04:00Z", type_code="NAV"),
              _hit(3, "3i Group plc", "Half-year Report", "2026-12-09T19:00:00.000Z")]
     page2 = [_hit(4, "Unknown Co Ltd", "Holding(s) in Company", "2026-12-09T18:00:00Z"),
-             _hit(5, "AstraZeneca PLC", "Eski", "2026-12-09T10:00:00Z")]  # 8 saatten eski: alınmaz, sayfalama durur
+             _hit(5, "AstraZeneca PLC", "Eski", "2026-12-08T08:00:00Z")]  # 36 saatten eski: alınmaz, sayfalama durur
     post, calls = _pages([page1, page2, []])
     pauses = []
     items = nsm.read(post, names=NAMES, now=pd.Timestamp("2026-12-09T21:00:00Z"), sleep=pauses.append)
