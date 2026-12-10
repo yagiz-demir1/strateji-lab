@@ -192,6 +192,8 @@ def fake_causal_ask(prompt: str) -> str:
     chain = {"mechanism": "Sahte mekanizma: petrol düşünce sektörler etkilenir",
              "cause": {"column": "close:BZ=F", "direction": "down"},
              "steps": [{"column": column, "direction": "down", "lag": [1, 1]} for column in sectors]}
+    if "TEK BİR" in prompt and "close:XU100.IS" in prompt:  # soru çevirisi (G-153): son adım endeksten arındırılır
+        chain["steps"][-1]["market"] = "close:XU100.IS"
     return "```json\n" + json.dumps([chain]) + "\n```"
 
 

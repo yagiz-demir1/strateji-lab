@@ -26,26 +26,30 @@ def _root(symbol: str) -> str:
     return str(symbol).split(".")[0].upper()
 
 
-def mentioned_stocks(question: str, symbols: pd.DataFrame | None) -> set[str]:
-    """Soruda kodu (THYAO, thyao) ya da tam adı (Pegasus) geçen hisselerin kapanış sütunları.
+def _fold(text: str) -> str:
+    """Türkçe harf farkını yok sayan küçük harf: İ/I/ı/i aynı sayılır ("Türk Hava Yolları" = "TURK HAVA YOLLARI")."""
+    text = text.replace("İ", "i").replace("I", "i").lower().replace("ı", "i").replace("\u0307", "")
+    return text.translate(str.maketrans("çğöşü", "cgosu"))
 
-    Kodu 3 harften kısa olan hisse (ör. ABD'de "A") sadece büyük harfle ve ayrı kelime olarak yazılırsa sayılır.
+
+def mentioned_stocks(question: str, symbols: pd.DataFrame | None) -> set[str]:
+    """Soruda kodu BÜYÜK HARFLE (THYAO) ya da tam adı (Pegasus, pegasus) geçen hisselerin kapanış sütunları.
+
+    Kod sadece büyük harfle ve ayrı kelime olarak yazılırsa sayılır: "bizim", "denge" gibi sıradan kelimeler BIZIM,
+    DENGE hissesi sayılmaz. Tek harfli kodlar (ör. ABD'de "A", "O") hiç sayılmaz; o hisse tam adıyla sorulur.
     """
     if symbols is None or not question:
         return set()
     found = set()
-    folded = question.casefold()
+    folded = _fold(question)
     for row in symbols[symbols["asset_class"] == "hisse"].itertuples(index=False):
         root = _root(row.symbol)
-        if not root:
-            continue
-        text, needle = (question.upper(), root) if len(root) >= 3 else (question, root)
-        if re.search(rf"(?<![\w]){re.escape(needle)}(?![\w])", text):
+        if len(root) >= 2 and re.search(rf"(?<![\w]){re.escape(root)}(?![\w])", question):
             found.add(f"close:{row.symbol}")
             continue
         name = getattr(row, "name", None)
         if (isinstance(name, str) and len(name.strip()) >= 4 and name.strip().upper() != root
-                and re.search(rf"(?<![\w]){re.escape(name.strip().casefold())}(?![\w])", folded)):
+                and re.search(rf"(?<![\w]){re.escape(_fold(name.strip()))}(?![\w])", folded)):
             found.add(f"close:{row.symbol}")
     return found
 

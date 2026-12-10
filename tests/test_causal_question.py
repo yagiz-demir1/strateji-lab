@@ -47,11 +47,21 @@ class FakeAsk:
 
 def test_mentioned_stocks_by_code_or_full_name():
     symbols = _symbols()
-    assert question.mentioned_stocks("Petrol düşerse thyao ne olur?", symbols) == {"close:THYAO.IS"}
-    assert question.mentioned_stocks("Pegasus ve ASELS", symbols) == {"close:PGSUS.IS", "close:ASELS.IS"}
-    # tek harfli kod sadece büyük harfle ve ayrı kelime olarak sayılır; "a" harfi hisse değildir
+    assert question.mentioned_stocks("Petrol düşerse THYAO ne olur?", symbols) == {"close:THYAO.IS"}
+    assert question.mentioned_stocks("pegasus ve ASELS", symbols) == {"close:PGSUS.IS", "close:ASELS.IS"}
+    # tek harfli kod hiç sayılmaz; "a" ya da cümle başındaki "A" hisse değildir
     assert question.mentioned_stocks("petrol a sektörü", symbols) == set()
+    assert question.mentioned_stocks("A sektörü petrolden etkilenir mi?", symbols) == set()
     assert question.mentioned_stocks("Brent düşerse BIST 100?", symbols) == set()
+
+
+def test_ordinary_words_are_not_tickers_and_turkish_letters_match_names():
+    symbols = pd.concat([_symbols(), pd.DataFrame([("BIZIM.IS", "BIST", "Perakende", "hisse", "Bizim Toptan")],
+                                                  columns=_symbols().columns)], ignore_index=True)
+    assert question.mentioned_stocks("Faiz artarsa bizim bankalar ne olur?", symbols) == set()
+    assert question.mentioned_stocks("Faiz artarsa BIZIM ne olur?", symbols) == {"close:BIZIM.IS"}
+    assert question.mentioned_stocks("TÜRK HAVA YOLLARI petrolden etkilenir mi?", symbols) == {"close:THYAO.IS"}
+    assert question.mentioned_stocks("turk hava yollari?", symbols) == {"close:THYAO.IS"}
 
 
 def test_prompt_lists_only_the_mentioned_stock():

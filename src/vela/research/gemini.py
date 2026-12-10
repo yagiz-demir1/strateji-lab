@@ -157,6 +157,7 @@ class GeminiProposer:
                  strong_model: str | None = None):
         if not keys.get("free"):
             raise QuotaExhausted("Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.")
+        self._strong = strong
         if strong:
             if not keys.get("paid"):
                 raise QuotaExhausted("Güçlü model ücretli anahtar ister: anahtarlar.env dosyasına "
@@ -182,13 +183,20 @@ class GeminiProposer:
 
     def _next_route(self) -> None:
         self._route += 1
+        if self._route >= len(self._routes) and self._strong:
+            raise QuotaExhausted(f"Güçlü model ({self._routes[0][0]}) şu an kullanılamıyor: ücretli kotası doldu ya "
+                                 "da model adı artık yok (VELA_GUCLU_MODEL ile değiştirilebilir). \"Güçlü model\" "
+                                 "kutusunu kapatıp ücretsiz modelle deneyebilirsin.")
         if self._route >= len(self._routes):
             raise QuotaExhausted("Gemini'nin günlük ücretsiz kotası doldu ve ücretli anahtar yok; araştırma "
                                  "yarın devam edebilir.")
 
     def _generate(self, prompt: str) -> str:
         payload = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                              "generationConfig": {"temperature": 0.9, "maxOutputTokens": 8192}}).encode("utf-8")
+                              "generationConfig": {"temperature": 0.9,
+                                                   # Pro sınıfı modelde düşünme de bu sınıra sayılır (G-153)
+                                                   "maxOutputTokens": 32768 if self._strong else 8192}}
+                             ).encode("utf-8")
         for _ in range(MAX_ATTEMPTS):
             if self._route >= len(self._routes):
                 raise QuotaExhausted("Kullanılabilir Gemini modeli kalmadı.")

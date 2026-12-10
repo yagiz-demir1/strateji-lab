@@ -142,6 +142,7 @@ function addStep() {
   remove.type = 'button';
   remove.title = 'Adımı sil';
   remove.addEventListener('click', () => { row.remove(); numberSteps(); });
+  column.addEventListener('change', () => setMarket(row, null));
   row.append(element('span', 'etiket nd-no'), column, direction, element('span', 'soluk-not', 'sonraki'), from,
     element('span', 'soluk-not', '–'), to, element('span', 'soluk-not', 'iş günü içinde'), remove);
   box.append(row);
@@ -154,12 +155,17 @@ function numberSteps() {
 }
 
 export function currentSpec() {
+  const cause = { column: $('nd-neden').value, direction: $('nd-neden-yon').value };
+  // Sorudan gelen dilim/pencere (G-153): neden değişince silinir
+  if ($('nd-neden').dataset.quantile) cause.quantile = Number($('nd-neden').dataset.quantile);
+  if ($('nd-neden').dataset.window) cause.window = Number($('nd-neden').dataset.window);
   return {
-    cause: { column: $('nd-neden').value, direction: $('nd-neden-yon').value },
+    cause,
     steps: [...$('nd-adimlar').children].map((row) => ({
       column: row.querySelector('.nd-sutun').value,
       direction: row.querySelector('.nd-yon').value,
       lag: [...row.querySelectorAll('.nd-gun')].map((input) => Number.parseInt(input.value, 10) || 1),
+      market: row.dataset.market || null,
     })),
   };
 }
@@ -173,6 +179,22 @@ function setColumn(select, column) {
   select.value = column;
 }
 
+// Adımın endeksten arındırılması (sorudan gelir): satırda görünür, × ile ya da seri değişince kalkar.
+function setMarket(row, market) {
+  row.querySelector('.nd-endeks')?.remove();
+  delete row.dataset.market;
+  if (!market) return;
+  row.dataset.market = market;
+  const tag = element('span', 'saglik-seviye bilgi nd-endeks', `− ${labelOf(market)} `);
+  tag.title = 'Bu adımda hissenin endeksten farkı ölçülür (piyasadan arındırılmış hareket).';
+  const remove = element('button', 'dugme', '×');
+  remove.type = 'button';
+  remove.title = 'Endeksten arındırmayı kaldır';
+  remove.addEventListener('click', () => setMarket(row, null));
+  tag.append(remove);
+  row.querySelector('.nd-yon').after(tag);
+}
+
 // Sorudan gelen tarifi zincir kurucuya yazar (G-153). Hisse geçiyorsa "Hisseleri de göster" açılır.
 async function applySpec(spec) {
   const columns = [spec.cause.column, ...spec.steps.map((s) => s.column)];
@@ -182,6 +204,8 @@ async function applySpec(spec) {
   }
   setColumn($('nd-neden'), spec.cause.column);
   $('nd-neden-yon').value = spec.cause.direction;
+  $('nd-neden').dataset.quantile = spec.cause.quantile ?? '';
+  $('nd-neden').dataset.window = spec.cause.window ?? '';
   $('nd-adimlar').replaceChildren();
   for (const item of spec.steps) {
     addStep();
@@ -191,13 +215,17 @@ async function applySpec(spec) {
     const [from, to] = row.querySelectorAll('.nd-gun');
     from.value = String(item.lag[0]);
     to.value = String(item.lag[1]);
+    setMarket(row, item.market);
   }
 }
 
 const strong = () => $('nd-guclu').checked;
 
 async function askQuestion() {
+  if ($('nd-sor').disabled) return; // iş sürerken ya da veri hazır değilken Enter yeni istek göndermez
   const text = $('nd-sor-metin').value.trim();
+  $('nd-sor-not').hidden = true;
+  $('nd-sor-not').textContent = '';
   if (text.length < 3) { setStatus('Bir soru yaz.', 'hata'); return; }
   await run($('nd-sor'), strong() ? 'Güçlü model (ücretli) soruyu zincire çeviriyor…' : 'Gemini soruyu zincire çeviriyor…', async () => {
     const result = await askCausalQuestion(text, strong());
@@ -241,7 +269,8 @@ export function chainDiagram(result) {
     const found = result.discovery.steps[index - 1];
     const later = result.confirmation.steps[index - 1];
     const x1 = x - gap + 4; const x2 = x - 6; const mid = (x1 + x2) / 2; const y = top + boxH / 2;
-    const holds = found.p_value < 0.05 && later.p_cond > later.base_rate;
+    const finite = [found.p_value, found.p_cond, found.base_rate, later.p_cond, later.base_rate].every(Number.isFinite);
+    const holds = result.verdict === 'destekleniyor' && finite && found.p_value < 0.05 && later.p_cond > later.base_rate;
     const arrow = svgNode('g', { class: `nd-ok${holds ? ' guclu' : ''}` });
     const step = spec.steps[index - 1];
     arrow.append(svgNode('line', { x1, y1: y, x2, y2: y }),
@@ -499,6 +528,7 @@ export function setupCausalPage() {
   $('nd-ara').addEventListener('click', runSearch);
   $('nd-oner').addEventListener('click', runPropose);
   $('nd-sor').addEventListener('click', askQuestion);
+  $('nd-neden').addEventListener('change', () => { $('nd-neden').dataset.quantile = ''; $('nd-neden').dataset.window = ''; });
   $('nd-sor-metin').addEventListener('keydown', (event) => { if (event.key === 'Enter') askQuestion(); });
   try { $('nd-guclu').checked = localStorage.getItem(STRONG_KEY) === '1'; } catch { /* saklama kapalı */ }
   $('nd-guclu').addEventListener('change', () => {

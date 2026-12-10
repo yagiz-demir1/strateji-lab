@@ -214,6 +214,15 @@ def test_strong_model_default_and_environment_override(monkeypatch):
     assert GeminiProposer({"free": FREE, "paid": PAID}, strong=True).model == "pro-x (ücretli)"
 
 
+def test_strong_model_unavailable_names_the_model_not_a_missing_key():
+    http = FakeHttp([http_error(404, {"error": {"code": 404}})])
+    gemini = GeminiProposer({"free": FREE, "paid": PAID}, strong=True, strong_model="pro1", opener=http,
+                            sleep=lambda s: None)
+    with pytest.raises(QuotaExhausted, match="pro1.*VELA_GUCLU_MODEL"):
+        gemini.ask("soru")
+    assert http.requests[0]["body"]["generationConfig"]["maxOutputTokens"] > 8192  # düşünmeye yer kalır
+
+
 def test_strong_model_without_paid_key_is_a_clear_error():
     with pytest.raises(QuotaExhausted, match="GEMINI_UCRETLI_API_KEY"):
         GeminiProposer({"free": FREE, "paid": None}, strong=True)

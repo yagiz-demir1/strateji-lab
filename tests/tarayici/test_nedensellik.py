@@ -112,8 +112,11 @@ def test_causal_question_fills_builder_draws_diagram_and_remembers_strong_model(
     assert steps.nth(1).locator(".nd-sutun").input_value() == BANKA
     assert steps.nth(1).locator(".nd-yon").input_value() == "down"
     assert "Sahte mekanizma" in app.page.input_value("#nd-etiket")
+    assert steps.nth(1).locator(".nd-endeks").count() == 1  # endeksten arındırma satırda görünür ve teste gider
 
-    app.page.click("#nd-test")
+    with app.page.expect_request("**/api/causal/chain") as sent:
+        app.page.click("#nd-test")
+    assert json.loads(sent.value.post_data)["spec"]["steps"][1]["market"] == "close:XU100.IS"
     app.page.wait_for_selector("#nd-sonuc .nd-kart svg.nd-sema")
     diagram = app.page.locator("#nd-sonuc svg.nd-sema")
     assert diagram.locator(".nd-dugum").count() == 3 and diagram.locator(".nd-ok").count() == 2
