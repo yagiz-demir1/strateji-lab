@@ -40,6 +40,7 @@ import { setupCalendarPage } from './calendar.js';
 import { setupCustomIndicatorEditor } from './custom-indicators.js';
 import { setupSettings, versionText } from './settings.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
+import { chartTheme, themedChart } from './theme.js';
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
@@ -47,21 +48,20 @@ const VISIBLE_BARS = 200;
 
 // --- Grafik -----------------------------------------------------------------
 
-const chart = createChart($('grafik'), {
+const chart = themedChart(createChart($('grafik'), {
   autoSize: true,
   layout: {
-    background: { type: ColorType.Solid, color: '#0b0b0b' },
-    textColor: '#b3b3b3',
+    ...chartTheme().layout, // 10.12: renkler temadan (Ayarlar → Tema)
     fontFamily: 'Inter, system-ui, sans-serif',
     // Atıf sayfanın altındaki satırla veriliyor (lisans: atıf metni + tradingview.com bağlantısı); grafikte logo yok (Yağız, 06.12).
     attributionLogo: false,
   },
-  grid: { vertLines: { color: '#1c1c1c' }, horzLines: { color: '#1c1c1c' } },
-  rightPriceScale: { borderColor: '#2e2e2e', scaleMargins: { top: 0.12, bottom: 0.22 } },
-  timeScale: { borderColor: '#2e2e2e', rightOffset: 6 },
+  grid: chartTheme().grid,
+  rightPriceScale: { ...chartTheme().rightPriceScale, scaleMargins: { top: 0.12, bottom: 0.22 } },
+  timeScale: { ...chartTheme().timeScale, rightOffset: 6 },
   crosshair: { mode: CrosshairMode.Normal },
   localization: { locale: 'tr-TR' },
-});
+}));
 
 const candleSeries = chart.addSeries(CandlestickSeries, {
   upColor: UP,

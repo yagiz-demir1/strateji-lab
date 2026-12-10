@@ -298,6 +298,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Alarm hesabı ve API'si; karma testinin hesabı; kod içi adlar (`portfoy`, `portfolio`); Toplu testteki "portföy özeti" yazısı.
 
+## [x] G-164: Ayarlar → Tema (koyu/açık/sistem) ve satır satır Ayarlar listesi (Yağız 10.12)
+
+**Hedef:** Ayarlar penceresi satır satır liste olsun (Tema, Dil, Saat, Veri, Hakkında, Çıkış; satır → bölüm, "‹" geri); Tema koyu, açık ya da sistemle aynı seçilsin, sayfa ve grafikler anında değişsin, seçim saklansın.
+
+**Bitme şartı (test):** (`tests/tarayici/test_ayarlar.py`)
+- Liste sırası Tema, Dil, Saat, Veri, Hakkında (Çıkış sadece masaüstünde); bölüm açılınca başlık bölüm adı, geri ile liste
+- Açık temada sayfa zemini beyaz, grafik zemini açık; "Sistemle aynı" sistem değişince değişir; yenilemede seçim kalır
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/theme.js,js/settings.js,js/app.js,js/strategy.js,js/strategy-portfolio.js,js/research.js}`, testler
+
+**Kapsam dışı:** Mum ve gösterge renkleri (iki temada da aynı), çizim renkleri.
+
 ## [x] G-163: Ayarlar → Saat dilimi ve saat biçimi (Yağız 10.12)
 
 **Hedef:** Takvim ve kayıt zamanlarındaki saatler seçilen saat diliminde (varsayılan: bilgisayarın saati) ve 24/12 saat biçiminde görünsün; seçim saklansın.
