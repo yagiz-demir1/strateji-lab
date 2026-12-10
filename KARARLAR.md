@@ -1088,3 +1088,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Seçilen yol:** vela'da 10 dakikada bir çalışan küçük betik, her vela-veri işinin son başlangıcına bakar ve vadesi gelmişi `workflow_dispatch` ile başlatır. Kaçan çalışma bir sonraki denemede telafi edilir; vela-veri'nin kendi zamanlaması da yerinde kalır (hangisi önce gelirse).
 - **Neden bu:** herkese açık depoda dakika ücretsiz; veri gizli depoda kalır (tetikleyici veriyi görmez, günlüğe sadece iş adları yazılır). Claude'un zamanlanmış görevi kotadan yerdi; uzun süre bekleyen (uyuyan) iş GitHub'ın kullanım kurallarına uymazdı.
 - **Gerekli:** `VELA_VERI_TETIK` gizli değişkeni: sadece vela-veri'de "Actions: Read and write" izinli ince ayarlı token.
+
+## 2026-12-10 · Logo: eğit/test yelkeni (P2)
+
+- **Karar:** Yağız ~40 taslak arasından P2'yi seçti: sağ yelken çapraz bölünmüş (yeşil = eğitim verisi, kırmızı uç = test verisi), sol yelken açık yeşil, düz gövde.
+- **Neden:** eski logoda gri yelken ve ince direk 16–22 pikselde kayboluyordu; yeni çizim küçükte okunur ve programın temel yöntemini (eğitim/test ayrımı) anlatır. Mumlu yelkenler reddedildi (küçükte çubuk grafiğe dönüşüyor).
+- **Kural:** logo tek kaynaktan çizilir: `static/logo.svg` ile `masaustu_guncelle.LOGO_SVG` aynı şekilleri taşır (test denetler); `vela.ico` ve `vela_acilis.png` bu SVG'den üretilir. Taslaklar: proje dosyalarında `vela-logo/`.

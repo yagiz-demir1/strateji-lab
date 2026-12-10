@@ -190,9 +190,10 @@ def migrate_data(data: Path, candidates: Iterable[Path]) -> list[str]:
 
 LOGO_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="96" height="96">'
             '<rect width="64" height="64" rx="14" fill="#121212"/>'
-            '<path d="M32 9v40" stroke="#d6d6d6" stroke-width="2.5" stroke-linecap="round"/>'
-            '<path d="M35 11l17 34H35z" fill="#26a69a"/><path d="M29 18L14 45h15z" fill="#b3b3b3"/>'
-            '<path d="M10 50h44l-6 6H16z" fill="#d6d6d6"/></svg>')
+            '<path d="M30 6V50" stroke="#e6e6e6" stroke-width="3.5" stroke-linecap="round"/>'
+            '<path d="M34 8L54 46H34z" fill="#26a69a"/><path d="M34 32L54 46H34z" fill="#ef5350"/>'
+            '<path d="M34 32L54 46" stroke="#121212" stroke-width="1.5"/>'
+            '<path d="M26 16L12 46h14z" fill="#7fd1c6"/><path d="M7 50h50l-7 7H14z" fill="#e6e6e6"/></svg>')
 
 
 def loading_html(status: str = "Açılıyor…") -> str:
