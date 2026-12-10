@@ -3,6 +3,7 @@
 import { $ } from './dom.js';
 import { checkForUpdate, fetchDataRefresh, fetchVersion, startDataRefresh } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
+import { THEMES, setTheme, themeChoice } from './theme.js';
 
 export function versionText(info) {
   if (!info?.sha) return 'Vela · sürüm bilinmiyor';
@@ -22,7 +23,7 @@ function exitAvailable() {
 }
 
 function showExit() {
-  $('ayarlar-cikis-satiri').hidden = !exitAvailable();
+  $('ayarlar-cikis').hidden = !exitAvailable();
 }
 
 async function runUpdateCheck() {
@@ -72,6 +73,13 @@ function startRefresh() {
   });
 }
 
+function setupTheme() {
+  const select = $('ayarlar-tema');
+  select.replaceChildren(...THEMES.map(([code, name]) => new Option(name, code)));
+  select.value = themeChoice();
+  select.addEventListener('change', () => setTheme(select.value));
+}
+
 function setupClock() {
   const zone = $('ayarlar-saat-dilimi');
   zone.replaceChildren(...ZONES.map(([code, name]) => new Option(name, code)));
@@ -86,15 +94,43 @@ function setupClock() {
   show();
 }
 
+// Satır değerleri: listede seçili olan görünür (ör. "Tema   Koyu ›").
+function showRowValues() {
+  const option = (id) => $(id).selectedOptions[0]?.textContent ?? '';
+  $('ayarlar-deger-tema').textContent = option('ayarlar-tema');
+  $('ayarlar-deger-dil').textContent = option('ayarlar-dil');
+  const hours = $('ayarlar-saat-bicimi').value === '12' ? '12 saat' : '24 saat';
+  $('ayarlar-deger-saat').textContent = `${option('ayarlar-saat-dilimi')} · ${hours}`;
+}
+
+// Listeyle bölüm arasında geçiş; section adı yoksa liste.
+function showSection(name) {
+  const dialog = $('ayarlar-penceresi');
+  const section = name ? dialog.querySelector(`.ayar-icerik[data-bolum="${name}"]`) : null;
+  for (const item of dialog.querySelectorAll('.ayar-icerik')) item.hidden = item !== section;
+  $('ayarlar-liste').hidden = Boolean(section);
+  $('ayarlar-geri').hidden = !section;
+  $('ayarlar-baslik').textContent = section ? section.dataset.baslik : 'Ayarlar';
+  if (!section) showRowValues();
+  if (name === 'veri') refreshDataState();
+  if (name === 'hakkinda') {
+    fetchVersion().then((info) => { $('ayarlar-surum').textContent = versionText(info); })
+      .catch(() => { $('ayarlar-surum').textContent = 'Vela · sürüm bilinmiyor'; });
+  }
+}
+
 export function setupSettings() {
+  setupTheme();
   setupClock();
   $('ayarlar').addEventListener('click', () => {
     showExit();
+    showSection(null);
     $('ayarlar-penceresi').showModal();
-    fetchVersion().then((info) => { $('ayarlar-surum').textContent = versionText(info); })
-      .catch(() => { $('ayarlar-surum').textContent = 'Vela · sürüm bilinmiyor'; });
-    refreshDataState();
   });
+  for (const row of document.querySelectorAll('#ayarlar-liste .ayar-oge[data-bolum]')) {
+    row.addEventListener('click', () => showSection(row.dataset.bolum));
+  }
+  $('ayarlar-geri').addEventListener('click', () => showSection(null));
   $('ayarlar-veri-guncelle').addEventListener('click', startRefresh);
   window.addEventListener('pywebviewready', showExit);
   showExit();

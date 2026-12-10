@@ -11,6 +11,7 @@ import { decimal, isMissing, isoDay, percent, tone } from './format.js';
 import { $, card, element, statRow } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
+import { chartTheme, themedChart } from './theme.js';
 
 const ROWS_KEY = 'vela.portfoy.kollar';
 const MAX_SLEEVES = 8;
@@ -264,13 +265,8 @@ function renderChart(result) {
   const container = $('portfoy-grafigi');
   container.hidden = false;
   if (state.chart) state.chart.remove();
-  state.chart = createChart(container, {
-    autoSize: true,
-    layout: { background: { type: ColorType.Solid, color: '#121212' }, textColor: '#b3b3b3' },
-    grid: { vertLines: { color: '#1c1c1c' }, horzLines: { color: '#1c1c1c' } },
-    rightPriceScale: { borderColor: '#2e2e2e' },
-    timeScale: { borderColor: '#2e2e2e' },
-  });
+  const panelTheme = () => chartTheme({ background: '--panel' }); // 10.12: renkler temadan
+  state.chart = themedChart(createChart(container, { autoSize: true, ...panelTheme() }), panelTheme);
   result.curves.sleeves.forEach((points, index) => {
     state.chart.addSeries(LineSeries, {
       color: SLEEVE_COLORS[index % SLEEVE_COLORS.length], lineWidth: 1, title: `${index + 1}`,

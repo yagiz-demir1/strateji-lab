@@ -4,6 +4,12 @@ basınca şimdilik boş "Ayarlar" penceresi açılır."""
 import re
 
 
+def open_section(app, name):
+    """Ayarlar listesinde satıra basar; bölüm açılır."""
+    app.page.click(f"#ayarlar-liste .ayar-oge[data-bolum='{name}']")
+    app.page.wait_for_selector(f".ayar-icerik[data-bolum='{name}']", state="visible")
+
+
 def test_settings_button_sits_right_of_workspace_and_is_an_outline_gear(app):
     app.open()
     # Yeri: üst çubukta "özel çalışma alanı" yazısının hemen sağı, çubuğun en sağı
@@ -33,6 +39,14 @@ def test_settings_button_opens_and_closes_empty_window(app):
     app.page.click("#ayarlar")
     assert app.page.is_visible("#ayarlar-penceresi")
     assert app.page.inner_text("#ayarlar-baslik") == "Ayarlar"
+    # Satır satır liste (Yağız 10.12); Çıkış tarayıcıda yok
+    rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
+    assert rows == ["Tema", "Dil", "Saat", "Veri", "Hakkında"]
+    open_section(app, "veri")
+    assert app.page.inner_text("#ayarlar-baslik") == "Veri"
+    assert app.page.is_hidden("#ayarlar-liste")
+    app.page.click("#ayarlar-geri")
+    assert app.page.is_visible("#ayarlar-liste") and app.page.inner_text("#ayarlar-baslik") == "Ayarlar"
     app.page.click("#ayarlar-kapat")
     assert not app.page.is_visible("#ayarlar-penceresi")
     app.page.click("#ayarlar")
@@ -70,6 +84,7 @@ def test_exit_shows_only_in_desktop_window_and_calls_app(app):
 def test_language_menu_lists_languages_with_turkish_selected(app):
     app.open()
     app.page.click("#ayarlar")
+    open_section(app, "dil")
     assert app.page.input_value("#ayarlar-dil") == "tr"
     options = app.page.eval_on_selector_all("#ayarlar-dil option", "os => os.map(o => [o.value, o.disabled])")
     assert options == [["tr", False], ["en", True]]  # İngilizce çeviri hazır olana kadar seçilemez
@@ -79,6 +94,7 @@ def test_language_menu_lists_languages_with_turkish_selected(app):
 def test_about_shows_version_and_checks_for_updates(app):
     app.open()
     app.page.click("#ayarlar")
+    open_section(app, "hakkinda")
     app.page.wait_for_function("() => document.getElementById('ayarlar-surum').innerText.includes('sürüm')")
     calls = []
 
@@ -96,6 +112,7 @@ def test_about_shows_version_and_checks_for_updates(app):
 def test_data_section_shows_last_update_and_refreshes_now(app):
     app.open()  # grafik açılınca THYAO.IS depoya yazılır
     app.page.click("#ayarlar")
+    open_section(app, "veri")
     app.page.wait_for_function("() => document.getElementById('ayarlar-veri-durum').innerText.includes('Son güncelleme')")
     count = int(re.search(r"(\d+) sembol kayıtlı", app.page.inner_text("#ayarlar-veri-durum")).group(1))
     assert count >= 1  # sunucu testler arasında ortak: başka testlerin sembolleri de olabilir
@@ -110,6 +127,7 @@ def test_data_section_shows_last_update_and_refreshes_now(app):
 def test_clock_setting_changes_zone_and_hour_format_and_is_kept(app):
     app.open()
     app.page.click("#ayarlar")
+    open_section(app, "saat")
     assert app.page.input_value("#ayarlar-saat-dilimi") == ""  # varsayılan: bilgisayarın saati
     assert app.page.input_value("#ayarlar-saat-bicimi") == "24"
     noon_utc = "() => import('/static/js/clock.js').then(m => m.formatMoment(new Date('2026-12-10T12:00:00Z'), " \
@@ -125,7 +143,45 @@ def test_clock_setting_changes_zone_and_hour_format_and_is_kept(app):
     app.page.reload()
     app.wait_until_ready()
     app.page.click("#ayarlar")
+    assert "Tokyo · 24 saat" in app.page.inner_text("#ayarlar-deger-saat")  # satırda seçili değer
+    open_section(app, "saat")
     assert app.page.input_value("#ayarlar-saat-dilimi") == "Asia/Tokyo"
     assert app.page.evaluate(noon_utc) == "21:00"
     app.page.evaluate("() => localStorage.removeItem('vela.saat')")
+    assert app.problems == []
+
+
+CHART_CORNER = """() => {
+    const pixels = [...document.querySelectorAll('#grafik canvas')].map((canvas) => {
+        try { return [...canvas.getContext('2d').getImageData(3, 3, 1, 1).data]; } catch { return null; }
+    }).filter((p) => p && p[3] > 0);
+    return pixels[0];
+}"""
+BODY_BACKGROUND = "() => getComputedStyle(document.body).backgroundColor"
+
+
+def test_theme_light_dark_and_system_apply_to_page_and_chart(app):
+    app.open()
+    assert app.page.evaluate("() => document.documentElement.dataset.tema") == "koyu"
+    assert app.page.evaluate(BODY_BACKGROUND) == "rgb(11, 11, 11)"
+    app.page.click("#ayarlar")
+    open_section(app, "tema")
+    assert app.page.input_value("#ayarlar-tema") == "koyu"
+
+    app.page.select_option("#ayarlar-tema", "acik")
+    assert app.page.evaluate("() => document.documentElement.dataset.tema") == "acik"
+    assert app.page.evaluate(BODY_BACKGROUND) == "rgb(255, 255, 255)"
+    app.page.wait_for_function(f"() => ({CHART_CORNER})()?.[0] > 240")  # grafik zemini de açık
+
+    app.page.emulate_media(color_scheme="dark")
+    app.page.select_option("#ayarlar-tema", "sistem")
+    assert app.page.evaluate("() => document.documentElement.dataset.tema") == "koyu"
+    app.page.emulate_media(color_scheme="light")  # sistem değişince sayfa da değişir
+    app.page.wait_for_function("() => document.documentElement.dataset.tema === 'acik'")
+
+    app.page.select_option("#ayarlar-tema", "acik")
+    app.page.reload()
+    app.wait_until_ready()
+    assert app.page.evaluate("() => document.documentElement.dataset.tema") == "acik"  # saklanır
+    app.page.evaluate("() => localStorage.removeItem('vela.tema')")
     assert app.problems == []

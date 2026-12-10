@@ -20,6 +20,7 @@ import { $, element, card, statRow, confirmFirst } from './dom.js';
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
 import { formatMoment } from './clock.js';
+import { chartTheme, themedChart } from './theme.js';
 
 const CODE_KEY = 'vela.strateji.kod';
 const INDENT = '    ';
@@ -381,14 +382,13 @@ function renderEquityChart() {
   const container = $('sermaye-grafigi');
   if (!panel.result || container.offsetParent === null) return; // gizliyken boyut 0: görünür olunca çizilir
   if (!panel.equityChart) {
-    panel.equityChart = createChart(container, {
+    const theme = chartTheme(); // 10.12: renkler temadan
+    panel.equityChart = themedChart(createChart(container, {
+      ...theme,
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: '#0b0b0b' }, textColor: '#b3b3b3', attributionLogo: false },
-      grid: { vertLines: { color: '#1c1c1c' }, horzLines: { color: '#1c1c1c' } },
-      rightPriceScale: { borderColor: '#2e2e2e' },
-      timeScale: { borderColor: '#2e2e2e' },
+      layout: { ...theme.layout, attributionLogo: false },
       localization: { locale: 'tr-TR', priceFormatter: (value) => decimal(value) },
-    });
+    }));
     panel.benchmarkSeries = panel.equityChart.addSeries(LineSeries, { color: BENCHMARK_COLOR, lineWidth: 1, title: 'Al-tut' });
     panel.equitySeries = panel.equityChart.addSeries(LineSeries, { color: STRATEGY_COLOR, lineWidth: 2, title: 'Strateji' });
   }

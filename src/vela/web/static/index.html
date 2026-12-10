@@ -6,6 +6,7 @@
 <title>Vela</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
+<script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = t === 'acik' || (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches) ? 'acik' : 'koyu'; } catch { document.documentElement.dataset.tema = 'koyu'; }</script>
 <script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
@@ -726,40 +727,60 @@
   </div>
 </section>
 
-<dialog id="ayarlar-penceresi" class="pencere" aria-labelledby="ayarlar-baslik">
+<dialog id="ayarlar-penceresi" class="pencere ayarlar-penceresi" aria-labelledby="ayarlar-baslik">
   <form method="dialog">
-    <h2 id="ayarlar-baslik">Ayarlar</h2>
-    <label class="ayar-satiri genis">Dil
-      <select id="ayarlar-dil">
-        <option value="tr" selected>Türkçe</option>
-        <option value="en" disabled>English (yakında)</option>
-      </select>
-    </label>
-    <label class="ayar-satiri genis">Saat dilimi
-      <select id="ayarlar-saat-dilimi" title="Takvimdeki ve kayıtlardaki saatler bu dilimde gösterilir"></select>
-    </label>
-    <label class="ayar-satiri genis">Saat biçimi
-      <select id="ayarlar-saat-bicimi">
-        <option value="24">24 saat (14:30)</option>
-        <option value="12">12 saat (ÖS 02:30)</option>
-      </select>
-    </label>
-    <h3 class="ayar-bolum">Veri</h3>
-    <p id="ayarlar-veri-durum" class="soluk-not"></p>
-    <div class="ayar-guncelleme">
-      <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
-      <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>
+    <div class="ayar-ust">
+      <button type="button" id="ayarlar-geri" class="simge-dugme" aria-label="Geri" title="Geri" hidden>‹</button>
+      <h2 id="ayarlar-baslik">Ayarlar</h2>
     </div>
-    <h3 class="ayar-bolum">Hakkında</h3>
-    <p id="ayarlar-surum" class="soluk-not"></p>
-    <div class="ayar-guncelleme">
-      <button type="button" id="ayarlar-guncelleme" class="dugme">Güncellemeleri denetle</button>
-      <span id="ayarlar-guncelleme-durum" class="soluk-not" role="status"></span>
+    <!-- 10.12 (Yağız): satır satır liste; satıra basınca bölümü açılır, "‹" listeye döner. -->
+    <div id="ayarlar-liste" class="ayar-liste">
+      <button type="button" class="ayar-oge" data-bolum="tema"><span class="ayar-ad">Tema</span><span class="ayar-deger" id="ayarlar-deger-tema"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil">Türkçe</span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" id="ayarlar-cikis" class="ayar-oge cikis" hidden><span class="ayar-ad">Çıkış</span></button>
     </div>
-    <div id="ayarlar-cikis-satiri" class="ayar-satiri genis" hidden>
-      <span>Vela'yı kapat</span>
-      <button type="button" id="ayarlar-cikis" class="dugme">Çıkış</button>
-    </div>
+
+    <section class="ayar-icerik" data-bolum="tema" data-baslik="Tema" hidden>
+      <label class="ayar-satiri genis">Tema
+        <select id="ayarlar-tema"></select>
+      </label>
+    </section>
+    <section class="ayar-icerik" data-bolum="dil" data-baslik="Dil" hidden>
+      <label class="ayar-satiri genis">Dil
+        <select id="ayarlar-dil">
+          <option value="tr" selected>Türkçe</option>
+          <option value="en" disabled>English (yakında)</option>
+        </select>
+      </label>
+    </section>
+    <section class="ayar-icerik" data-bolum="saat" data-baslik="Saat" hidden>
+      <label class="ayar-satiri genis">Saat dilimi
+        <select id="ayarlar-saat-dilimi" title="Takvimdeki ve kayıtlardaki saatler bu dilimde gösterilir"></select>
+      </label>
+      <label class="ayar-satiri genis">Saat biçimi
+        <select id="ayarlar-saat-bicimi">
+          <option value="24">24 saat (14:30)</option>
+          <option value="12">12 saat (ÖS 02:30)</option>
+        </select>
+      </label>
+    </section>
+    <section class="ayar-icerik" data-bolum="veri" data-baslik="Veri" hidden>
+      <p id="ayarlar-veri-durum" class="soluk-not"></p>
+      <div class="ayar-guncelleme">
+        <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
+        <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>
+      </div>
+    </section>
+    <section class="ayar-icerik" data-bolum="hakkinda" data-baslik="Hakkında" hidden>
+      <p id="ayarlar-surum" class="soluk-not"></p>
+      <div class="ayar-guncelleme">
+        <button type="button" id="ayarlar-guncelleme" class="dugme">Güncellemeleri denetle</button>
+        <span id="ayarlar-guncelleme-durum" class="soluk-not" role="status"></span>
+      </div>
+    </section>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>
       <button type="submit" id="ayarlar-kapat" class="dugme">Kapat</button>

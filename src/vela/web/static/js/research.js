@@ -9,6 +9,7 @@ import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { percent, decimal, isoDay } from './format.js';
 import { $, element } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
+import { chartTheme, cssVar, themedChart } from './theme.js';
 
 const POLL_MS = 2000;
 const CONFIRM_MS = 4000;
@@ -282,18 +283,22 @@ function renderChart(container, result) {
     page.chart = null;
   }
   if (!result) return;
-  page.chart = createChart(container, {
+  const theme = () => {  // 10.12: renkler temadan
+    const base = chartTheme();
+    return { layout: { ...base.layout, textColor: cssVar('--soluk') }, grid: { horzLines: base.grid.horzLines } };
+  };
+  page.chart = themedChart(createChart(container, {
     autoSize: true,
-    layout: { background: { type: ColorType.Solid, color: '#0b0b0b' }, textColor: '#8f8f8f', attributionLogo: false },
-    grid: { vertLines: { visible: false }, horzLines: { color: '#1c1c1c' } },
+    layout: { ...theme().layout, attributionLogo: false },
+    grid: { vertLines: { visible: false }, horzLines: theme().grid.horzLines },
     rightPriceScale: { borderVisible: false },
     timeScale: { borderVisible: false },
     localization: { locale: 'tr-TR', priceFormatter: (value) => decimal(value) },
     handleScroll: false,
     handleScale: false,
-  });
+  }), theme);
   page.benchmarkSeries = page.chart.addSeries(LineSeries, { color: '#8f8f8f', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-  page.strategySeries = page.chart.addSeries(LineSeries, { color: '#ffffff', lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+  page.strategySeries = page.chart.addSeries(LineSeries, { color: cssVar('--parlak'), lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
   page.benchmarkSeries.setData(result.curves.benchmark_equity);
   page.strategySeries.setData(result.curves.equity);
   page.chart.timeScale().fitContent();
