@@ -71,6 +71,46 @@ def within(series: pd.Series, period: tuple[str | None, str | None] | None) -> p
     return series.where(mask)
 
 
+def _path_frame(cause_event: pd.Series, outcomes: list[pd.Series], steps: list[dict]):
+    """Doğrudan yol tablosu: `e` (X olayı) ve `y{i}` (D'ye hizalanmış i. adım sonucu), ölçülemeyen günler düşmüş;
+    seyreltilmiş olay satırları (`chosen`, tablo içi sıra) ve yolun süresi (`span`)."""
+    aligned, offset = [], 0
+    for out, item in zip(outcomes, steps):
+        aligned.append(out.shift(-offset))
+        offset += _step_args(item)["lag"][1]
+    frame = pd.concat([cause_event.rename("e"), *(a.rename(f"y{i}") for i, a in enumerate(aligned))], axis=1).dropna()
+    chosen = step._spaced(np.flatnonzero(frame["e"].to_numpy() > 0.5), offset)
+    return frame, chosen, offset
+
+
+def path_cases(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str | None] | None = None) -> list[dict]:
+    """`direct` okumasının olayları tek tek (G-156): her X olayı için yol tuttu mu, tutmadıysa ilk hangi adımda koptu.
+
+    {date, held, broken (ilk tutmayan adımın sırası ya da None), windows: [{start, end}] (her adımın sonuç günleri:
+    D+offset+a … D+offset+b, tablo günleriyle)}. Olay kümesi `run_chain`'in hunisiyle aynıdır."""
+    steps = list(spec.get("steps") or [])
+    if not MIN_STEPS <= len(steps) <= MAX_STEPS:
+        raise ValueError(f"Zincir {MIN_STEPS}–{MAX_STEPS} adım olmalı; {len(steps)} verildi")
+    outcomes = [step.outcome(panel, item["column"], **_step_args(item)) for item in steps]
+    frame, chosen, _ = _path_frame(within(_cause_event(panel, spec["cause"]), period), outcomes, steps)
+    index = panel.index
+    values = frame.iloc[:, 1:].to_numpy() > 0.5
+    cases = []
+    for row in chosen:
+        day = frame.index[row]
+        position = index.get_loc(day)
+        windows, offset = [], 0
+        for item in steps:
+            a, b = _step_args(item)["lag"]
+            windows.append({"start": index[min(position + offset + a, len(index) - 1)],
+                            "end": index[min(position + offset + b, len(index) - 1)]})
+            offset += b
+        misses = np.flatnonzero(~values[row])
+        cases.append({"date": day, "held": not len(misses), "broken": int(misses[0]) if len(misses) else None,
+                      "windows": windows})
+    return cases
+
+
 def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str | None] | None = None) -> dict:
     """Zinciri üç okumayla ölçer; sonuç JSON'a uygun sözlüktür.
 
@@ -106,15 +146,9 @@ def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str 
     # `aligned[i]`: D'ye, D+offset gününden başlayan pencerenin sonucunu yazar. Bütün yol `span` gün sürer; olaylar bu
     # aralıkla seyreltilir ki aynı yol iki kez sayılmasın. Huni (`survivors`) aynı olay kümesi üzerinde sayılır: yolun
     # herhangi bir penceresi ölçülemeyen (tatil) günler baştan düşer; ilk sayı p_chain'in n'i, son sayı isabetidir.
-    aligned, offset = [], 0
-    for out, item in zip(outcomes, steps):
-        aligned.append(out.shift(-offset))
-        offset += _step_args(item)["lag"][1]
-    span = offset
-    frame = pd.concat([events[0].rename("e"), *(a.rename(f"y{i}") for i, a in enumerate(aligned))], axis=1).dropna()
+    frame, chosen, span = _path_frame(events[0], outcomes, steps)
     whole = frame.iloc[:, 1:].prod(axis=1).reindex(events[0].index)
     direct = step.stats(events[0], whole, spacing=span)
-    chosen = step._spaced(np.flatnonzero(frame["e"].to_numpy() > 0.5), span)
     on_path = np.ones(len(chosen), dtype=bool)
     survivors = [int(on_path.sum())]
     for column in frame.columns[1:]:

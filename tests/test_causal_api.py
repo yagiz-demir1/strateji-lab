@@ -272,3 +272,16 @@ def test_loop_rounds_respect_daily_limit_and_paid_fallback_default_off(tmp_path,
     assert client.get("/api/causal/status").json()["forward"] == 2
     paid = client.post("/api/causal/loop", json={"request": "Petrol?", "strong": True})
     assert paid.status_code == 400 and "ücretli" in paid.json()["detail"]  # güçlü model döngüde açık onay ister
+
+
+def test_contrary_moves_endpoint(setup):
+    """G-156: ters giden vakalar; model istenmezse çağrılmaz, istenirse sadece başlık seçer."""
+    client, work, _, asked = setup
+    work.build()
+    result = client.post("/api/causal/contrary", json={"spec": SPEC}).json()
+    assert result["n_cases"] == result["n_held"] + result["n_contrary"] and result["verdict"] in ("belirgin", "fark yok", "yetersiz")
+    assert result["cases"] and result["cases"][0]["date"] >= result["cases"][-1]["date"] and not asked
+    bad = client.post("/api/causal/contrary", json={"spec": {**SPEC, "steps": SPEC["steps"][:1]}})
+    assert bad.status_code == 400
+    other = client.post("/api/causal/contrary", json={"spec": SPEC}, headers={"origin": "http://evil.example"})
+    assert other.status_code == 403
