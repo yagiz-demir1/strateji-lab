@@ -67,6 +67,10 @@ def test_causal_page_chain_gemini_sharp_and_records(app):
     app.page.wait_for_selector("#nd-degisim-sonuc .nd-kart")
     assert "öncesi" in app.page.inner_text("#nd-degisim-sonuc")
 
+    app.page.click("#nd-ters")  # G-156: ters giden vakalar
+    app.page.wait_for_selector("#nd-ters-sonuc .nd-kart")
+    assert "koptu" in app.page.inner_text("#nd-ters-sonuc")
+
     app.page.click("#nedensellik .alt-sekme[data-bolum='gemini']")
     assert app.page.is_visible("#nd-soru") and app.page.is_hidden("#nd-test")
     app.page.fill("#nd-soru", "Petrol sektörleri nasıl etkiler?")

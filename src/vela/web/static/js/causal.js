@@ -2,7 +2,7 @@
 // Hesap sunucuda (vela.causal); sayfa tabloyu hazırlatır, zinciri kurdurur ve sonuçları okunur biçimde yazar.
 
 import {
-  askCausalQuestion, buildCausalTable, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, fetchCausalColumns, fetchCausalForward,
+  askCausalQuestion, buildCausalTable, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalForward,
   fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
@@ -385,6 +385,34 @@ async function compareRelation() {
   });
 }
 
+const CONTRARY = { belirgin: ['Sebep olabilecek etken var', 'uyari'], 'fark yok': ['Belirgin etken yok', 'bilgi'],
+  yetersiz: ['Yetersiz vaka', 'bilgi'], 'ilişki yok': ['Zincirde ilişki yok', 'bilgi'] };
+
+async function findContrary() {
+  await run($('nd-ters'), 'Ters giden vakalar ve olası sebepleri aranıyor…', async () => {
+    const result = await findContraryMoves(currentSpec(), $('nd-ters-gemini').checked);
+    const [text, kind] = CONTRARY[result.verdict] ?? [result.verdict, 'bilgi'];
+    const box = element('div', 'nd-kart');
+    box.dataset.durum = result.verdict;
+    const nodes = [badge(text, kind), element('p', 'soluk-not', `${result.n_cases} olay: yol ${result.n_held} kez tuttu, `
+      + `${result.n_contrary} kez koptu (adım adım: ${result.broken_at.join(', ')}). ${result.relation.note}`)];
+    if (result.label_error) nodes.push(element('p', 'soluk-not nd-uyari', result.label_error));
+    const factors = result.factors.slice(0, 10).map((f) => [badge(f.significant ? 'Belirgin' : 'Zayıf', f.significant ? 'uyari' : 'bilgi'),
+      `${f.step}. adım (${labelOf(f.node)})`, `${labelOf(f.column)} (${f.kind})`, `${pct(f.share_contrary, 0)} (${f.hits}/${f.cases})`,
+      pct(f.base, 0), num(f.p_value)]);
+    if (factors.length) nodes.push(table(['Hüküm', 'Kopan adım', 'Etken', 'Ters vakalarda', 'Tutan vakalarda', 'p'], factors));
+    const rows = result.cases.map((c) => [c.date, `${c.broken_step}. adım: ${labelOf(c.broken_column)} ${DIRECTION[c.expected]} beklendi`,
+      `${c.window.start} → ${c.window.end}: ${c.broken_column.startsWith('close:') ? pct(c.return) : num(c.return)}${c.market ? ' (endekse göre)' : ''}`,
+      [causesText(c), c.movers.slice(0, 5).map((m) => `${labelOf(m.column)} ${pct(m.return)} (${m.date})`).join('; ')]
+        .filter(Boolean).join('; ') || '–',
+      headlineCell(c)]);
+    nodes.push(table(['Olay günü', 'Kopan adım', 'Pencere', 'Aynı anda olanlar', 'Haber'], rows),
+      element('p', 'soluk-not', `Sosyal medya: ${result.social_media ?? 'kaynak var'}. ${result.note}`));
+    box.append(...nodes);
+    $('nd-ters-sonuc').replaceChildren(box);
+  });
+}
+
 async function runSearch() {
   await run($('nd-ara'), 'Sektör zincirleri aranıyor (birkaç saniye)…', async () => {
     const result = await searchCausal({
@@ -578,7 +606,7 @@ async function refreshStatus() {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
   }
-  for (const id of ['nd-test', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
+  for (const id of ['nd-test', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {
     poll = setInterval(async () => {
       const next = await refreshStatus();
@@ -615,6 +643,7 @@ export function setupCausalPage() {
   $('nd-adim-ekle').addEventListener('click', addStep);
   $('nd-test').addEventListener('click', testChain);
   $('nd-degisim').addEventListener('click', compareRelation);
+  $('nd-ters').addEventListener('click', findContrary);
   $('nd-ara').addEventListener('click', runSearch);
   $('nd-oner').addEventListener('click', runPropose);
   $('nd-sor').addEventListener('click', askQuestion);

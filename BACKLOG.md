@@ -285,6 +285,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-156: İlişkiye rağmen ters giden hareketin sebebini arama (`causal/sharp.py`, `causal/chain.py`, Yağız 10.12)
+
+**Hedef:** Zincir olayı oldu ama yol bir adımda koptuysa (düğüm beklenen yönün tersine gittiyse), kopan adımın penceresinde ne olduğunu göster: bilinen nedenler (takvim, faiz, sürücüler), öteki serilerin sert hareketleri, o aralığın başlıkları (isteğe bağlı Gemini etiketi). Hakem motor: bir etken o adımda kopan vakalarda, yolun tuttuğu vakaların aynı adımındaki pencerelerden belirgin daha sık değilse "sebep olabilir" denmez.
+
+**Bitme şartı (test):** (`tests/test_causal_contrary.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- `chain.path_cases` olay sayısı, tutan ve ilk adımda kopan vaka sayısı `run_chain` hunisiyle aynı
+- C'yi ters yöne iten Z sıçraması olan yapay veride Z, 2. adımda "belirgin" (tutan vakalardan 2 kattan sık); Z ilgisizken belirgin etken yok
+- İlişki yoksa sonuç bunu söyler
+- Vakanın başlıkları kopan pencereye göre; model sadece adaylardan seçebilir; model hatası hükmü değiştirmez
+- `/api/causal/contrary` çalışır, başka siteden istek reddedilir; sayfada "Sebebini ara" kartı çıkar
+
+**Dokunulacak dosyalar:** `src/vela/causal/{sharp.py,chain.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,js/api.js}`, testler
+
+**Kapsam dışı:** Sosyal medya kaynağı, KAP (sonraki iş), etkenin gerçekten neden olduğunu kanıtlamak.
+
 ## [x] G-154: "İlişki değişti mi" testinde kümelenme düzeltmesi (`causal/sharp.py`, Yağız 10.12)
 
 **Hedef:** Önce/sonra iki oran testi, olaylar kümelendiğinde ve düğümler kalıcı olduğunda sahte "değişti" demesin (G-147'nin bu teste uygulanması).

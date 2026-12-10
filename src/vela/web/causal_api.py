@@ -84,6 +84,11 @@ class RelationBody(BaseModel):
     split: str
 
 
+class ContraryBody(BaseModel):
+    spec: dict
+    label: bool = False
+
+
 def _headlines_path() -> Path:
     return workspace.folder() / "haberler.csv"
 
@@ -308,6 +313,17 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         panel = table()
         try:
             return sharp.relation_change(panel, checked_spec(body.spec, panel), body.split)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+
+    @app.post("/api/causal/contrary")
+    def causal_contrary(body: ContraryBody, request: Request) -> dict:
+        """G-156: ilişkiye rağmen ters giden vakalar ve olası sebepleri (hakem motor; model sadece başlık seçer)."""
+        check_own_page(request)
+        panel = table()
+        ask = make_ask() if body.label else None
+        try:
+            return sharp.contrary(panel, checked_spec(body.spec, panel), headlines=news.load(_headlines_path()), ask=ask)
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
 
