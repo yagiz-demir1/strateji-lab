@@ -11,6 +11,8 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/propose`: Gemini zincir önerir, motor ölçer, ileri kayda alır.
 - `POST /api/causal/question`: Türkçe soruyu tek zincir tarifine çevirir (G-153; ölçmez, deneme sayılmaz). Soruda
   geçen hisse kullanılabilir. `strong=true` ("Güçlü model (ücretli)") öneri ve soruda ücretli Pro modeli kullanır.
+- `POST /api/causal/loop`: otomatik araştırma döngüsünün bir turu (G-155): günlük tur sınırı, ücretli anahtara geçiş
+  varsayılan kapalı (`paid_fallback`), hisse sadece `stocks=true` ile. `GET /api/causal/loop`: bugünkü tur sayacı.
 - `POST /api/causal/explain`: bir zincir sonucunu Gemini sade dille anlatır; sayı denetiminden geçmeyen metin
   gösterilmez (G-154). Zincir ve öneri sonuçları ayrıca `summary` (motorun sayılarından kısa özet) taşır.
 - `GET  /api/causal/trials`: bütün denemelerin güncel FDR tablosu; `GET /api/causal/forward`: ileri kayıt durumu.
@@ -27,7 +29,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import explain, forward, propose, question, search, sharp, trials, workspace
+from vela.causal import explain, forward, loop, propose, question, search, sharp, trials, workspace
 from vela.data import news
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -64,6 +66,14 @@ class SharpBody(BaseModel):
     refresh_news: bool = False
 
 
+class LoopBody(BaseModel):
+    request: str = Field(..., min_length=3, max_length=1000)
+    count: int = Field(2, ge=1, le=propose.MAX_COUNT)
+    strong: bool = False
+    paid_fallback: bool = False
+    stocks: bool = False
+
+
 class ExplainBody(BaseModel):
     result: dict
     strong: bool = False
@@ -84,18 +94,20 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
     """ask_factory(): istem → metin döndüren işlev (Gemini); testlerde sahte. `ask_factory(strong=True)` güçlü
     (ücretli) modeli ister; güçlü model hiç istenmeyen yerde factory argümansız çağrılır. news_fetch: başlık okuyucu."""
 
-    def ask_default(strong: bool = False) -> Callable[[str], str]:
+    def ask_default(strong: bool = False, paid_fallback: bool = True) -> Callable[[str], str]:
         from vela.research.gemini import GeminiProposer, QuotaExhausted
         from vela.research.keys import load_keys
         try:
-            return GeminiProposer(load_keys(), strong=strong).ask
+            return GeminiProposer(load_keys(), strong=strong, paid_fallback=paid_fallback).ask
         except QuotaExhausted as error:
             raise HTTPException(400, str(error)) from None
 
     factory = ask_factory or ask_default
 
-    def make_ask(strong: bool = False) -> Callable[[str], str]:
-        return factory(strong=True) if strong else factory()
+    def make_ask(strong: bool = False, paid_fallback: bool = True) -> Callable[[str], str]:
+        if strong:
+            return factory(strong=True)
+        return factory() if paid_fallback else factory(paid_fallback=False)
 
     def table() -> pd.DataFrame:
         try:
@@ -196,6 +208,37 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             raise
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur
             raise HTTPException(502, f"Gemini: {error}") from None
+
+    def budget() -> loop.Budget:
+        return loop.Budget(workspace.folder() / loop.FILE)
+
+    @app.get("/api/causal/loop")
+    def causal_loop_state() -> dict:
+        return budget().state()
+
+    @app.post("/api/causal/loop")
+    def causal_loop(body: LoopBody, request: Request) -> dict:
+        check_own_page(request)
+        panel = table()
+        rounds = budget()
+        if rounds.left() <= 0:
+            raise HTTPException(429, str(loop.LimitReached(f"Bugünkü otomatik araştırma sınırı doldu ({rounds.limit} "
+                                                          "tur). Yarın devam edebilir; sınır VELA_DONGU_LIMIT ile "
+                                                          "değişir.")))
+        ask = make_ask(body.strong, body.paid_fallback)
+        try:
+            result = loop.run_round(panel, body.request, ask, register(), forward_log(), rounds, count=body.count,
+                                    symbols=work.symbols, allow_stocks=body.stocks)
+        except loop.LimitReached as error:
+            raise HTTPException(429, str(error)) from None
+        except HTTPException:
+            raise
+        except Exception as error:  # model hatası (kota, ağ) ekranda okunur
+            raise HTTPException(502, f"Gemini: {error}") from None
+        names = labels(panel)
+        for item in result["chains"]:
+            with_summary(item, names)
+        return result
 
     @app.post("/api/causal/explain")
     def causal_explain(body: ExplainBody, request: Request) -> dict:

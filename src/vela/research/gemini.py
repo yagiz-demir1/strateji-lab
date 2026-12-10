@@ -154,7 +154,7 @@ class GeminiProposer:
 
     def __init__(self, keys: dict, models: list[str] | None = None, paid_model: str | None = None,
                  opener=urllib.request.urlopen, sleep=time.sleep, *, strong: bool = False,
-                 strong_model: str | None = None):
+                 strong_model: str | None = None, paid_fallback: bool = True):
         if not keys.get("free"):
             raise QuotaExhausted("Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.")
         self._strong = strong
@@ -167,7 +167,7 @@ class GeminiProposer:
         else:
             env_models = [m.strip() for m in os.environ.get("VELA_ARASTIRMA_MODELLERI", "").split(",") if m.strip()]
             self._routes = [(model, keys["free"], False) for model in (models or env_models or DEFAULT_MODELS)]
-            if keys.get("paid"):
+            if keys.get("paid") and paid_fallback:  # G-155: döngüde varsayılan kapalı
                 self._routes.append((paid_model or DEFAULT_PAID_MODEL, keys["paid"], True))
         self._route = 0
         self._opener = opener

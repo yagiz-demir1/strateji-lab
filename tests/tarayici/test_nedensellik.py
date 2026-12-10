@@ -140,3 +140,41 @@ def test_causal_question_fills_builder_draws_diagram_and_remembers_strong_model(
     app.page.wait_for_selector("#nd-denemeler table tbody tr")
     assert app.page.locator("#nd-denemeler table tbody tr").count() == 1  # sadece "Test et"; sorular deneme değil
     assert app.problems == []
+
+
+def test_causal_loop_runs_rounds_and_stops(app):
+    """G-155: otomatik araştırma döngüsü seçilen tur sayısı kadar çalışır; Durdur sonraki turu başlatmaz."""
+    import time
+
+    from sunucu import CAUSAL_OPTIONS
+
+    _write_panel()
+    app.open()
+    app.open_workshop("nedensellik")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='gemini']")
+    assert not app.page.is_checked("#nd-dongu-ucretli") and not app.page.is_checked("#nd-dongu-hisse")
+    app.page.fill("#nd-soru", "Petrol sektörleri nasıl etkiler?")
+    app.page.select_option("#nd-dongu-tur", "2")
+    app.page.click("#nd-dongu")
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-dongu-sonuc .nd-tur').length === 2")
+    app.page.wait_for_function("() => document.querySelector('#nd-dongu').textContent === 'Döngüyü başlat'")
+    rounds = app.page.text_content("#nd-dongu-sonuc")  # başlıklar CSS ile büyük harf
+    assert "Tur 1" in rounds and "Tur 2" in rounds
+    assert app.page.locator("#nd-dongu-sonuc .nd-kart").count() >= 1  # ilk tur ölçüldü; aynı zincir tekrar deneme değil
+    assert CAUSAL_OPTIONS[-1] == {"paid_fallback": False}  # ücretli geçiş varsayılan kapalı
+    assert "tur" in app.page.inner_text("#nd-dongu-sayac")
+
+    def slow(route):
+        time.sleep(0.4)
+        route.continue_()
+
+    app.page.route("**/api/causal/loop", slow)
+    app.page.select_option("#nd-dongu-tur", "5")
+    app.page.click("#nd-dongu")
+    app.page.wait_for_function("() => document.querySelector('#nd-dongu').textContent === 'Durdur'")
+    app.page.click("#nd-dongu")
+    app.page.wait_for_function("() => document.querySelector('#nd-dongu').textContent === 'Döngüyü başlat'")
+    assert app.page.locator("#nd-dongu-sonuc .nd-tur").count() < 5  # durdurulunca kalan turlar başlamaz
+    assert "durduruldu" in app.page.inner_text("#nd-durum")
+    assert app.problems == []

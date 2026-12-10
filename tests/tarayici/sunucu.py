@@ -202,8 +202,12 @@ def fake_causal_ask(prompt: str) -> str:
 CAUSAL_STRONG: list[bool] = []  # G-153: sahte modelin hangi çağrıda "güçlü model" istendiği
 
 
-def fake_causal_factory(strong: bool = False):
+CAUSAL_OPTIONS: list[dict] = []  # G-155: fabrikaya verilen seçenekler (ücretli geçiş vb.)
+
+
+def fake_causal_factory(strong: bool = False, **options):
     CAUSAL_STRONG.append(strong)
+    CAUSAL_OPTIONS.append(options)
     return fake_causal_ask
 
 
