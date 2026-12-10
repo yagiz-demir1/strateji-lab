@@ -285,6 +285,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-162: Ayarlar → Veri: son güncelleme anı ve "Şimdi güncelle" (Yağız 10.12)
+
+**Hedef:** Ayarlar penceresinde fiyat verisinin en son ne zaman güncellendiği görünsün; düğmeyle bu bilgisayarda kayıtlı bütün semboller taze olsa da yeniden indirilsin.
+
+**Bitme şartı (test):** (`tests/test_veri_guncelleme_api.py`, `tests/test_loader_cache.py`, `tests/tarayici/test_ayarlar.py`)
+- `GET /api/veri-guncelleme`: kayıtlı sembol sayısı, son yazma anı (ms), iş durumu; boş depoda 0 ve None
+- `POST`: depodaki her sembol aynı gün içinde de kaynağa gider; hatalar sembolüyle listelenir; başka siteden 403
+- `forget_latest_day`: önbellek aralığı son geçerli güne kısalır, sadece kuyruk yeniden indirilir
+- Pencerede "Son güncelleme … · N sembol kayıtlı", düğmeyle "Güncelleniyor: k/N" → "Bitti: N/N"
+
+**Dokunulacak dosyalar:** `src/vela/data/loader.py`, `src/vela/web/{data_refresh_api.py,app.py}`, `src/vela/web/static/{index.html,js/api.js,js/settings.js}`, testler
+
+**Kapsam dışı:** Saatlik veri, finansallar, gece veri hazırlama (vela-veri).
+
 ## [x] G-161: Ayarlar → Hakkında: sürüm ve güncellemeleri denetle (Yağız 10.12)
 
 **Hedef:** Ayarlar penceresinde kurulu sürüm görünsün; düğmeyle GitHub'da yeni Vela.exe sürümü olup olmadığı denetlensin.

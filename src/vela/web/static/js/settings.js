@@ -1,7 +1,7 @@
 // Ayarlar (10.12, Yağız): üst çubuğun sağındaki dişli düğmesi bu pencereyi açar.
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
-import { checkForUpdate, fetchVersion } from './api.js';
+import { checkForUpdate, fetchDataRefresh, fetchVersion, startDataRefresh } from './api.js';
 
 export function versionText(info) {
   if (!info?.sha) return 'Vela · sürüm bilinmiyor';
@@ -39,13 +39,47 @@ async function runUpdateCheck() {
   }
 }
 
+const DATE_TIME = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+const moment = (ms) => new Date(ms).toLocaleString('tr-TR', DATE_TIME);
+let dataTimer = null;
+
+function showDataState(state) {
+  $('ayarlar-veri-durum').textContent = state.son_guncelleme
+    ? `Son güncelleme: ${moment(state.son_guncelleme)} · ${state.sembol_sayisi} sembol kayıtlı`
+    : 'Henüz kayıtlı fiyat verisi yok.';
+  const job = state.is;
+  const errors = Object.keys(job.hatalar || {});
+  const errorText = errors.length ? `, ${errors.length} hata (${errors.slice(0, 5).join(', ')}${errors.length > 5 ? '…' : ''})` : '';
+  if (job.calisiyor) $('ayarlar-veri-is').textContent = `Güncelleniyor: ${job.biten}/${job.toplam}`;
+  else if (job.bitti) $('ayarlar-veri-is').textContent = `Bitti: ${job.biten}/${job.toplam} sembol${errorText}.`;
+  else $('ayarlar-veri-is').textContent = '';
+  $('ayarlar-veri-guncelle').disabled = job.calisiyor;
+  clearTimeout(dataTimer);
+  if (job.calisiyor && $('ayarlar-penceresi').open) dataTimer = setTimeout(refreshDataState, 1000);
+}
+
+function refreshDataState() {
+  return fetchDataRefresh().then(showDataState)
+    .catch(() => { $('ayarlar-veri-durum').textContent = 'Veri durumu okunamadı.'; });
+}
+
+function startRefresh() {
+  $('ayarlar-veri-guncelle').disabled = true;
+  startDataRefresh().then(showDataState).catch((error) => {
+    $('ayarlar-veri-is').textContent = `Başlatılamadı: ${error.message}`;
+    $('ayarlar-veri-guncelle').disabled = false;
+  });
+}
+
 export function setupSettings() {
   $('ayarlar').addEventListener('click', () => {
     showExit();
     $('ayarlar-penceresi').showModal();
     fetchVersion().then((info) => { $('ayarlar-surum').textContent = versionText(info); })
       .catch(() => { $('ayarlar-surum').textContent = 'Vela · sürüm bilinmiyor'; });
+    refreshDataState();
   });
+  $('ayarlar-veri-guncelle').addEventListener('click', startRefresh);
   window.addEventListener('pywebviewready', showExit);
   showExit();
   $('ayarlar-cikis').addEventListener('click', () => {
