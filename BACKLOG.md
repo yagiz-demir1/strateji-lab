@@ -385,6 +385,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Zamanlanmış (gece) çalışma, başka yapay zeka sağlayıcısı.
 
+## [x] G-153: Veri tetikleyicisi: vela-veri işleri GitHub zamanlayıcısına bırakılmaz (`.github/kontrol/veri_tetik.py`, Yağız 10.12)
+
+**Hedef:** Haber arşivi (saatlik), şirket bildirimleri (4 saatte bir) ve gece veri (hafta içi 22:37 UTC), GitHub'ın zamanlanmış çalışmaları atlamasına rağmen düzenli çalışsın; atlanan çalışma bir sonrakinde telafi edilsin.
+
+**Bitme şartı (test):** (`.github/kontrol/test_veri_tetik.py`, `tests/test_is_akislari.py`)
+- Aralıklı iş son başlangıçtan `every_minutes` sonra vadeli; günlük iş izinli günün son slotundan sonra başlamadıysa vadeli (gece kaçarsa sabah, cumartesi cuma slotuna bakar)
+- Sadece vadeli işler varsayılan dalda başlatılır; bir işin API hatası diğerlerini durdurmaz; token yoksa uyarı, iş yeşil
+- İş akışı sadece ana depoda çalışır
+
+**Dokunulacak dosyalar:** `.github/kontrol/{veri_tetik,test_veri_tetik}.py`, `.github/workflows/veri-tetik.yml`
+
+**Kapsam dışı:** vela-veri iş akışlarının içeriği, verinin kendisi.
+
 ## [x] G-152: ABD şirket bildirimleri (SEC EDGAR) başlık kaynağı (`data/sec_edgar.py`, Yağız 09.12)
 
 **Hedef:** KAP'ın ABD karşılığı: izlenen ABD hisselerinin 8-K, 10-Q, 10-K, 6-K bildirimleri haber arşivine başlık, bağlantı ve zaman olarak girsin; sert hareket açıklamasında sadece o şirketin kendi hareketine aday olsun.

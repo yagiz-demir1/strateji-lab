@@ -1082,3 +1082,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** NSM'den başlık ve zaman alınır; bağlantı her satırda FCA ana sayfası. Arşivde satırlar NSM bildirim numarasıyla ayrılır (`key`). Şirket eşlemesi ad sadeleştirmesiyle birebir.
 - **Neden:** FCA NSM kullanım şartları ana sayfa dışına bağlantıyı yasaklıyor (Yağız kartta "genel bağlantıyla yap" seçti). NSM satırlarında sembol yok; LEI eşlemesi ayrı bir kaynak isterdi.
 - **Sınır:** Uç nokta belgesiz (arama sayfası kullanıyor); biçimi değişirse okuma hata verir ve özet "okunamadı" gösterir. Ad eşleşmeyen hisseler (ör. "Autotrader" / "Auto Trader") kaçar; aynı adlı yan şirket ya da borç ihraççısının bildirimi hisseye yazılabilir ("Final Terms" atlanır). Sayfa sınırı (3 × 500) dolarsa en eski kısım okunmaz.
+## 2026-12-10 · vela-veri işleri herkese açık depodaki tetikleyiciyle başlar (G-153)
+
+- **Sorun:** gizli vela-veri'deki zamanlanmış işler GitHub'da sık atlanıyor; 09.12 07:06 → 10.12 01:30 arası hiçbiri başlamadı (iş akışları "aktif", elle başlatınca çalışıyor). Herkese açık vela'nın zamanlanmış işleri de gecikiyor ama başlıyor.
+- **Seçilen yol:** vela'da 10 dakikada bir çalışan küçük betik, her vela-veri işinin son başlangıcına bakar ve vadesi gelmişi `workflow_dispatch` ile başlatır. Kaçan çalışma bir sonraki denemede telafi edilir; vela-veri'nin kendi zamanlaması da yerinde kalır (hangisi önce gelirse).
+- **Neden bu:** herkese açık depoda dakika ücretsiz; veri gizli depoda kalır (tetikleyici veriyi görmez, günlüğe sadece iş adları yazılır). Claude'un zamanlanmış görevi kotadan yerdi; uzun süre bekleyen (uyuyan) iş GitHub'ın kullanım kurallarına uymazdı.
+- **Gerekli:** `VELA_VERI_TETIK` gizli değişkeni: sadece vela-veri'de "Actions: Read and write" izinli ince ayarlı token.
