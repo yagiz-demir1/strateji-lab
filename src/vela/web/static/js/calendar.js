@@ -5,6 +5,7 @@
 import { fetchCalendar } from './api.js';
 import { $, element } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
+import { formatMoment } from './clock.js';
 
 const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const FLAGS = { TR: 'TR', US: 'ABD', EA: 'EUR', GB: 'GBR', JP: 'JPN' };
@@ -59,14 +60,14 @@ export function direction(actual, previous) {
   return diff > 0 ? 'yukari' : 'asagi';
 }
 
-const dayFormat = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
-const timeFormat = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const DAY = { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' };
+const TIME = { hour: '2-digit', minute: '2-digit' }; // 10.12: saat dilimi ve biçimi Ayarlar → Saat'ten
 
 /** Gün ve saat metni bilgisayarın saat diliminde; saat bilinmiyorsa gün kaynaktaki gibi kalır. */
 function whenText(row) {
-  if (!row.time_utc) return [dayFormat.format(new Date(`${row.date}T12:00:00Z`)), '–'];
+  if (!row.time_utc) return [new Intl.DateTimeFormat('tr-TR', DAY).format(new Date(`${row.date}T12:00:00Z`)), '–'];
   const moment = eventMoment(row);
-  return [dayFormat.format(moment), timeFormat.format(moment)];
+  return [formatMoment(moment, DAY), formatMoment(moment, TIME)];
 }
 
 function setStatus(text, kind = 'bos') {

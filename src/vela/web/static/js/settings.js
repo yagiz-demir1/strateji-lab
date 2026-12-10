@@ -2,6 +2,7 @@
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
 import { checkForUpdate, fetchDataRefresh, fetchVersion, startDataRefresh } from './api.js';
+import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 
 export function versionText(info) {
   if (!info?.sha) return 'Vela · sürüm bilinmiyor';
@@ -40,7 +41,7 @@ async function runUpdateCheck() {
 }
 
 const DATE_TIME = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
-const moment = (ms) => new Date(ms).toLocaleString('tr-TR', DATE_TIME);
+const moment = (ms) => formatMoment(new Date(ms), DATE_TIME);
 let dataTimer = null;
 
 function showDataState(state) {
@@ -71,7 +72,22 @@ function startRefresh() {
   });
 }
 
+function setupClock() {
+  const zone = $('ayarlar-saat-dilimi');
+  zone.replaceChildren(...ZONES.map(([code, name]) => new Option(name, code)));
+  const show = () => {
+    const value = clockSettings();
+    zone.value = value.zone;
+    $('ayarlar-saat-bicimi').value = value.hour12 ? '12' : '24';
+  };
+  const save = () => setClockSettings({ zone: zone.value, hour12: $('ayarlar-saat-bicimi').value === '12' });
+  zone.addEventListener('change', save);
+  $('ayarlar-saat-bicimi').addEventListener('change', save);
+  show();
+}
+
 export function setupSettings() {
+  setupClock();
   $('ayarlar').addEventListener('click', () => {
     showExit();
     $('ayarlar-penceresi').showModal();
