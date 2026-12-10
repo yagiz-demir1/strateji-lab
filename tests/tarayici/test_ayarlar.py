@@ -1,6 +1,8 @@
 """Ayarlar düğmesi (10.12, Yağız): üst çubuğun sağında, "özel çalışma alanı"nın hemen sağında içi boş dişli simgesi;
 basınca şimdilik boş "Ayarlar" penceresi açılır."""
 
+import re
+
 
 def test_settings_button_sits_right_of_workspace_and_is_an_outline_gear(app):
     app.open()
@@ -88,4 +90,18 @@ def test_about_shows_version_and_checks_for_updates(app):
     app.page.wait_for_function("() => document.getElementById('ayarlar-guncelleme-durum').innerText.includes('v2026.12.11')")
     assert "yeniden aç" in app.page.inner_text("#ayarlar-guncelleme-durum")
     assert len(calls) == 1
+    assert app.problems == []
+
+
+def test_data_section_shows_last_update_and_refreshes_now(app):
+    app.open()  # grafik açılınca THYAO.IS depoya yazılır
+    app.page.click("#ayarlar")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-veri-durum').innerText.includes('Son güncelleme')")
+    count = int(re.search(r"(\d+) sembol kayıtlı", app.page.inner_text("#ayarlar-veri-durum")).group(1))
+    assert count >= 1  # sunucu testler arasında ortak: başka testlerin sembolleri de olabilir
+    app.page.click("#ayarlar-veri-guncelle")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-veri-is').innerText.includes('Bitti')",
+                               timeout=30_000)
+    assert f"{count}/{count}" in app.page.inner_text("#ayarlar-veri-is")
+    assert app.page.is_enabled("#ayarlar-veri-guncelle")
     assert app.problems == []

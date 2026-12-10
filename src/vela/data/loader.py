@@ -94,6 +94,25 @@ def _same_scale(cached: pd.DataFrame, fresh: pd.DataFrame, day: pd.Timestamp) ->
     return math.isclose(old, new, rel_tol=_SCALE_RTOL, abs_tol=0.0)
 
 
+def forget_latest_day(ticker: str, cache_dir: str | None = None) -> bool:
+    """Önbelleğin kapsadığı aralığı son geçerli güne kısaltır: sonraki `load_prices` o günü ve sonrasını yeniden
+    indirir (Ayarlar → "Şimdi güncelle", 10.12; aynı gün içinde önbellek aralığı kapsadığı için kaynak çağrılmıyordu).
+    Döner: önbellekte sembol varsa True."""
+    cache_dir = cache_dir or os.environ.get("VELA_CACHE_DIR", ".cache/prices")
+    stem = safe_stem(ticker)
+    cache_path, meta_path = Path(cache_dir) / f"{stem}.csv", Path(cache_dir) / f"{stem}.json"
+    if not cache_path.exists() or not meta_path.exists():
+        return False
+    valid = _valid_days(_read_cache_csv(cache_path))
+    if not len(valid):
+        meta_path.unlink()
+        return True
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta["end"] = min(pd.Timestamp(meta["end"]), valid[-1]).strftime("%Y-%m-%d")
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+    return True
+
+
 def load_prices(
     ticker: str,
     start: str,

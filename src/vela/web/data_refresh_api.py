@@ -1,0 +1,81 @@
+"""Ayarlar → Veri (10.12, Yağız): son güncelleme anı ve "Şimdi güncelle".
+
+`GET /api/veri-guncelleme`: depodaki günlük verisi olan sembol sayısı, en son yazılan dosyanın anı (ms) ve
+süren/biten işin durumu. `POST /api/veri-guncelleme`: depodaki bütün sembolleri (taze olsalar da) arka planda
+yeniden indirir; iş sürerken yeni iş başlamaz. Sadece kendi sayfamızdan (`check_own_page`).
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import Callable
+
+from fastapi import FastAPI, Request
+
+from vela.data.store import store_path
+from vela.data.symbols import load_symbols
+
+WORKERS = 4
+
+
+def register_data_refresh_routes(app: FastAPI, *, store_root, refresh_one: Callable[[str], str | None],
+                                 check_own_page: Callable[[Request], None]) -> None:
+    """refresh_one: sembolü kilitle yeniden indirir; döner: hata mesajı ya da None."""
+    job = {"calisiyor": False, "toplam": 0, "biten": 0, "hatalar": {}, "basladi": None, "bitti": None}
+    guard = threading.Lock()
+
+    def stored() -> list[tuple[str, float]]:
+        found = []
+        for symbol in load_symbols()["symbol"]:
+            try:
+                found.append((symbol, store_path(symbol, "1d", root=store_root).stat().st_mtime))
+            except OSError:
+                continue
+        return found
+
+    def snapshot() -> dict:
+        with guard:
+            return {**job, "hatalar": dict(job["hatalar"])}
+
+    def status() -> dict:
+        files = stored()
+        latest = max((mtime for _, mtime in files), default=None)
+        return {"sembol_sayisi": len(files), "son_guncelleme": round(latest * 1000) if latest else None,
+                "is": snapshot()}
+
+    def run(symbols: list[str]) -> None:
+        def one(symbol: str) -> None:
+            try:
+                error = refresh_one(symbol)
+            except Exception as exc:  # beklenmeyen hata sadece bu sembolü etkiler
+                error = str(exc)
+            with guard:
+                job["biten"] += 1
+                if error:
+                    job["hatalar"][symbol] = error
+
+        try:
+            if symbols:
+                with ThreadPoolExecutor(max_workers=min(WORKERS, len(symbols))) as pool:
+                    list(pool.map(one, symbols))
+        finally:
+            with guard:
+                job["calisiyor"] = False
+                job["bitti"] = round(time.time() * 1000)
+
+    @app.get("/api/veri-guncelleme")
+    def refresh_status() -> dict:
+        return status()
+
+    @app.post("/api/veri-guncelleme")
+    def start_refresh(request: Request) -> dict:
+        check_own_page(request)
+        symbols = [symbol for symbol, _ in stored()]
+        with guard:
+            if not job["calisiyor"]:
+                job.update(calisiyor=True, toplam=len(symbols), biten=0, hatalar={},
+                           basladi=round(time.time() * 1000), bitti=None)
+                threading.Thread(target=run, args=(symbols,), daemon=True).start()
+        return status()
