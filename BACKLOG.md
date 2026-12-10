@@ -285,6 +285,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-154: "İlişki değişti mi" testinde kümelenme düzeltmesi (`causal/sharp.py`, Yağız 10.12)
+
+**Hedef:** Önce/sonra iki oran testi, olaylar kümelendiğinde ve düğümler kalıcı olduğunda sahte "değişti" demesin (G-147'nin bu teste uygulanması).
+
+**Bitme şartı (test):** (`tests/test_causal_sharp.py`)
+- Değişim olmayan yapay veride (kümelenen olay, kalıcı iki faiz düğümü) 30 denemede "değişti" oranı ≤ %10 (düzeltmeden önce ~%33)
+- Her dönemin `design_effect`'i sonuçta döner; gerçek kırılma yine "değişti", sabit ilişki "değişmedi"
+
+**Dokunulacak dosyalar:** `src/vela/causal/sharp.py`, `tests/test_causal_sharp.py`
+
+**Kapsam dışı:** Ayrım tarihinin veriden seçilmesi (notta uyarı var), arayüz.
+
 ## [x] G-153: Nedensellik soru kutusu, zincir şeması ve güçlü model seçeneği (`causal/question.py`, Yağız 10.12, yapay zeka 1. paket)
 
 **Hedef:** Kullanıcı Türkçe soru yazar ("Petrol düşerse THYAO?"); Gemini bunu tek bir zincir tarifine çevirip zincir kurucuyu doldurur, kullanıcı "Test et" ile ölçer; sonuç kartında zincir oklu şema olarak görünür. İsteğe bağlı "Güçlü model (ücretli)" seçeneği ücretli anahtarla Pro sınıfı modeli kullanır.

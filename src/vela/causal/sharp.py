@@ -391,11 +391,13 @@ def explain(panel: pd.DataFrame, column: str, *, headlines: list[dict] | None = 
                                   "Haber etiketi sadece arşivdeki resmi başlıklardan."})
 
 
-def _two_proportions(h1: int, n1: int, h2: int, n2: int) -> float:
+def _two_proportions(h1: int, n1: int, h2: int, n2: int, d1: float = 1.0, d2: float = 1.0) -> float:
+    """İki oran testi, çift yönlü. `d1`, `d2`: dönemlerin kümelenme katsayıları (`step.design_effect`, en az 1): yakın
+    olaylar kalıcı sonucu paylaşınca etkin örnek küçülür; varyans bu katsayılarla büyütülür (sahte "değişti" olmasın)."""
     if not n1 or not n2:
         return float("nan")
     pooled = (h1 + h2) / (n1 + n2)
-    spread = math.sqrt(pooled * (1 - pooled) * (1 / n1 + 1 / n2))
+    spread = math.sqrt(pooled * (1 - pooled) * (max(d1, 1.0) / n1 + max(d2, 1.0) / n2))
     if not spread:
         return 1.0
     return math.erfc(abs(h1 / n1 - h2 / n2) / spread / math.sqrt(2))
@@ -412,10 +414,10 @@ def relation_change(panel: pd.DataFrame, spec: dict, split, *, alpha: float = AL
     def part(result):
         d = result["direct"]
         return {"n": d["n"], "hits": d["hits"], "p_chain": d["p_chain"], "base_rate": d["base_rate"],
-                "lift": d["lift"], "ci": d["ci"]}
+                "lift": d["lift"], "ci": d["ci"], "design_effect": d.get("design_effect", 1.0)}
 
     b, a = part(before), part(after)
-    p = _two_proportions(b["hits"], b["n"], a["hits"], a["n"])
+    p = _two_proportions(b["hits"], b["n"], a["hits"], a["n"], b["design_effect"], a["design_effect"])
     if b["n"] < step.MIN_SAMPLE or a["n"] < step.MIN_SAMPLE or math.isnan(p):
         status = "belirsiz"
     elif p < alpha:
@@ -423,5 +425,5 @@ def relation_change(panel: pd.DataFrame, spec: dict, split, *, alpha: float = AL
     else:
         status = "değişmedi"
     return trials._clean({"spec": spec, "split": _day(split), "before": b, "after": a, "p_value": p, "status": status,
-                          "note": "İki oran testi (doğrudan yol olasılığı, önce / sonra; önceki dönem zincir süresi kadar erken biter). Tarih veriye bakılarak "
+                          "note": "İki oran testi, kümelenme düzeltmeli (doğrudan yol olasılığı, önce / sonra; önceki dönem zincir süresi kadar erken biter). Tarih veriye bakılarak "
                                   "seçildiyse p-değeri iyimserdir."})

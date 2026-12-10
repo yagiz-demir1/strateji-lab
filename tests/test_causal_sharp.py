@@ -202,3 +202,29 @@ def test_model_answer_with_string_id_and_duplicate_move():
                          {"move": 1, "headline_ids": [], "reason": "yok"}])
     labels = sharp.label_with_model(moves, lambda prompt: answer)
     assert labels[0]["headline_ids"] == ["h1"] and labels[0]["reason"] == "karar"
+
+
+def _clustered_null_chain(seed, n=3000):
+    """Bağ ve değişim yok; ama olaylar kümelenir ve iki düğüm de kalıcı (faiz gibi uzun dönemli) seridir."""
+    rng = np.random.default_rng(seed)
+    days = pd.bdate_range("2004-01-01", periods=n)
+    flag = np.zeros(n)
+    for start in np.flatnonzero(rng.random(n) < 0.01):
+        flag[start:start + 15] = rng.random(len(flag[start:start + 15])) < 0.5
+    cols = {"olay:E": flag}
+    for name in ("Y", "Z"):
+        regime = np.sign(np.sin(np.arange(n) / rng.uniform(40, 90) + rng.uniform(0, 6)))
+        cols[f"faiz:{name}"] = np.cumsum(np.where(rng.random(n) < 0.8, regime * 0.25, 0.0))
+    return pd.DataFrame(cols, index=days)
+
+
+CLUSTER_SPEC = {"cause": {"column": "olay:E"},
+                "steps": [{"column": "faiz:Y", "direction": "up", "lag": [1, 1]},
+                          {"column": "faiz:Z", "direction": "up", "lag": [1, 1]}]}
+
+
+def test_relation_change_keeps_false_alarms_low_when_events_cluster_and_nodes_persist():
+    """Kümelenme düzeltmesi (G-147'nin bu teste uygulanması): eski iki oran testi burada ~%22 "değişti" diyordu."""
+    results = [sharp.relation_change(_clustered_null_chain(seed), CLUSTER_SPEC, "2009-12-01") for seed in range(30)]
+    assert sum(r["status"] == "değişti" for r in results) / len(results) <= 0.10
+    assert all(r["before"]["design_effect"] >= 1 and r["after"]["design_effect"] >= 1 for r in results)
