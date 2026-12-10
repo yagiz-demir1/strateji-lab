@@ -1,4 +1,4 @@
-// Portföy sekmesi (07.12, Yağız isteği): birden çok strateji aynı hesapta, ortak sermayeyle test edilir
+// Strateji karması sekmesi (07.12, Yağız isteği; 10.12'ye kadar adı "Portföy"): birden çok strateji aynı hesapta, ortak sermayeyle test edilir
 // (POST /api/strategy/portfolio). Her satır bir strateji: kod (editör, hazır ya da kayıtlı), nerede çalışacağı
 // (bir liste ya da grafikteki sembol) ve isteğe bağlı sermaye payı. Sonuç: hesabın özeti, her stratejinin tek başına
 // sonucu, stratejilerin günlük getiri korelasyonu (birbirine çok benzeyenler) ve sermaye eğrileri.
@@ -151,17 +151,17 @@ function renderSummary(result) {
     + `${isoDay(result.end)} · ${result.assumptions?.costs === 'market' ? '' : `${result.cost_bps} bps · `}`
     + `${assumptionsLabel(result.assumptions)} · günlük` + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   const items = [
-    card('Portföy getirisi', percent(portfolio.total_return, true), tone(portfolio.total_return)),
-    card('Portföy Sharpe', decimal(portfolio.sharpe)),
-    card('Portföy düşüşü', percent(portfolio.max_drawdown, true), tone(portfolio.max_drawdown)),
-    card('Al-tut portföyü', percent(benchmark.total_return, true), tone(benchmark.total_return)),
+    card('Karma getirisi', percent(portfolio.total_return, true), tone(portfolio.total_return)),
+    card('Karma Sharpe', decimal(portfolio.sharpe)),
+    card('Karma düşüşü', percent(portfolio.max_drawdown, true), tone(portfolio.max_drawdown)),
+    card('Al-tut (aynı listeler)', percent(benchmark.total_return, true), tone(benchmark.total_return)),
     card('Ort. strateji Sharpe', decimal(diversification.average_sharpe)),
     card('En kötü strateji düşüşü', percent(diversification.worst_drawdown, true), tone(diversification.worst_drawdown)),
   ];
   $('portfoy-ozet').replaceChildren(...items);
   if (!isMissing(portfolio.real_total_return)) {
     $('portfoy-ozet').append(statRow([
-      ['Reel portföy', percent(portfolio.real_total_return, true), tone(portfolio.real_total_return)],
+      ['Reel karma', percent(portfolio.real_total_return, true), tone(portfolio.real_total_return)],
       ['Reel al-tut', percent(benchmark.real_total_return, true), tone(benchmark.real_total_return)],
     ]));
   }
@@ -180,9 +180,9 @@ function renderNotes(result) {
   if (!isMissing(diversification.average_sharpe) && !isMissing(result.portfolio.sharpe)) {
     const better = result.portfolio.sharpe > diversification.average_sharpe;
     notes.push(element('p', 'not', better
-      ? `Birlikte daha iyi: portföyün Sharpe'ı (${decimal(result.portfolio.sharpe)}) stratejilerin ortalamasından `
+      ? `Birlikte daha iyi: karmanın Sharpe'ı (${decimal(result.portfolio.sharpe)}) stratejilerin ortalamasından `
         + `(${decimal(diversification.average_sharpe)}) yüksek; farklı günlerde kazanıp kaybetmeleri riski dağıtıyor.`
-      : `Birlikte belirgin bir kazanç yok: portföyün Sharpe'ı (${decimal(result.portfolio.sharpe)}) stratejilerin `
+      : `Birlikte belirgin bir kazanç yok: karmanın Sharpe'ı (${decimal(result.portfolio.sharpe)}) stratejilerin `
         + `ortalamasından (${decimal(diversification.average_sharpe)}) yüksek değil.`));
   }
   const errors = Object.entries(result.errors ?? {});
@@ -217,7 +217,7 @@ function renderTable(result) {
   });
   const total = element('tr', 'portfoy-toplam');
   total.append(
-    element('td', 'sol', 'Portföy (hepsi birlikte)'), element('td', 'sol', 'aynı hesap'), element('td', '', '%100'),
+    element('td', 'sol', 'Hepsi birlikte'), element('td', 'sol', 'aynı hesap'), element('td', '', '%100'),
     element('td', tone(result.portfolio.total_return), percent(result.portfolio.total_return, true)),
     element('td', tone(result.benchmark.total_return), percent(result.benchmark.total_return, true)),
     element('td', '', decimal(result.portfolio.sharpe)),
@@ -279,7 +279,7 @@ function renderChart(result) {
   });
   state.chart.addSeries(LineSeries, { color: BENCHMARK_COLOR, lineWidth: 1, title: 'Al-tut', priceLineVisible: false })
     .setData(result.curves.benchmark);
-  state.chart.addSeries(LineSeries, { color: PORTFOLIO_COLOR, lineWidth: 2, title: 'Portföy' })
+  state.chart.addSeries(LineSeries, { color: PORTFOLIO_COLOR, lineWidth: 2, title: 'Karma' })
     .setData(result.curves.portfolio);
   state.chart.timeScale().fitContent();
 }
@@ -299,7 +299,7 @@ async function run() {
   }
   state.running = true;
   $('portfoy-test-et').disabled = true;
-  setStatus('Portföy testi çalışıyor… (ilk seferde listelerin verisi indirilir)', 'calisiyor');
+  setStatus('Karma testi çalışıyor… (ilk seferde listelerin verisi indirilir)', 'calisiyor');
   try {
     const sleeves = [];
     for (const row of rows) {
@@ -320,7 +320,7 @@ async function run() {
     renderChart(result);
     setStatus(`${result.sleeves.length} strateji birlikte test edildi.`, 'tamam');
   } catch (problem) {
-    setStatus(`Portföy testi yapılamadı: ${problem.message}`, 'hata');
+    setStatus(`Karma testi yapılamadı: ${problem.message}`, 'hata');
   } finally {
     state.running = false;
     $('portfoy-test-et').disabled = false;

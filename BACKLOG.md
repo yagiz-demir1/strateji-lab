@@ -285,6 +285,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-165: Alarm grafiğin altındaki panele, "Portföy" sekmesinin adı "Strateji karması" (Yağız 10.12)
+
+**Hedef:** Alarmlar ayrı sayfa olmasın; grafiğin altındaki panelde "Durum"un hemen solunda "Alarm" sekmesi olsun, tetiklenme sayısı sekmede görünsün. "Portföy" adı alım-satım platformu çağrıştırıyor (Vela değil): sekme ve içindeki yazılar "Strateji karması"/"Karma" olsun, araç aynı kalsın.
+
+**Bitme şartı (test):** (`tests/tarayici/test_alarmlar_sayfasi.py`, `test_portfoy_testi.py`, `test_kaydirma_cubugu.py`)
+- Üst çubukta "Alarmlar" düğmesi ve ayrı alarm sayfası yok; "Alarm" sekmesi "Durum"un hemen solunda, rozet sekmenin içinde
+- Alarm kurma, aç/kapa, silme, kontrol, rozet eski testlerle aynı çalışır; grafik açık kalır
+- Sekmenin adı "Strateji karması"; sekmede "Portföy" yazısı yok
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/alarms.js,js/pages.js,js/strategy.js,js/strategy-portfolio.js}`, `src/vela/web/portfolio_api.py` (iki hata/not metni), testler
+
+**Kapsam dışı:** Alarm hesabı ve API'si; karma testinin hesabı; kod içi adlar (`portfoy`, `portfolio`); Toplu testteki "portföy özeti" yazısı.
+
 ## [x] G-158: İngiltere şirket bildirimleri (FCA NSM) başlık kaynağı (`data/nsm.py`, Yağız 10.12)
 
 **Hedef:** İzlenen LSE hisselerinin FCA NSM bildirimleri haber arşivine başlık ve zaman olarak girsin; az istek; FCA kullanım şartları gereği bağlantı sadece ana sayfa; sert hareket ve ters vaka açıklamasında sadece o şirketin kendi hareketine aday olsun.

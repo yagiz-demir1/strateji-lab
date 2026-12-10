@@ -1,4 +1,6 @@
-"""Alarmlar sayfası (06.12): kurma, kontrol, tetiklenme listesi ve sayı rozeti, aç/kapa, silme."""
+"""Alarmlar (06.12): kurma, kontrol, tetiklenme listesi ve sayı rozeti, aç/kapa, silme.
+
+10.12 (Yağız): alarmlar ayrı sayfa değil, grafiğin altındaki panelde "Durum"un solunda bir sekme."""
 
 from sunucu import END, START, fake_source
 
@@ -9,15 +11,15 @@ EVENTS = "#alarm-olaylari tbody tr"
 
 
 def open_alarms(app):
-    app.page.click("#sayfa-alarmlar")
-    app.page.wait_for_selector("#alarmlar", state="visible")
+    app.page.click("#sekme-alarm")
+    app.page.wait_for_selector("#alt-alarm", state="visible")
     app.page.wait_for_function("() => !document.getElementById('alarm-tablosu').innerText.includes('Yükleniyor')")
 
 
 def test_price_alarm_is_added_toggled_and_deleted(app):
     app.open()
     open_alarms(app)
-    assert app.page.is_hidden("#grafik")  # ana ekran gizli
+    assert app.page.is_visible("#grafik")  # grafik açık kalır (alarm grafiğin altındaki panelde)
     assert "Henüz alarm yok" in app.page.inner_text("#alarm-tablosu")
     assert app.page.input_value("#alarm-sembol") == "THYAO.IS"  # grafikteki sembol
     assert float(app.page.input_value("#alarm-seviye")) > 0  # son kapanış
@@ -73,7 +75,7 @@ def test_check_shows_events_and_badge(app):
     app.page.evaluate("""(level) => fetch('/api/alarms', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ symbol: 'AAPL', kind: 'kosul', formula: `close > ${level}`, created: '2026-10-01' }) })""",
                       level)
-    app.page.click("#sayfa-alarmlar")
+    app.page.click("#sekme-alarm")
     app.page.wait_for_selector(ROWS)
     app.page.click("#alarm-kontrol")
     app.page.wait_for_function("() => document.getElementById('alarm-durum').dataset.durum === 'tamam'")
@@ -88,8 +90,8 @@ def test_check_shows_events_and_badge(app):
     # Sayfa açıkken olaylar görüldü sayılır: rozet gizli.
     app.page.wait_for_function("() => document.getElementById('alarm-sayisi').hidden")
 
-    # Görülmemiş olay varken grafiğe dönülünce yeniden açılışta rozet görünür.
-    app.page.click("#alarmlar-geri")
+    # Görülmemiş olay varken başka sekmeye geçilince yeniden açılışta rozet görünür.
+    app.page.click("#sekme-kod")
     app.page.evaluate("""() => fetch('/api/alarms/1/active', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: false }) })""")
     app.page.evaluate("""(level) => fetch('/api/alarms', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -98,4 +100,16 @@ def test_check_shows_events_and_badge(app):
     app.page.reload()
     app.page.wait_for_function("() => !document.getElementById('alarm-sayisi').hidden")
     assert app.page.inner_text("#alarm-sayisi") == str(len(expected))
+    assert app.problems == []
+
+
+def test_alarm_tab_sits_left_of_status_and_top_button_is_gone(app):
+    """10.12 (Yağız): alarm grafiğin altındaki panelde, "Durum" sekmesinin hemen solunda; üst çubukta düğmesi yok."""
+    app.open()
+    assert app.page.query_selector("#sayfa-alarmlar") is None
+    assert app.page.query_selector("section#alarmlar") is None
+    order = app.page.eval_on_selector_all(".alt-sekmeler [data-alt-sekme]", "els => els.map(e => e.dataset.altSekme)")
+    assert order.index("alarm") + 1 == order.index("bugun")
+    assert app.page.is_visible("#sekme-alarm #alarm-sayisi") is False  # rozet sekmenin içinde, olay yokken gizli
+    assert app.page.query_selector("#sekme-alarm #alarm-sayisi") is not None
     assert app.problems == []

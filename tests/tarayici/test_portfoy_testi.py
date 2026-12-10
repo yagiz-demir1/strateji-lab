@@ -1,4 +1,5 @@
-"""Portföy sekmesi (07.12): birden çok strateji aynı hesapta test edilir; korelasyon tablosu ve sermaye eğrileri."""
+"""Strateji karması sekmesi (07.12; 10.12'ye kadar adı "Portföy"): birden çok strateji aynı hesapta test edilir;
+korelasyon tablosu ve sermaye eğrileri."""
 
 ROWS = "#portfoy-kollar .portfoy-kol"
 
@@ -12,7 +13,7 @@ def open_tab(app):
 def run(app, expect="tamam"):
     app.page.click("#portfoy-test-et")
     app._wait("(state) => document.getElementById('portfoy-durum').dataset.durum === state", expect, 90_000,
-              f"Portföy testi '{expect}' durumuna gelmedi")
+              f"Karma testi '{expect}' durumuna gelmedi")
 
 
 def test_two_strategies_are_tested_together_with_correlation(app):
@@ -31,12 +32,12 @@ def test_two_strategies_are_tested_together_with_correlation(app):
     assert all("@strateji" in sleeve["code"] for sleeve in sleeves) and "weight" not in sleeves[0]
     table = app.page.locator("#portfoy-tablosu tbody tr")
     assert table.count() == 3  # iki strateji ve portföy satırı
-    assert "Portföy (hepsi birlikte)" in table.nth(2).inner_text()
+    assert "Hepsi birlikte" in table.nth(2).inner_text()
     assert "%50" in table.nth(0).inner_text()  # pay boşsa eşit
     assert app.page.is_visible("#portfoy-korelasyon") and app.page.locator("#portfoy-korelasyon tbody tr").count() == 2
     assert app.page.is_visible("#portfoy-grafigi")
     summary = app.page.inner_text("#portfoy-ozet")
-    assert "Portföy getirisi" in summary and "Portföy Sharpe" in summary
+    assert "Karma getirisi" in summary and "Karma Sharpe" in summary
     assert "Geliştirme dönemi" in app.page.inner_text("#portfoy-baslik")
     assert "Korelasyon nedensellik değildir" in app.page.inner_text("#portfoy-notlar")
     assert app.problems == []
@@ -60,4 +61,13 @@ def test_rows_can_be_added_removed_and_weights_must_be_complete(app):
     app.page.locator(ROWS).nth(0).locator(".portfoy-sil").click()
     run(app, expect="hata")
     assert "En az iki strateji" in app.page.inner_text("#portfoy-durum")
+    assert app.problems == []
+
+
+def test_tab_is_named_strategy_mix_not_portfolio(app):
+    """10.12 (Yağız): Vela alım-satım platformu değil; sekmenin adı "Portföy" değil "Strateji karması"."""
+    app.open()
+    assert app.page.inner_text("#sekme-portfoy").strip() == "Strateji karması"
+    app.page.click("#sekme-portfoy")
+    assert "Portföy" not in app.page.inner_text("#alt-portfoy")
     assert app.problems == []

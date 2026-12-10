@@ -28,7 +28,6 @@
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler) ve tarayıcı">Piyasa bakışı</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, yapay zeka araştırması">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
-  <button type="button" id="sayfa-alarmlar" class="dugme" aria-pressed="false" title="Fiyat, koşul ve strateji alarmları">Alarmlar <span id="alarm-sayisi" class="rozet" hidden></span></button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
 </header>
@@ -166,7 +165,8 @@
         <button type="button" role="tab" id="sekme-kayitli" aria-controls="alt-kayitli" aria-selected="false" class="alt-sekme" data-alt-sekme="kayitli" title="Kayıtlı stratejilerim">Kayıtlılar</button>
         <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme" data-alt-sekme="toplu">Toplu test</button>
         <button type="button" role="tab" id="sekme-param" aria-controls="alt-param" aria-selected="false" class="alt-sekme" data-alt-sekme="param" title="Parametre taraması">Tarama</button>
-        <button type="button" role="tab" id="sekme-portfoy" aria-controls="alt-portfoy" aria-selected="false" class="alt-sekme" data-alt-sekme="portfoy" title="Birden çok strateji aynı hesapta, ortak sermayeyle; birbirine benzeyenler">Portföy</button>
+        <button type="button" role="tab" id="sekme-portfoy" aria-controls="alt-portfoy" aria-selected="false" class="alt-sekme" data-alt-sekme="portfoy" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
+        <button type="button" role="tab" id="sekme-alarm" aria-controls="alt-alarm" aria-selected="false" class="alt-sekme" data-alt-sekme="alarm" title="Fiyat, koşul ve strateji alarmları">Alarm <span id="alarm-sayisi" class="rozet" hidden></span></button>
         <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
         <span class="bosluk"></span>
         <label class="alan-etiketi">Dönem
@@ -267,7 +267,7 @@
           <div class="toplu-kontroller">
             <button type="button" id="portfoy-ekle" class="dugme kucuk-dugme">+ Strateji</button>
             <span class="bosluk"></span>
-            <button type="button" id="portfoy-test-et" class="dugme birincil">▶ Portföy testi</button>
+            <button type="button" id="portfoy-test-et" class="dugme birincil">▶ Karmayı test et</button>
           </div>
           <p class="soluk-not">Seçilen stratejiler aynı hesapta, sermayeyi paylaşarak çalışır (pay boşsa eşit). Sadece geliştirme dönemi; her strateji bir deneme sayılır.</p>
           <div id="portfoy-durum" class="strateji-durum" role="status" data-durum="bos"></div>
@@ -278,11 +278,48 @@
         <div class="tablo-kaydirma portfoy-sag">
           <table id="portfoy-tablosu" class="veri-tablosu">
             <thead><tr><th>Strateji</th><th>Nerede</th><th>Pay</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
-            <tbody><tr><td class="soluk-not" colspan="8">Henüz portföy testi yapılmadı.</td></tr></tbody>
+            <tbody><tr><td class="soluk-not" colspan="8">Henüz karma testi yapılmadı.</td></tr></tbody>
           </table>
           <h3 class="portfoy-alt-baslik" id="portfoy-korelasyon-baslik" hidden>Benzerlik (günlük getiri korelasyonu)</h3>
           <table id="portfoy-korelasyon" class="veri-tablosu" hidden></table>
-          <div id="portfoy-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Portföy sermaye eğrileri" hidden></div>
+          <div id="portfoy-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Karma sermaye eğrileri" hidden></div>
+        </div>
+      </div>
+      <div id="alt-alarm" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-alarm" hidden>
+        <div class="toplu-sol">
+          <form id="alarm-formu" class="alarm-formu" novalidate>
+            <label>Sembol <input id="alarm-sembol" type="text" maxlength="40" autocomplete="off" required></label>
+            <label>Tür
+              <select id="alarm-tur">
+                <option value="fiyat">Fiyat seviyesi</option>
+                <option value="kosul">Koşul (formül)</option>
+                <option value="strateji">Kayıtlı strateji sinyali</option>
+              </select>
+            </label>
+            <label data-alan="fiyat">Yön
+              <select id="alarm-yon"><option value="ustune">kapanış üstüne çıkınca</option><option value="altina">kapanış altına inince</option></select>
+            </label>
+            <label data-alan="fiyat">Seviye <input id="alarm-seviye" type="number" step="any" min="0"></label>
+            <label data-alan="kosul" hidden>Koşul <input id="alarm-formul" type="text" maxlength="500" placeholder="rsi(14) < 30" autocomplete="off"></label>
+            <label data-alan="strateji" hidden>Strateji <select id="alarm-strateji"></select></label>
+            <label>Not <input id="alarm-not" type="text" maxlength="200" autocomplete="off"></label>
+            <label class="kutu-etiketi"><input id="alarm-bir-kez" type="checkbox"> Bir kez çalsın</label>
+            <button type="submit" id="alarm-ekle" class="dugme birincil">Alarm kur</button>
+            <button type="button" id="alarm-kontrol" class="dugme">Şimdi kontrol et</button>
+          </form>
+          <p class="soluk-not">Alarm günlük kapanışa bakar (veri gün sonu, gecikmeli). Program açıkken 10 dakikada bir kendiliğinden kontrol edilir; tetiklenince sekmede sayı çıkar. Alarm sadece kurulduğu günden sonraki kapanışlara bakar. Emir gönderilmez.</p>
+          <div id="alarm-durum" class="strateji-durum" role="status" data-durum="bos"></div>
+        </div>
+        <div class="tablo-kaydirma alarm-sag">
+          <table id="alarm-tablosu" class="veri-tablosu">
+            <thead><tr><th>Alarm</th><th>Not</th><th>Tekrar</th><th>Son kontrol</th><th>Açık</th><th></th></tr></thead>
+            <tbody><tr><td class="soluk-not" colspan="6">Yükleniyor…</td></tr></tbody>
+          </table>
+          <h3 class="alarm-alt-baslik">Tetiklenmeler</h3>
+          <table id="alarm-olaylari" class="veri-tablosu">
+            <thead><tr><th>Tarih</th><th>Sembol</th><th>Alarm</th></tr></thead>
+            <tbody><tr><td class="soluk-not" colspan="3">Henüz tetiklenme yok.</td></tr></tbody>
+          </table>
         </div>
       </div>
       <div id="alt-bugun" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-bugun" hidden>
@@ -683,53 +720,6 @@
       <table id="ileri-satirlar" class="veri-tablosu aday-tablosu piyasa-tablosu">
         <thead><tr><th>Sembol</th><th>Ad</th><th>Strateji</th><th>Bugünkü pozisyon</th><th>Getiri</th><th>Al-tut</th><th>Son kapanış</th><th>Gün</th></tr></thead>
         <tbody></tbody>
-      </table>
-    </div>
-  </div>
-</section>
-
-<section id="alarmlar" class="arastirma" aria-label="Alarmlar" hidden>
-  <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <button type="button" id="alarmlar-geri" class="dugme">← Grafik</button>
-      <span class="kucuk-baslik">Alarmlar</span>
-      <span class="bosluk"></span>
-      <button type="button" id="alarm-kontrol" class="dugme">Şimdi kontrol et</button>
-    </div>
-    <p class="soluk-not">Alarm günlük kapanışa bakar (veri gün sonu, gecikmeli). Program açıkken 10 dakikada bir kendiliğinden kontrol edilir; tetiklenince üstteki düğmede sayı çıkar. Alarm sadece kurulduğu günden sonraki kapanışlara bakar. Emir gönderilmez.</p>
-    <form id="alarm-formu" class="alarm-formu" novalidate>
-      <label>Sembol <input id="alarm-sembol" type="text" maxlength="40" autocomplete="off" required></label>
-      <label>Tür
-        <select id="alarm-tur">
-          <option value="fiyat">Fiyat seviyesi</option>
-          <option value="kosul">Koşul (formül)</option>
-          <option value="strateji">Kayıtlı strateji sinyali</option>
-        </select>
-      </label>
-      <label data-alan="fiyat">Yön
-        <select id="alarm-yon"><option value="ustune">kapanış üstüne çıkınca</option><option value="altina">kapanış altına inince</option></select>
-      </label>
-      <label data-alan="fiyat">Seviye <input id="alarm-seviye" type="number" step="any" min="0"></label>
-      <label data-alan="kosul" hidden>Koşul <input id="alarm-formul" type="text" maxlength="500" placeholder="rsi(14) < 30" autocomplete="off"></label>
-      <label data-alan="strateji" hidden>Strateji <select id="alarm-strateji"></select></label>
-      <label>Not <input id="alarm-not" type="text" maxlength="200" autocomplete="off"></label>
-      <label class="kutu-etiketi"><input id="alarm-bir-kez" type="checkbox"> Bir kez çalsın</label>
-      <button type="submit" id="alarm-ekle" class="dugme birincil">Alarm kur</button>
-    </form>
-    <div id="alarm-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-  </div>
-  <div class="aday-kolonu">
-    <div class="tablo-cercevesi">
-      <table id="alarm-tablosu" class="veri-tablosu aday-tablosu">
-        <thead><tr><th>Alarm</th><th>Not</th><th>Tekrar</th><th>Son kontrol</th><th>Açık</th><th></th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="6">Yükleniyor…</td></tr></tbody>
-      </table>
-    </div>
-    <span class="kucuk-baslik">Tetiklenmeler</span>
-    <div class="tablo-cercevesi">
-      <table id="alarm-olaylari" class="veri-tablosu aday-tablosu">
-        <thead><tr><th>Tarih</th><th>Sembol</th><th>Alarm</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="3">Henüz tetiklenme yok.</td></tr></tbody>
       </table>
     </div>
   </div>
