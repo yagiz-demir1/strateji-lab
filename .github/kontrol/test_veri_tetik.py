@@ -62,3 +62,20 @@ def test_missing_token_is_a_warning_not_a_failure(monkeypatch, capsys):
     monkeypatch.delenv(vt.ENV_TOKEN, raising=False)
     assert vt.main([]) == 0
     assert "::warning::" in capsys.readouterr().out
+
+
+def test_one_failing_workflow_does_not_stop_the_others():
+    posted = []
+
+    def api(method, path, body=None):
+        if path == "repos/o/veri":
+            return {"default_branch": "ana"}
+        if "haber-arsivi" in path:
+            raise OSError("502")
+        if method == "POST":
+            posted.append(path)
+        return {"workflow_runs": []}
+
+    result = vt.run(api, "o/veri", now=t("2026-12-10T23:00:00"))
+    assert len(posted) == len(vt.JOBS) - 1
+    assert "okunamadı" in next(item["reason"] for item in result if item["workflow"] == "haber-arsivi.yml")

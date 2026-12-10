@@ -337,7 +337,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Bitme şartı (test):** (`.github/kontrol/test_veri_tetik.py`, `tests/test_is_akislari.py`)
 - Aralıklı iş son başlangıçtan `every_minutes` sonra vadeli; günlük iş izinli günün son slotundan sonra başlamadıysa vadeli (gece kaçarsa sabah, cumartesi cuma slotuna bakar)
-- Sadece vadeli işler varsayılan dalda başlatılır; token yoksa uyarı, iş yeşil
+- Sadece vadeli işler varsayılan dalda başlatılır; bir işin API hatası diğerlerini durdurmaz; token yoksa uyarı, iş yeşil
 - İş akışı sadece ana depoda çalışır
 
 **Dokunulacak dosyalar:** `.github/kontrol/{veri_tetik,test_veri_tetik}.py`, `.github/workflows/veri-tetik.yml`

@@ -67,14 +67,21 @@ def _parse(value: str | None) -> datetime | None:
 def run(api: Api, repo: str = REPO, *, now: datetime | None = None) -> list[dict]:
     now = now or datetime.now(timezone.utc)
     branch = api("GET", f"repos/{repo}")["default_branch"]
-    last = {}
+    last, errors = {}, {}
     for workflow in JOBS:
-        runs = api("GET", f"repos/{repo}/actions/workflows/{workflow}/runs?per_page=1").get("workflow_runs") or []
-        last[workflow] = _parse(runs[0].get("created_at")) if runs else None
-    items = plan(now, last)
+        try:
+            runs = api("GET", f"repos/{repo}/actions/workflows/{workflow}/runs?per_page=1").get("workflow_runs") or []
+            last[workflow] = _parse(runs[0].get("created_at")) if runs else None
+        except (OSError, ValueError) as error:  # bir işin hatası diğerlerini durdurmaz; 10 dk sonra yeniden denenir
+            errors[workflow] = f"okunamadı ({type(error).__name__}); bu tur atlandı"
+    items = [item for item in plan(now, last) if item["workflow"] not in errors]
+    items += [{"workflow": name, "due": False, "reason": reason} for name, reason in errors.items()]
     for item in items:
         if item["due"]:
-            api("POST", f"repos/{repo}/actions/workflows/{item['workflow']}/dispatches", {"ref": branch})
+            try:
+                api("POST", f"repos/{repo}/actions/workflows/{item['workflow']}/dispatches", {"ref": branch})
+            except (OSError, ValueError) as error:
+                item["reason"] = f"başlatılamadı ({type(error).__name__}); 10 dk sonra yeniden denenecek"
     return items
 
 
