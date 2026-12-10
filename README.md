@@ -2,6 +2,29 @@
 
 ![Vela logosu](src/vela/web/static/logo.svg)
 
+## Kurzbeschreibung (Deutsch)
+
+Vela ist ein Recherche- und Testsystem für Anlagestrategien. Es sammelt Strategien, testet sie an historischen
+Kursdaten und vergleicht jedes Ergebnis mit Buy-and-Hold. Das Programm sendet keine echten Orders; es dient der
+Beobachtung, dem Strategietest und dem Papierhandel.
+
+- **Backtests mit Kosten:** Kommission und Spread sind in jedem Test enthalten.
+- **Schutz vor Überanpassung:** Walk-Forward-Tests, ein zurückgehaltener Finalzeitraum und die Deflated Sharpe Ratio.
+- **Märkte:** BIST, DAX und MDAX, NASDAQ 100, S&P 100, FTSE 100, Nikkei 225 sowie Rohstoffe, Währungen und Anleihen
+  (verzögerte Kurse aus kostenlosen Quellen).
+- **Oberfläche:** Web-App mit Chart, Indikatoren, Beobachtungslisten und einer Strategiewerkstatt, in der Strategien
+  als Python-Code geschrieben und getestet werden. Die Oberfläche ist auf Türkisch.
+- **Qualitätssicherung:** über 2.000 automatische Tests (Python, JavaScript und Browsertests), die bei jedem Pull
+  Request laufen.
+- **Entwicklung:** Ziele, Anforderungen und Abnahme liegen beim Projektinhaber. Den Code schreiben überwiegend
+  KI-Coding-Agenten (Gemini, Claude) über Pull Requests.
+
+![Hauptansicht von Vela mit Chart, Beobachtungsliste und Strategiewerkstatt (Beispieldaten)](docs/vela_ana_ekran.png)
+
+*Hauptansicht mit Beispieldaten.*
+
+## Türkçe
+
 Eski adı Strateji Laboratuvarı (depo adı `vela`; eski `strateji-lab` adresi GitHub tarafından yönlendirilir). Yatırım stratejilerini toplayan, kaydeden ve geçmiş veride test eden bir araştırma sistemi.
 
 ## Özellikler (Faz 1)
