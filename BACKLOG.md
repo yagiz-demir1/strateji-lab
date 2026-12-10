@@ -285,6 +285,46 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-153: Nedensellik soru kutusu, zincir şeması ve güçlü model seçeneği (`causal/question.py`, Yağız 10.12, yapay zeka 1. paket)
+
+**Hedef:** Kullanıcı Türkçe soru yazar ("Petrol düşerse THYAO?"); Gemini bunu tek bir zincir tarifine çevirip zincir kurucuyu doldurur, kullanıcı "Test et" ile ölçer; sonuç kartında zincir oklu şema olarak görünür. İsteğe bağlı "Güçlü model (ücretli)" seçeneği ücretli anahtarla Pro sınıfı modeli kullanır.
+
+**Bitme şartı (test):**
+- Soruda adı ya da kodu geçen hisse (ör. THYAO) istemde ve kabul edilen sütunlarda bulunur, geçmeyen hisse bulunmaz (`tests/test_causal_question.py`)
+- Çeviri geçerli ilk zinciri döndürür ve deneme kaydına hiçbir şey yazmaz; geçerli zincir yoksa nedenleriyle hata verir
+- Güçlü model: istek sadece ücretli anahtar ve güçlü modelle gider; ücretli anahtar yoksa açık hata (`tests/test_research_gemini.py`)
+- `POST /api/causal/question` tarifi ve mekanizmayı döndürür, `strong=true` güçlü istemciyi ister; öneri de `strong` alır (`tests/test_causal_api.py`)
+- Sayfada soru zincir kurucuyu doldurur; test sonucunda her düğüm ve okta olasılık/n yazan şema çizilir; güçlü model kutusu varsayılan kapalı ve seçim saklanır (`tests/tarayici/test_nedensellik.py`)
+
+**Dokunulacak dosyalar:** `src/vela/causal/question.py`, `src/vela/research/gemini.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,css/app.css,js/causal.js,js/api.js}`, `tests/test_causal_question.py`, `tests/test_research_gemini.py`, `tests/test_causal_api.py`, `tests/tarayici/{test_nedensellik.py,sunucu.py}`
+
+**Kapsam dışı:** Sonucun sade dil açıklaması (G-154), otomatik araştırma döngüsü (G-155), başka yapay zeka sağlayıcısı.
+
+## [ ] G-154: Nedensellik sonucunun sade dil açıklaması (Yağız 10.12, yapay zeka 2. paket)
+
+**Hedef:** Sonuç kartının altında Gemini motorun sayılarını 3–4 cümle Türkçe anlatsın; sayıları değiştiremesin.
+
+**Bitme şartı (test):**
+- Açıklamadaki her yüzde/sayı motor sonucundaki bir sayıyla eşleşir; eşleşmeyen sayı içeren cevap reddedilir
+- Modele doğrulama dönemi sonucu sadece kart zaten gösteriyorsa verilir; açıklama deneme sayılmaz
+
+**Dokunulacak dosyalar:** `src/vela/causal/explain.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/js/causal.js`, testler
+
+**Kapsam dışı:** Otomatik döngü.
+
+## [ ] G-155: Nedensellik otomatik araştırma döngüsü (Yağız 10.12, yapay zeka 3. paket)
+
+**Hedef:** Gemini öner → motor ölç → sadece bulma dönemi sonucunu görüp yeniden öner; günlük tur sınırıyla.
+
+**Bitme şartı (test):**
+- Günlük tur sınırı aşılmaz; ücretli anahtara geçiş varsayılan kapalı
+- Modele hiçbir turda doğrulama dönemi sonucu verilmez; her ölçülen öneri deneme kaydına ve ileri kayda girer
+- İsteğe bağlı hisse seçeneği (varsayılan kapalı)
+
+**Dokunulacak dosyalar:** `src/vela/causal/loop.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/js/causal.js`, testler
+
+**Kapsam dışı:** Zamanlanmış (gece) çalışma.
+
 ## [x] G-152: ABD şirket bildirimleri (SEC EDGAR) başlık kaynağı (`data/sec_edgar.py`, Yağız 09.12)
 
 **Hedef:** KAP'ın ABD karşılığı: izlenen ABD hisselerinin 8-K, 10-Q, 10-K, 6-K bildirimleri haber arşivine başlık, bağlantı ve zaman olarak girsin; sert hareket açıklamasında sadece o şirketin kendi hareketine aday olsun.

@@ -192,7 +192,17 @@ def fake_causal_ask(prompt: str) -> str:
     chain = {"mechanism": "Sahte mekanizma: petrol düşünce sektörler etkilenir",
              "cause": {"column": "close:BZ=F", "direction": "down"},
              "steps": [{"column": column, "direction": "down", "lag": [1, 1]} for column in sectors]}
+    if "TEK BİR" in prompt and "close:XU100.IS" in prompt:  # soru çevirisi (G-153): son adım endeksten arındırılır
+        chain["steps"][-1]["market"] = "close:XU100.IS"
     return "```json\n" + json.dumps([chain]) + "\n```"
+
+
+CAUSAL_STRONG: list[bool] = []  # G-153: sahte modelin hangi çağrıda "güçlü model" istendiği
+
+
+def fake_causal_factory(strong: bool = False):
+    CAUSAL_STRONG.append(strong)
+    return fake_causal_ask
 
 
 # Kağıt işlem kaydının "şimdi"si (07.12): testler değiştirir (takip anı ve kayıt anı); sahte veri 27.11'de biter.
@@ -209,7 +219,7 @@ class RunningServer:
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
                          research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
-                         paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=lambda: fake_causal_ask)
+                         paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=fake_causal_factory)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 

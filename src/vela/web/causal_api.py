@@ -9,6 +9,8 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/chain`: kullanıcının zinciri (hipotez): bulma + doğrulama + FDR, kayda girer.
 - `POST /api/causal/search`: verilen nedenden sektör zinciri araması (taranan her aday deneme).
 - `POST /api/causal/propose`: Gemini zincir önerir, motor ölçer, ileri kayda alır.
+- `POST /api/causal/question`: Türkçe soruyu tek zincir tarifine çevirir (G-153; ölçmez, deneme sayılmaz). Soruda
+  geçen hisse kullanılabilir. `strong=true` ("Güçlü model (ücretli)") öneri ve soruda ücretli Pro modeli kullanır.
 - `GET  /api/causal/trials`: bütün denemelerin güncel FDR tablosu; `GET /api/causal/forward`: ileri kayıt durumu.
 - `POST /api/causal/sharp`: bir serinin sert hareketleri ve açıklamaları (isteğe bağlı Gemini haber etiketi).
 - `POST /api/causal/relation`: zincir bir tarihten önce / sonra değişti mi.
@@ -23,7 +25,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import forward, propose, search, sharp, trials, workspace
+from vela.causal import forward, propose, question, search, sharp, trials, workspace
 from vela.data import news
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -45,6 +47,12 @@ class SearchBody(BaseModel):
 class ProposeBody(BaseModel):
     request: str = Field(..., min_length=3, max_length=1000)
     count: int = Field(3, ge=1, le=propose.MAX_COUNT)
+    strong: bool = False
+
+
+class QuestionBody(BaseModel):
+    question: str = Field(..., min_length=3, max_length=1000)
+    strong: bool = False
 
 
 class SharpBody(BaseModel):
@@ -66,17 +74,21 @@ def _headlines_path() -> Path:
 def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own_page: Callable[[Request], None],
                            ask_factory: Callable[[], Callable[[str], str]] | None = None,
                            news_fetch: Callable[[str], bytes | str] | None = None) -> None:
-    """ask_factory(): istem → metin döndüren işlev (Gemini); testlerde sahte. news_fetch: başlık akışı okuyucu."""
+    """ask_factory(): istem → metin döndüren işlev (Gemini); testlerde sahte. `ask_factory(strong=True)` güçlü
+    (ücretli) modeli ister; güçlü model hiç istenmeyen yerde factory argümansız çağrılır. news_fetch: başlık okuyucu."""
 
-    def ask_default() -> Callable[[str], str]:
+    def ask_default(strong: bool = False) -> Callable[[str], str]:
         from vela.research.gemini import GeminiProposer, QuotaExhausted
         from vela.research.keys import load_keys
         try:
-            return GeminiProposer(load_keys()).ask
+            return GeminiProposer(load_keys(), strong=strong).ask
         except QuotaExhausted as error:
             raise HTTPException(400, str(error)) from None
 
-    make_ask = ask_factory or ask_default
+    factory = ask_factory or ask_default
+
+    def make_ask(strong: bool = False) -> Callable[[str], str]:
+        return factory(strong=True) if strong else factory()
 
     def table() -> pd.DataFrame:
         try:
@@ -139,10 +151,24 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
     def causal_propose(body: ProposeBody, request: Request) -> dict:
         check_own_page(request)
         panel = table()
-        ask = make_ask()
+        ask = make_ask(body.strong)
         try:
             return propose.propose(panel, body.request, ask, register(), forward_log(), count=body.count,
                                    symbols=work.symbols)
+        except HTTPException:
+            raise
+        except Exception as error:  # model hatası (kota, ağ) ekranda okunur
+            raise HTTPException(502, f"Gemini: {error}") from None
+
+    @app.post("/api/causal/question")
+    def causal_question(body: QuestionBody, request: Request) -> dict:
+        check_own_page(request)
+        panel = table()
+        ask = make_ask(body.strong)
+        try:
+            return question.translate(panel, body.question, ask, symbols=work.symbols)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
         except HTTPException:
             raise
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur
