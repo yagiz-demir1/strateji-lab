@@ -242,16 +242,16 @@ def candidate_headlines(headlines: list[dict], start: pd.Timestamp, end: pd.Time
 
     `column` verilirse şirket bildirimi (tür `sirket`, başlık "SEMBOL ..." ile başlar) sadece o şirketin kendi
     sütununda aday olur; yoksa yüzlerce şirketin bildirimi her endeks hareketine aday olurdu."""
-    own = None
-    if column:
-        symbol = column.split(":", 1)[-1].upper()
-        # KAP başlığı ".IS" olmadan ("THYAO Özel Durum…"), SEC başlığı sembolün kendisiyle başlar
-        own = tuple(dict.fromkeys((symbol + " ", symbol.removesuffix(".IS") + " ")))
+    symbol = column.split(":", 1)[-1].upper() if column else None
     found = []
     for row in headlines or []:
         moment = _headline_time(row)
-        if own and news.kind_of(row.get("source", "")) == "sirket" and not str(row.get("title", "")).upper().startswith(own):
-            continue
+        if symbol and news.kind_of(row.get("source", "")) == "sirket":
+            # KAP başlığı ".IS" olmadan ("THYAO Özel Durum…") ve sadece BIST hissesine; öteki kaynaklar sembolün kendisiyle
+            own = (symbol.removesuffix(".IS") + " ") if row.get("source") == "kap" and symbol.endswith(".IS") else \
+                (None if row.get("source") == "kap" else symbol + " ")
+            if own is None or not str(row.get("title", "")).upper().startswith(own):
+                continue
         if moment is not None and start < moment <= end:
             item = {k: row.get(k, "") for k in ("id", "source", "title", "url", "published_utc", "first_seen_utc")}
             item["kind"] = news.kind_of(item["source"])  # G-149: resmi / sirket / sosyal

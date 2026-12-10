@@ -14,6 +14,7 @@ Haber arşivine (`data/news.py`) `kap` kaynağı olarak girer (tür: `sirket`). 
 from __future__ import annotations
 
 import json
+import re
 import urllib.request
 from collections.abc import Callable
 from zoneinfo import ZoneInfo
@@ -52,15 +53,23 @@ def bist_tickers(symbols: pd.DataFrame) -> list[str]:
 def published_utc(value: str) -> str:
     """'28.11.2026 18:30:05' (İstanbul) → '2026-11-28T15:30:05Z'; okunamazsa boş."""
     text = str(value or "").strip()
-    for pattern in ("%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M", "%Y-%m-%dT%H:%M:%S"):
+    clock = None
+    for pattern in ("%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M"):
         try:
             clock = pd.to_datetime(text, format=pattern)
             break
         except (ValueError, TypeError):
             continue
-    else:
-        return ""
-    return clock.tz_localize(ZONE).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
+    if clock is None:
+        if not re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", text):
+            return ""
+        try:  # ISO: saat dilimi varsa o, yoksa İstanbul
+            clock = pd.Timestamp(text)
+        except (ValueError, TypeError):
+            return ""
+    if clock.tzinfo is None:
+        clock = clock.tz_localize(ZONE)
+    return clock.tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def title(code: str, subject: str, summary: str) -> str:

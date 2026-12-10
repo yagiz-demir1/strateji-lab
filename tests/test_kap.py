@@ -40,6 +40,17 @@ def test_one_request_tracked_companies_title_link_and_istanbul_time():
     assert second["title"] == "PGSUS Finansal Rapor"  # izlenen ilk sembol
 
 
+def test_iso_times_and_empty_weekend_is_not_a_failure(tmp_path, monkeypatch):
+    assert kap.published_utc("2026-11-28T18:30:05.123") == "2026-11-28T15:30:05Z"
+    assert kap.published_utc("2026-11-28T15:30:05Z") == "2026-11-28T15:30:05Z"
+    assert kap.published_utc("2026-11-28T18:30:05+03:00") == "2026-11-28T15:30:05Z"
+    assert kap.published_utc("bilinmiyor") == ""
+    monkeypatch.setattr(kap, "default_post", lambda url, body: b"[]")
+    monkeypatch.setattr(kap, "bist_tickers", lambda symbols: ["THYAO"])
+    summary = news.run(tmp_path / "h.csv", fetch=lambda url: b"", now="2026-11-29T10:00:00Z", sources=["kap"])
+    assert summary["failed"] == {} and news.exit_code(summary) == 0
+
+
 def test_bist_tickers_and_bad_answer():
     symbols = pd.DataFrame({"symbol": ["THYAO.IS", "XU100.IS", "AAPL"], "exchange": ["BIST", "BIST", "NASDAQ"],
                             "asset_class": ["hisse", "endeks", "hisse"]})
@@ -69,3 +80,8 @@ def test_kap_headline_is_a_candidate_only_for_its_own_stock():
     assert [h["id"] for h in sharp.candidate_headlines(rows, start, end, column="close:THYAO.IS")] == ["k1"]
     assert sharp.candidate_headlines(rows, start, end, column="close:PGSUS.IS") == []
     assert sharp.candidate_headlines(rows, start, end, column="close:XU100.IS") == []
+    # aynı harfli ABD sembolü: KAP başlığı ona aday olmaz; SEC başlığı da ".IS" sütununa olmaz
+    assert sharp.candidate_headlines(rows, start, end, column="close:THYAO") == []
+    sec = [{**rows[0], "id": "s1", "source": "sec_edgar", "title": "THYAO 8-K: Önemli olay"}]
+    assert sharp.candidate_headlines(sec, start, end, column="close:THYAO.IS") == []
+    assert [h["id"] for h in sharp.candidate_headlines(sec, start, end, column="close:THYAO")] == ["s1"]

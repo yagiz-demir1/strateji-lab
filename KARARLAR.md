@@ -1070,3 +1070,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Bir etkenin "sebep olabilir" sayılması için, o adımda kopan vakalarda görülme oranı, yolun tuttuğu vakaların aynı adımdaki penceresinde görülme oranından belirgin yüksek olmalı (tek yönlü Fisher kesin testi, adım × etken sayısıyla Bonferroni). Ters vaka ya da tutan vaka 10'dan azsa "yetersiz".
 - **Neden:** Bütün günlerin oranıyla karşılaştırmak zincirin kendi olayıyla birlikte gelen etkenleri (ör. olay günü uç hareket) sebep sanardı. Tutan vakaların oranını kesin taban sayan binom testi yapay veride %10 yanlış alarm verdi; Fisher iki grubun gürültüsünü de sayar (%5). Adımlar ayrı test edilir: bir düğümü bozan etken öteki adımın vakalarıyla seyrelmesin.
 - **Sınır:** Aynı anda olmak neden olmak değildir; model sadece arşivdeki başlıklardan seçer, motorun hükmünü değiştirmez.
+
+## 2026-12-10 · KAP: çalışma başına tek istek (G-157)
+
+- **Karar:** KAP bir çalışmada tek istekle okunur (son iki günün bütün şirket bildirimleri, sonra izlenen hisselere süzülür); şirket başına istek yok. 4 saatte bir, SEC ile aynı iş akışında. 429 ya da hata tekrar denenmez; sonraki çalışma aynı günleri yine kapsar.
+- **Neden:** KAP sık sorguyu engelliyor (Yağız). Şirket başına sorgu ~250 istek olurdu. Arşiv tekrarı attığı için iki günlük pencere kaçırılan çalışmayı kapatır.
+- **Sınır:** Başlıkta KAP'ın tek satırlık özeti kısaltılmış durur; bildirim metni ve ekleri indirilmez (topluluk açılışı: sadece başlık).
