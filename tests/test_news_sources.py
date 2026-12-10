@@ -44,7 +44,7 @@ def test_register_validates_the_source():
 
 
 def test_custom_reader_source_is_archived_cleaned_and_health_checked(tmp_path):
-    news.register(news.Source("kap", "KAP özel durum açıklamaları", "TR", kind="sirket", max_quiet_days=3,
+    news.register(news.Source("ornek_sirket", "KAP özel durum açıklamaları", "TR", kind="sirket", max_quiet_days=3,
                               reader=_kap_reader))
     payload = json.dumps([{"sirket": "THYAO", "konu": "Yeni uçak siparişi", "link": "https://kap.example/1",
                            "zaman": "2026-12-09T08:15:00+03:00"},
@@ -54,33 +54,33 @@ def test_custom_reader_source_is_archived_cleaned_and_health_checked(tmp_path):
         assert url == "https://kap.example/api/son"
         return payload
 
-    summary = news.run(tmp_path / "h.csv", fetch=fetch, now=NOW, sources=["kap"])
+    summary = news.run(tmp_path / "h.csv", fetch=fetch, now=NOW, sources=["ornek_sirket"])
     rows = news.load(tmp_path / "h.csv")
     assert summary["new"] == 1 and summary["failed"] == {}
     assert rows[0]["title"] == "THYAO: Yeni uçak siparişi"  # boşluk temizlendi
     assert rows[0]["published_utc"] == "2026-12-09T05:15:00Z"  # UTC'ye çevrildi
     assert set(rows[0]) == set(news.COLUMNS)  # gövde metni saklanmaz; http(s) olmayan bağlantı atlanır
-    assert summary["health"]["kap"]["status"] == "tamam"
+    assert summary["health"]["ornek_sirket"]["status"] == "tamam"
 
 
 def test_failing_custom_reader_does_not_stop_other_sources(tmp_path):
     def broken(fetch):
         raise RuntimeError("biçim değişti")
 
-    news.register(news.Source("kap", "KAP", "TR", kind="sirket", reader=broken))
-    summary = news.run(tmp_path / "h.csv", fetch=lambda url: "", now=NOW, sources=["kap"])
-    assert summary["failed"] == {"kap": "RuntimeError: biçim değişti"}
+    news.register(news.Source("ornek_sirket", "KAP", "TR", kind="sirket", reader=broken))
+    summary = news.run(tmp_path / "h.csv", fetch=lambda url: "", now=NOW, sources=["ornek_sirket"])
+    assert summary["failed"] == {"ornek_sirket": "RuntimeError: biçim değişti"}
 
 
 def test_sharp_moves_report_source_kind_and_social_media_coverage():
-    rows = [{"id": "a", "source": "kap", "title": "THYAO sipariş", "url": "https://kap.example/1",
+    rows = [{"id": "a", "source": "ornek_sirket", "title": "THYAO sipariş", "url": "https://kap.example/1",
              "published_utc": "2026-12-09T05:15:00Z", "first_seen_utc": NOW},
             {"id": "b", "source": "fed", "title": "FOMC", "url": "https://fed/1",
              "published_utc": "2026-12-09T06:00:00Z", "first_seen_utc": NOW}]
-    news.register(news.Source("kap", "KAP", "TR", kind="sirket", reader=_kap_reader))
+    news.register(news.Source("ornek_sirket", "KAP", "TR", kind="sirket", reader=_kap_reader))
     import pandas as pd
     found = sharp.candidate_headlines(rows, pd.Timestamp("2026-12-08T15:00Z"), pd.Timestamp("2026-12-09T15:00Z"))
-    assert {h["source"]: h["kind"] for h in found} == {"kap": "sirket", "fed": "resmi"}
+    assert {h["source"]: h["kind"] for h in found} == {"ornek_sirket": "sirket", "fed": "resmi"}
     assert sharp.social_media_note() == "veri yok"
     news.register(news.Source("x_tcmb", "TCMB sosyal medya hesabı", "TR", kind="sosyal", reader=lambda f: []))
     assert sharp.social_media_note() is None  # sosyal medya kaynağı var: başlıkları adaylara girer

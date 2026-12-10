@@ -242,7 +242,11 @@ def candidate_headlines(headlines: list[dict], start: pd.Timestamp, end: pd.Time
 
     `column` verilirse şirket bildirimi (tür `sirket`, başlık "SEMBOL ..." ile başlar) sadece o şirketin kendi
     sütununda aday olur; yoksa yüzlerce şirketin bildirimi her endeks hareketine aday olurdu."""
-    own = column.split(":", 1)[-1].upper() + " " if column else None
+    own = None
+    if column:
+        symbol = column.split(":", 1)[-1].upper()
+        # KAP başlığı ".IS" olmadan ("THYAO Özel Durum…"), SEC başlığı sembolün kendisiyle başlar
+        own = tuple(dict.fromkeys((symbol + " ", symbol.removesuffix(".IS") + " ")))
     found = []
     for row in headlines or []:
         moment = _headline_time(row)

@@ -114,6 +114,13 @@ def _sec_reader(fetch: Fetch) -> list[dict]:
     return sec_edgar.read(fetch)
 
 
+def _kap_reader(fetch: Fetch) -> list[dict]:
+    """KAP POST ister (`fetch` GET'tir, kullanılmaz); tek istek, `data/kap.py`."""
+    from vela.data import kap
+
+    return kap.read()
+
+
 def has_kind(kind: str) -> bool:
     return any(source.kind == kind for source in SOURCES.values())
 
@@ -136,6 +143,9 @@ for _source in (
 # ABD şirket bildirimleri (KAP'ın ABD karşılığı): ~170 şirket = ~170 istek; ayrı ve seyrek çalışır (`--kaynak sec_edgar`).
 register(Source("sec_edgar", "ABD şirket bildirimleri (SEC EDGAR: 8-K, 10-Q, 10-K, 6-K)", "US", kind="sirket",
                 max_quiet_days=7, reader=_sec_reader, default=False))
+# Türkiye şirket bildirimleri: KAP sık sorguyu engeller; çalışma başına tek istek, ayrı ve seyrek (`--kaynak kap`).
+register(Source("kap", "KAP şirket bildirimleri (izlenen BIST hisseleri)", "TR", kind="sirket",
+                max_quiet_days=5, reader=_kap_reader, default=False))
 
 XML_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
 
