@@ -1076,3 +1076,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** KAP bir çalışmada tek istekle okunur (son iki günün bütün şirket bildirimleri, sonra izlenen hisselere süzülür); şirket başına istek yok. 4 saatte bir, SEC ile aynı iş akışında. 429 ya da hata tekrar denenmez; sonraki çalışma aynı günleri yine kapsar.
 - **Neden:** KAP sık sorguyu engelliyor (Yağız). Şirket başına sorgu ~250 istek olurdu. Arşiv tekrarı attığı için iki günlük pencere kaçırılan çalışmayı kapatır.
 - **Sınır:** Başlıkta KAP'ın tek satırlık özeti kısaltılmış durur; bildirim metni ve ekleri indirilmez (topluluk açılışı: sadece başlık).
+
+## 2026-12-10 · İngiltere bildirimleri: FCA NSM, bağlantısız (G-158)
+
+- **Karar:** NSM'den başlık ve zaman alınır; bağlantı her satırda FCA ana sayfası. Arşivde satırlar NSM bildirim numarasıyla ayrılır (`key`). Şirket eşlemesi ad sadeleştirmesiyle birebir.
+- **Neden:** FCA NSM kullanım şartları ana sayfa dışına bağlantıyı yasaklıyor (Yağız kartta "genel bağlantıyla yap" seçti). NSM satırlarında sembol yok; LEI eşlemesi ayrı bir kaynak isterdi.
+- **Sınır:** Uç nokta belgesiz (arama sayfası kullanıyor); biçimi değişirse okuma hata verir ve özet "okunamadı" gösterir. Ad eşleşmeyen hisseler (ör. "Autotrader" / "Auto Trader") kaçar; aynı adlı yan şirket ya da borç ihraççısının bildirimi hisseye yazılabilir ("Final Terms" atlanır). Sayfa sınırı (3 × 500) dolarsa en eski kısım okunmaz.

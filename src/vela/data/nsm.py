@@ -28,7 +28,7 @@ MAX_PAGES = 3
 LOOKBACK_HOURS = 36
 PAUSE = 2.0
 MAX_BYTES = 20_000_000
-SKIP_TYPES = {"NAV"}
+SKIP_TYPES = {"NAV", "PFT"}  # fon değeri, tahvil/ürün "Final Terms" (aynı adlı borç ihraççısı hisseye yazılmasın)
 SUFFIXES = {"PLC", "GROUP", "HOLDINGS", "HOLDING", "LIMITED", "LTD", "THE", "COMPANY", "CO", "AND", "INTERNATIONAL"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; vela/1.0; +https://github.com/yagiz-demir1/vela)",
            "Accept": "application/json", "Content-Type": "application/json"}
@@ -47,7 +47,8 @@ def default_post(url: str, body: dict) -> bytes:
 
 def simple_name(name: str) -> str:
     """'ASTRAZENECA PLC' ve 'AstraZeneca' → 'ASTRAZENECA'; '3i Group plc' → '3I'."""
-    words = re.sub(r"[^A-Z0-9 ]", " ", str(name or "").upper().replace("&", " AND ")).split()
+    text = re.sub(r"\(.*?\)", " ", str(name or "")).upper().replace("&", " AND ").replace(".", "")  # P.L.C. → PLC
+    words = re.sub(r"[^A-Z0-9 ]", " ", text).split()
     kept = [w for w in words if w not in SUFFIXES]
     return " ".join(kept or words)
 
@@ -69,12 +70,16 @@ def body(page: int) -> dict:
 
 
 def _utc(value) -> str:
+    """Saat dilimi varsa o (NSM 'Z' gönderiyor), yoksa Londra saati; okunamazsa boş."""
     try:
-        moment = pd.Timestamp(str(value))
+        moment = pd.Timestamp(str(value or ""))
+        if pd.isna(moment):
+            return ""
+        if moment.tzinfo is None:
+            moment = moment.tz_localize("Europe/London", ambiguous=True, nonexistent="shift_forward")
+        return moment.tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
     except (ValueError, TypeError):
         return ""
-    moment = moment.tz_localize("UTC") if moment.tzinfo is None else moment.tz_convert("UTC")
-    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def read(post: Post | None = None, *, names: dict[str, str] | None = None, now: pd.Timestamp | None = None,
@@ -108,6 +113,6 @@ def read(post: Post | None = None, *, names: dict[str, str] | None = None, now: 
             headline = " ".join(str(row.get("headline") or row.get("type") or "Bildirim").split())
             items.append({"title": f"{symbol} {headline}", "url": LINK, "published_utc": published,
                           "key": str(row["disclosure_id"])})
-        if len(hits) < PAGE_SIZE or (oldest is not None and pd.Timestamp(oldest) < since):
-            break
+        if not hits or (oldest is not None and pd.Timestamp(oldest) < since):
+            break  # boş sayfa ya da pencerenin başına inildi (sunucu sayfayı küçültse de devam edilir)
     return items

@@ -285,6 +285,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-158: İngiltere şirket bildirimleri (FCA NSM) başlık kaynağı (`data/nsm.py`, Yağız 10.12)
+
+**Hedef:** İzlenen LSE hisselerinin FCA NSM bildirimleri haber arşivine başlık ve zaman olarak girsin; az istek; FCA kullanım şartları gereği bağlantı sadece ana sayfa; sert hareket ve ters vaka açıklamasında sadece o şirketin kendi hareketine aday olsun.
+
+**Bitme şartı (test):** (`tests/test_nsm.py`)
+- Sayfalar 36 saate inince durur, sayfalar arası bekleme var; NAV atlanır; şirket adı sadeleştirilip sembole eşlenir, aynı ada düşen iki hisse alınmaz
+- Bağlantı ana sayfa; arşivde satırlar NSM numarasıyla (`key`) ayrılır, ikinci çalışma tekrar eklemez
+- Biçimi bozuk cevap hata verir; başlık sadece kendi hissesine aday
+
+**Dokunulacak dosyalar:** `src/vela/data/{nsm.py,news.py}`, testler; vela-veri `sirket-bildirimleri.yml`
+
+**Kapsam dışı:** Bildirim metni, büyük yatırımcıların başka şirket hakkındaki bildirimleri (Form 8.3: bildiren şirket adıyla gelir), uygulamanın kendi "Başlıkları güncelle" düğmesi.
+
 ## [x] G-157: KAP şirket bildirimleri başlık kaynağı (`data/kap.py`, Yağız 10.12)
 
 **Hedef:** İzlenen BIST hisselerinin KAP bildirimleri haber arşivine başlık, bağlantı ve zaman olarak girsin; KAP sık sorguyu engellediği için çalışma başına tek istek; sert hareket ve ters vaka açıklamasında sadece o şirketin kendi hareketine aday olsun.

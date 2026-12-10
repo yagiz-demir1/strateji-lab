@@ -44,6 +44,8 @@ def test_tracked_companies_home_page_link_and_own_key(monkeypatch):
 def test_name_matching_and_ambiguous_names():
     assert nsm.simple_name("ASTRAZENECA PLC") == nsm.simple_name("AstraZeneca") == "ASTRAZENECA"
     assert nsm.simple_name("3i Group plc") == "3I" and nsm.simple_name("Marks & Spencer Group") == "MARKS SPENCER"
+    assert nsm.simple_name("BP p.l.c.") == "BP"
+    assert nsm.simple_name("Coca-Cola Europacific Partners (Londra)") == nsm.simple_name("Coca-Cola Europacific Partners plc")
     symbols = pd.DataFrame({"symbol": ["AZN.L", "BP.L", "X1.L", "X2.L", "^FTSE"], "exchange": ["LSE"] * 5,
                             "asset_class": ["hisse", "hisse", "hisse", "hisse", "endeks"],
                             "name": ["AstraZeneca", "BP", "Ortak Ad plc", "Ortak Ad Group", "FTSE 100"]})
@@ -63,15 +65,30 @@ def test_rows_sharing_one_link_are_kept_apart_in_the_archive(tmp_path, monkeypat
     assert source.kind == "sirket" and not source.default and source.allow_empty
 
 
-def test_bad_answer_fails_and_headline_is_candidate_only_for_own_stock():
+def test_bad_answer_fails():
     try:
         nsm.read(lambda url, body: b'{"hata": 1}', names=NAMES, now=pd.Timestamp("2026-12-09T21:00:00Z"))
     except KeyError:
         pass
     else:
         raise AssertionError("biçimi bozuk cevap kabul edildi")
+
+
+def test_headline_is_candidate_only_for_own_stock():
     rows = [{"id": "n1", "source": "nsm", "title": "AZN.L Transaction in Own Shares", "url": nsm.LINK,
              "published_utc": "2026-12-09T12:00:00Z", "first_seen_utc": "2026-12-09T13:00:00Z"}]
     start, end = pd.Timestamp("2026-12-08T16:30Z"), pd.Timestamp("2026-12-09T16:30Z")
     assert [h["id"] for h in sharp.candidate_headlines(rows, start, end, column="close:AZN.L")] == ["n1"]
     assert sharp.candidate_headlines(rows, start, end, column="close:^FTSE") == []
+
+
+def test_empty_dates_short_pages_and_london_time(monkeypatch):
+    monkeypatch.setattr(nsm, "PAGE_SIZE", 3)
+    page1 = [{"_source": {"disclosure_id": "x", "company": "AstraZeneca", "headline": "Tarihsiz",
+                          "publication_date": None, "submitted_date": ""}},
+             _hit(1, "AstraZeneca PLC", "Kısa sayfa", "2026-07-09T16:31:00")]  # sunucu 3 yerine 2 verdi
+    page2 = [_hit(2, "AstraZeneca PLC", "İkinci sayfa", "2026-07-09T12:00:00Z")]
+    post, calls = _pages([page1, page2, []])
+    items = nsm.read(post, names=NAMES, now=pd.Timestamp("2026-07-09T21:00:00Z"), sleep=lambda s: None)
+    assert [i["title"] for i in items] == ["AZN.L Kısa sayfa", "AZN.L İkinci sayfa"] and len(calls) == 3
+    assert items[0]["published_utc"] == "2026-07-09T15:31:00Z"  # saat dilimsiz: Londra yaz saati
