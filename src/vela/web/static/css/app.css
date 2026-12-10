@@ -725,6 +725,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .nd-tablo td a { color: var(--vurgu); }
 .nd-reddedilen { margin: 4px 0 8px 18px; padding: 0; }
 .nd-sor { flex: 1 1 320px; min-width: 200px; }
+.nd-ozet-kutu { margin: 8px 0 4px; padding: 6px 10px; border-left: 2px solid var(--kenar); }
+.nd-ozet, .nd-aciklama { margin: 4px 0; line-height: 1.45; }
 .nd-sema { display: block; max-width: 100%; height: auto; margin: 6px 0; }
 .nd-sema .nd-dugum rect { fill: var(--kontrol); stroke: var(--kenar); }
 .nd-sema .nd-dugum text { fill: currentColor; font-size: 12px; }

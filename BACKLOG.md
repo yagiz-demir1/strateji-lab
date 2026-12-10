@@ -300,17 +300,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Sonucun sade dil açıklaması (G-154), otomatik araştırma döngüsü (G-155), başka yapay zeka sağlayıcısı.
 
-## [ ] G-154: Nedensellik sonucunun sade dil açıklaması (Yağız 10.12, yapay zeka 2. paket)
+## [x] G-154: Nedensellik sonucunun kısa özeti ve sade dil açıklaması (`causal/explain.py`, Yağız 10.12, yapay zeka 2. paket)
 
-**Hedef:** Sonuç kartının altında Gemini motorun sayılarını 3–4 cümle Türkçe anlatsın; sayıları değiştiremesin.
+**Hedef:** Her zincir sonucunun altında motorun sayılarından yazılmış 2–4 cümlelik Türkçe özet çıksın (ücretsiz, her testte); "Gemini ile anlat" düğmesi daha ayrıntılı açıklama ister ama sayıları değiştiremez.
 
-**Bitme şartı (test):**
-- Açıklamadaki her yüzde/sayı motor sonucundaki bir sayıyla eşleşir; eşleşmeyen sayı içeren cevap reddedilir
-- Modele doğrulama dönemi sonucu sadece kart zaten gösteriyorsa verilir; açıklama deneme sayılmaz
+**Bitme şartı (test):** (`tests/test_causal_explain.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- Özet yol olasılığını, taban oranı, olay sayısını (iki dönem) ve hükmü yazar; şanstan ayrılmayan adım varsa "en zayıf halka" olarak adıyla söylenir
+- Sayı denetimi: motor sonucundaki sayıların yuvarlanmış hâlleri kabul, sonuçta olmayan bir sayı (ör. %73) red
+- Gemini açıklaması sayı denetiminden geçerse döner; geçmezse metin gösterilmez ve uyumsuz sayılar yazılır; açıklama deneme sayılmaz
+- `POST /api/causal/chain` ve öneri sonuçları `summary` taşır; `POST /api/causal/explain` `strong` alır
+- Sayfada kartın altında özet görünür; "Gemini ile anlat" açıklamayı kartın altına yazar
 
-**Dokunulacak dosyalar:** `src/vela/causal/explain.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/js/causal.js`, testler
+**Dokunulacak dosyalar:** `src/vela/causal/explain.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/{js/causal.js,js/api.js,css/app.css}`, `tests/test_causal_explain.py`, `tests/test_causal_api.py`, `tests/tarayici/{test_nedensellik.py,sunucu.py}`
 
-**Kapsam dışı:** Otomatik döngü.
+**Kapsam dışı:** Otomatik döngü (G-155), açıklamayı kaydetmek.
 
 ## [ ] G-155: Nedensellik otomatik araştırma döngüsü (Yağız 10.12, yapay zeka 3. paket)
 

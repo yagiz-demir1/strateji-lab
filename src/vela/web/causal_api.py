@@ -11,6 +11,8 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/propose`: Gemini zincir önerir, motor ölçer, ileri kayda alır.
 - `POST /api/causal/question`: Türkçe soruyu tek zincir tarifine çevirir (G-153; ölçmez, deneme sayılmaz). Soruda
   geçen hisse kullanılabilir. `strong=true` ("Güçlü model (ücretli)") öneri ve soruda ücretli Pro modeli kullanır.
+- `POST /api/causal/explain`: bir zincir sonucunu Gemini sade dille anlatır; sayı denetiminden geçmeyen metin
+  gösterilmez (G-154). Zincir ve öneri sonuçları ayrıca `summary` (motorun sayılarından kısa özet) taşır.
 - `GET  /api/causal/trials`: bütün denemelerin güncel FDR tablosu; `GET /api/causal/forward`: ileri kayıt durumu.
 - `POST /api/causal/sharp`: bir serinin sert hareketleri ve açıklamaları (isteğe bağlı Gemini haber etiketi).
 - `POST /api/causal/relation`: zincir bir tarihten önce / sonra değişti mi.
@@ -25,7 +27,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import forward, propose, question, search, sharp, trials, workspace
+from vela.causal import explain, forward, propose, question, search, sharp, trials, workspace
 from vela.data import news
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -60,6 +62,11 @@ class SharpBody(BaseModel):
     since: str | None = None
     label: bool = False
     refresh_news: bool = False
+
+
+class ExplainBody(BaseModel):
+    result: dict
+    strong: bool = False
 
 
 class RelationBody(BaseModel):
@@ -110,6 +117,14 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         except ValueError as error:
             raise HTTPException(400, f"Zincir geçersiz: {error}") from None
 
+    def labels(panel: pd.DataFrame) -> dict[str, str]:
+        guide = propose.allowed_columns(panel, work.symbols, allow_stocks=True)
+        return {column: label for items in guide.values() for column, label in items}
+
+    def with_summary(result: dict, names: dict[str, str]) -> dict:
+        result["summary"] = explain.summary(result, names)
+        return result
+
     @app.get("/api/causal/status")
     def causal_status() -> dict:
         state = work.status()
@@ -134,7 +149,8 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         check_own_page(request)
         panel = table()
         spec = checked_spec(body.spec, panel)
-        return trials.evaluate(panel, spec, register(), source="hipotez", label=body.label)
+        result = trials.evaluate(panel, spec, register(), source="hipotez", label=body.label)
+        return with_summary(result, labels(panel))
 
     @app.post("/api/causal/search")
     def causal_search(body: SearchBody, request: Request) -> dict:
@@ -153,8 +169,12 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         panel = table()
         ask = make_ask(body.strong)
         try:
-            return propose.propose(panel, body.request, ask, register(), forward_log(), count=body.count,
-                                   symbols=work.symbols)
+            result = propose.propose(panel, body.request, ask, register(), forward_log(), count=body.count,
+                                     symbols=work.symbols)
+            names = labels(panel)
+            for item in result["chains"]:
+                with_summary(item, names)
+            return result
         except HTTPException:
             raise
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur
@@ -171,6 +191,27 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             raise HTTPException(400, str(error)) from None
         except HTTPException:
             raise
+        except Exception as error:  # model hatası (kota, ağ) ekranda okunur
+            raise HTTPException(502, f"Gemini: {error}") from None
+
+    @app.post("/api/causal/explain")
+    def causal_explain(body: ExplainBody, request: Request) -> dict:
+        check_own_page(request)
+        panel = table()
+        try:
+            for key in ("spec", "discovery", "confirmation"):
+                if not isinstance(body.result.get(key), dict):
+                    raise ValueError(f"sonuçta {key} yok")
+            names = labels(panel)
+        except ValueError as error:
+            raise HTTPException(400, f"Sonuç okunamadı: {error}") from None
+        ask = make_ask(body.strong)
+        try:
+            return explain.explain(body.result, ask, names)
+        except HTTPException:
+            raise
+        except (KeyError, TypeError, ValueError) as error:
+            raise HTTPException(400, f"Sonuç okunamadı: {error}") from None
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur
             raise HTTPException(502, f"Gemini: {error}") from None
 

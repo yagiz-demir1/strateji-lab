@@ -2,7 +2,7 @@
 // Hesap sunucuda (vela.causal); sayfa tabloyu hazırlatır, zinciri kurdurur ve sonuçları okunur biçimde yazar.
 
 import {
-  askCausalQuestion, buildCausalTable, compareCausalRelation, explainSharpMoves, fetchCausalColumns, fetchCausalForward,
+  askCausalQuestion, buildCausalTable, explainCausalResult, compareCausalRelation, explainSharpMoves, fetchCausalColumns, fetchCausalForward,
   fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
@@ -319,8 +319,30 @@ function resultCard(result) {
   if (result.discovery.suspicious || result.confirmation.suspicious) {
     box.append(element('p', 'soluk-not nd-uyari', 'Şüpheli: adımların çarpımı ile doğrudan yol tutmuyor ya da örnek az; ara adım gerçek aracı olmayabilir.'));
   }
-  box.append(chainDiagram(result), readingRows(result), stepRows(result), element('p', 'soluk-not', result.note));
+  box.append(chainDiagram(result), readingRows(result), stepRows(result));
+  if (result.summary) box.append(summaryPart(result));
+  box.append(element('p', 'soluk-not', result.note));
   return box;
+}
+
+// Kartın altındaki özet (G-154): motorun sayılarından yazılır; "Gemini ile anlat" sayıları denetlenen açıklama ister.
+function summaryPart(result) {
+  const part = element('div', 'nd-ozet-kutu');
+  const explainButton = element('button', 'dugme nd-anlat', 'Gemini ile anlat');
+  explainButton.type = 'button';
+  explainButton.title = 'Gemini sonucu sade dille anlatır; motorda olmayan bir sayı yazarsa açıklama gösterilmez. Deneme sayılmaz.';
+  const text = element('p', 'nd-aciklama');
+  text.hidden = true;
+  explainButton.addEventListener('click', () => run(explainButton, 'Gemini sonucu anlatıyor…', async () => {
+    const answer = await explainCausalResult(result, strong());
+    text.textContent = answer.text ?? answer.rejected;
+    text.classList.toggle('nd-uyari', !answer.text);
+    text.hidden = false;
+  }));
+  const head = element('div', 'nd-satir');
+  head.append(element('span', 'kucuk-baslik', 'Özet'), element('span', 'bosluk'), explainButton);
+  part.append(head, element('p', 'nd-ozet', result.summary), text);
+  return part;
 }
 
 // --- işler ----------------------------------------------------------------------------------------------------------
