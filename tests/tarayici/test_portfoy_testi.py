@@ -6,7 +6,7 @@ ROWS = "#portfoy-kollar .portfoy-kol"
 
 def open_tab(app):
     app.open()
-    app.page.click('[data-alt-sekme="portfoy"]')
+    app.strategy_tab("portfoy")
     app.page.wait_for_function("() => document.querySelectorAll('#portfoy-kollar .portfoy-kol').length >= 2")
 
 

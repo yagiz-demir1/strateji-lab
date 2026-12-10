@@ -4,6 +4,7 @@ from test_strateji_paneli import run_test
 
 
 def choose_risk(app, stop_kind="atr", stop="2", risk="1", drawdown="10"):
+    app.reveal("#risk-ayarlari")
     app.page.click("#risk-ayarlari")
     app.page.select_option("#risk-zarar-turu", stop_kind)
     app.page.fill("#risk-zarar-deger", stop)
@@ -19,6 +20,7 @@ def test_risk_rules_are_sent_and_summarised(app):
     assert not app.page.is_visible("#risk-penceresi")
     assert "✓" in app.page.inner_text("#risk-ayarlari")
     assert "2 ATR" in app.page.get_attribute("#risk-ayarlari", "title")
+    assert app.page.inner_text("#test-ayarlari").endswith("· risk ▾")  # 10.12: menü düğmesinin özeti
     run_test(app)
     summary = app.page.inner_text("#strateji-ozet")
     assert "risk %1" in summary and "zarar kes 2 ATR" in summary  # başlıkta hangi kuralla test edildiği
@@ -27,13 +29,14 @@ def test_risk_rules_are_sent_and_summarised(app):
     assert "kapanışla kontrol" in app.page.inner_text("#strateji-notlar")
     # Seçim saklanır: sayfa yenilenince düğme aynı
     app.page.reload()
-    app.page.wait_for_selector("#risk-ayarlari")
+    app.page.wait_for_selector("#risk-ayarlari", state="attached")  # 10.12: Test ayarları menüsünde
     assert "2 ATR" in app.page.get_attribute("#risk-ayarlari", "title")
     assert app.problems == []
 
 
 def test_risk_without_stop_is_refused_and_rules_can_be_cleared(app):
     app.open()
+    app.reveal("#risk-ayarlari")
     app.page.click("#risk-ayarlari")
     app.page.fill("#risk-yuzde", "1")
     app.page.click("#risk-tamam")

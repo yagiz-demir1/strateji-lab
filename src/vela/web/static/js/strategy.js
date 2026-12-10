@@ -101,7 +101,7 @@ function setupEditor() {
 // --- Sekmeler ------------------------------------------------------------------
 
 const TABS = {
-  kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param',
+  kod: 'alt-kod', sonuc: 'alt-sonuc', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param',
   bugun: 'alt-bugun', // G-130: bugünkü durum
   portfoy: 'alt-portfoy', // 07.12: portföy testi ve korelasyon
   alarm: 'alt-alarm', // 10.12 (Yağız): alarmlar ayrı sayfa değil, bu panelde (açılış işi alarms.js'te)
@@ -111,7 +111,7 @@ const TABS = {
 // Toplu test ve tarama hep geliştirme dönemindedir; Durum ve Kayıtlılar test yapmaz.
 const TAB_SETTINGS = {
   kod: ['donem', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'maliyet', 'varsayim', 'karsilastir'],
-  islemler: ['donem', 'maliyet', 'varsayim', 'karsilastir'], toplu: ['maliyet', 'varsayim'], param: ['maliyet', 'varsayim'],
+  toplu: ['maliyet', 'varsayim'], param: ['maliyet', 'varsayim'],
   kayitli: [], bugun: [], alarm: [], portfoy: ['maliyet', 'varsayim'],
 };
 
@@ -121,6 +121,49 @@ function showTabSettings(name) {
   $('strateji-maliyet').closest('label').hidden = !used.includes('maliyet');
   $('varsayimlar').hidden = !used.includes('varsayim');
   $('strateji-karsilastir').hidden = !used.includes('karsilastir'); // tek sembol karşılaştırması (07.12)
+  $('test-ayarlari').closest('.menulu-dugme').hidden = used.length === 0; // Kayıtlılar, Durum: test yok
+}
+
+// --- Açılır menüler (10.12, Yağız: çubuk sadeleştirildi) ----------------------------
+// "Diğer ▾": seyrek kullanılan sekmeler (Toplu test, Tarama, Strateji karması) ve Karşılaştır; "⚙ Test ayarları ▾": dönem, maliyet, varsayımlar, risk.
+const MENU_TABS = ['toplu', 'param', 'portfoy']; // Alarm ve Durum görünür kalır (G-165: Alarm, Durum'un solunda)
+const MENUS = [['diger-sekmeler', 'diger-menusu'], ['test-ayarlari', 'test-ayar-menusu']];
+
+function closeMenus(except = null) {
+  for (const [buttonId, menuId] of MENUS) {
+    if (menuId === except) continue;
+    $(menuId).classList.remove('acik');
+    $(buttonId).setAttribute('aria-expanded', 'false');
+  }
+}
+
+function setupMenus() {
+  for (const [buttonId, menuId] of MENUS) {
+    $(buttonId).addEventListener('click', (event) => {
+      event.stopPropagation();
+      const open = !$(menuId).classList.contains('acik');
+      closeMenus(menuId);
+      $(menuId).classList.toggle('acik', open);
+      $(buttonId).setAttribute('aria-expanded', String(open));
+    });
+  }
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('#test-ayar-menusu, #diger-menusu')) closeMenus();
+  });
+  window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenus(); });
+  // Menüden pencere açan ya da sekme seçen düğmeler menüyü kapatır (Dönem/Maliyet değiştirirken açık kalır).
+  for (const id of ['varsayimlar', 'risk-ayarlari', 'strateji-karsilastir']) $(id).addEventListener('click', () => closeMenus());
+  for (const id of ['strateji-donem', 'strateji-maliyet']) $(id).addEventListener('change', showTestSummary);
+  for (const id of ['risk-penceresi', 'varsayim-penceresi']) $(id).addEventListener('close', showTestSummary);
+  showTestSummary();
+}
+
+// Düğmenin üstünde seçili test ayarlarının özeti: "Geliştirme · 10 bps · risk".
+function showTestSummary() {
+  const period = $('strateji-donem').selectedOptions[0]?.textContent ?? '';
+  const risk = riskLabel() ? ' · risk' : '';
+  const cost = $('strateji-maliyet').disabled ? 'piyasa maliyeti' : `${costBps()} bps`; // Varsayımlar: piyasaya göre
+  $('test-ayar-ozet').textContent = `${period} · ${cost}${risk}`;
 }
 
 function showTab(name) {
@@ -130,6 +173,10 @@ function showTab(name) {
     button.classList.toggle('secili', selected);
     button.setAttribute('aria-selected', String(selected));
   }
+  const inMenu = MENU_TABS.includes(name);
+  $('diger-sekmeler').classList.toggle('secili', inMenu);
+  $('diger-sekmeler').textContent = inMenu ? `${$(`sekme-${name}`).textContent} ▾` : 'Diğer ▾';
+  closeMenus();
   for (const [key, id] of Object.entries(TABS)) $(id).hidden = key !== name;
   if (name === 'sonuc') renderEquityChart();
   if (name === 'kayitli') loadSaved();
@@ -593,6 +640,7 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupControls();
   setupAssumptions();
   setupRisk();
+  setupMenus();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
   setupSweep({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol });
   setupStrategyBuilder({ writeCode }); // G-129

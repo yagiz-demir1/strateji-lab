@@ -66,7 +66,7 @@ def test_status_tab_shows_where_the_strategy_is_in_today(app):
     app.open()
     app.page.click('#hazir-stratejiler')
     app.page.click('#hazir-menusu [data-hazir="ortalama-kesisimi"]')
-    app.page.click('[data-alt-sekme="bugun"]')
+    app.strategy_tab("bugun")
     app.page.wait_for_function("() => document.querySelectorAll('#bugun-evren option').length > 1")
     assert app.page.locator("#bugun-strateji option").first.inner_text() == "Editördeki kod"
     app.page.select_option("#bugun-evren", "Emtia")
@@ -91,7 +91,7 @@ def test_status_tab_shows_where_the_strategy_is_in_today(app):
 
 def test_compare_strategies_side_by_side(app):
     app.open()
-    app.page.click('[data-alt-sekme="toplu"]')
+    app.strategy_tab("toplu")
     app.page.wait_for_function("() => document.querySelectorAll('#toplu-evren option').length > 1")
     app.page.select_option("#toplu-evren", "Emtia")
     app.page.click("#toplu-karsilastir")

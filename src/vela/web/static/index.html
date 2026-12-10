@@ -160,30 +160,41 @@
       </aside>
     </section>
     <section id="alt-panel" class="alt-panel" aria-label="Strateji">
+      <!-- 10.12 (Yağız): çubuk sadeleştirildi: 3 sekme + Diğer menüsü; test ayarları tek düğmede; sağda Kaydet ve Test et. -->
       <div class="alt-sekmeler" role="tablist">
         <button type="button" role="tab" id="sekme-kod" aria-controls="alt-kod" aria-selected="true" class="alt-sekme secili" data-alt-sekme="kod" title="Python kodu">Kod</button>
         <button type="button" role="tab" id="sekme-sonuc" aria-controls="alt-sonuc" aria-selected="false" class="alt-sekme" data-alt-sekme="sonuc" title="Strateji testi sonucu">Sonuç</button>
-        <button type="button" role="tab" id="sekme-islemler" aria-controls="alt-islemler" aria-selected="false" class="alt-sekme" data-alt-sekme="islemler" title="İşlem listesi">İşlemler</button>
         <button type="button" role="tab" id="sekme-kayitli" aria-controls="alt-kayitli" aria-selected="false" class="alt-sekme" data-alt-sekme="kayitli" title="Kayıtlı stratejilerim">Kayıtlılar</button>
-        <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme" data-alt-sekme="toplu">Toplu test</button>
-        <button type="button" role="tab" id="sekme-param" aria-controls="alt-param" aria-selected="false" class="alt-sekme" data-alt-sekme="param" title="Parametre taraması">Tarama</button>
-        <button type="button" role="tab" id="sekme-portfoy" aria-controls="alt-portfoy" aria-selected="false" class="alt-sekme" data-alt-sekme="portfoy" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
         <button type="button" role="tab" id="sekme-alarm" aria-controls="alt-alarm" aria-selected="false" class="alt-sekme" data-alt-sekme="alarm" title="Fiyat, koşul ve strateji alarmları">Alarm <span id="alarm-sayisi" class="rozet" hidden></span></button>
         <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
+        <div class="menulu-dugme">
+          <button type="button" id="diger-sekmeler" class="alt-sekme" aria-haspopup="menu" aria-expanded="false" title="Toplu test, tarama, strateji karması ve karşılaştırma">Diğer ▾</button>
+          <div id="diger-menusu" class="menu" role="menu">
+            <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="toplu">Toplu test</button>
+            <button type="button" role="tab" id="sekme-param" aria-controls="alt-param" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="param" title="Parametre taraması">Tarama</button>
+            <button type="button" role="tab" id="sekme-portfoy" aria-controls="alt-portfoy" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="portfoy" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
+            <div class="menu-ayirici" role="separator"></div>
+            <button type="button" id="strateji-karsilastir" class="dugme" title="Seçili sembolde birkaç stratejiyi ve al-tut'u aynı dönemde yan yana test et">Karşılaştır…</button>
+          </div>
+        </div>
         <span class="bosluk"></span>
-        <label class="alan-etiketi">Dönem
-          <select id="strateji-donem" class="kucuk-kontrol" aria-label="Test dönemi">
-            <option value="gelistirme" selected>Geliştirme</option>
-            <option value="final">Final</option>
-          </select>
-        </label>
-        <label class="alan-etiketi">Maliyet
-          <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
-        </label>
-        <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi, nakit faizi">Varsayımlar</button>
-        <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, işlem başına risk (pozisyon boyutu), azami düşüş sınırı">🛡 Risk</button>
+        <div class="menulu-dugme">
+          <button type="button" id="test-ayarlari" class="dugme" aria-haspopup="true" aria-expanded="false" title="Test dönemi, işlem maliyeti, varsayımlar ve risk kuralları">⚙ <span id="test-ayar-ozet">Test ayarları</span> ▾</button>
+          <div id="test-ayar-menusu" class="menu test-ayar-menusu">
+            <label class="alan-etiketi">Dönem
+              <select id="strateji-donem" class="kucuk-kontrol" aria-label="Test dönemi">
+                <option value="gelistirme" selected>Geliştirme</option>
+                <option value="final">Final</option>
+              </select>
+            </label>
+            <label class="alan-etiketi">Maliyet
+              <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
+            </label>
+            <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi, nakit faizi">Varsayımlar</button>
+            <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, işlem başına risk (pozisyon boyutu), azami düşüş sınırı">🛡 Risk</button>
+          </div>
+        </div>
         <button type="button" id="strateji-kaydet" class="dugme" title="Kodu stratejinin adıyla kaydet">Kaydet</button>
-        <button type="button" id="strateji-karsilastir" class="dugme" title="Seçili sembolde birkaç stratejiyi ve al-tut'u aynı dönemde yan yana test et">Karşılaştır…</button>
         <button type="button" id="strateji-test-et" class="dugme birincil">▶ Test et</button>
       </div>
       <div id="alt-kod" class="alt-icerik iki-kolon" role="tabpanel" aria-labelledby="sekme-kod">
@@ -215,6 +226,12 @@
           </table>
           <table id="strateji-rejimler" class="veri-tablosu rejim-tablosu" aria-label="Piyasa rejimine göre sonuç" hidden></table>
           <table id="strateji-monte-carlo" class="veri-tablosu rejim-tablosu" aria-label="Monte Carlo sonucu" hidden></table>
+          <div id="alt-islemler" class="sonuc-islemler">
+            <h3 class="kucuk-baslik">İşlemler</h3>
+            <table id="islem-tablosu" class="veri-tablosu">
+              <tbody><tr><td class="soluk-not">Henüz test yapılmadı.</td></tr></tbody>
+            </table>
+          </div>
         </div>
         <div id="sermaye-grafigi" class="sermaye-grafigi" aria-label="Sermaye eğrileri"></div>
       </div>
@@ -355,13 +372,6 @@
           <table id="kayitli-tablosu" class="veri-tablosu">
             <thead><tr><th>Strateji</th><th>Dosya</th><th>Son değişiklik</th><th></th></tr></thead>
             <tbody><tr><td class="soluk-not" colspan="4">Yükleniyor…</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-      <div id="alt-islemler" class="alt-icerik" role="tabpanel" aria-labelledby="sekme-islemler" hidden>
-        <div class="tablo-kaydirma">
-          <table id="islem-tablosu" class="veri-tablosu">
-            <tbody><tr><td class="soluk-not">Henüz test yapılmadı.</td></tr></tbody>
           </table>
         </div>
       </div>
