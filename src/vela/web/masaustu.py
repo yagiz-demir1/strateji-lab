@@ -304,6 +304,16 @@ def _hidden(command: list[str], **kwargs) -> subprocess.Popen:  # siyah pencere 
     return subprocess.Popen(command, creationflags=flags, **kwargs)
 
 
+def exit_function(window, state: dict):
+    """Ayarlar penceresindeki "Çıkış" düğmesinin çağırdığı işlev (`window.pywebview.api.cikis`): sunucuyu durdurur,
+    pencereyi kapatır; pencere kapanınca program biter (pencerenin X'iyle aynı)."""
+    def cikis() -> None:
+        if state.get("server"):
+            state["server"].should_exit = True
+        window.destroy()
+    return cikis
+
+
 def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool) -> int:
     """Uygulama penceresi: açılış ekranı → güncelleme → veri taşıma → sunucu → Vela. Pencere kapanınca biter."""
     from vela.web import masaustu_guncelle as mg
@@ -337,6 +347,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
     window = webview.create_window("Vela", html=mg.loading_html(), width=1440, height=900, min_size=(960, 600),
                                    background_color="#0B0B0B", text_select=True, zoomable=True)
     state: dict = {}
+    window.expose(exit_function(window, state))  # 10.12: Ayarlar → Çıkış
 
     def status(text: str) -> None:
         print(text)

@@ -1,0 +1,74 @@
+"""Ayarlar düğmesi (10.12, Yağız): üst çubuğun sağında, "özel çalışma alanı"nın hemen sağında içi boş dişli simgesi;
+basınca şimdilik boş "Ayarlar" penceresi açılır."""
+
+
+def test_settings_button_sits_right_of_workspace_and_is_an_outline_gear(app):
+    app.open()
+    # Yeri: üst çubukta "özel çalışma alanı" yazısının hemen sağı, çubuğun en sağı
+    assert app.page.evaluate("() => document.querySelector('.ust .kullanici').nextElementSibling.id") == "ayarlar"
+    assert app.page.evaluate("() => document.querySelector('.ust').lastElementChild.id") == "ayarlar"
+    assert app.page.get_attribute("#ayarlar", "aria-label") == "Ayarlar"
+    # Simge: içi boş dişli ve ortasında içi boş delik; arama simgesiyle aynı çizgi stili
+    icon = app.page.evaluate("""() => {
+        const svg = document.querySelector('#ayarlar svg');
+        const search = document.querySelector('.ust .arama svg');
+        return {
+            fill: svg.getAttribute('fill'), stroke: svg.getAttribute('stroke'),
+            width: svg.getAttribute('stroke-width'), searchWidth: search.getAttribute('stroke-width'),
+            gear: svg.querySelectorAll('path').length, hole: svg.querySelectorAll('circle').length,
+            filled: [...svg.querySelectorAll('path, circle')].some(e => e.getAttribute('fill')
+                && e.getAttribute('fill') !== 'none'),
+        };
+    }""")
+    assert icon == {"fill": "none", "stroke": "currentColor", "width": "2", "searchWidth": "2",
+                    "gear": 1, "hole": 1, "filled": False}
+    assert app.problems == []
+
+
+def test_settings_button_opens_and_closes_empty_window(app):
+    app.open()
+    assert not app.page.is_visible("#ayarlar-penceresi")
+    app.page.click("#ayarlar")
+    assert app.page.is_visible("#ayarlar-penceresi")
+    assert app.page.inner_text("#ayarlar-baslik") == "Ayarlar"
+    app.page.click("#ayarlar-kapat")
+    assert not app.page.is_visible("#ayarlar-penceresi")
+    app.page.click("#ayarlar")
+    app.page.keyboard.press("Escape")
+    assert not app.page.is_visible("#ayarlar-penceresi")
+    assert app.problems == []
+
+
+def test_settings_button_stays_on_narrow_screen(app):
+    app.page.set_viewport_size({"width": 1280, "height": 800})
+    app.open()
+    assert not app.page.is_visible(".ust .kullanici")  # dar ekranda yazı gizlenir
+    assert app.page.is_visible("#ayarlar")  # düğme kalır
+    assert app.problems == []
+
+
+def test_exit_shows_only_in_desktop_window_and_calls_app(app):
+    app.open()
+    app.page.click("#ayarlar")
+    assert not app.page.is_visible("#ayarlar-cikis")  # tarayıcıda program kapatılamaz
+    app.page.click("#ayarlar-kapat")
+    # Masaüstü penceresi (pywebview) gibi davran: api.cikis gelir, 'pywebviewready' olayı atılır
+    app.page.evaluate("""() => {
+        window.cikisSayisi = 0;
+        window.pywebview = { api: { cikis: () => { window.cikisSayisi += 1; return Promise.resolve(); } } };
+        window.dispatchEvent(new Event('pywebviewready'));
+    }""")
+    app.page.click("#ayarlar")
+    assert app.page.inner_text("#ayarlar-cikis") == "Çıkış"
+    app.page.click("#ayarlar-cikis")
+    assert app.page.evaluate("() => window.cikisSayisi") == 1
+    assert app.problems == []
+
+
+def test_language_menu_lists_languages_with_turkish_selected(app):
+    app.open()
+    app.page.click("#ayarlar")
+    assert app.page.input_value("#ayarlar-dil") == "tr"
+    options = app.page.eval_on_selector_all("#ayarlar-dil option", "os => os.map(o => [o.value, o.disabled])")
+    assert options == [["tr", False], ["en", True]]  # İngilizce çeviri hazır olana kadar seçilemez
+    assert app.problems == []

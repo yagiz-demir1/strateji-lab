@@ -38,6 +38,7 @@ import { setupForwardPage } from './forward.js';
 import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
 import { setupCustomIndicatorEditor } from './custom-indicators.js';
+import { setupSettings } from './settings.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
 
 const UP = '#26a69a';
@@ -376,6 +377,7 @@ async function start() {
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
     setupCustomIndicatorEditor(); // 06.12: kendi göstergesi
+    setupSettings(); // 10.12: Ayarlar düğmesi
   } catch (error) {
     console.error('Start error', error);
     setStatus('Başlatma hatası: ' + error.message, true);

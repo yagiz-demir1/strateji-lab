@@ -31,6 +31,7 @@
   <button type="button" id="sayfa-alarmlar" class="dugme" aria-pressed="false" title="Fiyat, koşul ve strateji alarmları">Alarmlar <span id="alarm-sayisi" class="rozet" hidden></span></button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
+  <button type="button" id="ayarlar" class="simge-dugme" aria-haspopup="dialog" aria-label="Ayarlar" title="Ayarlar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M10.06 4.24L10.45 1.62A10.5 10.5 0 0 1 13.55 1.62L13.94 4.24A8 8 0 0 1 16.12 5.14L18.25 3.56A10.5 10.5 0 0 1 20.44 5.75L18.86 7.88A8 8 0 0 1 19.76 10.06L22.38 10.45A10.5 10.5 0 0 1 22.38 13.55L19.76 13.94A8 8 0 0 1 18.86 16.12L20.44 18.25A10.5 10.5 0 0 1 18.25 20.44L16.12 18.86A8 8 0 0 1 13.94 19.76L13.55 22.38A10.5 10.5 0 0 1 10.45 22.38L10.06 19.76A8 8 0 0 1 7.88 18.86L5.75 20.44A10.5 10.5 0 0 1 3.56 18.25L5.14 16.12A8 8 0 0 1 4.24 13.94L1.62 13.55A10.5 10.5 0 0 1 1.62 10.45L4.24 10.06A8 8 0 0 1 5.14 7.88L3.56 5.75A10.5 10.5 0 0 1 5.75 3.56L7.88 5.14A8 8 0 0 1 10.06 4.24Z" /><circle cx="12" cy="12" r="3" /></svg></button>
 </header>
 
 <nav id="piyasa-sekmeleri" class="alt-baslik" aria-label="Piyasa bakışı" hidden>
@@ -734,6 +735,26 @@
     </div>
   </div>
 </section>
+
+<dialog id="ayarlar-penceresi" class="pencere" aria-labelledby="ayarlar-baslik">
+  <form method="dialog">
+    <h2 id="ayarlar-baslik">Ayarlar</h2>
+    <label class="ayar-satiri genis">Dil
+      <select id="ayarlar-dil">
+        <option value="tr" selected>Türkçe</option>
+        <option value="en" disabled>English (yakında)</option>
+      </select>
+    </label>
+    <div id="ayarlar-cikis-satiri" class="ayar-satiri genis" hidden>
+      <span>Vela'yı kapat</span>
+      <button type="button" id="ayarlar-cikis" class="dugme">Çıkış</button>
+    </div>
+    <div class="pencere-dugmeleri">
+      <span class="bosluk"></span>
+      <button type="submit" id="ayarlar-kapat" class="dugme">Kapat</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="risk-penceresi" class="pencere" aria-labelledby="risk-baslik">
   <form id="risk-formu" novalidate>
