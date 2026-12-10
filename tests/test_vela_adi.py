@@ -104,3 +104,17 @@ def test_old_package_name_still_starts_the_app():
     assert out.returncode == 0 and "Vela" in out.stdout
     bridge = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "src" / "stratlab").rglob("*.py"))
     assert bridge == ["src/stratlab/__init__.py", "src/stratlab/web/__init__.py", "src/stratlab/web/__main__.py"]
+
+
+def _svg_shapes(svg: str) -> str:
+    return svg.split(">", 1)[1].rsplit("</svg>", 1)[0]
+
+
+def test_logo_is_the_train_test_sail_and_splash_uses_the_same_drawing():
+    """10.12 (Yağız, P2): sağ yelken çapraz bölünmüş; büyük yeşil kısım eğitim, kırmızı uç test verisi."""
+    from vela.web import masaustu_guncelle
+
+    svg = (STATIC / "logo.svg").read_text(encoding="utf-8")
+    assert "#26a69a" in svg and "#ef5350" in svg and "#7fd1c6" in svg
+    assert "#b3b3b3" not in svg  # eski gri yelken yok
+    assert _svg_shapes(masaustu_guncelle.LOGO_SVG) == _svg_shapes(svg)
