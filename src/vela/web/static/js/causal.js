@@ -446,8 +446,10 @@ async function runLoop() {
   const box = $('nd-dongu-sonuc');
   box.replaceChildren();
   let failed = false;
+  let done = 0;
+  let limitHit = false;
   try {
-    for (let index = 1; index <= rounds && !stopLoop; index += 1) {
+    for (let index = 1; index <= rounds && !stopLoop && !limitHit; index += 1) {
       setStatus(`Otomatik araştırma: tur ${index}/${rounds} (Gemini öneriyor, motor ölçüyor)…`, 'calisiyor');
       let result;
       try {
@@ -462,12 +464,19 @@ async function runLoop() {
       }
       showBudget(result.budget);
       box.append(element('span', 'kucuk-baslik nd-tur', `Tur ${index} · bugünün ${result.round}. turu`), ...proposalNodes(result));
+      done = index;
+      limitHit = result.budget.left === 0 && index < rounds;
     }
   } finally {
     looping = false;
     button.textContent = 'Döngüyü başlat';
     button.disabled = false;
-    if (!failed) setStatus(stopLoop ? 'Döngü durduruldu.' : '', stopLoop ? 'bilgi' : 'bos');
+    if (!failed) {
+      if (limitHit) setStatus(`Günlük tur sınırı doldu: ${done} tur yapıldı.`, 'bilgi');
+      else if (done < rounds) setStatus(`Döngü durduruldu: ${done}/${rounds} tur yapıldı.`, 'bilgi');
+      else setStatus('', 'bos');
+    }
+    refreshBudget();
     refreshStatus();
   }
 }

@@ -270,3 +270,5 @@ def test_loop_rounds_respect_daily_limit_and_paid_fallback_default_off(tmp_path,
     third = client.post("/api/causal/loop", json={"request": "Petrol sektörleri?"})
     assert third.status_code == 429 and "sınır" in third.json()["detail"] and len(calls) == 2
     assert client.get("/api/causal/status").json()["forward"] == 2
+    paid = client.post("/api/causal/loop", json={"request": "Petrol?", "strong": True})
+    assert paid.status_code == 400 and "ücretli" in paid.json()["detail"]  # güçlü model döngüde açık onay ister

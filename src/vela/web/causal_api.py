@@ -221,10 +221,15 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         check_own_page(request)
         panel = table()
         rounds = budget()
-        if rounds.left() <= 0:
-            raise HTTPException(429, str(loop.LimitReached(f"Bugünkü otomatik araştırma sınırı doldu ({rounds.limit} "
-                                                          "tur). Yarın devam edebilir; sınır VELA_DONGU_LIMIT ile "
-                                                          "değişir.")))
+        if body.strong and not body.paid_fallback:
+            raise HTTPException(400, "Güçlü model ücretlidir: döngüde kullanmak için \"Ücretsiz kota bitince ücretli "
+                                     "anahtara geç\" kutusunu da işaretle ya da \"Güçlü model\" kutusunu kapat.")
+        if rounds.left() <= 0:  # model hiç kurulmadan (anahtar okunmadan) dur
+            try:
+                rounds.take()
+            except loop.LimitReached as error:
+                raise HTTPException(429, str(error)) from None
+            rounds.give_back()
         ask = make_ask(body.strong, body.paid_fallback)
         try:
             result = loop.run_round(panel, body.request, ask, register(), forward_log(), rounds, count=body.count,

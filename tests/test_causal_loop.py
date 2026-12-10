@@ -62,6 +62,17 @@ def test_daily_limit_stops_without_calling_the_model_and_resets_next_day(logs, t
     assert loop.Budget(tmp_path / "dongu.json", limit=2).used(day) == 2  # sayaç dosyada kalır
 
 
+def test_failed_round_is_not_counted(logs):
+    register, flog, budget = logs
+
+    def broken(prompt):
+        raise RuntimeError("kota doldu")
+
+    with pytest.raises(RuntimeError):
+        loop.run_round(_panel(n=1500), "x", broken, register, flog, budget, symbols=_symbols())
+    assert budget.used() == 0 and register.all() == []
+
+
 def test_limit_from_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("VELA_DONGU_LIMIT", "4")
     assert loop.Budget(tmp_path / "d.json").limit == 4

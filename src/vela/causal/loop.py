@@ -78,6 +78,14 @@ class Budget:
             self.path.write_text(json.dumps({day: used + 1}), encoding="utf-8")  # eski günler tutulmaz
             return used + 1
 
+    def give_back(self, now: pd.Timestamp | None = None) -> None:
+        """Başarısız turu geri verir (model hata verdi, hiçbir şey ölçülmedi)."""
+        with _LOCK:
+            data = self._read()
+            day = _today(now)
+            if int(data.get(day, 0)) > 0:
+                self.path.write_text(json.dumps({day: int(data[day]) - 1}), encoding="utf-8")
+
 
 def run_round(panel: pd.DataFrame, request: str, ask: Callable[[str], str], register: trials.Register,
               forward_log: forward.ForwardLog, budget: Budget, *, count: int = 2,
@@ -85,7 +93,11 @@ def run_round(panel: pd.DataFrame, request: str, ask: Callable[[str], str], regi
               now: pd.Timestamp | None = None) -> dict:
     """Bir tur: sınırı kontrol eder, modelden öneri ister, ölçer. Döner: öneri sonucu + "round" + "budget"."""
     number = budget.take(now)
-    result = propose.propose(panel, request, ask, register, forward_log, count=count, symbols=symbols,
-                             allow_stocks=allow_stocks, now=now)
+    try:
+        result = propose.propose(panel, request, ask, register, forward_log, count=count, symbols=symbols,
+                                 allow_stocks=allow_stocks, now=now)
+    except Exception:  # model çağrısı düştü (kota, ağ): tur sayılmaz
+        budget.give_back(now)
+        raise
     result.update({"round": number, "budget": budget.state(now)})
     return result
