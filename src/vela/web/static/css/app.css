@@ -257,7 +257,7 @@ a:hover { color: #ffffff; }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="alarmlar"], [data-sayfa="piyasa"], [data-sayfa="ileri"], [data-sayfa="takvim"], [data-sayfa="veri-sagligi"], [data-sayfa="nedensellik"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="ileri"], [data-sayfa="takvim"], [data-sayfa="veri-sagligi"], [data-sayfa="nedensellik"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -571,8 +571,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .ust .dugme, .ust .kullanici, .ust .sekme { white-space: nowrap; }
 .ust .arama { min-width: 130px; flex: 0 1 200px; }
 @media (max-width: 1500px) { .ust .kullanici { display: none; } }
-/* Bir sayfada birden çok tablo (alarmlar, piyasa, ileri test): tablolar sıkışmaz, sütun kayar. */
-:is(#alarmlar, #piyasa, #ileri) .aday-kolonu > * { flex: none; }
+/* Bir sayfada birden çok tablo (piyasa, ileri test): tablolar sıkışmaz, sütun kayar. */
+:is(#piyasa, #ileri) .aday-kolonu > * { flex: none; }
 /* Strateji paneli (06.12): sekmede kullanılmayan ayarlar gizlenir. */
 .alt-sekmeler .alan-etiketi[hidden], .alt-sekmeler .dugme[hidden] { display: none; }
 
@@ -736,6 +736,17 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .nd-sema .nd-ok text { fill: currentColor; font-size: 11px; }
 .nd-sema .nd-ok .nd-ok-alt { fill: var(--soluk); }
 .nd-sema .nd-ok.guclu line { stroke: var(--vurgu); }
+
+/* Alarm (10.12, Yağız): grafiğin altındaki panelde "Durum"un solunda bir sekme; yerleşim toplu testle ortak (.toplu). */
+#alt-alarm .alarm-formu { align-items: flex-start; }
+#alt-alarm .alarm-formu label { flex: 1 1 130px; min-width: 0; }
+#alt-alarm .alarm-formu label :is(input[type="text"], input[type="number"], select) { width: 100%; min-width: 0; box-sizing: border-box; }
+#alt-alarm .alarm-formu label.kutu-etiketi { flex: 1 1 100%; }
+#alt-alarm .strateji-durum[data-durum="tamam"] { color: var(--ikincil); }
+.alarm-sag { display: flex; flex-direction: column; gap: 8px; }
+.alarm-sag > * { flex: none; }
+.alarm-alt-baslik { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--ikincil); }
+.alt-sekme .rozet { margin-left: 4px; }
 
 /* Ayarlar düğmesi (10.12): üst çubuğun sağında, içi boş dişli simgesi. */
 .simge-dugme { display: inline-flex; align-items: center; justify-content: center; padding: 5px; color: var(--soluk); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }

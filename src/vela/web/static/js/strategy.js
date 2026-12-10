@@ -103,6 +103,7 @@ const TABS = {
   kod: 'alt-kod', sonuc: 'alt-sonuc', islemler: 'alt-islemler', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param',
   bugun: 'alt-bugun', // G-130: bugünkü durum
   portfoy: 'alt-portfoy', // 07.12: portföy testi ve korelasyon
+  alarm: 'alt-alarm', // 10.12 (Yağız): alarmlar ayrı sayfa değil, bu panelde (açılış işi alarms.js'te)
 };
 
 // Üstteki ayarlardan hangisi hangi sekmede işe yarar (06.12): kullanılmayan ayar o sekmede gösterilmez.
@@ -110,7 +111,7 @@ const TABS = {
 const TAB_SETTINGS = {
   kod: ['donem', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'maliyet', 'varsayim', 'karsilastir'],
   islemler: ['donem', 'maliyet', 'varsayim', 'karsilastir'], toplu: ['maliyet', 'varsayim'], param: ['maliyet', 'varsayim'],
-  kayitli: [], bugun: [], portfoy: ['maliyet', 'varsayim'],
+  kayitli: [], bugun: [], alarm: [], portfoy: ['maliyet', 'varsayim'],
 };
 
 function showTabSettings(name) {

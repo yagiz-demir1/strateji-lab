@@ -15,7 +15,6 @@ const PAGES = {
   arastirma: { section: 'arastirma', button: 'sayfa-arastirma', group: 'atolye' },
   tarayici: { section: 'tarayici', button: 'sayfa-tarayici', group: 'piyasa' },
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi
-  alarmlar: { section: 'alarmlar', button: 'sayfa-alarmlar' }, // 06.12: alarmlar
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa', group: 'piyasa' }, // 06.12: piyasa özeti; 08.12: Piyasa bakışı → Genel bakış
   ileri: { section: 'ileri', button: 'sayfa-ileri', group: 'atolye' }, // 06.12: ileri test günlüğü
   takvim: { section: 'takvim', button: 'sayfa-takvim', group: 'haberler' }, // 07.12: ekonomik takvim

@@ -1,13 +1,13 @@
-// Alarmlar sayfası (06.12): fiyat seviyesi, formül koşulu ya da kayıtlı stratejinin sinyal değişimi.
+// Alarmlar (06.12): fiyat seviyesi, formül koşulu ya da kayıtlı stratejinin sinyal değişimi.
+// 10.12 (Yağız): ayrı sayfa değil; grafiğin altındaki panelde "Durum"un solunda "Alarm" sekmesi.
 // Kayıt ve tetiklenme sunucuda (vela.ui.alarms, G-133). Veri gün sonu: alarm kapanışa bakar.
-// Program açıkken açılışta ve 10 dakikada bir kontrol edilir; okunmamış tetiklenme sayısı üst düğmede görünür.
+// Program açıkken açılışta ve 10 dakikada bir kontrol edilir; okunmamış tetiklenme sayısı sekmede görünür.
 
 import {
   fetchAlarms, addAlarm, checkAlarms, setAlarmActive, deleteAlarm, fetchAlarmEvents, markAlarmEventsSeen,
   fetchSavedStrategies,
 } from './api.js';
 import { $, element, confirmFirst } from './dom.js';
-import { bindPageButton, currentPage, showPage } from './pages.js';
 import { state } from './state.js';
 
 const CHECK_EVERY_MS = 10 * 60 * 1000;
@@ -36,7 +36,7 @@ function emptyRow(text, columns) {
 function renderAlarms(alarms) {
   const body = $('alarm-tablosu').querySelector('tbody');
   if (alarms.length === 0) {
-    body.replaceChildren(emptyRow('Henüz alarm yok. Yukarıdan kurabilirsin.', 6));
+    body.replaceChildren(emptyRow('Henüz alarm yok. Soldan kurabilirsin.', 6));
     return;
   }
   body.replaceChildren(...alarms.map((alarm) => {
@@ -160,7 +160,7 @@ async function runCheck(manual = false) {
       setStatus(parts.join(' '), failed.length ? 'hata' : 'tamam');
     }
     if (!manual) notify(result.new_events);
-    if (currentPage() === 'alarmlar') {
+    if (tabOpen()) {
       await loadPage();
       await markAlarmEventsSeen().then((seen) => showBadge(seen.unseen));
     }
@@ -169,10 +169,28 @@ async function runCheck(manual = false) {
   }
 }
 
+/** Alarm sekmesi ekranda mı: panelde seçili ve panel görünür (başka sayfa ya da Finansallar açık değil). */
+function tabOpen() {
+  const tab = $('alt-alarm');
+  return !tab.hidden && tab.offsetParent !== null;
+}
+
+async function openTab() {
+  prefill();
+  setStatus('');
+  fillStrategies();
+  try {
+    const list = await loadPage();
+    if (list.unseen) await markAlarmEventsSeen().then((seen) => showBadge(seen.unseen));
+  } catch (error) {
+    setStatus(error.message, 'hata');
+  }
+}
+
 export function setupAlarmsPage() {
   showFields();
   $('alarm-tur').addEventListener('change', showFields);
-  $('alarmlar-geri').addEventListener('click', () => showPage(null));
+  $('sekme-alarm').addEventListener('click', openTab); // sekme geçişini strategy.js yapar; burada açılış işi
   $('alarm-kontrol').addEventListener('click', () => runCheck(true));
   $('alarm-formu').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -191,17 +209,6 @@ export function setupAlarmsPage() {
       if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
         Notification.requestPermission().catch(() => {});
       }
-    } catch (error) {
-      setStatus(error.message, 'hata');
-    }
-  });
-  bindPageButton('alarmlar', async () => {
-    prefill();
-    setStatus('');
-    fillStrategies();
-    try {
-      const list = await loadPage();
-      if (list.unseen) await markAlarmEventsSeen().then((seen) => showBadge(seen.unseen));
     } catch (error) {
       setStatus(error.message, 'hata');
     }

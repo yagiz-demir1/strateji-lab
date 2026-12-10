@@ -118,7 +118,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             targets.append({"symbols": symbols, "current": current, "index": index})
         unique = list(dict.fromkeys(symbol for target in targets for symbol in target["symbols"]))
         if len(unique) > MAX_SYMBOLS:
-            raise HTTPException(400, f"Portföy testi en fazla {MAX_SYMBOLS} farklı sembolle yapılır ({len(unique)}).")
+            raise HTTPException(400, f"Karma testi en fazla {MAX_SYMBOLS} farklı sembolle yapılır ({len(unique)}).")
 
         # 2) Veri: her sembol bir kez okunur; sadece geliştirme dönemi.
         frames, failed = {}, {}
@@ -279,7 +279,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if body.assumptions.currency == "USD":
             notes.append("Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.")
         if body.assumptions.borrow_bps:
-            notes.append("Portföy testi ödünç maliyetini içermez.")
+            notes.append("Karma testi ödünç maliyetini içermez.")
         if body.risk.active:
             notes += risk_notes(body.risk, None, halted)
         for target in targets:
