@@ -1,0 +1,32 @@
+# Veri tetikleyicisi (10.12, Yağız: nedensellik verisi düzenli gelsin). Gizli vela-veri deposundaki zamanlanmış işler
+# GitHub'ın zamanlayıcısında atlanıyordu (09.12 07:06 → 10.12 01:30 arası hiçbiri başlamadı). Bu iş herkese açık
+# depoda 10 dakikada bir çalışır (dakika ücretsiz), vadesi gelmiş vela-veri işini elle başlatır; atlanan çalışmayı
+# bir sonraki telafi eder. Kurallar: .github/kontrol/veri_tetik.py. Gerekli gizli değişken: VELA_VERI_TETIK
+# (sadece vela-veri'de "Actions: Read and write" izinli ince ayarlı token). Günlüğe veri yazılmaz.
+name: Veri tetikleyicisi
+
+on:
+  schedule:
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: veri-tetik
+  cancel-in-progress: false
+
+jobs:
+  tetikle:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/kontrol
+      - name: Vadesi gelen işleri başlat
+        env:
+          VELA_VERI_TETIK: ${{ secrets.VELA_VERI_TETIK }}
+        run: python3 .github/kontrol/veri_tetik.py

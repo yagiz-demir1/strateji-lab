@@ -1064,3 +1064,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Zaman:** `acceptanceDateTime` sonunda "Z" olsa da New York saatidir; New York sayılır. Yanılırsak zaman ileri kayar, geriye değil: başlık kapanıştan önce yayımlanmış gibi görünmez.
 - **Seyrek ve ayrı:** ~170 şirket = ~170 istek. Saatlik arşive girmez (varsayılan değil), 4 saatte bir ayrı iş akışıyla çalışır; uygulamadaki "Başlıkları güncelle" de çağırmaz.
 - **İlgi:** şirket bildirimi sadece kendi hissesinin sert hareketine aday olur; yoksa her endeks hareketine yüzlerce aday düşerdi.
+
+## 2026-12-10 · vela-veri işleri herkese açık depodaki tetikleyiciyle başlar (G-153)
+
+- **Sorun:** gizli vela-veri'deki zamanlanmış işler GitHub'da sık atlanıyor; 09.12 07:06 → 10.12 01:30 arası hiçbiri başlamadı (iş akışları "aktif", elle başlatınca çalışıyor). Herkese açık vela'nın zamanlanmış işleri de gecikiyor ama başlıyor.
+- **Seçilen yol:** vela'da 10 dakikada bir çalışan küçük betik, her vela-veri işinin son başlangıcına bakar ve vadesi gelmişi `workflow_dispatch` ile başlatır. Kaçan çalışma bir sonraki denemede telafi edilir; vela-veri'nin kendi zamanlaması da yerinde kalır (hangisi önce gelirse).
+- **Neden bu:** herkese açık depoda dakika ücretsiz; veri gizli depoda kalır (tetikleyici veriyi görmez, günlüğe sadece iş adları yazılır). Claude'un zamanlanmış görevi kotadan yerdi; uzun süre bekleyen (uyuyan) iş GitHub'ın kullanım kurallarına uymazdı.
+- **Gerekli:** `VELA_VERI_TETIK` gizli değişkeni: sadece vela-veri'de "Actions: Read and write" izinli ince ayarlı token.
