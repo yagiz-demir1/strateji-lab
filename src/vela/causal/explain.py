@@ -18,7 +18,8 @@ VERDICTS = {"destekleniyor": "Destekleniyor", "desteklenmiyor": "Desteklenmiyor"
 DIRECTION = {"up": "↑", "down": "↓"}
 ALPHA = 0.05
 YEARS = (2000, 2017, 2018)
-NUMBER = re.compile(r"%?\d+(?:[.,]\d+)?")
+# "2.000" Türkçede binlik ayraçlı tam sayıdır (2000); ondalık ayraç virgüldür.
+NUMBER = re.compile(r"%?[1-9]\d{0,2}(?:\.\d{3})+(?![\d,])|%?\d+(?:[.,]\d+)?")
 PERCENT_KEYS = ("p_chain", "base_rate", "p_cond", "p_last")
 DECIMAL_KEYS = ("p_value", "p_analytic", "q_value", "q")
 
@@ -51,16 +52,17 @@ def _cause_text(cause: dict, labels: dict[str, str]) -> str:
 
 
 def _weakest(result: dict) -> tuple[int, dict] | None:
-    """Bulma döneminde şanstan ayrılmayan (p ≥ 0,05 ya da ölçülemeyen) adımların en zayıfı."""
-    weak = []
-    for index, item in enumerate(result["discovery"]["steps"]):
-        p = item.get("p_value")
-        if not _ok(p) or p >= ALPHA:
-            weak.append((p if _ok(p) else 2.0, index, item))
+    """Bulma döneminde ölçülen ve şanstan ayrılmayan (p ≥ 0,05) adımların en zayıfı."""
+    weak = [(item["p_value"], index, item) for index, item in enumerate(result["discovery"]["steps"])
+            if _ok(item.get("p_value")) and item["p_value"] >= ALPHA]
     if not weak:
         return None
     _, index, item = max(weak, key=lambda row: row[0])
     return index, item
+
+
+def _unmeasured(result: dict) -> list[int]:
+    return [index + 1 for index, item in enumerate(result["discovery"]["steps"]) if not _ok(item.get("p_value"))]
 
 
 def summary(result: dict, labels: dict[str, str] | None = None) -> str:
@@ -86,6 +88,9 @@ def summary(result: dict, labels: dict[str, str] | None = None) -> str:
         sentences.append(f"En zayıf halka {index + 1}. adım ({_label(item['column'], labels)} "
                          f"{DIRECTION.get(item.get('direction'), '')}): olasılık {pct(item.get('p_cond'))}, taban "
                          f"{pct(item.get('base_rate'))}; bu adım tek başına şanstan ayrılmıyor")
+    missing = _unmeasured(result)
+    if missing:
+        sentences.append(f"Ölçülemeyen adım (örnek yetersiz): {', '.join(f'{i}.' for i in missing)}")
     return ". ".join(s.strip() for s in sentences) + "."
 
 
@@ -110,7 +115,9 @@ def allowed_numbers(result: dict, labels: dict[str, str] | None = None) -> dict[
     for key, value in _walk(parts):
         if not _ok(value):
             continue
-        if key in ("quantile",) or key in PERCENT_KEYS:
+        if key == "lift":  # yol olasılığı ile taban oranın farkı (puan)
+            percent.add(abs(value) * 100)
+        elif key in ("quantile",) or key in PERCENT_KEYS:
             percent.add(value * 100)
             decimal.add(value)
         elif key in DECIMAL_KEYS:
@@ -122,30 +129,45 @@ def allowed_numbers(result: dict, labels: dict[str, str] | None = None) -> dict[
         elif float(value).is_integer():
             integer.add(float(value))
     integer.update(float(i) for i in range(1, len(result["spec"]["steps"]) + 2))
+    for token in NUMBER.findall(str(result.get("reason") or "")):  # hükmün nedenindeki sayılar (n < 30, p ≥ 0.05)
+        raw = token.lstrip("%")
+        if "," in raw or (raw.count(".") == 1 and not re.fullmatch(r"[1-9]\d{0,2}\.\d{3}", raw)):
+            decimal.add(float(raw.replace(",", ".")))
+        else:
+            integer.add(float(raw.replace(".", "")))
     for column in [result["spec"]["cause"]["column"], *(s["column"] for s in result["spec"]["steps"])]:
         integer.update(float(n) for n in re.findall(r"\d+", _label(column, labels) + " " + column))
     return {"percent": percent, "decimal": decimal, "integer": integer}
 
 
-def _matches(token: str, allowed: dict[str, set[float]]) -> bool:
-    has_percent = token.startswith("%")
-    raw = token.lstrip("%").replace(",", ".")
+def _matches(token: str, allowed: dict[str, set[float]], percent_word: bool = False) -> bool:
+    """Yüzde (% ya da "yüzde"/"puan" ile) sadece yüzde kümesine, düz tam sayı sadece tam sayılara, düz ondalık sadece
+    p/q değerlerine bakar: "16 olay" %15,9'a yakın diye kabul edilmez."""
+    raw = token.lstrip("%")
+    if re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3})+", raw):  # binlik ayraçlı tam sayı
+        raw = raw.replace(".", "")
+    raw = raw.replace(",", ".")
     value = float(raw)
     fractional = "." in raw
-    tolerance = 0.051 if fractional else 0.5  # yuvarlanmış yüzde (%15,9 ya da %16)
-    if any(abs(value - p) <= tolerance for p in allowed["percent"]):
-        return True
-    if has_percent:
-        return False
-    if fractional and any(abs(value - d) <= 0.0006 or (value < 1 and abs(value - d) <= 0.0051)
-                          for d in allowed["decimal"]):
-        return True
-    return not fractional and value in allowed["integer"]
+    if token.startswith("%") or percent_word:
+        tolerance = 0.051 if fractional else 0.5  # yuvarlanmış yüzde (%15,9 ya da %16)
+        return any(abs(value - p) <= tolerance for p in allowed["percent"])
+    if fractional:
+        return any(abs(value - d) <= 0.0006 or (value < 1 and abs(value - d) <= 0.0051) for d in allowed["decimal"])
+    return value in allowed["integer"]
 
 
 def unknown_numbers(text: str, allowed: dict[str, set[float]]) -> list[str]:
     """Metinde geçen ama motor sonucunda olmayan sayılar (yazıldıkları gibi)."""
-    return [token for token in NUMBER.findall(text or "") if not _matches(token, allowed)]
+    text = text or ""
+    unknown = []
+    for match in NUMBER.finditer(text):
+        before = text[max(0, match.start() - 7):match.start()].lower()
+        after = text[match.end():match.end() + 6].lower()
+        percent_word = "yüzde" in before or after.lstrip().startswith("puan")
+        if not _matches(match.group(), allowed, percent_word):
+            unknown.append(match.group())
+    return unknown
 
 
 # --- Gemini açıklaması ----------------------------------------------------------------------------------------------
@@ -158,6 +180,7 @@ def facts(result: dict, labels: dict[str, str] | None = None) -> dict:
     def period(part: dict) -> dict:
         d = part["direct"]
         return {"olay": d.get("n"), "yol_olasiligi": pct(d.get("p_chain")), "taban_oran": pct(d.get("base_rate")),
+                "fark_puan": pct(d.get("lift")),
                 "adimlarin_carpimi": pct(part.get("markov", {}).get("p_chain")), "sans_p": dec(d.get("p_value")),
                 "adimlar": [{"adim": i + 1, "seri": _label(s["column"], labels), "olasilik": pct(s.get("p_cond")),
                              "taban": pct(s.get("base_rate")), "olay": s.get("n"), "p": dec(s.get("p_value"))}
@@ -179,7 +202,8 @@ def build_prompt(result: dict, labels: dict[str, str] | None = None) -> str:
 cümlede anlat. Kurallar:
 - Sadece aşağıdaki sayıları kullan; yeni sayı, yıl, tarih ya da tahmin yazma (cevaptaki her sayı denetlenir, listede
   olmayan sayı varsa açıklaman gösterilmez).
-- "Yol olasılığı" ile "taban oran" farkını anlat: neden olduğunda zincir her zamankinden ne kadar sık gerçekleşti.
+- "Yol olasılığı" ile "taban oran" farkını anlat: neden olduğunda zincir her zamankinden ne kadar sık gerçekleşti
+  (farkı "fark_puan" ile ver; oran, kat ya da yeni yüzde hesaplama). Yüzdeleri % işaretiyle, sayıları ayraçsız yaz.
 - Hükmü ve en zayıf adımı söyle. Öngörü gücünün nedensellik olmadığını hatırlat.
 - Geçmişte yaşanmış olayları ezberden anlatma; yatırım tavsiyesi verme, al/sat deme.
 

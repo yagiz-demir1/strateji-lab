@@ -122,7 +122,10 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         return {column: label for items in guide.values() for column, label in items}
 
     def with_summary(result: dict, names: dict[str, str]) -> dict:
-        result["summary"] = explain.summary(result, names)
+        try:
+            result["summary"] = explain.summary(result, names)
+        except (KeyError, TypeError, ValueError, IndexError):  # özet yazılamazsa ölçülen sonuç yine gösterilir
+            result["summary"] = None
         return result
 
     @app.get("/api/causal/status")
@@ -171,14 +174,14 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         try:
             result = propose.propose(panel, body.request, ask, register(), forward_log(), count=body.count,
                                      symbols=work.symbols)
-            names = labels(panel)
-            for item in result["chains"]:
-                with_summary(item, names)
-            return result
         except HTTPException:
             raise
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur
             raise HTTPException(502, f"Gemini: {error}") from None
+        names = labels(panel)
+        for item in result["chains"]:
+            with_summary(item, names)
+        return result
 
     @app.post("/api/causal/question")
     def causal_question(body: QuestionBody, request: Request) -> dict:

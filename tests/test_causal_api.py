@@ -117,6 +117,7 @@ def test_search_propose_forward_sharp_and_relation(setup):
     proposed = client.post("/api/causal/propose", json={"request": "Petrol bankaları nasıl etkiler?"}).json()
     assert len(asked) == 1 and "close:B1.IS" not in asked[0]
     assert len(proposed["chains"]) == 1 and proposed["chains"][0]["contaminated"] is True
+    assert all("Hüküm" in item["summary"] for item in proposed["chains"])  # G-154: öneri sonucu da özet taşır
     fwd = client.get("/api/causal/forward").json()["rows"]
     assert len(fwd) == 1 and fwd[0]["status"] == "bekliyor"  # başlangıç gelecekte: henüz olay yok
     moves = client.post("/api/causal/sharp", json={"column": sectors.column("BIST/Enerji"),

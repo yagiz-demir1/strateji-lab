@@ -56,6 +56,24 @@ def test_number_check_accepts_rounded_engine_numbers_and_rejects_invented_ones()
     assert explain.unknown_numbers("Olasılık %73, 500 olayda.", allowed) == ["%73", "500"]
 
 
+def test_number_check_handles_thousands_differences_reasons_and_bare_integers():
+    result = _result("belirsiz", "bulma döneminde örnek yetersiz (n < 30)")
+    for period in ("discovery", "confirmation"):
+        result[period]["direct"]["lift"] = result[period]["direct"]["p_chain"] - result[period]["direct"]["base_rate"]
+    allowed = explain.allowed_numbers(result, LABELS)
+    assert explain.unknown_numbers("2.000 olayda, taban orandan 5,7 puan fazla; örnek 30'dan az.", allowed) == []
+    assert explain.unknown_numbers("yüzde 15,9 oranında", allowed) == []
+    assert explain.unknown_numbers("16 olayda gerçekleşti", allowed) == ["16"]  # %15,9'a yakın ama sayı uydurma
+
+
+def test_summary_mentions_unmeasured_step_without_calling_it_weakest():
+    result = _result()
+    result["discovery"]["steps"][0].update({"p_value": None, "p_cond": None, "base_rate": None, "n": 0})
+    text = explain.summary(result, LABELS)
+    assert "Ölçülemeyen adım" in text and "1." in text
+    assert "En zayıf halka 2. adım" in text
+
+
 def test_explain_returns_checked_text_or_rejects_invented_numbers():
     prompts = []
 
