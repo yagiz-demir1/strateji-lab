@@ -122,6 +122,10 @@ def test_causal_question_fills_builder_draws_diagram_and_remembers_strong_model(
     assert diagram.locator(".nd-dugum").count() == 3 and diagram.locator(".nd-ok").count() == 2
     text = diagram.text_content()
     assert "Enerji" in text and "Banka" in text and "n=" in text and "taban" in text
+    summary = app.page.inner_text("#nd-sonuc .nd-ozet")  # G-154: kartın altında kısa özet (yapay zekasız)
+    assert "2000–2017" in summary and "Hüküm" in summary and "her zamanki oran" in summary
+    app.page.click("#nd-sonuc .nd-anlat")
+    app.page.wait_for_function("() => document.querySelector('#nd-sonuc .nd-aciklama').textContent.includes('Sahte açıklama')")
 
     app.page.check("#nd-guclu")
     app.open()  # sayfayı yeniden yükler

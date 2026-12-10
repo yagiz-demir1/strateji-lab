@@ -117,6 +117,7 @@ def test_search_propose_forward_sharp_and_relation(setup):
     proposed = client.post("/api/causal/propose", json={"request": "Petrol bankaları nasıl etkiler?"}).json()
     assert len(asked) == 1 and "close:B1.IS" not in asked[0]
     assert len(proposed["chains"]) == 1 and proposed["chains"][0]["contaminated"] is True
+    assert all("Hüküm" in item["summary"] for item in proposed["chains"])  # G-154: öneri sonucu da özet taşır
     fwd = client.get("/api/causal/forward").json()["rows"]
     assert len(fwd) == 1 and fwd[0]["status"] == "bekliyor"  # başlangıç gelecekte: henüz olay yok
     moves = client.post("/api/causal/sharp", json={"column": sectors.column("BIST/Enerji"),
@@ -198,3 +199,36 @@ def test_question_translates_to_a_chain_with_the_named_stock_and_strong_model(tm
     other = client.post("/api/causal/question", json={"question": "Petrol düşerse B1?"},
                         headers={"origin": "http://evil.example"})
     assert other.status_code == 403
+
+
+def test_chain_result_has_summary_and_explain_checks_numbers(tmp_path, monkeypatch):
+    """G-154: zincir sonucu kısa özet taşır; açıklama sayı denetiminden geçmezse gösterilmez ve deneme sayılmaz."""
+    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
+    work = workspace.Workspace(symbols=SYMBOLS, read_daily=read_daily, prefetch=lambda names: None, root=tmp_path)
+    answers = {"text": ""}
+    calls = []
+
+    def ask_factory(strong=False):
+        def ask(prompt):
+            calls.append((strong, prompt))
+            return answers["text"]
+        return ask
+
+    app = FastAPI()
+    register_causal_routes(app, work=work, check_own_page=check_own_page, ask_factory=ask_factory)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    work.build()
+    result = client.post("/api/causal/chain", json={"spec": SPEC}).json()
+    assert "2000–2017" in result["summary"] and "Hüküm" in result["summary"]
+    assert str(result["discovery"]["direct"]["n"]) in result["summary"]
+    trials_before = client.get("/api/causal/status").json()["trials"]
+
+    answers["text"] = "Petrol sert düştüğünde zincir her zamankinden sık gerçekleşti."
+    good = client.post("/api/causal/explain", json={"result": result}).json()
+    assert good["text"].startswith("Petrol") and good["rejected"] is None and calls[-1][0] is False
+    assert "SADE DİLLE" in calls[-1][1]
+    answers["text"] = "Bu zincir %73 ihtimalle tutar."
+    bad = client.post("/api/causal/explain", json={"result": result, "strong": True}).json()
+    assert bad["text"] is None and "%73" in bad["rejected"] and calls[-1][0] is True
+    assert client.get("/api/causal/status").json()["trials"] == trials_before  # açıklama deneme değildir
+    assert client.post("/api/causal/explain", json={"result": {"spec": {}}}).status_code == 400

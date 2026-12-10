@@ -221,6 +221,7 @@ export const fetchCausalColumns = (stocks = false) => getJson(`/api/causal/colum
 export const testCausalChain = (spec, label) => sendJson('POST', '/api/causal/chain', { spec, label });
 export const searchCausal = (body) => sendJson('POST', '/api/causal/search', body);
 export const proposeCausal = (request, count, strong = false) => sendJson('POST', '/api/causal/propose', { request, count, strong });
+export const explainCausalResult = (result, strong = false) => sendJson('POST', '/api/causal/explain', { result, strong });
 export const askCausalQuestion = (question, strong = false) => sendJson('POST', '/api/causal/question', { question, strong });
 export const fetchCausalTrials = () => getJson('/api/causal/trials');
 export const fetchCausalForward = () => getJson('/api/causal/forward');

@@ -188,6 +188,8 @@ def fake_causal_ask(prompt: str) -> str:
     import json
     import re
 
+    if "SADE DİLLE" in prompt:  # sonuç açıklaması (G-154): sayı içermeyen sahte metin denetimden geçer
+        return "Sahte açıklama: neden olduğunda zincir her zamankinden sık gerçekleşti."
     sectors = re.findall(r"- (close:sektor:[^ ]+) ", prompt)[:2]
     chain = {"mechanism": "Sahte mekanizma: petrol düşünce sektörler etkilenir",
              "cause": {"column": "close:BZ=F", "direction": "down"},
