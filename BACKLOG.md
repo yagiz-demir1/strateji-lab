@@ -285,6 +285,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-157: KAP şirket bildirimleri başlık kaynağı (`data/kap.py`, Yağız 10.12)
+
+**Hedef:** İzlenen BIST hisselerinin KAP bildirimleri haber arşivine başlık, bağlantı ve zaman olarak girsin; KAP sık sorguyu engellediği için çalışma başına tek istek; sert hareket ve ters vaka açıklamasında sadece o şirketin kendi hareketine aday olsun.
+
+**Bitme şartı (test):** (`tests/test_kap.py`)
+- Tek istek (son 2 gün), sadece izlenen semboller, başlık "SEMBOL Konu: özet" (kısaltılmış), bağlantı `/tr/Bildirim/<no>`, İstanbul saati → UTC
+- Liste olmayan cevap hata verir
+- `kap` kaynağı kayıtlı, tür `sirket`, varsayılan okumada yok
+- KAP başlığı (".IS" olmadan) sadece kendi hissesine aday; endekse ve başka hisseye değil
+
+**Dokunulacak dosyalar:** `src/vela/data/{kap.py,news.py}`, `src/vela/causal/sharp.py`, testler; vela-veri `sirket-bildirimleri.yml`
+
+**Kapsam dışı:** Bildirim metni ve ekleri, fon bildirimleri, uygulamanın kendi "Başlıkları güncelle" düğmesinde KAP.
+
 ## [x] G-156: İlişkiye rağmen ters giden hareketin sebebini arama (`causal/sharp.py`, `causal/chain.py`, Yağız 10.12)
 
 **Hedef:** Zincir olayı oldu ama yol bir adımda koptuysa (düğüm beklenen yönün tersine gittiyse), kopan adımın penceresinde ne olduğunu göster: bilinen nedenler (takvim, faiz, sürücüler), öteki serilerin sert hareketleri, o aralığın başlıkları (isteğe bağlı Gemini etiketi). Hakem motor: bir etken o adımda kopan vakalarda, yolun tuttuğu vakaların aynı adımındaki pencerelerden belirgin daha sık değilse "sebep olabilir" denmez.

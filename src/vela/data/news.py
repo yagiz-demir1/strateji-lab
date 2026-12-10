@@ -67,6 +67,7 @@ class Source:
     url: str = ""
     reader: Callable[[Fetch], list[dict]] | None = None
     default: bool = True  # False: sadece açıkça istenince okunur (`--kaynak`; çok istek atan kaynaklar)
+    allow_empty: bool = False  # True: boş sonuç hata değil (izlenen şirketlerin bildirimi olmayan hafta sonu, tatil)
 
     def read(self, fetch: Fetch) -> list[dict]:
         raw = self.reader(fetch) if self.reader else parse_feed(fetch(self.url))
@@ -114,6 +115,14 @@ def _sec_reader(fetch: Fetch) -> list[dict]:
     return sec_edgar.read(fetch)
 
 
+def _kap_reader(fetch: Fetch) -> list[dict]:
+    """KAP POST ister (`fetch` GET'tir, kullanılmaz); tek istek, `data/kap.py`. Ağsız denemede `kap.default_post`
+    değiştirilmeli (yoksa `sources=["kap"]` gerçek istek atar)."""
+    from vela.data import kap
+
+    return kap.read()
+
+
 def has_kind(kind: str) -> bool:
     return any(source.kind == kind for source in SOURCES.values())
 
@@ -135,7 +144,10 @@ for _source in (
     register(_source)
 # ABD şirket bildirimleri (KAP'ın ABD karşılığı): ~170 şirket = ~170 istek; ayrı ve seyrek çalışır (`--kaynak sec_edgar`).
 register(Source("sec_edgar", "ABD şirket bildirimleri (SEC EDGAR: 8-K, 10-Q, 10-K, 6-K)", "US", kind="sirket",
-                max_quiet_days=7, reader=_sec_reader, default=False))
+                max_quiet_days=7, reader=_sec_reader, default=False, allow_empty=True))
+# Türkiye şirket bildirimleri: KAP sık sorguyu engeller; çalışma başına tek istek, ayrı ve seyrek (`--kaynak kap`).
+register(Source("kap", "KAP şirket bildirimleri (izlenen BIST hisseleri)", "TR", kind="sirket",
+                max_quiet_days=10, reader=_kap_reader, default=False, allow_empty=True))
 
 XML_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
 
@@ -307,7 +319,7 @@ def run(path: str | Path, *, fetch: Fetch | None = None, now: str | None = None,
             failed[code] = f"{type(error).__name__}: {error}"[:300]
             continue
         counts[code] = len(items)
-        if not items:  # akış okundu ama hiç başlık çıkmadı: biçim değişmiş olabilir, sessiz kalmasın
+        if not items and not SOURCES[code].allow_empty:  # akış okundu ama hiç başlık çıkmadı: biçim değişmiş olabilir, sessiz kalmasın
             failed[code] = "akışta okunabilen başlık yok"
             continue
         found.extend({"source": code, **item} for item in items)
