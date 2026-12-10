@@ -76,7 +76,10 @@ class Source:
             title, url = _clean_title(str(item.get("title") or "")), str(item.get("url") or "").strip()
             if title and url.startswith(("https://", "http://")):
                 published = str(item.get("published_utc") or "")
-                items.append({"title": title, "url": url, "published_utc": _utc(published) if published else ""})
+                row = {"title": title, "url": url, "published_utc": _utc(published) if published else ""}
+                if item.get("key"):  # bağlantısı ortak olan kaynak (ör. NSM: sadece ana sayfa) satırı kendi anahtarıyla ayırır
+                    row["key"] = str(item["key"])[:200]
+                items.append(row)
         return items
 
 
@@ -123,6 +126,13 @@ def _kap_reader(fetch: Fetch) -> list[dict]:
     return kap.read()
 
 
+def _nsm_reader(fetch: Fetch) -> list[dict]:
+    """FCA NSM POST ister (`fetch` kullanılmaz); `data/nsm.py`. Ağsız denemede `nsm.default_post` değiştirilmeli."""
+    from vela.data import nsm
+
+    return nsm.read()
+
+
 def has_kind(kind: str) -> bool:
     return any(source.kind == kind for source in SOURCES.values())
 
@@ -148,6 +158,9 @@ register(Source("sec_edgar", "ABD şirket bildirimleri (SEC EDGAR: 8-K, 10-Q, 10
 # Türkiye şirket bildirimleri: KAP sık sorguyu engeller; çalışma başına tek istek, ayrı ve seyrek (`--kaynak kap`).
 register(Source("kap", "KAP şirket bildirimleri (izlenen BIST hisseleri)", "TR", kind="sirket",
                 max_quiet_days=10, reader=_kap_reader, default=False, allow_empty=True))
+# İngiltere şirket bildirimleri (FCA NSM): izlenen LSE hisseleri; bağlantı sadece ana sayfa (FCA kullanım şartları).
+register(Source("nsm", "İngiltere şirket bildirimleri (FCA NSM, izlenen LSE hisseleri)", "GB", kind="sirket",
+                max_quiet_days=10, reader=_nsm_reader, default=False, allow_empty=True))
 
 XML_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
 
@@ -259,11 +272,12 @@ def row_id(source: str, url: str) -> str:
 
 
 def merge(old: list[dict], new: Iterable[dict], *, now: str) -> list[dict]:
-    """Eski satırlar aynen; daha önce görülmemiş (kaynak, bağlantı) çiftleri sona eklenir."""
+    """Eski satırlar aynen; daha önce görülmemiş (kaynak, bağlantı) çiftleri sona eklenir. Satırda `key` varsa
+    bağlantı yerine o kullanılır (bütün satırları aynı bağlantıya giden kaynak)."""
     rows = list(old)
     seen = {row["id"] for row in rows}
     for item in new:
-        key = row_id(item["source"], item["url"])
+        key = row_id(item["source"], item.get("key") or item["url"])
         if key in seen:
             continue
         seen.add(key)
