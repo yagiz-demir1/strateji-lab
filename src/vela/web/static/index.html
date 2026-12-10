@@ -572,6 +572,17 @@
         <button type="button" id="nd-oner" class="dugme birincil">Öner</button>
       </div>
       <div id="nd-oneri-sonuc"></div>
+      <div class="nd-satir nd-dongu">
+        <span class="kucuk-baslik">Otomatik araştırma</span>
+        <select id="nd-dongu-tur" class="kucuk-kontrol" aria-label="Tur sayısı"><option value="1">1 tur</option><option value="2">2 tur</option><option value="3" selected>3 tur</option><option value="5">5 tur</option><option value="10">10 tur</option></select>
+        <label class="takvim-suzgec"><input type="checkbox" id="nd-dongu-hisse"> Hisseleri de dahil et</label>
+        <label class="takvim-suzgec" title="Kapalıyken ücretsiz Gemini kotası bitince döngü durur; açıkken ücretli anahtarla devam eder (ücretlidir)."><input type="checkbox" id="nd-dongu-ucretli"> Ücretsiz kota bitince ücretli anahtara geç</label>
+        <span id="nd-dongu-sayac" class="soluk-not"></span>
+        <span class="bosluk"></span>
+        <button type="button" id="nd-dongu" class="dugme birincil">Döngüyü başlat</button>
+      </div>
+      <p class="soluk-not">Aynı soruyla tur tur: Gemini önerir, motor ölçer, sonraki turda model sadece 2000–2017 sonuçlarını görüp yeniden önerir (doğrulama sonucu gösterilmez). Her öneri deneme sayılır: tur arttıkça şans düzeltmesi sertleşir. Günlük tur sınırı var. Tur başına öneri sayısı yukarıdaki seçimdir.</p>
+      <div id="nd-dongu-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="sert" hidden>
       <div class="nd-satir">

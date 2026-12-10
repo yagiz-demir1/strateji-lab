@@ -232,3 +232,43 @@ def test_chain_result_has_summary_and_explain_checks_numbers(tmp_path, monkeypat
     assert bad["text"] is None and "%73" in bad["rejected"] and calls[-1][0] is True
     assert client.get("/api/causal/status").json()["trials"] == trials_before  # açıklama deneme değildir
     assert client.post("/api/causal/explain", json={"result": {"spec": {}}}).status_code == 400
+
+
+def test_loop_rounds_respect_daily_limit_and_paid_fallback_default_off(tmp_path, monkeypatch):
+    """G-155: döngü turu; günlük sınır dolunca 429 ve model çağrılmaz; ücretli geçiş varsayılan kapalı; hisse seçimi."""
+    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
+    monkeypatch.setenv("VELA_DONGU_LIMIT", "2")
+    work = workspace.Workspace(symbols=SYMBOLS, read_daily=read_daily, prefetch=lambda names: None, root=tmp_path)
+    calls = []
+    chains = iter([
+        [{"column": sectors.column("BIST/Enerji"), "direction": "down", "lag": [1, 1]},
+         {"column": sectors.column("BIST/Banka"), "direction": "up", "lag": [1, 2]}],
+        [{"column": "close:USDTRY=X", "direction": "up", "lag": [1, 1]},
+         {"column": sectors.column("BIST/Banka"), "direction": "down", "lag": [1, 3]}],
+    ])
+
+    def ask_factory(**options):
+        def ask(prompt):
+            calls.append((options, prompt))
+            chain = {"mechanism": "Sahte döngü mekanizması", "cause": {"column": "close:BZ=F", "direction": "down"},
+                     "steps": next(chains)}
+            return "```json\n" + json.dumps([chain]) + "\n```"
+        return ask
+
+    app = FastAPI()
+    register_causal_routes(app, work=work, check_own_page=check_own_page, ask_factory=ask_factory)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    work.build()
+    assert client.get("/api/causal/loop").json() == {"used": 0, "limit": 2, "left": 2}
+    first = client.post("/api/causal/loop", json={"request": "Petrol sektörleri?"}).json()
+    assert first["round"] == 1 and first["budget"]["left"] == 1 and len(first["chains"]) == 1
+    assert "Hüküm" in first["chains"][0]["summary"]
+    assert calls[0][0] == {"paid_fallback": False} and "close:B1.IS" not in calls[0][1]
+    second = client.post("/api/causal/loop", json={"request": "Petrol sektörleri?", "stocks": True,
+                                                   "paid_fallback": True}).json()
+    assert second["round"] == 2 and calls[1][0] == {} and "close:B1.IS" in calls[1][1]
+    third = client.post("/api/causal/loop", json={"request": "Petrol sektörleri?"})
+    assert third.status_code == 429 and "sınır" in third.json()["detail"] and len(calls) == 2
+    assert client.get("/api/causal/status").json()["forward"] == 2
+    paid = client.post("/api/causal/loop", json={"request": "Petrol?", "strong": True})
+    assert paid.status_code == 400 and "ücretli" in paid.json()["detail"]  # güçlü model döngüde açık onay ister

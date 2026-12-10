@@ -226,3 +226,13 @@ def test_strong_model_unavailable_names_the_model_not_a_missing_key():
 def test_strong_model_without_paid_key_is_a_clear_error():
     with pytest.raises(QuotaExhausted, match="GEMINI_UCRETLI_API_KEY"):
         GeminiProposer({"free": FREE, "paid": None}, strong=True)
+
+
+def test_paid_fallback_can_be_turned_off():
+    """G-155: döngüde ücretsiz kota bitince ücretli anahtara geçiş varsayılan kapalı."""
+    http = FakeHttp([http_error(429, quota(True))])
+    gemini = GeminiProposer({"free": FREE, "paid": PAID}, models=["m1"], paid_model="p1", paid_fallback=False,
+                            opener=http, sleep=lambda s: None)
+    with pytest.raises(QuotaExhausted):
+        gemini.ask("soru")
+    assert len(http.requests) == 1 and all(r["key"] == FREE for r in http.requests)

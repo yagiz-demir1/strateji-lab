@@ -315,18 +315,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Otomatik döngü (G-155), açıklamayı kaydetmek.
 
-## [ ] G-155: Nedensellik otomatik araştırma döngüsü (Yağız 10.12, yapay zeka 3. paket)
+## [x] G-155: Nedensellik otomatik araştırma döngüsü (`causal/loop.py`, Yağız 10.12, yapay zeka 3. paket)
 
-**Hedef:** Gemini öner → motor ölç → sadece bulma dönemi sonucunu görüp yeniden öner; günlük tur sınırıyla.
+**Hedef:** Gemini öner → motor ölç → model sadece bulma dönemi sonuçlarını görüp yeniden önersin; tur tur, günlük tur sınırıyla; ücretsiz kota bitince ücretli anahtara geçiş varsayılan kapalı; isteğe bağlı hisse.
 
-**Bitme şartı (test):**
-- Günlük tur sınırı aşılmaz; ücretli anahtara geçiş varsayılan kapalı
-- Modele hiçbir turda doğrulama dönemi sonucu verilmez; her ölçülen öneri deneme kaydına ve ileri kayda girer
-- İsteğe bağlı hisse seçeneği (varsayılan kapalı)
+**Bitme şartı (test):** (`tests/test_causal_loop.py`, `tests/test_research_gemini.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- Günlük tur sınırı (`VELA_DONGU_LIMIT`, varsayılan 10) aşılmaz; ertesi gün sıfırlanır; sınır dolunca tur çalışmaz ve model çağrılmaz
+- İkinci turun isteminde birinci turun bulma p'si var; doğrulama p'si ve hüküm yok
+- Her ölçülen öneri deneme kaydına (`gemini`) ve ileri kayda girer
+- `GeminiProposer(paid_fallback=False)` ücretsiz kota bitince ücretli anahtara geçmez; uç nokta varsayılanı kapalı
+- Hisse seçeneği kapalıyken istemde hisse yok, açıkken var
+- Sayfada döngü seçilen tur sayısı kadar çalışır, her tur ayrı başlıkla yazılır, "Durdur" sonraki turu başlatmaz
 
-**Dokunulacak dosyalar:** `src/vela/causal/loop.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/js/causal.js`, testler
+**Dokunulacak dosyalar:** `src/vela/causal/loop.py`, `src/vela/research/gemini.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,css/app.css,js/causal.js,js/api.js}`, testler, `tests/tarayici/sunucu.py`
 
-**Kapsam dışı:** Zamanlanmış (gece) çalışma.
+**Kapsam dışı:** Zamanlanmış (gece) çalışma, başka yapay zeka sağlayıcısı.
 
 ## [x] G-152: ABD şirket bildirimleri (SEC EDGAR) başlık kaynağı (`data/sec_edgar.py`, Yağız 09.12)
 

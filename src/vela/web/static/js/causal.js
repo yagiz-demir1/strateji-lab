@@ -2,7 +2,7 @@
 // Hesap sunucuda (vela.causal); sayfa tabloyu hazırlatır, zinciri kurdurur ve sonuçları okunur biçimde yazar.
 
 import {
-  askCausalQuestion, buildCausalTable, explainCausalResult, compareCausalRelation, explainSharpMoves, fetchCausalColumns, fetchCausalForward,
+  askCausalQuestion, buildCausalTable, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, fetchCausalColumns, fetchCausalForward,
   fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
@@ -22,6 +22,8 @@ let sectorGroups = []; // arama ve sert hareket: hisse yok
 let poll = null;
 let lastBuiltAt = null;
 let reportedError = null;
+let looping = false; // otomatik araştırma döngüsü (G-155) sürüyor mu
+let stopLoop = false;
 
 const pct = (value, digits = 1) => (value === null || value === undefined || Number.isNaN(value)
   ? '–' : `${value < 0 ? '−' : ''}%${Math.abs(value * 100).toFixed(digits).replace('.', ',')}`);
@@ -403,15 +405,80 @@ async function runPropose() {
   if (question.length < 3) { setStatus('Bir soru yaz.', 'hata'); return; }
   await run($('nd-oner'), 'Gemini zincir öneriyor, motor ölçüyor…', async () => {
     const result = await proposeCausal(question, Number($('nd-oneri-sayi').value), strong());
-    const nodes = result.chains.map(resultCard);
-    if (!nodes.length) nodes.push(element('p', 'soluk-not', 'Ölçülen öneri yok.'));
-    if (result.rejected.length) {
-      const list = element('ul', 'soluk-not nd-reddedilen');
-      list.append(...result.rejected.map((item) => element('li', '', item.reason)));
-      nodes.push(element('span', 'kucuk-baslik', 'Ölçülmeyen öneriler (deneme sayılmadı)'), list);
-    }
-    $('nd-oneri-sonuc').replaceChildren(element('p', 'soluk-not', result.note), ...nodes);
+    $('nd-oneri-sonuc').replaceChildren(element('p', 'soluk-not', result.note), ...proposalNodes(result));
   });
+}
+
+function proposalNodes(result) {
+  const nodes = result.chains.map(resultCard);
+  if (!nodes.length) nodes.push(element('p', 'soluk-not', 'Ölçülen öneri yok.'));
+  if (result.rejected.length) {
+    const list = element('ul', 'soluk-not nd-reddedilen');
+    list.append(...result.rejected.map((item) => element('li', '', item.reason)));
+    nodes.push(element('span', 'kucuk-baslik', 'Ölçülmeyen öneriler (deneme sayılmadı)'), list);
+  }
+  return nodes;
+}
+
+function showBudget(budget) {
+  $('nd-dongu-sayac').textContent = `Bugün ${budget.used}/${budget.limit} tur`;
+}
+
+async function refreshBudget() {
+  try { showBudget(await fetchCausalLoop()); } catch { /* tablo yokken sayaç boş kalır */ }
+}
+
+// Otomatik araştırma döngüsü (G-155): turlar tek tek istenir; "Durdur" sonraki turu başlatmaz.
+async function runLoop() {
+  const button = $('nd-dongu');
+  if (looping) {
+    stopLoop = true;
+    button.textContent = 'Durduruluyor…';
+    button.disabled = true;
+    return;
+  }
+  const question = $('nd-soru').value.trim();
+  if (question.length < 3) { setStatus('Bir soru yaz.', 'hata'); return; }
+  const rounds = Number($('nd-dongu-tur').value);
+  looping = true;
+  stopLoop = false;
+  button.textContent = 'Durdur';
+  const box = $('nd-dongu-sonuc');
+  box.replaceChildren();
+  let failed = false;
+  let done = 0;
+  let limitHit = false;
+  try {
+    for (let index = 1; index <= rounds && !stopLoop && !limitHit; index += 1) {
+      setStatus(`Otomatik araştırma: tur ${index}/${rounds} (Gemini öneriyor, motor ölçüyor)…`, 'calisiyor');
+      let result;
+      try {
+        result = await runCausalLoopRound({
+          request: question, count: Number($('nd-oneri-sayi').value), strong: strong(),
+          paid_fallback: $('nd-dongu-ucretli').checked, stocks: $('nd-dongu-hisse').checked,
+        });
+      } catch (error) {
+        setStatus(error.message, 'hata');
+        failed = true;
+        break;
+      }
+      showBudget(result.budget);
+      box.append(element('span', 'kucuk-baslik nd-tur', `Tur ${index} · bugünün ${result.round}. turu`), ...proposalNodes(result));
+      done = index;
+      limitHit = result.budget.left === 0 && index < rounds;
+    }
+  } finally {
+    looping = false;
+    button.textContent = 'Döngüyü başlat';
+    button.disabled = false;
+    if (!failed) {
+      if (limitHit) setStatus(`Günlük tur sınırı doldu: ${done} tur yapıldı.`, 'bilgi');
+      else if (done < rounds) setStatus(`Döngü durduruldu: ${done}/${rounds} tur yapıldı.`, 'bilgi');
+      else setStatus('', 'bos');
+    }
+    refreshBudget();
+    refreshStatus();
+  }
 }
 
 function causesText(move) {
@@ -511,7 +578,7 @@ async function refreshStatus() {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
   }
-  for (const id of ['nd-test', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim']) $(id).disabled = !status.ready || status.building;
+  for (const id of ['nd-test', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {
     poll = setInterval(async () => {
       const next = await refreshStatus();
@@ -539,6 +606,7 @@ function selectSection(name) {
   }
   for (const part of document.querySelectorAll('#nedensellik .nd-bolum')) part.hidden = part.dataset.bolum !== name;
   if (name === 'kayit') loadRecords();
+  if (name === 'gemini') refreshBudget();
 }
 
 export function setupCausalPage() {
@@ -550,6 +618,7 @@ export function setupCausalPage() {
   $('nd-ara').addEventListener('click', runSearch);
   $('nd-oner').addEventListener('click', runPropose);
   $('nd-sor').addEventListener('click', askQuestion);
+  $('nd-dongu').addEventListener('click', runLoop);
   $('nd-neden').addEventListener('change', () => { $('nd-neden').dataset.quantile = ''; $('nd-neden').dataset.window = ''; });
   $('nd-sor-metin').addEventListener('keydown', (event) => { if (event.key === 'Enter') askQuestion(); });
   try { $('nd-guclu').checked = localStorage.getItem(STRONG_KEY) === '1'; } catch { /* saklama kapalı */ }
