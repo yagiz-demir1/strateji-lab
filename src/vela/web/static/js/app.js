@@ -38,6 +38,7 @@ import { setupForwardPage } from './forward.js';
 import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
 import { setupCustomIndicatorEditor } from './custom-indicators.js';
+import { setupSettings, versionText } from './settings.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
 
 const UP = '#26a69a';
@@ -376,6 +377,7 @@ async function start() {
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
     setupCustomIndicatorEditor(); // 06.12: kendi göstergesi
+    setupSettings(); // 10.12: Ayarlar düğmesi
   } catch (error) {
     console.error('Start error', error);
     setStatus('Başlatma hatası: ' + error.message, true);
@@ -399,11 +401,5 @@ async function start() {
 start();
 
 // Kurulu sürüm (06.12): ekranın altında. ZIP kurulumu açılışta kendini günceller (araclar/guncelle.py).
-function versionText(info) {
-  if (!info?.sha) return 'Vela · sürüm bilinmiyor';
-  const date = info.date ? info.date.split('-').reverse().join('.') : '';
-  return `Vela · sürüm ${date} (${info.sha})`.replace(' ()', '');
-}
-
 fetchVersion().then((info) => { $('surum').textContent = versionText(info) + ' · '; })
   .catch(() => { $('surum').textContent = ''; });

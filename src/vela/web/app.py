@@ -97,6 +97,7 @@ from vela.web.scan_api import register_scan_routes
 from vela.web.strategies_api import register_strategy_routes
 from vela.web.sweep_api import register_sweep_routes
 from vela.web.version import installed_version
+from vela.web import version as version_module
 from vela.validation.sharpe_test import sharpe_diff_test
 import vela.ui.drawings as drawings
 import vela.ui.watchlists as watchlists
@@ -472,6 +473,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     def version() -> dict:
         """Kurulu sürüm (06.12): ekranın altında gösterilir."""
         return installed_version()
+
+    @app.get("/api/guncelleme")
+    def update_check() -> dict:
+        """Ayarlar → Hakkında (10.12): GitHub'da yeni Vela.exe sürümü var mı."""
+        return version_module.update_status()
 
     @app.get("/api/symbols")
     def symbols() -> list[dict]:

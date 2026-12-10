@@ -46,3 +46,28 @@ def installed_version(root: Path | None = None) -> dict:
         except (OSError, subprocess.SubprocessError, IndexError):
             pass
     return {"sha": None, "date": None, "source": None}
+
+
+def _fetch_json(url: str) -> dict:
+    import urllib.request
+
+    request = urllib.request.Request(url, headers={"User-Agent": "Vela", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(request, timeout=10) as response:
+        return json.loads(response.read())
+
+
+def update_status(fetch_json=_fetch_json) -> dict:
+    """Ayarlar → "Güncellemeleri denetle" (10.12). {"durum": "yeni", "surum": etiket} | "guncel" | "ulasilamadi" |
+    "kaynak" (Vela.exe değil: kaynak kurulum `araclar/guncelle.py` ile güncellenir; GitHub'a sorulmaz).
+    Yeni sürüm burada indirilmez: Vela.exe açılışta kendini günceller (`masaustu.run_app`)."""
+    bundle = bundle_root()
+    if bundle is None:
+        return {"durum": "kaynak"}
+    from vela.web import masaustu_guncelle as mg
+
+    try:
+        release = fetch_json(mg.RELEASES_URL)
+    except Exception:
+        return {"durum": "ulasilamadi"}
+    found = mg.check_for_update(mg.bundle_version(bundle), lambda url: release, mg.bundle_built_at(bundle))
+    return {"durum": "yeni", "surum": found["tag"]} if found else {"durum": "guncel"}

@@ -298,6 +298,42 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Alarm hesabı ve API'si; karma testinin hesabı; kod içi adlar (`portfoy`, `portfolio`); Toplu testteki "portföy özeti" yazısı.
 
+## [x] G-161: Ayarlar → Hakkında: sürüm ve güncellemeleri denetle (Yağız 10.12)
+
+**Hedef:** Ayarlar penceresinde kurulu sürüm görünsün; düğmeyle GitHub'da yeni Vela.exe sürümü olup olmadığı denetlensin.
+
+**Bitme şartı (test):** (`tests/test_guncelleme_denetle.py`, `tests/tarayici/test_ayarlar.py`)
+- Yeni sürüm "yeni" + etiket; aynı ya da daha eski sürüm "guncel"; GitHub'a ulaşılamazsa "ulasilamadi" (güncel denmez); kaynak kurulumda GitHub'a sorulmaz ("kaynak")
+- `GET /api/guncelleme`; pencerede sürüm yazısı ve düğmeye basınca sonuç cümlesi
+
+**Dokunulacak dosyalar:** `src/vela/web/{version.py,app.py}`, `src/vela/web/static/{index.html,css/app.css,js/app.js,js/api.js,js/settings.js}`, testler
+
+**Kapsam dışı:** Uygulama içinden indirip kurmak (Vela.exe açılışta kendini günceller).
+
+## [x] G-159: Ayarlar düğmesi ve penceresi: Çıkış, dil menüsü (Yağız 10.12)
+
+**Hedef:** Üst çubuğun sağında ("özel çalışma alanı"nın sağı) içi boş dişli simgeli düğme bir Ayarlar penceresi açsın; pencerede dil menüsü ve masaüstü uygulamasını kapatan Çıkış düğmesi olsun.
+
+**Bitme şartı (test):** (`tests/tarayici/test_ayarlar.py`, `tests/test_masaustu_cikis.py`)
+- Düğme `.kullanici`'nin hemen sağında ve çubuğun sonunda; simge kontur (fill none, stroke 2), dişli + delik; dar ekranda da görünür
+- Düğme pencereyi açar; Kapat ve Esc kapatır
+- Çıkış tarayıcıda gizli; pywebview penceresinde görünür ve `api.cikis`'i çağırır; Python tarafı sunucuyu durdurup pencereyi kapatır
+- Dil menüsü: Türkçe seçili, English seçilemez (çeviri G-160)
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/app.js,js/settings.js}`, `src/vela/web/masaustu.py`, testler
+
+**Kapsam dışı:** Metinlerin çevirisi (G-160), başka ayarlar (tema, veri güncelleme, saat, hakkında: G-161…G-164).
+
+## [ ] G-160: Arayüzü İngilizceye çevirme (taslak, Yağız 10.12: diller Türkçe + İngilizce; ajan almaz, parçalara bölünecek)
+
+**Hedef:** Ayarlar → Dil'den English seçilince arayüz metinleri İngilizce görünsün; seçim saklansın.
+
+**Bitme şartı (test):** Parçalara bölünürken yazılacak. Kabaca: `index.html` (~900 satır), JS metinleri (~560), sunucu mesajları (~340); 4–6 öneri.
+
+**Dokunulacak dosyalar:** Bölünürken belirlenecek.
+
+**Kapsam dışı:** Üçüncü bir dil; veri kaynaklarından gelen başlıklar (haber, bildirim) çevrilmez.
+
 ## [x] G-158: İngiltere şirket bildirimleri (FCA NSM) başlık kaynağı (`data/nsm.py`, Yağız 10.12)
 
 **Hedef:** İzlenen LSE hisselerinin FCA NSM bildirimleri haber arşivine başlık ve zaman olarak girsin; az istek; FCA kullanım şartları gereği bağlantı sadece ana sayfa; sert hareket ve ters vaka açıklamasında sadece o şirketin kendi hareketine aday olsun.
