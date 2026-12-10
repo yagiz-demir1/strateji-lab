@@ -285,6 +285,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-166: Strateji çubuğunu sadeleştirme (Yağız 10.12)
+
+**Hedef:** Strateji panelinin üst çubuğu 15 öğeden 7'ye insin, tek satırda kalsın; hiçbir özellik kaybolmasın.
+
+**Bitme şartı (test):** (`tests/tarayici/test_sekme_ayarlari.py` ve güncellenen panel testleri)
+- Sekmeler Kod, Sonuç, Kayıtlılar, Alarm, Durum, "Diğer ▾" (Toplu test, Tarama, Strateji karması, Karşılaştır…); İşlemler Sonuç'un içinde; Alarm Durum'un solunda kalır (G-165)
+- Dönem, Maliyet, Varsayımlar, Risk "⚙ <özet> ▾" menüsünde; özet dönem, maliyet ve risk değişince güncellenir; test yapmayan sekmede menü yok
+- Çubuk yüksekliği < 50 px (tek satır)
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/strategy.js}`, `tests/tarayici/{sayfa.py,test_sekme_ayarlari.py,test_strateji_paneli.py,test_risk_paneli.py,test_strateji_karsilastirma.py,test_portfoy_testi.py,test_rejim_bolgeleri.py,test_strateji_kurma.py}`
+
+**Kapsam dışı:** Sekmelerin içerikleri.
+
 ## [x] G-165: Alarm grafiğin altındaki panele, "Portföy" sekmesinin adı "Strateji karması" (Yağız 10.12)
 
 **Hedef:** Alarmlar ayrı sayfa olmasın; grafiğin altındaki panelde "Durum"un hemen solunda "Alarm" sekmesi olsun, tetiklenme sayısı sekmede görünsün. "Portföy" adı alım-satım platformu çağrıştırıyor (Vela değil): sekme ve içindeki yazılar "Strateji karması"/"Karma" olsun, araç aynı kalsın.

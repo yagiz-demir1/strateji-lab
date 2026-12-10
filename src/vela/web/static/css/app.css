@@ -806,3 +806,17 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .ayar-oge.cikis { color: var(--hata-yazi); }
 .ayar-icerik { margin-bottom: 8px; }
 .ayar-oge[hidden], .simge-dugme[hidden] { display: none; }
+
+/* Strateji çubuğu sadeleştirildi (10.12, Yağız): "Diğer ▾" ve "⚙ Test ayarları ▾" açılır menüleri. */
+.menu.acik { display: block; }
+.alt-sekmeler .menulu-dugme[hidden] { display: none; }
+#diger-menusu { min-width: 180px; }
+#diger-menusu .alt-sekme { border-bottom: 0; font-weight: normal; }
+#diger-menusu .alt-sekme.secili { color: var(--parlak); background: var(--kontrol); }
+#diger-menusu #strateji-karsilastir { border: 0; border-radius: 0; }
+.test-ayar-menusu { left: auto; right: 0; min-width: 240px; padding: 8px; }
+.test-ayar-menusu.acik { display: flex; flex-direction: column; gap: 8px; }
+.test-ayar-menusu .alan-etiketi { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.test-ayar-menusu .dugme { width: 100%; text-align: left; border: 1px solid var(--kenar); border-radius: 6px; background: var(--kontrol); }
+.sonuc-islemler { margin-top: 14px; }
+.sonuc-islemler .kucuk-baslik { margin: 0 0 6px; }

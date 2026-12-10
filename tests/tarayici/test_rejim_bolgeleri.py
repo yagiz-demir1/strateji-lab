@@ -37,7 +37,7 @@ def test_regime_bands_are_off_by_default_and_toggle_on(app):
 def test_strategy_result_shows_returns_by_regime(app):
     app.open()
     run_test(app)
-    app.page.click('[data-alt-sekme="sonuc"]')
+    app.strategy_tab("sonuc")
     table = app.page.locator("#strateji-rejimler")
     assert table.is_visible()
     text = table.inner_text()

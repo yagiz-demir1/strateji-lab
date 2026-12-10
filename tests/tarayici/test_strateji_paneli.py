@@ -39,14 +39,14 @@ def test_example_strategy_runs_and_shows_summary_results_and_trades(app):
     notes = app.page.inner_text("#strateji-notlar")
     assert "Sharpe farkı" in notes and "deneme" in notes
 
-    app.page.click('[data-alt-sekme="sonuc"]')
+    app.strategy_tab("sonuc")
     assert app.page.is_visible("#alt-sonuc")
     table = app.page.inner_text("#strateji-metrikler")
     for text in ("Strateji", "Al-tut", "Yıllık getiri", "Yıllık oynaklık", "İsabet oranı"):
         assert text in table
     app.page.wait_for_selector("#sermaye-grafigi canvas")
 
-    app.page.click('[data-alt-sekme="islemler"]')
+    # 10.12 (Yağız): İşlemler ayrı sekme değil, Sonuç sekmesinin içinde
     assert app.page.is_visible("#alt-islemler")
     assert app.page.locator("#islem-tablosu tbody tr").count() >= 1
     assert "Giriş" in app.page.inner_text("#islem-tablosu thead")
@@ -73,6 +73,7 @@ def test_lookahead_is_warned(app):
 def test_final_period_warns_before_and_reports_after(app):
     app.open()
     assert not app.page.is_visible("#final-uyarisi")
+    app.reveal("#strateji-donem")
     app.page.select_option("#strateji-donem", "final")
     assert app.page.is_visible("#final-uyarisi") and "Final" in app.page.inner_text("#final-uyarisi")
     run_test(app)
@@ -120,7 +121,7 @@ def test_save_overwrite_open_and_delete(app):
     status_text(app, "Kaydedildi")
 
     app.page.fill("#strateji-kodu", "# başka kod")  # editördeki kod değişir; "Aç" kayıtlı kodu geri getirmeli
-    app.page.click('[data-alt-sekme="kayitli"]')
+    app.strategy_tab("kayitli")
     row = '#kayitli-tablosu tbody tr[data-dosya="kayit-denemesi"]'
     app.page.wait_for_selector(row)
     assert "kayit-denemesi.py" in app.page.inner_text(row)
@@ -129,7 +130,7 @@ def test_save_overwrite_open_and_delete(app):
     status_text(app, "Açıldı: Kayıt denemesi")
     assert app.page.is_visible("#alt-kod") and app.page.input_value("#strateji-kodu") == SAVED_CODE
 
-    app.page.click('[data-alt-sekme="kayitli"]')
+    app.strategy_tab("kayitli")
     app.page.wait_for_selector(row)
     app.page.click(f'{row} button[data-islem="sil"]')
     assert app.page.locator(row).count() == 1  # ilk basış silmez
@@ -154,7 +155,7 @@ BATCH_ROWS = "#toplu-tablosu tbody tr[data-sembol]"
 
 
 def run_batch(app, universe="Emtia", expect="tamam"):
-    app.page.click('[data-alt-sekme="toplu"]')
+    app.strategy_tab("toplu")
     app.page.wait_for_function("() => document.querySelectorAll('#toplu-evren option').length > 1")
     app.page.select_option("#toplu-evren", universe)
     app.page.click("#toplu-test-et")
@@ -215,6 +216,8 @@ def test_assumptions_dialog_changes_the_test_and_is_remembered(app):
     assert "aynı gün kapanışı" in app.page.inner_text("#strateji-ozet .baslik")
     first = app.page.inner_text("#strateji-ozet .kartlar")
 
+    app.reveal("#varsayimlar")
+
     app.page.click("#varsayimlar")
     app.page.wait_for_selector("#varsayim-penceresi", state="visible")
     app.page.select_option("#varsayim-islem", "close")
@@ -246,11 +249,14 @@ def test_assumptions_dialog_changes_the_test_and_is_remembered(app):
 def test_assumptions_dialog_cancel_and_invalid_value(app):
     app.open()
     before = app.page.inner_text("#varsayimlar")
+    app.reveal("#varsayimlar")
     app.page.click("#varsayimlar")
     app.page.select_option("#varsayim-para", "USD")
     app.page.click("#varsayim-iptal")
     app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
     assert app.page.inner_text("#varsayimlar") == before
+
+    app.reveal("#varsayimlar")
 
     app.page.click("#varsayimlar")
     assert app.page.input_value("#varsayim-para") == "local"  # iptal edilen seçim geri alınmış
@@ -270,7 +276,7 @@ SWEEP_ROWS = "#param-tablosu tbody tr"
 
 
 def run_sweep(app, grid=None, expect="tamam"):
-    app.page.click('[data-alt-sekme="param"]')
+    app.strategy_tab("param")
     if grid is not None:
         app.page.fill("#param-izgara", grid)
     app.page.click("#param-tara")
@@ -283,7 +289,7 @@ def test_sweep_suggests_a_grid_and_lists_every_combination(app):
     bodies = []
     app.page.on("request", lambda request: bodies.append(request.post_data_json)
                 if request.url.endswith("/api/strategy/sweep") else None)
-    app.page.click('[data-alt-sekme="param"]')
+    app.strategy_tab("param")
     assert app.page.input_value("#param-izgara") == "hizli=10,20,30; yavas=25,50,75"  # örnek koddan öneri
     run_sweep(app)
 
@@ -325,7 +331,7 @@ def test_sweep_reports_bad_grids_in_turkish_without_sending_a_request(app):
 def test_sweep_neighbors_button_and_robustness_heatmap(app):
     """G-138: "Komşular" koddaki değerlerin ±%20/±%40'ını yazar; sonuçta sağlamlık kartı ve ısı haritası."""
     app.open()
-    app.page.click('[data-alt-sekme="param"]')
+    app.strategy_tab("param")
     app.page.click("#param-komsu")
     assert app.page.input_value("#param-izgara") == "hizli=12,16,20,24,28; yavas=30,40,50,60,70"
     assert app.page.is_hidden("#param-harita")
@@ -396,6 +402,8 @@ def test_cash_interest_is_the_default_and_can_be_turned_off(app):
     with_interest = app.page.locator("#strateji-ozet .kart", has_text="Toplam getiri").first.inner_text()
     assert "faiz verisi" not in app.page.inner_text("#strateji-notlar")
 
+    app.reveal("#varsayimlar")
+
     app.page.click("#varsayimlar")
     app.page.wait_for_selector("#varsayim-penceresi", state="visible")
     assert app.page.input_value("#varsayim-nakit") == "rate"
@@ -445,7 +453,7 @@ def test_single_test_shows_monte_carlo_note_and_table(app):
     run_single(app)
     notes = app.page.inner_text("#strateji-notlar")
     assert "Monte Carlo (" in notes and "zarar etme olasılığı" in notes
-    app.page.click('[data-alt-sekme="sonuc"]')
+    app.strategy_tab("sonuc")
     text = app.page.locator("#strateji-monte-carlo").inner_text()
     for label in ("Gerçek sıra", "Sıra karıştırma", "Yeniden örnekleme", "En büyük düşüş", "Toplam getiri"):
         assert label in text
