@@ -19,6 +19,7 @@ import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
+import { formatMoment } from './clock.js';
 
 const CODE_KEY = 'vela.strateji.kod';
 const INDENT = '    ';
@@ -475,7 +476,7 @@ async function runTest() {
 
 // --- Kayıtlı stratejilerim (G-103) ------------------------------------------------
 
-const savedDate = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+const SAVED_DATE = { dateStyle: 'short', timeStyle: 'short' }; // 10.12: Ayarlar → Saat
 
 async function saveCurrent() {
   const button = $('strateji-kaydet');
@@ -563,7 +564,7 @@ async function loadSaved() {
     const actions = element('td');
     actions.append(open, remove);
     row.append(element('td', '', strategy.name), element('td', 'soluk-not', `${strategy.file}.py`),
-      element('td', '', savedDate.format(new Date(strategy.updated_at))), actions);
+      element('td', '', formatMoment(new Date(strategy.updated_at), SAVED_DATE)), actions);
     return row;
   });
   if (rows.length === 0) {

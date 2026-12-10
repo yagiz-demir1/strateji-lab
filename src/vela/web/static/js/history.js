@@ -7,12 +7,13 @@ import { $, element, confirmFirst } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { assumptionsLabel } from './assumptions.js';
 import { riskLabel } from './risk.js';
+import { formatMoment } from './clock.js';
 
 const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)' };
 const PERIODS = { gelistirme: 'Geliştirme', final: 'Final' };
 const MAX_COMPARE = 20;
 const DSR_GOOD = 0.95;
-const dateTime = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+const DATE_TIME = { dateStyle: 'short', timeStyle: 'short' }; // 10.12: Ayarlar → Saat
 
 const page = { rows: [], selected: new Set() };
 
@@ -106,7 +107,7 @@ function renderRows() {
     );
     row.append(
       pick,
-      element('td', '', dateTime.format(new Date(item.created_at))),
+      element('td', '', formatMoment(new Date(item.created_at), DATE_TIME)),
       element('td', '', KINDS[item.kind] ?? item.kind),
       element('td', 'sol', item.strategy),
       element('td', 'sol', item.target),

@@ -8,6 +8,7 @@ import { percent, tone, isoDay, formatPrice } from './format.js';
 import { $, element, confirmFirst } from './dom.js';
 import { showPage } from './pages.js';
 import { state } from './state.js';
+import { formatMoment } from './clock.js';
 
 const CHECK_EVERY_MS = 60 * 60 * 1000; // saatte bir; bir gün piyasa kapanınca bir kez yazılır
 const view = { selected: null, openSymbol: () => {} };
@@ -44,7 +45,7 @@ function messageRow(text, columns) {
 function timeText(iso) {
   if (!iso) return '–';
   const moment = new Date(iso);
-  return Number.isNaN(moment.getTime()) ? iso : moment.toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+  return Number.isNaN(moment.getTime()) ? iso : formatMoment(moment, { dateStyle: 'short', timeStyle: 'short' });
 }
 
 function renderTrackings(items) {

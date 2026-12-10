@@ -518,7 +518,7 @@
       <label class="takvim-suzgec">Tür <select id="takvim-tur"><option value="hepsi">Hepsi</option></select></label>
       <button type="button" id="takvim-yenile" class="dugme">Yenile</button>
     </div>
-    <p class="soluk-not">Tarihler resmi takvimlerden: merkez bankaları (Fed, ECB, BoE, BoJ, TCMB) ve istatistik kurumları (ABD: BLS, Euro bölgesi: Eurostat, Birleşik Krallık: ONS). Saatler bu bilgisayarın saatiyle. Faiz kararında "Açıklanan" karardan sonraki politika faizidir (ABD: hedef aralığın ortası), enflasyonda yıllık değişim, istihdamda aylık değişim. Takvim her iş günü GitHub'da yenilenir. Beklenti (piyasa tahmini) için resmi kaynak yok; sonra eklenecek. Olay adına tıklayınca resmi sayfası açılır.</p>
+    <p class="soluk-not">Tarihler resmi takvimlerden: merkez bankaları (Fed, ECB, BoE, BoJ, TCMB) ve istatistik kurumları (ABD: BLS, Euro bölgesi: Eurostat, Birleşik Krallık: ONS). Saatler Ayarlar → Saat dilimi'ndeki seçimle (varsayılan: bu bilgisayarın saati). Faiz kararında "Açıklanan" karardan sonraki politika faizidir (ABD: hedef aralığın ortası), enflasyonda yıllık değişim, istihdamda aylık değişim. Takvim her iş günü GitHub'da yenilenir. Beklenti (piyasa tahmini) için resmi kaynak yok; sonra eklenecek. Olay adına tıklayınca resmi sayfası açılır.</p>
     <div id="takvim-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -733,6 +733,15 @@
       <select id="ayarlar-dil">
         <option value="tr" selected>Türkçe</option>
         <option value="en" disabled>English (yakında)</option>
+      </select>
+    </label>
+    <label class="ayar-satiri genis">Saat dilimi
+      <select id="ayarlar-saat-dilimi" title="Takvimdeki ve kayıtlardaki saatler bu dilimde gösterilir"></select>
+    </label>
+    <label class="ayar-satiri genis">Saat biçimi
+      <select id="ayarlar-saat-bicimi">
+        <option value="24">24 saat (14:30)</option>
+        <option value="12">12 saat (ÖS 02:30)</option>
       </select>
     </label>
     <h3 class="ayar-bolum">Veri</h3>

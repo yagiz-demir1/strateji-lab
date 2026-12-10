@@ -298,6 +298,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Alarm hesabı ve API'si; karma testinin hesabı; kod içi adlar (`portfoy`, `portfolio`); Toplu testteki "portföy özeti" yazısı.
 
+## [x] G-163: Ayarlar → Saat dilimi ve saat biçimi (Yağız 10.12)
+
+**Hedef:** Takvim ve kayıt zamanlarındaki saatler seçilen saat diliminde (varsayılan: bilgisayarın saati) ve 24/12 saat biçiminde görünsün; seçim saklansın.
+
+**Bitme şartı (test):** (`tests/tarayici/test_ayarlar.py`)
+- 12:00 UTC: New York 24 saat "07:00", 12 saat "ÖÖ 07:00"; Tokyo "21:00"; sayfa yenilenince seçim kalır
+- Takvim, sonuç geçmişi, kayıtlı stratejiler, kağıt işlem ve son güncelleme `clock.formatMoment` kullanır
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{index.html,js/clock.js,js/settings.js,js/calendar.js,js/history.js,js/strategy.js,js/paper.js}`, testler
+
+**Kapsam dışı:** Günlük mum tarihleri (UTC gün), grafiğin saatlik ekseni (borsa saati).
+
 ## [x] G-162: Ayarlar → Veri: son güncelleme anı ve "Şimdi güncelle" (Yağız 10.12)
 
 **Hedef:** Ayarlar penceresinde fiyat verisinin en son ne zaman güncellendiği görünsün; düğmeyle bu bilgisayarda kayıtlı bütün semboller taze olsa da yeniden indirilsin.

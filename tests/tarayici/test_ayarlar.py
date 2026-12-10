@@ -105,3 +105,27 @@ def test_data_section_shows_last_update_and_refreshes_now(app):
     assert f"{count}/{count}" in app.page.inner_text("#ayarlar-veri-is")
     assert app.page.is_enabled("#ayarlar-veri-guncelle")
     assert app.problems == []
+
+
+def test_clock_setting_changes_zone_and_hour_format_and_is_kept(app):
+    app.open()
+    app.page.click("#ayarlar")
+    assert app.page.input_value("#ayarlar-saat-dilimi") == ""  # varsayılan: bilgisayarın saati
+    assert app.page.input_value("#ayarlar-saat-bicimi") == "24"
+    noon_utc = "() => import('/static/js/clock.js').then(m => m.formatMoment(new Date('2026-12-10T12:00:00Z'), " \
+               "{ hour: '2-digit', minute: '2-digit' }))"
+    app.page.select_option("#ayarlar-saat-dilimi", "America/New_York")
+    assert app.page.evaluate(noon_utc) == "07:00"
+    app.page.select_option("#ayarlar-saat-bicimi", "12")
+    assert app.page.evaluate(noon_utc) == "ÖÖ 07:00"
+    app.page.select_option("#ayarlar-saat-dilimi", "Asia/Tokyo")
+    app.page.select_option("#ayarlar-saat-bicimi", "24")
+    assert app.page.evaluate(noon_utc) == "21:00"
+    # Seçim saklanır
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.click("#ayarlar")
+    assert app.page.input_value("#ayarlar-saat-dilimi") == "Asia/Tokyo"
+    assert app.page.evaluate(noon_utc) == "21:00"
+    app.page.evaluate("() => localStorage.removeItem('vela.saat')")
+    assert app.problems == []
