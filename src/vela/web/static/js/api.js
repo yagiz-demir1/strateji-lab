@@ -229,3 +229,4 @@ export const fetchCausalTrials = () => getJson('/api/causal/trials');
 export const fetchCausalForward = () => getJson('/api/causal/forward');
 export const explainSharpMoves = (body) => sendJson('POST', '/api/causal/sharp', body);
 export const compareCausalRelation = (spec, split) => sendJson('POST', '/api/causal/relation', { spec, split });
+export const findContraryMoves = (spec, label) => sendJson('POST', '/api/causal/contrary', { spec, label });

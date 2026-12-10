@@ -1065,6 +1065,23 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Seyrek ve ayrı:** ~170 şirket = ~170 istek. Saatlik arşive girmez (varsayılan değil), 4 saatte bir ayrı iş akışıyla çalışır; uygulamadaki "Başlıkları güncelle" de çağırmaz.
 - **İlgi:** şirket bildirimi sadece kendi hissesinin sert hareketine aday olur; yoksa her endeks hareketine yüzlerce aday düşerdi.
 
+## 2026-12-10 · Ters giden vakada sebep: karşılaştırma tutan vakalarla (G-156)
+
+- **Karar:** Bir etkenin "sebep olabilir" sayılması için, o adımda kopan vakalarda görülme oranı, yolun tuttuğu vakaların aynı adımdaki penceresinde görülme oranından belirgin yüksek olmalı (tek yönlü Fisher kesin testi, adım × etken sayısıyla Bonferroni). Ters vaka ya da tutan vaka 10'dan azsa "yetersiz".
+- **Neden:** Bütün günlerin oranıyla karşılaştırmak zincirin kendi olayıyla birlikte gelen etkenleri (ör. olay günü uç hareket) sebep sanardı. Tutan vakaların oranını kesin taban sayan binom testi yapay veride %10 yanlış alarm verdi; Fisher iki grubun gürültüsünü de sayar (%5). Adımlar ayrı test edilir: bir düğümü bozan etken öteki adımın vakalarıyla seyrelmesin.
+- **Sınır:** Aynı anda olmak neden olmak değildir; model sadece arşivdeki başlıklardan seçer, motorun hükmünü değiştirmez.
+
+## 2026-12-10 · KAP: çalışma başına tek istek (G-157)
+
+- **Karar:** KAP bir çalışmada tek istekle okunur (son iki günün bütün şirket bildirimleri, sonra izlenen hisselere süzülür); şirket başına istek yok. 4 saatte bir, SEC ile aynı iş akışında. 429 ya da hata tekrar denenmez; sonraki çalışma aynı günleri yine kapsar.
+- **Neden:** KAP sık sorguyu engelliyor (Yağız). Şirket başına sorgu ~250 istek olurdu. Arşiv tekrarı attığı için iki günlük pencere kaçırılan çalışmayı kapatır.
+- **Sınır:** Başlıkta KAP'ın tek satırlık özeti kısaltılmış durur; bildirim metni ve ekleri indirilmez (topluluk açılışı: sadece başlık).
+
+## 2026-12-10 · İngiltere bildirimleri: FCA NSM, bağlantısız (G-158)
+
+- **Karar:** NSM'den başlık ve zaman alınır; bağlantı her satırda FCA ana sayfası. Arşivde satırlar NSM bildirim numarasıyla ayrılır (`key`). Şirket eşlemesi ad sadeleştirmesiyle birebir.
+- **Neden:** FCA NSM kullanım şartları ana sayfa dışına bağlantıyı yasaklıyor (Yağız kartta "genel bağlantıyla yap" seçti). NSM satırlarında sembol yok; LEI eşlemesi ayrı bir kaynak isterdi.
+- **Sınır:** Uç nokta belgesiz (arama sayfası kullanıyor); biçimi değişirse okuma hata verir ve özet "okunamadı" gösterir. Ad eşleşmeyen hisseler (ör. "Autotrader" / "Auto Trader") kaçar; aynı adlı yan şirket ya da borç ihraççısının bildirimi hisseye yazılabilir ("Final Terms" atlanır). Sayfa sınırı (3 × 500) dolarsa en eski kısım okunmaz.
 ## 2026-12-10 · vela-veri işleri herkese açık depodaki tetikleyiciyle başlar (G-153)
 
 - **Sorun:** gizli vela-veri'deki zamanlanmış işler GitHub'da sık atlanıyor; 09.12 07:06 → 10.12 01:30 arası hiçbiri başlamadı (iş akışları "aktif", elle başlatınca çalışıyor). Herkese açık vela'nın zamanlanmış işleri de gecikiyor ama başlıyor.

@@ -285,6 +285,60 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-158: İngiltere şirket bildirimleri (FCA NSM) başlık kaynağı (`data/nsm.py`, Yağız 10.12)
+
+**Hedef:** İzlenen LSE hisselerinin FCA NSM bildirimleri haber arşivine başlık ve zaman olarak girsin; az istek; FCA kullanım şartları gereği bağlantı sadece ana sayfa; sert hareket ve ters vaka açıklamasında sadece o şirketin kendi hareketine aday olsun.
+
+**Bitme şartı (test):** (`tests/test_nsm.py`)
+- Sayfalar 36 saate inince durur, sayfalar arası bekleme var; NAV atlanır; şirket adı sadeleştirilip sembole eşlenir, aynı ada düşen iki hisse alınmaz
+- Bağlantı ana sayfa; arşivde satırlar NSM numarasıyla (`key`) ayrılır, ikinci çalışma tekrar eklemez
+- Biçimi bozuk cevap hata verir; başlık sadece kendi hissesine aday
+
+**Dokunulacak dosyalar:** `src/vela/data/{nsm.py,news.py}`, testler; vela-veri `sirket-bildirimleri.yml`
+
+**Kapsam dışı:** Bildirim metni, büyük yatırımcıların başka şirket hakkındaki bildirimleri (Form 8.3: bildiren şirket adıyla gelir), uygulamanın kendi "Başlıkları güncelle" düğmesi.
+
+## [x] G-157: KAP şirket bildirimleri başlık kaynağı (`data/kap.py`, Yağız 10.12)
+
+**Hedef:** İzlenen BIST hisselerinin KAP bildirimleri haber arşivine başlık, bağlantı ve zaman olarak girsin; KAP sık sorguyu engellediği için çalışma başına tek istek; sert hareket ve ters vaka açıklamasında sadece o şirketin kendi hareketine aday olsun.
+
+**Bitme şartı (test):** (`tests/test_kap.py`)
+- Tek istek (son 2 gün), sadece izlenen semboller, başlık "SEMBOL Konu: özet" (kısaltılmış), bağlantı `/tr/Bildirim/<no>`, İstanbul saati → UTC
+- Liste olmayan cevap hata verir
+- `kap` kaynağı kayıtlı, tür `sirket`, varsayılan okumada yok
+- KAP başlığı (".IS" olmadan) sadece kendi hissesine aday; endekse ve başka hisseye değil
+
+**Dokunulacak dosyalar:** `src/vela/data/{kap.py,news.py}`, `src/vela/causal/sharp.py`, testler; vela-veri `sirket-bildirimleri.yml`
+
+**Kapsam dışı:** Bildirim metni ve ekleri, fon bildirimleri, uygulamanın kendi "Başlıkları güncelle" düğmesinde KAP.
+
+## [x] G-156: İlişkiye rağmen ters giden hareketin sebebini arama (`causal/sharp.py`, `causal/chain.py`, Yağız 10.12)
+
+**Hedef:** Zincir olayı oldu ama yol bir adımda koptuysa (düğüm beklenen yönün tersine gittiyse), kopan adımın penceresinde ne olduğunu göster: bilinen nedenler (takvim, faiz, sürücüler), öteki serilerin sert hareketleri, o aralığın başlıkları (isteğe bağlı Gemini etiketi). Hakem motor: bir etken o adımda kopan vakalarda, yolun tuttuğu vakaların aynı adımındaki pencerelerden belirgin daha sık değilse "sebep olabilir" denmez.
+
+**Bitme şartı (test):** (`tests/test_causal_contrary.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- `chain.path_cases` olay sayısı, tutan ve ilk adımda kopan vaka sayısı `run_chain` hunisiyle aynı
+- C'yi ters yöne iten Z sıçraması olan yapay veride Z, 2. adımda "belirgin" (tutan vakalardan 2 kattan sık); Z ilgisizken belirgin etken yok
+- İlişki yoksa sonuç bunu söyler
+- Vakanın başlıkları kopan pencereye göre; model sadece adaylardan seçebilir; model hatası hükmü değiştirmez
+- `/api/causal/contrary` çalışır, başka siteden istek reddedilir; sayfada "Sebebini ara" kartı çıkar
+
+**Dokunulacak dosyalar:** `src/vela/causal/{sharp.py,chain.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,js/api.js}`, testler
+
+**Kapsam dışı:** Sosyal medya kaynağı, KAP (sonraki iş), etkenin gerçekten neden olduğunu kanıtlamak.
+
+## [x] G-154: "İlişki değişti mi" testinde kümelenme düzeltmesi (`causal/sharp.py`, Yağız 10.12)
+
+**Hedef:** Önce/sonra iki oran testi, olaylar kümelendiğinde ve düğümler kalıcı olduğunda sahte "değişti" demesin (G-147'nin bu teste uygulanması).
+
+**Bitme şartı (test):** (`tests/test_causal_sharp.py`)
+- Değişim olmayan yapay veride (kümelenen olay, kalıcı iki faiz düğümü) 30 denemede "değişti" oranı ≤ %10 (düzeltmeden önce ~%33)
+- Her dönemin `design_effect`'i sonuçta döner; gerçek kırılma yine "değişti", sabit ilişki "değişmedi"
+
+**Dokunulacak dosyalar:** `src/vela/causal/sharp.py`, `tests/test_causal_sharp.py`
+
+**Kapsam dışı:** Ayrım tarihinin veriden seçilmesi (notta uyarı var), arayüz.
+
 ## [x] G-153: Nedensellik soru kutusu, zincir şeması ve güçlü model seçeneği (`causal/question.py`, Yağız 10.12, yapay zeka 1. paket)
 
 **Hedef:** Kullanıcı Türkçe soru yazar ("Petrol düşerse THYAO?"); Gemini bunu tek bir zincir tarifine çevirip zincir kurucuyu doldurur, kullanıcı "Test et" ile ölçer; sonuç kartında zincir oklu şema olarak görünür. İsteğe bağlı "Güçlü model (ücretli)" seçeneği ücretli anahtarla Pro sınıfı modeli kullanır.
