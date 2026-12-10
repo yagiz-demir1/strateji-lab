@@ -179,6 +179,8 @@ export function fetchVersion() {
   return getJson('/api/surum');
 }
 export const checkForUpdate = () => getJson('/api/guncelleme'); // 10.12: Ayarlar → Hakkında
+export const fetchDataRefresh = () => getJson('/api/veri-guncelleme'); // 10.12: Ayarlar → Veri
+export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
 
 // 06.12: alarmlar (G-133 kaydı; kontrol gün sonu verisiyle).
 export const fetchAlarms = () => getJson('/api/alarms');

@@ -188,3 +188,20 @@ def test_unchanged_history_does_not_redownload_everything(tmp_path, sample_df):
     assert len(source.calls) == 2
     assert source.calls[1][1] == "2024-04-01"
     assert pd.Timestamp(source.calls[1][0]) >= pd.Timestamp("2024-02-20")
+
+
+def test_forget_latest_day_refetches_only_the_tail(tmp_path, sample_df):
+    """Ayarlar → Şimdi güncelle (10.12): aynı gün ikinci istek kaynağa gitmez; unutulunca son gün ve sonrası gider."""
+    from vela.data.loader import forget_latest_day
+
+    cache_dir = str(tmp_path / "cache")
+    source = CallCounterSource(sample_df)
+    load_prices("TEST", "2024-01-01", "2024-03-01", source=source, cache_dir=cache_dir)
+    load_prices("TEST", "2024-01-01", "2024-03-01", source=source, cache_dir=cache_dir)
+    assert len(source.calls) == 1  # önbellek aralığı kapsıyor
+    assert forget_latest_day("TEST", cache_dir=cache_dir) is True
+    res = load_prices("TEST", "2024-01-01", "2024-03-01", source=source, cache_dir=cache_dir)
+    assert source.calls[1] == ("2024-02-29", "2024-03-01")  # sadece son geçerli gün yeniden
+    pd.testing.assert_frame_equal(res, _expected(sample_df, "2024-01-01", "2024-03-01"), check_freq=False,
+                                  check_dtype=False)
+    assert forget_latest_day("YOK", cache_dir=cache_dir) is False  # önbellekte olmayan sembol

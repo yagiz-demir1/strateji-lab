@@ -56,6 +56,7 @@ from pydantic import BaseModel
 from vela.data.fundamentals import get_financials
 from vela.data.corporate_actions import get_corporate_actions
 import vela.data.intraday as intraday
+from vela.data.loader import forget_latest_day
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
@@ -98,6 +99,7 @@ from vela.web.strategies_api import register_strategy_routes
 from vela.web.sweep_api import register_sweep_routes
 from vela.web.version import installed_version
 from vela.web import version as version_module
+from vela.web.data_refresh_api import register_data_refresh_routes
 from vela.validation.sharpe_test import sharpe_diff_test
 import vela.ui.drawings as drawings
 import vela.ui.watchlists as watchlists
@@ -881,6 +883,20 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     register_health_routes(app, store_root=store_root, clock=lambda: today(),  # G-136: veri sağlığı
                            prefetch=prefetch_daily, refresh_one=refresh_daily_error)
+
+    def force_download(symbol: str) -> str | None:
+        """Ayarlar → Veri → Şimdi güncelle (10.12): taze olsa da indirir; aynı sembolün başka indirmesini bekler."""
+        lock = symbol_lock(symbol)
+        if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
+            return "Başka bir istek bu sembolü indiriyor; atlandı."
+        try:
+            forget_latest_day(symbol)  # yoksa aynı gün önbellek yeterli sayılır, kaynağa gidilmez
+            return download(symbol)
+        finally:
+            lock.release()
+
+    register_data_refresh_routes(app, store_root=store_root, refresh_one=force_download,
+                                 check_own_page=check_own_page)
     # G-146: Strateji atölyesi → Nedensellik (tablo bu bilgisayarda kurulur)
     register_causal_routes(app, work=default_workspace(read_daily=read_daily, prefetch=prefetch_daily),
                            check_own_page=check_own_page, ask_factory=causal_ask, news_fetch=news_fetch)
