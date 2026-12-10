@@ -88,3 +88,48 @@ def test_causal_page_chain_gemini_sharp_and_records(app):
     assert app.page.locator("#nd-denemeler table tbody tr").count() == 2  # elle zincir + Gemini önerisi
     assert "Bekliyor" in app.page.inner_text("#nd-ileri")
     assert app.problems == []
+
+
+def test_causal_question_fills_builder_draws_diagram_and_remembers_strong_model(app):
+    """G-153: soru → zincir kurucu dolar (deneme sayılmaz); test sonucunda oklu şema; güçlü model seçimi saklanır."""
+    from sunucu import CAUSAL_STRONG
+
+    _write_panel()
+    app.open()
+    app.open_workshop("nedensellik")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
+    assert not app.page.is_checked("#nd-guclu")  # güçlü (ücretli) model varsayılan kapalı
+    app.page.fill("#nd-sor-metin", "Petrol düşerse enerji ve bankalar ne olur?")
+    app.page.click("#nd-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-sor-not').textContent.includes('Sahte mekanizma')")
+    assert "deneme sayılmadı" in app.page.inner_text("#nd-sor-not")
+    assert CAUSAL_STRONG[-1] is False
+    steps = app.page.locator("#nd-adimlar .nd-adim")
+    assert steps.count() == 2
+    assert app.page.input_value("#nd-neden") == "close:BZ=F" and app.page.input_value("#nd-neden-yon") == "down"
+    assert steps.nth(0).locator(".nd-sutun").input_value() == ENERJI  # sahte model istemdeki sırayla seçer
+    assert steps.nth(1).locator(".nd-sutun").input_value() == BANKA
+    assert steps.nth(1).locator(".nd-yon").input_value() == "down"
+    assert "Sahte mekanizma" in app.page.input_value("#nd-etiket")
+
+    app.page.click("#nd-test")
+    app.page.wait_for_selector("#nd-sonuc .nd-kart svg.nd-sema")
+    diagram = app.page.locator("#nd-sonuc svg.nd-sema")
+    assert diagram.locator(".nd-dugum").count() == 3 and diagram.locator(".nd-ok").count() == 2
+    text = diagram.text_content()
+    assert "Enerji" in text and "Banka" in text and "n=" in text and "taban" in text
+
+    app.page.check("#nd-guclu")
+    app.open()  # sayfayı yeniden yükler
+    app.open_workshop("nedensellik")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    assert app.page.is_checked("#nd-guclu")  # seçim saklanır
+    app.page.fill("#nd-sor-metin", "Petrol düşerse bankalar?")
+    app.page.click("#nd-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-sor-not').textContent.includes('Sahte mekanizma')")
+    assert CAUSAL_STRONG[-1] is True
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-denemeler table tbody tr")
+    assert app.page.locator("#nd-denemeler table tbody tr").count() == 1  # sadece "Test et"; sorular deneme değil
+    assert app.problems == []

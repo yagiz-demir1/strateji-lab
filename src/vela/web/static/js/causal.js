@@ -2,7 +2,7 @@
 // Hesap sunucuda (vela.causal); sayfa tabloyu hazırlatır, zinciri kurdurur ve sonuçları okunur biçimde yazar.
 
 import {
-  buildCausalTable, compareCausalRelation, explainSharpMoves, fetchCausalColumns, fetchCausalForward,
+  askCausalQuestion, buildCausalTable, compareCausalRelation, explainSharpMoves, fetchCausalColumns, fetchCausalForward,
   fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
@@ -15,6 +15,8 @@ const FORWARD = { bekliyor: 'Bekliyor', tutuyor: 'Tutuyor', tutmuyor: 'Tutmuyor'
 const CATEGORY_KIND = { 'bilinen neden': 'tamam', haber: 'bilgi', 'açıklanamadı': 'uyari' };
 const DIRECTION = { up: '↑', down: '↓' };
 const MAX_STEPS = 5;
+const STRONG_KEY = 'vela.nedensellik.guclu'; // "Güçlü model (ücretli)": varsayılan kapalı, seçim saklanır (G-153)
+const SVG = 'http://www.w3.org/2000/svg';
 let groups = []; // kendi zincirinin seçimleri (hisseler işaretliyse onlar da)
 let sectorGroups = []; // arama ve sert hareket: hisse yok
 let poll = null;
@@ -162,6 +164,97 @@ export function currentSpec() {
   };
 }
 
+function setColumn(select, column) {
+  if (![...select.options].some((o) => o.value === column)) {
+    const option = element('option', '', labelOf(column));
+    option.value = column;
+    select.append(option);
+  }
+  select.value = column;
+}
+
+// Sorudan gelen tarifi zincir kurucuya yazar (G-153). Hisse geçiyorsa "Hisseleri de göster" açılır.
+async function applySpec(spec) {
+  const columns = [spec.cause.column, ...spec.steps.map((s) => s.column)];
+  if (!$('nd-hisseler').checked && columns.some((c) => !groups.some((g) => g.columns.some((i) => i.column === c)))) {
+    $('nd-hisseler').checked = true;
+    await loadColumns();
+  }
+  setColumn($('nd-neden'), spec.cause.column);
+  $('nd-neden-yon').value = spec.cause.direction;
+  $('nd-adimlar').replaceChildren();
+  for (const item of spec.steps) {
+    addStep();
+    const row = $('nd-adimlar').lastElementChild;
+    setColumn(row.querySelector('.nd-sutun'), item.column);
+    row.querySelector('.nd-yon').value = item.direction;
+    const [from, to] = row.querySelectorAll('.nd-gun');
+    from.value = String(item.lag[0]);
+    to.value = String(item.lag[1]);
+  }
+}
+
+const strong = () => $('nd-guclu').checked;
+
+async function askQuestion() {
+  const text = $('nd-sor-metin').value.trim();
+  if (text.length < 3) { setStatus('Bir soru yaz.', 'hata'); return; }
+  await run($('nd-sor'), strong() ? 'Güçlü model (ücretli) soruyu zincire çeviriyor…' : 'Gemini soruyu zincire çeviriyor…', async () => {
+    const result = await askCausalQuestion(text, strong());
+    await applySpec(result.spec);
+    $('nd-etiket').value = result.mechanism.slice(0, 300);
+    const note = $('nd-sor-not');
+    note.textContent = `Mekanizma: ${result.mechanism} · ${result.note}`;
+    note.hidden = false;
+  });
+}
+
+// --- zincir şeması (G-153) ----------------------------------------------------------------------------------------
+
+function svgNode(tag, attrs = {}, text = null) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+  if (text !== null) node.textContent = text;
+  return node;
+}
+
+const short = (text, size = 20) => (text.length > size ? `${text.slice(0, size - 1)}…` : text);
+
+// Neden ve adımlar kutu, aralarında ok; okun üstünde bulma, altında doğrulama olasılığı / taban oranı ve n.
+export function chainDiagram(result) {
+  const spec = result.spec;
+  const names = [`${short(labelOf(spec.cause.column))} ${DIRECTION[spec.cause.direction] ?? ''}`.trim(),
+    ...spec.steps.map((s) => `${short(labelOf(s.column))} ${DIRECTION[s.direction]}`)];
+  const boxW = 150; const gap = 150; const boxH = 40; const top = 34;
+  const width = names.length * boxW + (names.length - 1) * gap;
+  const height = top * 2 + boxH;
+  // Gerçek boyutunda çizilir (büyütülmez); dar ekranda CSS ile küçülür.
+  const root = svgNode('svg', { class: 'nd-sema', viewBox: `0 0 ${width} ${height}`, width, height, role: 'img' });
+  root.append(svgNode('title', {}, `Zincir şeması: ${names.join(' → ')}`));
+  names.forEach((name, index) => {
+    const x = index * (boxW + gap);
+    const group = svgNode('g', { class: 'nd-dugum' });
+    group.append(svgNode('title', {}, name), svgNode('rect', { x, y: top, width: boxW, height: boxH, rx: 6 }),
+      svgNode('text', { x: x + boxW / 2, y: top + boxH / 2 + 4, 'text-anchor': 'middle' }, name));
+    root.append(group);
+    if (index === 0) return;
+    const found = result.discovery.steps[index - 1];
+    const later = result.confirmation.steps[index - 1];
+    const x1 = x - gap + 4; const x2 = x - 6; const mid = (x1 + x2) / 2; const y = top + boxH / 2;
+    const holds = found.p_value < 0.05 && later.p_cond > later.base_rate;
+    const arrow = svgNode('g', { class: `nd-ok${holds ? ' guclu' : ''}` });
+    const step = spec.steps[index - 1];
+    arrow.append(svgNode('line', { x1, y1: y, x2, y2: y }),
+      svgNode('polyline', { points: `${x2 - 7},${y - 5} ${x2},${y} ${x2 - 7},${y + 5}`, fill: 'none', stroke: 'currentColor' }),
+      svgNode('text', { x: mid, y: y - 22, 'text-anchor': 'middle' }, `2000–17: ${pct(found.p_cond, 0)} · taban ${pct(found.base_rate, 0)}`),
+      svgNode('text', { x: mid, y: y - 8, 'text-anchor': 'middle', class: 'nd-ok-alt' }, `n=${found.n} · ${step.lag[0]}–${step.lag[1]} gün`),
+      svgNode('text', { x: mid, y: y + 20, 'text-anchor': 'middle', class: 'nd-ok-alt' },
+        `2018–: ${pct(later.p_cond, 0)} · taban ${pct(later.base_rate, 0)}`));
+    root.append(arrow);
+  });
+  return root;
+}
+
 // --- sonuç kartları -------------------------------------------------------------------------------------------------
 
 function readingRows(result) {
@@ -197,7 +290,7 @@ function resultCard(result) {
   if (result.discovery.suspicious || result.confirmation.suspicious) {
     box.append(element('p', 'soluk-not nd-uyari', 'Şüpheli: adımların çarpımı ile doğrudan yol tutmuyor ya da örnek az; ara adım gerçek aracı olmayabilir.'));
   }
-  box.append(readingRows(result), stepRows(result), element('p', 'soluk-not', result.note));
+  box.append(chainDiagram(result), readingRows(result), stepRows(result), element('p', 'soluk-not', result.note));
   return box;
 }
 
@@ -258,7 +351,7 @@ async function runPropose() {
   const question = $('nd-soru').value.trim();
   if (question.length < 3) { setStatus('Bir soru yaz.', 'hata'); return; }
   await run($('nd-oner'), 'Gemini zincir öneriyor, motor ölçüyor…', async () => {
-    const result = await proposeCausal(question, Number($('nd-oneri-sayi').value));
+    const result = await proposeCausal(question, Number($('nd-oneri-sayi').value), strong());
     const nodes = result.chains.map(resultCard);
     if (!nodes.length) nodes.push(element('p', 'soluk-not', 'Ölçülen öneri yok.'));
     if (result.rejected.length) {
@@ -367,7 +460,7 @@ async function refreshStatus() {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
   }
-  for (const id of ['nd-test', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim']) $(id).disabled = !status.ready || status.building;
+  for (const id of ['nd-test', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim']) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {
     poll = setInterval(async () => {
       const next = await refreshStatus();
@@ -405,6 +498,12 @@ export function setupCausalPage() {
   $('nd-degisim').addEventListener('click', compareRelation);
   $('nd-ara').addEventListener('click', runSearch);
   $('nd-oner').addEventListener('click', runPropose);
+  $('nd-sor').addEventListener('click', askQuestion);
+  $('nd-sor-metin').addEventListener('keydown', (event) => { if (event.key === 'Enter') askQuestion(); });
+  try { $('nd-guclu').checked = localStorage.getItem(STRONG_KEY) === '1'; } catch { /* saklama kapalı */ }
+  $('nd-guclu').addEventListener('change', () => {
+    try { localStorage.setItem(STRONG_KEY, $('nd-guclu').checked ? '1' : '0'); } catch { /* saklama kapalı */ }
+  });
   $('nd-sert').addEventListener('click', runSharp);
   $('nd-hisseler').addEventListener('change', loadColumns);
   for (const button of document.querySelectorAll('#nedensellik .alt-sekme')) {

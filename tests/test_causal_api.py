@@ -163,3 +163,38 @@ def test_second_build_does_not_start_while_first_runs(tmp_path):
             break
         threading.Event().wait(0.05)
     assert work.status()["ready"] and work.status()["error"] is None
+
+
+def test_question_translates_to_a_chain_with_the_named_stock_and_strong_model(tmp_path, monkeypatch):
+    """G-153: soru → tek zincir tarifi (deneme sayılmaz); `strong` güçlü (ücretli) istemciyi ister."""
+    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
+    work = workspace.Workspace(symbols=SYMBOLS, read_daily=read_daily, prefetch=lambda names: None, root=tmp_path)
+    calls = []
+
+    def ask_factory(strong=False):
+        def ask(prompt):
+            calls.append((strong, prompt))
+            chain = {"mechanism": "Petrol düşünce enerji hissesi düşer",
+                     "cause": {"column": "close:BZ=F", "direction": "down"},
+                     "steps": [{"column": "close:USDTRY=X", "direction": "up", "lag": [1, 1]},
+                               {"column": "close:B1.IS", "direction": "down", "lag": [1, 2]}]}
+            return "```json\n" + json.dumps([chain]) + "\n```"
+        return ask
+
+    app = FastAPI()
+    register_causal_routes(app, work=work, check_own_page=check_own_page, ask_factory=ask_factory)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    work.build()
+    result = client.post("/api/causal/question", json={"question": "Petrol düşerse B1 ne olur?"}).json()
+    assert result["spec"]["steps"][1]["column"] == "close:B1.IS" and result["mechanism"].startswith("Petrol")
+    assert calls[0][0] is False and "close:B1.IS" in calls[0][1] and "close:B2.IS" not in calls[0][1]
+    assert client.get("/api/causal/status").json()["trials"] == 0  # çeviri deneme değildir
+    client.post("/api/causal/question", json={"question": "Petrol düşerse B1?", "strong": True})
+    assert calls[-1][0] is True
+    client.post("/api/causal/propose", json={"request": "Petrol sektörleri?", "strong": True})
+    assert calls[-1][0] is True
+    bad = client.post("/api/causal/question", json={"question": "ab"})
+    assert bad.status_code == 422
+    other = client.post("/api/causal/question", json={"question": "Petrol düşerse B1?"},
+                        headers={"origin": "http://evil.example"})
+    assert other.status_code == 403

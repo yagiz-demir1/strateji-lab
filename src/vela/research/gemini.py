@@ -19,6 +19,8 @@ from vela.strategies.sandbox import ALLOWED_IMPORTS, FORBIDDEN_NAMES
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-3.7-flash", "gemini-3.5-flash"]
 DEFAULT_PAID_MODEL = "gemini-3.8-flash"
+# Güçlü model (G-153, Yağız 10.12): sadece ücretli anahtarla; `VELA_GUCLU_MODEL` ile değişir. Ücretsiz kotası yok.
+DEFAULT_STRONG_MODEL = "gemini-3.1-pro-preview"
 BILLING_WORDS = ("billing", "prepay", "credit")
 MAX_ATTEMPTS = 8
 RETRY_WAIT = 5.0
@@ -145,16 +147,27 @@ class GeminiProposer:
 
     keys: `load_keys()` sonucu. models: ücretsiz anahtarla denenecek modeller (sırayla). paid_model: ücretli
     anahtarla kullanılan model. opener ve sleep testlerde değiştirilir.
+
+    strong=True (G-153, "Güçlü model (ücretli)"): bütün istekler ücretli anahtarla güçlü modele gider
+    (`strong_model`, yoksa `VELA_GUCLU_MODEL`, yoksa `DEFAULT_STRONG_MODEL`); ücretsiz modele düşülmez.
     """
 
     def __init__(self, keys: dict, models: list[str] | None = None, paid_model: str | None = None,
-                 opener=urllib.request.urlopen, sleep=time.sleep):
+                 opener=urllib.request.urlopen, sleep=time.sleep, *, strong: bool = False,
+                 strong_model: str | None = None):
         if not keys.get("free"):
             raise QuotaExhausted("Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.")
-        env_models = [m.strip() for m in os.environ.get("VELA_ARASTIRMA_MODELLERI", "").split(",") if m.strip()]
-        self._routes = [(model, keys["free"], False) for model in (models or env_models or DEFAULT_MODELS)]
-        if keys.get("paid"):
-            self._routes.append((paid_model or DEFAULT_PAID_MODEL, keys["paid"], True))
+        if strong:
+            if not keys.get("paid"):
+                raise QuotaExhausted("Güçlü model ücretli anahtar ister: anahtarlar.env dosyasına "
+                                     "GEMINI_UCRETLI_API_KEY yaz ya da \"Güçlü model\" kutusunu kapat.")
+            model = strong_model or os.environ.get("VELA_GUCLU_MODEL", "").strip() or DEFAULT_STRONG_MODEL
+            self._routes = [(model, keys["paid"], True)]
+        else:
+            env_models = [m.strip() for m in os.environ.get("VELA_ARASTIRMA_MODELLERI", "").split(",") if m.strip()]
+            self._routes = [(model, keys["free"], False) for model in (models or env_models or DEFAULT_MODELS)]
+            if keys.get("paid"):
+                self._routes.append((paid_model or DEFAULT_PAID_MODEL, keys["paid"], True))
         self._route = 0
         self._opener = opener
         self._sleep = sleep

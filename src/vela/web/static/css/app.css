@@ -724,3 +724,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .nd-tablo { margin: 6px 0; }
 .nd-tablo td a { color: var(--vurgu); }
 .nd-reddedilen { margin: 4px 0 8px 18px; padding: 0; }
+.nd-sor { flex: 1 1 320px; min-width: 200px; }
+.nd-sema { display: block; max-width: 100%; height: auto; margin: 6px 0; }
+.nd-sema .nd-dugum rect { fill: var(--kontrol); stroke: var(--kenar); }
+.nd-sema .nd-dugum text { fill: currentColor; font-size: 12px; }
+.nd-sema .nd-ok line { stroke: var(--soluk); stroke-width: 1.5; }
+.nd-sema .nd-ok text { fill: currentColor; font-size: 11px; }
+.nd-sema .nd-ok .nd-ok-alt { fill: var(--soluk); }
+.nd-sema .nd-ok.guclu line { stroke: var(--vurgu); }

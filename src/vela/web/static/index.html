@@ -509,9 +509,10 @@
       <span class="kucuk-baslik">Nedensellik</span>
       <span id="nd-veri" class="soluk-not"></span>
       <span class="bosluk"></span>
+      <label class="takvim-suzgec" title="Soru ve öneride ücretli anahtarla Pro sınıfı Gemini kullanılır (anahtarlar.env: GEMINI_UCRETLI_API_KEY). Her istek ücretlidir; ücretsiz modele düşülmez."><input type="checkbox" id="nd-guclu"> Güçlü model (ücretli)</label>
       <button type="button" id="nd-hazirla" class="dugme" title="Bütün sembolleri depodan okur (eskiyse indirir), takvim ve faizle tek tabloda hizalar. İlk sefer birkaç dakika sürer.">Veriyi hazırla</button>
     </div>
-    <p class="soluk-not">"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür. Zincir önce 2000–2017'de bulunur, sonra hiç değiştirilmeden 2018'den bugüne doğrulanır; bütün denemeler birlikte şans düzeltmesinden geçer. Varsayılan düzey sektördür; hisse sadece kendi yazdığın zincirde. Öngörü gücü nedensellik değildir.</p>
+    <p class="soluk-not">"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür. Zincir önce 2000–2017'de bulunur, sonra hiç değiştirilmeden 2018'den bugüne doğrulanır; bütün denemeler birlikte şans düzeltmesinden geçer. Varsayılan düzey sektördür; hisse sadece kendi yazdığın zincirde ya da sorunda adı geçince. Öngörü gücü nedensellik değildir.</p>
     <div id="nd-durum" class="durum-satiri" role="status" data-durum="bos"></div>
     <nav class="alt-sekmeler" aria-label="Nedensellik bölümleri">
       <button type="button" class="alt-sekme secili" data-bolum="zincir">Zincir</button>
@@ -523,6 +524,11 @@
   </div>
   <div class="aday-kolonu nd-govde">
     <div class="nd-bolum" data-bolum="zincir">
+      <div class="nd-satir">
+        <input id="nd-sor-metin" class="kucuk-kontrol nd-sor" maxlength="1000" placeholder="Sorunu yaz: Petrol düşerse THYAO ne olur?" aria-label="Soru">
+        <button type="button" id="nd-sor" class="dugme" title="Gemini soruyu zincire çevirir ve aşağıyı doldurur. Ölçmez, deneme sayılmaz: kontrol edip Test et'e bas.">Zincire çevir</button>
+      </div>
+      <p id="nd-sor-not" class="soluk-not" hidden></p>
       <div class="nd-satir">
         <span class="etiket">Neden</span>
         <select id="nd-neden" class="kucuk-kontrol nd-sutun" aria-label="Neden"></select>
