@@ -740,3 +740,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 /* Ayarlar düğmesi (10.12): üst çubuğun sağında, içi boş dişli simgesi. */
 .simge-dugme { display: inline-flex; align-items: center; justify-content: center; padding: 5px; color: var(--soluk); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
 .simge-dugme:hover, .simge-dugme:focus-visible { color: #fff; background: var(--kontrol); }
+.ayar-bolum { margin: 14px 0 4px; font-size: 12px; font-weight: 600; color: var(--soluk); text-transform: uppercase; letter-spacing: 0.04em; }
+.ayar-guncelleme { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 10px; }
+.ayar-guncelleme .soluk-not { margin: 0; max-width: 360px; }

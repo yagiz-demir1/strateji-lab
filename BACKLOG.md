@@ -285,6 +285,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-161: Ayarlar → Hakkında: sürüm ve güncellemeleri denetle (Yağız 10.12)
+
+**Hedef:** Ayarlar penceresinde kurulu sürüm görünsün; düğmeyle GitHub'da yeni Vela.exe sürümü olup olmadığı denetlensin.
+
+**Bitme şartı (test):** (`tests/test_guncelleme_denetle.py`, `tests/tarayici/test_ayarlar.py`)
+- Yeni sürüm "yeni" + etiket; aynı ya da daha eski sürüm "guncel"; GitHub'a ulaşılamazsa "ulasilamadi" (güncel denmez); kaynak kurulumda GitHub'a sorulmaz ("kaynak")
+- `GET /api/guncelleme`; pencerede sürüm yazısı ve düğmeye basınca sonuç cümlesi
+
+**Dokunulacak dosyalar:** `src/vela/web/{version.py,app.py}`, `src/vela/web/static/{index.html,css/app.css,js/app.js,js/api.js,js/settings.js}`, testler
+
+**Kapsam dışı:** Uygulama içinden indirip kurmak (Vela.exe açılışta kendini günceller).
+
 ## [x] G-159: Ayarlar düğmesi ve penceresi: Çıkış, dil menüsü (Yağız 10.12)
 
 **Hedef:** Üst çubuğun sağında ("özel çalışma alanı"nın sağı) içi boş dişli simgeli düğme bir Ayarlar penceresi açsın; pencerede dil menüsü ve masaüstü uygulamasını kapatan Çıkış düğmesi olsun.
@@ -297,7 +309,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/app.js,js/settings.js}`, `src/vela/web/masaustu.py`, testler
 
-**Kapsam dışı:** Metinlerin çevirisi (G-160), başka ayarlar.
+**Kapsam dışı:** Metinlerin çevirisi (G-160), başka ayarlar (tema, veri güncelleme, saat, hakkında: G-161…G-164).
 
 ## [ ] G-160: Arayüzü İngilizceye çevirme (taslak, Yağız 10.12: diller Türkçe + İngilizce; ajan almaz, parçalara bölünecek)
 

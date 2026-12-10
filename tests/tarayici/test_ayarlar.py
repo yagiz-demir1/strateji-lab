@@ -72,3 +72,20 @@ def test_language_menu_lists_languages_with_turkish_selected(app):
     options = app.page.eval_on_selector_all("#ayarlar-dil option", "os => os.map(o => [o.value, o.disabled])")
     assert options == [["tr", False], ["en", True]]  # İngilizce çeviri hazır olana kadar seçilemez
     assert app.problems == []
+
+
+def test_about_shows_version_and_checks_for_updates(app):
+    app.open()
+    app.page.click("#ayarlar")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-surum').innerText.includes('sürüm')")
+    calls = []
+
+    def answer(route):
+        calls.append(route.request.url)
+        route.fulfill(json={"durum": "yeni", "surum": "v2026.12.11"})
+    app.page.route("**/api/guncelleme", answer)
+    app.page.click("#ayarlar-guncelleme")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-guncelleme-durum').innerText.includes('v2026.12.11')")
+    assert "yeniden aç" in app.page.inner_text("#ayarlar-guncelleme-durum")
+    assert len(calls) == 1
+    assert app.problems == []
