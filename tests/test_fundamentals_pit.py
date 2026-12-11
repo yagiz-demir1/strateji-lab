@@ -1,5 +1,6 @@
 """Nokta-zamanlı finansal veri (G-284): açıklanma günü, TTM, günlük oranlar ve geleceğe bakmama."""
 
+import json
 from datetime import date
 
 import numpy as np
@@ -272,3 +273,58 @@ def test_balance_items_come_from_newest_record_that_has_them():
     out = pit.on_bars(records, daily_prices())
     row = out.loc[pd.Timestamp("2025-03-03")]
     assert row["fin_fk"] == pytest.approx(12.5) and row["fin_pddd"] == pytest.approx(1.0)
+
+
+# ---------- G-371: ek oranlar ----------
+
+def test_extra_ratios_by_hand():
+    records = [dict(r, values=dict(r["values"], gross_profit=r["values"]["revenue"] / 2, free_cash_flow=5.0,
+                                   total_assets=2000.0, current_assets=300.0, current_liabilities=200.0))
+               for r in EIGHT]
+    row = pit.on_bars(records, daily_prices()).loc[pd.Timestamp("2025-03-03")]
+    # TTM net kâr 80, hasılat 480, brüt kâr 240, serbest nakit 20; piyasa değeri 1000; kâr büyümesi %100
+    assert row["fin_roa"] == pytest.approx(4.0)
+    assert row["fin_brut_marj"] == pytest.approx(50.0)
+    assert row["fin_fcf_verim"] == pytest.approx(2.0)
+    assert row["fin_peg"] == pytest.approx(12.5 / 100)
+    assert row["fin_cari_oran"] == pytest.approx(1.5)
+
+
+def test_peg_empty_when_earnings_shrink_and_extra_ratios_empty_without_items():
+    shrinking = quarters([("2023-03-31", 20, 100), ("2023-06-30", 20, 100), ("2023-09-30", 20, 100),
+                          ("2023-12-31", 20, 100), ("2024-03-31", 10, 100), ("2024-06-30", 10, 100),
+                          ("2024-09-30", 10, 100), ("2024-12-31", 10, 100)])
+    row = pit.on_bars(shrinking, daily_prices()).loc[pd.Timestamp("2025-03-03")]
+    assert row["fin_fk"] == pytest.approx(25.0)
+    for name in ("peg", "roa", "brut_marj", "fcf_verim", "cari_oran"):
+        assert np.isnan(row[f"fin_{name}"]), name
+
+
+def test_records_read_cashflow_and_current_items():
+    column = pd.Timestamp("2025-03-31")
+    raw = {"income_quarterly": pd.DataFrame({column: [100.0, 40.0]}, index=["Total Revenue", "Gross Profit"]),
+           "balance_quarterly": pd.DataFrame({column: [500.0, 120.0, 80.0]},
+                                             index=["Total Assets", "Current Assets", "Current Liabilities"]),
+           "cashflow_quarterly": pd.DataFrame({column: [7.0]}, index=["Free Cash Flow"])}
+    values = pit.records_from_tables("AAPL", raw)[0]["values"]
+    assert (values["gross_profit"], values["total_assets"], values["current_assets"], values["current_liabilities"],
+            values["free_cash_flow"]) == (40.0, 500.0, 120.0, 80.0, 7.0)
+
+
+def test_old_cache_without_new_items_is_downloaded_again_with_long_history(tmp_path):
+    calls = []
+
+    def source(symbol, first):
+        calls.append(first)
+        column = pd.Timestamp("2025-03-31")
+        return {"income_quarterly": pd.DataFrame({column: [10.0, 4.0]}, index=["Net Income", "Gross Profit"]),
+                "source": "İş Yatırım"}, []
+
+    old = {"symbol": "THYAO.IS", "source": "İş Yatırım", "full": True, "updated": "2026-12-11T10:00:00",
+           "records": [record("2025-03-31", "Q", "2025-05-21", net_income=10.0)]}
+    (tmp_path / "THYAO.IS_pit.json").write_text(json.dumps(old), encoding="utf-8")
+    fresh = pit.load("THYAO.IS", cache_dir=tmp_path, source=source)
+    assert calls == [True]  # günü dolmamış olsa da yeni kalemler için uzun geçmiş yeniden istendi
+    assert fresh["records"][0]["values"]["gross_profit"] == 4.0 and fresh["rows"] == pit.ROWS_VERSION
+    pit.load("THYAO.IS", cache_dir=tmp_path, source=source)
+    assert calls == [True]  # sonra önbellekten
