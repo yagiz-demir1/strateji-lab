@@ -124,7 +124,8 @@ def sp500_date_added(page: str) -> dict[str, str]:
 
 
 def fix_renames_and_gap(events: list[tuple[str, str, str]], current: set[str], added: dict[str, str],
-                        last_day: str, last_members: set[str]) -> tuple[list[tuple[str, str, str]], list[str], list[str]]:
+                        last_day: str, last_members: set[str],
+                        today: str | None = None) -> tuple[list[tuple[str, str, str]], list[str], list[str]]:
     """Kod değişikliği ve geçmiş dosyasından sonraki değişiklikler.
 
     - Kod değiştiren şirket (FB → META) geçmiş dosyasında "eski kod çıktı, yeni kod girdi" görünür. Wikipedia'nın
@@ -132,7 +133,7 @@ def fix_renames_and_gap(events: list[tuple[str, str, str]], current: set[str], a
       günden sonraki kayıtları silinir, o güne giriş yazılır; aynı gün çıkan tek eski kod varsa onun bütün kaydı
       silinir (aynı şirket; fiyatı olmayan "eski üye" sayılmasın).
     - Geçmiş dosyasının son gününden sonra girenler Wikipedia'daki günle girer; çıkanların günü kaynakta yok: o
-      aralıktaki ilk giriş günü yazılır (gerçek gün en geç bugün).
+      aralıktaki ilk giriş günü yazılır (gerçek gün en geç bugün); o aralıkta giren yoksa bugün (`today`).
     """
     events = list(events)
     renamed = []
@@ -157,14 +158,15 @@ def fix_renames_and_gap(events: list[tuple[str, str, str]], current: set[str], a
     gap_in = sorted(current - last_members)
     gap_out = sorted(last_members - current)
     entry_days = sorted(added.get(s, "") for s in gap_in if added.get(s, "") > last_day)
-    exit_day = entry_days[0] if entry_days else None
+    from datetime import date
+
+    exit_day = entry_days[0] if entry_days else (today or date.today().isoformat())  # çıkan kayıtsız kalmasın
     for symbol in gap_in:
         day = added.get(symbol, "")
         if day > last_day and not any(s == symbol and d >= day for d, s, _ in events):
             events.append((day, symbol, "giris"))
     for symbol in gap_out:
-        if exit_day:
-            events.append((exit_day, symbol, "cikis"))
+        events.append((exit_day, symbol, "cikis"))
     return sorted(events), renamed, [f"giren {', '.join(gap_in) or '–'}; çıkan {', '.join(gap_out) or '–'} "
                                      f"(çıkış günü {exit_day})"]
 

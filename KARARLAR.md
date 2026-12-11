@@ -1304,3 +1304,21 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Tam binom:** Büyük hareketlerden oluşan yolun tabanı binde birkaçtır; normal yaklaşımı tek isabeti "imkânsız" gösteriyordu (gerçek veride q = 0,02 ile geçen sahte zincir). Beklenen isabet 5'ten azsa `step.binomial_p`.
 - **Bilinen sınır (ölçüldü):** 18 yıllık bulma döneminde %10'luk neden ~130–350 olay verir; her adım olayı kabaca yarılar, 4–5 adımda 30'un altına iner. %2'lik neden (~35 olay) tek adım bile taşımaz. Büyük hareketler oynaklık kümelenmesi yüzünden her sarsıntıdan sonra iki yönde de artar; bu yön bilgisi değildir, G-372'de sonuçta ayrı etiketlenecek.
 - **Gece verisinde makro yok:** vela-veri'deki `hizali.parquet`'te işsizlik/büyüme/güven sütunları henüz yok (uygulamanın yerelde kurduğu tabloda var); havuz tabloda olanı alır.
+## 2026-12-11 · Ek finansal oranların tanımı (G-371)
+
+- PEG = F/K / yıllık net kâr büyümesi (%); büyüme sıfır ya da eksiyse boş (eksi PEG yanıltır).
+- FCF verimi = TTM serbest nakit akışı / piyasa değeri × 100; eksi olabilir (nakit yakan şirket).
+- Cari oran ve ROA bilançodaki en yeni değerden; bankalar ve sigortada dönen varlık ayrımı olmadığı için cari oran boş.
+- Önbellekte kalem sürümü (`rows`); sürüm eskiyse kayıt günü dolmadan uzun geçmişle yeniden indirilir, yoksa eski dönemlerde yeni oranlar hep boş kalırdı.
+
+
+## 2026-12-11 · Faktör testi: dönem başı sıralama, arada tutma, şans testi (G-390)
+
+- **Karar:** Sıralama dönemin (ay, çeyrek, yıl) ilk işlem günü, o günün kapanışında bilinen oranla; işlem aynı kapanışta ("ertesi gün" varsayımında bir gün sonra). Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür (`engine/factor.py`, `run_portfolio` değil): `run_portfolio` ağırlığı her gün sabit tutar, bu bedava günlük dengeleme olurdu. Maliyet sadece dengeleme günündeki alım-satımdan.
+- **Karşılaştırma:** en iyi N, en kötü N, listenin (o gün üye olan) eşit ağırlıklısı ve piyasa endeksi. "Faktör işe yarıyor mu" için en iyi − en kötü farkı ve en iyinin eşit ağırlıklıyı kaç dönemde geçtiği; olasılık yazı-tura (binom, iki yönlü). 24 dönemden azsa not: Yahoo finansalları çoğu hissede 4–5 yıl.
+- **Eksik değer:** Oranı olmayan (zarar eden şirketin F/K'sı dahil) hisse o dönemde sıralanmaz; yerine 0 ya da son değer konmaz. En az N hissenin oranı olan ilk dengelemede test başlar.
+- **Hayatta kalma:** Endeks listesinde eski üyeler okunur, her hisse sadece üye olduğu günlerde sıralanır; geçmiş kaydı yoksa `membership.survivorship_note`, endeks olmayan listede ayrı uyarı (kutuda, notların başında).
+- **Neden:** Yağız 11.12 faktör portföy testini seçti; geleceğe bakmama ve hayatta kalma yanılgısı bu testte en büyük sapma kaynakları.
+## 2026-12-11 · Mevduata karşı Sharpe testi fazla getiriyle (G-341 düzeltmesi)
+- Mevduat serisi neredeyse hiç oynamaz: ham Sharpe'ı 15–30 çıkar ve "Sharpe farkı" anlamsız biçimde anlamlı görünür. Karşılaştırma mevduatsa onun Sharpe'ı 0 sayılır (kendi faizine göre) ve test stratejinin faizin üstündeki günlük getirisinin Sharpe'ının 0'dan farkıdır (`sharpe_excess_test`).
+- Geçmişe karşılaştırmanın adı varsayımların içinde `benchmark_label` olarak yazılır, sadece al-tut dışındaysa: eski kayıtlar ve al-tut kayıtları aynı kalır.

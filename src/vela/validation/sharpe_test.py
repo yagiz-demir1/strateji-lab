@@ -121,3 +121,15 @@ def sharpe_diff_test(
         "ci_high": ci_high,
         "block": used_block,
     }
+
+
+def sharpe_excess_test(returns: pd.Series, base_returns: pd.Series, n_boot: int = 2000, seed: int | None = 0) -> dict:
+    """Getirinin `base_returns`'ün (ör. mevduat faizi) üstündeki fazla getirisinin Sharpe'ı ve 0'a göre anlamlılığı.
+
+    Neredeyse oynamayan bir seriyle (mevduat) `sharpe_diff_test` anlamsızdır: o serinin ham Sharpe'ı 15–20 çıkar.
+    Bunun yerine fazla getiri x = getiri - taban test edilir. x ile -x'in Sharpe farkı tam 2·Sharpe(x)'tir ve
+    önyükleme örneklemlerinde de aynı ilişki kesin tutar; bu yüzden fark ve aralık ikiye bölünür, p değeri aynıdır.
+    """
+    excess = (returns - base_returns.reindex(returns.index)).astype(float)
+    test = sharpe_diff_test(excess, -excess, n_boot=n_boot, seed=seed)
+    return {**test, "diff": test["diff"] / 2, "ci_low": test["ci_low"] / 2, "ci_high": test["ci_high"] / 2}

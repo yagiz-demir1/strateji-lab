@@ -331,3 +331,20 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/causal/{search.py,deep.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,css/app.css,i18n/en.json}`, testler.
 
 **Kapsam dışı:** Hisse düzeyinde derin arama; birden çok nedeni sırayla tarayan toplu iş.
+
+## [x] G-390: Faktör testi: listeyi finansal orana göre sırala, en iyi / en kötü N hisse (Yağız 11.12)
+
+**Yapan:** Claude. Önce G-284, G-285 bitmeli.
+
+**Hedef:** Bir listenin (endeks) hisseleri her ay/çeyrek/yıl başında o gün bilinen bir finansal orana (F/K, PD/DD, ROE …) göre sıralansın; en iyi ve en kötü N hisse eşit ağırlıkla tutulup listenin eşit ağırlıklısı ve piyasa endeksiyle karşılaştırılsın.
+
+**Bitme şartı (test):** (`tests/test_factor.py`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`)
+- Dengeleme günü dönemin ilk işlem günü; sadece o gün üye ve oranı olan hisseler sıralanır; eşitlikte sembol adı
+- Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür; maliyet sadece dengelemedeki alım-satımdan (sembol başına ve günlük maliyet dahil)
+- Oran açıklanmadan test başlamaz (BIST yasal süre); endeks listesinde eski üye sadece üye olduğu günlerde seçilir; üyelik geçmişi yoksa uyarı
+- "Düşük olan iyi" seçimi sıralamayı çevirir; USD ölçümü sıralamayı değiştirmez; yetersiz veri, bilinmeyen oran ve liste 400
+- Dönemlerin kaçında en iyi N eşit ağırlıklıyı geçti ve yazı-tura olasılığı; ekranda Diğer → Faktör testi, İngilizcede Türkçe metin kalmaz
+
+**Dokunulacak dosyalar:** `src/vela/engine/{factor.py,portfolio.py}`, `src/vela/web/{factor_api.py,app.py}`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{strategy-factor.js,strategy.js,api.js}`, `tests/tarayici/sunucu.py`, testler.
+
+**Kapsam dışı:** Uzun-kısa portföy, birden çok oranın birleşimi (bileşik skor), sektöre göre nötrleme, Piotroski/Altman ve ek oranlar (ayrı thread; `RATIOS`'a eklenince listede kendiliğinden görünür).
