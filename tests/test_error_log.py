@@ -185,3 +185,18 @@ def test_app_registers_error_log():
 
     client = TestClient(create_app(source=lambda *a: None), base_url=BASE)
     assert client.get("/api/hatalar").status_code == 200
+
+
+def test_quoted_secret_forms_are_hidden_but_error_names_stay():
+    for text, secret in [("{'api_key': 'sk-abc123456'}", "sk-abc123456"), ("password='hunter2'", "hunter2"),
+                         ('{"token": "abc123def"}', "abc123def"), ('GEMINI_API_KEY="AbCd1234"', "AbCd1234"),
+                         ("VELA_VERI_ANAHTARI=github_pat_x", "github_pat_x"),
+                         ("Authorization: Basic dXNlcjpwYXNzd29yZA==", "dXNlcjpwYXNzd29yZA")]:
+        assert secret not in error_log.redact(text), text
+    assert error_log.redact("KeyError: 0") == "KeyError: 0"
+    assert error_log.redact("ValueError: monkey: banana") == "ValueError: monkey: banana"
+
+
+def test_half_emoji_does_not_break_the_log():
+    entry = error_log.record("arayuz", "kesik \ud83d", "yığın \ud83d")
+    assert error_log.read_entries()[0]["mesaj"] == entry["mesaj"] == "kesik ?"
