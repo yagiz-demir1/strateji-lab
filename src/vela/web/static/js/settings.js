@@ -4,6 +4,7 @@ import { $ } from './dom.js';
 import { checkForUpdate, fetchDataRefresh, fetchVersion, startDataRefresh } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
+import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
 
 export function versionText(info) {
   if (!info?.sha) return 'Vela · sürüm bilinmiyor';
@@ -80,6 +81,14 @@ function setupTheme() {
   select.addEventListener('change', () => setTheme(select.value));
 }
 
+// G-160: dil değişince sayfa yeniden yüklenir (bütün yazılar baştan, seçilen dilde).
+function setupLanguage() {
+  const select = $('ayarlar-dil');
+  select.replaceChildren(...LANGUAGES.map(([code, name]) => new Option(name, code)));
+  select.value = languageChoice();
+  select.addEventListener('change', () => setLanguage(select.value));
+}
+
 function setupClock() {
   const zone = $('ayarlar-saat-dilimi');
   zone.replaceChildren(...ZONES.map(([code, name]) => new Option(name, code)));
@@ -121,6 +130,7 @@ function showSection(name) {
 
 export function setupSettings() {
   setupTheme();
+  setupLanguage();
   setupClock();
   $('ayarlar').addEventListener('click', () => {
     showExit();

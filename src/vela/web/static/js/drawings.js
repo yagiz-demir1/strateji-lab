@@ -22,6 +22,7 @@ import {
   fibExtensionLevels, fibChannelLines, fibTimeZones, fibFanPrices, volumeProfile,
 } from './drawing-geometry.js';
 import { fetchDrawings, saveDrawings } from './api.js';
+import { t } from './i18n.js';
 
 const TOLERANCE = 6;
 const DRAG_THRESHOLD = 3;
@@ -285,7 +286,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     context.stroke();
   }
 
-  function label(context, text, x, y, color, background) {
+  function label(context, rawText, x, y, color, background) {
+    const text = t(rawText); // G-160: tuvale yazılan etiket sayfa çevirisinin dışında kalır
     context.font = LABEL_FONT;
     const width = context.measureText(text).width + 10;
     if (background) {

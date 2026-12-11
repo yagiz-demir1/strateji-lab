@@ -27,7 +27,10 @@ export function setStatus(text, isError = false) {
   if (!box) return;
   box.textContent = text ?? '';
   box.classList.toggle('hata', Boolean(isError));
-  if (text && !isError) setTimeout(() => { if (box.textContent === text) box.textContent = ''; }, 4000);
+  // G-160: İngilizcede metin çevrildiği için yazı değil sıra numarası karşılaştırılır.
+  const turn = String(Number(box.dataset.sira || 0) + 1);
+  box.dataset.sira = turn;
+  if (text && !isError) setTimeout(() => { if (box.dataset.sira === turn) box.textContent = ''; }, 4000);
 }
 
 const CONFIRM_MS = 3500;

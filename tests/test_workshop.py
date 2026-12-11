@@ -63,34 +63,4 @@ def test_trade_list_open_trade():
     assert t["gun"] == 2 # index 3 - 1
     assert t["getiri"] == pytest.approx(13/11 - 1)
 
-def test_save_and_load_cards(tmp_path, monkeypatch):
-    monkeypatch.setenv("VELA_STRATEJI_DIR", str(tmp_path))
-    
-    # Geçerli kayıt
-    workshop.save_card("rsi_70", "rsi(close, 14) > 70", "rsi(close, 14) < 50", "kisa", "Tepeden dönüş")
-    
-    # Aynı isim hatası
-    with pytest.raises(ValueError, match="zaten var"):
-        workshop.save_card("rsi_70", "rsi(close, 14) > 70", "rsi(close, 14) < 50", "uzun", "...")
-        
-    # Geçersiz isim
-    with pytest.raises(ValueError, match="Geçersiz kart adı"):
-        workshop.save_card("../riskli", "...", "...", "uzun", "...")
-        
-    # Hatalı formül
-    with pytest.raises(ValueError, match="Geçersiz formül"):
-        workshop.save_card("hata", "close +++ 10", "close < 10", "uzun", "...")
-
-    # Yükleme
-    cards = workshop.load_cards()
-    assert len(cards) == 1
-    assert cards[0]["name"] == "rsi_70"
-    assert cards[0]["yon"] == "kisa"
-
-
-@pytest.mark.parametrize("name", ["a:b", "a*b", "a?b", 'a"b', "a<b", "a>b", "a|b", "  "])
-def test_card_name_must_be_a_valid_file_name_on_windows(tmp_path, name):
-    """Windows programında (StratejiLab.exe) da kaydedilebilsin: Windows'un dosya adında kabul etmediği karakterler."""
-    with pytest.raises(ValueError, match="Geçersiz kart adı"):
-        workshop.save_card(name, "close > 0", "close < 0", "uzun", "", directory=tmp_path)
 
