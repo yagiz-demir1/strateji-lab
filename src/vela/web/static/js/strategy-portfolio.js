@@ -9,6 +9,7 @@ import {
 } from './api.js';
 import { decimal, isMissing, isoDay, percent, tone } from './format.js';
 import { $, card, element, statRow } from './dom.js';
+import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
 import { chartTheme, themedChart } from './theme.js';
@@ -273,9 +274,9 @@ function renderChart(result) {
       priceLineVisible: false, lastValueVisible: false,
     }).setData(points);
   });
-  state.chart.addSeries(LineSeries, { color: BENCHMARK_COLOR, lineWidth: 1, title: 'Al-tut', priceLineVisible: false })
+  state.chart.addSeries(LineSeries, { color: BENCHMARK_COLOR, lineWidth: 1, title: t('Al-tut'), priceLineVisible: false })
     .setData(result.curves.benchmark);
-  state.chart.addSeries(LineSeries, { color: PORTFOLIO_COLOR, lineWidth: 2, title: 'Karma' })
+  state.chart.addSeries(LineSeries, { color: PORTFOLIO_COLOR, lineWidth: 2, title: t('Karma') })
     .setData(result.curves.portfolio);
   state.chart.timeScale().fitContent();
 }

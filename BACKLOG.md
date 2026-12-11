@@ -300,6 +300,24 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/app.js,js/guide.js}`, `tests/tarayici/{conftest.py,sayfa.py,ekran_goruntusu.py,test_ayarlar.py,test_ilk_acilis_rehberi.py}`
 
 **Kapsam dışı:** Örnek veriyle otomatik test çalıştırma; İngilizce metin (G-160 çevirisiyle gelir).
+## [x] G-185: Hata kaydı: çökme ve hatalar bu bilgisayarda kaydedilir (Yağız 11.12, beta hazırlığı)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Beklenmeyen sunucu ve arayüz hataları kaybolmasın: bir dosyaya yazılsın, kullanıcı Ayarlar'da görüp kopyalayabilsin. Dışarı hiçbir şey gönderilmez.
+
+**Bitme şartı (test):** (`tests/test_error_log.py`, `tests/tarayici/test_ayarlar.py`)
+- Kayıt `veri/hatalar.jsonl` (`VELA_HATA_DOSYASI`); her satır zaman (UTC), kaynak, mesaj, ayrıntı, yer, sürüm; okuma en yeni önce, bozuk satır atlanır
+- Dosya 512 KB'yi geçince en yeni kayıtlar kalır; uzun alanlar kesilir; anahtar/token/şifre değerleri `***`
+- Yakalanmamış istek hatası yazılır ve 500 dönmeye devam eder; HTTPException yazılmaz
+- İş parçacığı ve ana akış hataları yazılır; önceki kanca da çalışır; iki kez kurulum tek kayıt yazar
+- `POST /api/hatalar` sadece kendi sayfadan ve dakikada en çok 30 kayıt; `GET /api/hatalar`, `/api/hatalar/metin`, `DELETE`, `POST /api/hatalar/klasor`
+- Sayfadaki yakalanmamış JavaScript hatası kayda girer; Ayarlar → Hata kaydı satırında sayı, bölümde metin; Temizle boşaltır
+
+**Dokunulacak dosyalar:** `src/vela/web/error_log.py`, `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/error-report.js,js/settings.js,js/api.js,js/app.js}`, `tests/helpers.py`, testler
+
+**Kapsam dışı:** Dış hata toplama servisi (Sentry vb.; Yağız onayı gerekir), otomatik gönderme, `vela_gunluk.txt`'nin değişmesi.
+
 ## [x] G-200: Hazır strateji şablonları: 13 şablon, gruplar, kod yazmadan parametre formu (Yağız 11.12)
 
 **Yapan:** Claude.
@@ -544,15 +562,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Strateji paneli sonuçları ve atölye sayfaları (G-160b), piyasa/takvim/finansallar/nedensellik (G-160c), sunucu mesajları ve sayı/tarih biçimi (G-160d).
 
-## [ ] G-160b: Strateji paneli ve atölye sayfalarının çevirisi
+## [x] G-160b: Strateji paneli ve atölye sayfalarının çevirisi
 
-**Hedef:** Strateji paneli (sonuç, toplu test, tarama, karma, karşılaştırma, durum, kayıtlılar, alarm, kural kurucu, kendi göstergen) ve atölye (sonuç geçmişi, ileri test, kağıt işlem, yapay zeka araştırması) İngilizcede Türkçe yazı göstermesin; grafik seri adları (Al-tut, Strateji) çevrilsin.
+**Hedef:** Strateji paneli (sonuç, toplu test, tarama, karma, karşılaştırma, durum, kayıtlılar, alarm, kural kurucu, kendi göstergen), gösterge menüsü, hazır stratejiler ve atölye (sonuç geçmişi, ileri test, kağıt işlem, yapay zeka araştırması) İngilizcede Türkçe yazı göstermesin; bu ekranlara sunucudan gelen notlar ve hatalar da çevrilsin; grafik seri adları (Al-tut, Strateji, Karma) çevrilsin. Varsayılan dil tek ayar olsun (Yağız 11.12: ileride English varsayılan olabilir).
 
-**Bitme şartı (test):** `tests/tarayici/test_dil.py`: her sekme/sayfa İngilizcede açılıp örnek bir test çalıştırıldıktan sonra Türkçe harfli yazı kalmaz (şirket adları hariç).
+**Bitme şartı (test):** (`tests/tarayici/test_dil.py`, `tests/test_ceviri.py`)
+- İngilizcede strateji testi, tarama ve karma çalıştırılınca, öbür sekmeler ve atölye sayfaları açılınca Türkçe harfli yazı kalmaz (şirket adları hariç); sonuç kartları İngilizce
+- Gösterge menüsü ve hazır stratejiler İngilizce
+- Varsayılan dil `DEFAULT_LANGUAGE`'da; index.html'deki ilk betik aynı değeri kullanır
 
-**Dokunulacak dosyalar:** `static/i18n/en.json`, gerekirse ilgili `js/strategy*.js`, `history.js`, `forward.js`, `paper.js`, `research.js` (sadece tuvale yazılan metinlerde `t()`), testler
+**Dokunulacak dosyalar:** `static/i18n/en.json`, `static/index.html`, `js/{i18n.js,strategy.js,strategy-portfolio.js}`, testler
 
-**Kapsam dışı:** G-160c, G-160d.
+**Kapsam dışı:** G-160c, G-160d; varsayılan strateji örneklerinin Python kodu.
 
 ## [ ] G-160c: Piyasa bakışı, takvim, finansallar, veri sağlığı ve nedensellik çevirisi
 
@@ -566,7 +587,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 ## [ ] G-160d: Sunucu mesajları ve İngilizce sayı/tarih biçimi
 
-**Hedef:** Sunucudan gelen hata ve uyarı mesajları çevrilsin; İngilizcede sayılar 1,234.50 ve %4.8 → 4.8%, tarihler ve grafik ekseni İngilizce ay adlarıyla.
+**Hedef:** Sunucudan gelen hata ve uyarı mesajları (G-160b'de çevrilen strateji/atölye mesajları dışındakiler) çevrilsin; İngilizcede sayılar 1,234.50 ve %4.8 → 4.8%, tarihler ve grafik ekseni İngilizce ay adlarıyla.
 
 **Bitme şartı (test):** `tests/test_ceviri.py`: sunucudaki kullanıcıya dönen mesajların sözlükte karşılığı; `tests/tarayici/test_dil.py`: İngilizcede fiyat ve yüzde biçimi, eksende İngilizce ay adı; Türkçede biçim değişmez.
 

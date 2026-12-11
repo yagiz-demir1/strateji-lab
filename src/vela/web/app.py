@@ -101,6 +101,7 @@ from vela.web.sweep_api import register_sweep_routes
 from vela.web.version import installed_version
 from vela.web import version as version_module
 from vela.web.data_refresh_api import register_data_refresh_routes
+from vela.web import error_log
 from vela.validation.sharpe_test import sharpe_diff_test
 import vela.ui.drawings as drawings
 import vela.ui.watchlists as watchlists
@@ -315,6 +316,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     """
     results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)
+    # G-185: beklenmeyen sunucu ve arayüz hataları bu bilgisayardaki hata kaydına (Ayarlar → Hata kaydı)
+    error_log.install_hooks()
+    error_log.register_error_log_routes(app, check_own_page=check_own_page)
 
     # Aynı sembol için aynı anda gelen istekler (ör. iki tıklama) birlikte indirmesin: sembol başına kilit.
     locks: dict[str, threading.Lock] = {}

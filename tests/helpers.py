@@ -40,6 +40,7 @@ def temporary_paths(root: Path) -> dict[str, str]:
         "VELA_KAGIT_DIR": str(root / "kagit"),  # 07.12: kağıt işlem kaydı
         "VELA_NEDENSELLIK_DIR": str(root / "nedensellik"),  # 08.12: nedensellik deneme kaydı (G-142)
         "VELA_TAKVIM_DOSYASI": str(root / "takvim" / "takvim.csv"),  # 07.12: ekonomik takvim
+        "VELA_HATA_DOSYASI": str(root / "hatalar.jsonl"),  # 11.12: hata kaydı (G-185)
     }
 
 

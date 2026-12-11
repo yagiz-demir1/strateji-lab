@@ -41,6 +41,7 @@ import { setupCalendarPage } from './calendar.js';
 import { setupCustomIndicatorEditor } from './custom-indicators.js';
 import { setupSettings, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
+import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
 import { chartTheme, themedChart } from './theme.js';
 
@@ -344,6 +345,7 @@ function setupTabs() {
 // --- Başlangıç ----------------------------------------------------------------
 
 async function start() {
+  setupErrorReporting(); // G-185: yakalanmamış hatalar bu bilgisayardaki hata kaydına
   renderTimeframes();
   setupLogScale();
   setupTabs();
