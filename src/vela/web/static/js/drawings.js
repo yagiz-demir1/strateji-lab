@@ -67,9 +67,6 @@ const DOWN_COLOR = '#ef5350';
 const HORIZONTAL = new Set(['yatay', 'yatay-isin']);
 const NO_HANDLES = new Set(['yatay', 'dikey']); // bütün genişlikte/yükseklikte: uç noktası gösterilmez
 export const PALETTE = ['#2962ff', '#26a69a', '#ef5350', '#f5d27a', '#ff9800', '#9c27b0', '#d6d6d6', '#ffffff'];
-export const WIDTHS = [1, 2, 3, 4];
-export const STYLES = ['duz', 'kesik', 'noktali'];
-export const OPACITIES = [1, 0.75, 0.5, 0.25];
 const defaultStyle = (type) => (type === 'dikdortgen' ? 'kesik' : 'duz');
 
 /** Çizgi türünün kesik deseni (kalınlıkla büyür); düz çizgide boş. */
@@ -504,7 +501,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
 
   const savedShapes = () => shapes.filter((shape) => shape.id !== '__onizleme');
 
-  series.attachPrimitive({
+  // G-340: grafik türü değişince ana seri yeniden kurulur; çizimler yeni seriye taşınır (`attachTo`).
+  const primitive = {
     attached: (param) => {
       requestUpdate = param.requestUpdate;
       requestUpdate();
@@ -522,7 +520,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       const cursorStyle = state.locked ? 'default' : (hit.part === 'body' ? 'move' : 'pointer');
       return { cursorStyle, externalId: hit.id, zOrder: 'top' };
     },
-  });
+  };
+  series.attachPrimitive(primitive);
 
   // --- Durum ve kayıt ----------------------------------------------------------
 
@@ -962,6 +961,13 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   updateDataset();
 
   return {
+    /** G-340: ana seri değişti (grafik türü): çizimler yeni seride çizilir. Eski seri kaldırılmadan önce çağrılır. */
+    attachTo(newSeries) {
+      if (newSeries === series) return;
+      try { series.detachPrimitive(primitive); } catch { /* eski seri kaldırılmış */ }
+      series = newSeries;
+      series.attachPrimitive(primitive);
+    },
     /** Grafiğe yeni mumlar yüklenince çağrılır; sembol değiştiyse o sembolün çizimleri yüklenir. */
     setBars(symbol, bars) {
       state.times = bars.map((bar) => bar.time);

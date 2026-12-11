@@ -1180,6 +1180,15 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Kullanıcının ve taramanın zincirleri ileri teste kendiliğinden girmez, düğmeyle eklenir (aynı zincir bir kez). Neden: tarama çok aday üretir; hepsini izlemek ailenin düzeltmesini gereksiz ağırlaştırır.
 
 
+## 2026-12-11 · Hız turu: blok özetleriyle hesap; düz örneklem sayılmaz; (G-240, G-242, G-244)
+
+- **Tek test (G-240):** Sharpe farkı testi ve Monte Carlo günleri tek tek kopyalamak yerine blok toplamları/özetleriyle hesaplanır; yöntem, örneklem sayısı ve tohum aynıdır, sonuçlar eski hesapla yuvarlama farkı dışında aynıdır. Neden: "Test et" süresinin 3/4'ü bu yan hesaplardı (600 → ~110 ms) ve Sharpe testi her testte geçici ~260 MB bellek ayırıyordu.
+- **Davranış düzeltmesi:** Sharpe farkı testinde tamamen düz örneklem (bütün günleri aynı getiri, ör. hep nakit) artık kesin olarak sayılmaz. Eski kod bunu `std > 0` ile amaçlıyordu ama yuvarlama gürültüsü (1e-19) yüzünden sayıyor, Sharpe 4e16 çıkıyor ve güven aralığının üst ucu bozuluyordu. Sadece çok az işlem yapan stratejilerde ve kısa dönemlerde p değeri değişebilir.
+- **Tarama (G-244):** Kayan pencere Sharpe'ları toplu; getirisi tanımsız (sermayesi sıfıra inen) aday için eski tek tek hesap kullanılır ki seçim aynı kalsın.
+- **Arşiv (G-243):** `BACKLOG.md` kısa tutulur: biten görevler `BACKLOG_ARSIV.md`'nin sonuna taşınır. Neden: her çalışma başında baştan okunan dosya 104 KB olmuştu. Yağız 11.12'de `kur.bat` kurulum yolunun ve bekleyen Gemini ajanı dosyalarının şimdilik kalmasını seçti.
+- **Ek hazır süreçler (G-246):** Karşılaştırma ve karma testi kalan iş sayısı kadar (en çok 4) süreci önceden açtırır; her iş yine tek kullanımlık süreçte. Stratejileri aynı anda çalıştırmak seçilmedi: deneme sayımı ve Geçmiş sırası değişirdi, kazancın çoğu zaten süreç açılmasındaydı. Sınır 4: süreç başına ~100 MB ve 4 çekirdekte yüklemeler birbirini yavaşlatmasın.
+- **Testlerin hızı (ölçüm, değişiklik yok):** 606 işlemci-saniyesi, 4 çekirdek dolu (~2,5 dk); sabit bekleme ~5 sn. Kalan büyük pay tarayıcı testleri (%55) ve strateji süreçlerinin açılması (%17). Testlerde hazır süreci kapatmak ya da Linux'ta `forkserver` kullanmak süreyi kısaltırdı ama Windows'taki gerçek yolu (spawn + hazır süreç) daha az sınardı; yapılmadı.
+
 ## 2026-12-11 · Üçüncü gösterge paketi: tanım seçimleri (G-230)
 
 - Connors RSI'ın yüzdelik sırası önceki `rank` getiriden **küçük** olanların yüzdesidir (Connors'un tanımı; TradingView "küçük ya da eşit" sayar, fark sadece eşit getirilerde).
@@ -1217,3 +1226,36 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Veri olmayan günde değer NaN: `fk() < 10` sağlanmaz (işlem yok). Sonuç uyarısında kapsam: ilk gün, dönem sayısı ve tarih dayanağı. Hisse olmayan sembolde açık not.
 - Haftalık/aylıkta dönemin son günündeki değer. Saatlik grafikte oranlar gösterge ucunda eklenir.
 - **İnceleme sonrası (11.12):** İş Yatırım yıl sayıları 4'ün katı (ilk 16, yenileme 4; 4'ten az dönemli istek boş döner). Uzun geçmiş gelene kadar (BIST'te kaynak Yahoo'ya düştüyse) her yenilemede yeniden istenir. Fiyat ve tablo para birimi farklıysa (ör. TWD tablo, USD fiyat) piyasa değerli oranlar (F/K, PD/DD, FD/FAVÖK) boş; Londra fiyatı peni → sterlin. Ham kapanış yoksa (saatlik mum, eski depo) piyasa değerli oranlar boş (bölünmeden sonra yanlış olurdu); marj, ROE, büyüme yine hesaplanır. Bilanço kalemleri onları taşıyan en yeni dönemden. Haftalık/aylık son değer boşsa boş kalır. Alarm ve kağıt takipte indirme bayrağı her iş için ayrı. Yapay zeka araştırması finansal veriyi henüz indirmediği için oranlar modelin gösterge listesinde yok.
+
+## 2026-12-11 · Grafikte para birimi çevrimi (G-340)
+
+- **Karar:** Mumlar sunucuda çevrilir: günlük mum o günün kur kapanışıyla (OHLC aynı kurla, mumun şekli korunur), haftalık/aylık mum çevrilmiş günlüklerden, saatlik mum bir önceki günün kur kapanışıyla. Kur zinciri USD üzerinden. Kur yoksa son bilinen kur (sadece geçmiş); kur başlamadan önceki mumlar gösterilmez.
+- **Neden:** Göstergeler ve çizimler grafiğin gördüğü fiyatı kullanmalı; saatlikte günün kapanış kuru o saatte bilinmez (geleceğe bakma). Açılışı da kapanış kuruyla çevirmek günlük mumda küçük bir yaklaşıklıktır; grafik içindir, strateji testi bu yolu kullanmaz.
+- **Ana seri:** Her grafik türü için bir seri bir kez kurulur, seçili olmayan boş kalır: seriyi kaldırmak fare grafiğin üstündeyken Lightweight Charts'ta "Assertion failed" veriyordu.
+
+## 2026-12-11 · Rehberin "görüldü" bilgisi dosyada (G-275)
+
+- Vela.exe'nin penceresi pywebview ile açılır; pywebview varsayılan olarak gizli modda çalışır (`private_mode=True`): localStorage her kapanışta silinir. Rehber bu yüzden her açılışta çıkıyordu.
+- Rehber bilgisi `veri/rehber.json`'a yazılır (masaüstünde `%LOCALAPPDATA%\Vela\veri`). pywebview belgeleri de önemli ayarlar için Python tarafında dosyayı önerir; `private_mode=False` port değişince (8000–8010) yine kaybeder.
+- Aynı sorun diğer `vela.*` ayarlarını (tema, dil, saat…) da etkiler; ayrı görev olarak önerildi.
+
+## 2026-12-11 · Endekse göre göreli güç: endeks verisi ve zamanlama (G-231)
+
+- Göstergeye sadece mumlar gelir; endeks mumları istek başına verilen okuyucudan (`relative.use_loader`, `contextvars`) okunur. Neden: gösterge API'si ve formül dili değişmeden ikinci sembol okunabilsin; paralel isteklerde okuyucu karışmasın.
+- Okuyucu şimdilik sadece grafik isteğinde (`/api/indicator`) var; strateji kodu ayrı süreçte çalıştığı için orada değer boş kalırdı. Bu yüzden kural kurucuda gizli (`CHART_ONLY_INDICATORS`), başka zaman dilimi seçilemez (400). Strateji testi G-233.
+- Endeks verisi en çok 5 mum ileri taşınır (tatil); daha eskiyse değer boş (indirme yarım kalmışsa donmuş endeksle yanlış çizgi çıkmasın).
+- Endeks hisseyle aynı saat dilimindeyse aynı günün kapanışı, değilse bir önceki mumun kapanışı kullanılır (BIST hissesi + S&P 500: S&P aynı gün daha geç kapanır; yoksa geleceğe bakardı). Bilerek temkinli: önce kapanan endekste de (ABD hissesi + BIST 100) bir mum geriden gelir; haftalık grafikte bir hafta.
+- `window` 0: ortalama yok, ham oran × 100 (görevdeki "isteğe bağlı oran ortalaması"). Varsayılan Mansfield (50): ham oran (ör. 0,03) okunmuyor; 0 çizgisi "endeksten iyi/kötü".
+
+## 2026-12-11 · Oynaklık hedefi: boyut, bant, kaldıraç yok (G-333)
+
+- Boyut = min(1, hedef / tarihsel oynaklık(20)). Oynaklık `hist_vol` ile, sadece o güne kadarki kapanışlardan; pozisyon o günün kapanışında alınır (geleceğe bakmaz). Neden 1 üst sınır: kaldıraç motorda yok (pozisyon −1…1), düşük oynaklıkta boyut büyütülmez.
+- Boyut girişte alınır; işlem sürerken yeni boyut 10 puan ve üstü farklıysa güncellenir. Neden: her gün yeniden boyutlamak küçük farklarda bile maliyet doğurur; işlem başına risk de girişte sabitti.
+- İşlem başına riskle birlikte seçilirse küçük boyut. Neden: çarpım iki kuralın hiçbirine karşılık gelmez.
+- Isınmada (ilk 20 getiri) girilmez: ATR'li zarar kesle aynı davranış.
+## 2026-12-11 · Arayüz ayarları dosyada; pencere gizli modda değil (G-276)
+
+- Kökten çözüm: `webview.start(private_mode=False, storage_path=<veri>/pencere)`. Yetmez: port 8000 doluysa başka porta geçilir ve localStorage o adrese ayrıdır; WebView2 profili silinebilir. Bu yüzden asıl kopya dosyada.
+- Genel eşitleme: `js/kalici.js` `Storage.prototype.setItem/removeItem`'ı sarar; `vela.` ile başlayan her anahtar tam liste olarak `PUT /api/arayuz-ayarlari`'ye gider. Açılışta eşzamanlı GET (yerel sunucu, ms) eksik anahtarları doldurur; tema ve dil ilk çizimden önce hazır olur.
+- Çakışmada tarayıcıdaki değer kazanır (en yeni odur); dosya sadece eksikleri doldurur. `localStorage.clear()` dosyaya yansımaz (exe'nin silmesiyle aynı görünür).
+- Yeni ayar ekleyen: anahtarı `vela.` ile başlat, değeri metin yap; başka bir şey gerekmez.

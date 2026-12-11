@@ -32,24 +32,25 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:64].strip("-")
 
 
-def strategy_name(code: str) -> str:
-    """`@strateji(ad="...")` ya da `@strateji("...")` dekoratöründeki ad (kod çalıştırılmaz). Yoksa ValueError."""
+def decorator_calls(code: str, name: str) -> list[ast.Call]:
+    """Koddaki fonksiyonların `@name(...)` biçimindeki dekoratörleri (kod çalıştırılmaz). Sözdizimi hatası → ValueError."""
     try:
         tree = ast.parse(code)
     except SyntaxError as exc:
         raise ValueError(f"Sözdizimi hatası: satır {exc.lineno}") from None
-    for node in ast.walk(tree):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        for decorator in node.decorator_list:
-            if not (isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Name)
-                    and decorator.func.id == "strateji"):
-                continue
-            values = [kw.value for kw in decorator.keywords if kw.arg == "ad"] + decorator.args[:1]
-            for value in values:
-                if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value.strip():
-                    return value.value.strip()
-            raise ValueError('@strateji dekoratöründe ad metin olarak yazılmalı: @strateji(ad="Stratejinin adı")')
+    return [decorator for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            for decorator in node.decorator_list
+            if isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Name) and decorator.func.id == name]
+
+
+def strategy_name(code: str) -> str:
+    """`@strateji(ad="...")` ya da `@strateji("...")` dekoratöründeki ad (kod çalıştırılmaz). Yoksa ValueError."""
+    for decorator in decorator_calls(code, "strateji"):
+        values = [kw.value for kw in decorator.keywords if kw.arg == "ad"] + decorator.args[:1]
+        for value in values:
+            if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value.strip():
+                return value.value.strip()
+        raise ValueError('@strateji dekoratöründe ad metin olarak yazılmalı: @strateji(ad="Stratejinin adı")')
     raise ValueError('Kodda @strateji(ad="...") ile işaretli bir fonksiyon yok.')
 
 

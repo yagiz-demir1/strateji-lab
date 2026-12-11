@@ -6,38 +6,40 @@ Katalog (`seriler.csv`) satırlarından `provider` dolu olanlar indirilir; `publ
 Kaynaklar (ikisi de anahtar istemez; 06.12.2026'da GitHub makinesinden denendi):
 - `fred`: `code` FRED seri kodu (ör. `CPIAUCSL`).
 - `oecd`: `code` = `<veri akışı>/<anahtar>` (ör. `DSD_PRICES@DF_PRICES_ALL/DEU.M.N.CPI.IX._T.N._Z`); kurum
-  `OECD.SDD.TPS`, sürüm 1.0. Türkiye için COICOP 2018 akışı kullanılır: eski akışta (COICOP 1999) Türkiye 2025-12'de bitiyor.
+  `OECD.SDD.TPS`, sürüm 1.0. Başka kurumdaki akış için `<kurum>,<veri akışı>,<sürüm>/<anahtar>` (G-352: GSYH
+  `OECD.SDD.NAD`, güven endeksleri `OECD.SDD.STES`). Çeyreklik dönem (`2026-Q3`) çeyreğin ilk günü olur. Türkiye için COICOP 2018 akışı kullanılır: eski akışta (COICOP 1999) Türkiye 2025-12'de bitiyor.
 
 Güvenlik ağları (yanlış veri sessizce yazılmasın):
 - Kaynak beklenen biçimde değilse o seri atlanır, eski dosya kalır.
 - Yeni veri eskisinden kısa ise (kaynak boş ya da kesik cevap verdi) yazılmaz.
-- Sıfır ya da negatif değer içeren seri yazılmaz (fiyat endeksi pozitif olur).
+- Sıfır ya da negatif değer içeren seri yazılmaz (fiyat endeksi, işsizlik oranı, GSYH seviyesi ve güven endeksi
+  pozitif olur; büyüme gibi eksi olabilen oranlar dosyaya değil, okunurken seviyeden hesaplanır).
 Bir serinin hatası diğerlerini durdurmaz; biri bile başarısızsa çıkış kodu 1 (iş akışı kırmızı olur, öneri yine açılır).
 """
 
 import csv
 import io
 import sys
-import time
-import urllib.request
 from pathlib import Path
 from typing import Callable
 
 import pandas as pd
 
-from vela.data import macro
+from vela.data import download, macro
 
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
-OECD_URL = "https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,{flow},1.0/{key}?format=csvfile"
+OECD_URL = "https://sdmx.oecd.org/public/rest/data/{flow}/{key}?format=csvfile"
+OECD_DEFAULT = "OECD.SDD.TPS,{flow},1.0"  # kurum ve sürüm yazılmamışsa (TÜFE akışları)
 PROVIDERS = ("fred", "oecd")
-TIMEOUT_SECONDS = 60
 # Kendini tanıtan ajan adı ve Accept başlığı. İkisi de gerekli (06.12.2026'da GitHub makinesinden ölçüldü):
 # OECD Python'ın varsayılan ajan adına 403 veriyor; FRED Accept başlığı olmayan kısa ajan adını cevapsız bırakıyor.
 HEADERS = {"User-Agent": "vela/1.0 (+https://github.com/yagiz-demir1/vela)", "Accept": "text/csv"}
-ATTEMPTS = 3
 # OECD çıktısında tek seri beklenir: bu sütunların hepsi bütün satırlarda aynı olmalı (iki seri karışmasın).
 OECD_SERIES_COLUMNS = ("REF_AREA", "FREQ", "METHODOLOGY", "MEASURE", "UNIT_MEASURE", "EXPENDITURE", "ADJUSTMENT",
-                       "TRANSFORMATION", "BASE_PER")
+                       "TRANSFORMATION", "BASE_PER",
+                       # G-352: işsizlik (SEX, AGE, ACTIVITY), GSYH (SECTOR … PRICE_BASE), güven (TIME_HORIZ)
+                       "SEX", "AGE", "ACTIVITY", "SECTOR", "COUNTERPART_SECTOR", "TRANSACTION", "INSTR_ASSET",
+                       "PRICE_BASE", "TABLE_IDENTIFIER", "REF_YEAR_PRICE", "TIME_HORIZ", "CURRENCY")
 
 
 def source_url(provider: str, code: str) -> str:
@@ -47,23 +49,19 @@ def source_url(provider: str, code: str) -> str:
         flow, separator, key = code.partition("/")
         if not separator or not flow or not key:
             raise ValueError(f"OECD kodu '<veri akışı>/<anahtar>' biçiminde olmalı: {code!r}")
+        if "," in flow:
+            parts = flow.split(",")
+            if len(parts) != 3 or not all(parts):
+                raise ValueError(f"OECD kodu '<kurum>,<veri akışı>,<sürüm>/<anahtar>' biçiminde olmalı: {code!r}")
+        else:
+            flow = OECD_DEFAULT.format(flow=flow)
         return OECD_URL.format(flow=flow, key=key)
     raise ValueError(f"Bilinmeyen kaynak: {provider!r} (geçerli: {', '.join(PROVIDERS)})")
 
 
 def fetch_source(provider: str, code: str) -> str:
     """Kaynaktan serinin CSV metni. Geçici hatada birkaç kez dener."""
-    request = urllib.request.Request(source_url(provider, code), headers=HEADERS)
-    last_error: Exception | None = None
-    for attempt in range(ATTEMPTS):
-        try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https adresi)
-                return response.read().decode("utf-8-sig")
-        except OSError as exc:  # ağ hatası, zaman aşımı, HTTP hatası
-            last_error = exc
-            if attempt + 1 < ATTEMPTS:
-                time.sleep(5 * (attempt + 1))
-    raise OSError(f"{provider} kaynağı okunamadı ({ATTEMPTS} deneme): {last_error}")
+    return download.fetch_text(source_url(provider, code), HEADERS, label=f"{provider} kaynağı")
 
 
 def normalize_fred_header(text: str) -> str:
@@ -96,7 +94,11 @@ def parse_oecd_csv(text: str, lag_days: int) -> pd.DataFrame:
         value = (row["OBS_VALUE"] or "").strip()
         if not value:
             continue
-        period = pd.to_datetime(row["TIME_PERIOD"].strip(), format="%Y-%m")  # aylık: "2026-10"
+        text_period = row["TIME_PERIOD"].strip()
+        if "-Q" in text_period:  # çeyreklik: "2026-Q3" → 2026-07-01
+            period = pd.Period(text_period, freq="Q").start_time
+        else:
+            period = pd.to_datetime(text_period, format="%Y-%m")  # aylık: "2026-10"
         records.append({"period": period, "value": float(value)})
     frame = pd.DataFrame(records, columns=["period", "value"]).sort_values("period").reset_index(drop=True)
     frame["period"] = pd.to_datetime(frame["period"])
@@ -136,7 +138,7 @@ def update_all(fetch: Callable[[str, str], str] = fetch_source, folder: str | Pa
             if frame.empty:
                 raise ValueError("kaynak boş veri döndürdü")
             if (frame["value"] <= 0).any():
-                raise ValueError("sıfır ya da negatif değer var; fiyat endeksi pozitif olmalı")
+                raise ValueError("sıfır ya da negatif değer var; seviye serisi pozitif olmalı")
             try:
                 old = macro.load_series(name, macro_dir=root)
             except KeyError:

@@ -29,6 +29,7 @@ from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.metrics import equity_metrics, finite_or_none, trade_count
 from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, log_trial
+from vela.strategies import sandbox
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measured,
@@ -80,9 +81,17 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                               check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     """Portföy testi yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu sembollerde çalıştıran fonksiyon."""
     run_code = runner or run_strategy_code_many
+    warm = runner is None  # gerçek çalıştırıcı: her kol ayrı süreçte; kalan kolların süreçleri önceden açılır (G-246)
 
     @app.post("/api/strategy/portfolio")
     def strategy_portfolio(request: Request, body: PortfolioTest) -> dict:  # async değil: test sunucuyu bekletmesin
+        try:
+            return portfolio_test(request, body)
+        finally:
+            if warm:
+                sandbox.release_extra()  # yarıda kesilen istekte kullanılmayan süreçler kapanır
+
+    def portfolio_test(request: Request, body: PortfolioTest) -> dict:
         check_own_page(request)
         for number, sleeve in enumerate(body.sleeves, start=1):
             try:
@@ -156,6 +165,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             own = {symbol: development[symbol] for symbol in target["symbols"] if symbol in development}
             if not own:
                 raise HTTPException(400, f"{number}. strateji ({sleeve.target}): geliştirme döneminde veri yok.")
+            if warm:
+                sandbox.prewarm(len(body.sleeves) - number + 1)
             try:
                 result = run_code(sleeve.code, own)
             except ValueError as exc:

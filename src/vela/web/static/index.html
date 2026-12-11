@@ -6,6 +6,7 @@
 <title>Vela</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
+<script src="/static/js/kalici.js"></script>
 <script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = t === 'acik' || (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches) ? 'acik' : 'koyu'; } catch { document.documentElement.dataset.tema = 'koyu'; }</script>
 <script>/* G-160: English seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir); 'tr' = DEFAULT_LANGUAGE */ try { if ((localStorage.getItem('vela.dil') || 'tr') === 'en') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
 <script type="module" src="/static/js/app.js"></script>
@@ -28,7 +29,7 @@
     <div id="gosterge-menusu" class="menu"></div>
   </div>
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler) ve tarayıcı">Piyasa bakışı</button>
-  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, yapay zeka araştırması">Strateji atölyesi</button>
+  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, yapay zeka araştırması, nedensellik">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -58,6 +59,36 @@
 
 <div class="govde">
   <nav id="cizim-araclari" class="araclar" aria-label="Çizim araçları">
+    <div class="arac-grup">
+      <button type="button" class="arac" id="grafik-ayarlari-dugmesi" aria-haspopup="dialog" aria-expanded="false" aria-controls="grafik-ayarlari" aria-label="Grafik ayarları" title="Grafik ayarları: para birimi (TL, USD, EUR), grafik türü ve renkler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></svg></button>
+      <div id="grafik-ayarlari" class="arac-menusu grafik-ayarlari" role="dialog" aria-label="Grafik ayarları" hidden>
+        <div class="ga-baslik">Para birimi</div>
+        <div class="ga-satir dugme-grubu" role="group" aria-label="Para birimi">
+          <button type="button" class="dugme" data-para="" aria-pressed="true" title="Sembolün kendi para birimi">Kendi parası</button>
+          <button type="button" class="dugme" data-para="TRY" aria-pressed="false">TL</button>
+          <button type="button" class="dugme" data-para="USD" aria-pressed="false">USD</button>
+          <button type="button" class="dugme" data-para="EUR" aria-pressed="false">EUR</button>
+        </div>
+        <p class="ga-not">Her mum kendi gününün kuruyla çevrilir (bütün geçmiş; saatlik mumda bir önceki günün kuru). Kur olmayan günde son bilinen kur kullanılır. Göstergeler çevrilmiş fiyattan hesaplanır; çizimler her para biriminde ayrı saklanır.</p>
+        <label class="ga-baslik" for="grafik-turu">Grafik türü</label>
+        <select id="grafik-turu" class="ga-secim">
+          <option value="mum">Mum</option>
+          <option value="bos-mum">İçi boş mum</option>
+          <option value="cubuk">Çubuk (OHLC)</option>
+          <option value="cizgi">Çizgi</option>
+          <option value="alan">Alan</option>
+          <option value="heikin">Heikin-Ashi</option>
+        </select>
+        <p id="grafik-heikin-notu" class="ga-not" hidden>Heikin-Ashi mumları gerçek fiyat değildir: her mum kendi fiyatından ve bir önceki Heikin-Ashi mumundan hesaplanır (geleceğe bakmaz). Mum bilgisi ve göstergeler gerçek fiyatları kullanır.</p>
+        <div class="ga-baslik">Renkler</div>
+        <label class="ga-renk"><input type="color" id="grafik-renk-yukselen" value="#26a69a"><span>Yükselen</span></label>
+        <label class="ga-renk"><input type="color" id="grafik-renk-dusen" value="#ef5350"><span>Düşen</span></label>
+        <div class="ga-renk"><input type="color" id="grafik-renk-zemin" value="#000000" aria-label="Arka plan"><span>Arka plan</span><button type="button" id="grafik-zemin-tema" class="ga-kucuk" hidden>Temadan</button></div>
+        <div class="ga-renk"><input type="color" id="grafik-renk-izgara" value="#000000" aria-label="Izgara"><span>Izgara</span><button type="button" id="grafik-izgara-tema" class="ga-kucuk" hidden>Temadan</button></div>
+        <label class="ga-renk"><input type="checkbox" id="grafik-izgara-goster" checked><span>Izgarayı göster</span></label>
+        <button type="button" id="grafik-ayar-sifirla" class="dugme ga-sifirla">Varsayılana dön</button>
+      </div>
+    </div>
     <button type="button" class="arac secili" data-arac="imlec" aria-pressed="true" aria-label="İmleç" title="İmleç (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" /></svg></button>
     <div class="arac-grup">
       <button type="button" class="arac" id="cizgi-menusu-dugmesi" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" aria-label="Çizgiler" title="Çizgiler: türünü seç"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5L17.5 6.5M3 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0" /></svg><span class="arac-ok" aria-hidden="true"></span></button>
@@ -206,7 +237,7 @@
               <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
             </label>
             <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi, nakit faizi">Varsayımlar</button>
-            <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, işlem başına risk (pozisyon boyutu), azami düşüş sınırı">🛡 Risk</button>
+            <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, pozisyon boyutu (işlem başına risk, oynaklık hedefi), azami düşüş sınırı">🛡 Risk</button>
           </div>
         </div>
         <button type="button" id="strateji-kaydet" class="dugme" title="Kodu stratejinin adıyla kaydet">Kaydet</button>
@@ -490,7 +521,7 @@
       <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
     </div>
     <div id="tarama-ornekleri" class="ornekler" aria-label="Örnek koşullar"></div>
-    <p class="soluk-not formul-yardimi">Formül: <code>open high low close volume</code>, <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code>, faiz ve enflasyon: <code>faiz_try()</code>, <code>enflasyon_us()</code>, <code>reel_usd()</code>; finansal oranlar (hisselerde, açıklandığı günden sonra): <code>fk()</code>, <code>pddd()</code>, <code>roe()</code>, <code>net_marj()</code>, <code>satis_buyume()</code>; <code>and</code>, <code>or</code>, <code>not</code>. Koşul her sembolün son günlük mumunda denenir.</p>
+    <p class="soluk-not formul-yardimi">Formül: <code>open high low close volume</code>, <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code>, faiz ve enflasyon: <code>faiz_try()</code>, <code>enflasyon_us()</code>, <code>reel_usd()</code>, makro: <code>issizlik_tr()</code>, <code>buyume_us()</code>, <code>is_guveni_de()</code>; finansal oranlar (hisselerde, açıklandığı günden sonra): <code>fk()</code>, <code>pddd()</code>, <code>roe()</code>, <code>net_marj()</code>, <code>satis_buyume()</code>; <code>and</code>, <code>or</code>, <code>not</code>. Koşul her sembolün son günlük mumunda denenir.</p>
     <div id="tarama-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -859,7 +890,7 @@
       <button type="button" class="ayar-oge" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
-      <button type="button" id="ayarlar-rehber" class="ayar-oge" title="İlk açılıştaki 4 adımlık tanıtımı yeniden göster"><span class="ayar-ad">Rehber</span><span class="ayar-deger">Yeniden göster</span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" id="ayarlar-rehber" class="ayar-oge" title="İlk açılıştaki tanıtımı yeniden göster"><span class="ayar-ad">Rehber</span><span class="ayar-deger">Yeniden göster</span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" id="ayarlar-cikis" class="ayar-oge cikis" hidden><span class="ayar-ad">Çıkış</span></button>
     </div>
 
@@ -953,11 +984,14 @@
       <label class="ayar-satiri genis">İşlem başına risk (sermayenin %'si)
         <input id="risk-yuzde" type="number" min="0" max="100" step="0.25" placeholder="boş: tam pozisyon">
       </label>
+      <label class="ayar-satiri genis">Oynaklık hedefi (yıllık %)
+        <input id="risk-oynaklik" type="number" min="0" max="200" step="1" placeholder="boş: kapalı">
+      </label>
       <label class="ayar-satiri genis">Azami düşüş sınırı (%)
         <input id="risk-dusus" type="number" min="0" max="99" step="1" placeholder="boş: sınır yok">
       </label>
     </fieldset>
-    <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
+    <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Oynaklık hedefi: pozisyon, son 20 günün yıllık oynaklığına göre küçültülür (ör. hedef %15, hisse %30 → pozisyonun %50'si); boyut 10 puandan fazla değişince güncellenir. İkisi birlikte seçilirse küçük boyut kullanılır. Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte ve strateji karmasında zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
     <p id="risk-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <button type="button" id="risk-temizle" class="dugme">Kuralları kaldır</button>
