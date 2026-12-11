@@ -266,3 +266,8 @@ export const explainSharpMoves = (body) => sendJson('POST', '/api/causal/sharp',
 export const compareCausalRelation = (spec, split) => sendJson('POST', '/api/causal/relation', { spec, split });
 export const findContraryMoves = (spec, label) => sendJson('POST', '/api/causal/contrary', { spec, label });
 export const checkCausalConfounders = (body) => sendJson('POST', '/api/causal/confound', body); // G-173
+
+// 11.12: Haberler → Başlıklar; grafikte şirket bildirimi işaretleri (aynı arşiv)
+export const fetchNews = (params = {}) => getJson(`/api/news?${new URLSearchParams(
+  Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null))}`);
+export const refreshNews = () => sendJson('POST', '/api/news/refresh');
