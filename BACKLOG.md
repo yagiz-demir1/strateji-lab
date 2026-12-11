@@ -285,6 +285,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-182: Strateji denemesini hızlandırmak: hazır bekleyen süreç (Yağız 11.12)
+
+**Hedef:** Her strateji/gösterge denemesi yeni süreç açıp pandas'ı yeniden yüklediği için ~0,8 sn (Yağız'ın bilgisayarı) bekliyordu. Bir sonraki süreç önceden açılıp yüklemeyi yapsın; iş gelince hemen başlasın. Yalıtım aynı kalsın: her iş kendi sürecinde, süreç tek kullanımlık.
+
+**Bitme şartı (test):** (`tests/test_sandbox.py`)
+- İkinci çalıştırma bekleyen süreci kullanır; kullanılan süreç kapanır, yerine yenisi bekler
+- Bir çalıştırmadaki kod değişikliği (modüle yazılan değer) sonrakinde görünmez
+- Ortam değişkenleri değişince bekleyen süreç iş almadan kapatılır
+- Zaman sınırı ve hata mesajları aynı çalışır; `VELA_HAZIR_SUREC=0` ile kapatılabilir
+
+**Dokunulacak dosyalar:** `src/vela/strategies/sandbox.py`, `tests/test_sandbox.py`
+
+**Kapsam dışı:** Kod denetimi (`check_code`), bellek/zaman sınırlarının değerleri, uygulama açılışı.
 ## [x] G-201: İlk açılış rehberi (Yağız 11.12)
 
 **Yapan:** Claude.
