@@ -192,6 +192,24 @@ export async function fetchErrorText() {
 }
 export const clearErrorLog = () => sendJson('DELETE', '/api/hatalar');
 export const openErrorFolder = () => sendJson('POST', '/api/hatalar/klasor');
+// G-186: Ayarlar → Yedekleme
+export const fetchBackups = () => getJson('/api/yedek');
+export const createBackup = (ayarlar) => sendJson('POST', '/api/yedek', { ayarlar });
+export const restoreBackup = (ad, ayarlar) => sendJson('POST', '/api/yedek/geri-yukle', { ad, ayarlar });
+export const openBackupFolder = () => sendJson('POST', '/api/yedek/klasor');
+export async function uploadBackup(file) {
+  const response = await fetch(`/api/yedek/yukle?${new URLSearchParams({ ad: file.name })}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file,
+  });
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) throw new Error(errorMessage(body, response.status));
+  return body;
+}
 
 // 06.12: alarmlar (G-133 kaydı; kontrol gün sonu verisiyle).
 export const fetchAlarms = () => getJson('/api/alarms');
