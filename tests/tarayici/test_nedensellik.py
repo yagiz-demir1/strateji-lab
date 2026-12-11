@@ -97,7 +97,14 @@ def test_causal_page_chain_gemini_sharp_and_records(app):
     app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
     app.page.wait_for_selector("#nd-ileri table tbody tr")
     assert app.page.locator("#nd-denemeler table tbody tr").count() == 2  # elle zincir + Gemini önerisi
-    assert "Bekliyor" in app.page.inner_text("#nd-ileri")
+    chains = app.page.inner_text("#nd-ileri")  # G-205: zincir karnesi
+    assert "Erken" in chains and "Henüz hükmü verilen zincir yok" in chains and "en az 10" in chains
+    assert app.page.locator("#nd-ileri table tbody tr").count() == 1  # sadece Gemini önerisi kendiliğinden girer
+    assert app.page.locator("#nd-denemeler table tbody tr", has_text="İzleniyor").count() == 1
+    app.page.locator("#nd-denemeler button", has_text="İleri teste ekle").click()  # elle zincir
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-ileri table tbody tr').length === 2")
+    assert app.page.locator("#nd-denemeler table tbody tr", has_text="İzleniyor").count() == 2
+    assert "petrol → enerji → banka" in app.page.inner_text("#nd-ileri")
     app.page.wait_for_selector("#nd-karne table tbody tr")  # G-172: YZ karnesi
     card = app.page.inner_text("#nd-karne")
     assert "Gemini" in card and "Tarama" in card and "Senin zincirlerin" in card and "en az 20" in card
