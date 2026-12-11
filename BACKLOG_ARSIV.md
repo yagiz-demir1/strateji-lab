@@ -3413,6 +3413,21 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Benzer şirket karşılaştırması (sonraki görev); finansal verinin strateji formülünde kullanılması; marj trendi grafiği.
 
+## [x] G-276: Arayüz ayarları exe'de kalıcı (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Tema, dil, saat, göstergeler, çizim ayarları, walk-forward, varsayımlar, risk, seçili liste, strateji kodu gibi bütün `vela.*` ayarları (24 anahtar) Vela.exe kapanıp açılınca kaybolmasın.
+
+**Bitme şartı (test):** (`tests/test_arayuz_ayarlari_api.py`, `tests/tarayici/test_kalici_ayarlar.py`)
+- `GET/PUT /api/arayuz-ayarlari` (+ sayfa kapanışı için `POST`): `veri/arayuz_ayarlari.json`, tam liste yazılır; sadece `vela.*` metinleri; 2 MB üstü 413; başka siteden 403; bozuk dosya boş sayılır
+- localStorage silinip sayfa yenilenince tema ve dil dosyadan geri gelir; silinen ayar dosyadan da silinir; eski tarayıcı ayarları ilk açılışta dosyaya yazılır
+- Pencere `private_mode=False`, saklama veri klasöründe (`pencere/`)
+
+**Dokunulacak dosyalar:** `src/vela/web/{ui_settings_api.py,app.py,masaustu.py}`, `src/vela/web/static/{index.html,js/kalici.js,i18n/en.json}`, `tests/{helpers.py,test_arayuz_ayarlari_api.py}`, `tests/tarayici/test_kalici_ayarlar.py`, `.gitignore`
+
+**Kapsam dışı:** Yedeklemenin ayarları dosyadan okuması (sayfa zaten gönderiyor).
+
 ## [x] G-275: Rehber kullanımı anlatır; atölye ve tarama adımları; bir kez görünür (Yağız 11.12)
 
 **Yapan:** Claude.

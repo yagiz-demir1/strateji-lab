@@ -1646,6 +1646,8 @@
     "Strateji testi şimdilik sadece günlük (1d) veride yapılır.": "Strategy tests currently run only on daily (1d) data.",
     "Kendi göstergelerinde başka zaman dilimi henüz seçilemiyor.": "Another timeframe cannot be chosen yet in custom indicators.",
     "Dosya çok büyük.": "The file is too large.",
+    "Arayüz ayarları çok büyük.": "The interface settings are too large.",
+    "Arayüz ayarları okunamadı.": "The interface settings could not be read.",
     "Çok fazla hata kaydı; bir dakika sonra yeniden yazılır.": "Too many error entries; logging resumes in a minute.",
     "En az bir sembol gerekli.": "At least one symbol is required.",
     "Destek ve direnç": "Support and resistance",
