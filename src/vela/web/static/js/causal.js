@@ -2,7 +2,7 @@
 // Hesap sunucuda (vela.causal); sayfa tabloyu hazırlatır, zinciri kurdurur ve sonuçları okunur biçimde yazar.
 
 import {
-  askCausalQuestion, buildCausalTable, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalChainCard, addCausalForward,
+  askCausalQuestion, autoCausalChain, buildCausalTable, fetchCausalDeep, startCausalDeep, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalChainCard, addCausalForward,
   checkCausalConfounders, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
@@ -19,6 +19,7 @@ const CARD_RESULT = { erken: ['Erken', 'bilgi'], tutuyor: ['Tutuyor', 'tamam'], 
 const CATEGORY_KIND = { 'bilinen neden': 'tamam', haber: 'bilgi', 'açıklanamadı': 'uyari' };
 const DIRECTION = { up: '↑', down: '↓' };
 const MAX_STEPS = 5;
+const ADVANCED_KEY = 'vela.nedensellik.gelismis'; // "Gelişmiş" (elle zincir kurucu) açık mı (G-371); varsayılan kapalı
 const STRONG_KEY = 'vela.nedensellik.guclu'; // "Güçlü model (ücretli)": varsayılan kapalı, seçim saklanır (G-153)
 const SVG = 'http://www.w3.org/2000/svg';
 let groups = []; // kendi zincirinin seçimleri (hisseler işaretliyse onlar da)
@@ -45,7 +46,7 @@ function labelOf(column) {
 
 export function chainText(spec) {
   const parts = [`${labelOf(spec.cause.column)} ${DIRECTION[spec.cause.direction] ?? ''}`.trim()];
-  for (const item of spec.steps) parts.push(`${labelOf(item.column)} ${DIRECTION[item.direction]} ${t(`(${item.lag[0]}–${item.lag[1]} gün)`)}`);
+  for (const item of spec.steps) parts.push(`${labelOf(item.column)} ${DIRECTION[item.direction]}${item.tail ? ` ${t('büyük')}` : ''} ${t(`(${item.lag[0]}–${item.lag[1]} gün)`)}`);
   return parts.join(' → ');
 }
 
@@ -122,11 +123,20 @@ async function loadColumns() {
     return false;
   }
   for (const select of document.querySelectorAll(OWN_CHAIN)) fillSelect(select);
-  for (const id of ['nd-ara-neden', 'nd-sert-sutun']) fillSelect($(id), true, sectorGroups);
+  for (const id of ['nd-ara-neden', 'nd-sert-sutun', 'nd-derin-neden']) fillSelect($(id), true, sectorGroups);
+  // Hedef (G-371): isteğe bağlı; takvim olayı hedef olamaz. İlk seçenek "hedef yok".
+  const target = $('nd-hedef');
+  const chosenTarget = target.value;
+  fillSelect(target, false, groups.filter((group) => !group.columns.some((item) => item.column.startsWith('olay:'))));
+  const none = element('option', '', 'hedef yok (motor seçsin)');
+  none.value = '';
+  target.prepend(none);
+  target.value = [...target.options].some((o) => o.value === chosenTarget) ? chosenTarget : '';
   const cause = $('nd-neden');
   if (!cause.dataset.ilk && [...cause.options].some((o) => o.value === 'close:BZ=F')) {
     cause.value = 'close:BZ=F';
     $('nd-ara-neden').value = 'close:BZ=F';
+    $('nd-derin-neden').value = 'close:BZ=F';
     cause.dataset.ilk = '1';
   }
   const sharp = $('nd-sert-sutun');
@@ -240,6 +250,35 @@ async function applySpec(spec) {
 
 const strong = () => $('nd-guclu').checked;
 
+function openAdvanced(open = true) {
+  $('nd-gelismis').open = open;
+}
+
+// Sade zincir (G-371): neden (+ hedef) gider; yönü, gecikmeyi, ara adımları motor seçer. En iyi zincir kurucuya da
+// yazılır ki alttaki araçlar (ilişki değişti mi, ters vakalar, ortak neden) onun üstünde çalışsın.
+async function runAuto() {
+  const gemini = $('nd-oto-gemini').checked;
+  await run($('nd-oto'), gemini ? 'Gemini aday serileri öneriyor, motor zincir arıyor…' : 'Motor en iyi zinciri arıyor (yarım dakika sürebilir)…', async () => {
+    const result = await autoCausalChain({
+      cause: { column: $('nd-neden').value, direction: $('nd-neden-yon').value },
+      target: $('nd-hedef').value || null, gemini, strong: strong(),
+    });
+    const nodes = [element('p', 'soluk-not', `${result.screened} aday tarandı. ${sentences(result.note)}`)];
+    if (result.suggested.length) {
+      const list = element('ul', 'soluk-not nd-oneriler');
+      list.append(...result.suggested.map((item) => {
+        const row = element('li', '', `${item.label}: `);
+        row.append(dataSpan(item.reason));
+        return row;
+      }));
+      nodes.push(element('span', 'kucuk-baslik', 'Gemini\'nin önerdiği seriler'), list);
+    }
+    nodes.push(...result.chains.map(resultCard));
+    $('nd-oto-sonuc').replaceChildren(...nodes);
+    if (result.chains.length) await applySpec(result.chains[0].spec);
+  });
+}
+
 async function askQuestion() {
   if ($('nd-sor').disabled) return; // iş sürerken ya da veri hazır değilken Enter yeni istek göndermez
   const text = $('nd-sor-metin').value.trim();
@@ -249,6 +288,7 @@ async function askQuestion() {
   await run($('nd-sor'), strong() ? 'Güçlü model (ücretli) soruyu zincire çeviriyor…' : 'Gemini soruyu zincire çeviriyor…', async () => {
     const result = await askCausalQuestion(text, strong());
     await applySpec(result.spec);
+    openAdvanced();
     $('nd-etiket').value = result.mechanism.slice(0, 300);
     const note = $('nd-sor-not');
     note.replaceChildren(`${t('Mekanizma:')} `, dataSpan(result.mechanism), ` · ${t(result.note)}`);
@@ -333,6 +373,10 @@ function resultCard(result) {
     element('span', 'nd-zincir', chainText(result.spec)));
   box.append(head, element('p', 'soluk-not', `${result.reason}. Şans düzeltmesi: ${result.fdr.family} deneme, `
     + `düzeltilmiş değer ${num(result.fdr.q_value)} (eşik ${num(result.fdr.q, 2)}).`));
+  if (result.holdout) { // G-370: aramayla bulunan zincir doğrulamada da finalistlerle birlikte düzeltilir
+    box.append(element('p', 'soluk-not', `Doğrulama düzeltmesi: ${result.holdout.family} finalist, `
+      + `düzeltilmiş değer ${num(result.holdout.q_value)} (eşik ${num(result.fdr.q, 2)}).`));
+  }
   if (result.mechanism) {
     const mechanism = element('p', 'nd-mekanizma', `${t('Mekanizma:')} `);
     mechanism.append(dataSpan(result.mechanism));
@@ -448,6 +492,80 @@ async function runSearch() {
       element('p', 'soluk-not', `${result.screened} aday tarandı; her biri deneme sayıldı. ${result.note}`),
       table(['Hüküm', 'Zincir', 'Bulma: olasılık', 'Taban', 'p', 'Düzeltilmiş', 'Doğrulama: olasılık'], rows));
   });
+}
+
+// --- derin arama (G-372) --------------------------------------------------------------------------------------------
+
+const TAIL_KIND = { 'yön': 'Yönlü', 'oynaklık': 'Oynaklık (iki yön de arttı)', yetersiz: 'Yetersiz' };
+let deepPoll = null;
+
+function deepTrackButton(item, tracked) {
+  if (tracked.has(item.id)) return badge('İzleniyor', 'bilgi');
+  const button = element('button', 'dugme', 'İleri teste ekle');
+  button.type = 'button';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      await addCausalForward(item.id);
+      button.replaceWith(badge('İzleniyor', 'bilgi'));
+    } catch (error) {
+      button.disabled = false;
+      button.title = error.message;
+    }
+  });
+  return button;
+}
+
+function deepResult(result, tracked) {
+  const counts = Object.entries(result.counts).map(([verdict, count]) => `${t(VERDICTS[verdict] ?? verdict)}: ${count}`).join(' · ');
+  const share = (p, base, n) => `${pct(p, 0)} / ${pct(base, 0)} (n=${n})`;
+  const rows = result.chains.map((item) => {
+    const kinds = [...new Set(item.tail_kinds.filter(Boolean))].map((kind) => t(TAIL_KIND[kind] ?? kind)).join(', ') || '–';
+    const x = item.extreme;
+    const verdict = badge(VERDICTS[item.verdict] ?? item.verdict, verdictKind(item.verdict));
+    verdict.title = item.reason; // gerekçe ipucunda: tablo dar ekrana sığsın
+    return [verdict, chainText(item.spec), t(item.pass),
+      share(x.p_discovery, x.base_discovery, x.n_discovery), share(x.p_confirmation, x.base_confirmation, x.n_confirmation),
+      x.ratio === null ? '–' : `${decimalText(x.ratio, 1)}×`, kinds, deepTrackButton(item, tracked)];
+  });
+  const nodes = [element('p', 'soluk-not', sentences(result.note)),
+    element('p', 'soluk-not', `${result.passes.length} geçiş, ${decimalText(result.seconds, 0)} saniye. Hükümler: ${counts || '–'}`)];
+  nodes.push(rows.length
+    ? table(['Hüküm', 'Zincir', 'Geçiş', '2000–2017: olasılık / taban', '2018–: olasılık / taban', 'Tabanın katı', 'Büyük hareket', ''], rows)
+    : element('p', 'soluk-not', 'Doğrulamaya çıkan zincir yok: bu nedenden sonra tutarlı bir yol bulunamadı.'));
+  return nodes;
+}
+
+async function refreshDeep() {
+  let state;
+  try {
+    state = await fetchCausalDeep();
+  } catch (error) {
+    $('nd-derin-ilerleme').textContent = error.message;
+    return;
+  }
+  const line = $('nd-derin-ilerleme');
+  if (state.running) {
+    const p = state.progress;
+    line.textContent = p ? `Geçiş ${p.pass}/${p.passes} (${t(p.name)}): ${p.screened} aday tarandı…` : 'Derin arama başlıyor…';
+    if (!deepPoll) deepPoll = setInterval(refreshDeep, 1500);
+  } else {
+    if (deepPoll) { clearInterval(deepPoll); deepPoll = null; }
+    line.textContent = state.error ? `Derin arama tamamlanamadı: ${state.error}` : '';
+    if (state.result) $('nd-derin-sonuc').replaceChildren(...deepResult(state.result, new Set(state.tracked)));
+    refreshStatus();
+  }
+}
+
+async function runDeep() {
+  $('nd-derin-sonuc').replaceChildren();
+  try {
+    await startCausalDeep({ column: $('nd-derin-neden').value, direction: $('nd-derin-yon').value });
+  } catch (error) {
+    $('nd-derin-ilerleme').textContent = error.message;
+    return;
+  }
+  await refreshDeep();
 }
 
 async function runPropose() {
@@ -744,7 +862,7 @@ async function refreshStatus() {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
   }
-  for (const id of ['nd-test', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
+  for (const id of ['nd-test', 'nd-derin', 'nd-oto', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {
     poll = setInterval(async () => {
       const next = await refreshStatus();
@@ -772,6 +890,7 @@ function selectSection(name) {
   }
   for (const part of document.querySelectorAll('#nedensellik .nd-bolum')) part.hidden = part.dataset.bolum !== name;
   if (name === 'kayit') loadRecords();
+  if (name === 'derin') refreshDeep();
   if (name === 'gemini') refreshBudget();
 }
 
@@ -786,6 +905,12 @@ export function setupCausalPage() {
   $('nd-ara').addEventListener('click', runSearch);
   $('nd-oner').addEventListener('click', runPropose);
   $('nd-sor').addEventListener('click', askQuestion);
+  $('nd-oto').addEventListener('click', runAuto);
+  $('nd-derin').addEventListener('click', runDeep);
+  try { openAdvanced(localStorage.getItem(ADVANCED_KEY) === '1'); } catch { /* saklama kapalı */ }
+  $('nd-gelismis').addEventListener('toggle', () => {
+    try { localStorage.setItem(ADVANCED_KEY, $('nd-gelismis').open ? '1' : '0'); } catch { /* saklama kapalı */ }
+  });
   $('nd-dongu').addEventListener('click', runLoop);
   $('nd-neden').addEventListener('change', () => { $('nd-neden').dataset.quantile = ''; $('nd-neden').dataset.window = ''; });
   $('nd-sor-metin').addEventListener('keydown', (event) => { if (event.key === 'Enter') askQuestion(); });

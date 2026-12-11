@@ -305,9 +305,14 @@ export async function loadFinancials() {
   const period = state.financialPeriod;
   showFinancialContent(false);
   if ($('finansal-karsilastirma')) $('finansal-karsilastirma').hidden = true;
+  // Başka şirkete geçildiyse eski şirketin karşılaştırma satırları hemen silinir (cevabı beklemeden).
+  if (peers.symbol !== symbol && $('karsilastirma-tablo')) $('karsilastirma-tablo').replaceChildren();
   $('finansal-kaynak').textContent = '';
   updatePeriodButtons();
-  box.textContent = 'Yükleniyor…';
+  // G-360: BIST tabloları İş Yatırım'dan gelir; site yavaş (istek başı ~10 sn). İlk açılışta beklemenin nedeni yazılır.
+  box.textContent = symbol.endsWith('.IS')
+    ? "Yükleniyor… (BIST tabloları İş Yatırım'dan okunur, ilk açılış 10–25 sn sürebilir)"
+    : 'Yükleniyor…';
   box.style.display = 'block';
   try {
     const data = await fetchFinancials(symbol, period);
@@ -324,7 +329,10 @@ export async function loadFinancials() {
       state.financialData = data;
       renderFinancialSummary(data);
       // 08.12: BIST tabloları İş Yatırım'dan (KAP'a gönderilen tablolar), diğerleri Yahoo'dan.
-      $('finansal-kaynak').textContent = data.source ? `Kaynak: ${data.source}` : '';
+      // G-360: süresi geçmiş kayıt beklemeden gösterilir; yenisi arka planda indirilir (sonraki açılışta görünür).
+      $('finansal-kaynak').textContent = !data.source ? ''
+        : data.stale ? `Kaynak: ${data.source} · eski kayıt gösteriliyor, arka planda yenileniyor`
+          : `Kaynak: ${data.source}`;
       renderFinancialCharts(data);
       renderFinancialTable(data);
       showFinancialContent(true);

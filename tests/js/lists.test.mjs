@@ -30,9 +30,9 @@ const WIDE = [
 test('hazır listeler: sıra, adlar ve üyeler', () => {
   const lists = buildLists(SYMBOLS);
   assert.deepEqual(lists.map((l) => l.label), ['BIST 30', 'BIST 100', 'DAX 40', 'MDAX', 'NASDAQ 100', 'S&P 100',
-    'FTSE 100', 'Nikkei 225', 'Emtia', 'Döviz', 'Endeksler', 'Tahvil']);
+    'S&P 500', 'FTSE 100', 'Nikkei 225', 'Emtia', 'Döviz', 'Endeksler', 'Tahvil']);
   assert.deepEqual(lists.map((l) => l.symbols.map((s) => s.symbol)),
-    [['THYAO.IS', 'ISCTR.IS'], ['THYAO.IS', 'ISCTR.IS'], ['SAP.DE'], [], ['INTC', 'AAPL'], [], [], [],
+    [['THYAO.IS', 'ISCTR.IS'], ['THYAO.IS', 'ISCTR.IS'], ['SAP.DE'], [], ['INTC', 'AAPL'], [], [], [], [],
       ['GC=F'], ['USDTRY=X'], ['XU100.IS'], ['^TNX']]);
   assert.equal(DEFAULT_LIST, 'BIST30');
 });

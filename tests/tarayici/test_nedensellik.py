@@ -11,8 +11,9 @@ ENERJI = "close:sektor:BIST/Enerji"
 BANKA = "close:sektor:BIST/Banka"
 
 
-def _write_panel() -> None:
-    """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer."""
+def _write_panel(second_link: bool = False) -> None:
+    """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer. `second_link`: enerjiden bir gün
+    sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371)."""
     folder = Path(os.environ["VELA_NEDENSELLIK_DIR"])
     folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(3)
@@ -21,8 +22,11 @@ def _write_panel() -> None:
     oil = rng.normal(0, 0.02, n)
     energy = rng.normal(0, 0.012, n)
     energy[1:] += 0.012 * np.sign(oil[:-1])
+    bank = rng.normal(0, 0.014, n)
+    if second_link:
+        bank[1:] += 0.014 * np.sign(energy[:-1])
     data = {"close:BZ=F": oil, "close:USDTRY=X": rng.normal(0, 0.005, n), "close:XU100.IS": rng.normal(0, 0.015, n),
-            ENERJI: energy, BANKA: rng.normal(0, 0.014, n)}
+            ENERJI: energy, BANKA: bank}
     panel = pd.DataFrame({k: 100 * np.cumprod(1 + v) for k, v in data.items()}, index=days)
     panel["olay:tcmb_faiz"] = 0.0
     panel.to_parquet(folder / "hizali.parquet")
@@ -50,6 +54,8 @@ def test_causal_page_chain_gemini_sharp_and_records(app):
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
     app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
     assert app.page.input_value("#nd-neden") == "close:BZ=F"
+    assert app.page.is_hidden("#nd-test")  # G-371: elle kurucu "Gelişmiş" altında, varsayılan kapalı
+    app.page.click("#nd-gelismis > summary")
     steps = app.page.locator("#nd-adimlar .nd-adim")
     steps.nth(0).locator(".nd-sutun").select_option(ENERJI)
     steps.nth(0).locator(".nd-yon").select_option("down")
@@ -121,6 +127,7 @@ def test_causal_question_fills_builder_draws_diagram_and_remembers_strong_model(
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
     app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
     assert not app.page.is_checked("#nd-guclu")  # güçlü (ücretli) model varsayılan kapalı
+    app.page.click("#nd-gelismis > summary")  # G-371: soru kutusu ve kurucu "Gelişmiş" altında; seçim saklanır
     app.page.fill("#nd-sor-metin", "Petrol düşerse enerji ve bankalar ne olur?")
     app.page.click("#nd-sor")
     app.page.wait_for_function("() => document.querySelector('#nd-sor-not').textContent.includes('Sahte mekanizma')")
@@ -199,3 +206,61 @@ def test_causal_loop_runs_rounds_and_stops(app):
     assert app.page.locator("#nd-dongu-sonuc .nd-tur").count() < 5  # durdurulunca kalan turlar başlamaz
     assert "durduruldu" in app.page.inner_text("#nd-durum")
     assert app.problems == []
+
+
+def test_simple_chain_needs_only_the_cause_and_fills_the_hidden_builder(app):
+    """G-371: sadece neden seçilir; yönü, gecikmeyi ve ara adımları motor bulur. Hedef seçilirse zincir orada biter."""
+    _write_panel(second_link=True)
+    app.open()
+    app.open_workshop("nedensellik")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-hedef option').length > 3")
+    assert app.page.input_value("#nd-hedef") == "" and app.page.is_hidden("#nd-adimlar")
+    assert app.page.locator("#nd-hedef option[value^='olay:']").count() == 0  # takvim olayı hedef olamaz
+    with app.page.expect_request("**/api/causal/auto") as sent:
+        app.page.click("#nd-oto")
+    assert json.loads(sent.value.post_data) == {"cause": {"column": "close:BZ=F", "direction": "down"},
+                                                "target": None, "gemini": False, "strong": False}
+    app.page.wait_for_selector("#nd-oto-sonuc .nd-kart svg.nd-sema")
+    text = app.page.inner_text("#nd-oto-sonuc")
+    assert "aday tarandı" in text and "Destekleniyor" in text and "Doğrulama düzeltmesi" in text
+    first = app.page.locator("#nd-oto-sonuc .nd-kart").first.inner_text()
+    assert "Enerji" in first and "Banka" in first
+    steps = app.page.locator("#nd-adimlar .nd-adim")  # en iyi zincir kurucuya yazıldı (alttaki araçlar için)
+    assert steps.nth(0).locator(".nd-sutun").input_value() == ENERJI
+    assert steps.nth(1).locator(".nd-sutun").input_value() == BANKA
+    assert app.page.is_hidden("#nd-adimlar")  # ama "Gelişmiş" kendiliğinden açılmaz
+
+    app.page.select_option("#nd-hedef", BANKA)
+    app.page.click("#nd-oto")
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-oto-sonuc .nd-kart').length >= 1 && !document.querySelector('#nd-oto').disabled")
+    chains = app.page.locator("#nd-oto-sonuc .nd-kart .nd-zincir")
+    for index in range(chains.count()):
+        assert "Banka" in chains.nth(index).inner_text().split("→")[-1]  # her zincir hedefte biter
+    assert app.problems == []
+
+
+def test_deep_search_shows_progress_then_candidates_and_adds_to_forward_test(app):
+    """G-372: derin arama arka planda çalışır; sonuç hüküm sayıları ve tabloyla gelir, zincir ileri teste eklenir."""
+    _write_panel(second_link=True)
+    app.open()
+    app.open_workshop("nedensellik")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='derin']")
+    assert app.page.input_value("#nd-derin-neden") == "close:BZ=F"
+    app.page.click("#nd-derin")
+    app.page.wait_for_selector("#nd-derin-sonuc table tbody tr", timeout=60000)
+    text = app.page.inner_text("#nd-derin-sonuc")
+    assert "aday tarandı" in text and "3 geçiş" in text and "Hükümler" in text and "Destekleniyor" in text
+    first = app.page.locator("#nd-derin-sonuc table tbody tr").first
+    assert "Enerji" in first.inner_text() and "Banka" in first.inner_text() and "×" in first.inner_text()
+    assert app.page.inner_text("#nd-derin-ilerleme") == ""
+    first.locator("button", has_text="İleri teste ekle").click()
+    app.page.wait_for_function("() => document.querySelector('#nd-derin-sonuc table tbody tr').textContent.includes('İzleniyor')")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-ileri table tbody tr")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='derin']")  # sekmeye dönünce son sonuç yerinde
+    app.page.wait_for_selector("#nd-derin-sonuc table tbody tr")
+    assert "İzleniyor" in app.page.locator("#nd-derin-sonuc table tbody tr").first.inner_text()
+    assert app.problems == []
+

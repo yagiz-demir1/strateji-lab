@@ -468,12 +468,31 @@ def test_financials_caching_under_store_root(tmp_path):
     assert res1.status_code == 200
     assert source.calls == 1
     cache_files = list((store_root / "finansallar").glob("*.json"))
-    assert len(cache_files) == 1
+    assert len(cache_files) == 2  # G-360: bir indirme yıllık ve çeyreklik kaydı birlikte yazar
 
     # İkinci çağrı önbellekten gelmeli
     res2 = client.get("/api/financials", params={"symbol": "AAPL"})
     assert res2.status_code == 200
     assert source.calls == 1
+
+
+def test_financials_old_cache_is_returned_without_waiting(tmp_path):
+    """G-360: sekme süresi geçmiş kaydı hemen gösterir (`stale`), yenisini arka planda indirir."""
+    import os
+    import time
+    source = FakeFinancialsSource()
+    store_root = tmp_path / "depo"
+    client = TestClient(create_app(store_root=store_root, financials_source=source))
+    assert client.get("/api/financials", params={"symbol": "AAPL"}).json().get("stale") is None
+    path = store_root / "finansallar" / "AAPL_annual.json"
+    old = time.time() - 30 * 86400
+    os.utime(path, (old, old))
+    data = client.get("/api/financials", params={"symbol": "AAPL"}).json()
+    assert data["stale"] is True and data["columns"] == ["2023", "2024"]
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and source.calls < 2:
+        time.sleep(0.05)
+    assert source.calls == 2
 
 
 def test_financials_non_stock_asset_returns_200_without_source(tmp_path):
@@ -524,10 +543,11 @@ def test_get_watchlists_order_and_builtin_flag(client, watchlist_env):
     response = client.get("/api/watchlists")
     assert response.status_code == 200
     data = response.json()
-    # Hazır listeler önce gelir (07.12: endeks üyeleriyle 9 liste)
+    # Hazır listeler önce gelir (07.12: endeks üyeleriyle 9 liste; 11.12: S&P 500 ile 10)
     names = [item["name"] for item in data]
-    assert names[:9] == ["BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "FTSE100", "N225"]
-    assert all(item["builtin"] for item in data[:9])
+    assert names[:10] == ["BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "SP500", "FTSE100",
+                          "N225"]
+    assert all(item["builtin"] for item in data[:10])
 
 
 def test_put_watchlist_creates_and_updates(client, watchlist_env):

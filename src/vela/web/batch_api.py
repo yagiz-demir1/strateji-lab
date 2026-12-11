@@ -26,8 +26,8 @@ from vela.research.evaluate import evaluate_candidate, portfolio_weights
 from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import (FX_SYMBOLS, Assumptions, allowed_positions, cost_note, effective_cost,
-                                  limited_positions, measure_currency, measured, portfolio_cost, symbol_currency, usd_window)
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
+                                  limited_positions, measure_currency, measured, portfolio_cost, usd_window)
 from vela.web.history_api import remember
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from vela.web.real_returns import inflation_between, real_return
@@ -35,7 +35,7 @@ from vela.web.research_api import final_boundary
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
 import vela.data.fundamentals_pit as fundamentals_pit
 
-MAX_SYMBOLS = 230  # en büyük hazır liste: Nikkei 225 (07.12)
+MAX_SYMBOLS = 900  # en büyük hazır liste: S&P 500 ve fiyatı olan eski üyeleri (G-361, 11.12)
 SUMMARY_KEYS = ("total_return", "sharpe", "max_drawdown")
 
 
@@ -172,6 +172,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         # G-111: her sembol kendi ölçüm serisiyle (USD çevrimi, açılış fiyatı). Çevrilemeyen sembol hata listesine girer.
         errors = dict(result.get("errors") or {})
         notes: list[str] = []
+        survivorship = None  # G-360: hayatta kalma uyarısı sayfada ayrı kutuda gösterilir
         rows, measured_frames = [], {}
         row_costs: dict = {}  # sembol → kullanılan maliyet (hacme göreyse günlük seri, G-310)
         inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
@@ -217,7 +218,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             if limit_note:
                 locked.append(symbol)
             if window_note:
-                late_fx.append((FX_SYMBOLS[symbol_currency(symbol)][0], window.index[0]))
+                late_fx.append((window.attrs["kur_sembolu"], window.index[0]))
                 development[symbol], positions[symbol] = window, summary_series.loc[window.index]
             measured_frames[symbol] = development[symbol].assign(close=close)
             notes += [f"{symbol}: {text}" for text in symbol_notes if "açılış fiyatı yoktu" in text]
@@ -227,8 +228,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if late_fx:
             fx_names = ", ".join(sorted({name for name, _ in late_fx}))
             latest = max(day for _, day in late_fx).date().isoformat()
-            notes.append(f"USD ölçümü {len(late_fx)} sembolde kurun başladığı günden başladı ({fx_names}; en geç "
-                         f"{latest}); önceki günler USD'ye çevrilemez.")
+            notes.append(f"{body.assumptions.currency} ölçümü {len(late_fx)} sembolde kurun başladığı günden başladı "
+                         f"({fx_names}; en geç {latest}); önceki günler çevrilemez.")
         if point_in_time:
             tested_former = [row["symbol"] for row in rows if row["symbol"] in former]
             if tested_former:
@@ -237,6 +238,13 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             first_day = min(frame.index[0] for frame in development.values())
             if (text := membership.survivorship_note(body.universe, first_day)):
                 notes.append(text)
+                survivorship = text
+            else:  # G-362: geçmişi olan listede fiyatı bulunamayan eski üyeler
+                missing = [s for s in membership.former_members(body.universe, events=events, since=first_day)
+                           if s not in development and s not in current_members]  # katalogda yok ya da yüklenemedi
+                if (text := membership.missing_former_note(body.universe, missing)):
+                    notes.append(text)
+                    survivorship = text
         if blocked:
             notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
                          "kısa pozisyon nakitte beklendi.")
@@ -263,8 +271,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         # seçiliyse pozisyonlar bir gün geciktirilir; boştaki para faiz kazanır, Sharpe ölçüm parasının faizine göre.
         portfolio_positions, lag_notes = lag_for_execution(positions, body.assumptions)
         notes += lag_notes
-        if body.assumptions.currency == "USD":
-            notes.append("Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.")
+        if body.assumptions.currency != "local":
+            notes.append(f"Sonuçlar {body.assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
         if body.assumptions.borrow_bps:
             notes.append("Portföy özeti ödünç maliyetini içermez; sembol satırları içerir.")
         portfolio_currency = portfolio_currencies(measured_frames, body.assumptions)[1]
@@ -345,6 +353,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "errors": errors,
             "assumptions": body.assumptions.model_dump(),
             "notes": notes,
+            "survivorship": survivorship,
             "history_id": history_id,
             "risk": risk_summary(body.risk, {"trades": risk_info["trades"], "stops": risk_info["stops"],
                                              "avg_size": statistics.mean(risk_info["sizes"]) if risk_info["sizes"] else None},

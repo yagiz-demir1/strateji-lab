@@ -42,6 +42,8 @@ def saved_pages() -> dict[str, str]:
         eg.URLS["hl_ftse100"]: page("hl_ftse100.html"),
         eg.URLS["nikkei_n225"]: page("nikkei_n225.html"),
         eg.URLS["nikkei_n225_csv"]: page("nikkei_n225.csv"),
+        # 11.12: S&P 500 (G-361)
+        eg.URLS["wikipedia_sp500"]: page("wikipedia_sp500.html"),
     }
 
 
@@ -140,7 +142,7 @@ def test_nasdaq_entering_and_leaving_company(repo):
     assert result.ok and result.changed
     after = rows(repo)
     # 07.12: başka etiketi yok ama satır silinmez; eski üye olarak katalogda kalır (hayatta kalma yanılgısı)
-    assert after["WDC"]["indices"] == ""
+    assert after["WDC"]["indices"] == "SP500"  # 11.12: S&P 500'de kalır (G-361)
     assert events(repo)[-2:] == [f"{TODAY},NASDAQ100,ZETA,giris", f"{TODAY},NASDAQ100,WDC,cikis"]
     assert after["ZETA"] == {"symbol": "ZETA", "name": "Zeta Systems", "group": "nasdaq", "exchange": "NASDAQ",
                              "currency": "USD", "asset_class": "hisse", "sector": "Yarı iletken",
@@ -265,7 +267,7 @@ def test_secondary_source_is_used_when_primary_fails(repo):
     assert result.ok and not result.changed
     assert result.sources == {"BIST30": "Mynet Finans", "BIST100": "Mynet Finans", "DAX40": "Wikipedia (de)",
                               "MDAX": "onvista", "NASDAQ100": "Nasdaq", "SP100": "Wikipedia (en)",
-                              "FTSE100": "Wikipedia (en)", "N225": "Nikkei"}
+                              "SP500": "Wikipedia (en)", "FTSE100": "Wikipedia (en)", "N225": "Nikkei"}
 
 
 def test_too_many_changes_at_once_is_rejected(repo):
@@ -439,14 +441,14 @@ def test_mdax_entering_company_gets_sector_by_name(repo):
 
 
 def test_sp100_member_already_listed_keeps_both_tags(repo):
-    assert rows(repo)["AAPL"]["indices"].split(";") == ["NASDAQ100", "SP100"]
-    assert rows(repo)["JPM"]["indices"] == "SP100" and rows(repo)["JPM"]["exchange"] == "NYSE"
+    assert rows(repo)["AAPL"]["indices"].split(";") == ["NASDAQ100", "SP100", "SP500"]
+    assert rows(repo)["JPM"]["indices"] == "SP100;SP500" and rows(repo)["JPM"]["exchange"] == "NYSE"
     # NASDAQ-100'den çıkan ama S&P 100'de kalan şirketin satırı silinmez.
     pages = saved_pages()
     pages[eg.URLS["nasdaq_ndx"]] = nasdaq_with("AAPL", "ZETA", "Zeta Systems, Inc. Common Stock")
     del pages[eg.URLS["stockanalysis_ndx"]]
     result = eg.update(repo, FakeWeb(pages), TODAY)
-    assert result.ok and rows(repo)["AAPL"]["indices"] == "SP100"
+    assert result.ok and rows(repo)["AAPL"]["indices"] == "SP100;SP500"
 
 
 def test_bist100_leaving_company_row_is_removed_and_bist30_stays_inside(repo):
@@ -485,3 +487,13 @@ def test_events_file_keeps_old_lines_and_first_fill_is_not_an_entry():
     assert text.splitlines() == ["date,index,symbol,change", "2026-12-10,BIST30,AAA.IS,cikis",
                                  f"{TODAY},BIST30,NEW.IS,giris", f"{TODAY},BIST30,OLD.IS,cikis"]
     assert eg.events_text("", [normal], TODAY).startswith("date,index,symbol,change\n")
+
+
+def test_sp500_list_is_read_from_wikipedia_and_tags_are_ordered(repo):
+    """G-361 (11.12): S&P 500 bugünkü üyeleri; NASDAQ-100/S&P 100 satırları tek satırda üç etiket taşır."""
+    members = eg.parse_wikipedia_sp500(page("wikipedia_sp500.html"))
+    assert 500 <= len(members) <= 510 and {m.sector_hint for m in members} <= set(eg.GICS_SECTORS)
+    assert eg.check_members("SP500", members) == members
+    sp = {row["symbol"] for row in rows(repo).values() if "SP500" in row["indices"].split(";")}
+    assert sp == {eg.INDEXES["SP500"].symbol(m.code) for m in members}
+    assert "BRK-B" in sp

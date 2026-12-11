@@ -187,6 +187,28 @@ def test_batch_test_shows_every_symbol_and_opens_the_chart(app):
     assert app.problems == []
 
 
+def test_batch_survivorship_warning_is_a_highlighted_box(app):
+    """G-360: hayatta kalma uyarısı sıradan not değil, uyarı kutusunda (bir kez) görünür."""
+    import json
+
+    warning = "BIST30 üyelik geçmişi … hayatta kalma yanılgısı … yılda ~5–7 puan fazla getiri"
+
+    def add_warning(route):
+        response = route.fetch()
+        body = response.json()
+        body["survivorship"] = warning
+        body["notes"] = list(body["notes"]) + [warning]
+        route.fulfill(response=response, body=json.dumps(body))
+
+    app.page.route("**/api/strategy/batch", add_warning)
+    app.open()
+    run_batch(app)
+    box = app.page.locator("#toplu-notlar .uyari-kutusu.hayatta-kalma")
+    assert box.count() == 1 and "5–7 puan" in box.inner_text()
+    assert app.page.inner_text("#toplu-notlar").count("5–7 puan") == 1  # notlarda ikinci kez yazılmaz
+    assert app.problems == []
+
+
 def test_batch_test_reports_bad_code_in_turkish(app):
     app.open()
     app.page.fill("#strateji-kodu", "import os\n" + SAVED_CODE)

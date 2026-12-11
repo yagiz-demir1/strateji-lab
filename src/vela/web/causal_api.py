@@ -16,6 +16,10 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/explain`: bir zincir sonucunu Gemini sade dille anlatır; sayı denetiminden geçmeyen metin
   gösterilmez (G-154). Zincir ve öneri sonuçları ayrıca `summary` (motorun sayılarından kısa özet) taşır.
 - `POST /api/causal/confound`: ortak neden kontrolü (G-173).
+- `POST /api/causal/auto`: sade zincir (G-371): neden (+ hedef) verilir; yön, gecikme ve ara adımları motor seçer,
+  `gemini=true` ise aday serileri Gemini önerir (model ölçüm görmez; hata verirse bütün havuz taranır).
+- `POST /api/causal/deep`: derin aramayı arka planda başlatır (G-372; aynı anda tek iş); `GET /api/causal/deep`:
+  ilerleme (geçiş, taranan aday) ve bitince sonuç.
 - `GET  /api/causal/trials`: bütün denemelerin güncel FDR tablosu; `GET /api/causal/forward`: ileri kayıt durumu.
 - `GET  /api/causal/scorecard`: kaynağa göre YZ karnesi (G-172).
 - `GET  /api/causal/chain-card`: zincir karnesi, geçmiş hüküm ve ileri sonuç tek tabloda (G-205).
@@ -35,7 +39,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import chain_card, confound, explain, forward, loop, propose, question, scorecard, search, sharp, trials, workspace
+from vela.causal import auto, chain_card, confound, deep, explain, forward, loop, propose, question, scorecard, search, sharp, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -97,6 +101,17 @@ class RelationBody(BaseModel):
 class ContraryBody(BaseModel):
     spec: dict
     label: bool = False
+
+
+class AutoBody(BaseModel):
+    cause: dict
+    target: str | None = Field(None, max_length=200)
+    gemini: bool = False
+    strong: bool = False
+
+
+class DeepBody(BaseModel):
+    cause: dict
 
 
 class ConfoundBody(BaseModel):
@@ -383,6 +398,33 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
 
+    @app.post("/api/causal/auto")
+    def causal_auto(body: AutoBody, request: Request) -> dict:
+        check_own_page(request)
+        panel = table()
+        ask = None
+        if body.gemini:
+            try:
+                ask = make_ask(body.strong)
+            except HTTPException as error:  # anahtar yok: arama modelsiz sürer, neden notta yazar
+                reason = str(error.detail)
+
+                def ask(prompt: str) -> str:
+                    raise RuntimeError(reason)
+        try:
+            result = auto.auto_chain(panel, body.cause, work.symbols, register(), target=body.target or None, ask=ask,
+                                     market_by_exchange=None)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+        names = labels(panel)
+        for item in result["chains"]:
+            with_summary(item, names)
+        for item in result["suggested"]:
+            item["label"] = names.get(item["column"], item["column"])
+        return result
+
+    _deep_routes(app, table=table, register=register, symbols=lambda: work.symbols, check_own_page=check_own_page,
+                 tracked_trials=tracked_trials)
     _confound_routes(app, table=table, checked_spec=checked_spec, make_ask=make_ask, symbols=work.symbols,
                      check_own_page=check_own_page)
 
@@ -396,6 +438,49 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             return sharp.contrary(panel, checked_spec(body.spec, panel), headlines=news.load(_headlines_path()), ask=ask)
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
+
+
+def _deep_routes(app, *, table, register, symbols, check_own_page, tracked_trials) -> None:
+    """G-372: derin arama arka plan işi. Durum bellekte tutulur (program kapanınca gider; zincirler kayıtta kalır)."""
+    lock = threading.Lock()
+    state: dict = {"running": False, "progress": None, "result": None, "error": None}
+
+    def work(panel: pd.DataFrame, cause: dict) -> None:
+        def progress(update: dict) -> None:
+            with lock:
+                state["progress"] = update
+
+        try:
+            result = deep.run(panel, cause, symbols(), register(), progress=progress)
+            with lock:
+                state.update({"result": result, "error": None})
+        except Exception as error:  # iş parçacığında kalan hata ekranda okunur
+            with lock:
+                state.update({"result": None, "error": str(error)})
+        finally:
+            with lock:
+                state["running"] = False
+
+    @app.get("/api/causal/deep")
+    def causal_deep_state() -> dict:
+        with lock:
+            snapshot = dict(state)
+        return {**snapshot, "tracked": tracked_trials()}
+
+    @app.post("/api/causal/deep")
+    def causal_deep(body: DeepBody, request: Request) -> dict:
+        check_own_page(request)
+        panel = table()
+        try:
+            cause = propose.normalize_cause(body.cause, set(panel.columns))
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+        with lock:
+            if state["running"]:
+                raise HTTPException(409, "Derin arama zaten sürüyor; bitmesini bekle.")
+            state.update({"running": True, "progress": None, "result": None, "error": None})
+        threading.Thread(target=work, args=(panel, cause), daemon=True, name="vela-derin-arama").start()
+        return {"started": True}
 
 
 def _confound_routes(app, *, table, checked_spec, make_ask, symbols, check_own_page) -> None:

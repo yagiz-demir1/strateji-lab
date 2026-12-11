@@ -1,8 +1,9 @@
 """Endeks listelerini kaynaklardan okuyup `veri/semboller.csv`'yi günceller (G-080).
 
-Sekiz liste: BIST 30, BIST 100, DAX 40, MDAX, NASDAQ-100, S&P 100, FTSE 100, Nikkei 225 (son beşi 07.12.2026).
-Her liste için önce birinci kaynak okunur; okunamaz ya da akıl kontrolünden geçmezse ikinci kaynak (MDAX ve
-S&P 100'de tek kaynak var). İki kaynak da okunabiliyorsa farkları öneride yazılır (biri gecikmiş olabilir).
+Dokuz liste: BIST 30, BIST 100, DAX 40, MDAX, NASDAQ-100, S&P 100, S&P 500, FTSE 100, Nikkei 225 (BIST 100, MDAX,
+S&P 100, FTSE 100, Nikkei 225 07.12.2026; S&P 500 11.12.2026).
+Her liste için önce birinci kaynak okunur; okunamaz ya da akıl kontrolünden geçmezse ikinci kaynak (MDAX,
+S&P 100 ve S&P 500'de tek kaynak var). İki kaynak da okunabiliyorsa farkları öneride yazılır (biri gecikmiş olabilir).
 
 - Giren şirket: satır eklenir (Türkçe sektör eşleme tablosuyla; bulunamazsa "Diğer" ve öneride belirtilir) ya da
   var olan satıra endeks etiketi eklenir.
@@ -56,6 +57,8 @@ URLS = {
     # 07.12.2026: BIST 100, S&P 100, MDAX, FTSE 100, Nikkei 225
     "mynet_bist100": "https://finans.mynet.com/borsa/endeks/xu100-bist-100/endekshisseleri/",
     "wikipedia_sp100": "https://en.wikipedia.org/api/rest_v1/page/html/S%26P_100",
+    # 11.12.2026 (G-361): S&P 500 (geçmiş üyeliği bilinen tek liste; hayatta kalma yanılgısı)
+    "wikipedia_sp500": "https://en.wikipedia.org/api/rest_v1/page/html/List_of_S%26P_500_companies",
     "onvista_mdax": "https://www.onvista.de/index/einzelwerte/MDAX-Index-323547",
     "wikipedia_mdax": "https://de.wikipedia.org/api/rest_v1/page/html/MDAX",
     "wikipedia_ftse100": "https://en.wikipedia.org/api/rest_v1/page/html/FTSE_100_Index",
@@ -220,6 +223,13 @@ def parse_wikipedia_sp100(text: str) -> list[Member]:
     """Wikipedia (en) S&P 100 bileşen tablosu: Symbol | Name | Sector (GICS)."""
     header, rows = _table_with(text, ("Symbol", "Name", "Sector"))
     s, n, k = header.index("Symbol"), header.index("Name"), header.index("Sector")
+    return [Member(row[s], row[n], row[k] or None) for row in rows if len(row) > max(s, n, k)]
+
+
+def parse_wikipedia_sp500(text: str) -> list[Member]:
+    """Wikipedia (en) S&P 500 bileşen tablosu: Symbol | Security | GICS Sector | …"""
+    header, rows = _table_with(text, ("Symbol", "Security", "GICS Sector"))
+    s, n, k = header.index("Symbol"), header.index("Security"), header.index("GICS Sector")
     return [Member(row[s], row[n], row[k] or None) for row in rows if len(row) > max(s, n, k)]
 
 
@@ -390,6 +400,12 @@ INDEXES = {
         (Source("Wikipedia (en)", "wikipedia_sp100", parse_wikipedia_sp100),),
         {"group": "nyse", "exchange": "NYSE", "currency": "USD", "asset_class": "hisse",
          "indices": "SP100", "timezone": "America/New_York"}, ""),
+    # S&P 100'den sonra okunur: S&P 100 ve NASDAQ-100 şirketleri var olan satırlarına SP500 etiketi alır.
+    "SP500": IndexSpec(
+        "SP500", "S&P 500", (500, 510), r"[A-Z]{1,5}(\.[A-Z])?",
+        (Source("Wikipedia (en)", "wikipedia_sp500", parse_wikipedia_sp500),),
+        {"group": "nyse", "exchange": "NYSE", "currency": "USD", "asset_class": "hisse",
+         "indices": "SP500", "timezone": "America/New_York"}, ""),
     "FTSE100": IndexSpec(
         "FTSE100", "FTSE 100", (100, 101), r"[A-Z0-9]{2,4}(\.[A-Z])?",
         (Source("Wikipedia (en)", "wikipedia_ftse100", parse_wikipedia_ftse),
@@ -404,7 +420,7 @@ INDEXES = {
          "indices": "N225", "timezone": "Asia/Tokyo"}, ".T", names="buyuk", sectors="tablo"),
 }
 NOTE_UNITS = {"BIST30": "pay", "BIST100": "pay", "DAX40": "pay", "MDAX": "pay", "NASDAQ100": "menkul kıymet",
-              "SP100": "menkul kıymet", "FTSE100": "pay", "N225": "pay"}
+              "SP100": "menkul kıymet", "SP500": "menkul kıymet", "FTSE100": "pay", "N225": "pay"}
 
 
 def check_members(tag: str, members: list[Member]) -> list[Member]:
@@ -724,7 +740,7 @@ NIKKEI_SECTORS = {  # Nikkei 225: Nikkei'nin 36 sanayi sınıfı
     "Transportation Equipment": "Ulaşım araçları",
     "Warehousing": "Lojistik",
 }
-SECTOR_TABLES = {"SP100": GICS_SECTORS, "FTSE100": ICB_SECTORS, "N225": NIKKEI_SECTORS}
+SECTOR_TABLES = {"SP100": GICS_SECTORS, "SP500": GICS_SECTORS, "FTSE100": ICB_SECTORS, "N225": NIKKEI_SECTORS}
 
 # Nasdaq "Industry" metninde aranan sözcükler (ilk eşleşen); bulunmazsa "Sector".
 NASDAQ_INDUSTRY_WORDS = (

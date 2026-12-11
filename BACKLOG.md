@@ -70,6 +70,43 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Üçüncü bir dil; veri kaynaklarından gelen başlıklar (haber, bildirim), şirket adları ve kullanıcının yazdığı kod çevrilmez.
 
+## [x] G-360: Hayatta kalma uyarısı ölçülen sapmayla ve belirgin (Yağız 11.12)
+
+**Hedef:** Endeks listesiyle toplu test ve strateji karması bugünkü üyeleri geçmişe uyguladığında uyarı ölçülen sapmayı söylesin ve sıradan notlar arasında kaybolmasın.
+
+**Bitme şartı (test):**
+- Not S&P 500 ölçümünü (2006–2025, yılda ~5–7 puan, ~0,2 Sharpe, strateji−al-tut ~2 puan) yazar
+- Toplu test ve karma cevabında `survivorship` alanı; kullanıcı listesinde yok
+- Sayfada uyarı kutusunda bir kez görünür; İngilizce çevirisi var
+
+**Dokunulacak dosyalar:** `src/vela/data/membership.py`, `src/vela/web/batch_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/static/js/strategy-batch.js`, `src/vela/web/static/js/strategy-portfolio.js`, `src/vela/web/static/i18n/en.json`, testler
+
+**Kapsam dışı:** Geçmiş üyelik verisi (G-361, G-362).
+
+## [x] G-361: S&P 500 listesi (Yağız 11.12)
+
+**Hedef:** S&P 500 hazır liste olsun (geçmiş üyelik verisi en iyi bu endekste var).
+
+**Bitme şartı (test):**
+- `semboller.csv`'de bugünkü ~503 üye `SP500` etiketiyle, Türkçe sektörle; günlük endeks kontrolü listeyi okur ve akıl kontrolü (500–510)
+- Toplu test ve karma sınırı listeyi ve eski üyelerini alır
+
+**Dokunulacak dosyalar:** `veri/semboller.csv`, `.github/kontrol/endeks_guncelle.py`, `src/vela/ui/watchlists.py`, `src/vela/data/membership.py`, `src/vela/web/batch_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/static/js/lists.js`, `src/vela/web/static/i18n/en.json`, testler
+
+**Kapsam dışı:** Nedensellik ve tarama ekranlarının sembol sınırları.
+
+## [x] G-362: S&P 500 ve DAX geçmiş üyeliği (Yağız 11.12)
+
+**Hedef:** S&P 500 (fja05680/sp500, 1996'dan beri) ve DAX 40 (Almanca Wikipedia değişiklik tablosu) giriş/çıkışları `endeks_degisiklikleri.csv`'ye; eski üyeler Yahoo'da verisi varsa katalogda etiketsiz satır.
+
+**Bitme şartı (test):**
+- Bu iki listede geçmiş kaydı başladıktan sonraki testte hayatta kalma notu yok; verisi olmayan eski üyeler sayıyla notta
+- Sembol başına üyelik maskesi bilinen bir giriş ve çıkışta doğru
+
+**Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `veri/semboller_kaynak.md`, `src/vela/data/membership.py`, `src/vela/web/batch_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/static/i18n/en.json`, `araclar/gecmis_uyelik.py` (tek seferlik dönüştürücü), testler
+
+**Kapsam dışı:** FTSE 100, Nikkei 225, BIST, NASDAQ-100, S&P 100 (ücretsiz geçmiş kaynak yok).
+
 ## Gece veri hazırlama (2026-12-08, Yağız onayı: "1. ve 2. adımları atalım"; GitHub'da, veri gizli)
 
 Nedenselliğin (Faz 3–4) ön şartı: her iş günü gece veriler toplanır ve "o gün bilinen" değerlerle hizalanır.
@@ -200,3 +237,116 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/data/chart_currency.py`, `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{chart-settings.js,app.js,api.js,drawings.js,indicator-panel.js,state.js}`, testler.
 
 **Kapsam dışı:** Strateji testinin para birimi (Test ayarlarındaki "yerel / USD" aynen), benchmark ve reel getiri (ayrı PR), fiyat alarmlarının çevrilmesi.
+
+## [x] G-341: Strateji testinde TL / EUR ölçümü ve karşılaştırma seçimi (al-tut, endeks, mevduat faizi) (Yağız 11.12)
+
+**Yapan:** Claude. Önce G-340 bitmeli.
+
+**Hedef:** Test sonucu TL ve EUR olarak da ölçülsün (her gün o günün kuruyla); tek testte strateji al-tut yerine piyasanın endeksine ya da politika faizine karşı karşılaştırılabilsin. Reel getiri seçilen paranın enflasyonuyla.
+
+**Bitme şartı (test):** (`tests/test_karsilastirma_olcutu.py`, `tests/tarayici/test_karsilastirma_secimi.py`)
+- EUR ölçümü USD üzerinden (fiyat / USDTRY / EURUSD); USD hisse TL'de fiyat × USDTRY; TL hisse TL'de yerel ile aynı
+- Karşılaştırma varsayılanı al-tut, varsayımlar sözlüğü değişmez (geçmiş kayıtları aynı); bilinmeyen değer 422
+- "index": BIST 100 al-tut aynı maliyetle, ölçüm parasına çevrilmiş; strateji metrikleri değişmez; endeksin kendisinde al-tut kalır ve not
+- "cash": politika faizinin bileşik getirisi; faiz verisi yoksa al-tut ve not
+- Ekranda Test varsayımlarında para birimi TL/EUR ve Karşılaştırma; kartlar endeksin adıyla; seçim saklanır
+
+**Dokunulacak dosyalar:** `src/vela/web/{assumptions.py,benchmarks.py,app.py,batch_api.py,portfolio_api.py,portfolio_measure.py}`, `src/vela/data/cash.py`, `src/vela/web/static/{index.html,i18n/en.json}`, `src/vela/web/static/js/{assumptions.js,strategy.js}`, testler.
+
+**Kapsam dışı:** Toplu test, tarama ve karmada endeks/faiz karşılaştırması (al-tut kalır); kur riskinden korunma; mevduat stopajı.
+
+## [x] G-360: Finansallar sekmesi hızlı açılsın (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Finansallar sekmesi BIST hissesinde 1 dakikaya varan beklemeden kurtulsun. 11.12 ölçüm (Yağız'ın bilgisayarı): Yahoo tabloları ~2 sn; İş Yatırım isteği ~10,5 sn ya da 40 sn'de cevapsız; BIST'te 7 istek sırayla (~70 sn), çeyreklik düğmesinde bir kez daha.
+
+**Bitme şartı (test):** (`tests/test_fundamentals.py`, `tests/test_web_api.py`)
+- İş Yatırım istekleri aynı anda gider: istek başı 0,3 sn bekleyen sahte kaynakla 7 istek 1 sn'den kısa sürer; banka biçiminde doğru grup
+- Bir indirme yıllık ve çeyreklik kaydını birlikte yazar (çeyreklik için ikinci indirme yok); aynı şirket aynı anda bir kez indirilir
+- Süresi geçmiş kayıt beklemeden `stale` ile döner, yenisi arka planda yazılır
+- İş Yatırım zaman aşımında (20 sn) Yahoo'ya geçilir ve 10 dk boyunca denenmez; Yahoo'dan gelen BIST kaydı 1 gün saklanır
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/web/app.py`, `src/vela/web/static/js/financials-view.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Endeks/sektör/şirket tarayıcısı (ayrı thread), nokta-zamanlı veri (`fundamentals_pit.py`) kendi akışı.
+
+## [x] G-380: Sektör gezgini: ülke → endeks/sektör → şirket (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Piyasa bakışı altında bir ülke seçilip endeksleri (alt endeksleriyle) ve sektörleri görülsün; sektör seçilince şirketler listelensin, satırdan grafik açılsın.
+
+**Bitme şartı (test):** (`tests/test_gezgin.py`, `tests/tarayici/test_sektor_gezgini.py`)
+- Beş ülke (Türkiye, ABD, Almanya, İngiltere, Japonya); ABD = NASDAQ + NYSE; her hisse tek ülkede
+- Endeks üye sayısı ve alt endeks bağı (BIST 30 → BIST 100); üye listesi olmayan ülke endeksi (S&P 500, Dow, Russell) sadece grafik; sektör endeksi (XBANK) sektörün yanında; bilinmeyen yeni endeks etiketi de görünür
+- Endeks seçilince sektörler o endeksin şirketleriyle sayılır; sektör seçilince şirketler; arama; seçim saklanır; satır ve "Grafik" düğmesi grafiği açar
+
+**Dokunulacak dosyalar:** `src/vela/data/explorer.py`, `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{explorer.js,api.js,app.js,pages.js}`, testler.
+
+**Kapsam dışı:** Sektör getirileri / ısı haritası, yeni sembol ya da endeks eklemek.
+
+## [x] G-370: Nedensellik derin arama altyapısı: geniş aday havuzu, büyük hareket, ayrı şans düzeltmesi (Yağız 11.12)
+
+**Yapan:** Claude. Üç parçalı işin ilki (G-371 sade zincir, G-372 derin arama ekranı).
+
+**Hedef:** Arama sektörlerin dışına (endeks, emtia, döviz, tahvil, faiz, enflasyon, makro) ve 5 adıma kadar çıkabilsin, "büyük hareket" sonucunu ölçebilsin; binlerce aday taransa da elle yazılan zincirlerin hükmü bozulmasın ve şansla bulunan zincir desteklenmesin.
+
+**Bitme şartı (test):** (`tests/test_causal_deep.py`)
+- Büyük hareket (`tail`): sonuç serinin kendi geçmişinin en uç diliminde; eşik olay gününden sonraki veriyi okumaz; değişmeyen gün büyük hareket sayılmaz; zincir tarifinde taşınır
+- `search.pool`: sektör + endeks + emtia + dış seriler (makro dahil), hisse ve takvim olayı yok
+- `search.search(candidates, keep, family, conditional)`: `keep` işi sınırlar; koşullu taramada gerçek iki adımlı zincir ilk sırada, yol olay bitince durur, araya şansla giren halka desteklenmez
+- Adlı aile ana aileyi etkilemez (ve tersi); doğrulama p'si ailenin bütün finalistleriyle birlikte düzeltilir; sonradan gelen finalistler eski hükmü düşürür
+- Nadir yolda p normal yaklaşımı yerine tam binom
+
+**Dokunulacak dosyalar:** `src/vela/causal/{step.py,chain.py,search.py,trials.py,propose.py}`, `tests/test_causal_deep.py`
+
+**Kapsam dışı:** Arayüz ve API (G-371, G-372); hisse düzeyinde arama; oynaklık kümelenmesini yön bilgisinden ayırmak (G-372'de sonuçta etiket olarak).
+
+## [x] G-371: Sade zincir: neden (ve istenirse hedef) seçilir, gerisini motor ve Gemini seçer (Yağız 11.12)
+
+**Yapan:** Claude. Önce G-370 bitmeli.
+
+**Hedef:** Zincir sekmesinde kullanıcı sadece nedeni (istersen hedefi) seçsin; yön, gecikme ve ara adımları motor bulma döneminde seçsin, Gemini mekanizması olan ara adımları önerip aday sayısını azaltsın. Eski ayrıntılı ayarlar "Gelişmiş" altında kalsın.
+
+**Bitme şartı (test):**
+- `POST /api/causal/auto` {cause, target?, gemini?}: en çok 5 zincir döner; hedef verilirse her zincir hedefte biter; taranan her aday ailede sayılır
+- Gemini açıkken model sadece seri listesini görür (sonuç görmez), önerdiği seriler dışında aday taranmaz; model hata verirse bütün havuzla devam eder ve notta yazar
+- Ekranda tek düğme; "Gelişmiş" kapalıyken adım satırları görünmez; yeni metinler `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/causal/{search.py,propose.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,css/app.css,i18n/en.json}`, testler.
+
+**Kapsam dışı:** Arka plan işi ve ilerleme göstergesi (G-372).
+
+## [x] G-372: Derin arama: 5 adıma kadar, büyük hareketler, arka planda (Yağız 11.12)
+
+**Yapan:** Claude. Önce G-371 bitmeli.
+
+**Hedef:** Bir nedenden başlayıp hem en güçlü ilişkileri hem nadir ve büyük hareketleri (Yağız'ın seçimi: ikisi birden) arayan, arka planda çalışan ve ilerlemesini gösteren derin arama; sonuçlar "aday" etiketiyle, ileri teste eklenebilir.
+
+**Bitme şartı (test):**
+- `POST /api/causal/deep` işi başlatır, `GET` ilerlemeyi (taranan aday, geçen süre) ve bitince sonucu verir; aynı anda tek iş
+- Her arama iki geçiş (her hareket, büyük hareket), aile "derin"; sonuçta taranan aday sayısı, finalist sayısı ve hüküm sayıları
+- Büyük hareket adımında karşı yön de aynı ölçüde arttıysa "oynaklık (yön bilgisi değil)" etiketi
+- Ekranda ilerleme, sonuç tablosu, "İleri teste ekle"; yeni metinler `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/causal/{search.py,deep.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,css/app.css,i18n/en.json}`, testler.
+
+**Kapsam dışı:** Hisse düzeyinde derin arama; birden çok nedeni sırayla tarayan toplu iş.
+
+## [x] G-390: Faktör testi: listeyi finansal orana göre sırala, en iyi / en kötü N hisse (Yağız 11.12)
+
+**Yapan:** Claude. Önce G-284, G-285 bitmeli.
+
+**Hedef:** Bir listenin (endeks) hisseleri her ay/çeyrek/yıl başında o gün bilinen bir finansal orana (F/K, PD/DD, ROE …) göre sıralansın; en iyi ve en kötü N hisse eşit ağırlıkla tutulup listenin eşit ağırlıklısı ve piyasa endeksiyle karşılaştırılsın.
+
+**Bitme şartı (test):** (`tests/test_factor.py`, `tests/test_factor_api.py`, `tests/tarayici/test_faktor_testi.py`)
+- Dengeleme günü dönemin ilk işlem günü; sadece o gün üye ve oranı olan hisseler sıralanır; eşitlikte sembol adı
+- Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür; maliyet sadece dengelemedeki alım-satımdan (sembol başına ve günlük maliyet dahil)
+- Oran açıklanmadan test başlamaz (BIST yasal süre); endeks listesinde eski üye sadece üye olduğu günlerde seçilir; üyelik geçmişi yoksa uyarı
+- "Düşük olan iyi" seçimi sıralamayı çevirir; USD ölçümü sıralamayı değiştirmez; yetersiz veri, bilinmeyen oran ve liste 400
+- Dönemlerin kaçında en iyi N eşit ağırlıklıyı geçti ve yazı-tura olasılığı; ekranda Diğer → Faktör testi, İngilizcede Türkçe metin kalmaz
+
+**Dokunulacak dosyalar:** `src/vela/engine/{factor.py,portfolio.py}`, `src/vela/web/{factor_api.py,app.py}`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{strategy-factor.js,strategy.js,api.js}`, `tests/tarayici/sunucu.py`, testler.
+
+**Kapsam dışı:** Uzun-kısa portföy, birden çok oranın birleşimi (bileşik skor), sektöre göre nötrleme, Piotroski/Altman ve ek oranlar (ayrı thread; `RATIOS`'a eklenince listede kendiliğinden görünür).

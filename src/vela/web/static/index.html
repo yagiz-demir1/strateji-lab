@@ -28,7 +28,7 @@
     <button type="button" id="gostergeler" class="dugme">ƒx Göstergeler</button>
     <div id="gosterge-menusu" class="menu"></div>
   </div>
-  <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler) ve tarayıcı">Piyasa bakışı</button>
+  <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı">Piyasa bakışı</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, yapay zeka araştırması, nedensellik">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
@@ -39,6 +39,7 @@
 <nav id="piyasa-sekmeleri" class="alt-baslik" aria-label="Piyasa bakışı" hidden>
   <span class="kucuk-baslik">Piyasa bakışı</span>
   <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Genel bakış</button>
+  <button type="button" id="sayfa-gezgin" class="dugme" aria-pressed="false" title="Ülke seç, endeksleri ve sektörleri gör, sektördeki şirketleri listele">Sektör gezgini</button>
   <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false" title="Formül koşuluyla bir listedeki bütün sembolleri tara">Tarayıcı</button>
   <button type="button" id="sayfa-veri-sagligi" class="dugme" aria-pressed="false" title="Bir listedeki sembollerin verisinde eksik gün, eski veri, sıfır fiyat gibi sessiz hataları göster">Veri sağlığı</button>
 </nav>
@@ -214,11 +215,12 @@
         <button type="button" role="tab" id="sekme-alarm" aria-controls="alt-alarm" aria-selected="false" class="alt-sekme" data-alt-sekme="alarm" title="Fiyat, koşul ve strateji alarmları">Alarm <span id="alarm-sayisi" class="rozet" hidden></span></button>
         <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
         <div class="menulu-dugme">
-          <button type="button" id="diger-sekmeler" class="alt-sekme" aria-haspopup="menu" aria-expanded="false" title="Toplu test, tarama, strateji karması ve karşılaştırma">Diğer ▾</button>
+          <button type="button" id="diger-sekmeler" class="alt-sekme" aria-haspopup="menu" aria-expanded="false" title="Toplu test, tarama, strateji karması, faktör testi ve karşılaştırma">Diğer ▾</button>
           <div id="diger-menusu" class="menu" role="menu">
             <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="toplu">Toplu test</button>
             <button type="button" role="tab" id="sekme-param" aria-controls="alt-param" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="param" title="Parametre taraması">Tarama</button>
             <button type="button" role="tab" id="sekme-portfoy" aria-controls="alt-portfoy" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="portfoy" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
+            <button type="button" role="tab" id="sekme-faktor" aria-controls="alt-faktor" aria-selected="false" class="alt-sekme menu-sekme" data-alt-sekme="faktor" title="Listenin hisselerini finansal orana göre sırala; en iyi ve en kötü N hisseyi geçmişte test et. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Faktör testi</button>
             <div class="menu-ayirici" role="separator"></div>
             <button type="button" id="strateji-karsilastir" class="dugme" title="Seçili sembolde birkaç stratejiyi ve al-tut'u aynı dönemde yan yana test et">Karşılaştır…</button>
           </div>
@@ -287,6 +289,7 @@
             <tbody><tr><td class="soluk-not">Henüz test yapılmadı.</td></tr></tbody>
           </table>
           <table id="strateji-rejimler" class="veri-tablosu rejim-tablosu" aria-label="Piyasa rejimine göre sonuç" hidden></table>
+          <table id="strateji-oynakliklar" class="veri-tablosu rejim-tablosu" aria-label="Oynaklığa göre sonuç" hidden></table>
           <table id="strateji-monte-carlo" class="veri-tablosu rejim-tablosu" aria-label="Monte Carlo sonucu" hidden></table>
           <div id="alt-islemler" class="sonuc-islemler">
             <h3 class="kucuk-baslik">İşlemler</h3>
@@ -379,6 +382,43 @@
           <h3 class="portfoy-alt-baslik" id="portfoy-korelasyon-baslik" hidden>Benzerlik (günlük getiri korelasyonu)</h3>
           <table id="portfoy-korelasyon" class="veri-tablosu" hidden></table>
           <div id="portfoy-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Karma sermaye eğrileri" hidden></div>
+        </div>
+      </div>
+      <div id="alt-faktor" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-faktor" hidden>
+        <div class="toplu-sol">
+          <div class="faktor-formu">
+            <label class="alan-etiketi">Liste <select id="faktor-liste" class="kucuk-kontrol" aria-label="Hisse listesi"></select></label>
+            <label class="alan-etiketi">Oran <select id="faktor-oran" class="kucuk-kontrol" aria-label="Finansal oran"></select></label>
+            <label class="alan-etiketi">Sıralama
+              <select id="faktor-yon" class="kucuk-kontrol" aria-label="Hangisi iyi">
+                <option value="dusuk">Düşük olan iyi</option>
+                <option value="yuksek">Yüksek olan iyi</option>
+              </select>
+            </label>
+            <label class="alan-etiketi">N <input id="faktor-n" class="kucuk-kontrol sayi" type="number" min="1" max="50" step="1" value="10" aria-label="Seçilecek hisse sayısı"></label>
+            <label class="alan-etiketi">Dengeleme
+              <select id="faktor-siklik" class="kucuk-kontrol" aria-label="Yeniden dengeleme sıklığı">
+                <option value="ay" selected>Her ay</option>
+                <option value="ceyrek">Her çeyrek</option>
+                <option value="yil">Her yıl</option>
+              </select>
+            </label>
+            <span class="bosluk"></span>
+            <button type="button" id="faktor-test-et" class="dugme birincil">▶ Faktörü test et</button>
+          </div>
+          <p class="soluk-not">Her dönemin ilk işlem günü listenin o gün üye olan hisseleri, o gün bilinen orana göre sıralanır; en iyi ve en kötü N hisse eşit ağırlıkla alınır ve dönem sonuna kadar tutulur. Sadece geliştirme dönemi; her test bir deneme sayılır.</p>
+          <div id="faktor-durum" class="strateji-durum" role="status" data-durum="bos"></div>
+          <div id="faktor-baslik" class="toplu-baslik"></div>
+          <div id="faktor-ozet" class="kartlar"></div>
+          <div id="faktor-notlar" class="strateji-notlar"></div>
+        </div>
+        <div class="tablo-kaydirma portfoy-sag">
+          <table id="faktor-tablosu" class="veri-tablosu">
+            <thead><tr><th>Portföy</th><th>Getiri</th><th>Yıllık</th><th>Sharpe</th><th title="En büyük düşüş">Düşüş</th><th title="Dengeleme başına satılıp yerine alınan kısım">Devir</th></tr></thead>
+            <tbody><tr><td class="soluk-not" colspan="6">Henüz faktör testi yapılmadı.</td></tr></tbody>
+          </table>
+          <div id="faktor-secilenler"></div>
+          <div id="faktor-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Faktör portföylerinin sermaye eğrileri" hidden></div>
         </div>
       </div>
       <div id="alt-alarm" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-alarm" hidden>
@@ -521,7 +561,7 @@
       <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
     </div>
     <div id="tarama-ornekleri" class="ornekler" aria-label="Örnek koşullar"></div>
-    <p class="soluk-not formul-yardimi">Formül: <code>open high low close volume</code>, <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code>, faiz ve enflasyon: <code>faiz_try()</code>, <code>enflasyon_us()</code>, <code>reel_usd()</code>, makro: <code>issizlik_tr()</code>, <code>buyume_us()</code>, <code>is_guveni_de()</code>; finansal oranlar (hisselerde, açıklandığı günden sonra): <code>fk()</code>, <code>pddd()</code>, <code>roe()</code>, <code>net_marj()</code>, <code>satis_buyume()</code>; <code>and</code>, <code>or</code>, <code>not</code>. Koşul her sembolün son günlük mumunda denenir.</p>
+    <p class="soluk-not formul-yardimi">Formül: <code>open high low close volume</code>, <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code>, faiz ve enflasyon: <code>faiz_try()</code>, <code>enflasyon_us()</code>, <code>reel_usd()</code>, makro: <code>issizlik_tr()</code>, <code>buyume_us()</code>, <code>is_guveni_de()</code>; finansal oranlar (hisselerde, açıklandığı günden sonra): <code>fk()</code>, <code>pddd()</code>, <code>roe()</code>, <code>net_marj()</code>, <code>satis_buyume()</code>, <code>roa()</code>, <code>peg()</code>, <code>cari_oran()</code>, <code>piotroski()</code>, <code>altman_z()</code>; <code>and</code>, <code>or</code>, <code>not</code>. Koşul her sembolün son günlük mumunda denenir.</p>
     <div id="tarama-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -569,6 +609,41 @@
     <div id="piyasa-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div id="piyasa-gruplari" class="aday-kolonu"></div>
+</section>
+
+<section id="gezgin" class="arastirma" aria-label="Sektör gezgini" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="gezgin-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Sektör gezgini</span>
+      <span id="gezgin-ozet" class="durum-satiri" role="status"></span>
+    </div>
+    <p class="soluk-not">Ülke seç; endeks seçersen sektörler o endeksin şirketleriyle sayılır. Sektör seçince şirketler listelenir; satıra tıklayınca grafiği açılır.</p>
+  </div>
+  <div class="gezgin-govde">
+    <div class="gezgin-kolon">
+      <div class="kucuk-baslik">Ülke</div>
+      <div id="gezgin-ulkeler" class="gezgin-liste" role="listbox" aria-label="Ülke"></div>
+    </div>
+    <div class="gezgin-kolon">
+      <div class="kucuk-baslik">Endeksler</div>
+      <div id="gezgin-endeksler" class="gezgin-liste" role="listbox" aria-label="Endeksler"></div>
+      <div class="kucuk-baslik">Sektörler</div>
+      <div id="gezgin-sektorler" class="gezgin-liste" role="listbox" aria-label="Sektörler"></div>
+    </div>
+    <div class="gezgin-kolon gezgin-sirketler">
+      <div class="gezgin-tablo-ust">
+        <span class="kucuk-baslik">Şirketler</span>
+        <input type="search" id="gezgin-ara" class="kucuk-kontrol" placeholder="Şirket ara" aria-label="Şirket ara">
+      </div>
+      <div class="tablo-cercevesi">
+        <table id="gezgin-tablosu" class="veri-tablosu aday-tablosu gezgin-tablosu">
+          <thead><tr><th>Sembol</th><th>Ad</th><th>Sektör</th><th>Endeksler</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section id="veri-sagligi" class="arastirma" aria-label="Veri sağlığı" hidden>
@@ -668,6 +743,7 @@
     <div id="nd-durum" class="durum-satiri" role="status" data-durum="bos"></div>
     <nav class="alt-sekmeler" aria-label="Nedensellik bölümleri">
       <button type="button" class="alt-sekme secili" data-bolum="zincir">Zincir</button>
+      <button type="button" class="alt-sekme" data-bolum="derin">Derin arama</button>
       <button type="button" class="alt-sekme" data-bolum="arama">Sektör araması</button>
       <button type="button" class="alt-sekme" data-bolum="gemini">Gemini önerisi</button>
       <button type="button" class="alt-sekme" data-bolum="sert">Sert hareketler</button>
@@ -677,23 +753,35 @@
   <div class="aday-kolonu nd-govde">
     <div class="nd-bolum" data-bolum="zincir">
       <div class="nd-satir">
-        <input id="nd-sor-metin" class="kucuk-kontrol nd-sor" maxlength="1000" placeholder="Sorunu yaz: Petrol düşerse THYAO ne olur? (hisse kodu büyük harfle ya da şirketin tam adı)" aria-label="Soru">
-        <button type="button" id="nd-sor" class="dugme" title="Gemini soruyu zincire çevirir ve aşağıyı doldurur. Ölçmez, deneme sayılmaz: kontrol edip Test et'e bas.">Zincire çevir</button>
-      </div>
-      <p id="nd-sor-not" class="soluk-not" hidden></p>
-      <div class="nd-satir">
         <span class="etiket">Neden</span>
         <select id="nd-neden" class="kucuk-kontrol nd-sutun" aria-label="Neden"></select>
         <select id="nd-neden-yon" class="kucuk-kontrol" aria-label="Nedenin yönü"><option value="down">sert düşüş (en kötü %10)</option><option value="up">sert yükseliş (en iyi %10)</option></select>
         <label class="takvim-suzgec"><input type="checkbox" id="nd-hisseler"> Hisseleri de göster</label>
       </div>
-      <div id="nd-adimlar"></div>
+      <!-- G-371: sade zincir. Yön, gecikme ve ara adımları motor seçer; ayrıntılı kurucu "Gelişmiş" altında. -->
       <div class="nd-satir">
-        <button type="button" id="nd-adim-ekle" class="dugme">+ Adım</button>
-        <input id="nd-etiket" class="kucuk-kontrol" placeholder="Not (isteğe bağlı)" maxlength="300">
+        <span class="etiket">Hedef</span>
+        <select id="nd-hedef" class="kucuk-kontrol nd-sutun" aria-label="Hedef (isteğe bağlı)"></select>
+        <label class="takvim-suzgec" title="Gemini nedenle ekonomik bağı olabilecek en çok 12 seri önerir, sadece onlar taranır. Model hiçbir ölçüm görmez. Aday azaldığı için şans düzeltmesi daha az sertleşir. Gemini cevap vermezse bütün seriler taranır."><input type="checkbox" id="nd-oto-gemini"> Gemini ara adımları önersin</label>
         <span class="bosluk"></span>
-        <button type="button" id="nd-test" class="dugme birincil">Test et</button>
+        <button type="button" id="nd-oto" class="dugme birincil" title="Yönü, gecikmeyi ve ara adımları motor 2000–2017 verisinde seçer, 2018 sonrasında doğrular. Taranan her aday deneme sayılır. Gemini'siz yarım dakika sürebilir.">En iyi zinciri bul</button>
       </div>
+      <div id="nd-oto-sonuc"></div>
+      <details id="nd-gelismis" class="nd-gelismis">
+        <summary>Gelişmiş: zinciri kendin kur ya da soruyla yazdır</summary>
+        <div class="nd-satir">
+          <input id="nd-sor-metin" class="kucuk-kontrol nd-sor" maxlength="1000" placeholder="Sorunu yaz: Petrol düşerse THYAO ne olur? (hisse kodu büyük harfle ya da şirketin tam adı)" aria-label="Soru">
+          <button type="button" id="nd-sor" class="dugme" title="Gemini soruyu zincire çevirir ve aşağıyı doldurur. Ölçmez, deneme sayılmaz: kontrol edip Test et'e bas.">Zincire çevir</button>
+        </div>
+        <p id="nd-sor-not" class="soluk-not" hidden></p>
+        <div id="nd-adimlar"></div>
+        <div class="nd-satir">
+          <button type="button" id="nd-adim-ekle" class="dugme">+ Adım</button>
+          <input id="nd-etiket" class="kucuk-kontrol" placeholder="Not (isteğe bağlı)" maxlength="300">
+          <span class="bosluk"></span>
+          <button type="button" id="nd-test" class="dugme birincil">Test et</button>
+        </div>
+      </details>
       <div id="nd-sonuc"></div>
       <div class="nd-satir">
         <span class="etiket">İlişki değişti mi?</span>
@@ -713,6 +801,19 @@
         <button type="button" id="nd-ortak" class="dugme">Ortak nedeni kontrol et</button>
       </div>
       <div id="nd-ortak-sonuc"></div>
+    </div>
+    <!-- G-372: derin arama (5 adıma kadar, üç geçiş, arka planda) -->
+    <div class="nd-bolum" data-bolum="derin" hidden>
+      <div class="nd-satir">
+        <span class="etiket">Neden</span>
+        <select id="nd-derin-neden" class="kucuk-kontrol nd-sutun" aria-label="Derin aramanın nedeni"></select>
+        <select id="nd-derin-yon" class="kucuk-kontrol" aria-label="Yön"><option value="down">sert düşüş</option><option value="up">sert yükseliş</option></select>
+        <span class="bosluk"></span>
+        <button type="button" id="nd-derin" class="dugme birincil">Derin aramayı başlat</button>
+      </div>
+      <p class="soluk-not">5 adıma kadar, üç geçişte arar: her hareket, büyük hareket (serinin kendi en uç %10'u), nadir neden (en uç %5). Arka planda çalışır, birkaç dakika sürebilir; bu sırada başka sekmeye geçebilirsin. On binlerce aday taranır: çoğu sonuç şanstır ve düzeltmelerden geçemez. Desteklenen zincir de adaydır; ileri teste ekleyip gerçek zamanlı izle.</p>
+      <div id="nd-derin-ilerleme" class="soluk-not" role="status"></div>
+      <div id="nd-derin-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="arama" hidden>
       <div class="nd-satir">
@@ -1015,7 +1116,16 @@
       <label class="ayar-satiri genis">Sonuç para birimi
         <select id="varsayim-para">
           <option value="local">Varlığın kendi parası</option>
+          <option value="TRY">TL</option>
           <option value="USD">USD</option>
+          <option value="EUR">EUR</option>
+        </select>
+      </label>
+      <label class="ayar-satiri genis">Karşılaştırma
+        <select id="varsayim-karsilastirma">
+          <option value="hold">Al-tut (varlığın kendisi)</option>
+          <option value="index">Piyasanın endeksi (BIST 100, S&amp;P 500 …)</option>
+          <option value="cash">Mevduat (politika faizi)</option>
         </select>
       </label>
       <label class="ayar-satiri genis">Ödünç maliyeti (yıllık, bps)
@@ -1047,7 +1157,7 @@
         </select>
       </label>
     </fieldset>
-    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. "Piyasa + hacim" seçilince az işlem gören hissede kayma artar: her gün önceki 60 günün oynaklığı ve dolar hacminden tahmin edilir (ör. günde 1 milyon $ işlem gören hissede ~40 bps, en çok 300). BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün ±%10 sınırında kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.</p>
+    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. Başka para birimi (TL, USD, EUR) seçilince sonuç her gün o günün kuruyla çevrilir; sinyaller yine yerel fiyattan hesaplanır. Karşılaştırma (sadece tek testte): al-tut, sembolün piyasasının endeksi (ölçüm parasına çevrilir) ya da ölçüm parasının politika faizi. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. "Piyasa + hacim" seçilince az işlem gören hissede kayma artar: her gün önceki 60 günün oynaklığı ve dolar hacminden tahmin edilir (ör. günde 1 milyon $ işlem gören hissede ~40 bps, en çok 300). BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün ±%10 sınırında kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.</p>
     <p id="varsayim-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>

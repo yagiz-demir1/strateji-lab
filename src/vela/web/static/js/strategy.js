@@ -14,11 +14,12 @@ import { setupStrategyBuilder } from './strategy-builder.js';
 import { setupStatusTab, showStatusTab } from './strategy-status.js';
 import { setupStrategyCompare } from './strategy-compare.js';
 import { setupPortfolioTab, showPortfolioTab } from './strategy-portfolio.js';
+import { setupFactorTab, showFactorTab } from './strategy-factor.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
 import { t, locale } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
-import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
+import { setupAssumptions, getAssumptions, getBenchmark, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
 import { formatMoment } from './clock.js';
 import { chartTheme, themedChart } from './theme.js';
@@ -106,6 +107,7 @@ const TABS = {
   kod: 'alt-kod', sonuc: 'alt-sonuc', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param',
   bugun: 'alt-bugun', // G-130: bugünkü durum
   portfoy: 'alt-portfoy', // 07.12: portföy testi ve korelasyon
+  faktor: 'alt-faktor', // G-390: finansal orana göre sıralanan hisse portföyü
   alarm: 'alt-alarm', // 10.12 (Yağız): alarmlar ayrı sayfa değil, bu panelde (açılış işi alarms.js'te)
 };
 
@@ -114,7 +116,7 @@ const TABS = {
 const TAB_SETTINGS = {
   kod: ['donem', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'maliyet', 'varsayim', 'karsilastir'],
   toplu: ['maliyet', 'varsayim'], param: ['maliyet', 'varsayim'],
-  kayitli: [], bugun: [], alarm: [], portfoy: ['maliyet', 'varsayim'],
+  kayitli: [], bugun: [], alarm: [], portfoy: ['maliyet', 'varsayim'], faktor: ['maliyet', 'varsayim'],
 };
 
 function showTabSettings(name) {
@@ -128,7 +130,7 @@ function showTabSettings(name) {
 
 // --- Açılır menüler (10.12, Yağız: çubuk sadeleştirildi) ----------------------------
 // "Diğer ▾": seyrek kullanılan sekmeler (Toplu test, Tarama, Strateji karması) ve Karşılaştır; "⚙ Test ayarları ▾": dönem, maliyet, varsayımlar, risk.
-const MENU_TABS = ['toplu', 'param', 'portfoy']; // Alarm ve Durum görünür kalır (G-165: Alarm, Durum'un solunda)
+const MENU_TABS = ['toplu', 'param', 'portfoy', 'faktor']; // Alarm ve Durum görünür kalır (G-165: Alarm, Durum'un solunda)
 const MENUS = [['diger-sekmeler', 'diger-menusu'], ['test-ayarlari', 'test-ayar-menusu']];
 
 function closeMenus(except = null) {
@@ -187,6 +189,7 @@ function showTab(name) {
   if (name === 'param') showSweepTab();
   if (name === 'bugun') showStatusTab();
   if (name === 'portfoy') showPortfolioTab();
+  if (name === 'faktor') showFactorTab();
 }
 
 function setupTabs() {
@@ -210,12 +213,14 @@ function renderSummary(result, request) {
 
   const { metrics, benchmark } = result;
   const diff = result.sharpe_test?.diff;
+  // G-341: karşılaştırma al-tut, piyasanın endeksi ya da mevduat faizi olabilir (etiket sunucudan).
+  const other = result.benchmark_label && result.benchmark_label !== 'Al-tut';
   const cards = element('div', 'kartlar');
   cards.append(
     card('Toplam getiri', percent(metrics.total_return, true), tone(metrics.total_return)),
-    card('Al-tut', percent(benchmark.total_return, true), tone(benchmark.total_return)),
+    card(other ? result.benchmark_label : 'Al-tut', percent(benchmark.total_return, true), tone(benchmark.total_return)),
     card(result.assumptions?.cash === 'rate' ? 'Sharpe (faize göre)' : 'Sharpe', decimal(metrics.sharpe)),
-    card('Sharpe farkı (al-tut\'a göre)', decimal(diff, true), tone(diff)),
+    card(other ? 'Sharpe farkı (karşılaştırmaya göre)' : 'Sharpe farkı (al-tut\'a göre)', decimal(diff, true), tone(diff)),
     card('En büyük düşüş', percent(metrics.max_drawdown), metrics.max_drawdown < 0 ? 'asagi' : ''),
     card('İşlem', whole(metrics.trades)),
   );
@@ -223,7 +228,7 @@ function renderSummary(result, request) {
     const { real } = result;
     cards.append(statRow([
       ['Reel getiri', percent(real.total_return, true), tone(real.total_return)],
-      ['Reel al-tut', percent(real.benchmark_total_return, true), tone(real.benchmark_total_return)],
+      [other ? 'Reel karşılaştırma' : 'Reel al-tut', percent(real.benchmark_total_return, true), tone(real.benchmark_total_return)],
       ['Enflasyon (dönem)', percent(real.inflation, true)],
     ]));
   }
@@ -256,7 +261,8 @@ function renderNotes(result) {
     const meaning = test.p_value < 0.05
       ? 'fark istatistiksel olarak anlamlı (p < 0,05).'
       : 'fark şanstan ayırt edilemiyor.';
-    notes.append(note(`Al-tut'a göre Sharpe farkı ${decimal(test.diff, true)} (p = ${decimal(test.p_value)}): ${meaning}`));
+    const against = result.benchmark_label && result.benchmark_label !== 'Al-tut' ? 'Karşılaştırmaya' : 'Al-tut\'a';
+    notes.append(note(`${against} göre Sharpe farkı ${decimal(test.diff, true)} (p = ${decimal(test.p_value)}): ${meaning}`));
   } else {
     notes.append(note('Sharpe farkı testi yapılmadı: dönemde 30 günden az veri var.'));
   }
@@ -329,33 +335,63 @@ function renderMetricsTable(result) {
 }
 
 // 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay günlerde strateji ve al-tut getirisi).
+// G-330: yıllık getiri, en büyük düşüş, farkın şansla açıklanıp açıklanamayacağı; az günlü rejimde "yetersiz"
+// (toplam getiri soluk yazılır). Aynı tablo biçimi oynaklık ekseni (yüksek / düşük) için de kullanılır.
 function renderRegimes(result) {
-  const table = $('strateji-rejimler');
-  const rows = result.regimes?.rows ?? [];
+  const regimes = result.regimes;
+  fillRegimeTable($('strateji-rejimler'), regimes?.rows ?? [], `Piyasa rejimi: ${regimes?.method}`, regimes?.min_days, 'Piyasa rejimine göre');
+  const vol = regimes?.volatility;
+  fillRegimeTable($('strateji-oynakliklar'), vol?.rows ?? [], `Oynaklık rejimi: ${vol?.method}`, regimes?.min_days, 'Oynaklığa göre');
+}
+
+function fillRegimeTable(table, rows, method, minDays, title) {
   table.hidden = rows.length === 0;
   if (table.hidden) return;
-  table.title = `Piyasa rejimi: ${result.regimes.method} Bir günün getirisi önceki kapanıştaki rejime yazılır.`;
+  table.title = `${method} Bir günün getirisi önceki kapanıştaki rejime yazılır.`
+    + ` Yıllık getiri ve şans testi için rejimde en az ${minDays} gün gerekir; azsa toplam getiri soluk yazılır.`
+    + ' Şans testi: günlük fark getirisi (strateji − al-tut) blok önyüklemeyle sınanır, tablodaki rejim sayısına göre düzeltilir.';
   const head = element('thead');
   const headRow = element('tr');
-  for (const label of ['Rejim', 'Gün', 'Strateji', 'Al-tut', 'Fark', 'Pozisyonda']) headRow.append(element('th', '', label));
+  const labels = [['Rejim'], ['Gün'], ['Strateji'], ['Al-tut'], ['Fark'], ['Maks. düşüş', 'En büyük düşüş (sadece bu rejimin günleri art arda)'],
+    ['Pozisyonda'], ['Şans testi', 'Fark şansla açıklanabilir mi (p değeri)']];
+  for (const [label, hint] of labels) {
+    const th = element('th', '', label);
+    if (hint) th.title = hint;
+    headRow.append(th);
+  }
   head.append(headRow);
   const body = element('tbody');
   for (const row of rows) {
     const tr = element('tr');
     const missing = row.days === 0;
-    const raw = missing ? null : row.strategy_return - row.benchmark_return;
+    const enough = row.enough;
+    const strategyValue = enough ? row.annual_strategy : row.strategy_return;
+    const benchmarkValue = enough ? row.annual_benchmark : row.benchmark_return;
+    // Az günlü rejimde toplam getiriler (soluk) ve toplam fark; "Şans testi" hücresi "yetersiz (toplam)" der.
+    const raw = isMissing(strategyValue) || isMissing(benchmarkValue) ? null : strategyValue - benchmarkValue;
     const diff = raw !== null && Math.abs(raw) < 0.0005 ? 0 : raw; // yuvarlanınca sıfır olan fark "-%0,0" görünmesin
+    const returnCell = (value) => element('td', enough ? tone(value) : 'soluk-not', missing ? '–' : percent(value, true));
+    let verdict = missing ? 'yetersiz' : 'yetersiz (toplam)';
+    if (row.p_value !== null && row.p_value !== undefined) {
+      verdict = row.significant ? `p ${decimal(row.p_value)} · anlamlı` : `p ${decimal(row.p_value)}`;
+    }
+    const dayCell = element('td', '', String(row.days));
+    if (!missing) dayCell.title = `Günlerin ${percent(row.share)} kadarı`;
+    const chance = element('td', `rejim-sans${row.significant ? ' anlamli' : ''}`, verdict);
     tr.append(
       element('td', `rejim-oge ${row.regime}`, row.name),
-      element('td', '', missing ? '0' : `${row.days} (${percent(row.share)})`),
-      element('td', tone(row.strategy_return), missing ? '–' : percent(row.strategy_return, true)),
-      element('td', tone(row.benchmark_return), missing ? '–' : percent(row.benchmark_return, true)),
-      element('td', tone(diff), missing ? '–' : percent(diff, true)),
+      dayCell,
+      returnCell(strategyValue),
+      returnCell(benchmarkValue),
+      element('td', enough ? tone(diff) : 'soluk-not', diff === null ? '–' : percent(diff, true)),
+      element('td', '', missing ? '–' : percent(row.max_drawdown)),
       element('td', '', missing ? '–' : percent(row.in_market)),
+      chance,
     );
+    if (!enough && !missing) tr.title = `${row.days} gün: toplam getiri; yıllık için az.`;
     body.append(tr);
   }
-  const caption = element('caption', 'soluk-not', 'Piyasa rejimine göre');
+  const caption = element('caption', 'soluk-not', `${title} · yıllık getiri`);
   table.replaceChildren(caption, head, body);
 }
 
@@ -456,6 +492,7 @@ function renderEquityChart() {
   } else {
     panel.equitySeries.setData(panel.result.equity);
   }
+  panel.benchmarkSeries.applyOptions({ title: t(panel.result.benchmark_label || 'Al-tut') }); // G-341
   panel.benchmarkSeries.setData(panel.result.benchmark_equity);
   panel.equityChart.timeScale().fitContent();
 }
@@ -477,6 +514,7 @@ function showComparison(result) {
   table.replaceChildren(row);
   // Tek testin rejim ve Monte Carlo tabloları önceki stratejiye ait: karşılaştırmada gizlenir.
   $('strateji-rejimler').hidden = true;
+  $('strateji-oynakliklar').hidden = true;
   $('strateji-monte-carlo').hidden = true;
   showTab('sonuc');
   renderEquityChart();
@@ -504,6 +542,7 @@ async function runTest() {
     period: $('strateji-donem').value,
     cost_bps: costBps(),
     assumptions: getAssumptions(),
+    benchmark: getBenchmark(), // G-341
     risk: getRisk(),
   };
   button.disabled = true;
@@ -537,6 +576,7 @@ function downloadReport() {
   const notes = [...document.querySelectorAll('#strateji-notlar p')].map((p) => p.textContent);
   const tables = [
     ['Metrikler', 'strateji-metrikler'], ['Piyasa rejimine göre', 'strateji-rejimler'],
+    ['Oynaklığa göre', 'strateji-oynakliklar'],
     ['Monte Carlo', 'strateji-monte-carlo'], ['İşlemler', 'islem-tablosu'],
   ].map(([title, id]) => ({ title, ...tableParts($(id)) }));
   const now = new Date();
@@ -678,4 +718,5 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
     getPeriod: () => $('strateji-donem').value, showComparison,
   });
   setupPortfolioTab({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol }); // 07.12
+  setupFactorTab({ getCost: costBps }); // G-390
 }

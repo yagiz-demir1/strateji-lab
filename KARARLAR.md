@@ -1255,6 +1255,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Endeks hisseyle aynı saat dilimindeyse aynı günün kapanışı, değilse bir önceki mumun kapanışı kullanılır (BIST hissesi + S&P 500: S&P aynı gün daha geç kapanır; yoksa geleceğe bakardı). Bilerek temkinli: önce kapanan endekste de (ABD hissesi + BIST 100) bir mum geriden gelir; haftalık grafikte bir hafta.
 - `window` 0: ortalama yok, ham oran × 100 (görevdeki "isteğe bağlı oran ortalaması"). Varsayılan Mansfield (50): ham oran (ör. 0,03) okunmuyor; 0 çizgisi "endeksten iyi/kötü".
 
+## 2026-12-11 · Karşılaştırma ölçütü varsayımların dışında (G-341)
+
+- **Karar:** Karşılaştırma (al-tut / endeks / faiz) strateji testi isteğinde ayrı alan (`benchmark`), `Assumptions`'ta değil. Ekranda Test varsayımları penceresinde seçilir ve saklanır.
+- **Neden:** Varsayımlar toplu test, tarama, karma, araştırma ve sonuç geçmişinde aynı sözlükle saklanıp karşılaştırılıyor; yeni alan eski kayıtlarla eşleşmeyi bozardı. Karşılaştırma şimdilik sadece tek testte anlamlı.
+- **Endeks eşlemesi:** BIST → BIST 100, NASDAQ/NYSE → S&P 500, XETRA → DAX, LSE → FTSE 100, Tokyo → Nikkei 225. Endeks ölçüm parasına günün kuruyla çevrilir; eksik günde son kapanış.
+- **Faiz:** Ölçüm parasının politika faizi (`veri/faiz`); mevduat stopajı ve banka farkı yok (gerçek mevduat getirisi biraz daha düşük).
 ## 2026-12-11 · Oynaklık hedefi: boyut, bant, kaldıraç yok (G-333)
 
 - Boyut = min(1, hedef / tarihsel oynaklık(20)). Oynaklık `hist_vol` ile, sadece o güne kadarki kapanışlardan; pozisyon o günün kapanışında alınır (geleceğe bakmaz). Neden 1 üst sınır: kaldıraç motorda yok (pozisyon −1…1), düşük oynaklıkta boyut büyütülmez.
@@ -1268,6 +1274,72 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Çakışmada tarayıcıdaki değer kazanır (en yeni odur); dosya sadece eksikleri doldurur. `localStorage.clear()` dosyaya yansımaz (exe'nin silmesiyle aynı görünür).
 - Yeni ayar ekleyen: anahtarı `vela.` ile başlat, değeri metin yap; başka bir şey gerekmez.
 
+## 2026-12-11 · Rejim sonucu: yeterlilik eşiği, şans testi ve oynaklık ekseni (G-330)
+
+- **Yeterlilik:** rejimde 63 getiri gününden azsa (≈3 ay, ileri test karnesindeki "erken" eşiğiyle aynı) yıllık getiri ve şans testi gösterilmez, toplam getiri soluk yazılır. 22 günü yıllığa çevirmek uç sayılar üretir.
+- **Şans testi:** rejim günlerindeki günlük fark getirisinin (strateji − al-tut) ortalaması sıfırdan farklı mı; dairesel blok önyükleme (blok ≈ n^(1/3), 1000 çekiliş, sabit tohum), iki yönlü. Bir eksende birden çok rejim sınandığı için Bonferroni (p × testli rejim sayısı < 0,05). Sharpe farkı yerine ortalama fark: rejim günleri parça parça ve kısa, Sharpe tahmini oynak.
+- **Oynaklık ekseni:** 20 günlük günlük log getiri oynaklığı, kendi geçmiş 252 günlük ortancasının üstündeyse yüksek, değilse düşük; 5 gün onay (trend rejimiyle aynı). Ortanca sadece geçmişten; eşik veriye göre ayarlanmadı. Alternatifler: sabit oynaklık eşiği (varlıklar arasında taşınmaz), VIX (her piyasada yok).
+## 2026-12-11 · Hayatta kalma yanılgısı ölçüldü; uyarı sayıyla (G-360)
+
+- **Ölçüm:** vela-veri `claude/project-thread-kf4iwv` dalı, `olcum/hayatta_kalma.py`. S&P 500, 2006–2025, günlük eşit ağırlık, Yahoo fiyatları; geçmiş üyeler github.com/fja05680/sp500 (MIT). Bugünkü 503 üye: yıllık %16,5, Sharpe 0,84. O gün üye olanlar (976 sembolün 660'ının verisi var, üye-gün kapsaması %76): %11,6, 0,62. Gerçek eşit ağırlıklı fon RSP: %9,7. 200 günlük ortalama stratejisi %8,9'a karşı %6,1. Her 5 yıllık dilimde 4–6 puan.
+- **Karar:** Uyarı "yılda ~5–7 puan" yazar (alt sınır ölçülen 4,9; üst sınır fona göre 6,8). "Al-tut'a göre fark daha güvenilir" cümlesi kaldırıldı: fark da ~2 puan saptı.
+- **Neden S&P 500:** ücretsiz ve günlük geçmiş üyelik sadece burada var. BIST, FTSE, Nikkei, NASDAQ-100, S&P 100 için bulunamadı; Borsa İstanbul sitesi GitHub sunucusundan bağlantıyı kesiyor.
+- **Sınır:** Yahoo batmış ve satın alınmış şirketlerin çoğunun fiyatını tutmuyor; tam düzeltme ücretli veri ister.
+
+## 2026-12-11 · S&P 500 ve DAX geçmiş üyeliği (G-361, G-362)
+
+- **Karar:** Yağız (11.12, kart) "uyarı + S&P 500 ve DAX geçmişi"ni seçti. S&P 500 hazır liste oldu; geçmişi fja05680/sp500'den (1996+), DAX'ınki Wikipedia (de) değişiklik tablosundan (2000+, ad → Yahoo kodu elle eşlendi) `endeks_degisiklikleri.csv`'ye yazıldı (`araclar/gecmis_uyelik.py`, GitHub'ın sunucusunda çalıştırıldı). `membership.HISTORY_START` bu iki listede kaydın başladığı günü söyler; test o günden sonra başlıyorsa genel uyarı yerine fiyatı bulunamayan eski üyelerin sayısı not edilir.
+- **Eski üyeler:** Yahoo'da üye olduğu dönemle çakışan ≥20 günlük fiyatı olanlar (130) katalogda etiketsiz satır. Kodu bugün başka şirkete ait olanlar (GENZ, CCU, EP … 9 tane) elle çıkarıldı: fiyatları yanlış şirketin olurdu. ~600 eski üyenin fiyatı yok (çoğu satın alınan ya da batan); sonuç hâlâ biraz iyimser (ölçümde geçmiş üyelerle %11,6, gerçek fon %9,7).
+- **Kod değişikliği:** geçmiş dosyası FB → META'yı "FB çıktı, META girdi" diye gösterir. Wikipedia'nın "Date added" günü yeni kodun girişinden ≥7 gün önceyse şirket o günden beri yeni koduyla üye sayılır, eski kodun kaydı silinir (28 şirket). Aynı gün birden çok çıkış varsa eski kod bilinemez; kaydı kalır.
+- **Sınır:** fja05680'in son listesi 18.08.2026; sonraki girişler Wikipedia'daki günle, çıkışlar o aralıktaki ilk giriş günüyle (21.09.2026) yazıldı. DAX'ta Yahoo kodu bilinmeyen eski üyeler (Mannesmann, Metro, Schering …) `KOD-YOK:<ad>` koduyla kayıtta: fiyatı bulunamayan eski üye olarak sayılırlar, liste her gün 30/40 şirket. Sembol sayısı arttığı için toplu test ve karma sınırı 230 → 900.
+- **Lisans:** fja05680 MIT; 1996–2019 kısmı A. Clenow'un kitabından (Norgate verisi). Topluluğa açılışta ayrıca bakılmalı.
+
+
+## 2026-12-11 · Nedensellik derin arama: ayrı aile, koşullu tarama, adım adım doğrulama (G-370)
+
+- **Ayrı aile:** Geniş arama neden başına 13–28 bin aday tarar. Bunlar ana aileye girseydi elle yazılan her zincir düzeltmeden geçemez olurdu. Kayıt satırındaki `family` aileyi ayırır; düzeltme her ailede ayrı. Kayda p ≤ 0,2 olan tarama değerleri tek tek, gerisi sayı olarak yazılır (satır ~80 KB; p > 0,05 zaten geçemez).
+- **Doğrulama da düzeltilir:** 2018 sonrası dönem aramanın bütün finalistleri arasında paylaşılıyor; adlı ailede doğrulama p'leri bütün finalistlerle birlikte Benjamini-Hochberg'den geçer. Her yeni derin arama eski "destekleniyor" hükmünü düşürebilir (`verdict_now`).
+- **Adım adım doğrulama:** Bütün yolun p'si tek güçlü adım sayesinde küçülür; test verisinde araya şansla giren halka bütün yol p'si 10⁻²⁰ iken "destekleniyor" çıkıyordu. Aramayla bulunan zincirde doğrulama p'si = max(bütün yol, her adımın yolda kalanlar arasındaki koşullu p'si). Doğrulama dönemi seçimde kullanılmadığı için adım testleri yansız.
+- **Koşullu tarama:** Eski sektör aramasında 2. adımın olayı önceki düğümün koşulsuz hareketi. Gerçek veride geniş havuzla bu, her nedenin arkasına aynı genel bağı (VIX düştü → Nikkei çıktı) ekledi. Derin aramada sıradaki olay yolun kendisi (neden oldu, adımlar tuttu); adım ancak p < 0,05 ve fark > 0 ise alınır; ışın sırası bütün yolun p'si; son adım 30'dan az olayla ölçülecekse yol orada biter. Eski sektör araması (`conditional=False`) aynen duruyor.
+- **Tam binom:** Büyük hareketlerden oluşan yolun tabanı binde birkaçtır; normal yaklaşımı tek isabeti "imkânsız" gösteriyordu (gerçek veride q = 0,02 ile geçen sahte zincir). Beklenen isabet 5'ten azsa `step.binomial_p`.
+- **Bilinen sınır (ölçüldü):** 18 yıllık bulma döneminde %10'luk neden ~130–350 olay verir; her adım olayı kabaca yarılar, 4–5 adımda 30'un altına iner. %2'lik neden (~35 olay) tek adım bile taşımaz. Büyük hareketler oynaklık kümelenmesi yüzünden her sarsıntıdan sonra iki yönde de artar; bu yön bilgisi değildir, G-372'de sonuçta ayrı etiketlenecek.
+- **Gece verisinde makro yok:** vela-veri'deki `hizali.parquet`'te işsizlik/büyüme/güven sütunları henüz yok (uygulamanın yerelde kurduğu tabloda var); havuz tabloda olanı alır.
+## 2026-12-11 · Ek finansal oranların tanımı (G-371)
+
+- PEG = F/K / yıllık net kâr büyümesi (%); büyüme sıfır ya da eksiyse boş (eksi PEG yanıltır).
+- FCF verimi = TTM serbest nakit akışı / piyasa değeri × 100; eksi olabilir (nakit yakan şirket).
+- Cari oran ve ROA bilançodaki en yeni değerden; bankalar ve sigortada dönen varlık ayrımı olmadığı için cari oran boş.
+- Önbellekte kalem sürümü (`rows`); sürüm eskiyse kayıt günü dolmadan uzun geçmişle yeniden indirilir, yoksa eski dönemlerde yeni oranlar hep boş kalırdı.
+
+
+## 2026-12-11 · Faktör testi: dönem başı sıralama, arada tutma, şans testi (G-390)
+
+- **Karar:** Sıralama dönemin (ay, çeyrek, yıl) ilk işlem günü, o günün kapanışında bilinen oranla; işlem aynı kapanışta ("ertesi gün" varsayımında bir gün sonra). Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür (`engine/factor.py`, `run_portfolio` değil): `run_portfolio` ağırlığı her gün sabit tutar, bu bedava günlük dengeleme olurdu. Maliyet sadece dengeleme günündeki alım-satımdan.
+- **Karşılaştırma:** en iyi N, en kötü N, listenin (o gün üye olan) eşit ağırlıklısı ve piyasa endeksi. "Faktör işe yarıyor mu" için en iyi − en kötü farkı ve en iyinin eşit ağırlıklıyı kaç dönemde geçtiği; olasılık yazı-tura (binom, iki yönlü). 24 dönemden azsa not: Yahoo finansalları çoğu hissede 4–5 yıl.
+- **Eksik değer:** Oranı olmayan (zarar eden şirketin F/K'sı dahil) hisse o dönemde sıralanmaz; yerine 0 ya da son değer konmaz. En az N hissenin oranı olan ilk dengelemede test başlar.
+- **Hayatta kalma:** Endeks listesinde eski üyeler okunur, her hisse sadece üye olduğu günlerde sıralanır; geçmiş kaydı yoksa `membership.survivorship_note`, endeks olmayan listede ayrı uyarı (kutuda, notların başında).
+- **Neden:** Yağız 11.12 faktör portföy testini seçti; geleceğe bakmama ve hayatta kalma yanılgısı bu testte en büyük sapma kaynakları.
+## 2026-12-11 · Mevduata karşı Sharpe testi fazla getiriyle (G-341 düzeltmesi)
+- Mevduat serisi neredeyse hiç oynamaz: ham Sharpe'ı 15–30 çıkar ve "Sharpe farkı" anlamsız biçimde anlamlı görünür. Karşılaştırma mevduatsa onun Sharpe'ı 0 sayılır (kendi faizine göre) ve test stratejinin faizin üstündeki günlük getirisinin Sharpe'ının 0'dan farkıdır (`sharpe_excess_test`).
+- Geçmişe karşılaştırmanın adı varsayımların içinde `benchmark_label` olarak yazılır, sadece al-tut dışındaysa: eski kayıtlar ve al-tut kayıtları aynı kalır.
+
+## 2026-12-11 · Derin arama: üç geçiş, bellekte tek iş, oynaklık etiketi (G-372)
+
+- **Üç geçiş** (Yağız'ın seçimi "ikisi birden"): her hareket, büyük hareket, nadir neden (%5). Tek havuzda birlikte taranınca büyük hareket adayları (tabanı düşük, p'si küçük) ışını dolduruyor, yön ilişkileri hiç çıkmıyordu; ayrı geçişte her birinden en çok 5 finalist. %2'lik neden yok: 18 yılda ~35 olay, tek adım taşımıyor (G-370'te ölçüldü).
+- **Arka plan işi bellekte, aynı anda tek iş:** bir arama gerçek veride ~2 dakika. Durum dosyaya yazılmaz; program kapanırsa ilerleme gider ama bulunan zincirler deneme kaydında kalır.
+- **Oynaklık etiketi hükmü değiştirmez:** büyük hareket adımında yolda kalan olaylarda karşı yöndeki büyük hareket de sayılır; yazılan yön işaret testinde (p < 0,05) daha sık değilse "Oynaklık". Kuyruk riski bilgisi olarak geçerli (büyük hareket olasılığı gerçekten arttı), yön bilgisi değil; bu yüzden eleme yerine etiket.
+- **Sıralama:** desteklenenler başta, sonra doğrulama dönemindeki olasılığın tabana oranı ("Tabanın katı"): en uç olasılıklar üstte.
+## 2026-12-11 · BIST mali tabloları gece indirilir (G-373)
+
+- Neden: İş Yatırım gündüz programdan 20 sn'de çoğu zaman cevap vermiyor, Yahoo 4–5 yıl veriyor. Gece 90 sn bekleme ve 3 deneme ile 2007'den beri (veri 2008'den) indirilir; Yağız gece indirmeyi seçti (11.12 kart).
+- Gecede yalnız İş Yatırım: Yahoo'ya düşülmez, okunamayan sembolün eski kaydı kalır. 45 dk sınır; kalan sonraki gece. Güncel kayıt 7 gün atlanır.
+- Dosya gizli vela-veri'nin `kayit/finansallar` dalında (veri dağıtılmaz; birkaç MB, sürüm ekindeki yönlendirme/anahtar sorunu yok); program haber arşiviyle aynı salt okunur anahtarla 12 saatte bir indirir (G-374). Anahtar yoksa eski yol.
+
+## 2026-12-11 · Piotroski F ve Altman Z tanımı (G-372)
+
+- Piotroski: 9 ölçüt, bir yıl önceki döneme (TTM ve 4 çeyrek önceki bilanço) göre. Uzun vadeli borç yerine toplam finansal borç / varlık (İş Yatırım ve Yahoo'da ortak kalem). Kalemlerden biri eksikse boş (eksik ölçütü 0 saymak skoru düşük gösterirdi).
+- Altman Z: 1968 orijinali (halka açık sanayi). Banka/sigortada dönen varlık yok → boş. Esas faaliyet kârı FVÖK yerine kullanıldı.
+- Eşikler sadece çizgi (Piotroski 2/8, Altman 1,81/2,99); al-sat önerisi değil.
 ## 2026-12-11 · ABD finansal geçmişi SEC'ten, ilk başvurulan rakamla (G-286)
 
 - **Karar:** NYSE/NASDAQ hisselerinde nokta-zamanlı kayıt SEC XBRL companyfacts'ten (`data/sec_financials.py`). Aynı dönemin rakamı sonraki raporlarda karşılaştırma ya da düzeltme olarak yeniden geçer: ilk başvurulan kullanılır. Dönem, kullandığı rakamların ilk başvuru günlerinin en geçinden bir gün sonra görünür (başvuru kapanıştan sonra olabilir).

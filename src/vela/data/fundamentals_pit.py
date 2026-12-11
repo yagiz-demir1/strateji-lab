@@ -38,15 +38,28 @@ from vela.data.filenames import safe_stem
 # Dönem kalemleri → kaynak tablo satırları (Yahoo adları; İş Yatırım tabloları da bu adlarla gelir).
 ROWS = {
     "revenue": ("income", ["Total Revenue"]),
+    "gross_profit": ("income", ["Gross Profit"]),
     "net_income": ("income", ["Net Income", "Net Income Common Stockholders"]),
     "ebitda": ("income", ["EBITDA", "Normalized EBITDA"]),
     "equity": ("balance", ["Stockholders Equity", "Common Stock Equity"]),
     "total_debt": ("balance", ["Total Debt"]),
     "cash": ("balance", ["Cash And Cash Equivalents"]),
+    "total_assets": ("balance", ["Total Assets"]),
+    "current_assets": ("balance", ["Current Assets"]),
+    "current_liabilities": ("balance", ["Current Liabilities"]),
+    "free_cash_flow": ("cashflow", ["Free Cash Flow"]),
+    # G-372 (Piotroski F, Altman Z)
+    "operating_income": ("income", ["Operating Income", "EBIT"]),
+    "operating_cash_flow": ("cashflow", ["Operating Cash Flow"]),
+    "total_liabilities": ("balance", ["Total Liabilities Net Minority Interest"]),
+    "retained_earnings": ("balance", ["Retained Earnings"]),
     "shares": ("balance", [fundamentals.SHARES_ROW, "Share Issued"]),
 }
-FLOWS = ("revenue", "net_income", "ebitda")
-BALANCES = ("equity", "total_debt", "cash", "shares")
+FLOWS = ("revenue", "net_income", "ebitda", "gross_profit", "free_cash_flow", "operating_income", "operating_cash_flow")
+BALANCES = ("equity", "total_debt", "cash", "shares", "total_assets", "current_assets", "current_liabilities",
+            "total_liabilities", "retained_earnings")
+# Kalem listesi değişince sürüm artar: eski önbellek yeni kalemler için baştan (uzun geçmişle) indirilir.
+ROWS_VERSION = 3
 
 # Formülde kullanılan oranlar: ad → (Türkçe başlık, birim). Sütun adı `fin_<ad>`.
 RATIOS = {
@@ -59,6 +72,15 @@ RATIOS = {
     "borc_ozk": ("Borç / özkaynak", "kat"),
     "satis_buyume": ("Satış büyümesi (yıllık)", "%"),
     "kar_buyume": ("Net kâr büyümesi (yıllık)", "%"),
+    # G-371
+    "roa": ("Aktif kârlılığı (ROA)", "%"),
+    "brut_marj": ("Brüt kâr marjı", "%"),
+    "fcf_verim": ("Serbest nakit akışı verimi", "%"),
+    "peg": ("PEG (F/K / kâr büyümesi)", "kat"),
+    "cari_oran": ("Cari oran (dönen varlık / kısa vadeli borç)", "kat"),
+    # G-372
+    "piotroski": ("Piotroski F skoru (0–9)", "puan"),
+    "altman_z": ("Altman Z skoru", "puan"),
 }
 COLUMN_PREFIX = "fin_"
 COLUMNS = [COLUMN_PREFIX + name for name in RATIOS]
@@ -127,7 +149,7 @@ def records_from_tables(symbol: str, raw: dict[str, Any], earnings: list[date] |
     out = []
     for kind, suffix in (("Q", "quarterly"), ("A", "annual")):
         frames = {}
-        for table in ("income", "balance"):
+        for table in ("income", "balance", "cashflow"):
             frame = raw.get(f"{table}_{suffix}")
             if isinstance(frame, pd.DataFrame) and not frame.empty:
                 frame = frame.copy()
@@ -199,11 +221,13 @@ def _default_source(symbol: str, first: bool) -> tuple[dict[str, Any], list[date
                 pass
     if symbol.upper().endswith(".IS"):
         years = PIT_YEARS if first else REFRESH_YEARS
-        try:
-            return fundamentals.isyatirim_tables(symbol.removesuffix(".IS"), annual_years=years,
-                                                 quarter_years=years), []
-        except (OSError, ValueError, LookupError):
-            return fundamentals._yfinance_source(symbol), []
+        if not fundamentals.isyatirim_paused():  # G-375: site cevap vermiyorsa her hissede beklenmez
+            try:
+                return fundamentals.isyatirim_tables(symbol.removesuffix(".IS"), annual_years=years,
+                                                     quarter_years=years), []
+            except (OSError, ValueError, LookupError) as exc:
+                fundamentals.isyatirim_failed(exc)
+        return fundamentals._yfinance_source(symbol), []
     return fundamentals._yfinance_source(symbol), _earnings_dates(symbol)
 
 
@@ -222,13 +246,28 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
             cached = json.loads(path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             cached = None
+    old_rows = cached is not None and cached.get("rows", 1) != ROWS_VERSION  # yeni kalemler eksik
     if cached is not None:
         age = datetime.now() - datetime.fromtimestamp(path.stat().st_mtime)
-        if not refresh or age < timedelta(days=max_age_days):
+        if not refresh or (age < timedelta(days=max_age_days) and not old_rows):
             return cached
     if not refresh:
         return {"symbol": symbol, "records": [], "source": None, "updated": None}
-    long_done = bool(cached and cached.get("full"))
+    long_done = bool(cached and cached.get("full")) and not old_rows
+    is_bist = symbol.upper().endswith(".IS")
+    if source is None and is_bist:  # G-374: gece hazırlanmış BIST kaydı varsa İş Yatırım'a gidilmez
+        from vela.data import finansal_gece
+        ready = finansal_gece.prepared(symbol, cache_dir)
+        if ready is not None:
+            old = cached["records"] if cached else []
+            # Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer; ikisi de İş Yatırım'sa ilk görülen kalır.
+            records = merge_records(ready["records"], old) if not long_done else merge_records(old, ready["records"])
+            result = {"symbol": symbol, "records": records, "source": "İş Yatırım (gece)",
+                      "updated": datetime.now().isoformat(timespec="seconds"), "full": True,
+                      "rows": ready.get("rows", 1), "currency": ready.get("currency") or {}}
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+            return result
     try:
         raw, earnings = (source or _default_source)(symbol, not long_done)
     except Exception:
@@ -243,7 +282,7 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
     records = merge_records(new, old) if full and not long_done and old else merge_records(old, new)
     info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
     result = {"symbol": symbol, "records": records, "source": raw.get("source", "Yahoo"),
-              "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done,
+              "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done, "rows": ROWS_VERSION,
               "currency": {"price": info.get("currency"), "financial": info.get("financialCurrency")}}
     cache_dir.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
@@ -297,15 +336,65 @@ def state_at(records: list[dict], day: date) -> dict[str, Any] | None:
     balance = {key: next((r["values"][key] for r in newest_first if r["values"].get(key) is not None), None)
                for key in BALANCES}
     shares_record = next((r for r in newest_first if r["values"].get("shares") is not None), newest_first[0])
+    # Bir yıl önceki bilanço (G-372): akım döneminin sonundan 4 çeyrek önce ya da daha eski en yeni değer
+    before = [r for r in newest_first
+              if flow_end is not None and _quarter_number(r["end"]) <= _quarter_number(flow_end) - 4]
+    balance_before = {key: next((r["values"][key] for r in before if r["values"].get(key) is not None), None)
+                      for key in BALANCES}
     return {
         "flows": flows or {key: None for key in FLOWS}, "flow_end": flow_end,
         "balance": balance, "balance_end": shares_record["end"],
         "growth": {key: _growth((flows or {}).get(key), (growth_base or {}).get(key)) for key in ("revenue", "net_income")},
+        "before": {"flows": growth_base or {}, "balance": balance_before},
     }
 
 
 def _positive(a, b):
     return a / b if a is not None and b is not None and b > 0 else math.nan
+
+
+def piotroski(flows: dict, balance: dict, before: dict) -> float:
+    """Piotroski F (0–9): kârlılık 4, borçluluk/likidite 3, verimlilik 2 ölçüt; her biri 1 puan. Bir yıl önceki
+    dönemle karşılaştırılır. Kalemlerden biri eksikse (banka, sigorta, kısa geçmiş) boş. Uzun vadeli borç yerine toplam
+    finansal borç / varlık kullanılır (iki kaynakta da aynı kalem)."""
+    prev_flows, prev_balance = before.get("flows") or {}, before.get("balance") or {}
+    need = [flows.get(k) for k in ("net_income", "operating_cash_flow", "revenue", "gross_profit")]
+    need += [balance.get(k) for k in ("total_assets", "total_debt", "current_assets", "current_liabilities", "shares")]
+    need += [prev_flows.get(k) for k in ("net_income", "revenue", "gross_profit")]
+    need += [prev_balance.get(k) for k in ("total_assets", "total_debt", "current_assets", "current_liabilities",
+                                           "shares")]
+    if any(v is None for v in need) or min(balance["total_assets"], prev_balance["total_assets"],
+                                           balance["current_liabilities"], prev_balance["current_liabilities"],
+                                           flows["revenue"], prev_flows["revenue"]) <= 0:
+        return math.nan
+    ta, pta = balance["total_assets"], prev_balance["total_assets"]
+    roa, proa = flows["net_income"] / ta, prev_flows["net_income"] / pta
+    tests = [
+        roa > 0,
+        flows["operating_cash_flow"] > 0,
+        roa > proa,
+        flows["operating_cash_flow"] > flows["net_income"],
+        balance["total_debt"] / ta < prev_balance["total_debt"] / pta,
+        balance["current_assets"] / balance["current_liabilities"]
+        > prev_balance["current_assets"] / prev_balance["current_liabilities"],
+        balance["shares"] <= prev_balance["shares"],
+        flows["gross_profit"] / flows["revenue"] > prev_flows["gross_profit"] / prev_flows["revenue"],
+        flows["revenue"] / ta > prev_flows["revenue"] / pta,
+    ]
+    return float(sum(tests))
+
+
+def altman_z(flows: dict, balance: dict, mcap):
+    """Altman Z (1968, halka açık sanayi şirketi): 1,2·işletme sermayesi/V + 1,4·birikmiş kâr/V + 3,3·esas faaliyet
+    kârı/V + 0,6·piyasa değeri/yükümlülük + 1,0·satış/V (V = toplam varlık). Kalem eksikse boş."""
+    ta, liabilities = balance.get("total_assets"), balance.get("total_liabilities")
+    parts = [balance.get("current_assets"), balance.get("current_liabilities"), balance.get("retained_earnings"),
+             flows.get("operating_income"), flows.get("revenue")]
+    if any(v is None for v in parts) or not ta or ta <= 0 or not liabilities or liabilities <= 0:
+        return np.nan
+    ca, cl, retained, ebit, sales = parts
+    return (1.2 * (ca - cl) / ta + 1.4 * retained / ta + 3.3 * ebit / ta + 0.6 * mcap / liabilities
+            + 1.0 * sales / ta)
 
 
 def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0) -> pd.DataFrame:
@@ -344,6 +433,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
         else:
             mcap = np.full(len(rows), np.nan)
         ni, revenue, ebitda = flows.get("net_income"), flows.get("revenue"), flows.get("ebitda")
+        gross, fcf, growth = flows.get("gross_profit"), flows.get("free_cash_flow"), state["growth"]["net_income"]
         equity, debt, cash = balance.get("equity"), balance.get("total_debt"), balance.get("cash")
         net_debt = (debt or 0.0) - (cash or 0.0) if debt is not None else math.nan
         values = {
@@ -356,6 +446,15 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
             "borc_ozk": _positive(debt, equity) if debt is not None else np.nan,
             "satis_buyume": state["growth"]["revenue"] if state["growth"]["revenue"] is not None else np.nan,
             "kar_buyume": state["growth"]["net_income"] if state["growth"]["net_income"] is not None else np.nan,
+            "roa": _positive(ni, balance.get("total_assets")) * 100 if ni is not None else np.nan,
+            "brut_marj": _positive(gross, revenue) * 100 if gross is not None else np.nan,
+            "fcf_verim": fcf / mcap * 100 if fcf is not None else np.nan,
+            "peg": (mcap / ni / growth if ni and ni > 0 and growth is not None and growth > 0
+                    else np.nan),
+            "cari_oran": _positive(balance.get("current_assets"), balance.get("current_liabilities"))
+            if balance.get("current_assets") is not None else np.nan,
+            "piotroski": piotroski(flows, balance, state["before"]),
+            "altman_z": altman_z(flows, balance, mcap),
         }
         for name, value in values.items():
             out.iloc[rows, out.columns.get_loc(COLUMN_PREFIX + name)] = value

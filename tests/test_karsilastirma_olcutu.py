@@ -1,0 +1,123 @@
+"""G-341 (Yağız 11.12): strateji testinde TL / EUR ölçümü ve karşılaştırma ölçütü (al-tut, endeks, mevduat faizi).
+
+Ağa çıkılmaz: sahte fiyatlar `test_assumptions_api.frame`'den (USDTRY=X yükselir: TL değer kaybeder).
+"""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from test_assumptions_api import MA, OWN, expected, frame, make, run  # noqa: F401  (make: fikstür)
+from vela.data.cash import cash_series
+from vela.engine.backtest import run_buy_and_hold
+from vela.web.benchmarks import market_index
+
+
+def compare(client, benchmark, symbol="GARAN.IS", **assumptions):
+    """Tek test, karşılaştırma ayrı alan (varsayımların dışında)."""
+    body = {"symbol": symbol, "timeframe": "1d", "code": MA, "cost_bps": 10, "period": "gelistirme",
+            "benchmark": benchmark, "assumptions": assumptions}
+    return client.post("/api/strategy/test", json=body, headers=OWN)
+
+
+def test_eur_measure_goes_through_usd(make):
+    body = run(make(), currency="EUR").json()
+    garan, usdtry, eurusd = frame("GARAN.IS")["close"], frame("USDTRY=X")["close"], frame("EURUSD=X")["close"]
+    want = expected("GARAN.IS", MA, close=garan / usdtry / eurusd)
+    assert body["metrics"]["total_return"] == pytest.approx(want["total_return"])
+    assert any("EUR bazında" in note for note in body["notes"])
+
+
+def test_try_measure_converts_a_dollar_stock_and_keeps_a_lira_stock(make):
+    client = make()
+    body = run(client, symbol="AAPL", currency="TRY").json()
+    want = expected("AAPL", MA, close=frame("AAPL")["close"] * frame("USDTRY=X")["close"])
+    assert body["metrics"]["total_return"] == pytest.approx(want["total_return"])
+    assert body["metrics"]["total_return"] > run(client, symbol="AAPL").json()["metrics"]["total_return"]  # TL düştü
+    same = run(client, currency="TRY").json()  # GARAN zaten TL
+    assert same["metrics"] == run(client).json()["metrics"]
+
+
+def test_default_benchmark_is_buy_and_hold(make):
+    body = run(make()).json()
+    assert body["benchmark_label"] == "Al-tut"
+    assert "benchmark" not in body["assumptions"]  # varsayımlar (ve geçmiş kayıtları) değişmez
+
+
+def test_index_benchmark_is_the_market_index_in_the_measure_currency(make):
+    client = make()
+    body = compare(client, "index").json()
+    assert body["benchmark_label"] == "BIST 100 endeksi"
+    index = frame("XU100.IS")["close"]
+
+    def hold(close):  # al-tut ile aynı hesap (aynı maliyet)
+        equity = run_buy_and_hold(close, cost_bps=10)["equity"]
+        return equity.iloc[-1] / equity.iloc[0] - 1
+
+    assert body["benchmark"]["total_return"] == pytest.approx(hold(index))
+    assert body["metrics"] == run(client).json()["metrics"]  # strateji aynı; sadece karşılaştırma değişir
+    usd = compare(client, "index", currency="USD").json()
+    assert usd["benchmark"]["total_return"] == pytest.approx(hold(index / frame("USDTRY=X")["close"]))
+    assert any("BIST 100" in note for note in body["notes"])
+
+
+def test_index_benchmark_falls_back_for_the_index_itself_and_unknown_markets(make):
+    client = make()
+    body = compare(client, "index", symbol="XU100.IS").json()
+    assert body["benchmark_label"] == "Al-tut" and any("endeksin kendisi" in n for n in body["notes"])
+    assert market_index("GC=F") is None and market_index("AAPL") == "^GSPC" and market_index("SAP.DE") == "^GDAXI"
+
+
+def test_cash_benchmark_compounds_the_policy_rate(make):
+    (Path(os.environ["VELA_FAIZ_DIR"]) / "TRY.csv").write_text("date,annual_pct\n2010-01-01,20\n", encoding="utf-8")
+    body = compare(make(), "cash").json()
+    assert body["benchmark_label"] == "Mevduat (politika faizi)"
+    days = frame("GARAN.IS").index
+    rf = cash_series(days, "TRY", "TRY")["risk_free"]
+    assert body["benchmark"]["total_return"] == pytest.approx((1 + rf).prod() / (1 + rf.iloc[0]) - 1, rel=1e-6)
+    assert body["benchmark"]["total_return"] > 0
+
+
+def test_unknown_benchmark_is_422(make):
+    assert compare(make(), "altin").status_code == 422
+
+
+def test_cash_benchmark_without_rate_data_stays_buy_and_hold(make):
+    body = compare(make(), "cash").json()  # testlerde faiz klasörü boş
+    assert body["benchmark_label"] == "Al-tut"
+    assert any("faiz verisi bu dönemi kapsamıyor" in note for note in body["notes"])
+
+
+# İnceleme düzeltmeleri (11.12): mevduat Sharpe'ı, geçmişteki karşılaştırma adı, kur çiftinin üçüncü parada ölçümü.
+
+def test_cash_benchmark_sharpe_is_zero_and_the_test_is_against_the_deposit(make):
+    """Mevduat neredeyse oynamaz: ham Sharpe'ı 15–20 çıkar ve fark testi anlamsız olur. Kendi faizine göre Sharpe 0."""
+    (Path(os.environ["VELA_FAIZ_DIR"]) / "TRY.csv").write_text("date,annual_pct\n2010-01-01,20\n", encoding="utf-8")
+    client = make()
+    body = compare(client, "cash").json()
+    assert body["benchmark"]["sharpe"] == pytest.approx(0.0, abs=1e-9)
+    test = body["sharpe_test"]
+    assert test is not None and abs(test["diff"]) < 5  # ham seriyle ~-15 çıkıyordu
+    rf = cash_series(frame("GARAN.IS").index, "TRY", "TRY")["risk_free"]
+    returns = (lambda points: __import__("pandas").Series([p["value"] for p in points]).pct_change().dropna())(
+        body["equity"])
+    excess = returns.to_numpy() - rf.to_numpy()[-len(returns):]
+    want = excess.mean() / excess.std(ddof=1) * 252 ** 0.5  # stratejinin mevduata göre Sharpe'ı
+    assert test["diff"] == pytest.approx(want, rel=1e-6)
+
+
+def test_history_records_which_benchmark_was_used(make):
+    client = make()
+    compare(client, "index")
+    run(client)
+    rows = client.get("/api/history", params={"kind": "tek"}).json()
+    labels = [row["assumptions"].get("benchmark_label") for row in rows]  # en yeni önce
+    assert labels == [None, "BIST 100 endeksi"]  # al-tut eski kayıtlar gibi yazılmaz
+
+
+def test_fx_pair_measured_in_a_third_currency_is_not_constant(make):
+    response = run(make(), symbol="USDTRY=X", currency="EUR")  # TL/USD → EUR: EUR/USD kuru gibi oynar, sabit değil
+    assert response.status_code == 200, response.text
+    usd = run(make(), symbol="EURUSD=X", currency="EUR")  # USD parası EUR'ya: EURUSD × 1/EURUSD = 1 → hata kalır
+    assert usd.status_code == 400 and "sabit 1" in usd.json()["detail"]

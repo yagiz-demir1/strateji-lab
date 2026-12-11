@@ -387,3 +387,82 @@ def test_chain_card_and_adding_own_chain_to_forward_test(setup):  # G-205
     assert card["summary"]["tracked"] == 1 and card["summary"]["decided"] == 0
     other = client.post("/api/causal/forward", json={"trial_id": trial["id"]}, headers={"origin": "http://evil.example"})
     assert other.status_code == 403
+
+
+def test_auto_endpoint_picks_the_chain_and_gemini_only_narrows_candidates(tmp_path, monkeypatch):
+    """G-371: sade zincir. Neden (+ hedef) verilir; taranan adaylar "derin" ailesine girer, ana aile değişmez."""
+    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
+    work = workspace.Workspace(symbols=SYMBOLS, read_daily=read_daily, prefetch=lambda s: None, root=tmp_path)
+    prompts = []
+    energy = sectors.column("BIST/Enerji")
+
+    def ask_factory(**_):
+        def ask(prompt, schema=None):
+            prompts.append(prompt)
+            return json.dumps([{"column": energy, "reason": "petrol enerji gelirini belirler"},
+                               {"column": "close:USDTRY=X", "reason": "enerji ithalatı kuru etkiler"},
+                               {"column": "close:B1.IS", "reason": "hisse önerilemez"}])
+        return ask
+
+    app = FastAPI()
+    register_causal_routes(app, work=work, check_own_page=check_own_page, ask_factory=ask_factory)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    work.build()
+    cause = {"column": "close:BZ=F", "direction": "down"}
+    plain = client.post("/api/causal/auto", json={"cause": cause}).json()
+    assert plain["screened"] > 0 and plain["suggested"] == [] and prompts == []
+    assert "Öngörü gücü nedensellik değildir" in plain["note"]
+    assert client.get("/api/causal/status").json()["trials"] == 0  # ana aile (elle zincirler) etkilenmedi
+    body = client.post("/api/causal/auto", json={"cause": cause, "gemini": True, "target": "close:XU100.IS"}).json()
+    assert [(s["column"], s["label"]) for s in body["suggested"]] == [(energy, "BIST/Enerji"), ("close:USDTRY=X", "USDTRY=X")]
+    assert len(body["rejected"]) == 1 and body["screened"] < plain["screened"] and body["target"] == "close:XU100.IS"
+    assert "2 seri önerdi" in body["note"] and "close:B1.IS" not in prompts[0] and "close:XU100.IS" in prompts[0]
+    for item in body["chains"]:  # hedefe ulaşan zincir varsa hedefte biter ve özeti vardır
+        assert item["spec"]["steps"][-1]["column"] == "close:XU100.IS" and "summary" in item
+    assert client.post("/api/causal/auto", json={"cause": cause, "target": "close:BZ=F"}).status_code == 400
+    assert client.post("/api/causal/auto", json={"cause": cause, "target": "olay:yok"}).status_code == 400
+
+
+def test_deep_search_runs_in_the_background_one_at_a_time(setup, monkeypatch):
+    """G-372: POST işi başlatır, GET ilerlemeyi ve sonucu verir; iş sürerken ikinci istek 409."""
+    import threading
+    import time
+
+    from vela.causal import deep
+
+    client, work, _, _ = setup
+    cause = {"column": "close:BZ=F", "direction": "down"}
+    assert client.post("/api/causal/deep", json={"cause": cause}).status_code == 409  # tablo yok
+    work.build()
+    assert client.get("/api/causal/deep").json()["running"] is False
+    assert client.post("/api/causal/deep", json={"cause": {"column": "close:YOK"}}).status_code == 400
+
+    gate, real = threading.Event(), deep.run
+
+    def slow(*args, progress=None, **kwargs):
+        progress({"pass": 1, "passes": 3, "name": "her hareket", "screened": 7})
+        gate.wait(10)
+        return real(*args, progress=progress, lags=[(1, 1)], **kwargs)
+
+    monkeypatch.setattr(deep, "run", slow)
+    assert client.post("/api/causal/deep", json={"cause": cause}).json() == {"started": True}
+    busy = client.get("/api/causal/deep").json()
+    assert busy["running"] is True and busy["result"] is None
+    second = client.post("/api/causal/deep", json={"cause": cause})
+    assert second.status_code == 409 and "zaten sürüyor" in second.json()["detail"]
+    gate.set()
+    for _ in range(300):
+        state = client.get("/api/causal/deep").json()
+        if not state["running"]:
+            break
+        time.sleep(0.1)
+    assert state["error"] is None and state["progress"]["pass"] == 3
+    result = state["result"]
+    assert len(result["passes"]) == 3 and result["screened"] > 0 and state["tracked"] == []
+    assert sum(result["counts"].values()) == len(result["chains"])
+    assert client.get("/api/causal/status").json()["trials"] == 0  # ana aile değişmedi
+    if result["chains"]:  # bulunan zincir kayıttan ileri teste eklenebilir
+        added = client.post("/api/causal/forward", json={"trial_id": result["chains"][0]["id"]})
+        assert added.status_code == 200
+        assert client.get("/api/causal/deep").json()["tracked"] == [result["chains"][0]["id"]]
+

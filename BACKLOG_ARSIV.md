@@ -4327,3 +4327,92 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/indicators/`, `src/vela/web/app.py` ve test çalıştıran API'ler, `src/vela/scan/screener.py`, `src/vela/data/store.py`, `src/vela/web/static/`, `src/vela/research/gemini.py`, testler
 
 **Kapsam dışı:** SEC kaynağı (G-286).
+
+## [x] G-330: Rejime göre sonuç: yıllık getiri, en büyük düşüş, şans testi, "yetersiz" etiketi ve oynaklık ekseni (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Sonuç sekmesindeki "Piyasa rejimine göre" tablosu (07.12) farklı uzunluktaki rejimleri kıyaslanabilir göstersin, az günlü sonucu anlamlıymış gibi sunmasın ve stratejinin yüksek / düşük oynaklıkta nasıl çalıştığını da göstersin.
+
+**Bitme şartı (test):** (`tests/test_regime.py`, `tests/test_regime_api.py`, `tests/tarayici/test_rejim_bolgeleri.py`)
+- 63 günden az getiri günü olan rejimde `enough` yanlış; yıllık getiri ve p değeri yok; 63 ve üstünde yıllık = (1+toplam)^(252/gün) − 1
+- En büyük düşüş sadece o rejimin günleri art arda eklenerek hesaplanır
+- Şans testi (günlük fark getirisi, dairesel blok önyükleme, sabit tohum): belirgin farkta p < 0,01, gürültüde p > 0,05; strateji = al-tut ise p = 1; testli rejim sayısıyla Bonferroni
+- Oynaklık rejimi: 20 günlük oynaklık geçmiş 252 günün ortancasının üstündeyse yüksek; ilk 271 gün rejimsiz; gelecekteki değişim geçmiş etiketi değiştirmez
+- Tek test yanıtında `regimes.min_days`, satırlarda yeni alanlar, `regimes.volatility` (iki satır)
+- Ekranda başlıkta "yıllık getiri", yeni sütunlar ("Maks. düşüş", "Şans testi": "p 0,01 · anlamlı" ya da "yetersiz") ve "Oynaklığa göre" tablosu; İngilizce karşılıkları
+
+**Dokunulacak dosyalar:** `src/vela/metrics/regime.py`, `src/vela/web/regime_api.py`, `src/vela/web/static/{index.html,css/app.css,js/strategy.js,i18n/en.json}`, `tests/test_regime.py`, `tests/test_regime_api.py`, `tests/tarayici/test_rejim_bolgeleri.py`
+
+**Kapsam dışı:** Toplu test, portföy ve karşılaştırma sayfalarına rejim sütunu; rejim kuralının eşiklerini değiştirmek.
+
+## [x] G-371: Ek finansal oranlar formülde: ROA, brüt marj, serbest nakit akışı verimi, PEG, cari oran (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** G-285'teki 9 orana 5 oran eklensin; aynı nokta-zamanlı kurallarla (açıklandığı günden sonra) formülde, taramada ve grafikte kullanılsın.
+
+**Bitme şartı (test):** (`tests/test_fundamentals_pit.py`)
+- Elle hesaplanmış ROA, brüt marj, FCF verimi (piyasa değerine göre), PEG (F/K / yıllık kâr büyümesi %), cari oran
+- Kâr küçülürse PEG boş; kalem yoksa ek oranlar boş
+- Nakit akış tablosu ve dönen varlık / kısa vadeli yükümlülük satırları okunur
+- Eski önbellek (yeni kalemler yok) günü dolmadan uzun geçmişle bir kez yeniden indirilir
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_fundamentals_pit.py`, `tests/test_fundamentals.py`.
+
+**Kapsam dışı:** Piotroski F ve Altman Z skorları (G-372); SEC kaynağına yeni etiketler (#337 birleşince).
+## [x] G-375: İş Yatırım isteklerinde sınır ve hata ayrımı (11.12 inceleme bulguları, G-360'tan sonra)
+
+**Yapan:** Claude.
+
+**Hedef:** Site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor; tek HTTP hatası bütün BIST'i 10 dk durduruyordu; arka plan yenilemesi aynı şirketi iki kez indirebiliyordu.
+
+**Bitme şartı (test):** (`tests/test_fundamentals.py`)
+- HTTP hata kodu İş Yatırım'ı durdurmaz; bağlantı/zaman aşımı durdurur
+- Yahoo'ya düşünce paralel şirket bilgisi isteği beklenmez
+- Programın tamamında aynı anda en çok 6 İş Yatırım isteği
+- Yıllık ve çeyreklik birlikte eskimişse şirket arka planda bir kez indirilir
+- Nokta-zamanlı yükleme duraklamaya uyar ve hatayı hatırlar
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_fundamentals.py`.
+
+## [x] G-373: BIST mali tablolarını gece indir (Yağız 11.12: "Gece indirme (vela-veri)")
+
+**Yapan:** Claude.
+
+**Hedef:** İş Yatırım yavaş ve dalgalı (11.12 ölçüm: istek 4–44 sn, bir turda yarısı 60 sn'de cevapsız). BIST mali tabloları gece gizli vela-veri'de 2007'den beri sabırla indirilsin, nokta-zamanlı kayıt olarak `bist-finansallar.json`'a yazılsın.
+
+**Bitme şartı (test):** (`tests/test_finansal_gece.py`)
+- İstek zaman aşımında ve yarım cevapta bekleyip tekrar dener, son denemede hatayı verir
+- İlk indirme uzun geçmiş, sonra son yıllar; güncel sembol atlanır
+- Okunamayan sembolün eski kaydı kalır, diğerleri sürer; hiçbiri gelmezse çıkış kodu 1
+- Süre sınırı dolunca durur; kaydı olmayan semboller önce
+- Listeden çıkan sembol dosyadan çıkar; sadece BIST hisseleri
+
+**Dokunulacak dosyalar:** `src/vela/data/finansal_gece.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_finansal_gece.py` (iş akışı vela-veri'de).
+
+**Kapsam dışı:** vela-veri iş akışı (ayrı öneri, o depoda); Finansallar sekmesinin tabloları (sekme bugünkü gibi İş Yatırım/Yahoo).
+
+## [x] G-374: Program gece hazırlanmış BIST kaydını okusun
+
+**Yapan:** Claude.
+
+**Hedef:** BIST hissesinde formül oranları önce vela-veri `kayit/finansallar` dalındaki `bist-finansallar.json`'dan gelsin (salt okunur anahtar `VELA_VERI_ANAHTARI`); gündüz İş Yatırım beklenmesin.
+
+**Bitme şartı (test):** (`tests/test_finansal_gece.py`)
+- Dosya en çok 12 saatte bir indirilir; anahtar yoksa istek yok; hata sonrası 1 saat denenmez
+- Dosyadaki sembolde İş Yatırım ve Yahoo'ya hiç gidilmez
+- Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer
+
+## [x] G-372: Piotroski F ve Altman Z skorları formülde ve taramada (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** `piotroski() >= 7`, `altman_z() < 1.81` gibi kurallar; her gün o gün açıklanmış dönemlerden (geleceğe bakmadan).
+
+**Bitme şartı (test):** (`tests/test_fundamentals_pit.py`, `tests/test_fundamentals.py`)
+- Elle hesaplanmış 9 puan; kötüleşen yılda 1 puan; önceki yıl yoksa ya da kalem eksikse (banka) boş
+- Elle hesaplanmış Altman Z; açıklanmadan önce boş
+- Esas faaliyet kârı, işletme nakit akışı, toplam yükümlülük, birikmiş kâr tablolardan okunur (İş Yatırım: 2OCE + 2OCF)
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `src/vela/indicators/fundamental_ratios.py`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, testler.

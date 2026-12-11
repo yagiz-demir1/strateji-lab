@@ -41,7 +41,7 @@ from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, ris
 import vela.data.fundamentals_pit as fundamentals_pit
 
 MAX_SLEEVES = 8
-MAX_SYMBOLS = 230  # bütün kollardaki farklı sembol sayısı (toplu testle aynı sınır)
+MAX_SYMBOLS = 900  # bütün kollardaki farklı sembol sayısı (toplu testle aynı sınır)
 METRIC_KEYS = ("total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown")
 
 
@@ -298,15 +298,24 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                          "kısa pozisyon nakitte beklendi.")
         if (text := cost_note(list(measured_frames), body.assumptions, costs if isinstance(costs, dict) else None)):
             notes.append(text)
-        if body.assumptions.currency == "USD":
-            notes.append("Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.")
+        if body.assumptions.currency != "local":
+            notes.append(f"Sonuçlar {body.assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
         if body.assumptions.borrow_bps:
             notes.append("Karma testi ödünç maliyetini içermez.")
         if body.risk.active:
             notes += risk_notes(body.risk, None, halted)
+        survivorship = None  # G-360: sayfada ayrı uyarı kutusunda
         for target in targets:
-            if target["index"] and (text := membership.survivorship_note(target["index"], start)) and text not in notes:
+            if not target["index"]:
+                continue
+            text = membership.survivorship_note(target["index"], start)
+            if text is None:  # G-362: geçmişi olan listede fiyatı bulunamayan (ya da yüklenemeyen) eski üyeler
+                missing = [s for s in membership.former_members(target["index"], events=events, since=start)
+                           if s not in frames and s not in target["current"]]
+                text = membership.missing_former_note(target["index"], missing)
+            if text and text not in notes:
                 notes.append(text)
+                survivorship = survivorship or text
         notes.append("Paylar her gün korunur (günlük yeniden dengeleme). İki strateji aynı sembolde ters işlem "
                      "yaparsa hesapta netleşir; işlem ve maliyet olmaz.")
         real_info, real_note = inflation_between(closes.index[0], closes.index[-1],
@@ -339,6 +348,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             "assumptions": body.assumptions.model_dump(),
             "risk": risk_summary(body.risk, None, halted, without),
             "notes": notes,
+            "survivorship": survivorship,
             "errors": errors,
             "failed": failed,
             "lookahead": lookahead,

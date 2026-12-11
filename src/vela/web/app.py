@@ -8,6 +8,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/indicator`: hesaplanmış gösterge değerleri.
 - `GET /api/financials`: şirketin finansal tabloları ve temel oranları.
 - `GET /api/financials/peers`: aynı pazar ve sektördeki şirketlerle oran karşılaştırması (G-204).
+- `GET /api/explorer`: sektör gezgini; ülkeler, endeksler, sektörler ve şirketler (G-380).
 - `GET /api/events`: grafikteki işaretler için temettü, bölünme ve bilanço tarihleri (07.12).
 - `GET /api/watchlists`: hazır ve kullanıcı izleme listeleri.
 - `PUT /api/watchlists/{ad}`: kullanıcı listesi kaydeder.
@@ -46,7 +47,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -55,6 +56,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import vela.data.chart_currency as chart_currency
+from vela.data.explorer import explorer_tree
 from vela.data.fundamentals import compare_financials, get_financials
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.corporate_actions import get_corporate_actions
@@ -66,7 +68,7 @@ from vela.data.symbols import get_symbol, load_symbols
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from vela.indicators import registry, relative
 from vela.indicators.timeframe import TIMEFRAME_NAMES, higher_indicator, is_higher
-from vela.engine.backtest import run_backtest, run_buy_and_hold
+from vela.engine.backtest import run_backtest
 from vela.results import history as results_history
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.results.db import count_trials, log_trial
@@ -91,6 +93,7 @@ from vela.web.custom_indicators_api import (
 )
 from vela.web.batch_api import register_batch_routes
 from vela.web.portfolio_api import register_portfolio_routes
+from vela.web.factor_api import register_factor_routes
 from vela.web.risk_settings import (RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions,
                                    stored_assumptions)
 from vela.web.builder_api import register_builder_routes
@@ -99,6 +102,7 @@ from vela.web.health_api import register_health_routes
 from vela.web.causal_api import default_workspace, register_causal_routes
 from vela.web.history_api import register_history_routes, remember
 from vela.web.quotes_api import register_quote_routes
+from vela.web.benchmarks import CASH_LABEL, HOLD_LABEL, benchmark_equity
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import register_regime_routes, strategy_regimes
 from vela.web.research_api import register_research_routes
@@ -110,7 +114,7 @@ from vela.web import version as version_module
 from vela.web.data_refresh_api import register_data_refresh_routes
 from vela.web import error_log
 from vela.web.backup import register_backup_routes
-from vela.validation.sharpe_test import sharpe_diff_test
+from vela.validation.sharpe_test import sharpe_diff_test, sharpe_excess_test
 import vela.ui.drawings as drawings
 import vela.ui.watchlists as watchlists
 from vela.ui.workshop import trade_list
@@ -172,6 +176,9 @@ class StrategyTest(BaseModel):
     period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
     assumptions: Assumptions = Assumptions()  # test varsayımları (G-111); verilmezse kapanış, 0, yerel
     risk: RiskSettings = RiskSettings()  # zarar kes, işlem başına risk, azami düşüş; verilmezse kapalı
+    # G-341: karşılaştırma "hold" (al-tut; eski davranış), "index" (piyasanın endeksi) ya da "cash" (politika faizi).
+    # Varsayımların dışında: sadece tek testte (toplu test, tarama, karma al-tut ile karşılaştırır).
+    benchmark: Literal["hold", "index", "cash"] = "hold"
 
 
 # Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
@@ -179,13 +186,20 @@ PERIODS = ("gelistirme", "final")
 PERIOD_NAMES = {"gelistirme": "geliştirme", "final": "final"}
 
 
-def sharpe_summary(equity: pd.Series, benchmark: pd.Series) -> dict | None:
-    """Strateji ve al-tut günlük getirilerinin Sharpe farkı testi (G-061); 30 günden kısa veride None."""
+def sharpe_summary(equity: pd.Series, benchmark: pd.Series, deposit: bool = False) -> dict | None:
+    """Strateji ve karşılaştırma günlük getirilerinin Sharpe farkı testi (G-061); 30 günden kısa veride None.
+
+    `deposit`: karşılaştırma mevduat faizi. Onun Sharpe'ı tanım gereği 0'dır (kendi faizine göre); test stratejinin
+    faizin üstündeki getirisinin Sharpe'ının 0'dan farkıdır (ham faiz serisinin Sharpe'ı 15–20 çıkar, inceleme 11.12).
+    """
     strategy_returns = equity.pct_change().dropna()
     benchmark_returns = benchmark.pct_change().dropna()
     if len(strategy_returns) < 30:
         return None
-    test = sharpe_diff_test(strategy_returns, benchmark_returns)
+    if deposit:
+        test = sharpe_excess_test(strategy_returns, benchmark_returns)
+    else:
+        test = sharpe_diff_test(strategy_returns, benchmark_returns)
     return {"diff": finite_or_none(test["diff"]), "p_value": finite_or_none(test["p_value"])}
 
 
@@ -552,6 +566,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         records = load_symbols().to_dict("records")
         return [{field: row[field] for field in SYMBOL_FIELDS} for row in records]
 
+    @app.get("/api/explorer")
+    def explorer() -> dict:
+        """Sektör gezgini (G-380): ülke → endeks/sektör → şirket, sembol listesinden."""
+        return explorer_tree()
+
     @app.get("/api/candles")
     def candles(symbol: str = Query(...), timeframe: str = Query("1d"), currency: str | None = Query(None)) -> dict:
         try:
@@ -728,6 +747,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 period=period,
                 source=financials_source,
                 cache_dir=cache_dir,
+                stale_ok=True,  # G-360: eski kayıt beklemeden gösterilir, arka planda yenilenir
             )
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
@@ -749,7 +769,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         extras = [item.strip().upper() for item in extra.split(",") if item.strip()]
         try:
             return compare_financials(symbol, period=period, extra=extras, source=financials_source,
-                                      cache_dir=cache_dir)
+                                      cache_dir=cache_dir, stale_ok=True)
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
 
@@ -903,10 +923,17 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             if not relimited.equals(positions):
                 positions, equity = relimited, backtest_equity(relimited)
         notes += risk_notes(body.risk, risk_info, halted)
-        benchmark = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
+        # G-341: karşılaştırma al-tut, piyasanın endeksi ya da mevduat faizi (seçime göre).
+        benchmark, benchmark_label, benchmark_note = benchmark_equity(close, body.symbol, body.assumptions, body.benchmark,
+                                                                      cost_bps, options, read_daily)
+        if benchmark_note:
+            notes.append(benchmark_note)
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(positions),
                    "hit_rate": hit_rate(close, positions)}
+        deposit = benchmark_label == CASH_LABEL
         bench = equity_metrics(benchmark, risk_free)
+        if deposit:  # risksiz getirinin kendi faizine göre Sharpe'ı 0 (ham hâli neredeyse sıfır oynaklıkla 15–20 çıkar)
+            bench["sharpe"] = 0.0
         trades = trade_list(prices, positions)
 
         log_trial(results_db, {
@@ -927,9 +954,12 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         # G-122: reel getiri metriklerde de durur (geçmişe yazılır); hesaplanamadıysa None.
         clean_metrics["real_total_return"] = real["total_return"] if real else None
         clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
+        stored = stored_assumptions(body.assumptions, body.risk)
+        if benchmark_label != HOLD_LABEL:  # geçmişte neye karşı test edildiği (al-tut eski kayıtlar gibi yazılmaz)
+            stored["benchmark_label"] = benchmark_label
         history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
             results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
-            cost_bps=shown_cost(cost_bps), assumptions=stored_assumptions(body.assumptions, body.risk),
+            cost_bps=shown_cost(cost_bps), assumptions=stored,
             params=result["params"], metrics=clean_metrics, benchmark=clean_benchmark, start=prices.index[0].date().isoformat(),
             end=prices.index[-1].date().isoformat(), code=body.code, equity=equity, risk_free=risk_free)
         return {
@@ -939,6 +969,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "warning": warning,
             "metrics": clean_metrics,
             "benchmark": clean_benchmark,
+            "benchmark_label": benchmark_label,  # G-341: "Al-tut", endeksin adı ya da "Mevduat (politika faizi)"
             "equity": series_to_points(equity),
             "benchmark_equity": series_to_points(benchmark),
             "trades": [trade_to_json(row) for row in trades.to_dict("records")],
@@ -946,7 +977,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "trials": count_trials(results_db, body.period, source="ekran"),
             "period": body.period,
             "cutoff": period_boundary(cutoff, final),
-            "sharpe_test": sharpe_summary(equity, benchmark),
+            "sharpe_test": sharpe_summary(equity, benchmark, deposit),
             "assumptions": body.assumptions.model_dump(),
             "cost_bps": shown_cost(cost_bps),  # kullanılan maliyet (hacme göreyse dönemin ortalaması); (piyasaya göre seçiliyse profilin değeri)
             "notes": notes,
@@ -983,6 +1014,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_sweep_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page)
     register_portfolio_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                               runner=research_runner, prefetch=prefetch_daily)  # 07.12: portföy testi ve korelasyon
+    register_factor_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
+                           prefetch=prefetch_daily)  # G-390: finansal orana göre sıralanan hisse portföyü
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
