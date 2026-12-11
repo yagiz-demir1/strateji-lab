@@ -1794,7 +1794,9 @@
     "Sektör": "Sector",
     "Almanya": "Germany",
     "İngiltere": "UK",
-    "Bu seçimde şirket yok.": "No companies in this selection."
+    "Bu seçimde şirket yok.": "No companies in this selection.",
+    "Dow Jones Sanayi": "Dow Jones Industrial",
+    "Russell 2000 (ABD küçük şirketler)": "Russell 2000 (US small caps)"
   },
   "scoped": {
     "#ayarlar-tema": {

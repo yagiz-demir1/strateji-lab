@@ -55,3 +55,37 @@ def test_index_chart_button_opens_index(app):
     app.wait_until_ready()
     assert "XU100" in app.page.evaluate("() => location.hash")
     assert app.problems == []
+
+
+def test_selection_is_restored_after_reload(app):
+    """Seçilen ülke, endeks ve sektör sayfa yeniden açılınca geri gelir; ülke değişince arama temizlenir."""
+    app.open()
+    app.open_market("gezgin")
+    app.page.click('#gezgin-ulkeler [data-ulke="tr"]')
+    app.page.fill("#gezgin-ara", "garan")
+    app.page.click('#gezgin-ulkeler [data-ulke="de"]')
+    assert app.page.input_value("#gezgin-ara") == ""
+    assert len(rows(app)) == 90
+    app.page.click('#gezgin-endeksler [data-endeks="DAX40"]')
+    app.page.click('#gezgin-sektorler [data-sektor="Otomotiv"]')
+    app.page.reload()
+    app.wait_until_ready()
+    app.open_market("gezgin")
+    app.page.wait_for_selector('#gezgin-ulkeler [data-ulke="de"][aria-selected="true"]')
+    assert app.page.get_attribute('#gezgin-endeksler [data-endeks="DAX40"]', "aria-selected") == "true"
+    assert app.page.get_attribute('#gezgin-sektorler [data-sektor="Otomotiv"]', "aria-selected") == "true"
+    assert app.page.inner_text("#gezgin-ozet").startswith("Almanya · DAX 40 · Otomotiv · ")
+    assert app.problems == []
+
+
+def test_keyboard_on_chart_button_opens_the_chart(app):
+    """Endeks satırındaki "Grafik" düğmesinde Enter satırı seçmez, grafiği açar."""
+    app.open()
+    app.open_market("gezgin")
+    app.page.click('#gezgin-ulkeler [data-ulke="tr"]')
+    app.page.focus('#gezgin-endeksler [data-endeks="BIST30"] .gezgin-grafik')
+    app.page.keyboard.press("Enter")
+    app.page.wait_for_selector("#gezgin", state="hidden")
+    app.wait_until_ready()
+    assert "XU030" in app.page.evaluate("() => location.hash")
+    assert app.problems == []

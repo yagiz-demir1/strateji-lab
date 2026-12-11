@@ -51,20 +51,22 @@ def test_us_joins_both_exchanges_and_lists_chart_only_indices(tmp_path):
     assert {c["symbol"] for c in us["companies"]} == {"MSFT", "JPM"}  # NASDAQ + NYSE tek ülke
     indices = {i["key"]: i for i in us["indices"]}
     assert indices["SP100"]["count"] == 2 and indices["SP100"]["parent"] is None
-    assert indices["NASDAQ100"]["parent"] == "SP100"  # üyeleri S&P 100'ün içinde kalıyor
-    assert indices["^GSPC"] == {"key": "^GSPC", "name": "S&P 500 endeksi", "symbol": "^GSPC", "count": 0,
+    assert indices["NASDAQ100"]["parent"] is None  # üyeleri S&P 100'ün içinde ama alt endeksi değil
+    assert indices["^GSPC"] == {"key": "^GSPC", "name": "S&P 500", "symbol": "^GSPC", "count": 0,
                                 "parent": None}
     assert "^VIX" not in indices  # ülkesi olmayan endeks (CBOE) yok
-    assert indices["YENI"] == {"key": "YENI", "name": "YENI", "symbol": None, "count": 1, "parent": "SP100"}
+    assert indices["YENI"] == {"key": "YENI", "name": "YENI", "symbol": None, "count": 1, "parent": None}
 
 
 def test_sp500_tag_makes_its_index_a_member_index(tmp_path):
-    """S&P 500 üye listesi gelince (#338) ^GSPC üyeli endeks olur; sadece grafik satırı tekrar etmez."""
+    """S&P 500 üye listesi gelince (#338) ^GSPC üyeli endeks olur; sadece grafik satırı tekrar etmez. Liste yarım
+    etiketliyken bile (burada tek üye) S&P 100, S&P 500'ün alt endeksi kalır."""
     path = small_list(tmp_path)
     path.write_text(path.read_text(encoding="utf-8").replace("SP100;YENI", "SP100;SP500"), encoding="utf-8")
     us = country(explorer_tree(path), "us")
     sp500 = [i for i in us["indices"] if i["symbol"] == "^GSPC"]
-    assert sp500 == [{"key": "SP500", "name": "S&P 500", "symbol": "^GSPC", "count": 1, "parent": "SP100"}]
+    assert sp500 == [{"key": "SP500", "name": "S&P 500", "symbol": "^GSPC", "count": 1, "parent": None}]
+    assert next(i for i in us["indices"] if i["key"] == "SP100")["parent"] == "SP500"
 
 
 def test_real_list_every_stock_is_in_one_country():

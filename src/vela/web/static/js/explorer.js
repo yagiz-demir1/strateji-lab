@@ -70,6 +70,7 @@ function item({ label, count, selected, onClick, symbol, className = '', data = 
   if (symbol) row.append(chartButton(symbol));
   row.addEventListener('click', onClick);
   row.addEventListener('keydown', (event) => {
+    if (event.target !== row) return; // içindeki "Grafik" düğmesi kendi tuşunu işler
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       onClick();
@@ -84,7 +85,8 @@ function renderCountries() {
     data: { ulke: country.key },
     onClick: () => {
       if (country.key === choice.country) return;
-      Object.assign(choice, { country: country.key, index: '', sector: '' });
+      Object.assign(choice, { country: country.key, index: '', sector: '', query: '' });
+      $('gezgin-ara').value = ''; // başka ülkede eski arama boş liste göstermesin
       render();
     },
   })));
