@@ -800,7 +800,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         # 07.12: piyasaya göre koşullar (seçiliyse): BIST hissesinde açığa satış yok, maliyet piyasanın profili.
         # Açığa satış kısıtı risk kurallarından önce: önce izin verilen yön, sonra boyut.
         positions, short_note = allowed_positions(positions, body.symbol, body.assumptions)
-        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions, prices, read_daily)  # G-310: hacim
+        # G-310: hacme göre kayma bütün yerel geçmişten (dönemin ilk günleri de geçmişi görsün; her gün sadece öncesi)
+        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions,
+                                  development if body.period == "gelistirme" else prices_all, read_daily)
         notes += [text for text in (cost_note([body.symbol], body.assumptions, {body.symbol: cost_bps}), short_note)
                   if text]
         # Risk kuralları (engine/risk.py): zarar kes ve boyut stratejinin gördüğü yerel mumlarla (ATR ısınsın).

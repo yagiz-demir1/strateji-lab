@@ -66,8 +66,10 @@ function renderButton() {
     const input = document.getElementById(id);
     if (!input) continue;
     input.disabled = current.costs !== 'fixed';
-    input.title = input.disabled ? 'Maliyet piyasaya göre (Varsayımlar): BIST 20, ABD 5, Almanya/Japonya 10, Londra 35 bps'
-      : 'Her alım ve satımda işlem tutarının baz puanı';
+    input.title = current.costs === 'liquidity'
+      ? 'Maliyet piyasaya ve hacme göre (Varsayımlar): az işlem gören hissede kayma artar, en çok 300 bps'
+      : input.disabled ? 'Maliyet piyasaya göre (Varsayımlar): BIST 20, ABD 5, Almanya/Japonya 10, Londra 35 bps'
+        : 'Her alım ve satımda işlem tutarının baz puanı';
   }
   // Başka sayfalardaki özetler (ör. araştırma ayarları, G-123): seçimin tam adı.
   for (const summary of document.querySelectorAll('[data-varsayim-ozeti]')) summary.textContent = assumptionsLabel();

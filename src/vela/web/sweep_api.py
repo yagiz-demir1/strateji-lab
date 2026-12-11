@@ -109,7 +109,8 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             raise HTTPException(400, str(exc)) from None
         # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe'lar faize göre ölçülür.
         # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
-        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions, development, read_daily)  # G-310
+        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions, local_development,
+                                  read_daily)  # G-310: yerel ve kırpılmamış geçmiş
         short_notes = []
         locked = 0  # tavan/taban yüzünden işlemi ertesi güne kalan kombinasyonlar (G-169)
         for combo in result["results"]:

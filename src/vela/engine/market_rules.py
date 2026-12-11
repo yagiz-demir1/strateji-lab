@@ -111,15 +111,17 @@ def liquidity_slippage(close: pd.Series, volume: pd.Series, usd_per_unit: pd.Ser
     Gün t'nin değeri sadece t'den önceki günlerden hesaplanır.
     """
     close = close.astype(float)
-    turnover = close * volume.astype(float).fillna(0.0)
+    turnover = close * volume.astype(float)  # eksik hacim (NaN) bilinmiyor sayılır: medyana girmez
     if usd_per_unit is not None:
         turnover = turnover * usd_per_unit.reindex(close.index)
     sigma = np.log(close).diff().rolling(LIQ_WINDOW, min_periods=LIQ_MIN_DAYS).std().shift(1)
     dollar_volume = turnover.rolling(LIQ_WINDOW, min_periods=LIQ_MIN_DAYS).median().shift(1)
     with np.errstate(divide="ignore", invalid="ignore"):
         estimate = spread_estimate_bps(sigma, dollar_volume.where(dollar_volume > 0))
-    # hacim 0 (işlem yok) → tahmin sonsuz: tavan; σ ya da hacim bilinmiyorsa → sabit kayma
-    estimate = estimate.where(~((dollar_volume == 0) & sigma.notna()), MAX_SLIPPAGE_BPS)
+    # hacim 0 (işlem yok) ya da fiyat hiç oynamamış (σ = 0, tahmin tanımsız) → tavan; σ ya da hacim bilinmiyorsa
+    # → sabit kayma
+    known = sigma.notna() & dollar_volume.notna()
+    estimate = estimate.where(~(known & ~np.isfinite(estimate)), MAX_SLIPPAGE_BPS)
     slip = estimate.clip(lower=base_bps, upper=max(MAX_SLIPPAGE_BPS, base_bps)).fillna(float(base_bps))
     return slip.astype(float).rename(None)
 

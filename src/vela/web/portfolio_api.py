@@ -208,7 +208,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if len(set(starts)) > 1:
             notes.append(f"Dönem bütün stratejilerin verisi olan {start.date().isoformat()} tarihinde başladı.")
 
-        costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily)
+        costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily, development)
         cash_frames = {symbol: frame.loc[start:end] for symbol, frame in measured_frames.items()}
         cash_frames = {symbol: frame for symbol, frame in cash_frames.items() if not frame.empty}
         cash_returns, risk_free, cash_notes = portfolio_cash(cash_frames, body.assumptions, read_daily)

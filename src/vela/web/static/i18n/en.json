@@ -1667,7 +1667,8 @@
     "sigma 0'dan büyük olmalıdır.": "sigma must be greater than 0.",
     "Piyasa + hacim: küçük hissede kayma yüksek": "Market + volume: higher slippage in small stocks",
     "piyasa + hacim maliyeti": "market + volume cost",
-    "hacme göre kayma": "volume-based slippage"
+    "hacme göre kayma": "volume-based slippage",
+    "Maliyet piyasaya ve hacme göre (Varsayımlar): az işlem gören hissede kayma artar, en çok 300 bps": "Cost by market and volume (Assumptions): slippage rises for thinly traded stocks, at most 300 bps"
   },
   "scoped": {
     "#ayarlar-tema": {

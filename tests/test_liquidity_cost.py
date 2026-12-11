@@ -125,8 +125,14 @@ def test_effective_cost_liquidity_mode():
     assert effective_cost("GARAN.IS", 10, Assumptions(costs="market")) == 20.0  # eski modlar aynı
     note = cost_note(["ASELS.IS"], liquidity, {"ASELS.IS": thin})
     assert "hacme göre" in note and "ortalama" in note
-    costs = portfolio_cost({"ASELS.IS": frame("ASELS.IS"), "GARAN.IS": frame("GARAN.IS")}, 10, liquidity, read_daily)
+    local = {"ASELS.IS": frame("ASELS.IS"), "GARAN.IS": frame("GARAN.IS")}
+    costs = portfolio_cost(local, 10, liquidity, read_daily, local)
     assert isinstance(costs["ASELS.IS"], pd.Series) and (costs["GARAN.IS"] == 20.0).all()
+    pd.testing.assert_series_equal(costs["ASELS.IS"], thin)  # portföy ve tek test aynı değer
+    # USD ölçümünde de yerel fiyattan: kapanışı dolara çevrilmiş tablo verilse de sonuç aynı
+    in_usd = {symbol: frame.assign(close=frame["close"] / 10) for symbol, frame in local.items()}
+    usd = portfolio_cost(in_usd, 10, Assumptions(costs="liquidity", currency="USD"), read_daily, local)
+    pd.testing.assert_series_equal(usd["ASELS.IS"], thin)
 
 
 # --- Web -------------------------------------------------------------------------------------------------------
@@ -200,3 +206,28 @@ def test_london_prices_are_in_pence():
     # fiyat peni: dolar hacmi 100 kat küçük → makas 100^(1/3) kat (komisyon 5 + vergi 25 hariç)
     usd = liquidity_slippage(data["close"], data["volume"], None, base_bps=0)
     assert london.iloc[200] - 30 == pytest.approx(max(min(usd.iloc[200] * 100 ** (1 / 3), 300.0), 5.0))
+
+
+def test_missing_volume_is_unknown_not_zero():
+    data = frame("X")
+    data.loc[INDEX[300]:INDEX[420], "volume"] = np.nan  # veri yok: işlem yok demek değil
+    slip = liquidity_slippage(data["close"], data["volume"], None, base_bps=10)
+    assert (slip == 10.0).all()
+    data.loc[INDEX[300]:INDEX[420], "volume"] = 0.0  # gerçekten işlem yok: tavan
+    assert liquidity_slippage(data["close"], data["volume"], None, base_bps=10).iloc[400] == MAX_SLIPPAGE_BPS
+
+
+def test_flat_price_with_volume_is_expensive():
+    data = frame("X", 100.0)
+    data.loc[INDEX[300]:INDEX[420], "close"] = 50.0  # fiyat hiç oynamıyor (askıda gibi)
+    assert liquidity_slippage(data["close"], data["volume"], None, base_bps=10).iloc[400] == MAX_SLIPPAGE_BPS
+
+
+def test_final_period_uses_earlier_history(client, monkeypatch):
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2019-01-01")
+    final = client.post("/api/strategy/test", json={"symbol": "ASELS.IS", "timeframe": "1d", "code": LONG,
+                                                    "cost_bps": 10, "period": "final",
+                                                    "assumptions": {"costs": "liquidity"}}, headers=OWN)
+    assert final.status_code == 200, final.text
+    note = next(note for note in final.json()["notes"] if "hacme göre" in note)
+    assert "en az 20)" not in note  # dönemin ilk günleri de geçmişten: sabit değere düşmedi

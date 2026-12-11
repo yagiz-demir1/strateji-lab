@@ -134,17 +134,18 @@ def effective_cost(symbol: str, cost_bps: float, assumptions: Assumptions, price
 
 
 def portfolio_cost(symbols, cost_bps: float, assumptions: Assumptions,
-                   read_daily: Callable[[str], pd.DataFrame] | None = None) -> float | dict:
+                   read_daily: Callable[[str], pd.DataFrame] | None = None,
+                   local: dict[str, pd.DataFrame] | None = None) -> float | dict:
     """Portföy hesabının maliyeti: "market"te sembol başına sözlük, yoksa tek sayı (eski hesap).
 
-    "liquidity"de (G-310) `symbols` ölçülmüş fiyat tabloları sözlüğüdür (kapanış ölçüm para biriminde); hisselerin
-    değeri günlük seridir.
+    "liquidity"de (G-310) hisselerin değeri günlük seridir; `local` sembolün yerel fiyatlarıdır (bütün geçmiş: ilk
+    günlerin de oynaklık ve hacim geçmişi olsun; USD ölçümünde de σ yerel fiyattan, sadece hacim dolara çevrilir).
     """
     if assumptions.costs == "fixed":
         return float(cost_bps)
-    if assumptions.costs == "liquidity" and isinstance(symbols, dict):
-        return {symbol: liquidity_cost(symbol, frame, measure_currency(symbol, assumptions), read_daily)
-                for symbol, frame in symbols.items()}
+    if assumptions.costs == "liquidity" and local is not None:
+        return {symbol: liquidity_cost(symbol, local[symbol], symbol_currency(symbol), read_daily)
+                for symbol in symbols}
     return {symbol: trade_cost_bps(symbol) for symbol in symbols}
 
 

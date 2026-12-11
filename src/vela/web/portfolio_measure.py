@@ -102,7 +102,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     if locked:
         notes.append(f"Tavan/taban kuralı: {locked} sembolde kilitli günde alım ya da satım yapılamadı; işlem ertesi "
                      "güne kaldı.")
-    cost_bps = portfolio_cost(measured_frames, cost_bps, assumptions, read_daily)
+    cost_bps = portfolio_cost(measured_frames, cost_bps, assumptions, read_daily, frames)
     if (text := cost_note(measured_frames, assumptions, cost_bps if isinstance(cost_bps, dict) else None)):
         notes.append(text)
     if late:

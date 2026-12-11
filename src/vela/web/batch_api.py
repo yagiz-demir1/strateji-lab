@@ -192,7 +192,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 raw_positions[symbol] = limited_positions(raw_positions[symbol], development[symbol], symbol,
                                                           body.assumptions, portfolio=True)[0]
                 series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
-                row_costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions, window, read_daily)
+                row_costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions, development[symbol],
+                                                   read_daily)  # G-310: yerel, kırpılmamış geçmiş
                 row = symbol_row(symbol, close, series, row_costs[symbol], options, risk_free, None)
             except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
                 errors[symbol] = str(exc)
@@ -267,7 +268,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         portfolio_currency = portfolio_currencies(measured_frames, body.assumptions)[1]
         cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, body.assumptions, read_daily)
         notes += [text for text in cash_notes if text not in notes]  # faiz verisi notu satırlardan gelmiş olabilir
-        portfolio_costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily)  # 07.12
+        portfolio_costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily,
+                                         development)  # 07.12
 
         def portfolio_result(chosen: dict[str, pd.Series]) -> dict:
             return evaluate_candidate(measured_frames, chosen, portfolio_costs, cash_returns=cash_returns,
