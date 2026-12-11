@@ -1217,6 +1217,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil). Seçenek ayrı ("liquidity"); varsayılan "market" kaldı: Yağız seçerse varsayılan yapılabilir.
 - Bilinen sınır: düzeltilmiş kapanış × hacim eski yıllarda dolar hacmini temettü oranı kadar düşük gösterir (kayma biraz yüksek çıkar); kendi emrinin fiyat etkisi yok.
 
+## 2026-12-11 · Grafikte para birimi çevrimi (G-340)
+
+- **Karar:** Mumlar sunucuda çevrilir: günlük mum o günün kur kapanışıyla (OHLC aynı kurla, mumun şekli korunur), haftalık/aylık mum çevrilmiş günlüklerden, saatlik mum bir önceki günün kur kapanışıyla. Kur zinciri USD üzerinden. Kur yoksa son bilinen kur (sadece geçmiş); kur başlamadan önceki mumlar gösterilmez.
+- **Neden:** Göstergeler ve çizimler grafiğin gördüğü fiyatı kullanmalı; saatlikte günün kapanış kuru o saatte bilinmez (geleceğe bakma). Açılışı da kapanış kuruyla çevirmek günlük mumda küçük bir yaklaşıklıktır; grafik içindir, strateji testi bu yolu kullanmaz.
+- **Ana seri:** Her grafik türü için bir seri bir kez kurulur, seçili olmayan boş kalır: seriyi kaldırmak fare grafiğin üstündeyken Lightweight Charts'ta "Assertion failed" veriyordu.
 
 ## 2026-12-11 · Rehberin "görüldü" bilgisi dosyada (G-275)
 
