@@ -31,19 +31,24 @@ for ticker in ["AAPL", "MSFT", "JPM", "KO", "NVDA"]:
              ("gross_profit", yv(inc, "Gross Profit")), ("operating_income", yv(inc, "Operating Income")),
              ("equity", yv(bal, "Stockholders Equity")), ("total_assets", yv(bal, "Total Assets")),
              ("current_assets", yv(bal, "Current Assets")), ("current_liabilities", yv(bal, "Current Liabilities")),
-             ("total_debt", yv(bal, "Total Debt")), ("shares", yv(bal, "Ordinary Shares Number"))]
+             ("total_debt", yv(bal, "Total Debt")), ("total_liabilities", yv(bal, "Total Liabilities Net Minority Interest")), ("retained_earnings", yv(bal, "Retained Earnings")), ("shares", yv(bal, "Ordinary Shares Number"))]
     print(f"  son yıl {last['end']} (açıklanma {last['available']}): SEC / Yahoo / fark%")
     for key, yahoo in pairs:
         mine = last["values"].get(key)
         diff = f"{(mine / yahoo - 1) * 100:+.1f}" if mine and yahoo else "-"
         print(f"    {key:20s} {mine!s:>18} {yahoo!s:>18} {diff}")
-    prices = y.history(period="max", auto_adjust=True)[["Open", "High", "Low", "Close", "Volume"]]
-    raw_px = y.history(period="max", auto_adjust=False)["Close"]
-    prices.columns = ["open", "high", "low", "close", "volume"]
-    prices["raw_close"] = raw_px.reindex(prices.index)
-    prices.index = prices.index.tz_localize(None)
+    from vela.data.loader import from_yahoo
+    hist = y.history(period="max", auto_adjust=False, actions=True)
+    prices = from_yahoo(hist)
+    prices.index = pd.DatetimeIndex(prices.index).tz_localize(None)
     out = pit.on_bars(recs, prices)
     for day in ("2012-06-29", "2018-06-29", "2024-06-28"):
         row = out.loc[:day].iloc[-1]
+        state = pit.state_at(recs, pd.Timestamp(day).date())
+        missing = [k for k in ("net_income", "operating_cash_flow", "revenue", "gross_profit") if state["flows"].get(k) is None]
+        missing += [k for k in ("total_assets", "total_debt", "current_assets", "current_liabilities", "shares", "total_liabilities", "retained_earnings") if state["balance"].get(k) is None]
+        missing += ["önceki:" + k for k in ("net_income", "revenue", "gross_profit") if (state["before"]["flows"] or {}).get(k) is None]
+        missing += ["önceki:" + k for k in ("total_assets", "total_debt", "current_assets", "current_liabilities", "shares") if state["before"]["balance"].get(k) is None]
+        print(f"  {day}: eksik={missing}")
         print(f"  {day}: fk={row['fin_fk']:.1f} pddd={row['fin_pddd']:.1f} roe={row['fin_roe']:.1f} "
               f"piotroski={row.get('fin_piotroski', float('nan'))} altman_z={row.get('fin_altman_z', float('nan')):.2f}")
