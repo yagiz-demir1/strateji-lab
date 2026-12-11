@@ -7,6 +7,7 @@
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
 <script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = t === 'acik' || (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches) ? 'acik' : 'koyu'; } catch { document.documentElement.dataset.tema = 'koyu'; }</script>
+<script>/* G-160: English seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir) */ try { if (localStorage.getItem('vela.dil') === 'en') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
 <script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
@@ -658,6 +659,8 @@
       <div id="nd-sert-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="kayit" hidden>
+      <span class="kucuk-baslik">YZ karnesi (kaynağa göre)</span>
+      <div id="nd-karne"></div>
       <span class="kucuk-baslik">Denemeler (şans düzeltmesiyle)</span>
       <div id="nd-denemeler"></div>
       <span class="kucuk-baslik">İleri test kaydı (Gemini önerileri)</span>
@@ -752,7 +755,7 @@
     <!-- 10.12 (Yağız): satır satır liste; satıra basınca bölümü açılır, "‹" listeye döner. -->
     <div id="ayarlar-liste" class="ayar-liste">
       <button type="button" class="ayar-oge" data-bolum="tema"><span class="ayar-ad">Tema</span><span class="ayar-deger" id="ayarlar-deger-tema"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
-      <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil">Türkçe</span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil" translate="no"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
@@ -766,9 +769,7 @@
     </section>
     <section class="ayar-icerik" data-bolum="dil" data-baslik="Dil" hidden>
       <label class="ayar-satiri genis">Dil
-        <select id="ayarlar-dil">
-          <option value="tr" selected>Türkçe</option>
-          <option value="en" disabled>English (yakında)</option>
+        <select id="ayarlar-dil" translate="no">
         </select>
       </label>
     </section>
@@ -873,8 +874,14 @@
           <option value="allow">Her yerde serbest</option>
         </select>
       </label>
+      <label class="ayar-satiri genis">Tavan/taban
+        <select id="varsayim-tavan">
+          <option value="market">BIST hissede uygula (gerçekçi)</option>
+          <option value="none">Yok say</option>
+        </select>
+      </label>
     </fieldset>
-    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler.</p>
+    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün ±%10 sınırında kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.</p>
     <p id="varsayim-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>

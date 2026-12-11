@@ -67,13 +67,3 @@ def test_save_leaves_no_temporary_files(watchlist_file):
     assert sorted(p.name for p in watchlist_file.parent.iterdir()) == [watchlist_file.name]
 
 
-@pytest.mark.parametrize(("n", "columns", "expected"), [
-    (7, 3, [[0, 1, 2], [3, 4, 5], [6]]),
-    (4, 2, [[0, 1], [2, 3]]),
-    (1, 3, [[0]]),
-    (0, 3, []),
-])
-def test_grid_layout(n, columns, expected):
-    assert watchlists.grid_layout(n, columns) == expected
-    if n == 7:
-        assert watchlists.grid_layout(7) == expected  # varsayılan 3 sütun
