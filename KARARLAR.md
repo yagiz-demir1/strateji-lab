@@ -1157,3 +1157,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Pivot takvimde hemen önceki dönemin değerlerini kullanır; verideki ilk dönem (yarım olabilir) ve arada mumsuz dönem varsa değer boştur. VWAP dönem içinde birikir. İkisi de kesilmiş veride aynı sonucu verir.
 - Tarihsel oynaklık yıllıklaştırmayı mum aralığından bulur (günlük 252, haftalık 52, aylık 12, saatlik günlük mum × 252); `annual` 0 dışında verilirse o kullanılır.
 - ZigZag ve ortalanmış DPO eklenmedi: ikisi de sonraki mumlara bakar, testte sahte başarı üretir.
+
+
+## 2026-12-11 · Finansal oranların dayanağı: son yıl ya da son 4 çeyrek (G-203)
+
+- Yıllıkta oranlar son yıl sütunundan; çeyreklikte akış kalemleri (hasılat, kâr, FAVÖK, serbest nakit) son 4 çeyreğin toplamı, bilanço kalemleri son çeyrek. Art arda 4 çeyrek yoksa tablodan hesaplanan oranlar boş kalır. Neden: tek çeyrek yıllık oranlarla (F/K, FD/FAVÖK) karşılaştırılamaz; eksik çeyrekle toplam yanıltır.
+- Çeyreklik büyüme geçen yılın aynı çeyreğine göre (mevsimsellik). Yahoo çoğunlukla 5 çeyrek verir; son 4 çeyreği önceki 4 çeyrekle karşılaştırmak 8 çeyrek isterdi.
+- Eski değer sıfır ya da eksiyse büyüme, payda eksiyse kat (F/K, FD/FAVÖK, net borç/FAVÖK) boş. Neden: zarardan kâra geçişte yüzde ve eksi kat anlamsız sayı üretir.
+- Piyasa değeri kaynağın güncel değeri, tablolar son dönem: FD/FAVÖK ve serbest nakit verimi bu ikisini karıştırır; ekranda not olarak yazılı. Strateji testinde finansal veri yine kullanılmaz (bkz. 2026-11 kararı).

@@ -9,26 +9,69 @@ import { $, span } from './dom.js';
 
 // --- Finansallar (G-090, G-091, G-092) -----------------------------------------
 
-// Özet kartları: etiket, API'deki `stats` alanı, biçim (financials.js; G-089).
-const SUMMARY_CARDS = [
-  ['Piyasa değeri', 'market_cap', 'tutar'],
-  ['F/K', 'pe', 'kat'],
-  ['PD/DD', 'pb', 'kat'],
-  ['Temettü verimi', 'dividend_yield', 'yuzde'],
-  ['Net kâr marjı', 'net_margin', 'yuzde'],
-  ['Özsermaye kârlılığı', 'roe', 'yuzde'],
-  ['Borç/özsermaye', 'debt_to_equity', 'kat'],
+// Özet kartları (G-203: 4 grup): etiket, API'deki `stats` alanı, biçim (financials.js; G-089).
+const SUMMARY_GROUPS = [
+  ['Değerleme', [
+    ['Piyasa değeri', 'market_cap', 'tutar'],
+    ['F/K', 'pe', 'kat'],
+    ['PD/DD', 'pb', 'kat'],
+    ['FD/FAVÖK', 'ev_to_ebitda', 'kat'],
+    ['Serbest nakit verimi', 'fcf_yield', 'yuzde'],
+    ['Temettü verimi', 'dividend_yield', 'yuzde'],
+  ]],
+  ['Kârlılık', [
+    ['Brüt kâr marjı', 'gross_margin', 'yuzde'],
+    ['FAVÖK marjı', 'ebitda_margin', 'yuzde'],
+    ['Esas faaliyet marjı', 'operating_margin', 'yuzde'],
+    ['Net kâr marjı', 'net_margin', 'yuzde'],
+    ['Özsermaye kârlılığı', 'roe', 'yuzde'],
+  ]],
+  ['Büyüme', [
+    ['Hasılat büyümesi', 'revenue_growth', 'yuzde'],
+    ['Net kâr büyümesi', 'net_income_growth', 'yuzde'],
+  ]],
+  ['Borçluluk', [
+    ['Borç/özsermaye', 'debt_to_equity', 'kat'],
+    ['Net borç/FAVÖK', 'net_debt_to_ebitda', 'kat'],
+  ]],
 ];
+
+/** Oranların hangi dönemden hesaplandığı (G-203). */
+export function basisNote(basis, period) {
+  const market = 'Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit.';
+  if (basis?.kind === 'annual') {
+    return `Oranlar ${basis.to} yılı verisinden; büyüme bir önceki yıla göre. ${market}`;
+  }
+  if (basis?.kind === 'ttm') {
+    return `Oranlar son 4 çeyreğin toplamından (${basis.from} – ${basis.to}), bilanço kalemleri son çeyrekten; `
+      + `büyüme son çeyreğin geçen yılın aynı çeyreğine göre değişimi. ${market}`;
+  }
+  return period === 'quarterly'
+    ? 'Tablodan hesaplanan oranlar için art arda 4 çeyrek gerekir; bu kaynakta yok.'
+    : 'Tablodan hesaplanan oranlar için veri yok.';
+}
 
 function renderFinancialSummary(data) {
   const stats = data.stats || {};
-  $('finansal-ozet').replaceChildren(...SUMMARY_CARDS.map(([label, key, kind]) => {
-    const value = kind === 'tutar' ? formatAmount(stats[key], data.currency) : formatRatio(stats[key], kind);
-    const card = document.createElement('div');
-    card.className = 'kart';
-    card.append(span('etiket', label), span('deger', value));
-    return card;
+  $('finansal-ozet').replaceChildren(...SUMMARY_GROUPS.map(([title, cards]) => {
+    const group = document.createElement('section');
+    group.className = 'oran-grubu';
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    const list = document.createElement('div');
+    list.className = 'kartlar';
+    list.append(...cards.map(([label, key, kind]) => {
+      const value = kind === 'tutar' ? formatAmount(stats[key], data.currency) : formatRatio(stats[key], kind);
+      const card = document.createElement('div');
+      card.className = 'kart';
+      card.dataset.oran = key;
+      card.append(span('etiket', label), span('deger', value));
+      return card;
+    }));
+    group.append(heading, list);
+    return group;
   }));
+  $('finansal-dayanak').textContent = basisNote(data.stats_basis, data.period);
 }
 
 // Tablo düğmesi → API alanı (G-092).
@@ -58,8 +101,15 @@ function renderFinancialTable(data) {
     tr.append(cell('td', row.title), ...(row.values || []).map((value) => cell('td',
       // Hisse başı kâr birimsiz, 2 ondalık; diğerleri tablonun biriminde.
       row.key === 'eps' ? formatPrice(value, 2) : formatInUnit(value, unit.divisor))));
-    return tr;
-  });
+    const growth = data.growth?.[row.key];
+    if (!growth || TABLE_FIELDS[state.financialTable] !== 'income') return [tr];
+    // G-203: hasılat ve net kârın altında bir yıl önceki döneme göre değişim (çeyreklikte geçen yılın aynı çeyreği).
+    const change = document.createElement('tr');
+    change.className = 'degisim-satiri';
+    change.dataset.kalem = `${row.key}_growth`;
+    change.append(cell('td', 'Yıllık değişim'), ...growth.map((value) => cell('td', formatRatio(value, 'yuzde'))));
+    return [tr, change];
+  }).flat();
   const thead = document.createElement('thead');
   thead.append(header);
   const tbody = document.createElement('tbody');
@@ -91,7 +141,7 @@ function renderFinancialCharts(data) {
 }
 
 function showFinancialContent(visible) {
-  for (const id of ['finansal-kontroller', 'finansal-ozet', 'finansal-grafikler', 'finansal-tablo-konteyner']) {
+  for (const id of ['finansal-kontroller', 'finansal-ozet', 'finansal-dayanak', 'finansal-grafikler', 'finansal-tablo-konteyner']) {
     const el = $(id);
     if (el) el.hidden = !visible;
   }
