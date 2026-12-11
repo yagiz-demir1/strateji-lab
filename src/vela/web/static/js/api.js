@@ -215,6 +215,8 @@ export const fetchDataHealth = (universe, refresh = false) =>
 
 // 06.12: ileri test günlüğü (G-053; GitHub'da her iş günü kaydedilir).
 export const fetchForward = (refresh = false) => getJson(`/api/forward?refresh=${refresh}`);
+export const fetchScorecard = () => getJson('/api/karne'); // G-171
+export const fetchScorecardChains = () => getJson('/api/karne/zincirler');
 export const fetchCalendar = (refresh = false) => getJson(`/api/calendar?refresh=${refresh}`); // 07.12
 
 // G-146: Strateji atölyesi → Nedensellik

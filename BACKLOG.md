@@ -302,6 +302,33 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/causal/{confound.py (yeni),chain.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/api.js,js/causal.js}`, testler
 
 **Kapsam dışı:** Ortak nedenin zincire eklenmesi ya da tarifin değiştirilmesi; kısmi korelasyon / regresyon modelleri.
+## [x] G-171: İleri test karnesi (Yağız 11.12)
+
+**Hedef:** İleri test sayfasının üstünde kağıt işlemlerin, GitHub'daki sabit stratejilerin ve nedensellik zincirlerinin gerçek zamanlı sonucu tek tabloda, belirsizliğiyle görünsün (Faz 6: "en az 3–6 ay" kanıt).
+
+**Bitme şartı (test):** (`tests/test_scorecard.py`, `tests/tarayici/test_karne.py`)
+- 63 iş gününden kısa kayıt "erken" kalır; 3 ve 6 aylık ilerleme yazılır
+- Al-tut'tan belirgin iyi/kötü giden ayrılır, farksız olan "belirsiz"; al-tut'un kendisi hiç iyi/kötü değildir
+- Hüküm alan satır sayısı arttıkça aralık genişler (Bonferroni); rastgele stratejide en az bir şans hükmü ≤ %8 (200 deneme × 5 satır)
+- Kağıt satırı getirisi `paper.summary` ile, sabit strateji satırı `/api/forward` özetiyle aynı; isabet sadece pozisyondaki günlerden, Wilson aralığıyla
+- Zincirler kaynağa göre sayılır, tutma oranı şans oranının (α/2) yanında; tablo kurulmadıysa ne yapılacağı yazar
+
+**Dokunulacak dosyalar:** `src/vela/forward/scorecard.py` (yeni), `src/vela/web/scorecard_api.py` (yeni), `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/api.js,js/forward.js,js/paper.js,js/scorecard.js}`, testler
+
+**Kapsam dışı:** `causal/*` dosyaları (nedensellik YZ karnesi G-169 ayrı); backtestle tutarlılık (kağıt ayrıntısında zaten var); karneyi dışa aktarma.
+## [x] G-181: Vela.exe'yi küçültmek: DuckDB çıkar, pyarrow'un sadece Parquet parçaları (Yağız 11.12)
+
+**Hedef:** Vela.exe'nin açılınca diske açtığı 237 MB'tan kullanılmayan parçalar çıksın: DuckDB (45 MB; tek kullanan `store.query`, uygulama çağırmıyordu) ve pyarrow'un Flight, S3/GCS/Azure/HDFS, ORC, C++ başlık ve `.lib` dosyaları (~35 MB). Ekranda hiçbir şey değişmez.
+
+**Bitme şartı (test):** (`tests/test_masaustu.py`, `tests/test_store.py`)
+- Derleme betiği `duckdb`'yi dışarıda bırakır ve `araclar/pyinstaller_hooks` kancasını verir
+- Kanca Flight/S3/ORC/başlık/`.lib` dosyalarını almaz; Parquet, dataset, fs, compute parçalarını alır
+- Kancanın almadığı modüller ve duckdb engellenince web uygulaması açılır ve Parquet yazıp okur
+- `Vela.exe --test` Parquet yazıp okuyamazsa başarısız olur (Windows derlemesi denetler)
+
+**Dokunulacak dosyalar:** `araclar/{exe_olustur.py,pyinstaller_hooks/hook-pyarrow.py (yeni)}`, `src/vela/web/masaustu.py`, `src/vela/data/store.py`, `requirements.txt`, testler
+
+**Kapsam dışı:** Açılış süresinin kendisi (onefile yapısı), veri hattı, gece hazırlığı.
 ## [x] G-172: Nedensellik YZ karnesi (Yağız 11.12)
 
 **Hedef:** Kayıt bölümünde kaynağa göre (Gemini, tarama, senin zincirin) kaç denemenin şans düzeltmesinden geçtiği, doğrulamada ve ileri testte tuttuğu görünsün; "Gemini taramadan iyi mi" sorusu sayıyla cevaplansın.
