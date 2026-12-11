@@ -73,11 +73,14 @@ const PARAM_LABELS = {
   window: 'Uzunluk', fast: 'Hızlı', slow: 'Yavaş', signal: 'Sinyal', k: 'Çarpan',
   d: 'D uzunluğu', atr_window: 'ATR uzunluğu', mult: 'Çarpan',
   period: 'Dönem (0 gün, 1 hafta, 2 ay, 3 yıl)', annual: 'Yıldaki mum sayısı', // 11.12 (G-200)
+  short: 'Kısa', mid: 'Orta', long: 'Uzun', offset: 'Kaydırma (0–1)', sigma: 'Sigma', // 11.12 (G-230)
 };
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
 const PARAM_LABELS_BY_INDICATOR = {
   stochastic: { k: 'K uzunluğu' },
   squeeze: { k: 'Bollinger çarpanı', mult: 'Keltner çarpanı' },
+  coppock: { long: 'Uzun ROC', short: 'Kısa ROC', window: 'WMA uzunluğu' }, // 11.12 (G-230)
+  crsi: { window: 'RSI uzunluğu', streak: 'Seri RSI uzunluğu', rank: 'Sıra penceresi' },
 };
 
 /** Parametre anahtarının Türkçe adı; bilinmeyen anahtar aynen döner. */
@@ -141,6 +144,18 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   zscore: { zscore: 'Z-skor' },
   hv: { hv: 'Oynaklık %' },
   ad: { ad: 'A/D' },
+  // 11.12 (G-230): üçüncü paket
+  vortex: { vi_plus: 'VI+', vi_minus: 'VI−' },
+  chaikin_osc: { chaikin_osc: 'Chaikin' },
+  force: { force: 'Force' },
+  chop: { chop: 'Choppiness' },
+  ulcer: { ulcer: 'Ulcer' },
+  coppock: { coppock: 'Coppock' },
+  fisher: { fisher: 'Fisher', trigger: 'Tetik' },
+  elder: { bull: 'Boğa gücü', bear: 'Ayı gücü' },
+  crsi: { crsi: 'Connors RSI' },
+  ultimate: { ultimate: 'Ultimate' },
+  mcginley: { mcginley: 'McGinley' },
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */
