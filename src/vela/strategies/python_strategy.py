@@ -26,17 +26,7 @@ class PythonStrategy:
 
     def signals(self, prices: pd.DataFrame, **params) -> Tuple[pd.Series, pd.Series]:
         """Giriş ve çıkış sinyallerini (mantıksal seri) hesaplar."""
-        p_dict = {**self.params, **params}
-        # Bilinmeyen parametre kontrolü
-        allowed = set(self.params.keys())
-        overrides = set(params.keys())
-        if overrides - allowed:
-            unknown = ", ".join(sorted(list(overrides - allowed)))
-            raise ValueError(f"Bilinmeyen parametre: {unknown}")
-
-        p_obj = SimpleNamespace(**p_dict)
-        f = ProxyF(prices)
-        g = ProxyG(prices)
+        p_obj, f, g = call_arguments(self.params, params, prices)
 
         try:
             result = self.func(f, g, p_obj)
@@ -106,6 +96,15 @@ class ProxyF:
     def haftalik(self): return ProxyF(higher_prices(self._df, "1w"))
     @property
     def aylik(self): return ProxyF(higher_prices(self._df, "1mo"))
+
+
+def call_arguments(defaults: Dict[str, Any], overrides: Dict[str, Any], prices: pd.DataFrame) -> tuple:
+    """Kullanıcı fonksiyonunun (strateji ya da gösterge) üç girdisi: (p, f, g). `p` varsayılan parametrelerin
+    üstüne verilenler; tanımlı olmayan parametre ValueError."""
+    unknown = set(overrides) - set(defaults)
+    if unknown:
+        raise ValueError(f"Bilinmeyen parametre: {', '.join(sorted(unknown))}")
+    return SimpleNamespace(**{**defaults, **overrides}), ProxyF(prices), ProxyG(prices)
 
 
 class ProxyG:

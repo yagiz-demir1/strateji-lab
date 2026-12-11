@@ -29,7 +29,6 @@ from vela.engine.market_rules import describe_cost, restrict_price_limits, restr
 # 1 birim yerel paranın USD değeri: (kur sembolü, ters mi). USD/TRY ters çevrilir (1 TL = 1 / kur dolar).
 FX_SYMBOLS = {"TRY": ("USDTRY=X", True), "EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False),
               "JPY": ("JPY=X", True)}  # JPY=X: USD/JPY
-EXECUTION_NAMES = {"close": "aynı gün kapanışı", "next_open": "ertesi gün açılışı"}
 
 
 class Assumptions(BaseModel):

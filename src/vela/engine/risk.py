@@ -60,11 +60,6 @@ class RiskRules:
         return any(value is not None for value in (self.risk_pct, self.stop_pct, self.stop_atr, self.max_drawdown_pct,
                                                    self.vol_target_pct))
 
-    @property
-    def trade_rules(self) -> bool:
-        """Zarar kes ya da boyut var mı (sermayeye bakmadan, sadece fiyattan uygulanan kurallar)."""
-        return self.stop_pct is not None or self.stop_atr is not None
-
 
 def stop_distance(prices: pd.DataFrame, rules: RiskRules) -> pd.Series | None:
     """Her gün için zarar kes mesafesi (fiyatın oranı); zarar kes yoksa None. ATR ısınırken NaN."""
