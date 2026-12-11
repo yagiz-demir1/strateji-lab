@@ -1100,3 +1100,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Yağız (kart) salt okunur GitHub anahtarını seçti: `VELA_VERI_ANAHTARI` (`anahtarlar.env` ya da ortam), sadece `vela-veri` içeriğini okuma izni. Anahtar yoksa uygulama KAP/NSM'yi kendisi okur.
 - **Neden:** arşiv saatlik ve boşluksuz; doğrudan okuma sadece düğmeye basılan anları (KAP son 2 gün) kapsar. Veri gizli kalır (Yağız, 08.12).
 - **Kural:** arşiv satırı kendi `first_seen_utc`'siyle eklenir, ileri tarihli satır atılır (ileriye bakma yok); arşiv önce eklenir ki bu bilgisayarda henüz olmayan başlıkta arşivin erken zamanı kalsın (var olan satır değişmez). KAP/NSM en fazla 30 dakikada bir sorgulanır (KAP sık sorguyu engelliyor).
+
+## 2026-12-11 · İleri test karnesi: 3 aydan önce hüküm yok, çoklu satır düzeltmesi (G-171)
+
+- **Karar:** Strateji satırı 63 iş gününden (≈3 ay) önce hüküm almaz ("erken"; yıllık fark gösterilmez). Hüküm günlük farkın (strateji − al-tut) ortalamasının aralığından; aralık hüküm alan satır sayısına göre Bonferroni ile genişler. Zincirlerde "tutuyor" oranı şansla beklenen α/2 = %2,5'in yanında yazılır.
+- **Neden:** HEDEF.md Faz 6 "en az 3–6 ay" diyor; kısa kayıtta yıllığa çevrilmiş fark yüzlerce puan oynar. Çok strateji aynı anda izlenince biri şansla "iyi" çıkar; düzeltme olmadan karne yanıltır (topluluğa gösterilecek kanıt olacak).
+- **Sınır:** Günler bağımsız sayılır (otokorelasyon yok varsayımı); çok sembollü takipte günlük fark sembollerin eşit ağırlıklı ortalaması, toplam getiri ise sembol getirilerinin ortalaması (kağıt tablosuyla aynı).

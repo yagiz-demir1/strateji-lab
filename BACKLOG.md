@@ -285,6 +285,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-171: İleri test karnesi (Yağız 11.12)
+
+**Hedef:** İleri test sayfasının üstünde kağıt işlemlerin, GitHub'daki sabit stratejilerin ve nedensellik zincirlerinin gerçek zamanlı sonucu tek tabloda, belirsizliğiyle görünsün (Faz 6: "en az 3–6 ay" kanıt).
+
+**Bitme şartı (test):** (`tests/test_scorecard.py`, `tests/tarayici/test_karne.py`)
+- 63 iş gününden kısa kayıt "erken" kalır; 3 ve 6 aylık ilerleme yazılır
+- Al-tut'tan belirgin iyi/kötü giden ayrılır, farksız olan "belirsiz"; al-tut'un kendisi hiç iyi/kötü değildir
+- Hüküm alan satır sayısı arttıkça aralık genişler (Bonferroni); rastgele stratejide en az bir şans hükmü ≤ %8 (200 deneme × 5 satır)
+- Kağıt satırı getirisi `paper.summary` ile, sabit strateji satırı `/api/forward` özetiyle aynı; isabet sadece pozisyondaki günlerden, Wilson aralığıyla
+- Zincirler kaynağa göre sayılır, tutma oranı şans oranının (α/2) yanında; tablo kurulmadıysa ne yapılacağı yazar
+
+**Dokunulacak dosyalar:** `src/vela/forward/scorecard.py` (yeni), `src/vela/web/scorecard_api.py` (yeni), `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/api.js,js/forward.js,js/paper.js,js/scorecard.js}`, testler
+
+**Kapsam dışı:** `causal/*` dosyaları (nedensellik YZ karnesi G-169 ayrı); backtestle tutarlılık (kağıt ayrıntısında zaten var); karneyi dışa aktarma.
+
 ## [x] G-167: "Başlıkları güncelle" gizli arşivi ve KAP/NSM'yi okusun (Yağız 11.12)
 
 **Hedef:** Nedensellik → Sert hareketler'deki "Başlıkları güncelle" sadece merkez bankası akışlarını değil, gizli `vela-veri` arşivinin tamamını (KAP, NSM, SEC dahil) ve KAP/NSM'yi doğrudan okusun; şirket bildirimleri o şirketin sert gününde aday başlık olsun.
