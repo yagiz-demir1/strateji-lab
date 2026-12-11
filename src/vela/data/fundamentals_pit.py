@@ -195,11 +195,13 @@ def _default_source(symbol: str, first: bool) -> tuple[dict[str, Any], list[date
     """BIST: İş Yatırım (`first`: uzun geçmiş henüz alınmadı), okunamazsa Yahoo. Diğerleri: Yahoo + açıklama günleri."""
     if symbol.upper().endswith(".IS"):
         years = PIT_YEARS if first else REFRESH_YEARS
-        try:
-            return fundamentals.isyatirim_tables(symbol.removesuffix(".IS"), annual_years=years,
-                                                 quarter_years=years), []
-        except (OSError, ValueError, LookupError):
-            return fundamentals._yfinance_source(symbol), []
+        if not fundamentals.isyatirim_paused():  # G-375: site cevap vermiyorsa her hissede beklenmez
+            try:
+                return fundamentals.isyatirim_tables(symbol.removesuffix(".IS"), annual_years=years,
+                                                     quarter_years=years), []
+            except (OSError, ValueError, LookupError) as exc:
+                fundamentals.isyatirim_failed(exc)
+        return fundamentals._yfinance_source(symbol), []
     return fundamentals._yfinance_source(symbol), _earnings_dates(symbol)
 
 

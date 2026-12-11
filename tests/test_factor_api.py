@@ -1,0 +1,179 @@
+"""Faktör portföy testi API'si (G-390): endeks üyelerini finansal orana göre sıralayıp en iyi / en kötü N hisse.
+
+Fiyatlar ve finansal tablolar sahte (ağa çıkılmaz). Dört banka: ROE'si yüksek olanın fiyatı da hızlı yükselir; böylece
+"en yüksek ROE" portföyü, eşit ağırlıklı listeyi ve "en düşük ROE" portföyünü geçmeli.
+"""
+
+from datetime import date
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from vela.data import fundamentals_pit as pit
+from vela.results.db import count_trials
+from vela.ui import watchlists
+from vela.web.app import create_app
+
+BASE = "http://127.0.0.1:8000"
+OWN = {"Origin": BASE}
+SYMBOLS = ["GARAN.IS", "AKBNK.IS", "ISCTR.IS", "YKBNK.IS"]
+DRIFT = {"GARAN.IS": 0.0012, "AKBNK.IS": 0.0006, "ISCTR.IS": 0.0, "YKBNK.IS": -0.0006}  # günlük
+NET = {"GARAN.IS": 40.0, "AKBNK.IS": 30.0, "ISCTR.IS": 20.0, "YKBNK.IS": 10.0}  # çeyreklik net kâr (özkaynak 1000)
+QUARTERS = pd.date_range("2018-03-31", "2023-12-31", freq="QE")
+ENDS: dict[str, str] = {}  # sembol → verinin bittiği gün (borsadan çıkış; testler doldurur)
+LOSS_FROM: dict[str, str] = {}  # sembol → bu çeyrekten itibaren zarar (testler doldurur)
+
+
+def prices(ticker, start, end):
+    rng = np.random.default_rng(sum(map(ord, ticker)))
+    index = pd.bdate_range("2016-01-01", "2025-12-31", name="date")
+    close = 100 * np.exp(np.cumsum(DRIFT.get(ticker, 0.0003) + rng.normal(0, 0.004, len(index))))
+    frame = pd.DataFrame({"open": close, "high": close * 1.002, "low": close * 0.998, "close": close,
+                          "volume": 1e6, "raw_close": close}, index=index)
+    return frame[frame.index <= ENDS[ticker]] if ticker in ENDS else frame
+
+
+def fundamentals(symbol, first):
+    net = [NET.get(symbol, 25.0) if symbol not in LOSS_FROM or end < pd.Timestamp(LOSS_FROM[symbol]) else -10.0
+           for end in QUARTERS]
+    income = pd.DataFrame([[400.0] * len(QUARTERS), net], index=["Total Revenue", "Net Income"], columns=QUARTERS)
+    balance = pd.DataFrame([[1000.0] * len(QUARTERS), [100.0] * len(QUARTERS)],
+                           index=["Stockholders Equity", "Ordinary Shares Number"], columns=QUARTERS)
+    return {"income_quarterly": income, "balance_quarterly": balance, "source": "Sahte"}, []
+
+
+@pytest.fixture
+def make(tmp_path, monkeypatch):
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
+    ENDS.clear()
+    LOSS_FROM.clear()
+    watchlists.save_watchlist("Bankalar", SYMBOLS)
+
+    def _make(lists=None):
+        if lists is not None:
+            monkeypatch.setattr(watchlists, "load_watchlists", lambda: lists)
+        db = tmp_path / "sonuc.sqlite"
+        app = create_app(source=prices, store_root=tmp_path / "depo", results_db=db,
+                         fundamentals_pit_source=fundamentals)
+        return TestClient(app, base_url=BASE), db
+
+    return _make
+
+
+def post(client, **body):
+    payload = {"universe": "Bankalar", "factor": "roe", "n": 1, "every": "ay", "cost_bps": 10, **body}
+    return client.post("/api/strategy/factor", json=payload, headers=OWN)
+
+
+def first_known_day() -> date:
+    """İlk TTM ROE'si: dört çeyrek bilinince (2018 4. çeyrek, BIST yasal süresinden sonra)."""
+    return pit.bist_available(date(2018, 12, 31))
+
+
+def test_ratio_list_has_titles_and_default_direction(make):
+    client, _ = make()
+    ratios = {item["key"]: item for item in client.get("/api/factor/ratios").json()}
+    assert set(ratios) == set(pit.RATIOS)
+    assert ratios["fk"]["lower_better"] is True and ratios["pddd"]["lower_better"] is True
+    assert ratios["roe"]["lower_better"] is False and ratios["roe"]["title"] == pit.RATIOS["roe"][0]
+
+
+def test_best_beats_equal_weight_beats_worst_and_picks_follow_the_ratio(make):
+    client, db = make()
+    response = post(client)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    best, worst, everyone = body["best"], body["worst"], body["all"]
+    assert best["metrics"]["total_return"] > everyone["metrics"]["total_return"] > worst["metrics"]["total_return"]
+    assert body["latest"]["best"] == ["GARAN.IS"] and body["latest"]["worst"] == ["YKBNK.IS"]
+    assert body["latest"]["values"]["GARAN.IS"] == pytest.approx(16.0)  # 4 × 40 / 1000
+    assert body["direction"] == "yuksek" and body["n"] == 1 and body["every"] == "ay"
+    for part in (best, worst, everyone):
+        assert {"total_return", "annual_return", "sharpe", "max_drawdown"} <= set(part["metrics"])
+        assert len(part["curve"]) > 50
+    periods = body["periods"]
+    assert periods["count"] > 20 and periods["best_wins"] >= periods["count"] * 0.6
+    assert 0 <= periods["chance"] < 0.05
+    assert body["rebalances"] == periods["count"]  # son dönem bugüne kadar
+    assert best["turnover"] == pytest.approx(0.0)  # hep aynı hisse: alım-satım yok
+    assert 0 < everyone["turnover"] < 0.2  # eşit ağırlığa geri çekmek için küçük alım-satım
+    assert body["period"] == "gelistirme" and body["end"] < "2024-01-01"
+    assert count_trials(db, "gelistirme", source="ekran") == 1
+
+
+def test_no_lookahead_test_starts_after_the_ratio_is_public(make):
+    client, _ = make()
+    body = post(client).json()
+    assert date.fromisoformat(body["start"]) >= first_known_day()
+    assert any("finansal" in note.lower() for note in body["notes"])
+
+
+def test_lower_is_better_flips_the_selection(make):
+    client, _ = make()
+    body = post(client, direction="dusuk").json()
+    assert body["latest"]["best"] == ["YKBNK.IS"] and body["latest"]["worst"] == ["GARAN.IS"]
+    assert body["best"]["metrics"]["total_return"] < body["worst"]["metrics"]["total_return"]
+
+
+def test_custom_list_warns_that_membership_history_is_missing(make):
+    client, _ = make()
+    body = post(client).json()
+    assert body["survivorship"] and "bugünkü" in body["survivorship"]
+
+
+def test_index_list_uses_point_in_time_membership(make, tmp_path, monkeypatch):
+    events = tmp_path / "uyelik.csv"
+    events.write_text("date,index,symbol,change\n2021-06-01,BIST30,GARAN.IS,cikis\n", encoding="utf-8")
+    monkeypatch.setenv("VELA_UYELIK_DOSYASI", str(events))
+    client, _ = make({"BIST30": ["AKBNK.IS", "ISCTR.IS", "YKBNK.IS"]})
+    body = post(client, universe="BIST30").json()
+    assert body["symbols"] == 4  # eski üye GARAN.IS de sıralamaya girer (üye olduğu günlerde)
+    assert body["latest"]["best"] == ["AKBNK.IS"]  # GARAN 2021'de çıktı: sonra seçilmez
+    assert body["history"][0]["best"] == ["GARAN.IS"]
+    assert body["survivorship"] and "BIST30" in body["survivorship"]
+
+
+def test_errors_unknown_ratio_empty_list_and_not_enough_data(make):
+    client, _ = make()
+    assert post(client, factor="yok").status_code == 400
+    assert post(client, universe="Olmayan").status_code == 400
+    too_many = post(client, n=5)
+    assert too_many.status_code == 400 and "5" in too_many.json()["detail"]
+    assert client.post("/api/strategy/factor", json={"universe": "Bankalar", "factor": "roe"},
+                       headers={"Origin": "http://baska.site"}).status_code == 403
+
+
+def test_market_index_and_usd_measurement(make):
+    client, _ = make()
+    local = post(client).json()
+    assert local["index"]["symbol"] == "XU100.IS" and len(local["index"]["curve"]) > 50
+    usd = post(client, assumptions={"currency": "USD", "costs": "liquidity"})
+    assert usd.status_code == 200, usd.text
+    body = usd.json()
+    assert body["assumptions"]["currency"] == "USD" and any("USD bazında" in note for note in body["notes"])
+    assert body["latest"]["best"] == local["latest"]["best"]  # sıralama yerel oranla, para birimi değiştirmez
+    assert body["best"]["metrics"]["total_return"] != pytest.approx(local["best"]["metrics"]["total_return"])
+
+
+def test_loss_making_company_leaves_the_pe_ranking_instead_of_keeping_its_old_value(make):
+    LOSS_FROM["YKBNK.IS"] = "2021-03-31"
+    client, _ = make()
+    body = post(client, factor="fk", n=3).json()
+    public = pit.bist_available(date(2021, 6, 30)).isoformat()  # son 4 çeyrek toplamı 2021 Ç2'de ≤ 0
+    before = [row for row in body["history"] if row["day"] < "2021-03-01"]
+    after = [row for row in body["history"] if row["day"] >= public]
+    assert before and all(row["eligible"] == 4 for row in before)
+    assert after and all(row["eligible"] == 3 and "YKBNK.IS" not in row["best"] + row["worst"] for row in after)
+    assert any("Zarar eden" in note for note in body["notes"])
+
+
+def test_next_day_execution_does_not_buy_a_stock_whose_data_ended_on_the_ranking_day(make):
+    ENDS["ISCTR.IS"] = "2021-06-01"  # haziranın ilk işlem günü
+    client, _ = make()
+    same_day = {row["day"]: row for row in post(client, n=3).json()["history"]}
+    next_day = {row["day"]: row for row in post(client, n=3, assumptions={"execution": "next_open"}).json()["history"]}
+    assert same_day["2021-06-01"]["eligible"] == 4  # aynı kapanışta alınabilir (son gün)
+    assert next_day["2021-06-01"]["eligible"] == 3  # ertesi gün işlem yok: sıralamaya girmez
+    assert "ISCTR.IS" not in next_day["2021-06-01"]["best"] + next_day["2021-06-01"]["worst"]

@@ -1311,6 +1311,17 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Cari oran ve ROA bilançodaki en yeni değerden; bankalar ve sigortada dönen varlık ayrımı olmadığı için cari oran boş.
 - Önbellekte kalem sürümü (`rows`); sürüm eskiyse kayıt günü dolmadan uzun geçmişle yeniden indirilir, yoksa eski dönemlerde yeni oranlar hep boş kalırdı.
 
+
+## 2026-12-11 · Faktör testi: dönem başı sıralama, arada tutma, şans testi (G-390)
+
+- **Karar:** Sıralama dönemin (ay, çeyrek, yıl) ilk işlem günü, o günün kapanışında bilinen oranla; işlem aynı kapanışta ("ertesi gün" varsayımında bir gün sonra). Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür (`engine/factor.py`, `run_portfolio` değil): `run_portfolio` ağırlığı her gün sabit tutar, bu bedava günlük dengeleme olurdu. Maliyet sadece dengeleme günündeki alım-satımdan.
+- **Karşılaştırma:** en iyi N, en kötü N, listenin (o gün üye olan) eşit ağırlıklısı ve piyasa endeksi. "Faktör işe yarıyor mu" için en iyi − en kötü farkı ve en iyinin eşit ağırlıklıyı kaç dönemde geçtiği; olasılık yazı-tura (binom, iki yönlü). 24 dönemden azsa not: Yahoo finansalları çoğu hissede 4–5 yıl.
+- **Eksik değer:** Oranı olmayan (zarar eden şirketin F/K'sı dahil) hisse o dönemde sıralanmaz; yerine 0 ya da son değer konmaz. En az N hissenin oranı olan ilk dengelemede test başlar.
+- **Hayatta kalma:** Endeks listesinde eski üyeler okunur, her hisse sadece üye olduğu günlerde sıralanır; geçmiş kaydı yoksa `membership.survivorship_note`, endeks olmayan listede ayrı uyarı (kutuda, notların başında).
+- **Neden:** Yağız 11.12 faktör portföy testini seçti; geleceğe bakmama ve hayatta kalma yanılgısı bu testte en büyük sapma kaynakları.
+## 2026-12-11 · Mevduata karşı Sharpe testi fazla getiriyle (G-341 düzeltmesi)
+- Mevduat serisi neredeyse hiç oynamaz: ham Sharpe'ı 15–30 çıkar ve "Sharpe farkı" anlamsız biçimde anlamlı görünür. Karşılaştırma mevduatsa onun Sharpe'ı 0 sayılır (kendi faizine göre) ve test stratejinin faizin üstündeki günlük getirisinin Sharpe'ının 0'dan farkıdır (`sharpe_excess_test`).
+- Geçmişe karşılaştırmanın adı varsayımların içinde `benchmark_label` olarak yazılır, sadece al-tut dışındaysa: eski kayıtlar ve al-tut kayıtları aynı kalır.
 ## 2026-12-11 · BIST mali tabloları gece indirilir (G-373)
 
 - Neden: İş Yatırım gündüz programdan 20 sn'de çoğu zaman cevap vermiyor, Yahoo 4–5 yıl veriyor. Gece 90 sn bekleme ve 3 deneme ile 2007'den beri (veri 2008'den) indirilir; Yağız gece indirmeyi seçti (11.12 kart).

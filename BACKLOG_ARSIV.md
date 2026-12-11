@@ -4361,6 +4361,20 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_fundamentals_pit.py`, `tests/test_fundamentals.py`.
 
 **Kapsam dışı:** Piotroski F ve Altman Z skorları (G-372); SEC kaynağına yeni etiketler (#337 birleşince).
+## [x] G-375: İş Yatırım isteklerinde sınır ve hata ayrımı (11.12 inceleme bulguları, G-360'tan sonra)
+
+**Yapan:** Claude.
+
+**Hedef:** Site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor; tek HTTP hatası bütün BIST'i 10 dk durduruyordu; arka plan yenilemesi aynı şirketi iki kez indirebiliyordu.
+
+**Bitme şartı (test):** (`tests/test_fundamentals.py`)
+- HTTP hata kodu İş Yatırım'ı durdurmaz; bağlantı/zaman aşımı durdurur
+- Yahoo'ya düşünce paralel şirket bilgisi isteği beklenmez
+- Programın tamamında aynı anda en çok 6 İş Yatırım isteği
+- Yıllık ve çeyreklik birlikte eskimişse şirket arka planda bir kez indirilir
+- Nokta-zamanlı yükleme duraklamaya uyar ve hatayı hatırlar
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_fundamentals.py`.
 
 ## [x] G-373: BIST mali tablolarını gece indir (Yağız 11.12: "Gece indirme (vela-veri)")
 

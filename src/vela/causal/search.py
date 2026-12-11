@@ -69,7 +69,7 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
            depth: int = 2, beam: int = 3, lags=None, market_by_exchange: dict[str, str] | None = None,
            period=trials.DISCOVERY, label: str | None = None, candidates: list[dict] | None = None,
            keep: int | None = None, family: str | None = None, source: str = "arama",
-           conditional: bool = False) -> dict:
+           conditional: bool = False, target: str | None = None) -> dict:
     """Nedenden başlayan en iyi sektör zincirlerini arar. `symbols` verilirse sektör sütunları tabloya eklenir.
 
     G-370 (derin arama altyapısı): `candidates` kendi aday listesi (`pool`; yoksa sadece sektörler). `keep`: her
@@ -83,7 +83,11 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
     Adım yola ancak tarama p'si < 0,05 ise alınır; yolun puanı (ışında kalma sırası) bütün yolun nedenden sonraki
     sıklığının p'sidir (doğrudan okuma), son adımınki değil.
     Koşullu taramada yolda kalan olay 30'un altına inince yol orada biter: zincirler 2…`depth` adım, veri ne kadar
-    taşıyorsa. Adlı ailede kayda sadece p ≤ 0,2 olan tarama değerleri yazılır, gerisi sayı olarak (`screened_more`)."""
+    taşıyorsa.
+
+    `target` (G-371, sadece koşullu taramada): zincir bu seride biter. Hedef ilk adım olamaz (zincir en az 2 adım),
+    ara adım da olamaz; yönünü ve gecikmesini tarama seçer. Her genişletmede ışına ek olarak hedefin en iyi adayı da
+    denenir; hedefe anlamlı biçimde ulaşmayan yol sonuçta yer almaz (hiçbiri ulaşmazsa `chains` boştur). Adlı ailede kayda sadece p ≤ 0,2 olan tarama değerleri yazılır, gerisi sayı olarak (`screened_more`)."""
     if not chain.MIN_STEPS <= depth <= chain.MAX_STEPS:
         raise ValueError(f"depth {chain.MIN_STEPS}–{chain.MAX_STEPS} olmalı")
     if not period:
@@ -97,13 +101,24 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
         raise ValueError("Tabloda sektör serisi yok (sectors.add_sector_series)")
     if keep is not None and keep < 1:
         raise ValueError("keep en az 1 olmalı")
+    target_items: list[dict] = []
+    if target is not None:
+        if not conditional:
+            raise ValueError("Hedef sadece koşullu taramada (conditional=True) verilebilir")
+        if target not in panel.columns or target.startswith("olay:"):
+            raise ValueError(f"Hedef tabloda yok ya da takvim olayı: {target!r}")
+        if target == cause["column"]:
+            raise ValueError("Hedef nedenle aynı seri olamaz")
+        candidates = [c for c in candidates if c["column"] != target]
+        target_items = [{"column": target, "direction": direction, "lag": list(lag), "market": None}
+                        for direction in DIRECTIONS for lag in lags]
     outcomes = {_id(c): step.outcome(panel, c["column"], lag=tuple(c["lag"]), direction=c["direction"],
-                                     market=c["market"], tail=c.get("tail")) for c in candidates}
+                                     market=c["market"], tail=c.get("tail")) for c in candidates + target_items}
     screened_p: list[float] = []
 
     def expand(event: pd.Series, path: list[dict], used: set[str]) -> list[dict]:
         scored = []
-        for c in candidates:
+        for c in candidates + (target_items if path else []):
             if c["column"] in used:
                 continue
             out = outcomes[_id(c)]
@@ -122,14 +137,15 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
                 if entry[0] < trials.ALPHA and entry[3]["lift"] > 0 and entry[2]["column"] not in seen:
                     seen.add(entry[2]["column"])
                     unique.append(entry)
-            scored = unique
-        return [{"step": c, "screen": r} for _, _, c, r in scored[:beam]]
+            scored = [u for u in unique if u[2]["column"] != target][:beam] + [u for u in unique if u[2]["column"] == target]
+        return [{"step": c, "screen": r} for _, _, c, r in scored[:beam + bool(target_items)]]
 
     root = chain.within(step.event(panel, cause["column"], direction=cause.get("direction", "down"),
                                    quantile=float(cause.get("quantile", 0.1)), window=int(cause.get("window", 252)),
                                    kind=cause.get("kind", "return")), period)
     # Yol: (puan, adımlar, sıradaki adımın olayı, kullanılan seriler, bütün yolun D'ye hizalı sonucu, yolun süresi)
     paths = [(0.0, [], root, {cause["column"]}, None, 0)]
+    reached: list[tuple] = []  # hedefe ulaşan yollar (G-371)
     ended: list[tuple] = []  # koşullu taramada devam edemeyen (yolda < 30 olay kalan ya da anlamlı adımı olmayan) yollar
     for _ in range(depth):
         grown = []
@@ -152,6 +168,9 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
                     new_whole = aligned if whole is None else whole * aligned
                     path_stats = step.stats(root, new_whole, spacing=offset + item["lag"][1], permutations=0)
                     new_score = path_stats["p_value"] if path_stats["lift"] > 0 else 1.0
+                if target is not None and item["column"] == target:
+                    reached.append((new_score, path + [item]))  # zincir hedefte biter, uzatılmaz
+                    continue
                 grown.append((new_score, path + [item], used | {item["column"]}, new_whole, offset + item["lag"][1]))
             if conditional and len(grown) == before:
                 ended.append((score, path))
@@ -172,7 +191,7 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
                                                           lag=tuple(item["lag"]), market=item["market"],
                                                           tail=item.get("tail")), period)
             paths.append((score, path, following, used, whole, offset))
-    finished = ended + [(item[0], item[1]) for item in paths]
+    finished = reached if target is not None else ended + [(item[0], item[1]) for item in paths]
     if keep is not None:
         finished = sorted(finished, key=lambda g: g[0])
     finished = [path for _, path in finished if len(path) >= chain.MIN_STEPS][:keep]

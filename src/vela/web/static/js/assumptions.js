@@ -59,6 +59,8 @@ export function assumptionsLabel(value = current) {
   if (value.costs === 'liquidity') parts.push('piyasa + hacim maliyeti');
   if (value.shorts === 'market') parts.push('BIST açığa satış yok');
   if (value.limits === 'market') parts.push('tavan/taban'); // eski kayıtlarda alan yok: sınır yok sayılmıştı
+  // Geçmiş kaydı (inceleme 11.12): al-tut dışında neye karşı test edildiği; ekrandaki seçimde bu alan yok.
+  if (value.benchmark_label) parts.push(`karşılaştırma: ${value.benchmark_label}`);
   return parts.join(' · ');
 }
 
