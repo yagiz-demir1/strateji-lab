@@ -12,41 +12,64 @@ import pandas as pd
 from vela.data.filenames import safe_stem
 
 
-def from_yahoo(raw: pd.DataFrame) -> pd.DataFrame:
+REQUIRED_COLUMNS = ["open", "high", "low", "close", "volume"]
+RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (11.12); kaynak vermezse boş
+
+
+def from_yahoo(raw: pd.DataFrame, splits: pd.Series | None = None) -> pd.DataFrame:
     """Yahoo'nun `auto_adjust=False` tablosu → düzeltilmiş OHLCV + `raw_close` (11.12, düzeltilmemiş fiyat).
 
-    Yahoo OHLC'yi bölünmeye göre düzeltilmiş verir; "Adj Close" temettüyü de katar. Düzeltilmiş OHLC, yfinance
-    `auto_adjust` ile aynı hesapla bulunur: OHLC × (Adj Close / Close). `raw_close` o gün işlem gören fiyattır:
-    Close × o günden sonraki bütün bölünme oranlarının çarpımı (bölünme günü yeni fiyattan işlem görür).
+    Yahoo OHLC'yi bugüne kadarki bölünmelere göre düzeltilmiş verir; "Adj Close" temettüyü de katar. Düzeltilmiş OHLC,
+    yfinance `auto_adjust` ile aynı hesapla bulunur: OHLC × (Adj Close / Close). `raw_close` o gün işlem gören fiyattır:
+    Close × o günden SONRAKİ bütün bölünme oranlarının çarpımı (bölünme günü yeni fiyattan işlem görür).
+    `splits`: bugüne kadarki bütün bölünmeler (tarih → oran). Verilmezse tablonun "Stock Splits" sütunu kullanılır; bu
+    sadece tablo bugüne kadar uzanıyorsa doğrudur (sonraki bölünmeler tabloda yoktur).
+    Gerekli sütunlar yoksa tablo küçük harfle aynen döner (`_normalize` eksik sütunu açıkça bildirir).
     """
     df = raw.copy()
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     df.columns = [str(col).lower() for col in df.columns]
-    if df.empty:
+    if df.empty or not set(REQUIRED_COLUMNS) <= set(df.columns):
         return df
     close = df["close"].astype(float)
     adjusted = df["adj close"].astype(float) if "adj close" in df else close
     ratio = adjusted / close
-    splits = df["stock splits"].astype(float) if "stock splits" in df else pd.Series(0.0, index=df.index)
-    factor = splits.where(splits > 0, 1.0)
-    # sonraki günlerin çarpımı: sondan kümülatif çarpım, bir gün kaydırılır (bölünme günü kendisi etkilenmez)
-    later = factor[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
-    out = pd.DataFrame({"open": df["open"] * ratio, "high": df["high"] * ratio, "low": df["low"] * ratio,
-                        "close": adjusted, "volume": df["volume"], "raw_close": close * later}, index=df.index)
-    return out
+    if splits is None:
+        splits = df["stock splits"] if "stock splits" in df else pd.Series(dtype=float)
+    splits = splits.astype(float)
+    splits = splits[splits > 0]
+    days = pd.DatetimeIndex(df.index).tz_localize(None) if pd.DatetimeIndex(df.index).tz else pd.DatetimeIndex(df.index)
+    split_days = pd.DatetimeIndex(splits.index)
+    split_days = split_days.tz_localize(None) if split_days.tz else split_days
+    later = pd.Series(1.0, index=df.index)
+    for day, value in zip(split_days.normalize(), splits.to_numpy()):
+        later[days.normalize() < day] *= value
+    return pd.DataFrame({"open": df["open"] * ratio, "high": df["high"] * ratio, "low": df["low"] * ratio,
+                         "close": adjusted, "volume": df["volume"], "raw_close": close * later}, index=df.index)
 
 
 def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
-    """yfinance'tan günlük fiyat: bölünme ve temettü düzeltilmiş OHLCV ile düzeltilmemiş kapanış (`from_yahoo`)."""
+    """yfinance'tan günlük fiyat: bölünme ve temettü düzeltilmiş OHLCV ile düzeltilmemiş kapanış (`from_yahoo`).
+
+    Bitiş bugünden önceyse sonraki bölünmeler tabloda yoktur: bütün bölünme geçmişi ayrıca okunur (bir istek daha).
+    Okunamazsa ham kapanış boş bırakılır (yanlış değer yazılmaz).
+    """
     import yfinance as yf
 
     df = yf.download(ticker, start=start, end=end, auto_adjust=False, actions=True, progress=False)
-    return from_yahoo(df)
+    splits = None
+    if pd.Timestamp(end) <= pd.Timestamp.now().normalize():
+        try:
+            splits = yf.Ticker(ticker).splits
+        except Exception:  # bölünme geçmişi alınamadı: ham kapanış bilinmiyor
+            out = from_yahoo(df)
+            if RAW_CLOSE in out.columns:
+                out[RAW_CLOSE] = float("nan")
+            return out
+    return from_yahoo(df, splits)
 
 
-REQUIRED_COLUMNS = ["open", "high", "low", "close", "volume"]
-RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (11.12); kaynak vermezse boş
 
 
 def _normalize(raw: pd.DataFrame | None) -> pd.DataFrame:
@@ -171,9 +194,28 @@ def load_prices(
 
     cached = _read_cache_csv(cache_path) if cache_path.exists() else _normalize(None)
     coverage = _read_coverage(meta_path, cached)
-    if RAW_CLOSE not in cached.columns:
-        # 11.12 öncesi önbellek düzeltilmemiş kapanışı tutmuyor: sembol bir kez baştan indirilir.
-        cached, coverage = _normalize(None), None
+    if RAW_CLOSE not in cached.columns and coverage is not None:
+        # 11.12 öncesi önbellek düzeltilmemiş kapanışı tutmuyor: önbelleğin ve isteğin bütün aralığı bir kez baştan
+        # indirilir. İndirilemezse (ağ yok) istek önbellekteyse eski veri döner, yazılmaz; sonraki çağrı yeniden dener.
+        span_start, span_end = min(req_start, coverage[0]), max(req_end, coverage[1])
+        try:
+            fresh = _normalize(fetch(ticker, span_start.strftime("%Y-%m-%d"), span_end.strftime("%Y-%m-%d")))
+        except Exception:
+            if coverage[0] <= req_start and req_end <= coverage[1]:
+                old = cached.loc[(cached.index >= req_start) & (cached.index < req_end)].copy()
+                if old.empty:
+                    raise ValueError(f"{ticker} için veri boş döndü veya bulunamadı.") from None
+                return old
+            raise
+        if not fresh.empty:
+            cached, coverage = fresh, (span_start, span_end)
+            Path(cache_dir).mkdir(parents=True, exist_ok=True)
+            cached.to_csv(cache_path)
+            meta_path.write_text(json.dumps({"start": span_start.strftime("%Y-%m-%d"),
+                                             "end": span_end.strftime("%Y-%m-%d")}), encoding="utf-8")
+            cached = _read_cache_csv(cache_path)
+        else:
+            cached = cached.assign(**{RAW_CLOSE: float("nan")})
 
     parts = [cached]
     rescaled = False

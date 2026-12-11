@@ -90,12 +90,15 @@ class ProxyF:
     @property
     def raw_close(self):
         """Düzeltilmemiş kapanış (11.12): o gün işlem gören fiyat; "fiyat 100'ü geçerse" gibi seviye kuralları için.
-        Getiri ve göstergeler için f.close (temettü ve bölünmeye göre düzeltilmiş) kullanılır. Ham fiyatı olmayan
-        günlerde (eski önbellek, endeks) düzeltilmiş kapanış döner."""
+        Getiri ve göstergeler için f.close (temettü ve bölünmeye göre düzeltilmiş) kullanılır. Ham fiyatı hiç
+        olmayan veride (endeks, eski önbellek) düzeltilmiş kapanış döner."""
         close = self._df["close"]
         if "raw_close" not in self._df.columns:
             return close.rename("raw_close")
-        return self._df["raw_close"].astype(float).fillna(close).rename("raw_close")
+        # Boş günlerde ham/düzeltilmiş oranı en yakın günden taşınır (oran bölünmeler arasında sabite yakın):
+        # ham ve düzeltilmiş fiyat aynı seride karışıp sahte seviye sıçraması yapmaz.
+        ratio = (self._df["raw_close"].astype(float) / close).ffill().bfill().fillna(1.0)
+        return (close * ratio).rename("raw_close")
 
     # 08.12 çoklu zaman dilimi: f.haftalik.close, f.aylik.high … (en son biten haftanın/ayın değeri;
     # dönem bitmeden kullanılmaz, bkz. vela.indicators.timeframe)

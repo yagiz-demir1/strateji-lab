@@ -125,3 +125,62 @@ def test_clean_candles_keeps_raw_close_and_chart_json_unchanged():
     assert cleaned["raw_close"].iloc[[0, 2]].tolist() == [2.0, 6.0]
     assert len(cleaned) == 3  # ham fiyatı boş gün atılmaz
     assert set(candles_to_json(df)[0]) == {"time", "open", "high", "low", "close", "volume"}
+
+
+def test_from_yahoo_uses_full_split_history_for_past_windows():
+    # pencere 3 günde bitiyor; 2:1 bölünme penceredeki 4. günde, 3:1 bölünme pencereden SONRA (tabloda yok)
+    window = yahoo_frame().iloc[:3]
+    splits = pd.Series([2.0, 3.0], index=pd.to_datetime(["2024-01-04", "2024-06-03"]).tz_localize("America/New_York"))
+    out = from_yahoo(window, splits)
+    assert out["raw_close"].tolist() == [300.0, 306.0, 312.0]  # ×2 ×3
+
+
+def test_from_yahoo_missing_columns_left_for_normalize():
+    out = from_yahoo(pd.DataFrame({"Adj Close": [1.0]}, index=DAYS[:1]))
+    assert list(out.columns) == ["adj close"]
+    with pytest.raises(ValueError, match="eksik"):
+        load_prices("ZZZ", "2024-01-01", "2024-01-02", source=lambda *a: out, cache_dir=None)
+
+
+def legacy_cache(tmp_path, ticker="AAA"):
+    days = pd.bdate_range("2024-01-01", periods=10)
+    ohlcv(days, np.arange(10.0) + 10).to_csv(tmp_path / f"{ticker}.csv")
+    (tmp_path / f"{ticker}.json").write_text('{"start": "2024-01-01", "end": "2024-01-13"}', encoding="utf-8")
+    return days
+
+
+def test_migration_downloads_whole_cached_span(tmp_path):
+    days = legacy_cache(tmp_path)
+    calls = []
+
+    def source(ticker, start, end):
+        calls.append((start, end))
+        return ohlcv(days, np.arange(10.0) + 10).assign(raw_close=np.arange(10.0) + 20)
+
+    narrow = load_prices("AAA", "2024-01-08", "2024-01-10", source=source, cache_dir=str(tmp_path))
+    assert calls == [("2024-01-01", "2024-01-13")]  # isteğin değil önbelleğin bütün aralığı
+    assert len(narrow) == 2
+    load_prices("AAA", "2024-01-01", "2024-01-13", source=source, cache_dir=str(tmp_path))
+    assert len(calls) == 1
+
+
+def test_migration_offline_returns_old_cache(tmp_path):
+    legacy_cache(tmp_path)
+
+    def offline(ticker, start, end):
+        raise OSError("ağ yok")
+
+    old = load_prices("AAA", "2024-01-01", "2024-01-13", source=offline, cache_dir=str(tmp_path))
+    assert len(old) == 10 and "raw_close" not in old.columns
+    with pytest.raises(OSError):  # önbellekte olmayan aralık: hata eskisi gibi
+        load_prices("AAA", "2023-12-01", "2024-01-13", source=offline, cache_dir=str(tmp_path))
+
+
+def test_raw_close_gaps_use_nearest_ratio_and_weekly_keeps_raw():
+    from vela.indicators.timeframe import higher_bars
+    from vela.strategies.python_strategy import ProxyF
+    days = pd.bdate_range("2024-01-01", periods=10)
+    prices = ohlcv(days, np.full(10, 50.0)).assign(raw_close=[100.0, np.nan, 100.0] + [100.0] * 7)
+    assert ProxyF(prices).raw_close.tolist() == [100.0] * 10  # boş gün ×2 oranıyla, 50'ye düşmez
+    weekly = higher_bars(prices, "1w")
+    assert weekly["raw_close"].tolist() == [100.0, 100.0]

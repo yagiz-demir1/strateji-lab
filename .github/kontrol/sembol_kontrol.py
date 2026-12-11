@@ -161,6 +161,8 @@ def main() -> int:
 
     result = classify(rows, load_known(KNOWN_FILE), datetime.now(UTC).date())
     text = summary(rows, result)
+    if raw_problems:
+        text += "\n\n**Ham kapanış sorunları:**\n" + "\n".join(f"- {problem}" for problem in raw_problems) + "\n"
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
