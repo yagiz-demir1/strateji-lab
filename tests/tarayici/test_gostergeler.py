@@ -203,7 +203,7 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     app.page.fill("#gosterge-ara", "süper")  # Türkçe harf, büyük-küçük fark etmez
     assert menu_names(app) == ["supertrend"]
     app.page.fill("#gosterge-ara", "hacim")  # grup adı da aranır
-    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad"}  # 11.12: VWAP, A/D (G-171)
+    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad"}  # 11.12: VWAP, A/D (G-200)
     app.page.fill("#gosterge-ara", "ortalama")
     filtered = menu_names(app)
     assert "sma" in filtered and "ema" in filtered and "rsi" not in filtered
@@ -283,7 +283,7 @@ SECOND_PACK = ("vwap", "pivot", "bollinger_b", "bollinger_width", "chandelier", 
 
 
 def test_second_indicator_pack_is_in_the_menu_and_draws(app):
-    """11.12 (G-171): ikinci paket menüde; fiyat üstü (pivot) ve panel (sıkışma) göstergesi çizilir."""
+    """11.12 (G-200): ikinci paket menüde; fiyat üstü (pivot) ve panel (sıkışma) göstergesi çizilir."""
     app.open()
     app.page.click("#gostergeler")
     app.page.wait_for_selector("#gosterge-menusu", state="visible")

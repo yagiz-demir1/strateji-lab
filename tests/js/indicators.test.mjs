@@ -96,7 +96,7 @@ test('outputLabel: bilinen çıktılar Türkçe, diğerleri büyük harf', () =>
   assert.strictEqual(outputLabel('sma'), 'SMA');
 });
 
-test('11.12 (G-171): ikinci paketin etiketleri', () => {
+test('11.12 (G-200): ikinci paketin etiketleri', () => {
   assert.strictEqual(paramLabel('period'), 'Dönem (0 gün, 1 hafta, 2 ay, 3 yıl)');
   assert.strictEqual(paramLabel('k', 'squeeze'), 'Bollinger çarpanı');
   assert.strictEqual(paramLabel('mult', 'squeeze'), 'Keltner çarpanı');

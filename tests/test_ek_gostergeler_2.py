@@ -1,4 +1,4 @@
-"""11.12 (Yağız, G-171): ikinci gösterge paketi.
+"""11.12 (Yağız, G-200): ikinci gösterge paketi.
 
 VWAP, Pivot noktaları, Bollinger %B ve bant genişliği, Chandelier çıkışı, Sıkışma, Tarihsel oynaklık, KAMA, Z-skor,
 Doğrusal regresyon kanalı, A/D çizgisi. Her biri elle hesaplanabilen küçük örnekle denetlenir. Geleceğe bakmama

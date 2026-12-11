@@ -285,7 +285,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
-## [x] G-171: İkinci gösterge paketi: 10 gösterge (Yağız 11.12, "önerilen 10")
+## [x] G-200: İkinci gösterge paketi: 10 gösterge (Yağız 11.12, "önerilen 10")
 
 **Yapan:** Claude.
 

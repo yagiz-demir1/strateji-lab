@@ -72,7 +72,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const PARAM_LABELS = {
   window: 'Uzunluk', fast: 'Hızlı', slow: 'Yavaş', signal: 'Sinyal', k: 'Çarpan',
   d: 'D uzunluğu', atr_window: 'ATR uzunluğu', mult: 'Çarpan',
-  period: 'Dönem (0 gün, 1 hafta, 2 ay, 3 yıl)', annual: 'Yıldaki mum sayısı', // 11.12 (G-171)
+  period: 'Dönem (0 gün, 1 hafta, 2 ay, 3 yıl)', annual: 'Yıldaki mum sayısı', // 11.12 (G-200)
 };
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
 const PARAM_LABELS_BY_INDICATOR = {
@@ -131,7 +131,7 @@ const OUTPUT_LABELS = {
   k: '%K', d: '%D', williams_r: 'Williams %R', plus_di: '+DI', minus_di: '−DI',
   tenkan: 'Tenkan', kijun: 'Kijun', senkou_a: 'Senkou A', senkou_b: 'Senkou B',
 };
-// 11.12 (G-171): kısa çıktı adları sadece kendi göstergesinde Türkçeleşir (kendi göstergelerindeki `p` aynen kalır).
+// 11.12 (G-200): kısa çıktı adları sadece kendi göstergesinde Türkçeleşir (kendi göstergelerindeki `p` aynen kalır).
 const OUTPUT_LABELS_BY_INDICATOR = {
   pivot: { p: 'Pivot', r1: 'R1', r2: 'R2', s1: 'S1', s2: 'S2' },
   chandelier: { long: 'Uzun stop', short: 'Kısa stop' },
@@ -148,6 +148,6 @@ export function outputLabel(output, indicatorName = '') {
   return OUTPUT_LABELS_BY_INDICATOR[indicatorName]?.[output] ?? OUTPUT_LABELS[output] ?? output.toUpperCase();
 }
 
-/** 11.12 (G-171): dönem içinde sabit kalan göstergeler basamaklı çizilir. */
+/** 11.12 (G-200): dönem içinde sabit kalan göstergeler basamaklı çizilir. */
 export const STEP_INDICATORS = new Set(['pivot']);
 

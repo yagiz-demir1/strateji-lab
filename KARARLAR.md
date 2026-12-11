@@ -1107,7 +1107,7 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - `temperature` gönderilmez (önceden 0,9). Neden: Google, Gemini 3 modellerinde varsayılan 1,0'ı öneriyor; düşük değer döngüye girme ve kalite kaybı yapabiliyor (ai.google.dev, Gemini 3 belgesi).
 - Model doğrulama/ileri test sonucunu yine görmez; yeni gördükleri sadece ret nedenleri, n < 30 işareti ve konu sayıları.
 
-## 2026-12-11 · İkinci gösterge paketi: dönem sayı kodu, geleceğe bakanlar yok (G-171)
+## 2026-12-11 · İkinci gösterge paketi: dönem sayı kodu, geleceğe bakanlar yok (G-200)
 
 - VWAP ve Pivot'un dönemi sayı kodudur (0 gün, 1 hafta, 2 ay, 3 yıl; varsayılan 1). Neden: ayar penceresi, `/api/indicator` ve formül dili sadece sayı parametre alır; seçenek listesi üç yeri birden değiştirirdi. Etiket kodları açıklar.
 - Pivot takvimde hemen önceki dönemin değerlerini kullanır; verideki ilk dönem (yarım olabilir) ve arada mumsuz dönem varsa değer boştur. VWAP dönem içinde birikir. İkisi de kesilmiş veride aynı sonucu verir.

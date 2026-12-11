@@ -205,7 +205,7 @@ export function setCustomEditorOpener(open) {
 }
 
 // 08.12 (Yağız): menü gruplu; "Kendin yap" en üstte, altında arama kutusu. Yeni gösterge buraya da eklenir.
-// 11.12 (G-171): ikinci paket gruplara dağıtıldı; pivot için "Destek ve direnç" grubu.
+// 11.12 (G-200): ikinci paket gruplara dağıtıldı; pivot için "Destek ve direnç" grubu.
 const GROUPS = [
   ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma', 'kama']],
   ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg']],

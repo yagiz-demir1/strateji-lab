@@ -198,7 +198,7 @@ def supertrend(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 
     return pd.Series(result, index=close.index)
 
 
-# --- 11.12 (Yağız, G-171): ikinci paket ------------------------------------------------------------------
+# --- 11.12 (Yağız, G-200): ikinci paket ------------------------------------------------------------------
 # VWAP, Pivot, Bollinger %B ve bant genişliği, Chandelier çıkışı, Sıkışma, Tarihsel oynaklık, KAMA, Z-skor,
 # Doğrusal regresyon kanalı, A/D çizgisi. Hepsi sadece geçmiş mumlara bakar.
 

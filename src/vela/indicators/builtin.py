@@ -277,7 +277,7 @@ register(IndicatorDef(
     title="Standart Sapma"))
 
 
-# --- 11.12 (Yağız, G-171): ikinci paket -----------------------------------------------------------------
+# --- 11.12 (Yağız, G-200): ikinci paket -----------------------------------------------------------------
 
 _PERIOD = {"type": "int", "min": 0, "max": 3, "step": 1, "default": 1}  # 0 gün, 1 hafta, 2 ay, 3 yıl
 _FLOAT = lambda default, least=0.1, most=10.0: {  # noqa: E731
