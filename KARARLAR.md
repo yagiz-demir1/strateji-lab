@@ -1215,3 +1215,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Vela.exe'nin penceresi pywebview ile açılır; pywebview varsayılan olarak gizli modda çalışır (`private_mode=True`): localStorage her kapanışta silinir. Rehber bu yüzden her açılışta çıkıyordu.
 - Rehber bilgisi `veri/rehber.json`'a yazılır (masaüstünde `%LOCALAPPDATA%\Vela\veri`). pywebview belgeleri de önemli ayarlar için Python tarafında dosyayı önerir; `private_mode=False` port değişince (8000–8010) yine kaybeder.
 - Aynı sorun diğer `vela.*` ayarlarını (tema, dil, saat…) da etkiler; ayrı görev olarak önerildi.
+
+## 2026-12-11 · Hayatta kalma yanılgısı ölçüldü; uyarı sayıyla (G-360)
+
+- **Ölçüm:** vela-veri `claude/project-thread-kf4iwv` dalı, `olcum/hayatta_kalma.py`. S&P 500, 2006–2025, günlük eşit ağırlık, Yahoo fiyatları; geçmiş üyeler github.com/fja05680/sp500 (MIT). Bugünkü 503 üye: yıllık %16,5, Sharpe 0,84. O gün üye olanlar (976 sembolün 660'ının verisi var, üye-gün kapsaması %76): %11,6, 0,62. Gerçek eşit ağırlıklı fon RSP: %9,7. 200 günlük ortalama stratejisi %8,9'a karşı %6,1. Her 5 yıllık dilimde 4–6 puan.
+- **Karar:** Uyarı "yılda ~5–7 puan" yazar (alt sınır ölçülen 4,9; üst sınır fona göre 6,8). "Al-tut'a göre fark daha güvenilir" cümlesi kaldırıldı: fark da ~2 puan saptı.
+- **Neden S&P 500:** ücretsiz ve günlük geçmiş üyelik sadece burada var. BIST, FTSE, Nikkei, NASDAQ-100, S&P 100 için bulunamadı; Borsa İstanbul sitesi GitHub sunucusundan bağlantıyı kesiyor.
+- **Sınır:** Yahoo batmış ve satın alınmış şirketlerin çoğunun fiyatını tutmuyor; tam düzeltme ücretli veri ister.

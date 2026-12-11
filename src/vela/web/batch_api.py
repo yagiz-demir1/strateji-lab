@@ -170,6 +170,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         # G-111: her sembol kendi ölçüm serisiyle (USD çevrimi, açılış fiyatı). Çevrilemeyen sembol hata listesine girer.
         errors = dict(result.get("errors") or {})
         notes: list[str] = []
+        survivorship = None  # G-360: hayatta kalma uyarısı sayfada ayrı kutuda gösterilir
         rows, measured_frames = [], {}
         inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
         real_missing: list[tuple[str, str]] = []
@@ -233,6 +234,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             first_day = min(frame.index[0] for frame in development.values())
             if (text := membership.survivorship_note(body.universe, first_day)):
                 notes.append(text)
+                survivorship = text
         if blocked:
             notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
                          "kısa pozisyon nakitte beklendi.")
@@ -340,6 +342,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "errors": errors,
             "assumptions": body.assumptions.model_dump(),
             "notes": notes,
+            "survivorship": survivorship,
             "history_id": history_id,
             "risk": risk_summary(body.risk, {"trades": risk_info["trades"], "stops": risk_info["stops"],
                                              "avg_size": statistics.mean(risk_info["sizes"]) if risk_info["sizes"] else None},
