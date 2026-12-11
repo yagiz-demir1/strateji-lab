@@ -1216,3 +1216,18 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Kayma en az piyasanın eski sabit değeri: büyük hissede sonuç değişmez, model sadece cezayı artırır (tutucu). Tavan 300 bps. Hacim dolara çevrilir (TL enflasyonu nominal hacmi şişirmesin); Yahoo Londra fiyatı peni olduğu için 100'e bölünür.
 - Sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil). Seçenek ayrı ("liquidity"); varsayılan "market" kaldı: Yağız seçerse varsayılan yapılabilir.
 - Bilinen sınır: düzeltilmiş kapanış × hacim eski yıllarda dolar hacmini temettü oranı kadar düşük gösterir (kayma biraz yüksek çıkar); kendi emrinin fiyat etkisi yok.
+
+
+## 2026-12-11 · Rehberin "görüldü" bilgisi dosyada (G-275)
+
+- Vela.exe'nin penceresi pywebview ile açılır; pywebview varsayılan olarak gizli modda çalışır (`private_mode=True`): localStorage her kapanışta silinir. Rehber bu yüzden her açılışta çıkıyordu.
+- Rehber bilgisi `veri/rehber.json`'a yazılır (masaüstünde `%LOCALAPPDATA%\Vela\veri`). pywebview belgeleri de önemli ayarlar için Python tarafında dosyayı önerir; `private_mode=False` port değişince (8000–8010) yine kaybeder.
+- Aynı sorun diğer `vela.*` ayarlarını (tema, dil, saat…) da etkiler; ayrı görev olarak önerildi.
+
+## 2026-12-11 · Endekse göre göreli güç: endeks verisi ve zamanlama (G-231)
+
+- Göstergeye sadece mumlar gelir; endeks mumları istek başına verilen okuyucudan (`relative.use_loader`, `contextvars`) okunur. Neden: gösterge API'si ve formül dili değişmeden ikinci sembol okunabilsin; paralel isteklerde okuyucu karışmasın.
+- Okuyucu şimdilik sadece grafik isteğinde (`/api/indicator`) var; strateji kodu ayrı süreçte çalıştığı için orada değer boş kalırdı. Bu yüzden kural kurucuda gizli (`CHART_ONLY_INDICATORS`), başka zaman dilimi seçilemez (400). Strateji testi G-233.
+- Endeks verisi en çok 5 mum ileri taşınır (tatil); daha eskiyse değer boş (indirme yarım kalmışsa donmuş endeksle yanlış çizgi çıkmasın).
+- Endeks hisseyle aynı saat dilimindeyse aynı günün kapanışı, değilse bir önceki mumun kapanışı kullanılır (BIST hissesi + S&P 500: S&P aynı gün daha geç kapanır; yoksa geleceğe bakardı). Bilerek temkinli: önce kapanan endekste de (ABD hissesi + BIST 100) bir mum geriden gelir; haftalık grafikte bir hafta.
+- `window` 0: ortalama yok, ham oran × 100 (görevdeki "isteğe bağlı oran ortalaması"). Varsayılan Mansfield (50): ham oran (ör. 0,03) okunmuyor; 0 çizgisi "endeksten iyi/kötü".

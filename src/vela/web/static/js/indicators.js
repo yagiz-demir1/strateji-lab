@@ -81,6 +81,9 @@ const PARAM_LABELS_BY_INDICATOR = {
   squeeze: { k: 'Bollinger çarpanı', mult: 'Keltner çarpanı' },
   coppock: { long: 'Uzun ROC', short: 'Kısa ROC', window: 'WMA uzunluğu' }, // 11.12 (G-230)
   crsi: { window: 'RSI uzunluğu', streak: 'Seri RSI uzunluğu', rank: 'Sıra penceresi' },
+  // 11.12 (G-231): endeks sayı koduyla seçilir
+  goreli_guc: { endeks: 'Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)',
+    window: 'Ortalama uzunluğu' },
 };
 
 /** Parametre anahtarının Türkçe adı; bilinmeyen anahtar aynen döner. */
@@ -156,6 +159,7 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   crsi: { crsi: 'Connors RSI' },
   ultimate: { ultimate: 'Ultimate' },
   mcginley: { mcginley: 'McGinley' },
+  goreli_guc: { goreli_guc: 'Göreli güç %' }, // 11.12 (G-231)
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */
@@ -166,3 +170,5 @@ export function outputLabel(output, indicatorName = '') {
 /** 11.12 (G-200): dönem içinde sabit kalan göstergeler basamaklı çizilir. */
 export const STEP_INDICATORS = new Set(['pivot']);
 
+/** 11.12 (G-231): sadece grafikte hesaplanan göstergeler (endeks mumları strateji testine henüz gitmiyor, G-233). */
+export const CHART_ONLY_INDICATORS = new Set(['goreli_guc']);
