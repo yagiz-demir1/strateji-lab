@@ -7,6 +7,7 @@
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
 <script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = t === 'acik' || (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches) ? 'acik' : 'koyu'; } catch { document.documentElement.dataset.tema = 'koyu'; }</script>
+<script>/* G-160: English seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir) */ try { if (localStorage.getItem('vela.dil') === 'en') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
 <script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
@@ -201,13 +202,28 @@
         <div class="kod-kolonu">
           <div class="kod-araclari">
             <div class="menulu-dugme">
-              <button type="button" id="hazir-stratejiler" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Klasik bir stratejiyi editöre yaz">Hazır stratejiler ▾</button>
+              <button type="button" id="hazir-stratejiler" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Klasik bir stratejiyi seç; sayılarını kod yazmadan değiştir">Hazır stratejiler ▾</button>
               <div id="hazir-menusu" class="menu" role="menu"></div>
             </div>
             <button type="button" id="kural-kurucu" class="dugme kucuk-dugme" title="Kod yazmadan, göstergelerden giriş ve çıkış kuralı kur">Kural kurucu…</button>
             <span class="bosluk"></span>
             <span class="soluk-not kod-ipucu">Editöre yazılan kod Ctrl+Z ile geri alınır.</span>
           </div>
+          <form id="sablon-formu" class="sablon-formu" novalidate hidden aria-labelledby="sablon-basligi">
+            <div class="sablon-ust">
+              <strong id="sablon-basligi"></strong>
+              <span class="bosluk"></span>
+              <button type="button" id="sablon-kapat" class="dugme kucuk-dugme" aria-label="Parametre formunu kapat" title="Formu kapat (kod editörde kalır)">×</button>
+            </div>
+            <p id="sablon-aciklama" class="sablon-not"></p>
+            <p id="sablon-zayif" class="sablon-not soluk-not"></p>
+            <div class="sablon-satir">
+              <span id="sablon-parametreleri" class="sablon-parametreleri"></span>
+              <button type="submit" id="sablon-uygula" class="dugme kucuk-dugme" title="Sayıları editördeki koda yaz">Uygula</button>
+              <button type="button" id="sablon-test-et" class="dugme kucuk-dugme birincil" title="Sayıları koda yaz ve test et">▶ Uygula ve test et</button>
+            </div>
+            <p id="sablon-hata" class="pencere-hata" role="alert"></p>
+          </form>
           <textarea id="strateji-kodu" class="kod-alani" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Python stratejisi"></textarea>
         </div>
         <div class="ozet-kolonu">
@@ -604,6 +620,12 @@
         <button type="button" id="nd-ters" class="dugme">Sebebini ara</button>
       </div>
       <div id="nd-ters-sonuc"></div>
+      <div class="nd-satir">
+        <span class="etiket">Ortak neden var mı?</span>
+        <label class="takvim-suzgec" title="Gemini sadece zinciri ve notu görür, sonuçları görmez; en çok 3 aday önerir"><input type="checkbox" id="nd-ortak-gemini"> Gemini aday önersin</label>
+        <button type="button" id="nd-ortak" class="dugme">Ortak nedeni kontrol et</button>
+      </div>
+      <div id="nd-ortak-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="arama" hidden>
       <div class="nd-satir">
@@ -652,6 +674,8 @@
       <div id="nd-sert-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="kayit" hidden>
+      <span class="kucuk-baslik">YZ karnesi (kaynağa göre)</span>
+      <div id="nd-karne"></div>
       <span class="kucuk-baslik">Denemeler (şans düzeltmesiyle)</span>
       <div id="nd-denemeler"></div>
       <span class="kucuk-baslik">İleri test kaydı (Gemini önerileri)</span>
@@ -672,6 +696,25 @@
     <p class="soluk-not">Stratejilerin sinyali her gün o gün bilinen fiyatla kaydedilir ve sonradan değiştirilmez. Geriye dönük testten farkı: geçmişe bakarak ayar yapılamaz, sonuç gerçek zamanlıdır. Emir gönderilmez.</p>
   </div>
   <div class="aday-kolonu">
+    <!-- G-171: ileri test karnesi (kağıt işlem + sabit stratejiler + nedensellik zincirleri, belirsizliğiyle) -->
+    <div id="karne" class="karne">
+      <span class="kucuk-baslik">Karne: gerçek zamanlı sonuçlar</span>
+      <div id="karne-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+      <div class="tablo-cercevesi">
+        <table id="karne-stratejiler" class="veri-tablosu aday-tablosu piyasa-tablosu">
+          <thead><tr><th>Strateji</th><th>Kaynak</th><th title="Getirisi kaydedilen işlem günü; 3 ay ≈ 63 iş günü">Gün (3 ay)</th><th>Getiri</th><th>Al-tut</th><th>Fark</th><th title="Günlük farkın ortalaması × 252, güven aralığıyla">Yıllık fark (aralık)</th><th title="Pozisyonda geçen günlerin kazandıran oranı, %95 aralık; n: sembol × gün">İsabet</th><th>Hüküm</th></tr></thead>
+          <tbody><tr><td class="soluk-not" colspan="9">Yükleniyor…</td></tr></tbody>
+        </table>
+      </div>
+      <span class="kucuk-baslik">Nedensellik zincirleri: kayıttan sonraki olaylar</span>
+      <div class="tablo-cercevesi">
+        <table id="karne-zincirler" class="veri-tablosu aday-tablosu piyasa-tablosu">
+          <thead><tr><th>Kaynak</th><th>Kayıt</th><th>Tutuyor</th><th>Tutmuyor</th><th title="Kayıttan sonra yeterli olay (30) birikmedi">Bekliyor</th><th title="Hükmü verilmiş kayıtlarda tutuyor oranı, %95 aralık">Tutma oranı</th><th title="Hiç ilişki yokken tesadüfen tutuyor denme oranı">Şansla</th></tr></thead>
+          <tbody><tr><td class="soluk-not" colspan="7">Yükleniyor…</td></tr></tbody>
+        </table>
+      </div>
+      <ul id="karne-notlar" class="soluk-not karne-notlar"></ul>
+    </div>
     <span class="kucuk-baslik">Kağıt işlem: kendi stratejilerin</span>
     <p class="soluk-not">Kayıtlı bir stratejiyi bir sembolde ya da listede takibe al. Program açıkken her gün piyasa kapandıktan sonra sinyal ve kapanış fiyatı kaydedilir; aynı dönemin backtestiyle karşılaştırılır. Gerçek paradan önce 1–3 ay izlemek iyi olur.</p>
     <form id="kagit-formu" class="alarm-formu" novalidate>
@@ -737,7 +780,7 @@
   </div>
 </section>
 
-<!-- G-181: ilk açılış rehberi (sayfayı kilitlemeyen kart; vurgulanan öğe kart açıkken denenebilir). -->
+<!-- G-201: ilk açılış rehberi (sayfayı kilitlemeyen kart; vurgulanan öğe kart açıkken denenebilir). -->
 <section id="rehber" class="rehber" role="dialog" aria-labelledby="rehber-baslik" aria-describedby="rehber-metin" hidden>
   <div class="rehber-ust"><span id="rehber-adim" class="soluk-not"></span><span class="bosluk"></span><button type="button" id="rehber-gec" class="dugme kucuk-dugme" title="Rehberi kapat; Ayarlar → Rehber'den yeniden açılır">Geç</button></div>
   <h2 id="rehber-baslik"></h2>
@@ -753,7 +796,7 @@
     <!-- 10.12 (Yağız): satır satır liste; satıra basınca bölümü açılır, "‹" listeye döner. -->
     <div id="ayarlar-liste" class="ayar-liste">
       <button type="button" class="ayar-oge" data-bolum="tema"><span class="ayar-ad">Tema</span><span class="ayar-deger" id="ayarlar-deger-tema"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
-      <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil">Türkçe</span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil" translate="no"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
@@ -768,9 +811,7 @@
     </section>
     <section class="ayar-icerik" data-bolum="dil" data-baslik="Dil" hidden>
       <label class="ayar-satiri genis">Dil
-        <select id="ayarlar-dil">
-          <option value="tr" selected>Türkçe</option>
-          <option value="en" disabled>English (yakında)</option>
+        <select id="ayarlar-dil" translate="no">
         </select>
       </label>
     </section>

@@ -118,6 +118,12 @@ def get_symbol(symbol: str, path: str | Path | None = None) -> dict:
     return _copy_row(row)
 
 
+def display_name(symbol: str, path: str | Path | None = None) -> str:
+    """Ekranda gösterilecek ad: listedeki şirket adı; sembol listede yoksa sembolün kendisi."""
+    row = _cached(path)[1].get(symbol)
+    return symbol if row is None else str(row["name"])
+
+
 def select_symbols(
     index: str | None = None,
     exchange: str | None = None,

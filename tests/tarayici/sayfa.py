@@ -9,7 +9,7 @@ PAGE_SIZE = {"width": 1440, "height": 900}
 # başarısız bir denemesi bu yüzden 28 dakika sürdü).
 DEFAULT_TIMEOUT = 10_000
 
-# G-181: ilk açılış rehberi görülmüş sayılır; yoksa her yeni tarayıcı bağlamında açılır ve testlerin tıkladığı
+# G-201: ilk açılış rehberi görülmüş sayılır; yoksa her yeni tarayıcı bağlamında açılır ve testlerin tıkladığı
 # öğelerin üstünde durur. Rehberin kendi testi bu betiği eklemez (`fresh_app`).
 GUIDE_SEEN_SCRIPT = "try { localStorage.setItem('vela.rehber', 'goruldu'); } catch (e) {}"
 

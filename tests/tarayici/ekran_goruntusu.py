@@ -39,7 +39,7 @@ def capture(out_dir: Path) -> tuple[list[Path], list[str]]:
         browser = launch_browser(playwright)
         try:
             context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR", device_scale_factor=1)
-            context.add_init_script(GUIDE_SEEN_SCRIPT)  # G-181: rehber ekranın önünde durmasın
+            context.add_init_script(GUIDE_SEEN_SCRIPT)  # G-201: rehber ekranın önünde durmasın
             for name, address in SCREENS.items():
                 # Her ekran yeni sayfada: aynı sayfada sadece # kısmı değişince uygulama yeniden yüklenmez
                 # (01.12: finansallar.png grafiği gösteriyordu).

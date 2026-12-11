@@ -285,7 +285,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
-## [x] G-181: İlk açılış rehberi (Yağız 11.12)
+## [x] G-201: İlk açılış rehberi (Yağız 11.12)
 
 **Yapan:** Claude.
 
@@ -300,6 +300,93 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/app.js,js/guide.js}`, `tests/tarayici/{conftest.py,sayfa.py,ekran_goruntusu.py,test_ayarlar.py,test_ilk_acilis_rehberi.py}`
 
 **Kapsam dışı:** Örnek veriyle otomatik test çalıştırma; İngilizce metin (G-160 çevirisiyle gelir).
+## [x] G-200: Hazır strateji şablonları: 13 şablon, gruplar, kod yazmadan parametre formu (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Kod bilmeyen kullanıcı hazır bir stratejiyi seçip sayılarını formdan değiştirerek test edebilsin.
+
+**Bitme şartı (test):** (`tests/test_templates.py`, `tests/test_builder_api.py`, `tests/tarayici/test_strateji_kurma.py`)
+- 13 şablon (5 eski + EMA kesişimi, Supertrend, ADX trend filtresi, Parabolik SAR, Bollinger dönüşü, Stokastik dönüşü, Donchian kırılımı, Keltner kırılımı); ilk beşi yerleşik stratejiyle aynı pozisyonları verir
+- Her şablonun grubu (Trend takibi, Ortalamaya dönüş, Momentum, Kırılım), "nasıl çalışır" ve "zayıf yanı" metni, parametre tanımları var; tanımlar koddaki sözlükle aynı
+- Her şablon örnek veride hem içeride hem nakitte gün verir; gelecek sızıntısı yok
+- `render_code(key, values)` yeni sayıları koda yazar; sınır dışı, bilinmeyen parametre ve bozuk sıra (ör. kısa ≥ uzun) Türkçe hata; `POST /api/strategy/template-code`
+- Menü gruplu; şablon seçilince editörün üstünde form açılır; "Uygula ve test et" kodu yeni sayılarla yazıp testi çalıştırır; sınır dışı değer formda hata verir
+- Metinlerde "tavsiye", "garanti", "al/sat sinyali" yok
+
+**Dokunulacak dosyalar:** `src/vela/strategies/templates.py`, `src/vela/web/builder_api.py`, `src/vela/web/static/{index.html,css/app.css,js/api.js,js/strategy.js,js/strategy-builder.js}`, testler
+
+**Kapsam dışı:** Kısa yönlü şablonlar; kural kurucunun değişmesi; ilk açılış rehberi (G-201).
+## [x] G-173: Nedensellik ortak neden kontrolü (Yağız 11.12)
+
+**Hedef:** Bir zincir için "bunu aslında ortak bir üçüncü neden mi üretiyor?" sorusu ölçülsün: adayın sert günleri çıkarılınca bağ sürüyor mu; adayları istenirse Gemini önersin (sonuç görmeden).
+
+**Bitme şartı (test):** (`tests/test_causal_confound.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- Ortak şokun ürettiği sahte zincirde hüküm "ortak neden olabilir"; gerçek zincir ilgisiz adayla "ilişki sürüyor"
+- Sadece olay azaldığı için "ortak neden" denmez: fark temiz olaylarda en az yarı kalırsa "ilişki sürüyor"; yarıdan çok düşer ve adaylı olaylarda yol anlamlı sıksa (Fisher, α / (k+1)) "ortak neden olabilir", değilse "belirsiz"; hepsi birlikte de ayrıca ölçülür
+- Seyrek değişen seri her günü sert saymaz; 7'den fazla aday ölçülmez ve bildirilir
+- Olay 30'dan azsa "yetersiz"; zincir anlamlı değilse "zincir anlamlı değil"
+- Aday bayrağı sadece o gün ve önceki gün hareketinden (ileriye bakmaz); `run_chain(exclude=…)` taban oranı değiştirmez
+- Varsayılan adaylar (S&P 500, VIX, DXY, ABD 10Y) tabloda olan ve zincirde olmayanlar
+- Gemini önerisi listedeki sütunlarla, en çok 3, gerekçeli; istemde sonuç yok; kontrol deneme kaydına girmez
+- `POST /api/causal/confound` bulma ve doğrulama dönemini ayrı döndürür; zincir sekmesinde "Ortak nedeni kontrol et" düğmesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/{confound.py (yeni),chain.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/api.js,js/causal.js}`, testler
+
+**Kapsam dışı:** Ortak nedenin zincire eklenmesi ya da tarifin değiştirilmesi; kısmi korelasyon / regresyon modelleri.
+## [x] G-171: İleri test karnesi (Yağız 11.12)
+
+**Hedef:** İleri test sayfasının üstünde kağıt işlemlerin, GitHub'daki sabit stratejilerin ve nedensellik zincirlerinin gerçek zamanlı sonucu tek tabloda, belirsizliğiyle görünsün (Faz 6: "en az 3–6 ay" kanıt).
+
+**Bitme şartı (test):** (`tests/test_scorecard.py`, `tests/tarayici/test_karne.py`)
+- 63 iş gününden kısa kayıt "erken" kalır; 3 ve 6 aylık ilerleme yazılır
+- Al-tut'tan belirgin iyi/kötü giden ayrılır, farksız olan "belirsiz"; al-tut'un kendisi hiç iyi/kötü değildir
+- Hüküm alan satır sayısı arttıkça aralık genişler (Bonferroni); rastgele stratejide en az bir şans hükmü ≤ %8 (200 deneme × 5 satır)
+- Kağıt satırı getirisi `paper.summary` ile, sabit strateji satırı `/api/forward` özetiyle aynı; isabet sadece pozisyondaki günlerden, Wilson aralığıyla
+- Zincirler kaynağa göre sayılır, tutma oranı şans oranının (α/2) yanında; tablo kurulmadıysa ne yapılacağı yazar
+
+**Dokunulacak dosyalar:** `src/vela/forward/scorecard.py` (yeni), `src/vela/web/scorecard_api.py` (yeni), `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/api.js,js/forward.js,js/paper.js,js/scorecard.js}`, testler
+
+**Kapsam dışı:** `causal/*` dosyaları (nedensellik YZ karnesi G-169 ayrı); backtestle tutarlılık (kağıt ayrıntısında zaten var); karneyi dışa aktarma.
+## [x] G-181: Vela.exe'yi küçültmek: DuckDB çıkar, pyarrow'un sadece Parquet parçaları (Yağız 11.12)
+
+**Hedef:** Vela.exe'nin açılınca diske açtığı 237 MB'tan kullanılmayan parçalar çıksın: DuckDB (45 MB; tek kullanan `store.query`, uygulama çağırmıyordu) ve pyarrow'un Flight, S3/GCS/Azure/HDFS, ORC, C++ başlık ve `.lib` dosyaları (~35 MB). Ekranda hiçbir şey değişmez.
+
+**Bitme şartı (test):** (`tests/test_masaustu.py`, `tests/test_store.py`)
+- Derleme betiği `duckdb`'yi dışarıda bırakır ve `araclar/pyinstaller_hooks` kancasını verir
+- Kanca Flight/S3/ORC/başlık/`.lib` dosyalarını almaz; Parquet, dataset, fs, compute parçalarını alır
+- Kancanın almadığı modüller ve duckdb engellenince web uygulaması açılır ve Parquet yazıp okur
+- `Vela.exe --test` Parquet yazıp okuyamazsa başarısız olur (Windows derlemesi denetler)
+
+**Dokunulacak dosyalar:** `araclar/{exe_olustur.py,pyinstaller_hooks/hook-pyarrow.py (yeni)}`, `src/vela/web/masaustu.py`, `src/vela/data/store.py`, `requirements.txt`, testler
+
+**Kapsam dışı:** Açılış süresinin kendisi (onefile yapısı), veri hattı, gece hazırlığı.
+## [x] G-172: Nedensellik YZ karnesi (Yağız 11.12)
+
+**Hedef:** Kayıt bölümünde kaynağa göre (Gemini, tarama, senin zincirin) kaç denemenin şans düzeltmesinden geçtiği, doğrulamada ve ileri testte tuttuğu görünsün; "Gemini taramadan iyi mi" sorusu sayıyla cevaplansın.
+
+**Bitme şartı (test):** (`tests/test_causal_scorecard.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- Her kaynak için: ölçülen zincir, ölçülemeyen (n < 30), taramanın taradığı tek adımlı aday sayısı (ayrı), düzeltmeden geçen ve oranı, bugün "destekleniyor" olan, ileri test durum sayıları
+- Gemini ile tarama karşılaştırması tek yönlü Fisher testiyle; iki kaynakta da en az 20 ölçülen deneme yoksa karşılaştırma yapılmaz ve nedeni yazılır
+- Kaynak bilinmeyen satır "diğer" sayılır; boş kayıtta bütün sayılar 0
+- `GET /api/causal/scorecard` karneyi döndürür (tablo yoksa `forward_available: false`); Kayıt bölümünde karne tablosu görünür, ileri test ikinci kez ölçülmez
+
+**Dokunulacak dosyalar:** `src/vela/causal/scorecard.py` (yeni), `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/api.js,js/causal.js}`, testler
+
+**Kapsam dışı:** Doğrulama/ileri test sonucunu modele göstermek; ortak neden kontrolü (G-173); deneme kaydının biçimi.
+
+## [x] G-180: Kullanılmayan kodu silmek ve ad kopyalarını birleştirmek (Yağız 11.12)
+
+**Hedef:** Uygulamanın, iş akışlarının ve betiklerin hiç kullanmadığı, sadece kendi testlerinin çağırdığı kod silinsin; aynı işi yapan kopyalar tek fonksiyonda toplansın. Ekranda hiçbir şey değişmez.
+
+**Bitme şartı (test):** (`tests/test_olu_kod.py`, `tests/test_symbols.py`)
+- Her `src/vela` modülüne bir giriş noktasından (`vela.web`, iş akışlarının `python -m` modülleri, `.github` betikleri…) ulaşılır
+- En üst düzeydeki her fonksiyon/sınıf `src/` kodunda ya da iş akışı/betiklerde kullanılır; istisnalar `IZINLI`'de nedeniyle
+- `display_name`: listedeki ad, listede yoksa sembolün kendisi
+
+**Dokunulacak dosyalar:** `src/vela/{validation/sweep.py (silinir),validation/walkforward.py,ui/workshop.py,ui/watchlists.py,forward/paper.py,indicators/formula.py,strategies/rules.py,strategies/builtin.py,engine/portfolio.py,data/macro.py,data/symbols.py,web/batch_api.py,web/status_api.py,web/forward_api.py}`, silinen kodun testleri, `tests/test_olu_kod.py` (yeni)
+
+**Kapsam dışı:** Nedensellik (`causal/*`), veri hattı, gece hazırlığı, arşivler, iş akışları; `ui/compare.py` (gerçek veri iş akışı kullanıyor).
 
 ## [x] G-168: Gemini nedensellik önerisinde geri bildirim ve zorunlu JSON (Yağız 11.12)
 
@@ -437,15 +524,55 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Metinlerin çevirisi (G-160), başka ayarlar (tema, veri güncelleme, saat, hakkında: G-161…G-164).
 
-## [ ] G-160: Arayüzü İngilizceye çevirme (taslak, Yağız 10.12: diller Türkçe + İngilizce; ajan almaz, parçalara bölünecek)
+## [ ] G-160: Arayüzü İngilizceye çevirme (Yağız 10.12: diller Türkçe + İngilizce; 11.12 "ayarlardan İngilizce yapalım")
 
-**Hedef:** Ayarlar → Dil'den English seçilince arayüz metinleri İngilizce görünsün; seçim saklansın.
+**Hedef:** Ayarlar → Dil'den English seçilince arayüz metinleri İngilizce görünsün; seçim saklansın. Dört parça (G-160a…d); yöntem `KARARLAR.md` (11.12).
 
-**Bitme şartı (test):** Parçalara bölünürken yazılacak. Kabaca: `index.html` (~900 satır), JS metinleri (~560), sunucu mesajları (~340); 4–6 öneri.
+**Kapsam dışı:** Üçüncü bir dil; veri kaynaklarından gelen başlıklar (haber, bildirim), şirket adları ve kullanıcının yazdığı kod çevrilmez.
 
-**Dokunulacak dosyalar:** Bölünürken belirlenecek.
+## [x] G-160a: Çeviri altyapısı, dil seçimi, ana ekran ve Ayarlar
 
-**Kapsam dışı:** Üçüncü bir dil; veri kaynaklarından gelen başlıklar (haber, bildirim) çevrilmez.
+**Hedef:** `js/i18n.js` + `static/i18n/en.json`; English seçilebilir ve saklanır; index.html'nin bütün metinleri ve ana ekranın JS metinleri (grafik bilgisi, zaman dilimleri, listeler, göstergeler, çizimler, olay ve rejim işaretleri, varsayım özeti, Ayarlar) çevrili.
+
+**Bitme şartı (test):** (`tests/test_ceviri.py`, `tests/tarayici/test_dil.py`)
+- index.html'deki her görünen metin ve ipucu sözlükte; sözlükte tekrar eden anahtar ve Türkçe harfli çeviri yok; kalıp yer tutucuları tutarlı
+- Türkçe varsayılan; English seçilince sayfa yeniden yüklenir, İngilizce açılır, yeniden açılışta da İngilizce, Türkçeye dönülür
+- İngilizce ana ekranda (şirket adları hariç) Türkçe harfli yazı yok; mum bilgisi O H L C
+- Sonradan yazılan ve değişkenli metin çevrilir; sözlükte olmayan olduğu gibi kalır; "Açık" temada Light
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{index.html,i18n/en.json,js/i18n.js,js/app.js,js/settings.js,js/drawings.js,js/dom.js}`, testler
+
+**Kapsam dışı:** Strateji paneli sonuçları ve atölye sayfaları (G-160b), piyasa/takvim/finansallar/nedensellik (G-160c), sunucu mesajları ve sayı/tarih biçimi (G-160d).
+
+## [ ] G-160b: Strateji paneli ve atölye sayfalarının çevirisi
+
+**Hedef:** Strateji paneli (sonuç, toplu test, tarama, karma, karşılaştırma, durum, kayıtlılar, alarm, kural kurucu, kendi göstergen) ve atölye (sonuç geçmişi, ileri test, kağıt işlem, yapay zeka araştırması) İngilizcede Türkçe yazı göstermesin; grafik seri adları (Al-tut, Strateji) çevrilsin.
+
+**Bitme şartı (test):** `tests/tarayici/test_dil.py`: her sekme/sayfa İngilizcede açılıp örnek bir test çalıştırıldıktan sonra Türkçe harfli yazı kalmaz (şirket adları hariç).
+
+**Dokunulacak dosyalar:** `static/i18n/en.json`, gerekirse ilgili `js/strategy*.js`, `history.js`, `forward.js`, `paper.js`, `research.js` (sadece tuvale yazılan metinlerde `t()`), testler
+
+**Kapsam dışı:** G-160c, G-160d.
+
+## [ ] G-160c: Piyasa bakışı, takvim, finansallar, veri sağlığı ve nedensellik çevirisi
+
+**Hedef:** Bu sayfalar İngilizcede Türkçe yazı göstermesin (veriden gelen başlıklar ve şirket adları hariç).
+
+**Bitme şartı (test):** `tests/tarayici/test_dil.py`: her sayfa İngilizcede açılınca Türkçe harfli yazı kalmaz.
+
+**Dokunulacak dosyalar:** `static/i18n/en.json`, gerekirse ilgili `js/*.js` (tuval metinleri), testler
+
+**Kapsam dışı:** G-160d.
+
+## [ ] G-160d: Sunucu mesajları ve İngilizce sayı/tarih biçimi
+
+**Hedef:** Sunucudan gelen hata ve uyarı mesajları çevrilsin; İngilizcede sayılar 1,234.50 ve %4.8 → 4.8%, tarihler ve grafik ekseni İngilizce ay adlarıyla.
+
+**Bitme şartı (test):** `tests/test_ceviri.py`: sunucudaki kullanıcıya dönen mesajların sözlükte karşılığı; `tests/tarayici/test_dil.py`: İngilizcede fiyat ve yüzde biçimi, eksende İngilizce ay adı; Türkçede biçim değişmez.
+
+**Dokunulacak dosyalar:** `static/i18n/en.json`, `js/format.js`, `Intl` kullanan `js/*.js`, testler
+
+**Kapsam dışı:** Varsayılan strateji örneklerinin Python kod yorumları.
 
 ## [x] G-158: İngiltere şirket bildirimleri (FCA NSM) başlık kaynağı (`data/nsm.py`, Yağız 10.12)
 

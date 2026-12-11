@@ -3,7 +3,7 @@
 - `server`: sahte veriyle çalışan web sunucusu (bütün testler için bir tane).
 - `browser`: Chrome ya da Chromium (bütün testler için bir tane).
 - `app`: her test için yeni bir sayfa (`AppPage`): sayfayı açar, mum bilgisini okur, sorunları toplar.
-  İlk açılış rehberi (G-181) görülmüş sayılır; `fresh_app` ilk kez açan kullanıcı gibidir (rehber görünür).
+  İlk açılış rehberi (G-201) görülmüş sayılır; `fresh_app` ilk kez açan kullanıcı gibidir (rehber görünür).
 
 Playwright ya da tarayıcı yoksa testler atlanır (ör. Windows'ta kurulu değil). GitHub'daki testlerde ve ajanın
 çalışmasında `VELA_TARAYICI_ZORUNLU=1` olur: o zaman atlamak yerine hata verilir, testler sessizce kaçmaz.
@@ -63,7 +63,7 @@ def app(browser, server):
 
 @pytest.fixture
 def fresh_app(browser, server):
-    """Uygulamayı ilk kez açan kullanıcı: tarayıcı saklaması boş, rehber görülmemiş (G-181)."""
+    """Uygulamayı ilk kez açan kullanıcı: tarayıcı saklaması boş, rehber görülmemiş (G-201)."""
     context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR")
     page = AppPage(context.new_page(), server.url)
     yield page

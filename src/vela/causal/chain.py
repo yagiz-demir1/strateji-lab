@@ -111,8 +111,13 @@ def path_cases(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str
     return cases
 
 
-def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str | None] | None = None) -> dict:
+def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str | None] | None = None,
+              exclude: pd.Series | None = None, permutations: int = step.PERMUTATIONS) -> dict:
     """Zinciri üç okumayla ölçer; sonuç JSON'a uygun sözlüktür.
+
+    `exclude` (G-173, ortak neden kontrolü): True olan günlerdeki X olayları olay sayılmaz (0 yazılır; taban oran
+    bütün günlerden hesaplanmaya devam eder). Sadece ilk olayı değiştirir; ara adımların koşulsuz olayları aynı kalır.
+    `permutations=0`: kaydırma testi yapılmaz (p_value = p_analytic; hızlı kontrol).
 
     `period=(başlangıç, bitiş)`: sadece bu aralıktaki **olaylar** sayılır (bulma / doğrulama dönemi, G-142). Veri
     kesilmez: eşik penceresi ve dönem sonundaki sonuç pencereleri bütün tablodan okunur.
@@ -124,12 +129,16 @@ def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str 
     outcomes = [step.outcome(panel, item["column"], **_step_args(item)) for item in steps]
 
     # 1) adım adım: ilk olay X'in kendisi, sonrakiler bir önceki düğümün koşulsuz hareketi
-    events = [within(_cause_event(panel, cause), period)]
+    first = within(_cause_event(panel, cause), period)
+    if exclude is not None:
+        drop = exclude.reindex(first.index).fillna(False).astype(bool)
+        first = first.mask(drop & first.notna(), 0.0)
+    events = [first]
     for item in steps[:-1]:
         events.append(within(move_event(panel, item["column"], **_step_args(item)), period))
     step_results, offset = [], 0
     for index, (ev, out, item) in enumerate(zip(events, outcomes, steps)):
-        result = step.stats(ev, out)
+        result = step.stats(ev, out, permutations=permutations)
         result.update({"column": item["column"], "lag": list(_step_args(item)["lag"]), "direction": _step_args(item)["direction"],
                        "market": _step_args(item)["market"], "offset": offset})
         step_results.append(result)
@@ -148,7 +157,7 @@ def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str 
     # herhangi bir penceresi ölçülemeyen (tatil) günler baştan düşer; ilk sayı p_chain'in n'i, son sayı isabetidir.
     frame, chosen, span = _path_frame(events[0], outcomes, steps)
     whole = frame.iloc[:, 1:].prod(axis=1).reindex(events[0].index)
-    direct = step.stats(events[0], whole, spacing=span)
+    direct = step.stats(events[0], whole, spacing=span, permutations=permutations)
     on_path = np.ones(len(chosen), dtype=bool)
     survivors = [int(on_path.sum())]
     for column in frame.columns[1:]:

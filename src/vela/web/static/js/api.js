@@ -160,6 +160,8 @@ export const postStrategySweep = (payload) => sendJson('POST', '/api/strategy/sw
 
 // G-129: hazır stratejiler ve kural kurucu (kod üretir, çalıştırmaz).
 export const fetchStrategyTemplates = () => getJson('/api/strategy/templates');
+// G-200: hazır stratejinin kodu, formdaki parametrelerle.
+export const postTemplateCode = (key, params) => sendJson('POST', '/api/strategy/template-code', { key, params });
 export const postRulesCode = (body) => sendJson('POST', '/api/strategy/rules-code', body);
 
 // G-130: stratejinin bugünkü durumu (listedeki her sembolde; deneme sayılmaz).
@@ -215,6 +217,8 @@ export const fetchDataHealth = (universe, refresh = false) =>
 
 // 06.12: ileri test günlüğü (G-053; GitHub'da her iş günü kaydedilir).
 export const fetchForward = (refresh = false) => getJson(`/api/forward?refresh=${refresh}`);
+export const fetchScorecard = () => getJson('/api/karne'); // G-171
+export const fetchScorecardChains = () => getJson('/api/karne/zincirler');
 export const fetchCalendar = (refresh = false) => getJson(`/api/calendar?refresh=${refresh}`); // 07.12
 
 // G-146: Strateji atölyesi → Nedensellik
@@ -229,7 +233,9 @@ export const runCausalLoopRound = (body) => sendJson('POST', '/api/causal/loop',
 export const fetchCausalLoop = () => getJson('/api/causal/loop');
 export const askCausalQuestion = (question, strong = false) => sendJson('POST', '/api/causal/question', { question, strong });
 export const fetchCausalTrials = () => getJson('/api/causal/trials');
+export const fetchCausalScorecard = () => getJson('/api/causal/scorecard?forward_counts=false');
 export const fetchCausalForward = () => getJson('/api/causal/forward');
 export const explainSharpMoves = (body) => sendJson('POST', '/api/causal/sharp', body);
 export const compareCausalRelation = (spec, split) => sendJson('POST', '/api/causal/relation', { spec, split });
 export const findContraryMoves = (spec, label) => sendJson('POST', '/api/causal/contrary', { spec, label });
+export const checkCausalConfounders = (body) => sendJson('POST', '/api/causal/confound', body); // G-173

@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
-from vela.data.symbols import get_symbol
+from vela.data.symbols import display_name, get_symbol
 from vela.engine.market_rules import restrict_shorts, trade_cost_bps
 from vela.data.atomic import atomic_write_text
 
@@ -94,11 +94,6 @@ def close_time(symbol: str, day) -> datetime:
     day = pd.Timestamp(day)
     local = datetime(day.year, day.month, day.day, hh, mm, tzinfo=ZoneInfo(zone))
     return local.astimezone(UTC)
-
-
-def is_final(symbol: str, day, now: datetime | None = None) -> bool:
-    """Günün mumu kesinleşti mi (kapanış + `BUFFER` geçti mi)."""
-    return close_time(symbol, day) + BUFFER <= _now(now)
 
 
 # --- takipler -------------------------------------------------------------------------------------------------
@@ -394,7 +389,7 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
         positions, price_returns = paper_series(group)
         cost = trade_cost_bps(symbol) / 10_000
         paper = _chain(positions, price_returns, cost)
-        detail = {"symbol": symbol, "name": _name(symbol), "days": len(group), "position": float(positions[-1]),
+        detail = {"symbol": symbol, "name": display_name(symbol), "days": len(group), "position": float(positions[-1]),
                   "paper_return": paper, "backtest_return": None, "bench_return": None, "mismatch_days": None}
         bt = run["positions"].get(symbol)
         if symbol in frames and bt is not None and symbol not in result["errors"]:
@@ -431,8 +426,3 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
     return result
 
 
-def _name(symbol: str) -> str:
-    try:
-        return str(get_symbol(symbol)["name"])
-    except KeyError:
-        return symbol

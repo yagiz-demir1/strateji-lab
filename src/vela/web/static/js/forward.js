@@ -6,6 +6,7 @@ import { percent, tone, isoDay, formatPrice } from './format.js';
 import { $, element } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { setupPaper, openPaperSection } from './paper.js';
+import { loadScorecard } from './scorecard.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const UP = '#26a69a';
@@ -137,10 +138,11 @@ async function load(refresh = false) {
 export function setupForwardPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
   $('ileri-geri').addEventListener('click', () => showPage(null));
-  $('ileri-yenile').addEventListener('click', () => load(true));
-  setupPaper({ onOpenSymbol: openSymbol }); // 07.12: kağıt işlem kaydı (sayfanın üst bölümü)
+  // G-171: karne günlük indirildikten sonra hesaplanır (aynı dosyayı okur)
+  $('ileri-yenile').addEventListener('click', () => load(true).then(loadScorecard));
+  setupPaper({ onOpenSymbol: openSymbol, onChange: loadScorecard }); // 07.12: kağıt işlem kaydı; G-171: karne yenilenir
   bindPageButton('ileri', () => {
     openPaperSection();
-    return load(false);
+    return load(false).then(loadScorecard);
   });
 }

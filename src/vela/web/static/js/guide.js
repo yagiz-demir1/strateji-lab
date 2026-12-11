@@ -1,4 +1,4 @@
-// İlk açılış rehberi (G-181): yeni kullanıcıya 4 adımda Vela'nın ne olduğu, veri, ilk strateji ve ilk test.
+// İlk açılış rehberi (G-201): yeni kullanıcıya 4 adımda Vela'nın ne olduğu, veri, ilk strateji ve ilk test.
 // Bir kez görünür (localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Rehber yeniden açar.
 // Kart sayfayı kilitlemez: kullanıcı vurgulanan öğeyi kart açıkken deneyebilir.
 import { $ } from './dom.js';

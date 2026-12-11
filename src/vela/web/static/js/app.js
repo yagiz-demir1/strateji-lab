@@ -12,6 +12,7 @@
 // G-110: konu modüllerine bölündü. Burada: grafik, mum bilgisi, veri yükleme, adres/geçmiş, üst çubuk, başlangıç.
 //   state.js (ortak durum), dom.js (yardımcılar), indicator-panel.js, financials-view.js, list-panel.js.
 
+import './i18n.js'; // G-160: dil seçimi; app.js'in gövdesi sözlük yüklendikten sonra çalışır (öncesinde yazılanı da çevirir)
 import {
   createChart, CandlestickSeries, HistogramSeries, ColorType, CrosshairMode, PriceScaleMode,
 } from '../vendor/lightweight-charts.standalone.production.mjs';
@@ -379,7 +380,7 @@ async function start() {
     await setupIndicatorPanel(chart);
     setupCustomIndicatorEditor(); // 06.12: kendi göstergesi
     setupSettings(); // 10.12: Ayarlar düğmesi
-    setupGuide(); // G-181: ilk açılış rehberi
+    setupGuide(); // G-201: ilk açılış rehberi
   } catch (error) {
     console.error('Start error', error);
     setStatus('Başlatma hatası: ' + error.message, true);

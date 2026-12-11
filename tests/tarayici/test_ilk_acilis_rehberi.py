@@ -1,4 +1,4 @@
-"""G-181: ilk açılış rehberi. Yeni kullanıcıya 4 adımda Vela'nın ne olduğu, veri, ilk strateji ve ilk test gösterilir.
+"""G-201: ilk açılış rehberi. Yeni kullanıcıya 4 adımda Vela'nın ne olduğu, veri, ilk strateji ve ilk test gösterilir.
 
 Rehber bir kez görünür (tarayıcı saklamasında `vela.rehber`), her adımda "Geç" ile kapanır, Ayarlar → Rehber'den
 yeniden açılır. Diğer tarayıcı testlerinde rehber görülmüş sayılır (`conftest.app`).
