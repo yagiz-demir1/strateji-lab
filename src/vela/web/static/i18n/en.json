@@ -1113,7 +1113,19 @@
     "Seçili yedekteki veri şimdikinin yerine geçer. Önce şimdiki durum kendiliğinden yedeklenir.": "The data in the selected backup replaces the current data. The current state is backed up automatically first.",
     "Yedek yok": "No backups",
     "Yedek alınıyor…": "Backing up…",
-    "Geri yükleniyor…": "Restoring…"
+    "Geri yükleniyor…": "Restoring…",
+    ", faiz ve enflasyon:": ", rates and inflation:",
+    "Faiz ve enflasyon": "Rates and inflation",
+    "Politika faizi – Türkiye": "Policy rate – Turkey",
+    "Politika faizi – ABD": "Policy rate – US",
+    "Politika faizi – Euro bölgesi": "Policy rate – Euro area",
+    "Yıllık enflasyon – Türkiye": "Annual inflation – Turkey",
+    "Yıllık enflasyon – ABD": "Annual inflation – US",
+    "Yıllık enflasyon – Almanya": "Annual inflation – Germany",
+    "Yıllık enflasyon – Birleşik Krallık": "Annual inflation – United Kingdom",
+    "Reel faiz – Türkiye": "Real rate – Turkey",
+    "Reel faiz – ABD": "Real rate – US",
+    "Reel faiz – Euro bölgesi": "Real rate – Euro area"
   },
   "scoped": {
     "#ayarlar-tema": {
