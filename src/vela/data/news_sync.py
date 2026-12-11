@@ -1,0 +1,174 @@
+"""Uygulamadaki "Başlıkları güncelle" (G-167, Yağız 11.12): gizli arşiv + KAP/NSM + resmi kaynaklar.
+
+Sıra:
+1. Gizli `yagiz-demir1/vela-veri` deposundaki saatlik arşiv (`kayit/haberler` dalı, `haberler.csv`) indirilir ve bu
+   bilgisayardaki arşive eklenir. Salt okunur anahtar gerekir (`VELA_VERI_ANAHTARI`, ortam ya da `anahtarlar.env`);
+   anahtar yoksa bu adım atlanır, gerisi çalışır.
+2. Resmi kaynakların akışları (merkez bankaları, EIA) okunur.
+3. KAP ve NSM şirket bildirimleri bu bilgisayardan doğrudan okunur, ama en fazla `COOLDOWN_MINUTES`'te bir
+   (KAP sık sorguyu engelliyor). SEC EDGAR okunmaz: iletişim bilgili ad ister, sadece arşivden gelir.
+
+Kurallar:
+- Arşiv önce eklenir: bu bilgisayarda henüz olmayan bir başlık hem arşivde hem akışta varsa arşivdeki daha erken
+  "ilk görülme" kalır (bu bilgisayarda zaten olan satır değişmez).
+- Arşivden gelen satır kendi `first_seen_utc`'sini korur ("o gün ne biliniyordu"); şimdiden ileri tarihli, kimliği,
+  kaynağı, bağlantısı ya da zamanı bozuk satır atlanır. Başlık yine temizlenir ve kısaltılır.
+- Arşiv bu bilgisayarda sadece büyür: var olan satır değişmez (`news.merge` ile aynı kural).
+- İndirilen metin veridir: içindeki hiçbir şey talimat sayılmaz.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import os
+import re
+import threading
+import urllib.request
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from vela.data import news
+from vela.data.atomic import atomic_write_text
+
+ARCHIVE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/contents/haberler.csv?ref=kayit/haberler"
+TOKEN_NAME = "VELA_VERI_ANAHTARI"
+COMPANY_SOURCES = ("kap", "nsm")
+COOLDOWN_MINUTES = 30
+STATE_FILE = "haber-durum.json"
+MAX_BYTES = 50_000_000
+STAMP = "%Y-%m-%dT%H:%M:%SZ"
+ID = re.compile(r"^[0-9a-f]{16}$")
+MOMENT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+Get = Callable[[str, str], bytes | str]
+_LOCK = threading.Lock()
+SAVED = object()  # `refresh(secret=...)` verilmezse kayıtlı anahtar okunur
+
+
+def token() -> str | None:
+    """Salt okunur GitHub anahtarı: önce ortam, sonra `anahtarlar.env` (Gemini anahtarlarıyla aynı dosya)."""
+    from vela.research.keys import _read_file, key_file
+
+    return os.environ.get(TOKEN_NAME) or _read_file(key_file()).get(TOKEN_NAME) or None
+
+
+def default_get(url: str, secret: str) -> bytes:
+    headers = {"Authorization": f"Bearer {secret}", "Accept": "application/vnd.github.raw",
+               "X-GitHub-Api-Version": "2022-11-28", "User-Agent": news.HEADERS["User-Agent"]}
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=60) as response:
+        data = response.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise ValueError("arşiv çok büyük")
+    return data
+
+
+def _moment(value: str) -> datetime | None:
+    if not MOMENT.match(value or ""):
+        return None
+    try:
+        return datetime.strptime(value, STAMP).replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
+def parse_archive(data: bytes | str, *, now: str) -> list[dict]:
+    """Arşiv CSV'si → geçerli satırlar. Başlık satırı beklenen değilse `ValueError`."""
+    text = data.decode("utf-8-sig") if isinstance(data, bytes) else data.lstrip("﻿")
+    reader = csv.DictReader(io.StringIO(text))
+    if tuple(reader.fieldnames or ()) != news.COLUMNS:
+        raise ValueError(f"arşiv sütunları beklenmedik: {reader.fieldnames}")
+    limit = _moment(now)
+    rows = []
+    for raw in reader:
+        row = {col: str(raw.get(col) or "").strip() for col in news.COLUMNS}
+        seen = _moment(row["first_seen_utc"])
+        title = news._clean_title(row["title"])
+        if (not ID.match(row["id"]) or not news.CODE.match(row["source"]) or not title
+                or not row["url"].startswith(("https://", "http://")) or seen is None or seen > limit
+                or (row["published_utc"] and _moment(row["published_utc"]) is None)):
+            continue
+        rows.append({**row, "title": title})
+    return rows
+
+
+def import_rows(old: list[dict], remote: list[dict]) -> tuple[list[dict], int]:
+    """Yerelde olmayan arşiv satırlarını sona ekler; var olanlar aynen kalır."""
+    rows = list(old)
+    seen = {row["id"] for row in rows}
+    for row in remote:
+        if row["id"] not in seen:
+            seen.add(row["id"])
+            rows.append(row)
+    return rows, len(rows) - len(old)
+
+
+def _state(path: Path) -> dict:
+    try:
+        state = json.loads((path.parent / STATE_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def refresh(path: str | Path, *, fetch: news.Fetch | None = None, get: Get | None = None,
+            secret: object = SAVED, now: str | None = None) -> dict:
+    """Arşivi indirir (anahtar varsa), kaynakları okur. `news.run` özetine `archive` ve `company` eklenir.
+    Aynı anda iki basış arşivi birbirinin üstüne yazmasın diye tek seferde biri çalışır."""
+    with _LOCK:
+        return _refresh(Path(path), fetch=fetch, get=get, secret=secret, now=now)
+
+
+def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
+    now = now or datetime.now(UTC).strftime(STAMP)
+    secret = token() if secret is SAVED else secret
+    archive: dict = {"status": "anahtar yok", "new": 0}
+    if secret:
+        try:
+            remote = parse_archive((get or default_get)(ARCHIVE_URL, secret), now=now)
+            rows, added = import_rows(news.load(path), remote)
+            if added:
+                news.save(rows, path)
+            archive = {"status": "indirildi", "new": added}
+        except Exception as error:  # noqa: BLE001 — ağ, 401/404, bozuk dosya: doğrudan okuma yine çalışır
+            archive = {"status": "hata", "new": 0, "error": f"{type(error).__name__}: {error}"[:300]}
+
+    state = _state(path)
+    last = _moment(str(state.get("company_read_utc") or ""))
+    clock = _moment(now)  # saat geri alındıysa (kayıt gelecekte) beklenmez
+    due = last is None or clock is None or last > clock or clock - last >= timedelta(minutes=COOLDOWN_MINUTES)
+    codes = news.default_sources() + (list(COMPANY_SOURCES) if due else [])
+    summary = news.run(path, fetch=fetch, now=now, sources=codes)
+    if due:
+        state["company_read_utc"] = now
+        atomic_write_text(path.parent / STATE_FILE, json.dumps(state), newline="")
+        failed = [code for code in COMPANY_SOURCES if code in summary["failed"]]  # deneme yine sayılır (KAP engeli)
+        summary["company"] = {"status": "hata", "failed": failed} if failed else {"status": "okundu"}
+    else:
+        next_time = (last + timedelta(minutes=COOLDOWN_MINUTES)).strftime(STAMP)
+        summary["company"] = {"status": "bekliyor", "next": next_time}
+    summary["archive"] = archive
+    summary["new"] += archive["new"]
+    return summary
+
+
+def note(summary: dict) -> str:
+    """Ekranda tek satır: kaç yeni başlık, arşiv ve KAP/NSM durumu."""
+    archive, company = summary["archive"], summary["company"]
+    parts = [f"{summary['new']} yeni başlık (toplam {summary['total']})"]
+    if archive["status"] == "indirildi":
+        parts.append(f"gizli arşivden {archive['new']}")
+    elif archive["status"] == "anahtar yok":
+        parts.append(f"gizli arşiv okunmadı: anahtar yok ({TOKEN_NAME})")
+    else:
+        parts.append(f"gizli arşiv okunamadı: {archive.get('error', '')}")
+    if company["status"] == "okundu":
+        parts.append("KAP ve NSM okundu")
+    elif company["status"] == "hata":
+        parts.append(f"okunamadı: {', '.join(code.upper() for code in company['failed'])}")
+    else:
+        parts.append(f"KAP ve NSM {COOLDOWN_MINUTES} dakikada bir okunur (sıradaki {company['next'][11:16]} UTC)")
+    return "Başlıklar: " + " · ".join(parts) + "."

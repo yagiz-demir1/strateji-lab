@@ -110,6 +110,10 @@ Gemini anahtarını sen eklersin; anahtar sadece bilgisayarında kalır ve depoy
 3. İsteğe bağlı: ücretsiz kota dolunca ücretli anahtara geçilsin diye `GEMINI_UCRETLI_API_KEY=...` satırını da ekle.
 4. Uygulamayı yeniden başlat.
 
+Haber arşivi (isteğe bağlı): Nedensellik → "Başlıkları güncelle" gizli `vela-veri` deposundaki saatlik başlık arşivini
+de indirsin diye aynı dosyaya `VELA_VERI_ANAHTARI=...` satırını ekle. Anahtar GitHub → Settings → Developer settings →
+Fine-grained tokens'tan, sadece `vela-veri` deposu ve "Contents: Read-only" izniyle oluşturulur.
+
 ---
 
 Daha fazla bilgi için `HEDEF.md` dosyasını inceleyebilirsiniz.

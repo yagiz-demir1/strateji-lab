@@ -285,6 +285,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-167: "Başlıkları güncelle" gizli arşivi ve KAP/NSM'yi okusun (Yağız 11.12)
+
+**Hedef:** Nedensellik → Sert hareketler'deki "Başlıkları güncelle" sadece merkez bankası akışlarını değil, gizli `vela-veri` arşivinin tamamını (KAP, NSM, SEC dahil) ve KAP/NSM'yi doğrudan okusun; şirket bildirimleri o şirketin sert gününde aday başlık olsun.
+
+**Bitme şartı (test):** (`tests/test_news_sync.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- Anahtar varsa arşiv indirilir; satırlar kendi `first_seen_utc`'leriyle eklenir; aynı başlık tekrar eklenmez
+- İleri tarihli, kimliği/bağlantısı/zamanı bozuk satır atlanır; başlık kısaltılır; sütunlar yanlışsa hata
+- Anahtar yoksa ya da indirme düşerse resmi akışlar ve KAP/NSM yine okunur; durum ekranda tek satır
+- KAP/NSM en fazla 30 dakikada bir okunur; okunamazsa "okundu" denmez
+- Arşivden gelen KAP başlığı o hissenin sert gününde aday başlık olur
+
+**Dokunulacak dosyalar:** `src/vela/data/news_sync.py` (yeni), `src/vela/web/{causal_api.py,app.py}`, `src/vela/web/static/{index.html,js/causal.js}`, `README.md`, testler
+
+**Kapsam dışı:** Fiyat verisinin (`hizali.parquet`) indirilmesi, SEC'in doğrudan okunması (iletişimli ad ister), arşiv iş akışları (vela-veri).
+
 ## [x] G-166: Strateji çubuğunu sadeleştirme (Yağız 10.12)
 
 **Hedef:** Strateji panelinin üst çubuğu 15 öğeden 7'ye insin, tek satırda kalsın; hiçbir özellik kaybolmasın.
@@ -757,6 +772,7 @@ Kalan parçalar taslaktır (ajan bunları almaz); sırası gelince şablona çev
   yayın ve ilk görülme zamanı; üç saatte bir gizli deponun `kayit/haberler` dalına eklenir. Şirket duyuruları (KAP) yok:
   KAP programla sorgulamayı engelliyor.
 - [ ] **4. Program hazır veriyi indirir:** gizli depodan okumak için salt okunur anahtar gerekir (Yağız'la kurulur).
+  Başlık arşivi G-167 ile iner (`VELA_VERI_ANAHTARI`); fiyat tablosu henüz inmez.
 
 ## Yeni hedef – sonraki görevler (taslak; ajan bunları almaz, sırayla şablona çevrilecek)
 
