@@ -1166,6 +1166,13 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Eski değer sıfır ya da eksiyse büyüme, payda eksiyse kat (F/K, FD/FAVÖK, net borç/FAVÖK) boş. Neden: zarardan kâra geçişte yüzde ve eksi kat anlamsız sayı üretir.
 - Piyasa değeri kaynağın güncel değeri, tablolar son dönem: FD/FAVÖK ve serbest nakit verimi bu ikisini karıştırır; ekranda not olarak yazılı. Strateji testinde finansal veri yine kullanılmaz (bkz. 2026-11 kararı).
 
+
+## 2026-12-11 · Benzer şirket: aynı pazar ve sektör, düğmeyle indirme (G-204)
+
+- Benzer = sembol listesinde aynı pazar (grup; NASDAQ+NYSE tek "ABD") ve aynı sektör. Neden: farklı ülkelerde muhasebe, para birimi ve piyasa çarpanları farklı; sektör listedeki tek ortak sınıflama. 227 pazar-sektör grubunun 83'ünde tek şirket var: bu yüzden elle sembol ekleme var.
+- Tablo kendiliğinden değil "Karşılaştır" ile indirilir: 10'a yakın şirketin tablosu ilk seferde yavaş (önbellek 7 gün). Aynı şirkette dönem değişince yenilenir; başka şirkete geçince sıfırlanır.
+- Ortanca seçili şirket hariç. Para birimleri karışıksa piyasa değeri ortancası yazılmaz (oranlar birimsiz, karşılaştırılabilir).
+
 ## 2026-12-11 · Zincir karnesinde ileri sonuç düzeltilir (G-205)
 
 - `forward.check` her zinciri tek başına p < 0,05 ile "tutuyor" sayar; karne bütün hükümlü ileri kayıtları birlikte Benjamini-Hochberg ile düzeltir (q < 0,05). Tek başına anlamlı ama düzeltmeden geçemeyen "zayif". Neden: 40 zincir izlenince ilişki yokken ~1'i şansla "tutuyor" görünür. `forward.check` değişmedi (İleri test karnesi ve YZ karnesi aynı sayıları kullanmaya devam eder).

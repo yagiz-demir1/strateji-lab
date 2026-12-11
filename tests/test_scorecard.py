@@ -160,8 +160,10 @@ def test_missing_journal_gives_no_lines(tmp_path):
 
 
 def test_chain_summary_counts_by_source():
-    rows = ([{"source": "gemini", "status": "tutuyor"}] * 2 + [{"source": "gemini", "status": "tutmuyor"}] * 6
-            + [{"source": "gemini", "status": "bekliyor"}] * 3 + [{"source": "elle", "status": "hata"}])
+    rows = ([{"source": "gemini", "status": "tutuyor", "n": 60, "lift": 0.1, "p_value": 1e-6}] * 2
+            + [{"source": "gemini", "status": "tutmuyor", "n": 60, "lift": 0.0, "p_value": 0.8}] * 6
+            + [{"source": "gemini", "status": "bekliyor", "n": 5, "lift": 0.0, "p_value": None}] * 3
+            + [{"source": "elle", "status": "hata"}])
     summary = scorecard.chain_summary(rows)
     assert summary["chance_rate"] == pytest.approx(0.025)
     gemini = next(item for item in summary["sources"] if item["source"] == "gemini")
@@ -171,6 +173,16 @@ def test_chain_summary_counts_by_source():
     other = next(item for item in summary["sources"] if item["source"] == "elle")
     assert other["hata"] == 1 and other["rate"] is None
     assert summary["total"] == 12
+    assert "şanstan" in summary["text"]  # Nedensellik → Zincir karnesi ile aynı özet
+
+
+def test_chain_summary_uses_corrected_result_like_the_causal_page():  # G-206
+    """Tek başına p < 0,05 ama izlenen bütün zincirlerle düzeltilince geçemeyen "zayıf" sayılır, "tutuyor" değil."""
+    rows = ([{"source": "gemini", "status": "tutmuyor", "n": 60, "lift": 0.0, "p_value": 0.9}] * 40
+            + [{"source": "gemini", "status": "tutuyor", "n": 60, "lift": 0.1, "p_value": 0.03}])
+    (gemini,) = scorecard.chain_summary(rows)["sources"]
+    assert gemini["tutuyor"] == 0 and gemini["zayif"] == 1 and gemini["tutmuyor"] == 40
+    assert gemini["decided"] == 41 and gemini["rate"] == 0
 
 
 # --- API ---
@@ -196,6 +208,7 @@ def test_api_scorecard_and_chains(tmp_path, monkeypatch):
     assert body["notes"]
     chains = client.get("/api/karne/zincirler").json()
     assert chains["available"] and chains["total"] == 1 and chains["sources"][0]["bekliyor"] == 1
+    assert "Henüz hükmü verilen zincir yok" in chains["text"]
     state["rows"] = None
     missing = client.get("/api/karne/zincirler").json()
     assert not missing["available"] and missing["sources"] == [] and "Veriyi hazırla" in missing["message"]
