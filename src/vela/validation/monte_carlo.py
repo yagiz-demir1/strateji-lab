@@ -56,6 +56,7 @@ def _simulate(start: np.ndarray, blocks: list[np.ndarray], orders: np.ndarray) -
     tepe P (P ≥ S) ise blok içindeki en derin nokta min(S × bloğun en düşüğü / P, blok içi düşüş oranı) olur;
     çünkü değer / max(P, S × blok içi tepe) = min(değer / P, değer / (S × blok içi tepe)). İş, gün sayısıyla değil
     blok (işlem) sayısıyla büyür; sıralar CHUNK'lık gruplarla işlenir.
+    Çarpanlar pozitif olmalıdır (`monte_carlo` sıfıra inen sermayede buraya gelmeden döner).
     """
     head = np.cumprod(np.concatenate([[1.0], start]))
     head_peak, head_last = float(head.max()), float(head[-1])
