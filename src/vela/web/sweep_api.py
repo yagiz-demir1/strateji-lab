@@ -8,7 +8,8 @@ sembolde, parametre ızgarasının her kombinasyonuyla dener.
   deneme demektir; final verisinde yapılırsa o veri bir daha "görülmemiş" sayılamaz.
 - Her çalışan kombinasyon bir deneme sayılır (kaynak "ekran").
 - Hesap (`vela.validation.code_sweep.sweep_report`): kombinasyon tablosu, en iyinin deflated Sharpe'ı ve
-  kayan pencere (eğitimde seç, sonraki yılda ölç).
+  kayan pencere (eğitimde seç, sonraki yılda ölç). G-241: eğitim/test süresi ve genişleyen pencere seçilir;
+  birleşik test eğrisi, verim oranı ve olasılıklar (`vela.validation.walkforward.walk_forward_report`).
 - G-138: sağlamlık haritası (`vela.validation.robustness`): en iyinin komşu değerlerde de çalışıp çalışmadığı.
 """
 
@@ -43,6 +44,9 @@ class StrategySweep(BaseModel):
     grid: dict[str, list[int | float]]
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     assumptions: Assumptions = Assumptions()
+    train_years: int = Field(default=3, ge=1, le=10)  # G-241: walk-forward eğitim süresi (yıl)
+    test_years: int = Field(default=1, ge=1, le=3)  # test dilimi (yıl); pencere bu kadar kayar
+    anchored: bool = False  # genişleyen pencere: eğitim hep ilk yıldan başlar
 
 
 def grid_combos(grid: dict[str, list]) -> list[dict]:
@@ -121,7 +125,8 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if locked:
             notes.append(f"Tavan/taban kuralı: {locked} kombinasyonda kilitli günde alım ya da satım yapılamadı; "
                          "işlem ertesi güne kaldı.")
-        report = sweep_report(result["results"], close, cost_bps=cost_bps, options=options, risk_free=risk_free)
+        report = sweep_report(result["results"], close, cost_bps=cost_bps, options=options, risk_free=risk_free,
+                              train_years=body.train_years, test_years=body.test_years, anchored=body.anchored)
         robustness = robustness_map(report["combos"], {name: list(dict.fromkeys(values)) for name, values in body.grid.items()},
                                     benchmark_sharpe=report["benchmark"]["sharpe"])
         info, real_note = inflation_between(close.index[0], close.index[-1], measure_currency(body.symbol, body.assumptions))
@@ -138,7 +143,8 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "start": start, "end": end, "period": "gelistirme", "source": "ekran",
         } for combo in report["combos"] if not combo.get("error")])
         if report["walk_forward"] is None:
-            notes.append("Kayan pencere hesaplanamadı: en az 4 yıllık geliştirme verisi gerekir (3 yıl eğitim + 1 yıl test).")
+            notes.append(f"Kayan pencere hesaplanamadı: en az {body.train_years + body.test_years} yıllık geliştirme verisi "
+                         f"gerekir ({body.train_years} yıl eğitim + {body.test_years} yıl test).")
         history_id = remember(  # G-117: taramanın en iyi kombinasyonu geçmişe yazılır
             results_db, kind="tarama", strategy=result["name"], target=body.symbol, period="gelistirme",
             cost_bps=cost_bps, assumptions=body.assumptions.model_dump(), params=report["best"]["params"],

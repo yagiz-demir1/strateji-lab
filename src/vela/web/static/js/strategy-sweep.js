@@ -2,6 +2,12 @@
 // Sonuç: kombinasyon tablosu, en iyinin şans eseri olma olasılığını gösteren deflated Sharpe ve kayan pencere
 // (her yıl, önceki 3 yılda en iyi olan parametreyle ölçülür). Sadece geliştirme dönemi; her kombinasyon bir deneme.
 // G-138: sağlamlık haritası: en iyi ayarın komşu değerlerde de çalışıp çalışmadığı (skor, ısı haritası).
+// G-241: walk-forward ayarları (eğitim/test yılı, kayan ya da genişleyen pencere), birleşik test eğrisi, pencere
+// tablosu, verim oranı ve olasılıklar. Ayarlar saklanır.
+
+import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { chartTheme, themedChart } from './theme.js';
+import { t, locale } from './i18n.js';
 
 import { postStrategySweep } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
@@ -12,7 +18,12 @@ import { parseGrid, suggestGrid, neighborGrid, comboCount, heatLevel } from './s
 const DSR_GOOD = 0.95; // araştırma ajanıyla aynı eşik: bunun üstü şansla açıklanması zor
 const MAX_COMBOS = 200;
 
-const sweep = { getCode: () => '', getCost: () => 10, getSymbol: () => '', running: false };
+const WF_KEY = 'vela.walkforward'; // G-241: {train, test, mode}
+const WF_GOOD = 0.5; // verim oranı: eğitimdeki yıllık getirinin en az yarısı testte de sürüyor (Pardo)
+const STRATEGY_COLOR = '#2962ff';
+const BENCHMARK_COLOR = '#8f8f8f';
+
+const sweep = { getCode: () => '', getCost: () => 10, getSymbol: () => '', running: false, chart: null };
 
 function setStatus(text, state) {
   const status = $('param-durum');
@@ -42,9 +53,10 @@ function renderSummary(result, costBps) {
     card('Al-tut Sharpe', decimal(result.benchmark.sharpe)),
     card('Deflated Sharpe', decimal(dsr), dsrTone),
     card('Çalışan kombinasyon', `${working} / ${result.combos.length}`),
-    card('Kayan pencere getirisi', walk ? percent(walk.oos_total_return, true) : '–', walk ? tone(walk.oos_total_return) : ''),
-    card("Al-tut'tan iyi yıl", walk ? `${walk.beat} / ${walk.count}` : '–',
+    card('Walk-forward getirisi', walk ? percent(walk.oos_total_return, true) : '–', walk ? tone(walk.oos_total_return) : ''),
+    card("Al-tut'tan iyi pencere", walk ? `${walk.beat} / ${walk.count}` : '–',
       walk ? (walk.beat * 2 > walk.count ? 'yukari' : (walk.beat * 2 < walk.count ? 'asagi' : '')) : ''),
+    card('Verim oranı', walk && walk.efficiency !== null ? decimal(walk.efficiency) : '–', efficiencyTone(walk)),
   );
   const robust = result.robustness;
   if (robust) { // G-138
@@ -77,22 +89,115 @@ function renderNotes(result) {
       + `sonucun gerçek olma olasılığı. ${decimal(DSR_GOOD)} ve üstü güçlü; altı şansla açıklanabilir.`));
   }
   notes.push(...robustnessNotes(result.robustness));
-  const walk = result.walk_forward;
-  if (walk) {
-    notes.push(element('p', 'not', `Kayan pencere: her yıl, önceki 3 yılda en iyi Sharpe'ı veren parametreyle ölçüldü. `
-      + `Toplam ${percent(walk.oos_total_return, true)} (al-tut ${percent(walk.oos_bench_return, true)}); `
-      + `${walk.count} yılda ${walk.distinct_params} farklı parametre seçildi`
-      + `${walk.distinct_params > Math.ceil(walk.count / 2) ? ' (parametre yıldan yıla değişiyor: kararsız)' : ''}.`));
-    const list = element('ul', 'pencere-listesi');
-    for (const window of walk.windows) {
-      list.append(element('li', window.beat ? 'iyi' : '', `${window.test_start.slice(0, 4)}: ${paramsText(window.params)} → `
-        + `${percent(window.test_return, true)} (al-tut ${percent(window.bench_return, true)})`));
-    }
-    notes.push(list);
-  }
+  notes.push(...walkForwardNotes(result.walk_forward));
   notes.push(element('p', 'not', `Final dönemi (${isoDay(result.cutoff)} ve sonrası) taramada kullanılmadı. `
     + `Ekrandan yapılan geliştirme denemesi: ${result.trials}.`));
   $('param-notlar').replaceChildren(...notes);
+}
+
+function efficiencyTone(walk) {
+  if (!walk || walk.efficiency === null) return '';
+  if (walk.efficiency >= WF_GOOD) return 'yukari';
+  return walk.efficiency < 0 ? 'asagi' : '';
+}
+
+function probability(value) {
+  return value === null ? '–' : percent(value);
+}
+
+/** G-241: walk-forward özeti, verim oranı ve iki olasılık (sade dille). */
+function walkForwardNotes(walk) {
+  if (!walk) return [];
+  const notes = [];
+  const kind = walk.anchored ? 'Genişleyen pencere' : 'Kayan pencere';
+  notes.push(element('p', 'not', `Walk-forward (${kind}, ${walk.train_years} yıl eğitim → ${walk.test_years} yıl test): `
+    + `her test diliminde, hemen önceki eğitim diliminde en iyi Sharpe'ı veren parametre kullanıldı. Test dilimleri art arda: `
+    + `${percent(walk.oos_total_return, true)} (yıllık ${percent(walk.oos_annual, true)}, Sharpe ${decimal(walk.oos_sharpe)}); `
+    + `al-tut ${percent(walk.oos_bench_return, true)} (yıllık ${percent(walk.oos_bench_annual, true)}, Sharpe `
+    + `${decimal(walk.oos_bench_sharpe)}).`));
+  if (walk.efficiency === null) {
+    notes.push(element('p', 'not', 'Verim oranı hesaplanamadı: seçilen parametreler eğitimde ortalama yıllık %1 bile kazandırmadı.'));
+  } else {
+    const verdict = walk.efficiency >= WF_GOOD ? 'eğitimdeki başarının çoğu testte de sürüyor'
+      : (walk.efficiency < 0 ? 'testte kaybettiriyor: geçmişe uydurma olasılığı yüksek' : 'eğitimdeki başarı testte büyük ölçüde kayboluyor');
+    notes.push(element('p', walk.efficiency < WF_GOOD ? 'uyari-kutusu' : 'not',
+      `Verim oranı ${decimal(walk.efficiency)}: testteki yıllık getiri / eğitimdeki yıllık getiri. ${decimal(WF_GOOD)} ve üstü `
+      + `kabul edilir; ${verdict}.`));
+  }
+  if (walk.beat_p !== null) {
+    notes.push(element('p', 'not', `${walk.count} pencereden ${walk.beat} tanesinde al-tut'u geçti. Her pencere yazı-tura olsaydı `
+      + `en az bu kadarını şansla geçme olasılığı ${probability(walk.beat_p)}.`));
+  }
+  if (walk.sharpe_p !== null) {
+    notes.push(element('p', 'not', `Test dilimlerindeki Sharpe farkı (strateji − al-tut) `
+      + `${decimal(walk.sharpe_diff)}; bu kadar farkın şansla çıkma olasılığı ${probability(walk.sharpe_p)}. `
+      + '%5 altı: şansla açıklanması zor.'));
+  }
+  notes.push(element('p', 'not', `${walk.count} pencerede ${walk.distinct_params} farklı parametre seçildi`
+    + `${walk.distinct_params > Math.ceil(walk.count / 2) ? ' (parametre pencereden pencereye değişiyor: kararsız)' : ''}.`));
+  return notes;
+}
+
+function renderWalkForward(result) {
+  const box = $('param-wf');
+  const walk = result.walk_forward;
+  if (!walk) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  const rows = walk.windows.map((window) => {
+    const tr = element('tr', window.beat ? 'iyi' : '');
+    tr.append(
+      element('td', '', `${isoDay(window.test_start)} – ${isoDay(window.test_end)}`),
+      element('td', '', paramsText(window.params)),
+      element('td', '', decimal(window.train_sharpe)),
+      element('td', window.test_sharpe < 0 ? 'asagi' : '', decimal(window.test_sharpe)),
+      element('td', tone(window.test_return), percent(window.test_return, true)),
+      element('td', '', percent(window.bench_return, true)),
+    );
+    return tr;
+  });
+  $('param-wf-tablosu').querySelector('tbody').replaceChildren(...rows);
+  if (sweep.chart) sweep.chart.remove();
+  const panelTheme = () => chartTheme({ background: '--panel' });
+  sweep.chart = themedChart(createChart($('param-wf-grafigi'), {
+    autoSize: true, ...panelTheme(), localization: { locale: locale(), priceFormatter: (value) => decimal(value) },
+    timeScale: { ...panelTheme().timeScale, minBarSpacing: 0.05 }, // 15 yıllık günlük eğri de sığsın
+  }), panelTheme);
+  sweep.chart.addSeries(LineSeries, { color: BENCHMARK_COLOR, lineWidth: 1, title: t('Al-tut'), priceLineVisible: false })
+    .setData(walk.bench_equity);
+  sweep.chart.addSeries(LineSeries, { color: STRATEGY_COLOR, lineWidth: 2, title: t('Walk-forward') })
+    .setData(walk.equity);
+  const chart = sweep.chart;
+  chart.timeScale().fitContent();
+  requestAnimationFrame(() => { if (sweep.chart === chart) chart.timeScale().fitContent(); }); // kutu yeni açıldı: boyut sonra gelir
+}
+
+function walkForwardSettings() {
+  return {
+    train_years: Number($('param-egitim').value),
+    test_years: Number($('param-test').value),
+    anchored: $('param-pencere').value === 'genisleyen',
+  };
+}
+
+function saveWalkForwardSettings() {
+  const value = { train: $('param-egitim').value, test: $('param-test').value, mode: $('param-pencere').value };
+  try { localStorage.setItem(WF_KEY, JSON.stringify(value)); } catch { /* saklama kapalı */ }
+}
+
+function loadWalkForwardSettings() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(WF_KEY) ?? 'null'); } catch { /* bozuk ya da kapalı: varsayılan */ }
+  if (!saved) return;
+  const pick = (id, value) => {
+    const select = $(id);
+    if ([...select.options].some((option) => option.value === String(value))) select.value = String(value);
+  };
+  pick('param-egitim', saved.train);
+  pick('param-test', saved.test);
+  pick('param-pencere', saved.mode);
 }
 
 function robustnessNotes(robust) {
@@ -212,6 +317,7 @@ function clearResult(message) {
   $('param-notlar').replaceChildren();
   $('param-harita').replaceChildren();
   $('param-harita').hidden = true;
+  $('param-wf').hidden = true;
   const cell = element('td', 'soluk-not', message);
   const row = element('tr');
   row.append(cell);
@@ -239,11 +345,13 @@ async function run() {
   try {
     const result = await postStrategySweep({
       code: sweep.getCode(), symbol: sweep.getSymbol(), grid, cost_bps: costBps, assumptions: getAssumptions(),
+      ...walkForwardSettings(),
     });
     renderSummary(result, costBps);
     renderNotes(result);
     renderTable(result);
     renderHeatmap(result);
+    renderWalkForward(result);
     $('param-aciklama').hidden = true; // sonuç gelince yer açılır; aynı bilgi notlarda var
     setStatus('', 'tamam');
   } catch (failure) {
@@ -262,4 +370,6 @@ export function setupSweep({ getCode, getCost, getSymbol }) {
   $('param-izgara').addEventListener('keydown', (event) => { if (event.key === 'Enter') run(); });
   $('param-oner').addEventListener('click', () => { $('param-izgara').value = suggestGrid(sweep.getCode()); });
   $('param-komsu').addEventListener('click', () => { $('param-izgara').value = neighborGrid(sweep.getCode()); });
+  loadWalkForwardSettings();
+  for (const id of ['param-egitim', 'param-test', 'param-pencere']) $(id).addEventListener('change', saveWalkForwardSettings);
 }
