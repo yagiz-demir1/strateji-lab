@@ -2,19 +2,19 @@
 
 Soru: Gemini'nin önerdiği zincirler, otomatik taramanın ve kullanıcının kendi zincirlerinin yanında daha sık mı
 şanstan ayrılıyor? Her kaynak için:
-1. **Deneme:** ailedeki ölçülen p-değerleri (taramada taranan her aday dahil). p'si olmayan (yetersiz örnek) ayrı sayılır.
+1. **Deneme:** kayıttaki ölçülen zincirler (bulma p'si olan satırlar). p'si olmayan (yetersiz örnek) "ölçülemeyen"
+   sayılır. Taramanın hızlı taradığı tek adımlı adaylar (`screened`) ayrı gösterilir: aileye girerler ama zincir
+   değildirler; karşılaştırmaya katılırlarsa tarama haksız yere zayıf görünür.
 2. **Geçen:** bugünkü bütün aileyle Benjamini-Hochberg'den geçenler (yeni denemeler eşiği yükseltir).
 3. **Destekleniyor:** bugünkü hükmü "destekleniyor" olan satırlar (bulmada geçti ve doğrulamada tuttu).
 4. **İleri test:** kayıttan sonraki olaylarla durum sayıları (tutuyor / tutmuyor / bekliyor / hata).
 
-Karşılaştırma: Gemini'nin geçme oranı taramanınkinden büyük mü (tek yönlü Fisher kesin testi). İki kaynakta da en az
+Karşılaştırma: Gemini zincirlerinin geçme oranı taramanın ölçtüğü zincirlerinkinden büyük mü (tek yönlü Fisher kesin testi). İki kaynakta da en az
 `MIN_TRIALS` ölçülen deneme yoksa yapılmaz. Gemini'nin geçmişteki başarısı ezberden olabilir: asıl ölçü ileri testtir.
 Karne modele gösterilmez (doğrulama sonucu içerir).
 """
 
 from __future__ import annotations
-
-import math
 
 from vela.causal import sharp, trials
 
@@ -34,7 +34,7 @@ def _source(row: dict) -> str:
 
 def _empty(source: str) -> dict:
     return {"source": source, "name": NAMES[source], "trials": 0, "unmeasured": 0, "passed": 0, "pass_rate": None,
-            "supported": 0, "forward": {status: 0 for status in FORWARD}}
+            "supported": 0, "screened": 0, "forward": {status: 0 for status in FORWARD}}
 
 
 def _pct(value: float) -> str:
@@ -56,23 +56,21 @@ def _compare(gemini: dict, search: dict) -> dict:
     return {"p_value": p, "text": text}
 
 
-def scorecard(register: trials.Register, forward_rows: list[dict], q: float = trials.Q) -> dict:
-    """Kaynak başına karne. `forward_rows`: `forward.check_all` sonucu (boş olabilir)."""
+def scorecard(register: trials.Register, forward_rows: list[dict] | None, q: float = trials.Q) -> dict:
+    """Kaynak başına karne. `forward_rows`: `forward.check_all` sonucu; None: ileri test ölçülmedi (tablo yok)."""
     rows = register.all()
-    pvalues, owners = trials._family(rows)
-    passed, _ = trials.benjamini_hochberg(pvalues, q)
     cards = {source: _empty(source) for source in (*SOURCES, "diger")}
-    for p, owner, ok in zip(pvalues, owners, passed):
-        card = cards[_source(rows[owner]) if owner is not None else "arama"]
-        if p is None or math.isnan(p):
+    for row in rows:
+        card = cards[_source(row)]
+        card["screened"] += len(row.get("screened_p") or [])
+        if "spec" in row and row.get("p_discovery") is None:  # zincir satırı ama örnek yetersiz
             card["unmeasured"] += 1
-            continue
+    for row in trials.fdr_table(register, q):  # p'si olan zincir satırları, bugünkü aileyle
+        card = cards[_source(row)]
         card["trials"] += 1
-        card["passed"] += bool(ok)
-    for row in trials.fdr_table(register, q):
-        if row.get("verdict_now") == "destekleniyor":
-            cards[_source(row)]["supported"] += 1
-    for row in forward_rows:
+        card["passed"] += bool(row.get("passed"))
+        card["supported"] += row.get("verdict_now") == "destekleniyor"
+    for row in forward_rows or []:
         status = row.get("status")
         if status in FORWARD:
             cards[_source(row)]["forward"][status] += 1
@@ -80,7 +78,7 @@ def scorecard(register: trials.Register, forward_rows: list[dict], q: float = tr
         card["pass_rate"] = card["passed"] / card["trials"] if card["trials"] else None
     shown = [cards[s] for s in SOURCES]
     other = cards["diger"]
-    if other["trials"] or other["unmeasured"] or any(other["forward"].values()):
+    if other["trials"] or other["unmeasured"] or other["screened"] or any(other["forward"].values()):
         shown.append(other)
     return {"rows": shown, "comparison": _compare(cards["gemini"], cards["arama"]), "note": NOTE,
-            "min_trials": MIN_TRIALS}
+            "min_trials": MIN_TRIALS, "forward_available": forward_rows is not None}

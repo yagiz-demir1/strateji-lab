@@ -553,38 +553,57 @@ async function runSharp() {
   });
 }
 
-function scorecardTable(card) {
+const SCORE_SOURCES = new Set(['gemini', 'arama', 'hipotez']);
+
+// G-169: ileri test sayıları zaten çekilen ileri test listesinden sayılır (sunucuda ikinci kez ölçülmez).
+function scorecardTable(card, forwardRows) {
+  const counts = {};
+  for (const row of forwardRows ?? []) {
+    const source = SCORE_SOURCES.has(row.source) ? row.source : 'diger';
+    counts[source] ??= { tutuyor: 0, tutmuyor: 0, bekliyor: 0, hata: 0 };
+    if (row.status in counts[source]) counts[source][row.status] += 1;
+  }
+  const forwardText = (source) => {
+    if (!forwardRows) return '–';
+    const c = counts[source] ?? { tutuyor: 0, tutmuyor: 0, bekliyor: 0, hata: 0 };
+    return `${c.tutuyor} / ${c.tutmuyor} / ${c.bekliyor}` + (c.hata ? ` · hata ${c.hata}` : '');
+  };
   const rows = card.rows.map((row) => [row.name, String(row.trials), String(row.unmeasured),
     row.pass_rate === null ? String(row.passed) : `${row.passed} (${pct(row.pass_rate)})`, String(row.supported),
-    `${row.forward.tutuyor} / ${row.forward.tutmuyor} / ${row.forward.bekliyor}`]);
-  return [table(['Kaynak', 'Deneme', 'Ölçülemeyen', 'Düzeltmeden geçen', 'Destekleniyor', 'İleri test: tutuyor / tutmuyor / bekliyor'], rows),
-    element('p', 'soluk-not', card.comparison.text), element('p', 'soluk-not', card.note)];
+    forwardText(row.source)]);
+  const screened = card.rows.find((row) => row.source === 'arama')?.screened ?? 0;
+  const notes = [card.comparison.text];
+  if (screened) notes.push(`Tarama ayrıca ${screened} tek adımlı aday taradı: şans düzeltmesine girer ama zincir değildir, karşılaştırmada sayılmaz.`);
+  if (!forwardRows) notes.push('İleri test sayıları okunamadı (veri tablosu yok).');
+  notes.push(card.note);
+  return [table(['Kaynak', 'Zincir', 'Ölçülemeyen', 'Düzeltmeden geçen', 'Destekleniyor', 'İleri test: tutuyor / tutmuyor / bekliyor'], rows),
+    ...notes.map((text) => element('p', 'soluk-not', text))];
 }
 
 async function loadRecords() {
-  try {
-    $('nd-karne').replaceChildren(...scorecardTable(await fetchCausalScorecard())); // G-169
-  } catch (error) {
-    $('nd-karne').replaceChildren(element('p', 'soluk-not', error.message));
-  }
-  try {
-    const trials = await fetchCausalTrials();
+  const [card, trials, forward] = await Promise.allSettled([fetchCausalScorecard(), fetchCausalTrials(), fetchCausalForward()]);
+  if (trials.status === 'fulfilled') {
     $('nd-denemeler').replaceChildren(
-      element('p', 'soluk-not', `Ailede ${trials.family} deneme (taranan adaylar dahil). Yeni deneme eklendikçe eski sonuçların eşiği de yükselir.`),
-      table(['#', 'Kaynak', 'Not', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)'], trials.rows.map((row) => [
+      element('p', 'soluk-not', `Ailede ${trials.value.family} deneme (taranan adaylar dahil). Yeni deneme eklendikçe eski sonuçların eşiği de yükselir.`),
+      table(['#', 'Kaynak', 'Not', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)'], trials.value.rows.map((row) => [
         String(row.id), row.source, row.label ?? '', num(row.p_discovery), num(row.q_value),
         badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now))])));
-  } catch (error) {
-    $('nd-denemeler').replaceChildren(element('p', 'soluk-not', error.message));
+  } else {
+    $('nd-denemeler').replaceChildren(element('p', 'soluk-not', trials.reason.message));
   }
-  try {
-    const forward = await fetchCausalForward();
+  if (forward.status === 'fulfilled') {
     $('nd-ileri').replaceChildren(table(['#', 'Not', 'Başlangıç', 'Olay', 'Yol olasılığı', 'Taban', 'Durum'],
-      forward.rows.map((row) => [String(row.id), row.label ?? '', row.start, String(row.n ?? '–'), pct(row.p_chain),
+      forward.value.rows.map((row) => [String(row.id), row.label ?? '', row.start, String(row.n ?? '–'), pct(row.p_chain),
         pct(row.base_rate), badge(FORWARD[row.status] ?? row.status, row.status === 'tutuyor' ? 'tamam'
           : row.status === 'tutmuyor' || row.status === 'hata' ? 'uyari' : 'bilgi')])));
-  } catch (error) {
-    $('nd-ileri').replaceChildren(element('p', 'soluk-not', error.message));
+  } else {
+    $('nd-ileri').replaceChildren(element('p', 'soluk-not', forward.reason.message));
+  }
+  if (card.status === 'fulfilled') {
+    const rows = forward.status === 'fulfilled' ? forward.value.rows : null;
+    $('nd-karne').replaceChildren(...scorecardTable(card.value, rows));
+  } else {
+    $('nd-karne').replaceChildren(element('p', 'soluk-not', card.reason.message));
   }
 }
 

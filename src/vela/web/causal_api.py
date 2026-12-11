@@ -284,14 +284,15 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         return {"rows": list(reversed(trials.fdr_table(reg))), "family": trials.family_size(reg), "q": trials.Q}
 
     @app.get("/api/causal/scorecard")
-    def causal_scorecard() -> dict:
-        """G-169: kaynağa göre karne (Gemini, tarama, kullanıcı). Tablo yoksa ileri test sayıları boş."""
-        try:
-            panel = table()
-        except HTTPException:
-            rows = []
-        else:
-            rows = forward.check_all(panel, forward_log(), symbols=work.symbols)
+    def causal_scorecard(forward_counts: bool = True) -> dict:
+        """G-169: kaynağa göre karne (Gemini, tarama, kullanıcı). Tablo yoksa ya da `forward_counts=false` ise ileri
+        test ölçülmez (`forward_available: false`); arayüz sayıları zaten çektiği ileri test listesinden doldurur."""
+        rows = None
+        if forward_counts:
+            try:
+                rows = forward.check_all(table(), forward_log(), symbols=work.symbols)
+            except HTTPException:
+                rows = None
         return scorecard.scorecard(register(), rows)
 
     @app.get("/api/causal/forward")

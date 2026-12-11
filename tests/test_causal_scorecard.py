@@ -36,7 +36,7 @@ def test_counts_per_source_include_screened_candidates_and_forward(register):
     assert gemini["trials"] == 2 and gemini["passed"] == 1 and gemini["pass_rate"] == 0.5
     assert gemini["supported"] == 1
     assert gemini["forward"] == {"tutuyor": 1, "tutmuyor": 0, "bekliyor": 2, "hata": 0}
-    assert search["trials"] == 3 and search["unmeasured"] == 1 and search["passed"] == 1
+    assert search["trials"] == 0 and search["screened"] == 4 and search["passed"] == 0  # taranan adaylar zincir değil
     assert own["trials"] == 1 and own["forward"]["tutmuyor"] == 1
     assert rows["diger"]["trials"] == 1
 
@@ -52,15 +52,18 @@ def test_supported_uses_todays_family(register):
 def test_comparison_needs_twenty_measured_trials_per_source(register):
     for _ in range(19):
         _add(register, "gemini", 1e-9)
-    register.add({"source": "arama", "label": "t", "cause": {}, "screened_p": [0.9] * 30})
+    register.add({"source": "arama", "label": "t", "cause": {}, "screened_p": [0.9] * 30})  # adaylar sayılmaz
+    for _ in range(30):
+        _add(register, "arama", 0.9)
     card = scorecard.scorecard(register, [])
     assert card["comparison"]["p_value"] is None and "Gemini 19" in card["comparison"]["text"]
 
 
-def test_comparison_detects_gemini_better_and_not_better(register):
+def test_comparison_detects_gemini_better(register):
     for _ in range(20):
         _add(register, "gemini", 1e-9)
-    register.add({"source": "arama", "label": "t", "cause": {}, "screened_p": [0.9] * 40})
+    for _ in range(40):
+        _add(register, "arama", 0.9)
     better = scorecard.scorecard(register, [])["comparison"]
     assert better["p_value"] < 0.05 and "daha sık" in better["text"]
 
@@ -69,6 +72,29 @@ def test_comparison_not_better_when_rates_equal(tmp_path):
     register = trials.Register(tmp_path / "d.jsonl")
     for _ in range(20):
         _add(register, "gemini", 0.9)
-    register.add({"source": "arama", "label": "t", "cause": {}, "screened_p": [0.9] * 30})
+    for _ in range(30):
+        _add(register, "arama", 0.9)
     result = scorecard.scorecard(register, [])["comparison"]
     assert result["p_value"] >= 0.05 and "şanstan ayrılmıyor" in result["text"]
+
+
+def test_small_sample_chains_count_as_unmeasured(register):
+    register.add({"source": "gemini", "label": "seyrek", "spec": {}, "p_discovery": None, "n_discovery": 12})
+    _add(register, "hipotez", 0.3)
+    rows = {row["source"]: row for row in scorecard.scorecard(register, None)["rows"]}
+    assert rows["gemini"]["unmeasured"] == 1 and rows["gemini"]["trials"] == 0
+    assert rows["hipotez"]["unmeasured"] == 0 and rows["hipotez"]["trials"] == 1
+
+
+def test_forward_unavailable_is_flagged(register):
+    assert scorecard.scorecard(register, None)["forward_available"] is False
+    assert scorecard.scorecard(register, [])["forward_available"] is True
+
+
+def test_gemini_worse_than_search_is_not_called_better(register):
+    for _ in range(20):
+        _add(register, "gemini", 0.9)
+    for _ in range(20):
+        _add(register, "arama", 1e-9)
+    result = scorecard.scorecard(register, [])["comparison"]
+    assert result["p_value"] >= 0.05 and "daha sık" not in result["text"]

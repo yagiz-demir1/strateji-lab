@@ -229,7 +229,7 @@ export const runCausalLoopRound = (body) => sendJson('POST', '/api/causal/loop',
 export const fetchCausalLoop = () => getJson('/api/causal/loop');
 export const askCausalQuestion = (question, strong = false) => sendJson('POST', '/api/causal/question', { question, strong });
 export const fetchCausalTrials = () => getJson('/api/causal/trials');
-export const fetchCausalScorecard = () => getJson('/api/causal/scorecard');
+export const fetchCausalScorecard = () => getJson('/api/causal/scorecard?forward_counts=false');
 export const fetchCausalForward = () => getJson('/api/causal/forward');
 export const explainSharpMoves = (body) => sendJson('POST', '/api/causal/sharp', body);
 export const compareCausalRelation = (spec, split) => sendJson('POST', '/api/causal/relation', { spec, split });
