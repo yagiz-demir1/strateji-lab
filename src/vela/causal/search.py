@@ -157,6 +157,11 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
                 ended.append((score, path))
         if keep is not None:
             grown = sorted(grown, key=lambda g: g[0])[:keep]  # sıralama kararlı: eşitlikte tarama sırası
+            if conditional:  # bütün uzatmaları kesilen yol kaybolmasın: kendisi finalist adayı olarak kalır
+                alive = {tuple(_id(i) for i in g[1][:-1]) for g in grown}
+                ended.extend((item[0], item[1]) for item in paths
+                             if item[1] and tuple(_id(i) for i in item[1]) not in alive
+                             and not any(done == item[1] for _, done in ended))
         paths = []
         for score, path, used, whole, offset in grown:
             item = path[-1]

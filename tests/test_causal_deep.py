@@ -132,6 +132,23 @@ def test_conditional_search_follows_the_cause_and_stops_when_the_path_runs_out_o
             assert item["discovery"]["direct"]["p_analytic"] < 1e-6  # bütün yol tek başına "çok anlamlı" görünüyordu
 
 
+def test_a_path_whose_extensions_are_all_cut_stays_a_finalist(tmp_path):
+    """Kod incelemesi: `keep` bir yolun bütün uzatmalarını kesince yolun kendisi de kayboluyordu."""
+    panel = _two_link_panel()
+    cause = {"column": "close:BZ=F", "direction": "down", "quantile": 0.1}
+    items = search.pool(panel, _symbols(), lags=[(1, 1)])
+
+    def chains(keep):
+        res = search.search(panel, cause, _symbols(), register=trials.Register(tmp_path / f"{keep}.jsonl"), depth=5,
+                            beam=2, keep=keep, candidates=items, family="derin", source="derin", conditional=True)
+        return [[s["column"] for s in c["spec"]["steps"]] for c in res["chains"]]
+
+    wide = chains(6)
+    true_chain = [sectors.column("BIST/Enerji"), sectors.column("XETRA/Kimya")]
+    assert true_chain in wide and any(len(c) > 2 for c in wide)  # hem kısa yol hem uzatmaları finalist
+    assert len(wide) == len({tuple(c) for c in wide})  # aynı yol iki kez değil
+
+
 def test_rare_path_uses_the_exact_binomial_not_the_normal_approximation():
     # 100 olayda 1 isabet, taban binde bir: normal yaklaşımı p ≈ 0,004 derdi; gerçek olasılık ≈ 0,1
     assert 0.15 < step.binomial_p(1, 100, 0.001) < 0.25
