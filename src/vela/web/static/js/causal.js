@@ -3,7 +3,7 @@
 
 import {
   askCausalQuestion, buildCausalTable, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalForward,
-  fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
+  fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
@@ -553,7 +553,20 @@ async function runSharp() {
   });
 }
 
+function scorecardTable(card) {
+  const rows = card.rows.map((row) => [row.name, String(row.trials), String(row.unmeasured),
+    row.pass_rate === null ? String(row.passed) : `${row.passed} (${pct(row.pass_rate)})`, String(row.supported),
+    `${row.forward.tutuyor} / ${row.forward.tutmuyor} / ${row.forward.bekliyor}`]);
+  return [table(['Kaynak', 'Deneme', 'Ölçülemeyen', 'Düzeltmeden geçen', 'Destekleniyor', 'İleri test: tutuyor / tutmuyor / bekliyor'], rows),
+    element('p', 'soluk-not', card.comparison.text), element('p', 'soluk-not', card.note)];
+}
+
 async function loadRecords() {
+  try {
+    $('nd-karne').replaceChildren(...scorecardTable(await fetchCausalScorecard())); // G-169
+  } catch (error) {
+    $('nd-karne').replaceChildren(element('p', 'soluk-not', error.message));
+  }
   try {
     const trials = await fetchCausalTrials();
     $('nd-denemeler').replaceChildren(

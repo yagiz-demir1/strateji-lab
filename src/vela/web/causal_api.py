@@ -16,6 +16,7 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/explain`: bir zincir sonucunu Gemini sade dille anlatır; sayı denetiminden geçmeyen metin
   gösterilmez (G-154). Zincir ve öneri sonuçları ayrıca `summary` (motorun sayılarından kısa özet) taşır.
 - `GET  /api/causal/trials`: bütün denemelerin güncel FDR tablosu; `GET /api/causal/forward`: ileri kayıt durumu.
+- `GET  /api/causal/scorecard`: kaynağa göre YZ karnesi (G-169).
 - `POST /api/causal/sharp`: bir serinin sert hareketleri ve açıklamaları (isteğe bağlı Gemini haber etiketi).
 - `POST /api/causal/relation`: zincir bir tarihten önce / sonra değişti mi.
 """
@@ -30,7 +31,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import explain, forward, loop, propose, question, search, sharp, trials, workspace
+from vela.causal import explain, forward, loop, propose, question, scorecard, search, sharp, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -281,6 +282,17 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
     def causal_trials() -> dict:
         reg = register()
         return {"rows": list(reversed(trials.fdr_table(reg))), "family": trials.family_size(reg), "q": trials.Q}
+
+    @app.get("/api/causal/scorecard")
+    def causal_scorecard() -> dict:
+        """G-169: kaynağa göre karne (Gemini, tarama, kullanıcı). Tablo yoksa ileri test sayıları boş."""
+        try:
+            panel = table()
+        except HTTPException:
+            rows = []
+        else:
+            rows = forward.check_all(panel, forward_log(), symbols=work.symbols)
+        return scorecard.scorecard(register(), rows)
 
     @app.get("/api/causal/forward")
     def causal_forward() -> dict:
