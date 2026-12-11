@@ -12,6 +12,7 @@
 // G-110: konu modüllerine bölündü. Burada: grafik, mum bilgisi, veri yükleme, adres/geçmiş, üst çubuk, başlangıç.
 //   state.js (ortak durum), dom.js (yardımcılar), indicator-panel.js, financials-view.js, list-panel.js.
 
+import './i18n.js'; // G-160: dil seçimi; İngilizcede sözlük yüklenmeden öbür modüller çalışmaz
 import {
   createChart, CandlestickSeries, HistogramSeries, ColorType, CrosshairMode, PriceScaleMode,
 } from '../vendor/lightweight-charts.standalone.production.mjs';

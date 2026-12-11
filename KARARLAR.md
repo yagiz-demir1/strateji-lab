@@ -1106,3 +1106,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Zincir önerisi ve soru çevirisi `responseMimeType: application/json` + `responseJsonSchema` ile istenir; model ya da API 400 verirse o istemci için JSON modu kapanır ve düz istemle tekrar denenir. Neden: bozuk cevap ve ret azalır; yeni model adlarında kırılmaz.
 - `temperature` gönderilmez (önceden 0,9). Neden: Google, Gemini 3 modellerinde varsayılan 1,0'ı öneriyor; düşük değer döngüye girme ve kalite kaybı yapabiliyor (ai.google.dev, Gemini 3 belgesi).
 - Model doğrulama/ileri test sonucunu yine görmez; yeni gördükleri sadece ret nedenleri, n < 30 işareti ve konu sayıları.
+
+## 2026-12-11 · İngilizce çeviri: kod Türkçe kalır, sözlük sayfayı çevirir (G-160)
+
+- **Karar:** Metinler kodda Türkçe kalır. English seçilince `js/i18n.js` sayfadaki metin düğümlerini ve ipuçlarını `static/i18n/en.json` sözlüğüyle değiştirir; sonradan yazılanları (sunucu mesajları dahil) MutationObserver yakalar. Değişkenli metinler `{}` kalıbıyla (`"Son kapanış: {}"` → `"Last close: {1}"`); aynı kelime yerine göre farklıysa `scoped` (CSS seçici). Dil değişince sayfa yeniden yüklenir.
+- **Neden:** ~1.800 metin 40 JS dosyasına ve sunucuya dağılmış; her birini `t('anahtar')`'a çevirmek her dosyayı değiştirir ve paralel işlerle sürekli çakışır. Bu yolla sayfa modülleri değişmeden kalır, Türkçede hiçbir şey değişmez (çeviri sadece English'te çalışır).
+- **Kural:** `translate="no"` olan öğeler (şirket adları, haber başlıkları gibi veriler) ve kod kutuları çevrilmez. Tuvale (canvas) yazılan metin sayfa çevirisine girmez: orada `t()` çağrılır. Ekrandaki metni Türkçe bir sabitle karşılaştıran kod yazılmaz (İngilizcede metin değişmiştir). index.html'ye eklenen her metin sözlüğe de eklenir (`tests/test_ceviri.py` denetler).
