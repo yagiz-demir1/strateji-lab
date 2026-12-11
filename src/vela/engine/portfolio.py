@@ -18,6 +18,30 @@ def align_closes(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return df
 
 
+def cost_rates(cost_bps: "float | dict", closes: pd.DataFrame):
+    """Maliyet oranı (bps → kesir): tek sayı → float; varlık başına sözlük → dizi (varlık) ya da gün × varlık matrisi.
+
+    Sözlükte olmayan varlığın maliyeti 0 sayılmaz, hata verir. Sözlük değeri günlük seri de olabilir (hacme göre
+    kayma, G-310): tarihle eşlenir, seri başlamadan önceki günlerde ilk değer kullanılır.
+    """
+    if not isinstance(cost_bps, dict):
+        return cost_bps / 10000.0
+    missing = [name for name in closes.columns if name not in cost_bps]
+    if missing:
+        raise ValueError(f"Maliyeti verilmemiş varlık: {', '.join(map(str, missing))}")
+    if any(isinstance(cost_bps[name], pd.Series) for name in closes.columns):
+        columns = []
+        for name in closes.columns:
+            value = cost_bps[name]
+            if isinstance(value, pd.Series):
+                value = value.reindex(value.index.union(closes.index)).ffill().bfill().reindex(closes.index)
+                columns.append(value.to_numpy(dtype=float))
+            else:
+                columns.append(np.full(len(closes), float(value)))
+        return np.column_stack(columns) / 10000.0  # gün × varlık
+    return np.array([float(cost_bps[name]) for name in closes.columns]) / 10000.0
+
+
 def run_portfolio(
     closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: "float | dict[str, float]" = 0.0,
     cash_returns: pd.Series | None = None
@@ -60,24 +84,7 @@ def run_portfolio(
 
     c_v = closes.to_numpy(dtype=float)
     w_v = weights.to_numpy(dtype=float)
-    if isinstance(cost_bps, dict):
-        missing = [name for name in closes.columns if name not in cost_bps]
-        if missing:
-            raise ValueError(f"Maliyeti verilmemiş varlık: {', '.join(map(str, missing))}")
-        if any(isinstance(cost_bps[name], pd.Series) for name in closes.columns):
-            columns = []
-            for name in closes.columns:
-                value = cost_bps[name]
-                if isinstance(value, pd.Series):
-                    value = value.reindex(value.index.union(closes.index)).ffill().bfill().reindex(closes.index)
-                    columns.append(value.to_numpy(dtype=float))
-                else:
-                    columns.append(np.full(n, float(value)))
-            cost_rate = np.column_stack(columns) / 10000.0  # gün × varlık
-        else:
-            cost_rate = np.array([float(cost_bps[name]) for name in closes.columns]) / 10000.0
-    else:
-        cost_rate = cost_bps / 10000.0
+    cost_rate = cost_rates(cost_bps, closes)
 
     # Günlük varlık getirileri (NaN olan başlangıç günleri 0 getiri verir)
     price_returns = np.nan_to_num(c_v[1:] / c_v[:-1] - 1.0)

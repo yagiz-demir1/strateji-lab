@@ -387,3 +387,38 @@ def test_chain_card_and_adding_own_chain_to_forward_test(setup):  # G-205
     assert card["summary"]["tracked"] == 1 and card["summary"]["decided"] == 0
     other = client.post("/api/causal/forward", json={"trial_id": trial["id"]}, headers={"origin": "http://evil.example"})
     assert other.status_code == 403
+
+
+def test_auto_endpoint_picks_the_chain_and_gemini_only_narrows_candidates(tmp_path, monkeypatch):
+    """G-371: sade zincir. Neden (+ hedef) verilir; taranan adaylar "derin" ailesine girer, ana aile değişmez."""
+    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
+    work = workspace.Workspace(symbols=SYMBOLS, read_daily=read_daily, prefetch=lambda s: None, root=tmp_path)
+    prompts = []
+    energy = sectors.column("BIST/Enerji")
+
+    def ask_factory(**_):
+        def ask(prompt, schema=None):
+            prompts.append(prompt)
+            return json.dumps([{"column": energy, "reason": "petrol enerji gelirini belirler"},
+                               {"column": "close:USDTRY=X", "reason": "enerji ithalatı kuru etkiler"},
+                               {"column": "close:B1.IS", "reason": "hisse önerilemez"}])
+        return ask
+
+    app = FastAPI()
+    register_causal_routes(app, work=work, check_own_page=check_own_page, ask_factory=ask_factory)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    work.build()
+    cause = {"column": "close:BZ=F", "direction": "down"}
+    plain = client.post("/api/causal/auto", json={"cause": cause}).json()
+    assert plain["screened"] > 0 and plain["suggested"] == [] and prompts == []
+    assert "Öngörü gücü nedensellik değildir" in plain["note"]
+    assert client.get("/api/causal/status").json()["trials"] == 0  # ana aile (elle zincirler) etkilenmedi
+    body = client.post("/api/causal/auto", json={"cause": cause, "gemini": True, "target": "close:XU100.IS"}).json()
+    assert [(s["column"], s["label"]) for s in body["suggested"]] == [(energy, "BIST/Enerji"), ("close:USDTRY=X", "USDTRY=X")]
+    assert len(body["rejected"]) == 1 and body["screened"] < plain["screened"] and body["target"] == "close:XU100.IS"
+    assert "2 seri önerdi" in body["note"] and "close:B1.IS" not in prompts[0] and "close:XU100.IS" in prompts[0]
+    for item in body["chains"]:  # hedefe ulaşan zincir varsa hedefte biter ve özeti vardır
+        assert item["spec"]["steps"][-1]["column"] == "close:XU100.IS" and "summary" in item
+    assert client.post("/api/causal/auto", json={"cause": cause, "target": "close:BZ=F"}).status_code == 400
+    assert client.post("/api/causal/auto", json={"cause": cause, "target": "olay:yok"}).status_code == 400
+
