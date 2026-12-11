@@ -393,7 +393,7 @@
     "Göster": "Show",
     "Sert hareket: serinin kendi son bir yılının en uç %2'lik günü. Bilinen neden: aynı gün ya da önceki işlem günü ilgili takvim olayı, faiz kararı ya da petrol, kur, ABD faizinde sert hareket. Haber: resmi kaynak ve şirket bildirimi (KAP, NSM) başlıkları (\"Başlıkları güncelle\" ile; anahtar varsa saatlik gizli arşivin tamamı da gelir; arşivden önceki günlerde haber yok). Sosyal medya: veri yok.": "Sharp move: a day in the most extreme 2% of the series' own past year. Known cause: a related calendar event, rate decision, or sharp move in oil, currency or US rates on the same or the previous trading day. News: headlines from official sources and company filings (KAP, NSM) (via \"Update headlines\"; with a key, the whole hourly private archive comes too; no news before the archive starts). Social media: no data.",
     "Denemeler (şans düzeltmesiyle)": "Trials (with luck correction)",
-    "İleri test kaydı (Gemini önerileri)": "Forward test log (Gemini suggestions)",
+    "Zincir karnesi (geçmiş hüküm ve ileri test)": "Chain scorecard (past verdict and forward test)",
     "İleri test günlüğü": "Forward test journal",
     "Stratejilerin sinyali her gün o gün bilinen fiyatla kaydedilir ve sonradan değiştirilmez. Geriye dönük testten farkı: geçmişe bakarak ayar yapılamaz, sonuç gerçek zamanlıdır. Emir gönderilmez.": "Each day, strategy signals are recorded with the price known that day and are never changed afterwards. Unlike a backtest, nothing can be tuned with hindsight; the result is real-time. No orders are sent.",
     "Kağıt işlem: kendi stratejilerin": "Paper trading: your own strategies",
@@ -1247,6 +1247,21 @@
     "Net kâr marjı": "Net profit margin",
     "Özsermaye kârlılığı": "Return on equity",
     "Borç/özsermaye": "Debt/equity",
+    "Değerleme": "Valuation",
+    "Kârlılık": "Profitability",
+    "Büyüme": "Growth",
+    "Borçluluk": "Leverage",
+    "FD/FAVÖK": "EV/EBITDA",
+    "Serbest nakit verimi": "Free cash flow yield",
+    "Brüt kâr marjı": "Gross margin",
+    "FAVÖK marjı": "EBITDA margin",
+    "Esas faaliyet marjı": "Operating margin",
+    "Hasılat büyümesi": "Revenue growth",
+    "Net kâr büyümesi": "Net income growth",
+    "Net borç/FAVÖK": "Net debt/EBITDA",
+    "Yıllık değişim": "Year-over-year change",
+    "Tablodan hesaplanan oranlar için art arda 4 çeyrek gerekir; bu kaynakta yok.": "Ratios computed from the statements need 4 consecutive quarters; this source does not have them.",
+    "Tablodan hesaplanan oranlar için veri yok.": "No data for ratios computed from the statements.",
     "Kalem": "Item",
     "Brüt kâr": "Gross profit",
     "FAVÖK": "EBITDA",
@@ -1571,7 +1586,17 @@
     "Kısa stop": "Short stop",
     "Genişlik": "Width",
     "Sıkışma (1/0)": "Squeeze (1/0)",
-    "Oynaklık %": "Volatility %"
+    "Oynaklık %": "Volatility %",
+    "İzleniyor": "Tracked",
+    "İleri teste ekle": "Add to forward test",
+    "Bu zinciri ertesi iş gününden itibaren olan olaylarla ölç (zincir karnesine girer)": "Measure this chain with events from the next business day on (enters the chain scorecard)",
+    "İleri testte zincir yok. Gemini önerileri kendiliğinden girer; kendi zincirini Denemeler tablosundan ekle.": "No chains in the forward test. Gemini suggestions enter automatically; add your own chain from the Trials table.",
+    "Geçmiş hüküm": "Past verdict",
+    "Yol / taban": "Path / base",
+    "İleri sonuç": "Forward result",
+    "Henüz hükmü verilen zincir yok: her zincirin kayıttan sonra en az 30 olayı olmalı.": "No chain has a verdict yet: each chain needs at least 30 events after it was recorded.",
+    "Zincirler aynı piyasa günlerini paylaşır, birbirinden bağımsız değildir: özet p yaklaşık okunmalı. \"Zayıf\": tek başına anlamlı ama izlenen bütün zincirlerle düzeltilince şans sınırının içinde.": "Chains share the same market days and are not independent: read the summary p as approximate. \"Weak\": significant on its own but within chance limits once corrected for all tracked chains.",
+    "Bu zincir zaten ileri testte.": "This chain is already in the forward test."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -1608,6 +1633,8 @@
   },
   "patterns": {
     "Vela · sürüm {}": "Vela · version {1}",
+    "Oranlar {} yılı verisinden; büyüme bir önceki yıla göre. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit.": "Ratios are from {1} data; growth is versus the previous year. Market cap, P/E and P/B are the source's current values; EV = market cap + debt − cash.",
+    "Oranlar son 4 çeyreğin toplamından ({} – {}), bilanço kalemleri son çeyrekten; büyüme son çeyreğin geçen yılın aynı çeyreğine göre değişimi. Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit.": "Ratios use the sum of the last 4 quarters ({1} – {2}), balance sheet items the last quarter; growth is the last quarter versus the same quarter a year earlier. Market cap, P/E and P/B are the source's current values; EV = market cap + debt − cash.",
     "Yeni sürüm var ({}). Vela'yı kapatıp yeniden açınca kendiliğinden kurulur.": "A new version is available ({1}). It installs itself when you close and reopen Vela.",
     "Son güncelleme: {} · {} sembol kayıtlı": "Last update: {1} · {2} symbols stored",
     "Güncelleniyor: {}": "Updating: {1}",
@@ -2094,6 +2121,13 @@
     "Gemini: {}": "Gemini: {1}",
     "{n}. strateji: {}": "Strategy {1}: {2}",
     "Bir istekte en fazla {} sembol sorulabilir.": "At most {1} symbols can be requested at once.",
-    "Karne hesaplanamadı: {}": "Could not calculate the scorecard: {1}"
+    "Karne hesaplanamadı: {}": "Could not calculate the scorecard: {1}",
+    "Hükmü verilen {n} zincirden {n} tanesi tek başına tutuyor ({}); ilişki yokken şansla beklenen {} (yaklaşık {n} zincir).": "Of {1} chains with a verdict, {2} hold on their own ({3}); expected by chance with no relation {4} (about {5} chains).",
+    "Fark şanstan ayrılıyor (p = {}).": "The difference is distinguishable from chance (p = {1}).",
+    "Fark şanstan ayrılmıyor (p = {}).": "The difference is not distinguishable from chance (p = {1}).",
+    "Geçmişte desteklenen zincirlerin ileride daha sık tutup tutmadığını sınamak için iki grupta da en az {n} hükümlü zincir gerekir (desteklenen {n}, diğer {n}).": "Testing whether chains supported in the past hold more often going forward needs at least {1} chains with a verdict in both groups (supported {2}, other {3}).",
+    "Geçmişte desteklenen zincirler ileride daha sık tutuyor (desteklenen {}, diğer {}; p = {}).": "Chains supported in the past hold more often going forward (supported {1}, other {2}; p = {3}).",
+    "Geçmişteki destek ileriyi öngörmüyor: fark şanstan ayrılmıyor (desteklenen {}, diğer {}; p = {}).": "Past support does not predict the forward result: the difference is not distinguishable from chance (supported {1}, other {2}; p = {3}).",
+    "Kayıtta {n} numaralı zincir yok.": "No chain number {1} in the log."
   }
 }

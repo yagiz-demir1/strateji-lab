@@ -18,12 +18,15 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/confound`: ortak neden kontrolü (G-173).
 - `GET  /api/causal/trials`: bütün denemelerin güncel FDR tablosu; `GET /api/causal/forward`: ileri kayıt durumu.
 - `GET  /api/causal/scorecard`: kaynağa göre YZ karnesi (G-172).
+- `GET  /api/causal/chain-card`: zincir karnesi, geçmiş hüküm ve ileri sonuç tek tabloda (G-205).
+  `POST /api/causal/forward` {trial_id}: kayıttaki bir zinciri (kullanıcının, taramanın) ileri teste ekler.
 - `POST /api/causal/sharp`: bir serinin sert hareketleri ve açıklamaları (isteğe bağlı Gemini haber etiketi).
 - `POST /api/causal/relation`: zincir bir tarihten önce / sonra değişti mi.
 """
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -32,7 +35,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import confound, explain, forward, loop, propose, question, scorecard, search, sharp, trials, workspace
+from vela.causal import chain_card, confound, explain, forward, loop, propose, question, scorecard, search, sharp, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -42,6 +45,10 @@ MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^
 class ChainBody(BaseModel):
     spec: dict
     label: str | None = Field(None, max_length=300)
+
+
+class ForwardBody(BaseModel):
+    trial_id: int
 
 
 class SearchBody(BaseModel):
@@ -137,6 +144,12 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
 
     def forward_log() -> forward.ForwardLog:
         return forward.ForwardLog(workspace.folder() / forward.FILE)
+
+    forward_lock = threading.Lock()
+
+    def tracked_trials() -> list[int]:
+        """İleri testteki denemelerin numaraları (G-205; tablo gerekmez)."""
+        return sorted({e["trial_id"] for e in forward_log().all() if e.get("trial_id") is not None})
 
     def reject_log() -> propose.RejectLog:  # G-168: reddedilen öneriler sonraki istemde gösterilir
         return propose.RejectLog(workspace.folder() / propose.REJECT_FILE)
@@ -289,7 +302,8 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
     @app.get("/api/causal/trials")
     def causal_trials() -> dict:
         reg = register()
-        return {"rows": list(reversed(trials.fdr_table(reg))), "family": trials.family_size(reg), "q": trials.Q}
+        return {"rows": list(reversed(trials.fdr_table(reg))), "family": trials.family_size(reg), "q": trials.Q,
+                "tracked": tracked_trials()}
 
     @app.get("/api/causal/scorecard")
     def causal_scorecard(forward_counts: bool = True) -> dict:
@@ -307,6 +321,28 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
     def causal_forward() -> dict:
         panel = table()
         return {"rows": list(reversed(forward.check_all(panel, forward_log(), symbols=work.symbols)))}
+
+    @app.post("/api/causal/forward")
+    def causal_forward_add(body: ForwardBody, request: Request) -> dict:
+        """G-205: kayıttaki zinciri ileri teste ekler; başlangıç ertesi iş günü (Gemini önerisiyle aynı kural)."""
+        check_own_page(request)
+        row = next((r for r in register().all() if r.get("id") == body.trial_id and r.get("spec")), None)
+        if row is None:
+            raise HTTPException(404, f"Kayıtta {body.trial_id} numaralı zincir yok.")
+        log = forward_log()
+        with forward_lock:  # iki sekmeden aynı anda eklense de bir kez girer
+            if body.trial_id in tracked_trials():
+                raise HTTPException(409, "Bu zincir zaten ileri testte.")
+            return log.add_chain(row["spec"], source=row.get("source") or "hipotez", label=row.get("label"),
+                                 trial_id=body.trial_id, start=forward.start_after())
+
+    @app.get("/api/causal/chain-card")
+    def causal_chain_card() -> dict:
+        panel = table()
+        rows = forward.check_all(panel, forward_log(), symbols=work.symbols)
+        today = panel.index.max().strftime("%Y-%m-%d") if len(panel) else None
+        card = chain_card.card(trials.fdr_table(register()), rows, today=today)
+        return {**card, "rows": list(reversed(card["rows"]))}
 
     @app.post("/api/causal/sharp")
     def causal_sharp(body: SharpBody, request: Request) -> dict:

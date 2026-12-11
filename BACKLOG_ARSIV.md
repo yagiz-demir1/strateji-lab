@@ -4007,6 +4007,43 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Örnek girdi → çıktı:** `n=10,20,30` Sharpe 0,2 / 1,0 / 0,2 → en iyi n=20, skor 20 "kırılgan"; 0,9 / 1,0 / 0,9 → skor 90 "sağlam".
 
+## [x] G-205: Nedensellik zinciri karnesi: geçmiş ve ileri sonuç tek tabloda (Yağız 11.12)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** İleri teste alınan her zincirin geçmişteki hükmü ile kayıttan sonraki sonucu tek tabloda, çoklu deneme düzeltmesiyle görünür; kullanıcının ve taramanın zincirleri de ileri teste eklenebilir.
+
+**Bitme şartı (test):**
+- `causal.chain_card.card(fdr_rows, forward_rows, today=...)` her ileri kayıt için bir satır verir: geçmiş hüküm (`verdict_now`, deneme numarasıyla eşlenir), geçen iş günü, olay sayısı, yol/taban oranı, p ve düzeltilmiş q.
+- Sonuç: n < 30 → "erken"; yazıldığı yönde ve Benjamini-Hochberg q < 0,05 → "tutuyor"; tek başına p < 0,05 ama düzeltmeden geçemeyen → "zayif"; diğerleri "tutmuyor"; ölçülemeyen "hata".
+- Özet: hükmü verilen zincirlerde tek başına tutma oranı, Wilson aralığı, şansla beklenen oran (α/2) ve tek yönlü binom p. Hükmü verilen zincir yoksa p yok.
+- Geçmiş ve ileri: geçmişte "destekleniyor" olanlar ile diğerlerinin ileride tutma oranı; iki grupta da en az 10 hükümlü zincir yoksa test yapılmaz, metin bunu söyler.
+- `GET /api/causal/chain-card` kartı verir; `POST /api/causal/forward` {trial_id} kayıttaki zinciri ileri teste ekler (ertesi iş gününden başlar), aynı zinciri ikinci kez eklemek 409, zinciri olmayan deneme 404.
+- Arayüz: Kayıt bölümünde "Zincir karnesi" tablosu ve özet; Denemeler tablosunda izlenmeyen zincirlere "İleri teste ekle" düğmesi. Yeni metinler `en.json`'da.
+
+**Dokunulacak dosyalar:** `src/vela/causal/chain_card.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_causal_chain_card.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`
+
+**Kapsam dışı:** İleri test karnesi sayfası (`forward/scorecard.py`), zincir ölçüm motoru (`chain.py`, `forward.check`), Gemini istemleri.
+
+**Örnek girdi → çıktı:** 40 hükümlü zincirden biri p = 0,03 → tek başına "tutuyor", karnede "zayif" (q ≈ 1).
+
+## [x] G-203: Finansallar: yeni oranlar, çeyreklikte son 4 çeyrek, büyüme (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Finansallar sekmesi şirketin değerlemesini, kârlılığını, büyümesini ve borçluluğunu tek bakışta göstersin; çeyreklik görünümde de oranlar dolsun.
+
+**Bitme şartı (test):** (`tests/test_fundamentals.py`, `tests/tarayici/test_finansallar.py`, `tests/js/financials-view.test.mjs`)
+- Yeni oranlar: brüt, FAVÖK ve esas faaliyet marjı, FD/FAVÖK, serbest nakit verimi, net borç/FAVÖK, hasılat ve net kâr büyümesi; kaynak F/K vermezse piyasa değeri / net kâr
+- Çeyreklikte akış kalemleri son 4 çeyreğin toplamı (art arda 4 çeyrek yoksa boş), bilanço son çeyrek; büyüme son çeyreğin geçen yılın aynı çeyreğine göre
+- Zarardan çıkışta büyüme ve eksi FAVÖK/zararda kat boş
+- Kartlar 4 grupta (Değerleme, Kârlılık, Büyüme, Borçluluk); altında oranların dönem dayanağı yazılı
+- Gelir tablosunda hasılat ve net kârın altında "Yıllık değişim" satırı; yeni metinler `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/web/static/{index.html,css/app.css,js/financials-view.js,i18n/en.json}`, `tests/test_fundamentals.py`, `tests/tarayici/test_finansallar.py`, `tests/js/financials-view.test.mjs`
+
+**Kapsam dışı:** Benzer şirket karşılaştırması (sonraki görev); finansal verinin strateji formülünde kullanılması; marj trendi grafiği.
+
 ## [x] G-231: Parametre taramasını hızlandırmak: kayan pencere Sharpe'ları toplu (Yağız 11.12)
 
 **Hedef:** Taramada her pencere × her kombinasyon için ayrı pandas Sharpe hesabı yapılıyordu (36 kombinasyon × 17 pencere = 612 çağrı, sürenin ~2/3'ü). Kombinasyonların getirileri tek tabloda tutulsun, pencere başına bir kez hesaplansın; seçilen parametreler ve getiriler aynı kalsın.

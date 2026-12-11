@@ -265,6 +265,91 @@ def _bist_source(symbol: str) -> dict[str, Any]:
     return raw
 
 
+# ---------- Özet oranlar (G-203) ----------
+
+GROWTH_KEYS = ("revenue", "net_income")
+
+
+def _number(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(number) or math.isinf(number) else number
+
+
+def _ratio(a: float | None, b: float | None) -> float | None:
+    return a / b if a is not None and b not in (None, 0) else None
+
+
+def _positive_ratio(a: float | None, b: float | None) -> float | None:
+    """Payda eksiyse (zarar, eksi FAVÖK) kat anlamsız: boş."""
+    return a / b if a is not None and b is not None and b > 0 else None
+
+
+def _change(new: float | None, old: float | None) -> float | None:
+    """Yüzde değişim; eski değer sıfır ya da eksiyse (zarardan çıkış) anlamsız: boş."""
+    return new / old - 1 if new is not None and old is not None and old > 0 else None
+
+
+def _quarter_index(ts: Any) -> int:
+    ts = pd.Timestamp(ts)
+    return ts.year * 4 + (ts.month - 1) // 3
+
+
+def _latest_values(rows: dict[str, list], dates: list, period: str, columns: list[str]):
+    """Oranların dayanağı: (akış kalemleri, bilanço kalemleri, dayanak). Yıllıkta son yıl; çeyreklikte son 4 çeyreğin
+    toplamı ve son çeyreğin bilançosu. Art arda 4 çeyrek yoksa (ya da sütun yoksa) hepsi boş, dayanak None."""
+    if not dates:
+        return {}, {}, None
+    if period == "annual":
+        flows = {key: rows[key][-1] for key in FLOW_KEYS if key in rows}
+        basis = {"kind": "annual", "from": columns[-1], "to": columns[-1]}
+    else:
+        last = [_quarter_index(d) for d in dates[-4:]]
+        if len(last) < 4 or last != list(range(last[0], last[0] + 4)):
+            return {}, {}, None
+        flows = {}
+        for key in FLOW_KEYS:
+            values = rows.get(key, [None])[-4:]
+            flows[key] = sum(values) if len(values) == 4 and all(v is not None for v in values) else None
+        basis = {"kind": "ttm", "from": columns[-4], "to": columns[-1]}
+    balances = {key: rows[key][-1] for table, items in ITEMS.items() if table == "balance" for key, _, _ in items}
+    return flows, balances, basis
+
+
+def _table_ratios(flows: dict, balances: dict, market_cap: float | None) -> dict[str, float | None]:
+    revenue, ebitda = flows.get("revenue"), flows.get("ebitda")
+    net_income = flows.get("net_income")
+    equity, debt, cash = balances.get("equity"), balances.get("total_debt"), balances.get("cash")
+    net_debt = debt - cash if debt is not None and cash is not None else None
+    enterprise = market_cap + net_debt if market_cap is not None and net_debt is not None else None
+    return {
+        "gross_margin": _ratio(flows.get("gross_profit"), revenue),
+        "ebitda_margin": _ratio(ebitda, revenue),
+        "operating_margin": _ratio(flows.get("operating_income"), revenue),
+        "net_margin": _ratio(net_income, revenue),
+        "roe": _ratio(net_income, equity),
+        "debt_to_equity": _ratio(debt, equity),
+        "net_debt_to_ebitda": _positive_ratio(net_debt, ebitda),
+        "ev_to_ebitda": _positive_ratio(enterprise, ebitda),
+        "fcf_yield": _ratio(flows.get("free_cash_flow"), market_cap),
+    }
+
+
+def _growth_series(values: list, dates: list, period: str) -> list[float | None]:
+    """Her sütunun bir yıl önceki dönemine göre değişimi (yıllıkta önceki yıl, çeyreklikte geçen yılın aynı çeyreği)."""
+    if period == "annual":
+        index = {pd.Timestamp(d).year: i for i, d in enumerate(dates)}
+        previous = [index.get(pd.Timestamp(d).year - 1) for d in dates]
+    else:
+        index = {_quarter_index(d): i for i, d in enumerate(dates)}
+        previous = [index.get(_quarter_index(d) - 4) for d in dates]
+    return [None if j is None else _change(values[i], values[j]) for i, j in enumerate(previous)]
+
+
 def _format_col(ts: Any, period: str) -> str:
     """Tarihi dönem etiketine çevirir."""
     ts = pd.Timestamp(ts)
@@ -312,7 +397,8 @@ def get_financials(
             mtime = datetime.fromtimestamp(cache_path.stat().st_mtime)
             cached = json.loads(cache_path.read_text(encoding="utf-8"))
             # 08.12 öncesi kayıtlarda kaynak yok: BIST için eski Yahoo tablosu bekletilmeden yenilenir.
-            if datetime.now() - mtime < timedelta(days=max_age_days) and "source" in cached:
+            # G-203 öncesi kayıtlarda büyüme yok: yeni oranlar için yenilenir.
+            if datetime.now() - mtime < timedelta(days=max_age_days) and "source" in cached and "growth" in cached:
                 return cached
         except (json.JSONDecodeError, OSError):
             pass
@@ -397,40 +483,26 @@ def get_financials(
                 "values": get_row_values(dfs[table_name], yahoo_key)
             })
 
-    # Özet Oranlar (info'dan)
+    # Özet oranlar (G-203): piyasa oranları kaynaktan; diğerleri tablolardan. Yıllıkta son yıl, çeyreklikte son 4
+    # çeyreğin toplamı (TTM; bilanço kalemleri son çeyrek). Dönem dayanağı `stats_basis`'te.
     info = raw.get("info", {})
+    rows = {r["key"]: r["values"] for table_name in ITEMS for r in result[table_name]}
+    flows, balances, basis = _latest_values(rows, all_dates, period, columns)
     stats = {
-        "market_cap": info.get("marketCap"),
-        "pe": info.get("trailingPE"),
-        "pb": info.get("priceToBook"),
-        "dividend_yield": info.get("trailingAnnualDividendYield")
+        "market_cap": _number(info.get("marketCap")),
+        "pe": _number(info.get("trailingPE")),
+        "pb": _number(info.get("priceToBook")),
+        "dividend_yield": _number(info.get("trailingAnnualDividendYield")),
     }
-
-    # Son yıllık sütundan hesaplananlar
-    inc_rows = {r["key"]: r["values"] for r in result["income"]}
-    bal_rows = {r["key"]: r["values" ] for r in result["balance"]}
-
-    def get_latest(row_key: str, table_rows: dict) -> float | None:
-        vals = table_rows.get(row_key, [])
-        return vals[-1] if vals and vals[-1] is not None else None
-
-    if period == "annual" and columns:
-        net_inc = get_latest("net_income", inc_rows)
-        rev = get_latest("revenue", inc_rows)
-        eq = get_latest("equity", bal_rows)
-        debt = get_latest("total_debt", bal_rows)
-
-        stats["net_margin"] = net_inc / rev if net_inc is not None and rev else None
-        stats["roe"] = net_inc / eq if net_inc is not None and eq else None
-        stats["debt_to_equity"] = debt / eq if debt is not None and eq else None
-    else:
-        stats.update({"net_margin": None, "roe": None, "debt_to_equity": None})
-
-    # Stats temizliği: NaN -> None
-    for k, v in stats.items():
-        if isinstance(v, float) and math.isnan(v):
-            stats[k] = None
+    stats.update(_table_ratios(flows, balances, stats["market_cap"]))
+    if stats["pe"] is None:
+        stats["pe"] = _positive_ratio(stats["market_cap"], flows.get("net_income"))
+    growth = {key: _growth_series(rows[key], all_dates, period) for key in GROWTH_KEYS}
+    stats["revenue_growth"] = growth["revenue"][-1] if basis and growth["revenue"] else None
+    stats["net_income_growth"] = growth["net_income"][-1] if basis and growth["net_income"] else None
     result["stats"] = stats
+    result["stats_basis"] = basis
+    result["growth"] = growth
 
     # Önbelleğe kaydet
     cache_dir.mkdir(parents=True, exist_ok=True)
