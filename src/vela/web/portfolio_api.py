@@ -293,15 +293,16 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             notes += risk_notes(body.risk, None, halted)
         survivorship = None  # G-360: sayfada ayrı uyarı kutusunda
         for target in targets:
-            if target["index"] and (text := membership.survivorship_note(target["index"], start)) and text not in notes:
+            if not target["index"]:
+                continue
+            text = membership.survivorship_note(target["index"], start)
+            if text is None:  # G-362: geçmişi olan listede fiyatı bulunamayan (ya da yüklenemeyen) eski üyeler
+                missing = [s for s in membership.former_members(target["index"], events=events, since=start)
+                           if s not in frames and s not in target["current"]]
+                text = membership.missing_former_note(target["index"], missing)
+            if text and text not in notes:
                 notes.append(text)
                 survivorship = survivorship or text
-            elif target["index"]:  # G-362: geçmişi olan listede fiyatı bulunamayan eski üyeler
-                missing = [s for s in membership.former_members(target["index"], events=events, since=start)
-                           if s not in target["symbols"]]
-                if (text := membership.missing_former_note(target["index"], missing)) and text not in notes:
-                    notes.append(text)
-                    survivorship = survivorship or text
         notes.append("Paylar her gün korunur (günlük yeniden dengeleme). İki strateji aynı sembolde ters işlem "
                      "yaparsa hesapta netleşir; işlem ve maliyet olmaz.")
         real_info, real_note = inflation_between(closes.index[0], closes.index[-1],

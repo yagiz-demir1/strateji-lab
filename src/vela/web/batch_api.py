@@ -237,7 +237,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 survivorship = text
             else:  # G-362: geçmişi olan listede fiyatı bulunamayan eski üyeler
                 missing = [s for s in membership.former_members(body.universe, events=events, since=first_day)
-                           if s not in former and s not in current_members]
+                           if s not in development and s not in current_members]  # katalogda yok ya da yüklenemedi
                 if (text := membership.missing_former_note(body.universe, missing)):
                     notes.append(text)
                     survivorship = text

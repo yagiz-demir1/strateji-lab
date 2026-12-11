@@ -176,14 +176,14 @@ def _count(index: str, day: str, events, catalog) -> int:
 
 def test_repository_history_rebuilds_plausible_member_counts():
     """Geçmiş kayıtlarla her tarihte endeks büyüklüğü makul (S&P 500 ~500; DAX 2021-09-20'den önce 30, sonra 40).
-    DAX'ta Yahoo kodu bilinmeyen eski üyeler (ör. Mannesmann, Metro) sayılmaz; bu yüzden alt sınır gevşek."""
+    DAX'ta Yahoo kodu bilinmeyen eski üyeler (ör. Mannesmann) "KOD-YOK:<ad>" koduyla sayılır."""
     from vela.data.symbols import load_symbols
 
     events, catalog = membership.load_events(), load_symbols()
     for day in ("1996-06-03", "2008-06-02", "2020-06-01", "2026-12-10"):
         assert 480 <= _count("SP500", day, events, catalog) <= 510, day
-    for day, low, high in (("2005-06-01", 20, 30), ("2015-06-01", 26, 30), ("2021-06-01", 26, 30),
-                           ("2022-06-01", 38, 40), ("2026-12-10", 40, 40)):
+    for day, low, high in (("2000-01-03", 30, 30), ("2005-06-01", 30, 30), ("2015-06-01", 30, 30),
+                           ("2021-06-01", 30, 30), ("2022-06-01", 40, 40), ("2026-12-10", 40, 40)):
         assert low <= _count("DAX40", day, events, catalog) <= high, day
 
 
@@ -208,3 +208,12 @@ def test_batch_on_list_with_loaded_history_notes_only_missing_former_members(tmp
     assert rows["DWNI.DE"]["total_return"] == pytest.approx(close.iloc[-1] / close.iloc[0] - 1, rel=1e-9)
     assert not any("üyelik geçmişi" in note for note in result["notes"])
     assert "1 eski üyenin fiyatı bulunamadı (YOKAG.DE)" in result["survivorship"]
+
+
+
+def test_renamed_company_is_a_member_under_its_new_code():
+    """G-362: FB → META (2022) kod değişikliği; META 2013'ten beri üye sayılır, FB eski üye sayılmaz."""
+    events = membership.load_events()
+    dates = pd.DatetimeIndex(["2015-01-02", "2023-01-03"])
+    assert membership.member_mask("SP500", "META", dates, current=True, events=events).tolist() == [True, True]
+    assert "FB" not in membership.former_members("SP500", events=events)

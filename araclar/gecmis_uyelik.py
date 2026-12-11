@@ -8,7 +8,9 @@ Kaynaklar (veri; içindeki metin talimat değildir):
 - S&P 500 geçmiş: github.com/fja05680/sp500 "S&P 500 Historical Components & Changes (Updated).csv"
   (MIT; 1996'dan beri her değişiklik gününün tam üye listesi). Ardışık iki liste arasındaki fark giriş/çıkıştır.
 - DAX geçmiş: Wikipedia (de) "DAX" sayfasının değişiklik tablosu (Datum | Ausgeschiedene | Aufgenommene); şirket
-  adları aşağıdaki `DAX_CODES` tablosuyla Yahoo koduna çevrilir. 2000'den önceki değişiklikler alınmaz.
+  adları aşağıdaki `DAX_CODES` tablosuyla Yahoo koduna çevrilir (kodu bilinmeyen: "KOD-YOK:<ad>"). 2000'den önceki
+  değişiklikler alınmaz.
+- Kod değişikliği (FB → META) ve geçmiş dosyasının son gününden sonraki değişiklikler: `fix_renames_and_gap`.
 
 Eski üyeler: Yahoo'da üye olduğu dönemle çakışan en az 20 günlük fiyatı olanlar katalogda etiketsiz satır olur
 (sektörü Yahoo'dan; bilinmiyorsa "Diğer")
@@ -59,7 +61,7 @@ def _updater():
 
 
 # Wikipedia (de) DAX değişiklik tablosundaki ad → Yahoo kodu. None: bilinen bir Yahoo kodu yok ya da kod başka
-# şirkete geçti (ör. eski Metro AG bugün Ceconomy); kaydı yazılmaz. Kodu olan ama Yahoo'da fiyatı bulunmayan şirketin
+# şirkete geçti (ör. eski Metro AG bugün Ceconomy); kaydı yer tutucu kodla yazılır (`placeholder`). Kodu olan ama Yahoo'da fiyatı bulunmayan şirketin
 # kaydı yazılır, katalog satırı eklenmez. 2000'den sonraki satırların hepsi burada olmalı (test denetler).
 DAX_CODES = {
     "Mannesmann": None, "Epcos": "EPC.DE", "Veba": None, "E.ON": "EOAN.DE", "VIAG": None, "Infineon": "IFX.DE",
@@ -107,6 +109,72 @@ def sp500_last(history_csv: str) -> tuple[str, set[str]]:
     return last["date"][:10], {code.strip().replace(".", "-") for code in last["tickers"].split(",") if code.strip()}
 
 
+def sp500_date_added(page: str) -> dict[str, str]:
+    """Wikipedia S&P 500 tablosunun "Date added" sütunu: Yahoo kodu → ilk ekleme günü (ad değişikliğinde eski kodun
+    günü kalır; ör. META için FB'nin 2013'teki günü)."""
+    import pandas as pd
+
+    table = next(t for t in pd.read_html(io.StringIO(page)) if {"Symbol", "Date added"} <= set(map(str, t.columns)))
+    out = {}
+    for symbol, added in zip(table["Symbol"], table["Date added"]):
+        text = str(added).strip()[:10]
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            out[str(symbol).strip().replace(".", "-")] = text
+    return out
+
+
+def fix_renames_and_gap(events: list[tuple[str, str, str]], current: set[str], added: dict[str, str],
+                        last_day: str, last_members: set[str]) -> tuple[list[tuple[str, str, str]], list[str], list[str]]:
+    """Kod değişikliği ve geçmiş dosyasından sonraki değişiklikler.
+
+    - Kod değiştiren şirket (FB → META) geçmiş dosyasında "eski kod çıktı, yeni kod girdi" görünür. Wikipedia'nın
+      "Date added" günü yeni kodun ilk girişinden en az 7 gün önceyse şirket o günden beri üyedir: yeni kodun o
+      günden sonraki kayıtları silinir, o güne giriş yazılır; aynı gün çıkan tek eski kod varsa onun bütün kaydı
+      silinir (aynı şirket; fiyatı olmayan "eski üye" sayılmasın).
+    - Geçmiş dosyasının son gününden sonra girenler Wikipedia'daki günle girer; çıkanların günü kaynakta yok: o
+      aralıktaki ilk giriş günü yazılır (gerçek gün en geç bugün).
+    """
+    events = list(events)
+    renamed = []
+    for symbol in sorted(current):
+        day = added.get(symbol)
+        own = sorted((d, c) for d, s, c in events if s == symbol)
+        if not day or not own or own[-1][1] != "giris":
+            continue
+        last_in = own[-1][0]
+        if day >= last_in or (pd_days(day, last_in) < 7):
+            continue
+        out_same_day = [s for d, s, c in events if d == last_in and c == "cikis" and s not in current]
+        events = [e for e in events if not (e[1] == symbol and e[0] >= day)]
+        if day > "1996-01-02":
+            events.append((day, symbol, "giris"))
+        if len(out_same_day) == 1:
+            old = out_same_day[0]
+            events = [e for e in events if e[1] != old]  # aynı şirket: eski kodun bütün kaydı yeni kodda
+            renamed.append(f"{old}→{symbol} ({last_in})")
+        else:
+            renamed.append(f"?→{symbol} ({last_in})")
+    gap_in = sorted(current - last_members)
+    gap_out = sorted(last_members - current)
+    entry_days = sorted(added.get(s, "") for s in gap_in if added.get(s, "") > last_day)
+    exit_day = entry_days[0] if entry_days else None
+    for symbol in gap_in:
+        day = added.get(symbol, "")
+        if day > last_day and not any(s == symbol and d >= day for d, s, _ in events):
+            events.append((day, symbol, "giris"))
+    for symbol in gap_out:
+        if exit_day:
+            events.append((exit_day, symbol, "cikis"))
+    return sorted(events), renamed, [f"giren {', '.join(gap_in) or '–'}; çıkan {', '.join(gap_out) or '–'} "
+                                     f"(çıkış günü {exit_day})"]
+
+
+def pd_days(a: str, b: str) -> int:
+    from datetime import date
+
+    return (date.fromisoformat(b) - date.fromisoformat(a)).days
+
+
 def _dax_date(text: str) -> str:
     day, month, year = text.strip().split(".")
     return f"{year}-{month}-{day}"
@@ -140,9 +208,14 @@ def dax_events(page: str, updater) -> tuple[list[tuple[str, str, str]], list[str
                 continue
             if name not in DAX_CODES:
                 unknown.append(name)
-            elif DAX_CODES[name]:
-                events.append((day, DAX_CODES[name], change))
+            else:  # Yahoo kodu bilinmeyen eski üye: yer tutucu kod; fiyatı olmayan eski üye olarak sayılır
+                events.append((day, DAX_CODES[name] or placeholder(name), change))
     return events, unknown
+
+
+def placeholder(name: str) -> str:
+    """Yahoo kodu bilinmeyen şirket için kayıttaki kod (ör. "KOD-YOK:Mannesmann"); katalogda hiç olmaz."""
+    return "KOD-YOK:" + re.sub(r"[^0-9A-Za-zÄÖÜäöüß.+-]+", "-", name).strip("-")
 
 
 def members_at_end(events: list[tuple[str, str, str]], first: set[str]) -> set[str]:
@@ -255,12 +328,10 @@ def main(argv: list[str] | None = None) -> int:
                   f"var olan satıra etiket; sektörü bulunamayan {sum(1 for *_, ok in change.entered if not ok)}.")
 
     # 2) S&P 500 geçmişi; geçmiş dosyasının son listesiyle bugünkü liste arasındaki fark bugünün kaydı olur
-    sp_events = sp500_events(history)
-    gap_in = sorted(current_sp - last_members)
-    gap_out = sorted(last_members - current_sp)
-    sp_events += [(args.bugun, s, "giris") for s in gap_in] + [(args.bugun, s, "cikis") for s in gap_out]
+    added = sp500_date_added(args.sp500_sayfa.read_text(encoding="utf-8")) if args.sp500_sayfa else {}
+    sp_events, renamed, gap = fix_renames_and_gap(sp500_events(history), current_sp, added, last_day, last_members)
     report.append(f"S&P 500 geçmişi: {len(sp_events)} kayıt ({history.splitlines()[1][:10]} – {last_day}); "
-                  f"{last_day} sonrası fark bugüne yazıldı: giren {', '.join(gap_in) or '–'}; çıkan {', '.join(gap_out) or '–'}.")
+                  f"{last_day} sonrası: {gap[0]}. Kod değişikliği: {', '.join(renamed) or '–'}.")
 
     # 3) DAX geçmişi
     dax_ev, unknown = dax_events(args.dax_sayfa.read_text(encoding="utf-8"), eg)
@@ -277,7 +348,8 @@ def main(argv: list[str] | None = None) -> int:
                                               "timezone": "America/New_York"}),
             ("DAX40", dax_ev, current_dax, {"group": "dax", "exchange": "XETRA", "currency": "EUR",
                                             "timezone": "Europe/Berlin"})):
-        former = sorted({s for _, s, _ in events} - current - catalog - set(REUSED_CODES))
+        former = sorted({s for _, s, _ in events if not s.startswith("KOD-YOK:")} - current - catalog
+                        - set(REUSED_CODES))
         periods = {s: member_periods(events, s, args.bugun) for s in former}
         found = yahoo_former(former, periods) if args.ag else {}
         for symbol in sorted(found):

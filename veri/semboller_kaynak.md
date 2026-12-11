@@ -59,11 +59,14 @@ GitHub'ın sunucusundan okundu. Adlar ve sektörler sonra elle düzeltildi.
   NYSE sayılır (`group` = `nyse`); sektör Nasdaq şirket özetinden.
 - Geçmiş üyelik (`veri/endeks_degisiklikleri.csv`): S&P 500 1996'dan beri (github.com/fja05680/sp500, MIT;
   ardışık tam listelerin farkı), DAX 2000'den beri (Wikipedia (de) değişiklik tablosu, CC BY-SA 4.0). fja05680'in
-  son listesi 18.08.2026; sonraki 9 giriş ve 9 çıkış 11.12.2026 tarihiyle yazıldı (gerçek günleri o aralıkta).
+  son listesi 18.08.2026; sonraki 9 giriş Wikipedia'daki eklenme günüyle, 9 çıkış o aralıktaki ilk giriş günüyle
+  (21.09.2026; gerçek günü kaynakta yok) yazıldı. Kod değiştiren 28 şirket (FB → META, ANTM → ELV …) Wikipedia'daki
+  eklenme gününden beri yeni koduyla üye; eski kodun kaydı silindi. DAX'ta Yahoo kodu bilinmeyen eski üyeler
+  `KOD-YOK:<ad>` koduyla yazıldı (fiyatı yok sayılır; liste her gün 30/40 şirket).
 - Eski üyeler: Yahoo'da üye olduğu dönemle çakışan fiyatı olan 130 şirket (S&P 500 124, DAX 6) katalogda
   etiketsiz satırdır; hiçbir listede görünmez, toplu testte sadece üye olduğu günlerde pozisyon alır. Sektörü
   Yahoo'dan. Kodu bugün başka şirkete ait 9 eski üye (ör. GENZ, CCU, EP; `REUSED_CODES`) elle çıkarıldı. Fiyatı
-  bulunamayan ~600 eski üyenin kaydı dosyada kalır; toplu test sayısını not eder.
+  bulunamayan ~570 eski üyenin kaydı dosyada kalır; toplu test sayısını not eder.
 - Hayatta kalma yanılgısının ölçümü: `KARARLAR.md` (2026-12-11).
 
 ## Endeksler, emtialar, dövizler

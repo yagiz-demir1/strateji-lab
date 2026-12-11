@@ -2,8 +2,8 @@
 
 Dokuz liste: BIST 30, BIST 100, DAX 40, MDAX, NASDAQ-100, S&P 100, S&P 500, FTSE 100, Nikkei 225 (BIST 100, MDAX,
 S&P 100, FTSE 100, Nikkei 225 07.12.2026; S&P 500 11.12.2026).
-Her liste için önce birinci kaynak okunur; okunamaz ya da akıl kontrolünden geçmezse ikinci kaynak (MDAX ve
-S&P 100'de tek kaynak var). İki kaynak da okunabiliyorsa farkları öneride yazılır (biri gecikmiş olabilir).
+Her liste için önce birinci kaynak okunur; okunamaz ya da akıl kontrolünden geçmezse ikinci kaynak (MDAX,
+S&P 100 ve S&P 500'de tek kaynak var). İki kaynak da okunabiliyorsa farkları öneride yazılır (biri gecikmiş olabilir).
 
 - Giren şirket: satır eklenir (Türkçe sektör eşleme tablosuyla; bulunamazsa "Diğer" ve öneride belirtilir) ya da
   var olan satıra endeks etiketi eklenir.

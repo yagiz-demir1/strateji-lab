@@ -57,3 +57,25 @@ def test_events_csv_keeps_old_rows_sorted_without_duplicates():
     old = "date,index,symbol,change\n2026-12-08,BIST30,X.IS,cikis\n"
     text = gu.events_csv(old, [("2001-03-05", "SP500", "CCC", "giris"), ("2001-03-05", "SP500", "CCC", "giris")])
     assert text.splitlines() == ["date,index,symbol,change", "2001-03-05,SP500,CCC,giris", "2026-12-08,BIST30,X.IS,cikis"]
+
+
+def test_renamed_ticker_keeps_membership_and_old_code_disappears():
+    """FB → META: geçmiş dosyası "FB çıktı, META girdi" der; Wikipedia META'nın eklenme gününü FB'ninki verir."""
+    history = 'date,tickers\n1996-01-02,"AAA,BBB"\n2013-12-23,"AAA,BBB,FB"\n2022-06-09,"AAA,BBB,META"\n'
+    last_day, last = gu.sp500_last(history)
+    events, renamed, _ = gu.fix_renames_and_gap(gu.sp500_events(history), {"AAA", "BBB", "META"},
+                                                {"META": "2013-12-23"}, last_day, last)
+    assert events == [("2013-12-23", "META", "giris")] and renamed == ["FB→META (2022-06-09)"]
+
+
+def test_changes_after_history_file_use_wikipedia_dates():
+    history = 'date,tickers\n1996-01-02,"AAA,BBB"\n'
+    events, _, _ = gu.fix_renames_and_gap([], {"AAA", "NEW"}, {"NEW": "2026-10-01", "AAA": "1990-01-01"},
+                                          "1996-01-02", {"AAA", "BBB"})
+    assert events == [("2026-10-01", "BBB", "cikis"), ("2026-10-01", "NEW", "giris")]
+
+
+def test_dax_name_without_yahoo_code_gets_a_placeholder():
+    page = DAX_PAGE.replace("Sartorius", "Mannesmann")
+    events, _ = gu.dax_events(page, gu._updater())
+    assert ("2025-09-22", "KOD-YOK:Mannesmann", "cikis") in events
