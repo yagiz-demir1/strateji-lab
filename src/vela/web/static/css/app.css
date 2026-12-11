@@ -516,7 +516,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #hazir-menusu { min-width: 300px; }
 #hazir-menusu button { display: flex; flex-direction: column; gap: 2px; }
 #hazir-menusu .menu-aciklama { color: var(--soluk); font-size: 11px; }
-/* G-180: hazır stratejinin parametre formu (editörün üstünde) */
+/* G-200: hazır stratejinin parametre formu (editörün üstünde) */
 #hazir-menusu { max-height: min(520px, 70vh); }
 .sablon-formu { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--izgara); background: var(--panel); font-size: 12px; }
 .sablon-ust { display: flex; align-items: center; gap: 6px; }

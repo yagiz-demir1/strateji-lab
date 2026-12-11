@@ -1,6 +1,6 @@
 """G-129: hazır stratejiler; ilk beş şablon yerleşik stratejiyle aynı pozisyonları verir (varsayılan parametrelerle).
 
-G-180: 13 şablon, gruplar, parametre tanımları ve kod yazmadan parametre değiştirme (`render_code`).
+G-200: 13 şablon, gruplar, parametre tanımları ve kod yazmadan parametre değiştirme (`render_code`).
 """
 
 import numpy as np
@@ -52,7 +52,7 @@ def test_template_matches_the_builtin_strategy(item, prices):
     assert lookahead_dates(strategy, prices) == []
 
 
-# --- G-180 ---------------------------------------------------------------------------
+# --- G-200 ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("item", TEMPLATES, ids=[item["key"] for item in TEMPLATES])
 def test_every_template_runs_without_lookahead_and_declares_its_params(item, prices):

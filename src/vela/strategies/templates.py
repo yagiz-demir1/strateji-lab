@@ -1,10 +1,10 @@
-"""Hazır stratejiler (G-129, G-180): klasik stratejiler Python koduyla, editöre açılmak için.
+"""Hazır stratejiler (G-129, G-200): klasik stratejiler Python koduyla, editöre açılmak için.
 
 Web ekranında strateji Python koduyla yazılır. İlk beş şablon eski çekirdekteki yerleşik stratejilerin (G-014 … G-016,
 G-038) kurallarını ve varsayılan parametrelerini (`vela.forward.journal.DEFAULT_PARAMS`) taşır; testler aynı
 pozisyonları verdiklerini sınar (`tests/test_templates.py`).
 
-G-180: şablonlar türe göre gruplanır ve her şablon parametrelerini tanımlar (ad, etiket, varsayılan, sınırlar).
+G-200: şablonlar türe göre gruplanır ve her şablon parametrelerini tanımlar (ad, etiket, varsayılan, sınırlar).
 Arayüz bu tanımlarla bir form çizer; `render_code` formdaki sayıları koddaki `parametreler={...}` sözlüğüne yazar.
 Böylece kullanıcı kod yazmadan sayıları değiştirip test eder. Metinler kuralı anlatır; yatırım tavsiyesi değildir.
 Parametreler koddaki sözlükte durduğu için "Tarama" sekmesi onları ızgarada da dener.
@@ -115,7 +115,7 @@ def macd(f, g, p):
     return yukarida, ~yukarida
 ''',
     },
-    # --- G-180: yeni şablonlar ---------------------------------------------------------------
+    # --- G-200: yeni şablonlar ---------------------------------------------------------------
     {
         "key": "ema-kesisimi",
         "title": "Üstel ortalama kesişimi (20/50)",

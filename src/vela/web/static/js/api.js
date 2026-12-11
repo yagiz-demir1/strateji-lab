@@ -160,7 +160,7 @@ export const postStrategySweep = (payload) => sendJson('POST', '/api/strategy/sw
 
 // G-129: hazır stratejiler ve kural kurucu (kod üretir, çalıştırmaz).
 export const fetchStrategyTemplates = () => getJson('/api/strategy/templates');
-// G-180: hazır stratejinin kodu, formdaki parametrelerle.
+// G-200: hazır stratejinin kodu, formdaki parametrelerle.
 export const postTemplateCode = (key, params) => sendJson('POST', '/api/strategy/template-code', { key, params });
 export const postRulesCode = (body) => sendJson('POST', '/api/strategy/rules-code', body);
 

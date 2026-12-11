@@ -1,6 +1,6 @@
 // Hazır stratejiler ve kural kurucu (G-129): ikisi de editöre Python kodu yazar; kod sonra her kod gibi
 // test edilir (Test et, Toplu test, Tarama). Kural kurucu kodu sunucuda üretir (POST /api/strategy/rules-code).
-// G-180: hazır stratejiler türe göre gruplanır; seçilince editörün üstünde parametre formu açılır. Formdaki sayılar
+// G-200: hazır stratejiler türe göre gruplanır; seçilince editörün üstünde parametre formu açılır. Formdaki sayılar
 // sunucuda koda yazılır (POST /api/strategy/template-code): kullanıcı kod yazmadan sayıları değiştirip test eder.
 
 import { fetchIndicators, fetchStrategyTemplates, postRulesCode, postTemplateCode } from './api.js';
@@ -76,7 +76,7 @@ function templateMenuItems(templates) {
   ]);
 }
 
-// --- Parametre formu (G-180) -------------------------------------------------------
+// --- Parametre formu (G-200) -------------------------------------------------------
 
 function openTemplateForm(item) {
   builder.current = item;

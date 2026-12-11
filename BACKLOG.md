@@ -285,7 +285,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
-## [x] G-180: Hazır strateji şablonları: 13 şablon, gruplar, kod yazmadan parametre formu (Yağız 11.12)
+## [x] G-200: Hazır strateji şablonları: 13 şablon, gruplar, kod yazmadan parametre formu (Yağız 11.12)
 
 **Yapan:** Claude.
 
@@ -301,8 +301,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Dokunulacak dosyalar:** `src/vela/strategies/templates.py`, `src/vela/web/builder_api.py`, `src/vela/web/static/{index.html,css/app.css,js/api.js,js/strategy.js,js/strategy-builder.js}`, testler
 
-**Kapsam dışı:** Kısa yönlü şablonlar; kural kurucunun değişmesi; ilk açılış rehberi (G-181).
+**Kapsam dışı:** Kısa yönlü şablonlar; kural kurucunun değişmesi; ilk açılış rehberi (G-201).
 
+## [x] G-180: Kullanılmayan kodu silmek ve ad kopyalarını birleştirmek (Yağız 11.12)
+
+**Hedef:** Uygulamanın, iş akışlarının ve betiklerin hiç kullanmadığı, sadece kendi testlerinin çağırdığı kod silinsin; aynı işi yapan kopyalar tek fonksiyonda toplansın. Ekranda hiçbir şey değişmez.
+
+**Bitme şartı (test):** (`tests/test_olu_kod.py`, `tests/test_symbols.py`)
+- Her `src/vela` modülüne bir giriş noktasından (`vela.web`, iş akışlarının `python -m` modülleri, `.github` betikleri…) ulaşılır
+- En üst düzeydeki her fonksiyon/sınıf `src/` kodunda ya da iş akışı/betiklerde kullanılır; istisnalar `IZINLI`'de nedeniyle
+- `display_name`: listedeki ad, listede yoksa sembolün kendisi
+
+**Dokunulacak dosyalar:** `src/vela/{validation/sweep.py (silinir),validation/walkforward.py,ui/workshop.py,ui/watchlists.py,forward/paper.py,indicators/formula.py,strategies/rules.py,strategies/builtin.py,engine/portfolio.py,data/macro.py,data/symbols.py,web/batch_api.py,web/status_api.py,web/forward_api.py}`, silinen kodun testleri, `tests/test_olu_kod.py` (yeni)
+
+**Kapsam dışı:** Nedensellik (`causal/*`), veri hattı, gece hazırlığı, arşivler, iş akışları; `ui/compare.py` (gerçek veri iş akışı kullanıyor).
 ## [x] G-168: Gemini nedensellik önerisinde geri bildirim ve zorunlu JSON (Yağız 11.12)
 
 **Hedef:** Gemini önceki turlarda neden reddedildiğini, hangi önerinin örneği yetersiz kaldığını ve hangi konuların zaten denendiğini görsün; cevabı JSON şemasıyla istensin. Boşa giden çağrı ve bozuk cevap azalsın.
@@ -372,6 +384,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/theme.js,js/settings.js,js/app.js,js/strategy.js,js/strategy-portfolio.js,js/research.js}`, testler
 
 **Kapsam dışı:** Mum ve gösterge renkleri (iki temada da aynı), çizim renkleri.
+
+## [x] G-169: BIST tavan/taban kuralı (Yağız 11.12, altyapı taraması)
+
+**Hedef:** Testte BIST hissesinin günlük ±%10 sınırı hesaba girsin: kapanışı tavanda kilitli günde alım, tabanda kilitli günde satım yapılamasın, işlem ertesi güne kalsın. Gerçek veride (BIST 100, 2000–2026) 20 günlük kırılımda yıllık getiri ortalama −0,7 puan, sert yükseliş takibinde −1,9 puan değişiyor.
+
+**Bitme şartı (test):** (`tests/test_price_limits.py`)
+- Kilitli gün: %9,5 ve üstü değişim + kapanış günün en yükseğinde (tavan) / en düşüğünde (taban); "next_open"da ertesi günün açılışı
+- Engellenen işlem ertesi güne kalır; yön eşleşmiyorsa (tavanda satış) işlem olur
+- Sadece BIST hissesi; endeks, ABD, emtia etkilenmez; sunucu varsayılanı eski davranış
+- Tek test, toplu test, parametre taraması ve portföy özeti kuralı uygular ve not yazar
+
+**Dokunulacak dosyalar:** `src/vela/engine/market_rules.py`, `src/vela/web/{assumptions.py,app.py,batch_api.py,sweep_api.py,portfolio_api.py,portfolio_measure.py}`, `src/vela/web/static/{index.html,js/assumptions.js}`, testler
+
+**Kapsam dışı:** Kağıt işlem (ileri test) ve alarmlar; düzeltilmemiş fiyatla kesin sınır hesabı.
 
 ## [x] G-163: Ayarlar → Saat dilimi ve saat biçimi (Yağız 10.12)
 

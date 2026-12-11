@@ -1,7 +1,7 @@
 """Strateji kurma yardımcıları (G-129). `create_app` bu yolları bağlar.
 
 - `GET /api/strategy/templates`: hazır stratejiler (klasik stratejiler Python koduyla, grupları ve parametreleriyle).
-- `POST /api/strategy/template-code` (G-180): hazır stratejinin kodu, formdaki parametrelerle (kod yazmadan).
+- `POST /api/strategy/template-code` (G-200): hazır stratejinin kodu, formdaki parametrelerle (kod yazmadan).
 - `POST /api/strategy/rules-code`: kural kurucunun kurallarından Python kodu (G-126 `rules_to_code`). Kod
   çalıştırılmaz, sadece üretilir; editöre yazılır, sonra her kod gibi test edilir.
 """

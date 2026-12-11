@@ -26,7 +26,7 @@ def test_templates_list_compilable_strategies_with_groups_and_params(tmp_path):
 
 
 def test_template_code_with_new_params(tmp_path):
-    """G-180: kod yazmadan parametre değiştirme."""
+    """G-200: kod yazmadan parametre değiştirme."""
     c = client(tmp_path)
     response = c.post("/api/strategy/template-code", json={"key": "rsi-donusu", "params": {"alt": 25, "ust": 75}})
     assert response.status_code == 200, response.text

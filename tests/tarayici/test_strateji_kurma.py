@@ -17,7 +17,7 @@ def test_template_menu_writes_a_strategy_and_undo_restores_the_old_code(app):
     items = app.page.locator("#hazir-menusu [data-hazir]")
     items.first.wait_for()
     assert items.count() == 13
-    # G-180: şablonlar türe göre gruplanır.
+    # G-200: şablonlar türe göre gruplanır.
     groups = app.page.locator("#hazir-menusu .menu-grup-basligi").all_text_contents()
     assert groups == ["Trend takibi", "Ortalamaya dönüş", "Momentum", "Kırılım"]
     assert app.page.get_attribute("#hazir-stratejiler", "aria-expanded") == "true"
@@ -37,7 +37,7 @@ def test_template_menu_writes_a_strategy_and_undo_restores_the_old_code(app):
 
 
 def test_template_params_form_changes_numbers_without_code_and_runs_the_test(app):
-    """G-180: şablon seçilince parametre formu açılır; sayılar kod yazmadan değişir, "Uygula ve test et" çalıştırır."""
+    """G-200: şablon seçilince parametre formu açılır; sayılar kod yazmadan değişir, "Uygula ve test et" çalıştırır."""
     app.open()
     app.page.click("#hazir-stratejiler")
     app.page.click('#hazir-menusu [data-hazir="donchian-kirilimi"]')
