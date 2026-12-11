@@ -1180,6 +1180,13 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Kullanıcının ve taramanın zincirleri ileri teste kendiliğinden girmez, düğmeyle eklenir (aynı zincir bir kez). Neden: tarama çok aday üretir; hepsini izlemek ailenin düzeltmesini gereksiz ağırlaştırır.
 
 
+## 2026-12-11 · Hız turu: blok özetleriyle hesap; düz örneklem sayılmaz; (G-240, G-242, G-244)
+
+- **Tek test (G-240):** Sharpe farkı testi ve Monte Carlo günleri tek tek kopyalamak yerine blok toplamları/özetleriyle hesaplanır; yöntem, örneklem sayısı ve tohum aynıdır, sonuçlar eski hesapla yuvarlama farkı dışında aynıdır. Neden: "Test et" süresinin 3/4'ü bu yan hesaplardı (600 → ~110 ms) ve Sharpe testi her testte geçici ~260 MB bellek ayırıyordu.
+- **Davranış düzeltmesi:** Sharpe farkı testinde tamamen düz örneklem (bütün günleri aynı getiri, ör. hep nakit) artık kesin olarak sayılmaz. Eski kod bunu `std > 0` ile amaçlıyordu ama yuvarlama gürültüsü (1e-19) yüzünden sayıyor, Sharpe 4e16 çıkıyor ve güven aralığının üst ucu bozuluyordu. Sadece çok az işlem yapan stratejilerde ve kısa dönemlerde p değeri değişebilir.
+- **Tarama (G-244):** Kayan pencere Sharpe'ları toplu; getirisi tanımsız (sermayesi sıfıra inen) aday için eski tek tek hesap kullanılır ki seçim aynı kalsın.
+- **Arşiv (G-243):** `BACKLOG.md` kısa tutulur: biten görevler `BACKLOG_ARSIV.md`'nin sonuna taşınır. Neden: her çalışma başında baştan okunan dosya 104 KB olmuştu. Yağız 11.12'de `kur.bat` kurulum yolunun ve bekleyen Gemini ajanı dosyalarının şimdilik kalmasını seçti.
+
 ## 2026-12-11 · Üçüncü gösterge paketi: tanım seçimleri (G-230)
 
 - Connors RSI'ın yüzdelik sırası önceki `rank` getiriden **küçük** olanların yüzdesidir (Connors'un tanımı; TradingView "küçük ya da eşit" sayar, fark sadece eşit getirilerde).

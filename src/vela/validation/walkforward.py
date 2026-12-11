@@ -85,6 +85,41 @@ def _finite_returns(equity: pd.Series) -> pd.Series:
     return returns.replace([np.inf, -np.inf], np.nan).fillna(0.0)
 
 
+def _window_sharpes(equities: list[pd.Series], index: pd.DatetimeIndex, windows: list[pd.DatetimeIndex],
+                    risk_free: pd.Series | None) -> list[np.ndarray]:
+    """Her pencere için bütün adayların Sharpe'ı (`metrics.basic.sharpe` ile aynı tanım; tanımsız → 0).
+
+    Adayların günlük getirileri tek tabloda tutulur ve pencere başına bir kez hesaplanır (G-244); eskiden her
+    pencere × her aday için ayrı pandas hesabı yapılıyordu (36 aday × 17 pencere = 612 çağrı). Getirisinde
+    sonsuz/boş gün olan aday ve ardışık günlerden oluşmayan pencere için `sharpe()` çağrılır (sonuç aynı kalsın).
+    """
+    values = np.array([equity.to_numpy(dtype=float) for equity in equities])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        returns = values[:, 1:] / values[:, :-1] - 1.0  # returns[:, j]: j+1. günün getirisi
+    regular = np.isfinite(returns).all(axis=1)
+    cash = risk_free.to_numpy(dtype=float)[1:] if risk_free is not None else None
+    result = []
+    for window in windows:
+        positions = index.get_indexer(window)
+        first, last = int(positions[0]), int(positions[-1])
+        contiguous = first >= 0 and last - first + 1 == len(positions)
+        sharpes = np.zeros(len(equities))
+        if contiguous and last - first >= 2:  # pencerenin ilk gününün getirisi yoktur: last - first getiri
+            part = returns[:, first:last]
+            std = part.std(axis=1, ddof=1)
+            excess = part - cash[first:last] if cash is not None else part
+            with np.errstate(divide="ignore", invalid="ignore"):
+                fast = excess.mean(axis=1) / std * np.sqrt(252)
+            sharpes = np.where(regular & (std > 0) & np.isfinite(fast), fast, 0.0)
+        for number, equity in enumerate(equities):
+            if contiguous and regular[number]:
+                continue
+            sharpes[number] = _clean(sharpe(equity.loc[window],
+                                            cash_returns=risk_free.loc[window] if risk_free is not None else None))
+        result.append(sharpes)
+    return result
+
+
 def walk_forward_report(
     candidates: list[dict[str, Any]],
     bench_equity: pd.Series,
@@ -115,13 +150,12 @@ def walk_forward_report(
     windows = []
     test_returns: list[pd.Series] = []
     bench_returns: list[pd.Series] = []
-    for train_idx, test_idx in splits:
-        rf_train = risk_free.loc[train_idx] if risk_free is not None else None
-        best, best_sr = None, -math.inf
-        for cand in candidates:
-            cand_sr = _clean(sharpe(cand["_equity"].loc[train_idx], cash_returns=rf_train))
-            if best is None or cand_sr > best_sr:
-                best, best_sr = cand, cand_sr
+    train_sharpes = _window_sharpes([cand["_equity"] for cand in candidates], index,
+                                    [train_idx for train_idx, _ in splits], risk_free)
+    for (train_idx, test_idx), sharpes in zip(splits, train_sharpes):
+        # Eğitim penceresinde Sharpe'ı en yüksek aday; eşitlikte listede önce gelen.
+        chosen = int(np.argmax(sharpes))
+        best, best_sr = candidates[chosen], float(sharpes[chosen])
 
         equity = best["_equity"]
         with_start = index[index.get_loc(train_idx[-1]):index.get_loc(test_idx[-1]) + 1]  # eğitimin son günü + test

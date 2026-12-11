@@ -37,18 +37,14 @@ import io
 import json
 import re
 import sys
-import time
-import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable
 from zoneinfo import ZoneInfo
 
-from vela.data import calendar
+from vela.data import calendar, download
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; vela/1.0; +https://github.com/yagiz-demir1/vela)",
            "Accept": "text/html,application/json,text/calendar,text/csv,*/*"}
-TIMEOUT_SECONDS = 60
-ATTEMPTS = 3
 HISTORY_START = "2024-01-01"  # bundan eski olaylar alınmaz (kaynakların çoğu da daha eskisini vermiyor)
 
 URLS = {
@@ -527,17 +523,7 @@ def release_rows(event: str, releases: list[tuple[str, str, str]], value: Callab
 
 
 def fetch_text(url: str) -> str:
-    request = urllib.request.Request(url, headers=HEADERS)
-    last_error: Exception | None = None
-    for attempt in range(ATTEMPTS):
-        try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https)
-                return response.read().decode("utf-8-sig", errors="replace")
-        except OSError as exc:
-            last_error = exc
-            if attempt + 1 < ATTEMPTS:
-                time.sleep(5 * (attempt + 1))
-    raise OSError(f"okunamadı ({ATTEMPTS} deneme): {url}: {last_error}")
+    return download.fetch_text(url, HEADERS, errors="replace")
 
 
 def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] = print) -> tuple[list[dict], set[str]]:
