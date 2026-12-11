@@ -29,6 +29,7 @@ from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.metrics import equity_metrics, finite_or_none, trade_count
 from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, log_trial
+from vela.strategies import sandbox
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measured,
@@ -37,6 +38,7 @@ from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfo
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions
+import vela.data.fundamentals_pit as fundamentals_pit
 
 MAX_SLEEVES = 8
 MAX_SYMBOLS = 230  # bütün kollardaki farklı sembol sayısı (toplu testle aynı sınır)
@@ -79,13 +81,22 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                               check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     """Portföy testi yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu sembollerde çalıştıran fonksiyon."""
     run_code = runner or run_strategy_code_many
+    warm = runner is None  # gerçek çalıştırıcı: her kol ayrı süreçte; kalan kolların süreçleri önceden açılır (G-246)
 
     @app.post("/api/strategy/portfolio")
     def strategy_portfolio(request: Request, body: PortfolioTest) -> dict:  # async değil: test sunucuyu bekletmesin
+        try:
+            return portfolio_test(request, body)
+        finally:
+            if warm:
+                sandbox.release_extra()  # yarıda kesilen istekte kullanılmayan süreçler kapanır
+
+    def portfolio_test(request: Request, body: PortfolioTest) -> dict:
         check_own_page(request)
         for number, sleeve in enumerate(body.sleeves, start=1):
             try:
                 check_code(sleeve.code)
+                fundamentals_pit.want(sleeve.code)  # G-285
             except ValueError as exc:
                 raise HTTPException(400, f"{number}. strateji: {exc}") from None
         try:
@@ -154,6 +165,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             own = {symbol: development[symbol] for symbol in target["symbols"] if symbol in development}
             if not own:
                 raise HTTPException(400, f"{number}. strateji ({sleeve.target}): geliştirme döneminde veri yok.")
+            if warm:
+                sandbox.prewarm(len(body.sleeves) - number + 1)
             try:
                 result = run_code(sleeve.code, own)
             except ValueError as exc:
@@ -208,7 +221,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if len(set(starts)) > 1:
             notes.append(f"Dönem bütün stratejilerin verisi olan {start.date().isoformat()} tarihinde başladı.")
 
-        costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions)
+        costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily, development)
         cash_frames = {symbol: frame.loc[start:end] for symbol, frame in measured_frames.items()}
         cash_frames = {symbol: frame for symbol, frame in cash_frames.items() if not frame.empty}
         cash_returns, risk_free, cash_notes = portfolio_cash(cash_frames, body.assumptions, read_daily)
@@ -283,10 +296,10 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if blocked:
             notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
                          "kısa pozisyon nakitte beklendi.")
-        if (text := cost_note(list(measured_frames), body.assumptions)):
+        if (text := cost_note(list(measured_frames), body.assumptions, costs if isinstance(costs, dict) else None)):
             notes.append(text)
-        if body.assumptions.currency == "USD":
-            notes.append("Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.")
+        if body.assumptions.currency != "local":
+            notes.append(f"Sonuçlar {body.assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
         if body.assumptions.borrow_bps:
             notes.append("Karma testi ödünç maliyetini içermez.")
         if body.risk.active:

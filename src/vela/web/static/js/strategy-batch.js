@@ -46,7 +46,7 @@ export async function showBatchTab() {
 function renderSummary(result, costBps) {
   const { summary } = result;
   $('toplu-baslik').textContent = `${result.name} · ${result.universe} · Geliştirme dönemi `
-    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${result.assumptions?.costs === 'market' ? '' : `${costBps} bps · `}${assumptionsLabel(result.assumptions)} · günlük`
+    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${['market', 'liquidity'].includes(result.assumptions?.costs) ? '' : `${costBps} bps · `}${assumptionsLabel(result.assumptions)} · günlük`
     + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   const beatTone = summary.beat * 2 > summary.tested ? 'yukari' : (summary.beat * 2 < summary.tested ? 'asagi' : '');
   $('toplu-ozet').replaceChildren(

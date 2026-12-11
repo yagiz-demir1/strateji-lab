@@ -20,6 +20,7 @@ from vela.data.symbols import get_symbol
 from vela.forward import paper
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui import saved_strategies
+import vela.data.fundamentals_pit as fundamentals_pit
 
 NOTES = [
     "Sinyal her günün kapanışına göre, o güne kadarki veriyle kaydedilir ve sonradan değişmez. Gün, piyasa "
@@ -106,7 +107,9 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             if not tracking.get("active"):
                 continue
             try:
-                result = paper.record_tracking(tracking, read_daily, run, now=now())
+                # G-285: fk() gibi oran varsa finansal veri; bayrak sadece bu takibin bağlamında
+                result = fundamentals_pit.run_with(fundamentals_pit.mentions(tracking.get("code")),
+                                                   paper.record_tracking, tracking, read_daily, run, now=now())
             except Exception as exc:  # bir takibin hatası ötekileri durdurmaz
                 errors[str(tracking["id"])] = {"*": f"{getattr(exc, 'detail', None) or exc}"}
                 continue
@@ -123,6 +126,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         except KeyError:
             raise HTTPException(404, f"Takip bulunamadı: {tracking_id}") from None
         try:
+            fundamentals_pit.want(tracking.get("code"))  # G-285
             detail = paper.compare(tracking, read_daily, run)
         except ValueError as exc:  # strateji kodu artık çalışmıyor
             raise HTTPException(400, str(exc)) from None

@@ -1,4 +1,4 @@
-// Risk yönetimi penceresi: zarar kes, işlem başına risk (pozisyon boyutu) ve azami düşüş sınırı.
+// Risk yönetimi penceresi: zarar kes, işlem başına risk ve oynaklık hedefi (pozisyon boyutu), azami düşüş sınırı.
 // Hesap sunucuda (engine/risk.py); burada seçim, saklama ve sonuçtaki kısa özet var. "Test et" ve
 // "Toplu test et" aynı seçimi kullanır. Hepsi boşsa stratejinin pozisyonları aynen kullanılır.
 
@@ -6,7 +6,7 @@ import { $, statRow } from './dom.js';
 import { percent, decimal, tone, isoDay, withPercent } from './format.js';
 
 const KEY = 'vela.risk';
-const LIMITS = { risk_pct: 100, stop_pct: 99, stop_atr: 50, max_drawdown_pct: 99 };
+const LIMITS = { risk_pct: 100, stop_pct: 99, stop_atr: 50, max_drawdown_pct: 99, vol_target_pct: 200 };
 
 let current = {};
 
@@ -34,16 +34,19 @@ export function riskLabel(value = current) {
   if (value.risk_pct) parts.push(`risk %${value.risk_pct}`);
   if (value.stop_pct) parts.push(`zarar kes %${value.stop_pct}`);
   if (value.stop_atr) parts.push(`zarar kes ${value.stop_atr} ATR`);
+  if (value.vol_target_pct) parts.push(`oynaklık hedefi %${value.vol_target_pct}`);
   if (value.max_drawdown_pct) parts.push(`düşüş sınırı %${value.max_drawdown_pct}`);
   return parts.join(' · ');
 }
 
 /** Sonuç kartlarının altındaki satır: işlem, zarar kes, ortalama boyut, kurallar olmadan getiri. */
 export function riskRow(risk) {
-  const items = [
-    ['Zarar kesle çıkış', `${risk.stops}${risk.trades ? ` / ${risk.trades}` : ''}`],
-    ['Ort. boyut', risk.avg_size === null ? '–' : withPercent(Math.round(risk.avg_size * 100))],
-  ];
+  const items = [];
+  const stop = risk.settings && (risk.settings.stop_pct || risk.settings.stop_atr);
+  // G-333: sadece oynaklık hedefi seçiliyse zarar kes satırı yok (hep 0 görünürdü).
+  if (stop || !risk.settings?.vol_target_pct) items.push(['Zarar kesle çıkış', `${risk.stops}${risk.trades ? ` / ${risk.trades}` : ''}`]);
+  items.push(['Ort. boyut', risk.avg_size === null ? '–' : withPercent(Math.round(risk.avg_size * 100))]);
+  if (risk.rebalances !== null && risk.rebalances !== undefined) items.push(['Boyut güncelleme', String(risk.rebalances)]);
   if (risk.halted) items.push(['İşlem durdu', isoDay(risk.halted), 'asagi']);
   if (risk.without) {
     items.push(['Kurallarsız getiri', percent(risk.without.total_return, true), tone(risk.without.total_return)]);
@@ -60,7 +63,7 @@ function renderButton() {
   const label = riskLabel();
   const button = $('risk-ayarlari');
   button.textContent = label ? '🛡 Risk ✓' : '🛡 Risk';
-  button.title = label ? `Risk kuralları: ${label}` : 'Risk yönetimi: zarar kes, işlem başına risk (pozisyon boyutu), azami düşüş sınırı';
+  button.title = label ? `Risk kuralları: ${label}` : 'Risk yönetimi: zarar kes, pozisyon boyutu (işlem başına risk, oynaklık hedefi), azami düşüş sınırı';
   button.classList.toggle('acik', Boolean(label));
 }
 
@@ -74,6 +77,7 @@ function fillForm() {
   $('risk-zarar-turu').value = current.stop_atr ? 'atr' : (current.stop_pct ? 'pct' : 'none');
   $('risk-zarar-deger').value = current.stop_atr ?? current.stop_pct ?? '';
   $('risk-dusus').value = current.max_drawdown_pct ?? '';
+  $('risk-oynaklik').value = current.vol_target_pct ?? '';
   $('risk-hata').textContent = '';
   syncStopField();
 }
@@ -90,9 +94,11 @@ function apply() {
   const kind = $('risk-zarar-turu').value;
   const stop = kind === 'none' ? undefined : number('risk-zarar-deger');
   const drawdown = number('risk-dusus');
+  const volTarget = number('risk-oynaklik');
   const bad = (value, limit) => value !== undefined && !(Number.isFinite(value) && value > 0 && value <= limit);
   if (bad(risk, LIMITS.risk_pct)) return fail('İşlem başına risk 0 ile 100 arasında olmalı.');
   if (bad(drawdown, LIMITS.max_drawdown_pct)) return fail('Azami düşüş 0 ile 99 arasında olmalı.');
+  if (bad(volTarget, LIMITS.vol_target_pct)) return fail('Oynaklık hedefi 0 ile 200 arasında olmalı.');
   if (kind !== 'none' && (stop === undefined || bad(stop, kind === 'atr' ? LIMITS.stop_atr : LIMITS.stop_pct))) {
     return fail(kind === 'atr' ? 'Zarar kes ATR katı 0 ile 50 arasında olmalı.' : 'Zarar kes yüzdesi 0 ile 99 arasında olmalı.');
   }
@@ -101,9 +107,12 @@ function apply() {
   if (kind === 'pct') next.stop_pct = stop;
   if (kind === 'atr') next.stop_atr = stop;
   if (drawdown !== undefined) next.max_drawdown_pct = drawdown;
+  if (volTarget !== undefined) next.vol_target_pct = volTarget;
   current = next;
   try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* saklama kapalı: bu oturumda geçerli */ }
   renderButton();
+  // Özet hemen yenilensin: pencerenin 'close' olayı sonradan (ayrı görevde) gelir; testler arada okuyabiliyordu.
+  document.dispatchEvent(new Event('vela:risk'));
   $('risk-penceresi').close();
   return undefined;
 }
@@ -121,6 +130,7 @@ export function setupRisk() {
   $('risk-iptal').addEventListener('click', () => $('risk-penceresi').close());
   $('risk-temizle').addEventListener('click', () => {
     $('risk-yuzde').value = ''; $('risk-zarar-turu').value = 'none'; $('risk-zarar-deger').value = ''; $('risk-dusus').value = '';
+    $('risk-oynaklik').value = '';
     syncStopField();
   });
 }

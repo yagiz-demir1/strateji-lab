@@ -132,5 +132,44 @@ def test_repository_catalog_is_valid():
     for row in catalog.to_dict("records"):
         assert source_url(row["provider"], row["code"]).startswith("https://")
     assert (catalog["lag_days"].astype(int) >= 30).all()  # aylık veri: yayın gecikmesi en az bir ay
-    assert dict(zip(catalog["currency"], catalog["name"])) == SERIES_BY_CURRENCY
+    priced = catalog[catalog["currency"] != ""]  # G-352: makro seriler (işsizlik, GSYH, güven) para birimine bağlı değil
+    assert dict(zip(priced["currency"], priced["name"])) == SERIES_BY_CURRENCY
     assert [item["name"] for item in macro.list_series(macro_dir=root)] == catalog["name"].tolist()
+
+
+# G-352: başka OECD kurumundaki akışlar (`<kurum>,<akış>,<sürüm>/<anahtar>`) ve çeyreklik dönem.
+GDP_CODE = "OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA,1.1/Q.Y.USA.S1.S1.B1GQ._Z._Z._Z.XDC.LR.LA.T0102"
+QNA_HEADER = ("DATAFLOW,FREQ,ADJUSTMENT,REF_AREA,SECTOR,COUNTERPART_SECTOR,TRANSACTION,INSTR_ASSET,ACTIVITY,"
+              "EXPENDITURE,UNIT_MEASURE,PRICE_BASE,TRANSFORMATION,TABLE_IDENTIFIER,TIME_PERIOD,OBS_VALUE,"
+              "REF_YEAR_PRICE,BASE_PER,CONF_STATUS,DECIMALS,OBS_STATUS,UNIT_MULT,CURRENCY\n")
+
+
+def qna_row(period, value, price_base="LR"):
+    return (f"OECD.SDD.NAD:DSD_NAMAIN1@DF_QNA(1.1),Q,Y,USA,S1,S1,B1GQ,_Z,_Z,_Z,XDC,{price_base},LA,T0102,"
+            f"{period},{value},2020,,F,1,A,6,USD\n")
+
+
+def test_source_url_with_agency_and_version():
+    assert source_url("oecd", GDP_CODE) == (
+        "https://sdmx.oecd.org/public/rest/data/OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA,1.1/"
+        "Q.Y.USA.S1.S1.B1GQ._Z._Z._Z.XDC.LR.LA.T0102?format=csvfile")
+    with pytest.raises(ValueError, match="kurum"):
+        source_url("oecd", "OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA/Q.Y.USA")
+
+
+def test_parse_oecd_quarterly_periods():
+    text = QNA_HEADER + qna_row("2026-Q3", "25991550.9") + qna_row("2026-Q1", "25579717") + qna_row("2026-Q2", "25720530.7")
+    frame = parse_oecd_csv(text, lag_days=125)
+    assert frame["period"].tolist() == list(pd.to_datetime(["2026-01-01", "2026-04-01", "2026-07-01"]))
+    assert frame["published"].iloc[-1] == pd.Timestamp("2026-11-03")  # 1 Temmuz + 125 gün
+    with pytest.raises(ValueError, match="birden fazla seri.*PRICE_BASE"):
+        parse_oecd_csv(text + qna_row("2026-Q4", "1", price_base="V"), lag_days=125)
+
+
+def test_repository_macro_files_cover_the_catalog():
+    """Katalogdaki her serinin dosyası depoda var ve okunuyor (iş akışını beklemeden grafikte değer olsun)."""
+    root = Path(__file__).resolve().parents[1] / "veri" / "makro"
+    catalog = pd.read_csv(root / "seriler.csv", dtype=str).fillna("")
+    for name in catalog["name"]:
+        frame = macro.load_series(name, macro_dir=root)
+        assert len(frame) > 40, name

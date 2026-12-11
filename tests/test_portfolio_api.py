@@ -145,3 +145,21 @@ def test_other_sites_cannot_run_code(make):
     response = client.post("/api/strategy/portfolio", headers={"Origin": "https://kotu.example"},
                            json={"sleeves": [{"code": MA, "universe": "Bankalar"}, {"code": MA, "symbol": "GARAN.IS"}]})
     assert response.status_code == 403 and seen["last_dates"] == []
+
+
+def test_portfolio_warms_a_process_for_each_remaining_strategy(make, tmp_path, monkeypatch):
+    """G-246: her kol ayrı süreçte çalışır; gerçek çalıştırıcıyla istek kalan kol sayısı kadar süreci önceden açtırır
+    ve bitince kullanılmayanları kapatır. Sahte çalıştırıcı (testler, araştırma) süreç açtırmaz."""
+    from vela.strategies import sandbox
+
+    calls, real = [], sandbox.prewarm
+    monkeypatch.setattr(sandbox, "prewarm", lambda count: (calls.append(count), real(count))[1])
+    sleeves = [{"code": MA, "universe": "Bankalar"}, {"code": MA_LONG, "symbol": "GARAN.IS"}]
+    client, _, _ = make()  # sahte çalıştırıcı
+    assert post(client, sleeves).status_code == 200
+    assert calls == []
+    app = create_app(source=source, store_root=tmp_path / "depo2", results_db=tmp_path / "sonuc2.sqlite")
+    response = post(TestClient(app, base_url=BASE), sleeves)
+    assert response.status_code == 200, response.text
+    assert calls == [2, 1]
+    assert sandbox._extra == []

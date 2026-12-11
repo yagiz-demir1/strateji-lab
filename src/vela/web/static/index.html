@@ -6,6 +6,7 @@
 <title>Vela</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
+<script src="/static/js/kalici.js"></script>
 <script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = t === 'acik' || (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches) ? 'acik' : 'koyu'; } catch { document.documentElement.dataset.tema = 'koyu'; }</script>
 <script>/* G-160: English seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir); 'tr' = DEFAULT_LANGUAGE */ try { if ((localStorage.getItem('vela.dil') || 'tr') === 'en') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
 <script type="module" src="/static/js/app.js"></script>
@@ -236,7 +237,7 @@
               <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
             </label>
             <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi, nakit faizi">Varsayımlar</button>
-            <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, işlem başına risk (pozisyon boyutu), azami düşüş sınırı">🛡 Risk</button>
+            <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, pozisyon boyutu (işlem başına risk, oynaklık hedefi), azami düşüş sınırı">🛡 Risk</button>
           </div>
         </div>
         <button type="button" id="strateji-kaydet" class="dugme" title="Kodu stratejinin adıyla kaydet">Kaydet</button>
@@ -286,6 +287,7 @@
             <tbody><tr><td class="soluk-not">Henüz test yapılmadı.</td></tr></tbody>
           </table>
           <table id="strateji-rejimler" class="veri-tablosu rejim-tablosu" aria-label="Piyasa rejimine göre sonuç" hidden></table>
+          <table id="strateji-oynakliklar" class="veri-tablosu rejim-tablosu" aria-label="Oynaklığa göre sonuç" hidden></table>
           <table id="strateji-monte-carlo" class="veri-tablosu rejim-tablosu" aria-label="Monte Carlo sonucu" hidden></table>
           <div id="alt-islemler" class="sonuc-islemler">
             <h3 class="kucuk-baslik">İşlemler</h3>
@@ -520,7 +522,7 @@
       <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
     </div>
     <div id="tarama-ornekleri" class="ornekler" aria-label="Örnek koşullar"></div>
-    <p class="soluk-not formul-yardimi">Formül: <code>open high low close volume</code>, <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code>, faiz ve enflasyon: <code>faiz_try()</code>, <code>enflasyon_us()</code>, <code>reel_usd()</code>; <code>and</code>, <code>or</code>, <code>not</code>. Koşul her sembolün son günlük mumunda denenir.</p>
+    <p class="soluk-not formul-yardimi">Formül: <code>open high low close volume</code>, <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code>, faiz ve enflasyon: <code>faiz_try()</code>, <code>enflasyon_us()</code>, <code>reel_usd()</code>, makro: <code>issizlik_tr()</code>, <code>buyume_us()</code>, <code>is_guveni_de()</code>; finansal oranlar (hisselerde, açıklandığı günden sonra): <code>fk()</code>, <code>pddd()</code>, <code>roe()</code>, <code>net_marj()</code>, <code>satis_buyume()</code>; <code>and</code>, <code>or</code>, <code>not</code>. Koşul her sembolün son günlük mumunda denenir.</p>
     <div id="tarama-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -983,11 +985,14 @@
       <label class="ayar-satiri genis">İşlem başına risk (sermayenin %'si)
         <input id="risk-yuzde" type="number" min="0" max="100" step="0.25" placeholder="boş: tam pozisyon">
       </label>
+      <label class="ayar-satiri genis">Oynaklık hedefi (yıllık %)
+        <input id="risk-oynaklik" type="number" min="0" max="200" step="1" placeholder="boş: kapalı">
+      </label>
       <label class="ayar-satiri genis">Azami düşüş sınırı (%)
         <input id="risk-dusus" type="number" min="0" max="99" step="1" placeholder="boş: sınır yok">
       </label>
     </fieldset>
-    <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
+    <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Oynaklık hedefi: pozisyon, son 20 günün yıllık oynaklığına göre küçültülür (ör. hedef %15, hisse %30 → pozisyonun %50'si); boyut 10 puandan fazla değişince güncellenir. İkisi birlikte seçilirse küçük boyut kullanılır. Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte ve strateji karmasında zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
     <p id="risk-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <button type="button" id="risk-temizle" class="dugme">Kuralları kaldır</button>
@@ -1011,7 +1016,16 @@
       <label class="ayar-satiri genis">Sonuç para birimi
         <select id="varsayim-para">
           <option value="local">Varlığın kendi parası</option>
+          <option value="TRY">TL</option>
           <option value="USD">USD</option>
+          <option value="EUR">EUR</option>
+        </select>
+      </label>
+      <label class="ayar-satiri genis">Karşılaştırma
+        <select id="varsayim-karsilastirma">
+          <option value="hold">Al-tut (varlığın kendisi)</option>
+          <option value="index">Piyasanın endeksi (BIST 100, S&amp;P 500 …)</option>
+          <option value="cash">Mevduat (politika faizi)</option>
         </select>
       </label>
       <label class="ayar-satiri genis">Ödünç maliyeti (yıllık, bps)
@@ -1026,6 +1040,7 @@
       <label class="ayar-satiri genis">İşlem maliyeti
         <select id="varsayim-maliyet">
           <option value="market">Piyasaya göre (gerçekçi)</option>
+          <option value="liquidity">Piyasa + hacim: küçük hissede kayma yüksek</option>
           <option value="fixed">Sabit: kutudaki bps</option>
         </select>
       </label>
@@ -1042,7 +1057,7 @@
         </select>
       </label>
     </fieldset>
-    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün ±%10 sınırında kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.</p>
+    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. Başka para birimi (TL, USD, EUR) seçilince sonuç her gün o günün kuruyla çevrilir; sinyaller yine yerel fiyattan hesaplanır. Karşılaştırma (sadece tek testte): al-tut, sembolün piyasasının endeksi (ölçüm parasına çevrilir) ya da ölçüm parasının politika faizi. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. "Piyasa + hacim" seçilince az işlem gören hissede kayma artar: her gün önceki 60 günün oynaklığı ve dolar hacminden tahmin edilir (ör. günde 1 milyon $ işlem gören hissede ~40 bps, en çok 300). BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün ±%10 sınırında kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.</p>
     <p id="varsayim-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>

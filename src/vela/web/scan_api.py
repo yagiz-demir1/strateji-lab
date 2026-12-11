@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Query
 import vela.ui.watchlists as watchlists
 from vela.data.symbols import load_symbols
 from vela.scan import scan
+import vela.data.fundamentals_pit as fundamentals_pit
 
 # Her sonuç satırında gösterilen ek sütunlar (formül dilinde).
 COLUMNS = {
@@ -32,8 +33,10 @@ def _value(value):
 
 
 def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], store_root,
-                         prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
-    """Tarayıcı yolunu ekler. refresh_daily(sembol): depodaki günlük veriyi gerekirse indirir ya da yeniler."""
+                         prefetch: Callable[[list[str]], None] = lambda symbols: None,
+                         enrich: Callable | None = None) -> None:
+    """Tarayıcı yolunu ekler. refresh_daily(sembol): depodaki günlük veriyi gerekirse indirir ya da yeniler.
+    enrich(sembol, tablo) -> (tablo, not): koşulda fk() gibi finansal oran varsa sütunları ekler (G-285)."""
 
     @app.get("/api/scan")
     def run_scan(condition: str = Query(..., min_length=1, max_length=500), universe: str = Query(...)) -> dict:
@@ -48,8 +51,13 @@ def register_scan_routes(app: FastAPI, *, refresh_daily: Callable[[str], None], 
                 refresh_daily(symbol)
             except Exception as exc:  # indirilemeyen sembol taramada "veri yok" olarak görünür
                 errors[symbol] = getattr(exc, "detail", None) or str(exc)
+        prepare = None
+        if enrich is not None and fundamentals_pit.want(condition):
+            def prepare(symbol, frame):
+                return enrich(symbol, frame)[0]
         try:
-            table = scan([s for s in symbols if s not in errors], condition, columns=COLUMNS, root=store_root)
+            table = scan([s for s in symbols if s not in errors], condition, columns=COLUMNS, root=store_root,
+                         prepare=prepare)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         errors.update(table.attrs.get("errors", {}))

@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from vela.data.symbols import get_symbol
 from vela.strategies.sandbox import run_indicator_code
 import vela.ui.saved_indicators as saved
+import vela.data.fundamentals_pit as fundamentals_pit
 
 PANELS = {"alt": "panel", "fiyat": "fiyat"}  # gösterge kodundaki panel → grafiğin `display` değeri
 
@@ -73,6 +74,7 @@ def custom_indicator_response(name: str, symbol: str, timeframe: str, query: dic
             params[key] = int(value) if specs[key]["type"] == "int" else float(value)
         except ValueError:
             raise HTTPException(400, f"{key} parametresi geçersiz bir sayı.") from None
+    fundamentals_pit.want(item["code"])  # G-285: g.fk() gibi oran varsa finansal veri indirilir
     df, warning = read_candles(symbol, timeframe)
     if df.empty:
         raise HTTPException(404, f"{symbol} için veri yok.")
@@ -110,6 +112,7 @@ def register_custom_indicator_routes(app: FastAPI, *, check_own_page: Callable[[
             raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
         if body.timeframe not in valid_timeframes:
             raise HTTPException(400, f"Bilinmeyen zaman dilimi: {body.timeframe!r}")
+        fundamentals_pit.want(body.code)  # G-285
         df, _ = read_candles(body.symbol, body.timeframe)
         if df.empty:
             raise HTTPException(404, f"{body.symbol} için veri yok.")
