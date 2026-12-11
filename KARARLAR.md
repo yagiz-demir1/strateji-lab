@@ -1117,3 +1117,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 
 - **Bulgu:** yfinance 1.8 `download([çok sembol])` her sembol için ayrı istek atıyor (iş parçacığıyla); istek sayısı azalmaz, program zaten 6 işçiyle aynı anda indiriyor. İstek sayısını gerçekten azaltan yol vela-veri'nin hazır dosyası (uygulamaya token gerekir; sunucu adımına bırakıldı).
 - **Bulgu:** GitHub zamanlayıcısı vela'daki 10 dakikalık tetikleyiciyi de atlıyor (10.12'de ~23 saatte 1 çalışma). Yağız'a dış zamanlayıcı (cron-job.org → `veri-tetik.yml` `workflow_dispatch`, sadece vela'da Actions izinli ayrı token) kurulumu verildi; kod değişmedi.
+
+## 2026-12-11 · Düzeltilmemiş kapanış aynı istekten; strateji f.raw_close ile görür (G-170)
+
+- **Karar:** Fiyat Yahoo'dan `auto_adjust=False, actions=True` ile alınır. Düzeltilmiş OHLC = OHLC × (Adj Close / Close) (yfinance'in `auto_adjust` hesabı; getiriler değişmez). `raw_close` = Close × o günden sonraki bölünme oranlarının çarpımı. Strateji `f.raw_close` ile görür; `f.close` düzeltilmiş kalır. Sadece kapanış tutulur (seviye kuralları için yeterli; OHLC'nin ham hâli gerekirse aynı oranla türetilir).
+- **Neden:** Düzeltilmiş fiyatta geçmiş seviyeler değişir (bölünme ve BIST bedelsizlerinde katlarca); "100 TL'yi geçerse" kuralı eski yıllarda yanlış günlerde tetiklenirdi. Ayrı indirme gerekmez: aynı istek iki fiyatı da verir.
+- **Sınır:** Yeni bölünme olunca önbellek zaten baştan iner (ölçek kontrolü), ham değerler o zaman yeniden hesaplanır. İlk güncellemede eski önbellekteki her sembol bir kez baştan iner (715 sembolde birkaç dakika). Endeks ve dövizde ham = düzeltilmiş. Gece veri tablosu ve saatlik veri henüz ham kapanış taşımaz.
