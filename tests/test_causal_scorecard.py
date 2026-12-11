@@ -1,4 +1,4 @@
-"""G-169: nedensellik YZ karnesi (kaynağa göre geçme, doğrulama ve ileri test)."""
+"""G-172: nedensellik YZ karnesi (kaynağa göre geçme, doğrulama ve ileri test)."""
 
 import pytest
 

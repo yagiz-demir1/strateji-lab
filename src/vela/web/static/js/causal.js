@@ -555,7 +555,7 @@ async function runSharp() {
 
 const SCORE_SOURCES = new Set(['gemini', 'arama', 'hipotez']);
 
-// G-169: ileri test sayıları zaten çekilen ileri test listesinden sayılır (sunucuda ikinci kez ölçülmez).
+// G-172: ileri test sayıları zaten çekilen ileri test listesinden sayılır (sunucuda ikinci kez ölçülmez).
 function scorecardTable(card, forwardRows) {
   const counts = {};
   for (const row of forwardRows ?? []) {

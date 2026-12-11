@@ -16,7 +16,7 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/explain`: bir zincir sonucunu Gemini sade dille anlatır; sayı denetiminden geçmeyen metin
   gösterilmez (G-154). Zincir ve öneri sonuçları ayrıca `summary` (motorun sayılarından kısa özet) taşır.
 - `GET  /api/causal/trials`: bütün denemelerin güncel FDR tablosu; `GET /api/causal/forward`: ileri kayıt durumu.
-- `GET  /api/causal/scorecard`: kaynağa göre YZ karnesi (G-169).
+- `GET  /api/causal/scorecard`: kaynağa göre YZ karnesi (G-172).
 - `POST /api/causal/sharp`: bir serinin sert hareketleri ve açıklamaları (isteğe bağlı Gemini haber etiketi).
 - `POST /api/causal/relation`: zincir bir tarihten önce / sonra değişti mi.
 """
@@ -285,7 +285,7 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
 
     @app.get("/api/causal/scorecard")
     def causal_scorecard(forward_counts: bool = True) -> dict:
-        """G-169: kaynağa göre karne (Gemini, tarama, kullanıcı). Tablo yoksa ya da `forward_counts=false` ise ileri
+        """G-172: kaynağa göre karne (Gemini, tarama, kullanıcı). Tablo yoksa ya da `forward_counts=false` ise ileri
         test ölçülmez (`forward_available: false`); arayüz sayıları zaten çektiği ileri test listesinden doldurur."""
         rows = None
         if forward_counts:

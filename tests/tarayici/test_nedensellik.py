@@ -93,7 +93,7 @@ def test_causal_page_chain_gemini_sharp_and_records(app):
     app.page.wait_for_selector("#nd-ileri table tbody tr")
     assert app.page.locator("#nd-denemeler table tbody tr").count() == 2  # elle zincir + Gemini önerisi
     assert "Bekliyor" in app.page.inner_text("#nd-ileri")
-    app.page.wait_for_selector("#nd-karne table tbody tr")  # G-169: YZ karnesi
+    app.page.wait_for_selector("#nd-karne table tbody tr")  # G-172: YZ karnesi
     card = app.page.inner_text("#nd-karne")
     assert "Gemini" in card and "Tarama" in card and "Senin zincirlerin" in card and "en az 20" in card
     assert app.problems == []

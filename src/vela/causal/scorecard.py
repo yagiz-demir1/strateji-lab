@@ -1,4 +1,4 @@
-"""Nedensellik YZ karnesi (G-169, Yağız 11.12): öneri kaynağına göre sonuçlar.
+"""Nedensellik YZ karnesi (G-172, Yağız 11.12): öneri kaynağına göre sonuçlar.
 
 Soru: Gemini'nin önerdiği zincirler, otomatik taramanın ve kullanıcının kendi zincirlerinin yanında daha sık mı
 şanstan ayrılıyor? Her kaynak için:

@@ -325,7 +325,7 @@ def test_refresh_news_uses_archive_and_shows_note(tmp_path, monkeypatch):
 
 
 def test_scorecard_counts_sources_with_and_without_table(setup):
-    """G-169: karne tablo yokken de döner; Gemini önerisi ve elle zincir kendi kaynağında sayılır."""
+    """G-172: karne tablo yokken de döner; Gemini önerisi ve elle zincir kendi kaynağında sayılır."""
     client, work, _, _ = setup
     empty = client.get("/api/causal/scorecard").json()
     assert [row["source"] for row in empty["rows"]] == ["gemini", "arama", "hipotez"]
