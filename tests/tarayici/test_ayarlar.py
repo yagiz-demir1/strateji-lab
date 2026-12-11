@@ -43,8 +43,7 @@ def test_settings_button_opens_and_closes_empty_window(app):
     assert app.page.inner_text("#ayarlar-baslik") == "Ayarlar"
     # Satır satır liste (Yağız 10.12); Çıkış tarayıcıda yok
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Tema", "Dil", "Saat", "Veri", "Hata kaydı", "Hakkında", "Rehber"]  # G-185 Hata kaydı, G-201 Rehber
-    assert rows == ["Tema", "Dil", "Saat", "Veri", "Yedekleme", "Hata kaydı", "Hakkında"]  # G-185, G-186
+    assert rows == ["Tema", "Dil", "Saat", "Veri", "Yedekleme", "Hata kaydı", "Hakkında", "Rehber"]  # G-185, G-186, G-201
     open_section(app, "veri")
     assert app.page.inner_text("#ayarlar-baslik") == "Veri"
     assert app.page.is_hidden("#ayarlar-liste")

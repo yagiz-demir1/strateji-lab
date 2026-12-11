@@ -75,8 +75,7 @@ def test_choosing_english_translates_the_page_and_is_remembered(app):
     app.page.click("#ayarlar")
     assert app.page.inner_text("#ayarlar-baslik") == "Settings"
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Theme", "Language", "Time", "Data", "Error log", "About", "Guide"]  # G-185, G-201
-    assert rows == ["Theme", "Language", "Time", "Data", "Backup", "Error log", "About"]  # G-185, G-186
+    assert rows == ["Theme", "Language", "Time", "Data", "Backup", "Error log", "About", "Guide"]  # G-185, G-186, G-201
     assert app.page.inner_text("#ayarlar-deger-dil") == "English"
     assert app.page.inner_text("#ayarlar-deger-tema") == "Dark"
     # Yeniden açılınca da İngilizce
