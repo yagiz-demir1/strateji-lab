@@ -108,6 +108,17 @@ test('11.12 (G-200): ikinci paketin etiketleri', () => {
 });
 
 
+test('11.12 (G-230): üçüncü paketin etiketleri', () => {
+  assert.strictEqual(paramLabel('offset'), 'Kaydırma (0–1)');
+  assert.strictEqual(paramLabel('slow', 'coppock'), 'Uzun ROC');
+  assert.strictEqual(paramLabel('slow'), 'Yavaş'); // başka göstergede eski ad
+  assert.strictEqual(paramLabel('rank', 'crsi'), 'Sıra penceresi');
+  assert.strictEqual(outputLabel('vi_minus', 'vortex'), 'VI−');
+  assert.strictEqual(outputLabel('bull', 'elder'), 'Boğa gücü');
+  assert.strictEqual(outputLabel('trigger', 'fisher'), 'Tetik');
+});
+
+
 // 08.12 çoklu zaman dilimi: etiket eki.
 import { sourceSuffix } from '../../src/vela/web/static/js/indicators.js';
 import { isHigherTimeframe } from '../../src/vela/web/static/js/timeframes.js';

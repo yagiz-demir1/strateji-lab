@@ -353,3 +353,103 @@ register(IndicatorDef(
     func=lambda prices: pd.DataFrame({"ad": extra.ad_line(prices["high"], prices["low"], prices["close"],
                                                           prices["volume"])}),
     param_specs={}, outputs=["ad"], display="panel", title="Birikim/Dağıtım (A/D) çizgisi"))
+
+
+# --- 11.12 (Yağız, G-230): üçüncü paket -----------------------------------------------------------------
+
+register(IndicatorDef(
+    name="ppo",
+    func=lambda prices, fast=12, slow=26, signal=9: extra.ppo(prices["close"], fast, slow, signal),
+    param_specs={"fast": _WINDOW(12, 1, 200), "slow": _WINDOW(26, 2, 500), "signal": _WINDOW(9, 1, 200)},
+    outputs=["ppo", "signal", "hist"], display="panel", levels=(0,), title="Yüzde Fiyat Osilatörü (PPO)"))
+
+register(IndicatorDef(
+    name="trix",
+    func=lambda prices, window=15, signal=9: extra.trix(prices["close"], window, signal),
+    param_specs={"window": _WINDOW(15, 1, 200), "signal": _WINDOW(9, 1, 200)},
+    outputs=["trix", "signal"], display="panel", levels=(0,), title="TRIX"))
+
+register(IndicatorDef(
+    name="ultimate",
+    func=lambda prices, short=7, mid=14, long=28: pd.DataFrame({"ultimate": extra.ultimate(
+        prices["high"], prices["low"], prices["close"], short, mid, long)}),
+    param_specs={"short": _WINDOW(7, 1, 200), "mid": _WINDOW(14, 1, 200), "long": _WINDOW(28, 1, 500)},
+    outputs=["ultimate"], display="panel", levels=(30, 70), title="Ultimate osilatör"))
+
+register(IndicatorDef(
+    name="vortex",
+    func=lambda prices, window=14: extra.vortex(prices["high"], prices["low"], prices["close"], window),
+    param_specs={"window": _WINDOW(14, 1, 200)}, outputs=["vi_plus", "vi_minus"], display="panel", levels=(1,),
+    title="Vortex"))
+
+register(IndicatorDef(
+    name="chaikin_osc",
+    func=lambda prices, fast=3, slow=10: pd.DataFrame({"chaikin_osc": extra.chaikin_osc(
+        prices["high"], prices["low"], prices["close"], prices["volume"], fast, slow)}),
+    param_specs={"fast": _WINDOW(3, 1, 100), "slow": _WINDOW(10, 2, 200)}, outputs=["chaikin_osc"], display="panel",
+    levels=(0,), title="Chaikin osilatörü"))
+
+register(IndicatorDef(
+    name="force",
+    func=lambda prices, window=13: pd.DataFrame({"force": extra.force_index(prices["close"], prices["volume"],
+                                                                            window)}),
+    param_specs={"window": _WINDOW(13, 1, 200)}, outputs=["force"], display="panel", levels=(0,),
+    title="Force endeksi"))
+
+register(IndicatorDef(
+    name="chop",
+    func=lambda prices, window=14: pd.DataFrame({"chop": extra.choppiness(
+        prices["high"], prices["low"], prices["close"], window)}),
+    param_specs={"window": _WINDOW(14, 2, 200)}, outputs=["chop"], display="panel", levels=(38.2, 61.8),
+    title="Choppiness (yataylık) endeksi"))
+
+register(IndicatorDef(
+    name="ulcer",
+    func=lambda prices, window=14: pd.DataFrame({"ulcer": extra.ulcer(prices["close"], window)}),
+    param_specs={"window": _WINDOW(14, 1, 500)}, outputs=["ulcer"], display="panel", title="Ulcer endeksi"))
+
+register(IndicatorDef(
+    name="coppock",
+    func=lambda prices, slow=14, fast=11, window=10: pd.DataFrame({"coppock": extra.coppock(
+        prices["close"], slow, fast, window)}),
+    param_specs={"slow": _WINDOW(14, 2, 200), "fast": _WINDOW(11, 1, 200), "window": _WINDOW(10, 1, 200)},
+    outputs=["coppock"], display="panel", levels=(0,), title="Coppock eğrisi"))
+
+register(IndicatorDef(
+    name="fisher",
+    func=lambda prices, window=9: extra.fisher(prices["high"], prices["low"], window),
+    param_specs={"window": _WINDOW(9, 1, 200)}, outputs=["fisher", "trigger"], display="panel", levels=(0,),
+    title="Fisher dönüşümü"))
+
+register(IndicatorDef(
+    name="elder",
+    func=lambda prices, window=13: extra.elder_ray(prices["high"], prices["low"], prices["close"], window),
+    param_specs={"window": _WINDOW(13, 1, 200)}, outputs=["bull", "bear"], display="panel", levels=(0,),
+    title="Elder Ray (boğa/ayı gücü)"))
+
+register(IndicatorDef(
+    name="crsi",
+    func=lambda prices, window=3, streak=2, rank=100: pd.DataFrame({"crsi": extra.connors_rsi(
+        prices["close"], window, streak, rank)}),
+    param_specs={"window": _WINDOW(3, 2, 100), "streak": _WINDOW(2, 2, 100), "rank": _WINDOW(100, 1, 500)},
+    outputs=["crsi"], display="panel", levels=(10, 90), title="Connors RSI"))
+
+register(IndicatorDef(
+    name="alma",
+    func=lambda prices, window=9, offset=0.85, sigma=6.0: pd.DataFrame({"alma": extra.alma(
+        prices["close"], window, offset, sigma)}),
+    param_specs={"window": _WINDOW(9, 1, 500),
+                 "offset": {"type": "float", "min": 0.0, "max": 1.0, "step": 0.05, "default": 0.85},
+                 "sigma": _FLOAT(6.0, 0.5, 20.0)},
+    outputs=["alma"], display="fiyat", title="Arnaud Legoux Ortalaması (ALMA)"))
+
+register(IndicatorDef(
+    name="zlema",
+    func=lambda prices, window=20: pd.DataFrame({"zlema": extra.zlema(prices["close"], window)}),
+    param_specs={"window": _WINDOW(20, 1, 500)}, outputs=["zlema"], display="fiyat",
+    title="Sıfır Gecikmeli Üstel Ortalama (ZLEMA)"))
+
+register(IndicatorDef(
+    name="mcginley",
+    func=lambda prices, window=14: pd.DataFrame({"mcginley": extra.mcginley(prices["close"], window)}),
+    param_specs={"window": _WINDOW(14, 1, 500)}, outputs=["mcginley"], display="fiyat", title="McGinley Dinamik"))
