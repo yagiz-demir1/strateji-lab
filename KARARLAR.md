@@ -1165,3 +1165,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Çeyreklik büyüme geçen yılın aynı çeyreğine göre (mevsimsellik). Yahoo çoğunlukla 5 çeyrek verir; son 4 çeyreği önceki 4 çeyrekle karşılaştırmak 8 çeyrek isterdi.
 - Eski değer sıfır ya da eksiyse büyüme, payda eksiyse kat (F/K, FD/FAVÖK, net borç/FAVÖK) boş. Neden: zarardan kâra geçişte yüzde ve eksi kat anlamsız sayı üretir.
 - Piyasa değeri kaynağın güncel değeri, tablolar son dönem: FD/FAVÖK ve serbest nakit verimi bu ikisini karıştırır; ekranda not olarak yazılı. Strateji testinde finansal veri yine kullanılmaz (bkz. 2026-11 kararı).
+
+## 2026-12-11 · Zincir karnesinde ileri sonuç düzeltilir (G-205)
+
+- `forward.check` her zinciri tek başına p < 0,05 ile "tutuyor" sayar; karne bütün hükümlü ileri kayıtları birlikte Benjamini-Hochberg ile düzeltir (q < 0,05). Tek başına anlamlı ama düzeltmeden geçemeyen "zayif". Neden: 40 zincir izlenince ilişki yokken ~1'i şansla "tutuyor" görünür. `forward.check` değişmedi (İleri test karnesi ve YZ karnesi aynı sayıları kullanmaya devam eder).
+- Özet testi tek başına tutma sayısını şansla beklenen α/2 oranıyla karşılaştırır (tek yönlü binom). Zincirler aynı günleri paylaşır, bağımsız değildir: p yaklaşık; ekranda yazılı.
+- Kullanıcının ve taramanın zincirleri ileri teste kendiliğinden girmez, düğmeyle eklenir (aynı zincir bir kez). Neden: tarama çok aday üretir; hepsini izlemek ailenin düzeltmesini gereksiz ağırlaştırır.
