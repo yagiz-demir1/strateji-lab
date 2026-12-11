@@ -1753,6 +1753,16 @@
     "Ultimate osilatörde kısa < orta < uzun olmalıdır.": "In the Ultimate oscillator short < middle < long is required.",
     "offset 0 ile 1 arasında olmalıdır.": "offset must be between 0 and 1.",
     "sigma 0'dan büyük olmalıdır.": "sigma must be greater than 0.",
+    "Oynaklığa göre sonuç": "Result by volatility",
+    "Oynaklığa göre": "By volatility",
+    "yetersiz": "insufficient",
+    "Şans testi": "Chance test",
+    "Piyasa rejimine göre · yıllık getiri": "By market regime · annual return",
+    "Oynaklığa göre · yıllık getiri": "By volatility · annual return",
+    "Maks. düşüş": "Max DD",
+    "En büyük düşüş (sadece bu rejimin günleri art arda)": "Max drawdown (only this regime's days, chained)",
+    "Fark şansla açıklanabilir mi (p değeri)": "Can the difference be explained by chance (p-value)",
+    "yetersiz (toplam)": "insufficient (total)",
     "Finansal oranlar": "Financial ratios",
     "F/K (fiyat / kazanç)": "P/E (price / earnings)",
     "PD/DD (piyasa değeri / defter değeri)": "P/B (market cap / book value)",
@@ -1806,6 +1816,11 @@
       "Tarama": "Search",
       "Gün": "Day",
       "Not": "Note"
+    },
+    ".rejim-tablosu": {
+      "Düşüş": "Downtrend",
+      "Yüksek": "High",
+      "Düşük": "Low"
     }
   },
   "patterns": {
@@ -2333,6 +2348,12 @@
     "Geçmişte desteklenen zincirler ileride daha sık tutuyor (desteklenen {}, diğer {}; p = {}).": "Chains supported in the past hold more often going forward (supported {1}, other {2}; p = {3}).",
     "Geçmişteki destek ileriyi öngörmüyor: fark şanstan ayrılmıyor (desteklenen {}, diğer {}; p = {}).": "Past support does not predict the forward result: the difference is not distinguishable from chance (supported {1}, other {2}; p = {3}).",
     "Kayıtta {n} numaralı zincir yok.": "No chain number {1} in the log.",
+    "{} gün: toplam getiri; yıllık için az.": "{1} days: total return; too few for annual.",
+    "Son {} günlük getiri oynaklığı, geçmiş {} günün ortancasının üstündeyse yüksek, değilse düşük oynaklık. Rejim, yenisi {} gün sürünce değişir.": "If the volatility of the last {1} days' returns is above the median of the past {2} days, high volatility, otherwise low volatility. The regime changes once the new one lasts {3} days.",
+    "p {} · anlamlı": "p {1} · significant",
+    "Günlerin {} kadarı": "{1} of the days",
+    "Piyasa rejimi: {} Bir günün getirisi önceki kapanıştaki rejime yazılır. Yıllık getiri ve şans testi için rejimde en az {} gün gerekir; azsa toplam getiri soluk yazılır. Şans testi: günlük fark getirisi (strateji − al-tut) blok önyüklemeyle sınanır, tablodaki rejim sayısına göre düzeltilir.": "Market regime: {1} A day's return is assigned to the regime at the previous close. Annual return and the chance test need at least {2} days in the regime; with fewer, the total return is shown greyed out. Chance test: the daily excess return (strategy − buy & hold) is tested with a block bootstrap and corrected for the number of regimes in the table.",
+    "Oynaklık rejimi: {} Bir günün getirisi önceki kapanıştaki rejime yazılır. Yıllık getiri ve şans testi için rejimde en az {} gün gerekir; azsa toplam getiri soluk yazılır. Şans testi: günlük fark getirisi (strateji − al-tut) blok önyüklemeyle sınanır, tablodaki rejim sayısına göre düzeltilir.": "Volatility regime: {1} A day's return is assigned to the regime at the previous close. Annual return and the chance test need at least {2} days in the regime; with fewer, the total return is shown greyed out. Chance test: the daily excess return (strategy − buy & hold) is tested with a block bootstrap and corrected for the number of regimes in the table.",
     "Finansal veri ({}): {} gününden itibaren, {} çeyrek ve {} yıllık dönem; {}. Öncesinde finansal oranlar boş, koşul sağlanmaz.": "Financial data ({1}): from {2}, {3} quarterly and {4} annual periods; {5}. Before that, financial ratios are empty and conditions are not met.",
     "{} için finansal veri bulunamadı{}: fk() gibi değerler boş, koşul sağlanmaz.": "No financial data found for {1}{2}: values like fk() are empty, conditions are not met.",
     "{} bir hisse değil: finansal oranlar (fk() …) boş, koşul sağlanmaz.": "{1} is not a stock: financial ratios (fk() …) are empty, conditions are not met.",

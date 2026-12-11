@@ -1273,3 +1273,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Genel eşitleme: `js/kalici.js` `Storage.prototype.setItem/removeItem`'ı sarar; `vela.` ile başlayan her anahtar tam liste olarak `PUT /api/arayuz-ayarlari`'ye gider. Açılışta eşzamanlı GET (yerel sunucu, ms) eksik anahtarları doldurur; tema ve dil ilk çizimden önce hazır olur.
 - Çakışmada tarayıcıdaki değer kazanır (en yeni odur); dosya sadece eksikleri doldurur. `localStorage.clear()` dosyaya yansımaz (exe'nin silmesiyle aynı görünür).
 - Yeni ayar ekleyen: anahtarı `vela.` ile başlat, değeri metin yap; başka bir şey gerekmez.
+
+## 2026-12-11 · Rejim sonucu: yeterlilik eşiği, şans testi ve oynaklık ekseni (G-330)
+
+- **Yeterlilik:** rejimde 63 getiri gününden azsa (≈3 ay, ileri test karnesindeki "erken" eşiğiyle aynı) yıllık getiri ve şans testi gösterilmez, toplam getiri soluk yazılır. 22 günü yıllığa çevirmek uç sayılar üretir.
+- **Şans testi:** rejim günlerindeki günlük fark getirisinin (strateji − al-tut) ortalaması sıfırdan farklı mı; dairesel blok önyükleme (blok ≈ n^(1/3), 1000 çekiliş, sabit tohum), iki yönlü. Bir eksende birden çok rejim sınandığı için Bonferroni (p × testli rejim sayısı < 0,05). Sharpe farkı yerine ortalama fark: rejim günleri parça parça ve kısa, Sharpe tahmini oynak.
+- **Oynaklık ekseni:** 20 günlük günlük log getiri oynaklığı, kendi geçmiş 252 günlük ortancasının üstündeyse yüksek, değilse düşük; 5 gün onay (trend rejimiyle aynı). Ortanca sadece geçmişten; eşik veriye göre ayarlanmadı. Alternatifler: sabit oynaklık eşiği (varlıklar arasında taşınmaz), VIX (her piyasada yok).

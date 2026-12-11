@@ -719,6 +719,13 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .rejim-oge.yukselis::before { background: rgba(38, 166, 154, 0.55); }
 .rejim-oge.dusus::before { background: rgba(239, 83, 80, 0.55); }
 .rejim-oge.yatay::before { background: rgba(160, 160, 160, 0.45); }
+/* G-330: oynaklık ekseni (turuncu / mavi) ve şans testinde anlamlı fark. */
+.rejim-oge.yuksek_oynaklik::before { background: rgba(255, 152, 0, 0.6); }
+.rejim-oge.dusuk_oynaklik::before { background: rgba(66, 133, 244, 0.55); }
+#strateji-rejimler, #strateji-oynakliklar { font-size: 12px; }
+:is(#strateji-rejimler, #strateji-oynakliklar) :is(th, td) { padding: 5px 5px; }
+.rejim-sans { color: var(--soluk); }
+.rejim-sans.anlamli { color: var(--yazi); font-weight: 600; }
 .rejim-simdi { color: var(--yazi); font-weight: 600; }
 .rejim-tablosu { margin-top: 10px; }
 
