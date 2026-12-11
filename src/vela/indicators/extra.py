@@ -207,25 +207,24 @@ def supertrend(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 
 PERIOD_NAMES = {0: "gün", 1: "hafta", 2: "ay", 3: "yıl"}
 
 
-_KEY_SPAN = 10 ** 7  # anahtar = etkin dönem · _KEY_SPAN + dönem içi sayı (farklı dönemlerin anahtarı çakışmaz)
-
-
-def _bar_steps(index: pd.DatetimeIndex) -> np.ndarray:
-    """Her mumda o ana kadarki mum aralıklarının medyanı (saniye); ilk mumda NaN. Sadece geçmişe bakar."""
-    seconds = pd.Series(index.values.astype("datetime64[s]").astype(np.int64), dtype="float64").diff()
-    return seconds.expanding().median().to_numpy()
+_KEY_SPAN = 10 ** 7  # anahtar = etkin dönem · _KEY_SPAN + _KEY_SHIFT + dönem içi sayı (dönemler çakışmaz)
+_KEY_SHIFT = 4 * 10 ** 6  # 1970 öncesi günler eksi sayıdır; kaydırınca dönem kodu anahtardan doğru okunur
 
 
 def _bar_periods(index: pd.DatetimeIndex) -> np.ndarray:
-    """Mumun kendi dönem kodu: −1 gün içi (ya da bilinmiyor), 0 gün, 1 hafta, 2 ay, 3 yıl."""
-    steps = _bar_steps(index)
+    """Mumun kendi dönem kodu: −1 gün içi (ya da bilinmiyor), 0 gün, 1 hafta, 2 ay ve üstü.
+
+    O ana kadarki en kısa mum aralığından bulunur (sadece geçmiş). En kısa aralık hafta sonu ve tatillerden etkilenmez
+    ve sadece küçülebilir: verinin ilk mumlarında iri sanılan mum sonra inceltilebilir, tersi olmaz.
+    """
+    seconds = pd.Series(index.values.astype("datetime64[s]").astype(np.int64), dtype="float64").diff()
+    steps = seconds.where(seconds > 0).expanding().min().to_numpy()
     day = 86400.0
     out = np.full(len(index), -1)
     with np.errstate(invalid="ignore"):
         out[steps >= 20 * 3600] = 0
         out[steps >= 5 * day] = 1
         out[steps >= 25 * day] = 2
-        out[steps >= 300 * day] = 3
     return out
 
 
@@ -234,7 +233,7 @@ def _period_keys(index, period: int, longer: bool = False) -> np.ndarray:
 
     11.12 (G-232): istenen dönem mumdan kısaysa (ör. aylık grafikte haftalık) mumun kendi dönemi kullanılır; yoksa
     pivot hiç çizilmezdi. `longer`: dönem mumdan uzun olmalı (VWAP: mumla aynı dönemde her mumda sıfırlanıp tipik
-    fiyata eşit kalırdı); o zaman bir üst dönem kullanılır (en çok yıl).
+    fiyata eşit kalırdı); o zaman bir üst dönem kullanılır (aylık grafikte yıl).
     """
     if period != int(period) or int(period) not in PERIOD_NAMES:
         raise ValueError("period 0 (gün), 1 (hafta), 2 (ay) ya da 3 (yıl) olmalıdır.")
@@ -243,18 +242,21 @@ def _period_keys(index, period: int, longer: bool = False) -> np.ndarray:
     if index.tz is not None:
         index = index.tz_localize(None)
     bar = _bar_periods(index)
-    effective = np.maximum(int(period), np.minimum(bar + 1, 3) if longer else bar)
+    effective = np.maximum(int(period), bar + 1 if longer else bar)
     if len(effective) > 1:
         effective[0] = effective[1]  # ilk mumun aralığı bilinmez; ikinci mumla aynı dönem (ilk mumun değeri değişmez)
     days = np.asarray(index.values.astype("datetime64[D]").astype(np.int64))  # 1970'ten beri gün
     by_period = {0: days, 1: days - np.asarray(index.weekday),  # haftanın pazartesisi
                  2: np.asarray(index.year * 12 + index.month), 3: np.asarray(index.year)}
     keys = np.choose(effective, [by_period[0], by_period[1], by_period[2], by_period[3]])
-    return effective * _KEY_SPAN + keys
+    return effective * _KEY_SPAN + _KEY_SHIFT + keys
 
 
 def vwap(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series, period: int = 1) -> pd.Series:
-    """Hacim ağırlıklı ortalama fiyat; her dönemin (gün/hafta/ay/yıl) ilk mumunda sıfırlanır. Tipik fiyat kullanılır."""
+    """Hacim ağırlıklı ortalama fiyat; her dönemin (gün/hafta/ay/yıl) ilk mumunda sıfırlanır. Tipik fiyat kullanılır.
+
+    Dönem mumdan uzun olmalıdır: değilse bir üst dönem kullanılır (günlük grafikte "gün" → hafta, haftalıkta "hafta" → ay).
+    """
     keys = _period_keys(close.index, period, longer=True)
     typical = (high + low + close) / 3
     weighted = (typical * volume).groupby(keys).cumsum()
@@ -275,6 +277,7 @@ def pivot(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 1) ->
     """Klasik pivot noktaları: takvimde hemen önceki dönemin en yüksek, en düşük ve son kapanışından.
 
     P = (Y + D + K) / 3, R1 = 2P − D, S1 = 2P − Y, R2 = P + (Y − D), S2 = P − (Y − D).
+    Dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte "hafta" → önceki ay).
     Verideki ilk dönem yarım olabilir: onun değerleri kullanılmaz. Önceki dönemde hiç mum yoksa (tatil haftası,
     gün dönemi için hafta sonu sonrası pazartesi hariç) değer boştur; gün döneminde önceki **işlem** günü esas alınır.
     """
@@ -368,27 +371,28 @@ def squeeze(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 20,
     return pd.DataFrame({"hist": hist, "sikisma": on}, index=close.index)
 
 
-def bars_per_year(index) -> np.ndarray:
+def bars_per_year_each(index) -> np.ndarray:
     """Her mum için yıldaki mum sayısı: günlük 252, haftalık 52, aylık 12; gün içinde günlük mum sayısı × 252.
 
     11.12 (G-232): sadece o muma kadarki veriden bulunur (eskiden bütün serinin medyanıydı; yarım kalan son gün geçmiş
-    değerleri değiştiriyordu). Gün içinde günlük mum sayısı, biten günlerin medyanıdır; ilk gün o ana kadarki sayıdır.
+    değerleri değiştiriyordu). Gün içinde günlük mum sayısı, verinin ilk günü hariç biten günlerin medyanıdır (ilk gün
+    çoğu zaman yarımdır); biten gün yoksa ilk günün mum sayısı ile bugünkü sayının büyüğü.
     """
     if not isinstance(index, pd.DatetimeIndex) or len(index) < 2:
         return np.full(len(index), 252.0)
     if index.tz is not None:
         index = index.tz_localize(None)
     periods = _bar_periods(index)
-    out = np.select([periods == 3, periods == 2, periods == 1], [1.0, 12.0, 52.0], 252.0)
+    periods[0] = periods[1]
+    out = np.select([periods == 2, periods == 1], [12.0, 52.0], 252.0)
     intraday = periods == -1
-    intraday[0] = False  # ilk mum: aralık bilinmiyor, günlük sayılır
     if intraday.any():
         days = pd.Series(index.normalize(), index=range(len(index)))
         counts = days.groupby(days, sort=False).size()
-        finished = counts.expanding().median().shift(1)  # o günden önce biten günlerin medyanı
+        finished = counts.iloc[1:].expanding().median().shift(1)  # ilk gün hariç, o günden önce biten günler
         per_day = days.map(finished).to_numpy(dtype=float)
         so_far = days.groupby(days, sort=False).cumcount().to_numpy() + 1.0
-        per_day = np.where(np.isnan(per_day), so_far, per_day)
+        per_day = np.where(np.isnan(per_day), np.maximum(so_far, float(counts.iloc[0])), per_day)
         out = np.where(intraday, 252.0 * per_day, out)
     return out
 
@@ -396,10 +400,10 @@ def bars_per_year(index) -> np.ndarray:
 def hist_vol(close: pd.Series, window: int = 20, annual: float = 0) -> pd.Series:
     """Tarihsel oynaklık: log getirilerin standart sapması (ddof=1) × √annual, yüzde.
 
-    annual 0 ise yıldaki mum sayısı mum aralığından bulunur (`bars_per_year`); haftalık grafikte √52 kullanılır.
+    annual 0 ise yıldaki mum sayısı mum aralığından bulunur (`bars_per_year_each`, her mum için sadece geçmişten); haftalık grafikte √52 kullanılır.
     """
     _check_window(window, 2)
-    factor = math.sqrt(annual) if annual else np.sqrt(bars_per_year(close.index))
+    factor = math.sqrt(annual) if annual else np.sqrt(bars_per_year_each(close.index))
     returns = np.log(close / close.shift(1))
     return returns.rolling(window).std(ddof=1) * factor * 100
 

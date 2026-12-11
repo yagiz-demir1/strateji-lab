@@ -80,3 +80,21 @@ def test_pivot_and_vwap_stay_causal_on_coarse_bars():
     _assert_causal("pivot", _monthly(), [5, 13, 30])
     _assert_causal("vwap", _monthly(), [5, 13, 30])
     _assert_causal("pivot", _hourly(), [24, 30, 43, 61])
+
+
+def test_partial_first_day_does_not_lower_hourly_volatility():
+    prices = _hourly()  # ilk gün 2 mum, sonra günde 8
+    first_full_day = prices.index.normalize() == prices.index.normalize()[2]
+    returns = np.log(prices["close"] / prices["close"].shift(1))
+    i = int(np.flatnonzero(first_full_day)[-1])  # 2. günün son mumu (henüz biten tam gün yok)
+    expected = returns.iloc[i - 4:i + 1].std(ddof=1) * math.sqrt(8 * 252) * 100
+    assert hist_vol(prices["close"], 5).iloc[i] == pytest.approx(expected)
+
+
+def test_daily_pivot_before_1970_uses_the_previous_trading_day():
+    idx = pd.bdate_range("1965-03-01", periods=10)  # Pazartesi başlar
+    close = pd.Series(np.arange(10.0, 20.0), idx)
+    result = pivot(close + 1, close - 1, close, period=0)
+    monday = idx.get_loc(pd.Timestamp("1965-03-08"))
+    assert result["p"].iloc[monday] == pytest.approx(close.iloc[monday - 1])  # cuma: (Y + D + K) / 3 = K
+
