@@ -85,7 +85,8 @@ def evaluate_candidate(
     # Piyasaya göre maliyette (sembol başına sözlük) iki kat her sembolde; raporda ortalama yazılır.
     if isinstance(cost_bps, dict):
         double = {symbol: COST_MULTIPLIER * value for symbol, value in cost_bps.items()}
-        shown = float(np.mean(list(cost_bps.values())))
+        # hacme göre maliyette (G-310) değer günlük seri: sembolün dönem ortalaması
+        shown = float(np.mean([value.mean() if isinstance(value, pd.Series) else value for value in cost_bps.values()]))
         shown_double = COST_MULTIPLIER * shown
     else:
         double, shown, shown_double = COST_MULTIPLIER * cost_bps, cost_bps, COST_MULTIPLIER * cost_bps

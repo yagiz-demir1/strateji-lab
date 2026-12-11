@@ -10,6 +10,8 @@ gönderilen tabloların aynısı, TL). Okunamazsa Yahoo'ya düşülür. Sonuçta
 
 import json
 import math
+import threading
+import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -19,6 +21,7 @@ from typing import Any, Callable
 import pandas as pd
 
 from vela.data.symbols import get_symbol, load_symbols
+from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 
 # Sabit kalem tanımları (kod -> (Türkçe başlık, Yahoo satır adı))
@@ -68,6 +71,12 @@ ISYATIRIM_GROUPS = ("XI_29", "UFRS_K", "UFRS")
 # İş Yatırım her istekte tam 4 dönem ister (daha az dönemli istek boş döner): yıllıkta 2 × 4 yıl, çeyreklikte 3 × 4.
 ANNUAL_YEARS = 8  # henüz açıklanmamış yıl boş gelir; ekranda en çok 5
 QUARTER_YEARS = 3  # çeyreklikte 3 yıl × 4 çeyrek (ilk çeyreklerin farkı için önceki çeyrek de gerekir)
+# G-360 (11.12 ölçüm, Yağız'ın bilgisayarı): bir istek ~10,5 sn sürüyor ya da 40 sn'de bile cevap gelmiyor. İstekler
+# aynı anda gönderilir; cevapsız kalırsa 20 sn'de Yahoo'ya geçilir ve 10 dk boyunca İş Yatırım denenmez.
+ISYATIRIM_TIMEOUT = 20
+ISYATIRIM_WORKERS = 8
+ISYATIRIM_PAUSE = 600  # sn
+_isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
 
 # Kalem → İş Yatırım kalem kodlarının toplamı. Kod listesi yerine fonksiyon: başka kalemlerden hesaplanır.
 # Sanayi (XI_29): kodlar ve İngilizce adları 08.12.2026'da THYAO tablosundan.
@@ -117,6 +126,7 @@ FLOW_KEYS = {"revenue", "gross_profit", "ebitda", "operating_income", "net_incom
 YAHOO_NAMES = {key: (yahoo if isinstance(yahoo, str) else yahoo[-1])
                for items in ITEMS.values() for key, _, yahoo in items}  # eps → "Basic EPS"
 TABLE_OF = {key: table for table, items in ITEMS.items() for key, _, _ in items}
+SHARES_ROW = "Ordinary Shares Number"  # Yahoo bilançosundaki pay sayısı satırı
 
 
 def _diff(a: float | None, b: float | None) -> float | None:
@@ -134,7 +144,7 @@ def _isyatirim_number(text: Any) -> float | None:
 def _isyatirim_fetch(params: dict[str, Any]) -> dict[str, Any]:
     url = ISYATIRIM_URL + "?" + urllib.parse.urlencode(params)
     request = urllib.request.Request(url, headers=ISYATIRIM_HEADERS)
-    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 (sabit https adres)
+    with urllib.request.urlopen(request, timeout=ISYATIRIM_TIMEOUT) as response:  # noqa: S310 (sabit https adres)
         return json.loads(response.read().decode("utf-8-sig"))
 
 
@@ -152,6 +162,8 @@ def isyatirim_tables(
     company: str,
     fetch: Callable[[dict[str, Any]], dict[str, Any]] = _isyatirim_fetch,
     today: date | None = None,
+    annual_years: int | None = None,
+    quarter_years: int | None = None,
 ) -> dict[str, Any]:
     """İş Yatırım mali tabloları → `_yfinance_source` biçiminde tablolar (satırlar Yahoo adlarıyla, sütunlar dönem sonu).
 
@@ -160,8 +172,10 @@ def isyatirim_tables(
     Şirket hiçbir biçimde bulunamazsa `LookupError`.
     """
     today = today or date.today()
-    annual = [(year, 12) for year in range(today.year - ANNUAL_YEARS + 1, today.year + 1)]
-    quarterly = [(year, month) for year in range(today.year - QUARTER_YEARS + 1, today.year + 1)
+    annual_years = annual_years or ANNUAL_YEARS  # nokta-zamanlı geçmiş (G-284) daha uzun ister
+    quarter_years = quarter_years or QUARTER_YEARS
+    annual = [(year, 12) for year in range(today.year - annual_years + 1, today.year + 1)]
+    quarterly = [(year, month) for year in range(today.year - quarter_years + 1, today.year + 1)
                  for month in (3, 6, 9, 12)]
 
     def request(group: str, periods: list[tuple[int, int]]) -> list[dict[str, Any]]:
@@ -173,11 +187,11 @@ def isyatirim_tables(
             raise ValueError(f"İş Yatırım: cevap beklenen biçimde değil ({company}).")
         return answer.get("value") or []
 
-    def collect(group: str, periods: list[tuple[int, int]], first: list[dict] | None = None) -> dict:
-        values: dict[tuple[int, int], dict[str, float]] = {p: {} for p in periods}
-        for start in range(0, len(periods), 4):
-            chunk = periods[start:start + 4]
-            rows = first if start == 0 and first is not None else request(group, chunk)
+    def collect(parts: list[tuple[list[tuple[int, int]], list[dict]]]) -> dict:
+        values: dict[tuple[int, int], dict[str, float]] = {}
+        for chunk, rows in parts:
+            for p in chunk:
+                values.setdefault(p, {})
             for row in rows:
                 for i, p in enumerate(chunk, start=1):
                     number = _isyatirim_number(row.get(f"value{i}"))
@@ -185,19 +199,41 @@ def isyatirim_tables(
                         values[p][str(row.get("itemCode"))] = number
         return values
 
-    # Grup seçimi: en yeni yılı dolu olan grup (ör. AKGRT'de konsolide tablo 2023'te kalmış, solo güncel).
-    # Eşitlikte sıradaki ilk grup (sanayi, sonra konsolide).
+    older = annual[:-4]
+    rest = [("annual", older[i:i + 4]) for i in range(0, len(older), 4)]
+    rest += [("quarterly", quarterly[i:i + 4]) for i in range(0, len(quarterly), 4)]
     latest = annual[-4:][::-1]  # bu yıl, geçen yıl, ...
-    group = first_rows = None
-    best = len(latest)
-    for candidate in ISYATIRIM_GROUPS:
-        rows = request(candidate, latest)
-        filled = [i for i in range(len(latest))
-                  if any(_isyatirim_number(row.get(f"value{i + 1}")) is not None for row in rows)]
-        if filled and filled[0] < best:
-            group, first_rows, best = candidate, rows, filled[0]
-    if group is None:
-        raise LookupError(f"İş Yatırım'da {company} için mali tablo yok.")
+
+    # G-360: biçim yoklamaları ve en olası biçimin (sanayi) kalan istekleri aynı anda gider; şirket başka biçimdeyse
+    # o biçimin kalanı ikinci turda istenir.
+    from concurrent.futures import ThreadPoolExecutor
+    pool = ThreadPoolExecutor(max_workers=ISYATIRIM_WORKERS)
+    try:
+        probes = {candidate: pool.submit(request, candidate, latest) for candidate in ISYATIRIM_GROUPS}
+
+        def submit_rest(name: str) -> list:
+            return [(kind, chunk, pool.submit(request, name, chunk)) for kind, chunk in rest]
+        guessed = submit_rest(ISYATIRIM_GROUPS[0])
+
+        # Grup seçimi: en yeni yılı dolu olan grup (ör. AKGRT'de konsolide tablo 2023'te kalmış, solo güncel).
+        # Eşitlikte sıradaki ilk grup (sanayi, sonra konsolide).
+        group = first_rows = None
+        best = len(latest)
+        for candidate in ISYATIRIM_GROUPS:
+            rows = probes[candidate].result()
+            filled = [i for i in range(len(latest))
+                      if any(_isyatirim_number(row.get(f"value{i + 1}")) is not None for row in rows)]
+            if filled and filled[0] < best:
+                group, first_rows, best = candidate, rows, filled[0]
+        if group is None:
+            raise LookupError(f"İş Yatırım'da {company} için mali tablo yok.")
+        if group != ISYATIRIM_GROUPS[0]:
+            for _, _, job in guessed:
+                job.cancel()  # henüz gönderilmemiş tahmin istekleri gitmesin
+        jobs = guessed if group == ISYATIRIM_GROUPS[0] else submit_rest(group)
+        answers = [(kind, chunk, job.result()) for kind, chunk, job in jobs]
+    finally:  # hata olursa sıradaki istekler gönderilmez; gönderilmiş olanlar beklenmez
+        pool.shutdown(wait=False, cancel_futures=True)
     style = _isyatirim_format({str(row.get("itemCode")) for row in first_rows})
     items = ISYATIRIM_ITEMS[style]
 
@@ -231,6 +267,8 @@ def isyatirim_tables(
             end = pd.Timestamp(year, month, 1) + pd.offsets.MonthEnd(0)
             for key, yahoo in YAHOO_NAMES.items():
                 tables[TABLE_OF[key]].setdefault(yahoo, {})[end] = row.get(key)
+            # Pay sayısı (ödenmiş sermaye) ekranda gösterilmez; nokta-zamanlı piyasa değeri için (G-284)
+            tables["balance"].setdefault(SHARES_ROW, {})[end] = row.get("shares")
         out = {}
         for table, rows in tables.items():
             frame = pd.DataFrame(rows).T if rows else pd.DataFrame()
@@ -239,8 +277,8 @@ def isyatirim_tables(
             out[table] = frame
         return out
 
-    annual_frames = frames(collect(group, latest, first_rows) | collect(group, annual[:-4]), False)
-    quarter_frames = frames(collect(group, quarterly), True)
+    annual_frames = frames(collect([(latest, first_rows)] + [(c, r) for k, c, r in answers if k == "annual"]), False)
+    quarter_frames = frames(collect([(c, r) for k, c, r in answers if k == "quarterly"]), True)
     return {
         "income_annual": annual_frames["income"], "balance_annual": annual_frames["balance"],
         "cashflow_annual": annual_frames["cashflow"], "income_quarterly": quarter_frames["income"],
@@ -249,19 +287,33 @@ def isyatirim_tables(
     }
 
 
-def _bist_source(symbol: str) -> dict[str, Any]:
-    """BIST hissesi: tablolar İş Yatırım'dan, piyasa oranları (piyasa değeri, F/K, PD/DD) Yahoo'dan.
-    İş Yatırım okunamazsa bütün veri Yahoo'dan gelir."""
-    try:
-        raw = isyatirim_tables(symbol.removesuffix(".IS"))
-    except (OSError, ValueError, LookupError):
-        return {**_yfinance_source(symbol), "source": "Yahoo"}
+def _yahoo_info(symbol: str) -> dict[str, Any]:
     try:
         import yfinance as yf
         info = yf.Ticker(symbol).info
-        raw["info"] = {**(info if isinstance(info, dict) else {}), "financialCurrency": "TRY"}
+        return info if isinstance(info, dict) else {}
     except Exception:  # oranlar gelmese de tablolar gösterilsin
-        pass
+        return {}
+
+
+def _bist_source(symbol: str) -> dict[str, Any]:
+    """BIST hissesi: tablolar İş Yatırım'dan, piyasa oranları (piyasa değeri, F/K, PD/DD) Yahoo'dan (aynı anda).
+    İş Yatırım okunamazsa bütün veri Yahoo'dan gelir. Bağlantı/zaman aşımı hatasında `ISYATIRIM_PAUSE` boyunca
+    İş Yatırım hiç denenmez (G-360: her şirkette 20 sn beklenmesin)."""
+    global _isyatirim_down_until
+    if time.monotonic() < _isyatirim_down_until:
+        return {**_yfinance_source(symbol), "source": "Yahoo"}
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        info = pool.submit(_yahoo_info, symbol)
+        try:
+            raw = isyatirim_tables(symbol.removesuffix(".IS"))
+        except (ValueError, LookupError):
+            return {**_yfinance_source(symbol), "source": "Yahoo"}
+        except OSError:  # zaman aşımı (TimeoutError) dahil
+            _isyatirim_down_until = time.monotonic() + ISYATIRIM_PAUSE
+            return {**_yfinance_source(symbol), "source": "Yahoo"}
+        raw["info"] = {**info.result(), "financialCurrency": "TRY"}
     return raw
 
 
@@ -358,6 +410,29 @@ def _format_col(ts: Any, period: str) -> str:
     q = (ts.month - 1) // 3 + 1
     return f"{ts.year} Ç{q}"
 
+_fetch_locks: dict[str, threading.Lock] = {}
+_fetch_locks_guard = threading.Lock()
+_refreshing: set[str] = set()  # arka planda yenilenen önbellek dosyaları
+
+
+def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | None, bool]:
+    """(kayıt, taze mi). Biçimi eski kayıt yok sayılır: 08.12 öncesi kayıtlarda kaynak yok (BIST için eski Yahoo
+    tablosu), G-203 öncesi kayıtlarda büyüme yok. İş Yatırım'a ulaşılamadığında Yahoo'dan gelen BIST kaydı 1 gün
+    taze sayılır (G-360): ertesi gün İş Yatırım yeniden denenir."""
+    if not path.is_file():
+        return None, False
+    try:
+        mtime = datetime.fromtimestamp(path.stat().st_mtime)
+        cached = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return None, False
+    if not isinstance(cached, dict) or "source" not in cached or "growth" not in cached:
+        return None, False
+    if symbol.upper().endswith(".IS") and cached.get("source") == "Yahoo":
+        max_age_days = min(max_age_days, 1)
+    return cached, datetime.now() - mtime < timedelta(days=max_age_days)
+
+
 def get_financials(
     symbol: str,
     period: str = "annual",
@@ -365,11 +440,13 @@ def get_financials(
     cache_dir: str | Path | None = None,
     max_age_days: int = 7,
     symbols_path: str | Path | None = None,
+    stale_ok: bool = False,
 ) -> dict[str, Any]:
     """Hissenin finansal tablolarını ve özet oranlarını döndürür.
 
-    Hisse olmayan varlıklar için 'available: False' döner. Sonuçlar yerel
-    dosya sisteminde önbelleğe alınır.
+    Hisse olmayan varlıklar için 'available: False' döner. Sonuçlar yerel dosya sisteminde önbelleğe alınır; bir
+    indirme iki dönemin (yıllık ve çeyreklik) kaydını birden yazar. `stale_ok`: süresi geçmiş kayıt beklemeden
+    (`stale: True` ile) döner, yenisi arka planda indirilir (G-360). Aynı şirket aynı anda bir kez indirilir.
     """
     if period not in ("annual", "quarterly"):
         raise ValueError(f"Geçersiz dönem: {period}")
@@ -385,34 +462,52 @@ def get_financials(
             "message": msg
         }
 
-    if cache_dir is None:
-        cache_dir = Path(".cache/finansallar")
-    else:
-        cache_dir = Path(cache_dir)
-
+    cache_dir = Path(".cache/finansallar") if cache_dir is None else Path(cache_dir)
     cache_path = cache_dir / f"{safe_stem(symbol)}_{period}.json"
-    
-    # Önbellek kontrolü
-    if cache_path.is_file():
-        try:
-            mtime = datetime.fromtimestamp(cache_path.stat().st_mtime)
-            cached = json.loads(cache_path.read_text(encoding="utf-8"))
-            # 08.12 öncesi kayıtlarda kaynak yok: BIST için eski Yahoo tablosu bekletilmeden yenilenir.
-            # G-203 öncesi kayıtlarda büyüme yok: yeni oranlar için yenilenir.
-            if datetime.now() - mtime < timedelta(days=max_age_days) and "source" in cached and "growth" in cached:
-                return cached
-        except (json.JSONDecodeError, OSError):
-            pass
+    cached, fresh = _cache_state(cache_path, symbol, max_age_days)
+    if fresh:
+        return cached
+    if cached is not None and stale_ok:
+        key = str(cache_path.resolve())
+        with _fetch_locks_guard:
+            start = key not in _refreshing
+            _refreshing.add(key)
+        if start:
+            def refresh() -> None:
+                try:
+                    _download(symbol, info_dict, source, cache_dir, period, 0)
+                except Exception:  # eski kayıt gösterilmeye devam eder; sonraki açılışta yeniden denenir
+                    pass
+                finally:
+                    with _fetch_locks_guard:
+                        _refreshing.discard(key)
+            threading.Thread(target=refresh, name=f"finansal-{symbol}", daemon=True).start()
+        return {**cached, "stale": True}
+    return _download(symbol, info_dict, source, cache_dir, period, max_age_days)
 
-    # Veri çekme
-    if source is not None:
-        fetch = source
-    else:
-        fetch = _bist_source if symbol.upper().endswith(".IS") else _yfinance_source
-    raw = fetch(symbol)
-    if not isinstance(raw.get("info"), dict):  # Yahoo şirket bilgisini bazen boş (None) döndürüyor
-        raw = {**raw, "info": {}}
 
+def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: Path, period: str,
+              max_age_days: float) -> dict[str, Any]:
+    """Kaynaktan bir kez okur, iki dönemin sonucunu yazar. Aynı şirketi bekleyen ikinci istek önbellekten alır."""
+    with _fetch_locks_guard:
+        lock = _fetch_locks.setdefault(str(cache_dir.resolve() / safe_stem(symbol)), threading.Lock())
+    with lock:
+        cached, fresh = _cache_state(cache_dir / f"{safe_stem(symbol)}_{period}.json", symbol, max_age_days)
+        if fresh:  # beklerken başka istek indirdi
+            return cached
+        fetch = source or (_bist_source if symbol.upper().endswith(".IS") else _yfinance_source)
+        raw = fetch(symbol)
+        if not isinstance(raw.get("info"), dict):  # Yahoo şirket bilgisini bazen boş (None) döndürüyor
+            raw = {**raw, "info": {}}
+        results = {name: _build(symbol, info_dict, raw, name) for name in ("annual", "quarterly")}
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        for name, result in results.items():
+            atomic_write_text(cache_dir / f"{safe_stem(symbol)}_{name}.json", json.dumps(result, ensure_ascii=False))
+        return results[period]
+
+
+def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str) -> dict[str, Any]:
+    """Kaynağın tablolarından bir dönemin (yıllık/çeyreklik) sonucunu kurar."""
     def get_df(key: str) -> pd.DataFrame:
         df = raw.get(f"{key}_{period}")
         if df is None or (isinstance(df, pd.DataFrame) and df.empty):
@@ -505,10 +600,6 @@ def get_financials(
     result["stats_basis"] = basis
     result["growth"] = growth
 
-    # Önbelleğe kaydet
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
-
     return result
 
 
@@ -556,6 +647,7 @@ def compare_financials(
     source: Callable[[str], dict[str, Any]] | None = None,
     cache_dir: str | Path | None = None,
     symbols_path: str | Path | None = None,
+    stale_ok: bool = False,
 ) -> dict[str, Any]:
     """Şirketi aynı pazar ve sektördeki hisselerle (ve elle eklenenlerle) aynı oranlarda karşılaştırır.
 
@@ -578,7 +670,8 @@ def compare_financials(
         if row["asset_class"] != "hisse":
             return {"symbol": item, "error": "Hisse değil"}
         try:
-            data = get_financials(item, period=period, source=source, cache_dir=cache_dir, symbols_path=symbols_path)
+            data = get_financials(item, period=period, source=source, cache_dir=cache_dir, symbols_path=symbols_path,
+                                  stale_ok=stale_ok)
         except Exception as exc:  # bir şirket okunamazsa diğerleri yine gösterilir
             return {"symbol": item, "error": str(exc) or type(exc).__name__}
         return {"symbol": item, "name": row["name"], "currency": data.get("currency"), "selected": item == symbol,

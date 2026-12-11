@@ -55,6 +55,14 @@ _WINDOWS_BROWSERS = (
 )
 
 
+def window_start_options(data: Path) -> dict:
+    """`webview.start` ayarları (G-276). pywebview varsayılan olarak gizli modda açılır (`private_mode=True`):
+    localStorage her kapanışta silinir; tema, dil, rehber gibi ayarlar her açılışta sıfırlanıyordu. Saklama
+    veri klasöründe durur. Port değişirse (8000 doluysa) saklama o adrese ayrıdır: ayarların asıl kopyası yine de
+    `veri/arayuz_ayarlari.json`'dadır (`ui_settings_api.py`)."""
+    return {"private_mode": False, "storage_path": str(Path(data) / "pencere")}
+
+
 def data_dir(env: MutableMapping[str, str] | None = None, home: Path | None = None) -> Path:
     """Verilerin klasörü: Windows'ta %LOCALAPPDATA%\\Vela, diğerlerinde ~/.local/share/Vela."""
     return _data_base(env, home) / APP_NAME
@@ -425,7 +433,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
             traceback.print_exc()
             status("Bir hata oldu. Ayrıntı: " + str(data / "vela_gunluk.txt"))
 
-    webview.start(background)
+    webview.start(background, **window_start_options(data))
     if state.get("server"):
         state["server"].should_exit = True
     if window_test:

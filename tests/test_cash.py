@@ -34,7 +34,8 @@ def test_usd_measurement_fixed_fx(rates_dir):
     assert res["risk_free"].iloc[1] == pytest.approx(1.05 ** (1/365) - 1)
 
 def test_invalid_measure_currency():
-    with pytest.raises(ValueError, match="USD"):
+    # G-341: TRY ve EUR ölçümü de var; kur verilmeden çevrilmez.
+    with pytest.raises(ValueError, match="EUR"):
         cash_series(INDEX, "TRY", "EUR")
 
 def test_invalid_usd_per_unit():

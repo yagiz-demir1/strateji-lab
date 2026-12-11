@@ -240,6 +240,8 @@ def test_backup_and_restore_bring_back_strategies_and_settings(app):
     assert app.page.evaluate("() => localStorage.getItem('vela.deneme')") == "bir"
 
     # Geri yüklemeden önceki durum da yedeklendi; dosyadan ekleme listeye yeni satır koyar
+    # Ayarlar düğmesi sayfa kurulunca (start → setupSettings) bağlanır: yeniden yüklenen sayfanın hazır olması beklenir.
+    app.wait_until_ready()
     app.page.click("#ayarlar")
     open_section(app, "yedek")
     app.page.wait_for_function("() => document.querySelectorAll('#ayarlar-yedek-liste option').length === 2")

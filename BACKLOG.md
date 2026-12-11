@@ -36,6 +36,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
+## [ ] G-286: ABD hisseleri için SEC'ten uzun finansal geçmiş
+
+**Hedef:** NYSE/NASDAQ hisselerinde finansal oranlar 2009'dan itibaren, SEC'in gerçek başvuru (filed) tarihiyle hesaplansın.
+
+**Bitme şartı (test):**
+- SEC companyfacts → G-284 dönem kayıtları; açıklanma günü = filed + 1; ilk başvurulan rakam kullanılır (sonraki düzeltmeler değil)
+- Çeyrek akımları 10-Q üç aylık değerlerden; Ç4 = yıl − 9 ay
+- Testler SEC'e gitmez (sahte cevap)
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/sec_edgar.py`, testler
+
+**Kapsam dışı:** Diğer piyasalar.
+
 ## [ ] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
 
 **Hedef:** `goreli_guc` strateji testinde (kod, formül, kural kurucu) da değer versin. Şimdi endeks mumları sadece grafik isteğinde okunuyor; strateji kodu ayrı süreçte çalıştığı için değer boş kalıyor, kural kurucuda gizli.
@@ -189,6 +202,23 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **3. Çekirdek sistem (HEDEF uzun vadeli hedef)**
 - Nedensellik kartları (Faz 3), nedensellik testleri (Faz 4), hibrit karar sistemi (Faz 5). Sıra ve gerekçe: `KARARLAR.md`'ye yazılacak.
 
+## [x] G-310: Hacme göre kayma: az işlem gören hissede işlem maliyeti yüksek (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Maliyet piyasa başına sabitti (BIST hissesi 20 bps); küçük hissede gerçek makas çok daha geniş olduğu için sık işlem yapan stratejiler olduğundan iyi görünüyordu. Varsayımlara üçüncü seçenek gelsin; eski seçenekler ve varsayılan değişmesin.
+
+**Bitme şartı (test):** (`tests/test_liquidity_cost.py`)
+- Yarım makas tahmini Kyle-Obizhaeva kıyas hissesinde (σ %2, 40 milyon $/gün) 8,21 bps; 8 kat az hacim → 2 kat
+- Kayma = max(piyasanın sabit kayması, tahmin), en çok 300 bps; büyük hissede eski değer; geçmiş 20 günden azsa sabit değer
+- Geleceğe bakmaz: t gününden sonraki hacim değişince t ve öncesi aynı; hacim kur ile dolara çevrilir (Londra peni)
+- `run_backtest` (kapanış ve açılış) ve `run_portfolio` günlük maliyet serisi alır; sabit seri eski sonucu bit bit verir
+- `costs="liquidity"`: tek test, tarama, toplu test, portföy ve araştırmada çalışır; küçük hissede getiri düşer, büyük hissede "market" ile aynı; notta ortalama/en az/en çok bps; sonuçtaki `cost_bps` dönem ortalaması (sayı)
+
+**Dokunulacak dosyalar:** `src/vela/engine/{market_rules.py,backtest.py,portfolio.py}`, `src/vela/web/{assumptions.py,app.py,sweep_api.py,batch_api.py,portfolio_api.py,portfolio_measure.py}`, `src/vela/research/evaluate.py`, `src/vela/web/static/{index.html,js/assumptions.js,js/strategy-batch.js,js/strategy-sweep.js,js/strategy-portfolio.js,i18n/en.json}`, `tests/test_liquidity_cost.py`
+
+**Kapsam dışı:** Kendi emrinin fiyatı oynatması (emir büyüklüğü / hacim; Vela'da hesap büyüklüğü yok); varsayılanı değiştirmek; kağıt işlem ve ileri test.
+
 ## [x] G-340: Grafik ayarları: para birimi (TL / USD / EUR), grafik türü, renkler (Yağız 11.12)
 
 **Yapan:** Claude.
@@ -205,3 +235,36 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/data/chart_currency.py`, `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{chart-settings.js,app.js,api.js,drawings.js,indicator-panel.js,state.js}`, testler.
 
 **Kapsam dışı:** Strateji testinin para birimi (Test ayarlarındaki "yerel / USD" aynen), benchmark ve reel getiri (ayrı PR), fiyat alarmlarının çevrilmesi.
+
+## [x] G-341: Strateji testinde TL / EUR ölçümü ve karşılaştırma seçimi (al-tut, endeks, mevduat faizi) (Yağız 11.12)
+
+**Yapan:** Claude. Önce G-340 bitmeli.
+
+**Hedef:** Test sonucu TL ve EUR olarak da ölçülsün (her gün o günün kuruyla); tek testte strateji al-tut yerine piyasanın endeksine ya da politika faizine karşı karşılaştırılabilsin. Reel getiri seçilen paranın enflasyonuyla.
+
+**Bitme şartı (test):** (`tests/test_karsilastirma_olcutu.py`, `tests/tarayici/test_karsilastirma_secimi.py`)
+- EUR ölçümü USD üzerinden (fiyat / USDTRY / EURUSD); USD hisse TL'de fiyat × USDTRY; TL hisse TL'de yerel ile aynı
+- Karşılaştırma varsayılanı al-tut, varsayımlar sözlüğü değişmez (geçmiş kayıtları aynı); bilinmeyen değer 422
+- "index": BIST 100 al-tut aynı maliyetle, ölçüm parasına çevrilmiş; strateji metrikleri değişmez; endeksin kendisinde al-tut kalır ve not
+- "cash": politika faizinin bileşik getirisi; faiz verisi yoksa al-tut ve not
+- Ekranda Test varsayımlarında para birimi TL/EUR ve Karşılaştırma; kartlar endeksin adıyla; seçim saklanır
+
+**Dokunulacak dosyalar:** `src/vela/web/{assumptions.py,benchmarks.py,app.py,batch_api.py,portfolio_api.py,portfolio_measure.py}`, `src/vela/data/cash.py`, `src/vela/web/static/{index.html,i18n/en.json}`, `src/vela/web/static/js/{assumptions.js,strategy.js}`, testler.
+
+**Kapsam dışı:** Toplu test, tarama ve karmada endeks/faiz karşılaştırması (al-tut kalır); kur riskinden korunma; mevduat stopajı.
+
+## [x] G-360: Finansallar sekmesi hızlı açılsın (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Finansallar sekmesi BIST hissesinde 1 dakikaya varan beklemeden kurtulsun. 11.12 ölçüm (Yağız'ın bilgisayarı): Yahoo tabloları ~2 sn; İş Yatırım isteği ~10,5 sn ya da 40 sn'de cevapsız; BIST'te 7 istek sırayla (~70 sn), çeyreklik düğmesinde bir kez daha.
+
+**Bitme şartı (test):** (`tests/test_fundamentals.py`, `tests/test_web_api.py`)
+- İş Yatırım istekleri aynı anda gider: istek başı 0,3 sn bekleyen sahte kaynakla 7 istek 1 sn'den kısa sürer; banka biçiminde doğru grup
+- Bir indirme yıllık ve çeyreklik kaydını birlikte yazar (çeyreklik için ikinci indirme yok); aynı şirket aynı anda bir kez indirilir
+- Süresi geçmiş kayıt beklemeden `stale` ile döner, yenisi arka planda yazılır
+- İş Yatırım zaman aşımında (20 sn) Yahoo'ya geçilir ve 10 dk boyunca denenmez; Yahoo'dan gelen BIST kaydı 1 gün saklanır
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/web/app.py`, `src/vela/web/static/js/financials-view.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Endeks/sektör/şirket tarayıcısı (ayrı thread), nokta-zamanlı veri (`fundamentals_pit.py`) kendi akışı.

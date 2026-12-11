@@ -1186,6 +1186,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Davranış düzeltmesi:** Sharpe farkı testinde tamamen düz örneklem (bütün günleri aynı getiri, ör. hep nakit) artık kesin olarak sayılmaz. Eski kod bunu `std > 0` ile amaçlıyordu ama yuvarlama gürültüsü (1e-19) yüzünden sayıyor, Sharpe 4e16 çıkıyor ve güven aralığının üst ucu bozuluyordu. Sadece çok az işlem yapan stratejilerde ve kısa dönemlerde p değeri değişebilir.
 - **Tarama (G-244):** Kayan pencere Sharpe'ları toplu; getirisi tanımsız (sermayesi sıfıra inen) aday için eski tek tek hesap kullanılır ki seçim aynı kalsın.
 - **Arşiv (G-243):** `BACKLOG.md` kısa tutulur: biten görevler `BACKLOG_ARSIV.md`'nin sonuna taşınır. Neden: her çalışma başında baştan okunan dosya 104 KB olmuştu. Yağız 11.12'de `kur.bat` kurulum yolunun ve bekleyen Gemini ajanı dosyalarının şimdilik kalmasını seçti.
+- **Ek hazır süreçler (G-246):** Karşılaştırma ve karma testi kalan iş sayısı kadar (en çok 4) süreci önceden açtırır; her iş yine tek kullanımlık süreçte. Stratejileri aynı anda çalıştırmak seçilmedi: deneme sayımı ve Geçmiş sırası değişirdi, kazancın çoğu zaten süreç açılmasındaydı. Sınır 4: süreç başına ~100 MB ve 4 çekirdekte yüklemeler birbirini yavaşlatmasın.
+- **Testlerin hızı (ölçüm, değişiklik yok):** 606 işlemci-saniyesi, 4 çekirdek dolu (~2,5 dk); sabit bekleme ~5 sn. Kalan büyük pay tarayıcı testleri (%55) ve strateji süreçlerinin açılması (%17). Testlerde hazır süreci kapatmak ya da Linux'ta `forkserver` kullanmak süreyi kısaltırdı ama Windows'taki gerçek yolu (spawn + hazır süreç) daha az sınardı; yapılmadı.
 
 ## 2026-12-11 · Üçüncü gösterge paketi: tanım seçimleri (G-230)
 
@@ -1209,6 +1211,30 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Bilinen sınır: veri cuma akşamı tek saatlik mumla başlarsa ilk mumlar günlük sanılır; VWAP verinin ilk pazartesisinde bir kez gün ortasında sıfırlanabilir. Sonrası etkilenmez.
 - Pivot: istenen dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte haftalık pivot = önceki ayın pivotu). VWAP: dönem mumdan uzun olmalı, değilse bir üst dönem (günlük grafikte "gün" seçilirse hafta, aylıkta yıl). Neden: aksi halde pivot hiç çizilmiyor, VWAP tipik fiyata eşit kalıyordu; kullanıcı hata görmüyordu.
 
+## 2026-12-11 · Finansal veri stratejide: açıklanma günü geç tarafta (G-284)
+
+- **İstek (Yağız, 11.12):** finansallar strateji formülünde kullanılabilsin ("çok önemli"). 2026-11 kararı (dönem sonu verildiği için kullanılmaz) nokta-zamanlı kayıtla kaldırılıyor.
+- **Açıklanma günü:** BIST'te yasal son gün (SPK II-14.1 konsolide: çeyrek 40, sınırlı denetimli 6 ay 50, yıl 70 gün) + 10 gün tatil payı + 1 gün; 2024 Ç1/Ç2 ek süreleri (21.06, 30.09) tabloda; 2019 yıl – 2020 6 ay salgın ertelemesi kesin bilinmediği için +60 gün. Diğer piyasalarda Yahoo'nun açıklama günü + 1 (kapanıştan sonra açıklanmış olabilir); yoksa çeyrek 90, yıl 120 gün. Neden: erken tarih geleceğe bakar (sahte başarı), geç tarih sadece sinyali birkaç hafta geciktirir.
+- **Piyasa değeri:** dönem sonundaki ham fiyat × o dönemin pay sayısı × sonraki düzeltilmiş getiri. Neden: bölünme/bedelsiz pay sayısı açıklanmadan önce olur; ham fiyat × eski pay sayısı F/K'yı yarıya düşürürdü. Sınır: aradaki temettü değeri birkaç puan yukarı iter.
+- **TTM:** art arda 4 çeyrek ya da daha yeni yıllık tablo; zararda F/K, FD/FAVÖK boş; eski değer sıfır/eksiyse büyüme boş (G-203 ile aynı).
+- **Önbellek birikir:** ilk görülen rakam korunur (o gün bilinen buydu; kaynakların sonradan düzelttiği dönemler değişmez). Yahoo sadece 5 çeyrek verdiği için geçmiş zamanla uzar.
+- **Sınır:** Yahoo'da geçmiş 4–5 yıl. Daha uzun geçmiş: BIST İş Yatırım (15 yıl istenir), ABD SEC (G-286).
+
+## 2026-12-11 · Finansal oranlar gösterge; veri sadece istenince iner (G-285)
+
+- **Karar:** 9 oran (fk, pddd, fd_favok, net_marj, favok_marj, roe, borc_ozk, satis_buyume, kar_buyume) gösterge kaydında; değerler fiyat tablosundaki `fin_*` sütunlarından. Günlük veri (`checked_daily`) her hissede önbellekteki kaydı ekler; istekteki kod/formül/gösterge adı bu adları içeriyorsa (`fundamentals_pit.want`, istek başına ContextVar) önce ağdan yenilenir. Neden: her grafik açılışında finansal indirme olmasın; strateji testi, toplu test, tarama, portföy, kağıt işlem, alarm ve grafik aynı yoldan geçer.
+- Veri olmayan günde değer NaN: `fk() < 10` sağlanmaz (işlem yok). Sonuç uyarısında kapsam: ilk gün, dönem sayısı ve tarih dayanağı. Hisse olmayan sembolde açık not.
+- Haftalık/aylıkta dönemin son günündeki değer. Saatlik grafikte oranlar gösterge ucunda eklenir.
+- **İnceleme sonrası (11.12):** İş Yatırım yıl sayıları 4'ün katı (ilk 16, yenileme 4; 4'ten az dönemli istek boş döner). Uzun geçmiş gelene kadar (BIST'te kaynak Yahoo'ya düştüyse) her yenilemede yeniden istenir. Fiyat ve tablo para birimi farklıysa (ör. TWD tablo, USD fiyat) piyasa değerli oranlar (F/K, PD/DD, FD/FAVÖK) boş; Londra fiyatı peni → sterlin. Ham kapanış yoksa (saatlik mum, eski depo) piyasa değerli oranlar boş (bölünmeden sonra yanlış olurdu); marj, ROE, büyüme yine hesaplanır. Bilanço kalemleri onları taşıyan en yeni dönemden. Haftalık/aylık son değer boşsa boş kalır. Alarm ve kağıt takipte indirme bayrağı her iş için ayrı. Yapay zeka araştırması finansal veriyi henüz indirmediği için oranlar modelin gösterge listesinde yok.
+
+## 2026-12-11 · Hacme göre kayma: Kyle-Obizhaeva makas terimi, sabit kaymanın altına inmez (G-310)
+
+- Model: yarım makas = 8,21 bps · (σ/%2) · (W/W*)^(−1/3), W = σ · günlük dolar hacmi, W* = 0,02 · 40 milyon $ (Kyle-Obizhaeva 2016, Econometrica; değerler yazarların sunumundan). σ ve hacim (medyan) önceki 60 günden, en az 20 gün; o günün verisi kullanılmaz.
+- Neden bu model: günlük OHLC'den makas tahmini (Abdi-Ranaldo) gerçek veride (715 sembol, 2016–2026, çeyreklik) büyük hisselerde de ~30 bps verdi ve hacimle ilişkisi çıkmadı (oynaklık gürültüsü). Endeks üyesi dışında küçük hisse verisi olmadığı için kendi kalibrasyonumuz mümkün değildi.
+- Kayma en az piyasanın eski sabit değeri: büyük hissede sonuç değişmez, model sadece cezayı artırır (tutucu). Tavan 300 bps. Hacim dolara çevrilir (TL enflasyonu nominal hacmi şişirmesin); Yahoo Londra fiyatı peni olduğu için 100'e bölünür.
+- Sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil). Seçenek ayrı ("liquidity"); varsayılan "market" kaldı: Yağız seçerse varsayılan yapılabilir.
+- Bilinen sınır: düzeltilmiş kapanış × hacim eski yıllarda dolar hacmini temettü oranı kadar düşük gösterir (kayma biraz yüksek çıkar); kendi emrinin fiyat etkisi yok.
+
 ## 2026-12-11 · Grafikte para birimi çevrimi (G-340)
 
 - **Karar:** Mumlar sunucuda çevrilir: günlük mum o günün kur kapanışıyla (OHLC aynı kurla, mumun şekli korunur), haftalık/aylık mum çevrilmiş günlüklerden, saatlik mum bir önceki günün kur kapanışıyla. Kur zinciri USD üzerinden. Kur yoksa son bilinen kur (sadece geçmiş); kur başlamadan önceki mumlar gösterilmez.
@@ -1228,6 +1254,31 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Endeks verisi en çok 5 mum ileri taşınır (tatil); daha eskiyse değer boş (indirme yarım kalmışsa donmuş endeksle yanlış çizgi çıkmasın).
 - Endeks hisseyle aynı saat dilimindeyse aynı günün kapanışı, değilse bir önceki mumun kapanışı kullanılır (BIST hissesi + S&P 500: S&P aynı gün daha geç kapanır; yoksa geleceğe bakardı). Bilerek temkinli: önce kapanan endekste de (ABD hissesi + BIST 100) bir mum geriden gelir; haftalık grafikte bir hafta.
 - `window` 0: ortalama yok, ham oran × 100 (görevdeki "isteğe bağlı oran ortalaması"). Varsayılan Mansfield (50): ham oran (ör. 0,03) okunmuyor; 0 çizgisi "endeksten iyi/kötü".
+
+## 2026-12-11 · Karşılaştırma ölçütü varsayımların dışında (G-341)
+
+- **Karar:** Karşılaştırma (al-tut / endeks / faiz) strateji testi isteğinde ayrı alan (`benchmark`), `Assumptions`'ta değil. Ekranda Test varsayımları penceresinde seçilir ve saklanır.
+- **Neden:** Varsayımlar toplu test, tarama, karma, araştırma ve sonuç geçmişinde aynı sözlükle saklanıp karşılaştırılıyor; yeni alan eski kayıtlarla eşleşmeyi bozardı. Karşılaştırma şimdilik sadece tek testte anlamlı.
+- **Endeks eşlemesi:** BIST → BIST 100, NASDAQ/NYSE → S&P 500, XETRA → DAX, LSE → FTSE 100, Tokyo → Nikkei 225. Endeks ölçüm parasına günün kuruyla çevrilir; eksik günde son kapanış.
+- **Faiz:** Ölçüm parasının politika faizi (`veri/faiz`); mevduat stopajı ve banka farkı yok (gerçek mevduat getirisi biraz daha düşük).
+## 2026-12-11 · Oynaklık hedefi: boyut, bant, kaldıraç yok (G-333)
+
+- Boyut = min(1, hedef / tarihsel oynaklık(20)). Oynaklık `hist_vol` ile, sadece o güne kadarki kapanışlardan; pozisyon o günün kapanışında alınır (geleceğe bakmaz). Neden 1 üst sınır: kaldıraç motorda yok (pozisyon −1…1), düşük oynaklıkta boyut büyütülmez.
+- Boyut girişte alınır; işlem sürerken yeni boyut 10 puan ve üstü farklıysa güncellenir. Neden: her gün yeniden boyutlamak küçük farklarda bile maliyet doğurur; işlem başına risk de girişte sabitti.
+- İşlem başına riskle birlikte seçilirse küçük boyut. Neden: çarpım iki kuralın hiçbirine karşılık gelmez.
+- Isınmada (ilk 20 getiri) girilmez: ATR'li zarar kesle aynı davranış.
+## 2026-12-11 · Arayüz ayarları dosyada; pencere gizli modda değil (G-276)
+
+- Kökten çözüm: `webview.start(private_mode=False, storage_path=<veri>/pencere)`. Yetmez: port 8000 doluysa başka porta geçilir ve localStorage o adrese ayrıdır; WebView2 profili silinebilir. Bu yüzden asıl kopya dosyada.
+- Genel eşitleme: `js/kalici.js` `Storage.prototype.setItem/removeItem`'ı sarar; `vela.` ile başlayan her anahtar tam liste olarak `PUT /api/arayuz-ayarlari`'ye gider. Açılışta eşzamanlı GET (yerel sunucu, ms) eksik anahtarları doldurur; tema ve dil ilk çizimden önce hazır olur.
+- Çakışmada tarayıcıdaki değer kazanır (en yeni odur); dosya sadece eksikleri doldurur. `localStorage.clear()` dosyaya yansımaz (exe'nin silmesiyle aynı görünür).
+- Yeni ayar ekleyen: anahtarı `vela.` ile başlat, değeri metin yap; başka bir şey gerekmez.
+
+## 2026-12-11 · Rejim sonucu: yeterlilik eşiği, şans testi ve oynaklık ekseni (G-330)
+
+- **Yeterlilik:** rejimde 63 getiri gününden azsa (≈3 ay, ileri test karnesindeki "erken" eşiğiyle aynı) yıllık getiri ve şans testi gösterilmez, toplam getiri soluk yazılır. 22 günü yıllığa çevirmek uç sayılar üretir.
+- **Şans testi:** rejim günlerindeki günlük fark getirisinin (strateji − al-tut) ortalaması sıfırdan farklı mı; dairesel blok önyükleme (blok ≈ n^(1/3), 1000 çekiliş, sabit tohum), iki yönlü. Bir eksende birden çok rejim sınandığı için Bonferroni (p × testli rejim sayısı < 0,05). Sharpe farkı yerine ortalama fark: rejim günleri parça parça ve kısa, Sharpe tahmini oynak.
+- **Oynaklık ekseni:** 20 günlük günlük log getiri oynaklığı, kendi geçmiş 252 günlük ortancasının üstündeyse yüksek, değilse düşük; 5 gün onay (trend rejimiyle aynı). Ortanca sadece geçmişten; eşik veriye göre ayarlanmadı. Alternatifler: sabit oynaklık eşiği (varlıklar arasında taşınmaz), VIX (her piyasada yok).
 ## 2026-12-11 · Hayatta kalma yanılgısı ölçüldü; uyarı sayıyla (G-360)
 
 - **Ölçüm:** vela-veri `claude/project-thread-kf4iwv` dalı, `olcum/hayatta_kalma.py`. S&P 500, 2006–2025, günlük eşit ağırlık, Yahoo fiyatları; geçmiş üyeler github.com/fja05680/sp500 (MIT). Bugünkü 503 üye: yıllık %16,5, Sharpe 0,84. O gün üye olanlar (976 sembolün 660'ının verisi var, üye-gün kapsaması %76): %11,6, 0,62. Gerçek eşit ağırlıklı fon RSP: %9,7. 200 günlük ortalama stratejisi %8,9'a karşı %6,1. Her 5 yıllık dilimde 4–6 puan.

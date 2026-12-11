@@ -9,11 +9,12 @@ class _NotBoolean(Exception):
     """Koşul formülü mantıksal sonuç vermedi (bütün taramayı durdurur)."""
 
 
-def scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None) -> pd.DataFrame:
+def scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None, prepare=None) -> pd.DataFrame:
     """Seçilen sembollerde verilen koşulu ve ek sütunları hesaplar.
 
     Her sembol için depodan asof gününe kadar (dahil) veri okunur. Koşul son mumda doğruysa
     sembol sonuç tablosuna eklenir. Formülü veya verisi hatalı olanlar `attrs['errors']` içine kaydedilir.
+    `prepare(sembol, tablo)`: okunan tabloya sütun ekler (G-285: finansal oranlar, `fk() < 10`).
     """
     results = []
     errors = {}
@@ -39,6 +40,8 @@ def scan(symbols, condition, columns=None, asof=None, timeframe="1d", root=None)
             if df.empty:
                 errors[symbol] = "Veri bulunamadı"
                 continue
+            if prepare is not None:
+                df = prepare(symbol, df)
 
             # Koşulu değerlendir
             cond_series = evaluate(parsed_condition, df)
