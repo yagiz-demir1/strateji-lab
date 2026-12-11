@@ -3049,6 +3049,37 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Davranış değişikliği; `kur.bat` kurulum yolu ve Gemini ajanı dosyaları (Yağız 11.12: şimdilik kalsın).
 
+## [x] G-245: Geleceğe bakma denetimi stratejiyi kesim başına bir kez çalıştırsın (Yağız 11.12)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Geleceğe bakma denetimi her kesimde stratejiyi iki kez çalıştırıyordu (önce sinyal, sonra pozisyon için). Sinyaller bir kez hesaplansın, pozisyon onlardan türetilsin; bulunan günler aynı kalsın.
+
+**Bitme şartı (test):** (`tests/test_lookahead_hizi.py`)
+- Varsayılan denetimde strateji en fazla 21 kez çalışır (eski: 43); kesim günleri verilince kesim sayısı kadar
+- Geleceğe bakan ve bakmayan örnek stratejilerde bulunan günler eski denetimle aynı
+- `positions_from(giriş, çıkış)` sonucu `positions()` ile aynı
+
+**Dokunulacak dosyalar:** `src/vela/strategies/python_strategy.py`, `tests/test_lookahead_hizi.py`
+
+**Kapsam dışı:** Kesim sayısı ve yerleri, gösterge denetimi (`indicators/custom.py`).
+
+## [x] G-246: Karşılaştırma ve karma testinde kalan stratejilerin süreçleri önceden açılsın (Yağız 11.12)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Strateji karşılaştırma ve strateji karması her stratejiyi ayrı süreçte art arda çalıştırır; tek hazır süreç olduğundan ikinci ve sonraki her strateji yeni sürecin yüklenmesini (~0,4–0,8 sn) bekliyordu (istek süresinin %80–87'si). İstek, kalan strateji sayısı kadar (en çok 4) süreci aynı anda açtırsın. Yalıtım değişmesin: her iş yine kendi tek kullanımlık sürecinde.
+
+**Bitme şartı (test):**
+- `tests/test_sandbox.py`: `prewarm(3)` üç ayrı süreç bekletir, art arda üç iş bunları sırayla ve birer kez kullanır, sonra yine bir süreç bekler; bir işin izi sonrakine geçmez; sayı `MAX_WARM` ile sınırlı; `release_extra()` fazlaları kapatır; `VELA_HAZIR_SUREC=0` iken hiçbir şey açılmaz; ortam değişince eski süreçler iş almadan kapanır
+- `tests/test_compare_api.py`, `tests/test_portfolio_api.py`: istek kalan strateji sayısıyla `prewarm` çağırır, bitince (yarıda kesilse de) fazla süreç kalmaz; sahte çalıştırıcıyla süreç açılmaz
+
+**Dokunulacak dosyalar:** `src/vela/strategies/sandbox.py`, `src/vela/web/compare_api.py`, `src/vela/web/portfolio_api.py`, üç test dosyası
+
+**Kapsam dışı:** Stratejileri aynı anda çalıştırmak (sıra ve deneme sayımı değişirdi), toplu test ve tarama (zaten tek süreç), açılış hızı.
+
+**Örnek girdi → çıktı:** 8 stratejili karşılaştırma (4 çekirdek, sentetik 20 yıl): 4,1 sn → 1,9 sn; 3 strateji 1,30 → 0,81 sn; 4 kollu karma 2,4 → 1,3 sn.
+
 ## [x] G-127: Küçükler: reel getiri karşılaştırmada ve araştırmada, istekte test koşulları, yenilemede açık sayfa, çizim testleri
 
 **Yapan:** Claude. Ajan bu görevi almaz.
@@ -4206,6 +4237,24 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/indicators/`, `src/vela/web/app.py` (gösterge API'si), `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/i18n/en.json`, testler
 
 **Kapsam dışı:** Birden çok endeksle aynı anda karşılaştırma.
+
+## [x] G-352: Makro seriler grafikte ve formülde: işsizlik, büyüme, iş ve tüketici güveni (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Türkiye, ABD, Almanya ve Birleşik Krallık için işsizlik oranı, yıllık reel büyüme (GSYH), iş dünyası güveni ve tüketici güveni grafikte "Makro" grubunda alt panel olarak açılsın; formülde (`issizlik_tr() > 9`), kural kurucuda ve strateji kodunda (`g.buyume_us()`) kullanılsın. Değer yayın gününden itibaren görünür (geleceğe bakılmaz).
+
+**Bitme şartı (test):** (`tests/test_makro_gostergeleri.py`, `tests/test_macro_update.py`, `tests/tarayici/test_gostergeler.py`)
+- 16 seri `external.available()`'da ve gösterge olarak kayıtlı (alt panel, parametresiz); büyümede 0, güvende 100 çizgisi
+- Değer sadece `published` gününden itibaren; büyüme = çeyreklik GSYH'nin 4 çeyrek öncesine göre % değişimi
+- Veri kesilince geçmiş değerler değişmez; dosya yoksa seri boş
+- Formül, kural kurucu, strateji kodu ve `/api/indicator` serileri kullanır
+- İndirme: `<kurum>,<akış>,<sürüm>/<anahtar>` OECD kodu ve `2026-Q3` çeyreklik dönem okunur; karışık seri reddedilir
+- Menüde "Makro" grubu 16 düğme; seçilince alt panel açılır; başlıklar `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/data/{external.py,macro_update.py}`, `src/vela/indicators/external_series.py`, `src/vela/web/static/{index.html,js/indicator-panel.js,i18n/en.json}`, `veri/makro/{seriler.csv,README.md,<16 yeni seri>.csv}`, `tests/test_makro_gostergeleri.py`, `tests/test_macro_update.py`, `tests/tarayici/test_gostergeler.py`
+
+**Kapsam dışı:** Nedensellik aracında bu serileri aday yapmak (`causal/propose.py` önekleri); PMI (ücretsiz resmi kaynak yok, yerine OECD iş güveni); ilk açıklanan (revizyonsuz) değerler.
 
 ## [x] G-330: Rejime göre sonuç: yıllık getiri, en büyük düşüş, şans testi, "yetersiz" etiketi ve oynaklık ekseni (Yağız 11.12)
 

@@ -264,3 +264,77 @@ def test_waiting_process_is_dropped_when_working_folder_changes(monkeypatch, tmp
     old.join(timeout=5)
     assert not old.is_alive() and old.exitcode != 0
     assert sandbox._standby[2][1] == str(tmp_path)
+
+
+# --- Art arda birkaç iş için önceden ısıtma (G-246) -------------------------------------------------------------
+
+def _extra_pids():
+    return [entry[0].pid for entry in sandbox._extra]
+
+
+def test_prewarm_opens_waiting_processes_and_sequential_runs_use_them(monkeypatch):
+    """Karşılaştırma gibi art arda N iş çalıştıran istek N süreci baştan, aynı anda açar: her iş kendi (tek
+    kullanımlık) sürecinde çalışır ama ikinci ve sonraki işler yeni süreç açılmasını beklemez."""
+    monkeypatch.delenv(sandbox.STANDBY_ENV, raising=False)
+    sandbox.stop_standby()
+    sandbox.prewarm(3)
+    warm = [sandbox._standby[0].pid, *_extra_pids()]
+    assert len(set(warm)) == 3
+    used = []
+    for _ in range(3):
+        assert sandbox.run_strategy_code(SIMPLE, sample_prices(20))["name"] == "Basit"
+        used.append(sandbox.last_pid)
+    assert used == warm  # sırayla, her biri bir kez
+    assert _extra_pids() == []
+    assert _standby_pid() not in (None, *warm)  # sonraki istek için yine bir süreç bekliyor
+    sandbox.stop_standby()
+
+
+def test_prewarm_keeps_isolation_between_runs(monkeypatch):
+    monkeypatch.delenv(sandbox.STANDBY_ENV, raising=False)
+    sandbox.stop_standby()
+    sandbox.prewarm(2)
+    sandbox.run_strategy_code(DIRTY, sample_prices(20))
+    res = sandbox.run_strategy_code(CHECK, sample_prices(20))
+    assert bool(res["positions"].iloc[-1] > 0)  # önceki işin izi yok
+    sandbox.stop_standby()
+
+
+def test_prewarm_is_capped_counts_existing_and_can_be_released(monkeypatch):
+    monkeypatch.delenv(sandbox.STANDBY_ENV, raising=False)
+    sandbox.stop_standby()
+    sandbox.prewarm(50)
+    assert 1 + len(sandbox._extra) == sandbox.MAX_WARM
+    before = [sandbox._standby[0].pid, *_extra_pids()]
+    sandbox.prewarm(2)  # zaten yeterince var: yeni süreç açılmaz
+    assert [sandbox._standby[0].pid, *_extra_pids()] == before
+    extras = [entry[0] for entry in sandbox._extra]
+    sandbox.release_extra()  # istek bitti: kullanılmayan fazlalar kapanır, bir tane bekler
+    assert sandbox._extra == [] and _standby_pid() == before[0]
+    for process in extras:
+        process.join(timeout=5)
+        assert not process.is_alive()
+    sandbox.stop_standby()
+    assert sandbox._standby is None
+
+
+def test_prewarm_does_nothing_when_turned_off(monkeypatch):
+    sandbox.stop_standby()
+    monkeypatch.setenv(sandbox.STANDBY_ENV, "0")
+    sandbox.prewarm(3)
+    assert sandbox._standby is None and sandbox._extra == []
+
+
+def test_stale_extra_processes_are_dropped_when_environment_changes(monkeypatch):
+    monkeypatch.delenv(sandbox.STANDBY_ENV, raising=False)
+    sandbox.stop_standby()
+    sandbox.prewarm(3)
+    old = [sandbox._standby[0], *(entry[0] for entry in sandbox._extra)]
+    monkeypatch.setenv("VELA_DENEME_ORTAMI", "degisti")
+    for _ in range(2):
+        assert sandbox.run_strategy_code(SIMPLE, sample_prices(20))["name"] == "Basit"
+        assert sandbox.last_pid not in [process.pid for process in old]  # eski ortamla açılan süreç iş almaz
+    for process in old:
+        process.join(timeout=5)
+        assert not process.is_alive()
+    sandbox.stop_standby()
