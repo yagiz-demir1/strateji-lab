@@ -37,3 +37,24 @@ def test_index_benchmark_and_eur_result(app):
     assert bodies[-1]["benchmark"] == "hold"
     assert "Al-tut" in app.page.inner_text("#strateji-ozet .kartlar")
     assert not app.problems, app.problems
+
+
+def test_history_shows_which_benchmark_was_used(app):
+    """İnceleme 11.12: geçmişte bütün satırlar "Al-tut" görünüyordu; endekse karşı test kendi adıyla görünür."""
+    from test_gecmis_sayfasi import ROWS, clear_history, open_history
+
+    app.open()
+    clear_history(app)
+    choose(app, "local", "index")
+    run_single(app)
+    choose(app, "local", "hold")
+    run_single(app)
+    open_history(app, 2)
+    for i in range(2):
+        app.page.locator(f"{ROWS} input[type=checkbox]").nth(i).check()
+    app.page.click("#gecmis-karsilastir")
+    app.page.wait_for_selector("#karsilastirma-tablosu")
+    rows = app.page.locator("#karsilastirma-tablosu tbody tr")
+    assert "karşılaştırma" not in rows.nth(0).inner_text()  # en yeni: al-tut
+    assert "karşılaştırma: BIST 100 endeksi" in rows.nth(1).inner_text()
+    assert not app.problems, app.problems

@@ -1279,3 +1279,7 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Yeterlilik:** rejimde 63 getiri gününden azsa (≈3 ay, ileri test karnesindeki "erken" eşiğiyle aynı) yıllık getiri ve şans testi gösterilmez, toplam getiri soluk yazılır. 22 günü yıllığa çevirmek uç sayılar üretir.
 - **Şans testi:** rejim günlerindeki günlük fark getirisinin (strateji − al-tut) ortalaması sıfırdan farklı mı; dairesel blok önyükleme (blok ≈ n^(1/3), 1000 çekiliş, sabit tohum), iki yönlü. Bir eksende birden çok rejim sınandığı için Bonferroni (p × testli rejim sayısı < 0,05). Sharpe farkı yerine ortalama fark: rejim günleri parça parça ve kısa, Sharpe tahmini oynak.
 - **Oynaklık ekseni:** 20 günlük günlük log getiri oynaklığı, kendi geçmiş 252 günlük ortancasının üstündeyse yüksek, değilse düşük; 5 gün onay (trend rejimiyle aynı). Ortanca sadece geçmişten; eşik veriye göre ayarlanmadı. Alternatifler: sabit oynaklık eşiği (varlıklar arasında taşınmaz), VIX (her piyasada yok).
+
+## 2026-12-11 · Mevduata karşı Sharpe testi fazla getiriyle (G-341 düzeltmesi)
+- Mevduat serisi neredeyse hiç oynamaz: ham Sharpe'ı 15–30 çıkar ve "Sharpe farkı" anlamsız biçimde anlamlı görünür. Karşılaştırma mevduatsa onun Sharpe'ı 0 sayılır (kendi faizine göre) ve test stratejinin faizin üstündeki günlük getirisinin Sharpe'ının 0'dan farkıdır (`sharpe_excess_test`).
+- Geçmişe karşılaştırmanın adı varsayımların içinde `benchmark_label` olarak yazılır, sadece al-tut dışındaysa: eski kayıtlar ve al-tut kayıtları aynı kalır.
