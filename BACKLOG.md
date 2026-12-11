@@ -301,7 +301,7 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 
 **Kapsam dışı:** Arayüz ve API (G-371, G-372); hisse düzeyinde arama; oynaklık kümelenmesini yön bilgisinden ayırmak (G-372'de sonuçta etiket olarak).
 
-## [ ] G-371: Sade zincir: neden (ve istenirse hedef) seçilir, gerisini motor ve Gemini seçer (Yağız 11.12)
+## [x] G-371: Sade zincir: neden (ve istenirse hedef) seçilir, gerisini motor ve Gemini seçer (Yağız 11.12)
 
 **Yapan:** Claude. Önce G-370 bitmeli.
 

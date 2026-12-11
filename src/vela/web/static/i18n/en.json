@@ -1844,7 +1844,24 @@
     "İngiltere": "UK",
     "Bu seçimde şirket yok.": "No companies in this selection.",
     "Dow Jones Sanayi": "Dow Jones Industrial",
-    "Russell 2000 (ABD küçük şirketler)": "Russell 2000 (US small caps)"
+    "Russell 2000 (ABD küçük şirketler)": "Russell 2000 (US small caps)",
+    "Hedef (isteğe bağlı)": "Target (optional)",
+    "hedef yok (motor seçsin)": "no target (let the engine choose)",
+    "Gemini ara adımları önersin": "Let Gemini suggest the intermediate steps",
+    "Gemini nedenle ekonomik bağı olabilecek en çok 12 seri önerir, sadece onlar taranır. Model hiçbir ölçüm görmez. Aday azaldığı için şans düzeltmesi daha az sertleşir. Gemini cevap vermezse bütün seriler taranır.": "Gemini suggests up to 12 series that could be economically linked to the cause; only those are screened. The model sees no measurements. Fewer candidates make the chance correction less harsh. If Gemini does not answer, all series are screened.",
+    "En iyi zinciri bul": "Find the best chain",
+    "Yönü, gecikmeyi ve ara adımları motor 2000–2017 verisinde seçer, 2018 sonrasında doğrular. Taranan her aday deneme sayılır. Gemini'siz yarım dakika sürebilir.": "The engine picks direction, lag and intermediate steps on 2000–2017 data and confirms after 2018. Every screened candidate counts as a trial. Without Gemini it can take half a minute.",
+    "Gelişmiş: zinciri kendin kur ya da soruyla yazdır": "Advanced: build the chain yourself or have a question write it",
+    "Gemini aday serileri öneriyor, motor zincir arıyor…": "Gemini is suggesting candidate series, the engine is searching for a chain…",
+    "Motor en iyi zinciri arıyor (yarım dakika sürebilir)…": "The engine is searching for the best chain (can take half a minute)…",
+    "Gemini'nin önerdiği seriler": "Series suggested by Gemini",
+    "Gemini zincire yetecek kadar seri önermedi; bütün havuz tarandı.": "Gemini did not suggest enough series for a chain; the whole pool was screened.",
+    "Hedefe ulaşan anlamlı zincir bulunamadı.": "No significant chain reaching the target was found.",
+    "Anlamlı zincir bulunamadı.": "No significant chain was found.",
+    "Hedef bir hisse: tek hissede sonuç sektöre göre daha oynaktır.": "The target is a stock: results for a single stock are noisier than for a sector.",
+    "Yönü, gecikmeyi ve ara adımları motor 2000–2017 verisinde seçti; taranan her aday deneme sayıldı ve sonuç 2018 sonrasında, bütün arama finalistleriyle birlikte düzeltilerek doğrulandı.": "The engine picked direction, lag and intermediate steps on 2000–2017 data; every screened candidate counted as a trial and the result was confirmed after 2018, corrected together with all search finalists.",
+    "Öngörü gücü nedensellik değildir.": "Predictive power is not causation.",
+    "doğrulama döneminde finalistler arası düzeltmeden geçemedi (geniş arama)": "did not pass the correction across finalists in the confirmation period (wide search)"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -1876,7 +1893,8 @@
     "#nedensellik": {
       "Tarama": "Search",
       "Gün": "Day",
-      "Not": "Note"
+      "Not": "Note",
+      "Hedef": "Target"
     },
     ".rejim-tablosu": {
       "Düşüş": "Downtrend",
@@ -2450,6 +2468,11 @@
     "{} dönemde en iyi {} ile listenin eşit ağırlıklısı aynı sonucu verdi (aynı hisseler); kazanma sayısına katılmadı.": "In {1} periods the best {2} and the equal-weight list had the same result (same stocks); they were not counted as wins or losses.",
     "{} şirket": "{1} companies",
     "Gezgin yüklenemedi: {}": "Explorer could not be loaded: {1}",
-    "karşılaştırma: {}": "comparison: {1}"
+    "karşılaştırma: {}": "comparison: {1}",
+    "{n} aday tarandı. {}": "{1} candidates screened. {2}",
+    "Gemini {} seri önerdi; sadece onlar tarandı (model hiçbir ölçüm görmedi).": "Gemini suggested {1} series; only those were screened (the model saw no measurements).",
+    "Gemini aday öneremedi ({}); bütün havuz tarandı.": "Gemini could not suggest candidates ({1}); the whole pool was screened.",
+    "doğrulama döneminde {}. adım tek başına tutmadı (araya şansla girmiş olabilir)": "step {1} did not hold on its own in the confirmation period (it may have entered by chance)",
+    "Doğrulama düzeltmesi: {n} finalist, düzeltilmiş değer {} (eşik {}).": "Confirmation correction: {1} finalists, adjusted value {2} (threshold {3})."
   }
 }
