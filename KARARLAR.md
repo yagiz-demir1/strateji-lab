@@ -1178,3 +1178,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Connors RSI'ın yüzdelik sırası önceki `rank` getiriden **küçük** olanların yüzdesidir (Connors'un tanımı; TradingView "küçük ya da eşit" sayar, fark sadece eşit getirilerde).
 - McGinley Dinamik TradingView gibi k sabiti olmadan (`window · (K/önceki)^4`), ilk değer basit ortalama. Fisher dönüşümü Ehlers'in 0,33/0,67 yumuşatmasıyla, ±0,999'da kırpılır.
 - Endekse göre göreli güç bu pakete alınmadı: ikinci sembolün fiyatını göstergeye taşımak gösterge API'sini değiştirir; ayrı öneri (G-231).
+
+
+
+## 2026-12-11 · Dönemli göstergelerde mum boyu ve oynaklık yıllıklaştırması (G-232)
+
+- Mum boyu her mumda o ana kadarki aralıkların medyanıyla bulunur (sadece geçmiş). Gün içi grafikte günlük mum sayısı biten günlerin medyanıdır. Neden: bütün serinin medyanı yarım kalan son günle geçmiş değerleri değiştiriyordu (geleceğe bakma).
+- Pivot: istenen dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte haftalık pivot = önceki ayın pivotu). VWAP: dönem mumdan uzun olmalı, değilse bir üst dönem (günlük grafikte "gün" seçilirse hafta). Neden: aksi halde pivot hiç çizilmiyor, VWAP tipik fiyata eşit kalıyordu; kullanıcı hata görmüyordu.
