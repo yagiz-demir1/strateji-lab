@@ -3,6 +3,7 @@
 Hepsi sadece geçmiş mumlara bakar (geleceğe bakmama testi kayıttaki her göstergeyi denetler).
 Hareketli ortalamalar: WMA, Hull, DEMA, TEMA, VWMA. Trend: Parabolik SAR, Supertrend, Aroon.
 Momentum: ROC, Momentum, Stokastik RSI, Awesome Oscillator. Hacim: MFI, Chaikin Para Akışı. Oynaklık: standart sapma.
+11.12: ikinci (G-200) ve üçüncü (G-230) paketler dosyanın sonunda.
 """
 
 import math
@@ -406,3 +407,211 @@ def ad_line(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series
     span = high - low
     flow = ((close - low) - (high - close)) / span.where(span != 0)
     return (flow.fillna(0.0) * volume).cumsum()
+
+
+# --- 11.12 (Yağız, G-230): üçüncü paket ------------------------------------------------------------------
+# PPO, TRIX, Ultimate, Vortex, Chaikin osilatörü, Force, Choppiness, Ulcer, Coppock, Fisher, Elder Ray, Connors RSI,
+# ALMA, ZLEMA, McGinley. Hepsi sadece geçmiş mumlara bakar.
+
+
+def _check_fast_slow(fast: int, slow: int) -> None:
+    _check_window(fast)
+    _check_window(slow)
+    if fast >= slow:
+        raise ValueError("fast, slow'dan küçük olmalıdır.")
+
+
+def _true_range(high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series:
+    """Gerçek aralık: max(Y, önceki K) − min(D, önceki K). İlk mumda önceki kapanış yok: boş."""
+    previous = close.shift(1)
+    return np.maximum(high, previous) - np.minimum(low, previous)
+
+
+def ppo(close: pd.Series, fast: int = 12, slow: int = 26, signal: int = 9) -> pd.DataFrame:
+    """Yüzde fiyat osilatörü: 100 · (EMA hızlı − EMA yavaş) / EMA yavaş; sinyal ve histogram MACD gibi."""
+    _check_fast_slow(fast, slow)
+    _check_window(signal)
+    slow_line = ema(close, slow)
+    line = 100 * (ema(close, fast) - slow_line) / slow_line.where(slow_line != 0)
+    signal_line = ema(line, signal)
+    return pd.DataFrame({"ppo": line, "signal": signal_line, "hist": line - signal_line}, index=close.index)
+
+
+def trix(close: pd.Series, window: int = 15, signal: int = 9) -> pd.DataFrame:
+    """TRIX: üçlü üstel ortalamanın bir mumluk yüzde değişimi; sinyal onun EMA'sı."""
+    _check_window(window)
+    _check_window(signal)
+    triple = ema(ema(ema(close, window), window), window)
+    previous = triple.shift(1)
+    line = 100 * (triple / previous.where(previous != 0) - 1)
+    return pd.DataFrame({"trix": line, "signal": ema(line, signal)}, index=close.index)
+
+
+def ultimate(high: pd.Series, low: pd.Series, close: pd.Series, short: int = 7, mid: int = 14,
+             long: int = 28) -> pd.Series:
+    """Ultimate osilatör (0–100): alım baskısının gerçek aralığa oranı; 3 pencerenin 4:2:1 ağırlıklı ortalaması."""
+    for window in (short, mid, long):
+        _check_window(window)
+    if not short < mid < long:
+        raise ValueError("Ultimate osilatörde kısa < orta < uzun olmalıdır.")
+    previous = close.shift(1)
+    pressure = close - np.minimum(low, previous)
+    span = _true_range(high, low, close)
+
+    def average(window):
+        total = span.rolling(window).sum()
+        return pressure.rolling(window).sum() / total.where(total > 0)
+
+    return 100 * (4 * average(short) + 2 * average(mid) + average(long)) / 7
+
+
+def vortex(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 14) -> pd.DataFrame:
+    """Vortex: VI+ = Σ|Y − önceki D| / Σ gerçek aralık, VI− = Σ|D − önceki Y| / Σ gerçek aralık."""
+    _check_window(window)
+    total = _true_range(high, low, close).rolling(window).sum()
+    total = total.where(total > 0)
+    plus = (high - low.shift(1)).abs().rolling(window).sum()
+    minus = (low - high.shift(1)).abs().rolling(window).sum()
+    return pd.DataFrame({"vi_plus": plus / total, "vi_minus": minus / total}, index=close.index)
+
+
+def chaikin_osc(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series, fast: int = 3,
+                slow: int = 10) -> pd.Series:
+    """Chaikin osilatörü: A/D çizgisinin hızlı ve yavaş EMA'larının farkı."""
+    _check_fast_slow(fast, slow)
+    line = ad_line(high, low, close, volume)
+    return ema(line, fast) - ema(line, slow)
+
+
+def force_index(close: pd.Series, volume: pd.Series, window: int = 13) -> pd.Series:
+    """Force endeksi (Elder): (kapanış değişimi · hacim)'in EMA'sı."""
+    _check_window(window)
+    return ema(close.diff() * volume, window)
+
+
+def choppiness(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 14) -> pd.Series:
+    """Choppiness endeksi (0–100): 100 · log10(Σ gerçek aralık / (en yüksek − en düşük)) / log10(window).
+
+    Yüksek (61,8 üstü) yatay ve dalgalı piyasa, düşük (38,2 altı) trend demektir.
+    """
+    _check_window(window, 2)
+    total = _true_range(high, low, close).rolling(window).sum()
+    spread = high.rolling(window).max() - low.rolling(window).min()
+    return 100 * np.log10(total / spread.where(spread > 0)) / math.log10(window)
+
+
+def ulcer(close: pd.Series, window: int = 14) -> pd.Series:
+    """Ulcer endeksi: son window mumdaki tepeden yüzde düşüşlerin karelerinin ortalamasının karekökü."""
+    _check_window(window)
+    peak = close.rolling(window).max()
+    drawdown = 100 * (close - peak) / peak.where(peak != 0)
+    return np.sqrt((drawdown ** 2).rolling(window).mean())
+
+
+def coppock(close: pd.Series, long: int = 14, short: int = 11, window: int = 10) -> pd.Series:
+    """Coppock eğrisi: iki değişim oranının (uzun ve kısa ROC) toplamının ağırlıklı hareketli ortalaması.
+
+    İki ROC toplandığı için sıraları sonucu değiştirmez; sıra şartı yok.
+    """
+    _check_window(long)
+    _check_window(short)
+    return wma(roc(close, long) + roc(close, short), window)
+
+
+def fisher(high: pd.Series, low: pd.Series, window: int = 9) -> pd.DataFrame:
+    """Fisher dönüşümü (Ehlers): orta fiyatın son window mumdaki yeri −1…1'e ölçeklenip Fisher ile açılır.
+
+    `trigger` bir önceki mumun Fisher değeridir.
+    """
+    _check_window(window)
+    median = (high + low) / 2
+    highest = median.rolling(window).max().to_numpy(dtype=float)
+    lowest = median.rolling(window).min().to_numpy(dtype=float)
+    values = median.to_numpy(dtype=float)
+    out = np.full(len(values), np.nan)
+    level = fish = 0.0
+    for i in range(len(values)):
+        if np.isnan(highest[i]) or np.isnan(values[i]):
+            level = fish = 0.0  # boşluktan sonra baştan başlar
+            continue
+        spread = highest[i] - lowest[i]
+        position = (values[i] - lowest[i]) / spread if spread > 0 else 0.5
+        level = min(max(0.66 * (position - 0.5) + 0.67 * level, -0.999), 0.999)
+        fish = 0.5 * math.log((1 + level) / (1 - level)) + 0.5 * fish
+        out[i] = fish
+    line = pd.Series(out, index=high.index)
+    return pd.DataFrame({"fisher": line, "trigger": line.shift(1)}, index=high.index)
+
+
+def elder_ray(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 13) -> pd.DataFrame:
+    """Elder Ray: boğa gücü = en yüksek − EMA, ayı gücü = en düşük − EMA."""
+    base = ema(close, window)
+    return pd.DataFrame({"bull": high - base, "bear": low - base}, index=close.index)
+
+
+def _streak(close: pd.Series) -> pd.Series:
+    """Üst üste yükselen (+) ya da düşen (−) mum sayısı; değişmeyen mumda 0."""
+    values = close.to_numpy(dtype=float)
+    out = np.zeros(len(values))
+    for i in range(1, len(values)):
+        if values[i] > values[i - 1]:
+            out[i] = out[i - 1] + 1 if out[i - 1] > 0 else 1
+        elif values[i] < values[i - 1]:
+            out[i] = out[i - 1] - 1 if out[i - 1] < 0 else -1
+    return pd.Series(out, index=close.index)
+
+
+def connors_rsi(close: pd.Series, window: int = 3, streak: int = 2, rank: int = 100) -> pd.Series:
+    """Connors RSI (0–100): RSI(kapanış), RSI(seri uzunluğu) ve son getirinin yüzdelik sırasının ortalaması.
+
+    Yüzdelik sıra: önceki `rank` getiriden bugünkünden küçük olanların yüzdesi.
+    """
+    _check_window(rank)
+    returns = close.pct_change()
+    history = np.lib.stride_tricks.sliding_window_view(returns.to_numpy(dtype=float), rank + 1) \
+        if len(returns) > rank else np.empty((0, rank + 1))
+    ranks = np.full(len(returns), np.nan)
+    if len(history):
+        previous, current = history[:, :-1], history[:, -1:]
+        ranked = 100 * (previous < current).sum(axis=1) / rank
+        ranked[np.isnan(previous).any(axis=1) | np.isnan(current[:, 0])] = np.nan
+        ranks[rank:] = ranked
+    return (rsi(close, window) + rsi(_streak(close), streak) + pd.Series(ranks, index=close.index)) / 3
+
+
+def alma(close: pd.Series, window: int = 9, offset: float = 0.85, sigma: float = 6.0) -> pd.Series:
+    """Arnaud Legoux hareketli ortalaması: ağırlıklar Gauss eğrisi; offset tepe noktasının yeri (0 eski, 1 yeni)."""
+    _check_window(window)
+    if not 0 <= offset <= 1:
+        raise ValueError("offset 0 ile 1 arasında olmalıdır.")
+    if sigma <= 0:
+        raise ValueError("sigma 0'dan büyük olmalıdır.")
+    center, width = offset * (window - 1), window / sigma
+    weights = np.exp(-((np.arange(window) - center) ** 2) / (2 * width * width))
+    weights /= weights.sum()
+    return close.rolling(window).apply(lambda values: float(np.dot(values, weights)), raw=True)
+
+
+def zlema(close: pd.Series, window: int = 20) -> pd.Series:
+    """Sıfır gecikmeli EMA: EMA(kapanış + (kapanış − (window−1)/2 mum önceki kapanış))."""
+    _check_window(window)
+    lag = (window - 1) // 2
+    return ema(close + (close - close.shift(lag)), window)
+
+
+def mcginley(close: pd.Series, window: int = 14) -> pd.Series:
+    """McGinley Dinamik: MD = önceki + (K − önceki) / (window · (K / önceki)^4). İlk değer basit ortalama."""
+    _check_window(window)
+    values = close.to_numpy(dtype=float)
+    start = close.rolling(window).mean().to_numpy(dtype=float)
+    out = np.full(len(values), np.nan)
+    previous = np.nan
+    for i in range(len(values)):
+        if np.isnan(values[i]):
+            continue  # kapanışı olmayan mumda değer yok; son değer sonraki muma taşınır
+        if np.isnan(previous):
+            previous = start[i]
+        elif values[i] > 0 and previous > 0:
+            previous = previous + (values[i] - previous) / (window * (values[i] / previous) ** 4)
+        out[i] = previous
+    return pd.Series(out, index=close.index)

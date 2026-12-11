@@ -1172,6 +1172,13 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Özet testi tek başına tutma sayısını şansla beklenen α/2 oranıyla karşılaştırır (tek yönlü binom). Zincirler aynı günleri paylaşır, bağımsız değildir: p yaklaşık; ekranda yazılı.
 - Kullanıcının ve taramanın zincirleri ileri teste kendiliğinden girmez, düğmeyle eklenir (aynı zincir bir kez). Neden: tarama çok aday üretir; hepsini izlemek ailenin düzeltmesini gereksiz ağırlaştırır.
 
+
+## 2026-12-11 · Üçüncü gösterge paketi: tanım seçimleri (G-230)
+
+- Connors RSI'ın yüzdelik sırası önceki `rank` getiriden **küçük** olanların yüzdesidir (Connors'un tanımı; TradingView "küçük ya da eşit" sayar, fark sadece eşit getirilerde).
+- McGinley Dinamik TradingView gibi k sabiti olmadan (`window · (K/önceki)^4`), ilk değer basit ortalama. Fisher dönüşümü Ehlers'in 0,33/0,67 yumuşatmasıyla, ±0,999'da kırpılır.
+- Endekse göre göreli güç bu pakete alınmadı: ikinci sembolün fiyatını göstergeye taşımak gösterge API'sini değiştirir; ayrı öneri (G-231).
+
 ## 2026-12-11 · Hız turu: blok özetleriyle hesap; düz örneklem sayılmaz; biten görevler arşive (G-240 … G-243)
 
 - **Tek test (G-240):** Sharpe farkı testi ve Monte Carlo günleri tek tek kopyalamak yerine blok toplamları/özetleriyle hesaplanır; yöntem, örneklem sayısı ve tohum aynıdır, sonuçlar eski hesapla yuvarlama farkı dışında aynıdır. Neden: "Test et" süresinin 3/4'ü bu yan hesaplardı (600 → ~110 ms) ve Sharpe testi her testte geçici ~260 MB bellek ayırıyordu.
