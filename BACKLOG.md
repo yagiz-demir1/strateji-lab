@@ -466,7 +466,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Testler gerçek Yahoo'ya gitmez; endeks fiyatı sahte kaynakla verilir; geleceğe bakmama testi geçer
 - Endeks verisi yoksa değer boş, hata yok
 
-**Dokunulacak dosyalar:** `src/vela/indicators/`, gösterge API'si, `indicator-panel.js`, `en.json`, testler
+**Dokunulacak dosyalar:** `src/vela/indicators/`, `src/vela/web/app.py` (gösterge API'si), `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/i18n/en.json`, testler
 
 **Kapsam dışı:** Birden çok endeksle aynı anda karşılaştırma.
 
