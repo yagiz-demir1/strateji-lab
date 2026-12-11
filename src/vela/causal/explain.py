@@ -144,6 +144,9 @@ def _matches(token: str, allowed: dict[str, set[float]], percent_word: bool = Fa
     """Yüzde (% ya da "yüzde"/"puan" ile) sadece yüzde kümesine, düz tam sayı sadece tam sayılara, düz ondalık sadece
     p/q değerlerine bakar: "16 olay" %15,9'a yakın diye kabul edilmez."""
     raw = token.lstrip("%")
+    if (not token.startswith("%") and not percent_word and re.fullmatch(r"[1-9]\d{0,2},\d{3}", raw)
+            and float(raw.replace(",", "")) in allowed["integer"]):  # İngilizce binlik ayraç ("2,000"; G-215)
+        return True
     if re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3})+", raw):  # binlik ayraçlı tam sayı
         raw = raw.replace(".", "")
     raw = raw.replace(",", ".")
@@ -164,7 +167,9 @@ def unknown_numbers(text: str, allowed: dict[str, set[float]]) -> list[str]:
     for match in NUMBER.finditer(text):
         before = text[max(0, match.start() - 7):match.start()].lower()
         after = text[match.end():match.end() + 6].lower()
-        percent_word = "yüzde" in before or after.lstrip().startswith("puan")
+        # G-215: İngilizce cevapta yüzde işareti sonda ("15.9%"), sözcükler "percent"/"points"
+        percent_word = ("yüzde" in before or after.startswith("%")
+                        or after.lstrip().startswith(("puan", "perc", "point", "pp")))
         if not _matches(match.group(), allowed, percent_word):
             unknown.append(match.group())
     return unknown

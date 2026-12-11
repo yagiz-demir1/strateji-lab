@@ -83,6 +83,7 @@ const SOURCE_NAMES = { gemini: 'Gemini önerisi', arama: 'Sektör araması', ell
 
 function renderChains(data, error) {
   const body = $('karne-zincirler').querySelector('tbody');
+  $('karne-zincir-ozet').textContent = '';
   if (error) {
     body.replaceChildren(messageRow(error, 7));
     return;
@@ -95,6 +96,8 @@ function renderChains(data, error) {
     body.replaceChildren(messageRow('İleri kayıtta zincir yok (Nedensellik → Gemini önerisi kaydeder).', 7));
     return;
   }
+  // G-206: sayılar Nedensellik → Zincir karnesiyle aynı (şans düzeltmeli); özet de oradaki metin.
+  $('karne-zincir-ozet').textContent = data.text;
   body.replaceChildren(...data.sources.map((item) => {
     const row = element('tr');
     row.dataset.kaynak = item.source;
@@ -102,9 +105,8 @@ function renderChains(data, error) {
     row.append(
       element('td', 'ad', SOURCE_NAMES[item.source] ?? item.source),
       element('td', '', item.hata ? `${item.total} (${item.hata} ölçülemedi)` : String(item.total)),
-      element('td', '', String(item.tutuyor)), element('td', '', String(item.tutmuyor)),
-      element('td', '', String(item.bekliyor)), element('td', '', rate),
-      element('td', 'soluk-not', percent(data.chance_rate)),
+      element('td', '', String(item.tutuyor)), element('td', '', String(item.zayif)),
+      element('td', '', String(item.tutmuyor)), element('td', '', String(item.bekliyor)), element('td', '', rate),
     );
     return row;
   }));

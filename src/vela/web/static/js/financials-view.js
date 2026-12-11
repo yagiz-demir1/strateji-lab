@@ -2,7 +2,7 @@
 
 import { formatPrice } from './format.js';
 import { formatAmount, formatRatio, tableUnit, formatInUnit } from './financials.js';
-import { fetchFinancials } from './api.js';
+import { fetchFinancials, fetchFinancialPeers } from './api.js';
 import { barChartSvg, missingNote } from './financial-charts.js';
 import { state } from './state.js';
 import { $, span } from './dom.js';
@@ -140,6 +140,146 @@ function renderFinancialCharts(data) {
   $('nakit-notu').textContent = missingNote(categories, freeCash);
 }
 
+// --- Benzer şirketlerle karşılaştırma (G-204) ---------------------------------------
+// Düğmeyle indirilir (10'a yakın şirketin tablosu); aynı şirkette dönem değişince kendiliğinden yenilenir.
+
+const PEER_COLUMNS = [
+  ['Piyasa değeri', 'market_cap', 'tutar'],
+  ['F/K', 'pe', 'kat'],
+  ['PD/DD', 'pb', 'kat'],
+  ['FD/FAVÖK', 'ev_to_ebitda', 'kat'],
+  ['Net kâr marjı', 'net_margin', 'yuzde'],
+  ['Özsermaye kârlılığı', 'roe', 'yuzde'],
+  ['Hasılat büyümesi', 'revenue_growth', 'yuzde'],
+  ['Borç/özsermaye', 'debt_to_equity', 'kat'],
+];
+const PEER_EXTRA_LIMIT = 5;
+const peers = { symbol: null, extras: [], loaded: false };
+
+const formatStat = (value, kind, currency) => (kind === 'tutar' ? formatAmount(value, currency) : formatRatio(value, kind));
+
+function peerRow(row, extra) {
+  const tr = document.createElement('tr');
+  tr.dataset.sembol = row.symbol;
+  if (row.selected) tr.className = 'secili';
+  const name = document.createElement('td');
+  const link = document.createElement('a');
+  link.href = `#${row.symbol}/finansallar`;
+  link.title = row.name;
+  link.append(row.name, span('sembol', row.symbol));
+  name.append(link);
+  tr.append(name, ...PEER_COLUMNS.map(([, key, kind]) => cell('td', formatStat(row.stats[key], kind, row.currency))));
+  const last = document.createElement('td');
+  if (extra) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'kaldir';
+    remove.title = 'Karşılaştırmadan çıkar';
+    remove.textContent = '×';
+    remove.addEventListener('click', () => {
+      peers.extras = peers.extras.filter((item) => item !== row.symbol);
+      loadPeers();
+    });
+    last.append(remove);
+  }
+  tr.append(last);
+  return tr;
+}
+
+function renderPeers(data) {
+  const header = document.createElement('tr');
+  header.append(cell('th', 'Şirket'), ...PEER_COLUMNS.map(([label]) => cell('th', label)), cell('th', ''));
+  const thead = document.createElement('thead');
+  thead.append(header);
+  const tbody = document.createElement('tbody');
+  const rows = data.rows || [];
+  tbody.append(...rows.map((row) => peerRow(row, peers.extras.includes(row.symbol))));
+  const others = rows.filter((row) => !row.selected);
+  if (others.length) {
+    // Para birimleri karışıksa piyasa değerinin ortancası anlamsız: yazılmaz.
+    const currencies = new Set(rows.map((row) => row.currency));
+    const median = document.createElement('tr');
+    median.dataset.sembol = 'ortanca';
+    median.className = 'ortanca';
+    median.append(cell('td', 'Benzerlerin ortancası'), ...PEER_COLUMNS.map(([, key, kind]) => cell('td',
+      key === 'market_cap' && currencies.size > 1 ? '–' : formatStat(data.median?.[key], kind, rows[0]?.currency))),
+    cell('td', ''));
+    tbody.append(median);
+  }
+  $('karsilastirma-tablo').replaceChildren(thead, tbody);
+  const notes = [];
+  if (!others.length) notes.push('Bu sektörde listede başka şirket yok; "Sembol ekle" ile karşılaştırılacak şirket ekleyebilirsin.');
+  if (data.failed?.length) notes.push(`Okunamayan: ${data.failed.map((item) => item.symbol).join(', ')}`);
+  // Her not ayrı öğe: çeviri sözlüğü cümleleri tek tek tanır.
+  $('karsilastirma-mesaj').replaceChildren(...notes.map((note) => span('not', note)));
+}
+
+async function loadPeers() {
+  const symbol = state.symbol;
+  const period = state.financialPeriod;
+  peers.symbol = symbol;
+  peers.loaded = true;
+  $('karsilastirma-mesaj').textContent = 'Karşılaştırma yükleniyor…';
+  $('karsilastir').disabled = true;
+  try {
+    const data = await fetchFinancialPeers(symbol, period, peers.extras);
+    if (symbol !== state.symbol || period !== state.financialPeriod) return;
+    renderPeers(data);
+  } catch (error) {
+    if (symbol !== state.symbol || period !== state.financialPeriod) return;
+    $('karsilastirma-mesaj').textContent = 'Karşılaştırma alınamadı: ' + error.message;
+  } finally {
+    $('karsilastir').disabled = false;
+  }
+}
+
+/** Sembol kutusundaki yazıyı karşılaştırmaya ekler; geçersizse nedeni yazılır. */
+function addPeer() {
+  const input = $('karsilastirma-ekle');
+  const symbol = input.value.trim().toUpperCase();
+  if (!symbol) return;
+  const info = state.bySymbol.get(symbol);
+  const message = $('karsilastirma-mesaj');
+  if (!info) {
+    message.textContent = `Bilinmeyen sembol: ${symbol}`;
+    return;
+  }
+  if (info.asset_class !== 'hisse') {
+    message.textContent = 'Sadece hisseler karşılaştırılır.';
+    return;
+  }
+  if (symbol !== state.symbol && !peers.extras.includes(symbol)) {
+    if (peers.extras.length >= PEER_EXTRA_LIMIT) {
+      message.textContent = `En çok ${PEER_EXTRA_LIMIT} şirket eklenebilir.`;
+      return;
+    }
+    peers.extras.push(symbol);
+  }
+  input.value = '';
+  loadPeers();
+}
+
+/** Finansallar yüklenince: başka şirkete geçildiyse karşılaştırma sıfırlanır, aynı şirkette yenilenir. */
+function resetPeers(data) {
+  const section = $('finansal-karsilastirma');
+  if (!section) return;
+  const info = state.bySymbol.get(state.symbol);
+  section.hidden = data?.available === false || !data;
+  $('karsilastirma-sektor').textContent = info?.sector ? `Sektör: ${info.sector}` : '';
+  if (peers.symbol !== state.symbol) {
+    peers.symbol = state.symbol;
+    peers.extras = [];
+    peers.loaded = false;
+  }
+  if (section.hidden) return;
+  if (peers.loaded) {
+    loadPeers();
+  } else {
+    $('karsilastirma-tablo').replaceChildren();
+    $('karsilastirma-mesaj').textContent = '';
+  }
+}
+
 function showFinancialContent(visible) {
   for (const id of ['finansal-kontroller', 'finansal-ozet', 'finansal-dayanak', 'finansal-grafikler', 'finansal-tablo-konteyner']) {
     const el = $(id);
@@ -164,6 +304,7 @@ export async function loadFinancials() {
   if (state.tab !== 'finansallar') return;
   const period = state.financialPeriod;
   showFinancialContent(false);
+  if ($('finansal-karsilastirma')) $('finansal-karsilastirma').hidden = true;
   $('finansal-kaynak').textContent = '';
   updatePeriodButtons();
   box.textContent = 'Yükleniyor…';
@@ -176,6 +317,7 @@ export async function loadFinancials() {
     baslik.textContent = parts.join(' · ');
     if (data.available === false) {
       box.textContent = data.message || 'Finansal veriler bu sembol için uygun değil.';
+      resetPeers(data);
     } else {
       box.textContent = '';
       box.style.display = 'none';
@@ -186,6 +328,7 @@ export async function loadFinancials() {
       renderFinancialCharts(data);
       renderFinancialTable(data);
       showFinancialContent(true);
+      resetPeers(data);
     }
   } catch (error) {
     if (symbol !== state.symbol || period !== state.financialPeriod) return;
@@ -201,6 +344,11 @@ export function setupFinancialControls() {
       loadFinancials();
     });
   }
+  $('karsilastir')?.addEventListener('click', loadPeers);
+  $('karsilastirma-ekle-dugme')?.addEventListener('click', addPeer);
+  $('karsilastirma-ekle')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') addPeer();
+  });
   for (const button of document.querySelectorAll('#finansal-secimi button[data-tablo]')) {
     button.addEventListener('click', () => {
       state.financialTable = button.dataset.tablo;
