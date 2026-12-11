@@ -12,7 +12,13 @@ indirilir; program hazır dosyayı okur (G-374).
 - Her gece en eski güncellenen semboller önce; `REFRESH_DAYS` günden yeni olanlar atlanır. Süre sınırı
   (`--dakika`) dolunca durulur, kalanı sonraki gece yapılır. Okunamayan sembolün eski kaydı kalır.
 
-Çıktı: `bist-finansallar.json` = {"updated", "symbols": {sembol: fundamentals_pit.load sonucu}}.
+Çıktı: `bist-finansallar.json` = {"updated", "symbols": {sembol: fundamentals_pit.load sonucu}}. İş akışı dosyayı
+vela-veri'nin `kayit/finansallar` dalına işler (birkaç MB; sürüm eki gibi yönlendirme gerektirmez).
+
+Program (G-374, `prepared`): BIST hissesinde önce bu dosyaya bakar. Salt okunur anahtar (`VELA_VERI_ANAHTARI`,
+haber arşiviyle aynı) varsa dosya en çok `PREPARED_HOURS` saatte bir indirilir (hata olursa `RETRY_MINUTES` dakika
+denenmez). Sembol dosyada varsa İş Yatırım'a gündüz hiç gidilmez; yoksa ya da anahtar yoksa eski yol (İş Yatırım,
+okunamazsa Yahoo).
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ import argparse
 import json
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -39,6 +46,12 @@ TRIES = 3
 LONG_YEARS = 20  # 4'ün katı (İş Yatırım her istekte 4 dönem ister); 2007'den bugüne
 REFRESH_DAYS = 7
 MINUTES = 45
+PREPARED_URL = ("https://api.github.com/repos/yagiz-demir1/vela-veri/contents/bist-finansallar.json"
+                "?ref=kayit/finansallar")
+PREPARED_HOURS = 12
+RETRY_MINUTES = 60
+ATTEMPT_FILE = "bist-finansallar-deneme.txt"
+_LOCK = threading.Lock()
 
 Source = Callable[[str, bool], tuple[dict[str, Any], list]]
 
@@ -142,6 +155,34 @@ def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = Non
     atomic_write_text(Path(path), json.dumps(data, ensure_ascii=False))
     return {"done": done, "failed": failed, "left": left, "skipped": len(symbols) - len(due), "total": len(symbols),
             "stored": len(stored)}
+
+
+def _older_than(path: Path, delta: timedelta, now: datetime) -> bool:
+    return not path.is_file() or now - datetime.fromtimestamp(path.stat().st_mtime) >= delta
+
+
+def prepared(symbol: str, cache_dir: str | Path, *, get: Callable[[str, str], bytes] | None = None,
+             secret: str | None = None, now: datetime | None = None) -> dict[str, Any] | None:
+    """Gece hazırlanmış kayıt (fundamentals_pit.load biçiminde) ya da None (dosya/anahtar/sembol yok)."""
+    from vela.data import news_sync
+
+    cache_dir, now = Path(cache_dir), now or datetime.now()
+    path, attempt = cache_dir / FILE, cache_dir / ATTEMPT_FILE
+    with _LOCK:
+        if _older_than(path, timedelta(hours=PREPARED_HOURS), now) and \
+                _older_than(attempt, timedelta(minutes=RETRY_MINUTES), now):
+            secret = secret or news_sync.token()
+            if secret:
+                cache_dir.mkdir(parents=True, exist_ok=True)
+                attempt.write_text(now.isoformat(timespec="seconds"), encoding="utf-8")
+                try:
+                    data = json.loads((get or news_sync.default_get)(PREPARED_URL, secret))
+                    if isinstance(data.get("symbols"), dict):
+                        atomic_write_text(path, json.dumps(data, ensure_ascii=False))
+                except Exception:  # noqa: BLE001 (ağ/biçim hatası: eski dosya ya da eski yol)
+                    pass
+        item = read(path)["symbols"].get(symbol)
+    return item if isinstance(item, dict) and item.get("records") else None
 
 
 def report(summary: dict[str, Any], data: dict[str, Any]) -> str:

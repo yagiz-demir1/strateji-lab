@@ -1297,4 +1297,4 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 
 - Neden: İş Yatırım gündüz programdan 20 sn'de çoğu zaman cevap vermiyor, Yahoo 4–5 yıl veriyor. Gece 90 sn bekleme ve 3 deneme ile 2007'den beri (veri 2008'den) indirilir; Yağız gece indirmeyi seçti (11.12 kart).
 - Gecede yalnız İş Yatırım: Yahoo'ya düşülmez, okunamayan sembolün eski kaydı kalır. 45 dk sınır; kalan sonraki gece. Güncel kayıt 7 gün atlanır.
-- Dosya gizli vela-veri'de (veri dağıtılmaz); program salt okunur anahtarla indirir (G-374).
+- Dosya gizli vela-veri'nin `kayit/finansallar` dalında (veri dağıtılmaz; birkaç MB, sürüm ekindeki yönlendirme/anahtar sorunu yok); program haber arşiviyle aynı salt okunur anahtarla 12 saatte bir indirir (G-374). Anahtar yoksa eski yol.

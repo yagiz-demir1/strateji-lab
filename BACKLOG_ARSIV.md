@@ -4375,6 +4375,17 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 - Süre sınırı dolunca durur; kaydı olmayan semboller önce
 - Listeden çıkan sembol dosyadan çıkar; sadece BIST hisseleri
 
-**Dokunulacak dosyalar:** `src/vela/data/finansal_gece.py`, `tests/test_finansal_gece.py`, `tests/test_olu_kod.py` (iş akışı vela-veri'de).
+**Dokunulacak dosyalar:** `src/vela/data/finansal_gece.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_finansal_gece.py` (iş akışı vela-veri'de).
 
-**Kapsam dışı:** Programın dosyayı okuması (G-374); vela-veri iş akışı (ayrı öneri, o depoda).
+**Kapsam dışı:** vela-veri iş akışı (ayrı öneri, o depoda); Finansallar sekmesinin tabloları (sekme bugünkü gibi İş Yatırım/Yahoo).
+
+## [x] G-374: Program gece hazırlanmış BIST kaydını okusun
+
+**Yapan:** Claude.
+
+**Hedef:** BIST hissesinde formül oranları önce vela-veri `kayit/finansallar` dalındaki `bist-finansallar.json`'dan gelsin (salt okunur anahtar `VELA_VERI_ANAHTARI`); gündüz İş Yatırım beklenmesin.
+
+**Bitme şartı (test):** (`tests/test_finansal_gece.py`)
+- Dosya en çok 12 saatte bir indirilir; anahtar yoksa istek yok; hata sonrası 1 saat denenmez
+- Dosyadaki sembolde İş Yatırım ve Yahoo'ya hiç gidilmez
+- Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer

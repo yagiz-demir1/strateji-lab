@@ -111,3 +111,65 @@ def test_broken_file_reads_as_empty(tmp_path):
     assert gece.read(tmp_path / gece.FILE) == {"updated": None, "symbols": {}}
     assert json.loads(json.dumps(gece.read(tmp_path / "yok.json")))["symbols"] == {}
     assert pit.ROWS_VERSION >= 2
+
+
+# ---------- G-374: program gece dosyasını okur ----------
+
+def prepared_file(symbols=("THYAO.IS",)):
+    records = [{"end": "2010-12-31", "kind": "A", "available": "2011-03-22", "basis": "yasal_sure",
+                "values": {"net_income": 5.0}}]
+    return json.dumps({"updated": "2026-12-11T23:00:00", "symbols": {
+        s: {"symbol": s, "records": records, "source": "İş Yatırım", "full": True, "rows": pit.ROWS_VERSION}
+        for s in symbols}}).encode()
+
+
+def test_prepared_downloads_once_and_retries_after_an_hour(tmp_path):
+    asked = []
+
+    def get(url, secret):
+        asked.append((url, secret))
+        return prepared_file()
+    item = gece.prepared("THYAO.IS", tmp_path, get=get, secret="anahtar")
+    assert item["records"][0]["end"] == "2010-12-31" and asked[0][0] == gece.PREPARED_URL
+    assert gece.prepared("THYAO.IS", tmp_path, get=get, secret="anahtar") is not None and len(asked) == 1
+    assert gece.prepared("ASELS.IS", tmp_path, get=get, secret="anahtar") is None  # dosyada yok
+
+
+def test_prepared_without_key_or_on_error(tmp_path, monkeypatch):
+    from vela.data import news_sync
+    monkeypatch.setattr(news_sync, "token", lambda: None)
+    assert gece.prepared("THYAO.IS", tmp_path, get=lambda u, s: prepared_file()) is None  # anahtar yok: istek yok
+
+    def broken(url, secret):
+        raise OSError("ağ yok")
+    assert gece.prepared("THYAO.IS", tmp_path, get=broken, secret="anahtar") is None
+    # hata sonrası bir saat denenmez
+    assert gece.prepared("THYAO.IS", tmp_path, get=lambda u, s: prepared_file(), secret="anahtar") is None
+    later = datetime.now() + pd.Timedelta(minutes=gece.RETRY_MINUTES + 1)
+    assert gece.prepared("THYAO.IS", tmp_path, get=lambda u, s: prepared_file(), secret="anahtar", now=later)
+
+
+def test_load_uses_prepared_bist_records_without_isyatirim(tmp_path, monkeypatch):
+    from vela.data import fundamentals
+    monkeypatch.setattr(gece, "prepared", lambda symbol, cache_dir: json.loads(prepared_file())["symbols"][symbol])
+
+    def no_network(*args, **kwargs):
+        raise AssertionError("İş Yatırım'a gidilmemeli")
+    monkeypatch.setattr(fundamentals, "isyatirim_tables", no_network)
+    monkeypatch.setattr(fundamentals, "_yfinance_source", no_network)
+    result = pit.load("THYAO.IS", cache_dir=tmp_path)
+    assert result["source"] == "İş Yatırım (gece)" and result["records"][0]["end"] == "2010-12-31"
+    assert pit.load("THYAO.IS", cache_dir=tmp_path)["records"] == result["records"]  # önbellekten
+
+
+def test_prepared_records_win_over_short_yahoo_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(gece, "prepared", lambda symbol, cache_dir: json.loads(prepared_file())["symbols"][symbol])
+    old = {"symbol": "THYAO.IS", "source": "Yahoo", "full": False, "rows": pit.ROWS_VERSION,
+           "updated": "2026-12-01T10:00:00",
+           "records": [{"end": "2010-12-31", "kind": "A", "available": "2011-03-22", "basis": "yasal_sure",
+                        "values": {"net_income": 4.0}},
+                       {"end": "2025-12-31", "kind": "A", "available": "2026-03-22", "basis": "yasal_sure",
+                        "values": {"net_income": 9.0}}]}
+    (tmp_path / "THYAO.IS_pit.json").write_text(json.dumps(old), encoding="utf-8")
+    records = pit.load("THYAO.IS", cache_dir=tmp_path, max_age_days=0)["records"]
+    assert [r["values"]["net_income"] for r in records] == [5.0, 9.0]
