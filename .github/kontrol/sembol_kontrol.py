@@ -20,6 +20,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from vela.data.store import read_prices
 from vela.data.symbols import load_symbols
 from vela.web.app import create_app
 
@@ -64,6 +65,29 @@ def warm(client, symbols: list[str], chunk: int = QUOTE_CHUNK) -> None:
     """
     for start in range(0, len(symbols), chunk):
         client.get("/api/quotes", params={"symbols": ",".join(symbols[start:start + chunk])})
+
+
+# Düzeltilmemiş kapanış (11.12): bilinen bölünmeden önceki gün ham kapanış / düzeltilmiş kapanış en az bu kadar olmalı
+# (bölünme oranı; temettü düzeltmesi oranı biraz daha büyütür). Son gün ikisi aynı fiyata yakın olmalı.
+RAW_SPLITS = {"AAPL": ("2020-08-28", 4.0), "NVDA": ("2024-06-07", 10.0)}
+
+
+def raw_close_problems(read, splits: dict = RAW_SPLITS) -> list[str]:
+    """read(sembol) → depodaki günlük tablo. Ham kapanışı bölünmeyi geri almayan sembollerin açıklamaları."""
+    problems = []
+    for symbol, (day, ratio) in splits.items():
+        try:
+            df = read(symbol)
+            before = float(df.loc[day, "raw_close"]) / float(df.loc[day, "close"])
+            last = float(df["raw_close"].iloc[-1]) / float(df["close"].iloc[-1])
+        except Exception as exc:  # sütun ya da gün yok
+            problems.append(f"{symbol}: ham kapanış okunamadı ({type(exc).__name__}: {exc})")
+            continue
+        print(f"ham kapanış {symbol}: {day} ham/düzeltilmiş {before:.3f} (beklenen ≥ {ratio * 0.97:g}); "
+              f"son gün {last:.3f}", flush=True)
+        if not (before >= ratio * 0.97 and 0.97 <= last <= 1.03):
+            problems.append(f"{symbol}: {day} ham/düzeltilmiş {before:.3f} (beklenen ≥ {ratio * 0.97:g}), son gün {last:.3f}")
+    return problems
 
 
 def has_problem(row: dict) -> bool:
@@ -125,6 +149,7 @@ def main() -> int:
             print(("SORUN " if has_problem(row) else "tamam ") + " | ".join(str(row[k]) for k in ("symbol", *TIMEFRAMES)), flush=True)
             if has_problem(row):  # sorunsuz sembol depodan okundu; Yahoo'ya gidilmedi, beklemeye gerek yok
                 time.sleep(0.3)
+        raw_problems = raw_close_problems(lambda symbol: read_prices(symbol, root=Path(tmp) / "depo"))
 
     # Eski veri: en yeni sembole göre STALE_DAYS günden fazla geride kalanlar.
     latest = max((r["last_time"] for r in rows if "last_time" in r), default=None)
@@ -140,7 +165,9 @@ def main() -> int:
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write(text)
-    return 1 if result["failed"] else 0
+    for problem in raw_problems:
+        print(f"SORUN ham kapanış: {problem}")
+    return 1 if result["failed"] or raw_problems else 0
 
 
 if __name__ == "__main__":

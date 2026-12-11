@@ -12,30 +12,55 @@ import pandas as pd
 from vela.data.filenames import safe_stem
 
 
-def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
-    """yfinance üzerinden bölünme ve temettü düzeltilmiş günlük fiyat verisini çeker."""
-    import yfinance as yf
+def from_yahoo(raw: pd.DataFrame) -> pd.DataFrame:
+    """Yahoo'nun `auto_adjust=False` tablosu → düzeltilmiş OHLCV + `raw_close` (11.12, düzeltilmemiş fiyat).
 
-    df = yf.download(ticker, start=start, end=end, auto_adjust=True, progress=False)
+    Yahoo OHLC'yi bölünmeye göre düzeltilmiş verir; "Adj Close" temettüyü de katar. Düzeltilmiş OHLC, yfinance
+    `auto_adjust` ile aynı hesapla bulunur: OHLC × (Adj Close / Close). `raw_close` o gün işlem gören fiyattır:
+    Close × o günden sonraki bütün bölünme oranlarının çarpımı (bölünme günü yeni fiyattan işlem görür).
+    """
+    df = raw.copy()
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     df.columns = [str(col).lower() for col in df.columns]
-    return df
+    if df.empty:
+        return df
+    close = df["close"].astype(float)
+    adjusted = df["adj close"].astype(float) if "adj close" in df else close
+    ratio = adjusted / close
+    splits = df["stock splits"].astype(float) if "stock splits" in df else pd.Series(0.0, index=df.index)
+    factor = splits.where(splits > 0, 1.0)
+    # sonraki günlerin çarpımı: sondan kümülatif çarpım, bir gün kaydırılır (bölünme günü kendisi etkilenmez)
+    later = factor[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
+    out = pd.DataFrame({"open": df["open"] * ratio, "high": df["high"] * ratio, "low": df["low"] * ratio,
+                        "close": adjusted, "volume": df["volume"], "raw_close": close * later}, index=df.index)
+    return out
+
+
+def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
+    """yfinance'tan günlük fiyat: bölünme ve temettü düzeltilmiş OHLCV ile düzeltilmemiş kapanış (`from_yahoo`)."""
+    import yfinance as yf
+
+    df = yf.download(ticker, start=start, end=end, auto_adjust=False, actions=True, progress=False)
+    return from_yahoo(df)
 
 
 REQUIRED_COLUMNS = ["open", "high", "low", "close", "volume"]
+RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (11.12); kaynak vermezse boş
 
 
 def _normalize(raw: pd.DataFrame | None) -> pd.DataFrame:
     """Kaynaktan gelen veriyi küçük harfli OHLCV sütunlarına ve tarih indeksine çevirir; boşsa boş tablo."""
     if raw is None or raw.empty:
-        return pd.DataFrame(columns=REQUIRED_COLUMNS)
+        return pd.DataFrame(columns=REQUIRED_COLUMNS + [RAW_CLOSE])
     df = raw.copy()
     df.columns = [str(col).lower() for col in df.columns]
     missing = [col for col in REQUIRED_COLUMNS if col not in df.columns]
     if missing:
         raise ValueError(f"Veride gerekli sütunlar eksik: {missing}")
-    df = df[REQUIRED_COLUMNS]
+    if RAW_CLOSE not in df.columns:
+        df[RAW_CLOSE] = float("nan")
+    df = df[REQUIRED_COLUMNS + [RAW_CLOSE]]
     df.index = pd.to_datetime(df.index)
     return df
 
@@ -146,6 +171,9 @@ def load_prices(
 
     cached = _read_cache_csv(cache_path) if cache_path.exists() else _normalize(None)
     coverage = _read_coverage(meta_path, cached)
+    if RAW_CLOSE not in cached.columns:
+        # 11.12 öncesi önbellek düzeltilmemiş kapanışı tutmuyor: sembol bir kez baştan indirilir.
+        cached, coverage = _normalize(None), None
 
     parts = [cached]
     rescaled = False
@@ -187,6 +215,8 @@ def load_prices(
         raise ValueError(f"{ticker} için veri boş döndü veya bulunamadı.")
     # Bitiş günü hariç (yfinance ile aynı): sonuç önbelleğin geçmişine bağlı olmasın, hep aynı olsun.
     df = merged.loc[(merged.index >= req_start) & (merged.index < req_end)].copy()
+    if df[RAW_CLOSE].isna().all():  # kaynak ham fiyat vermedi (ör. test kaynağı): sütun eklenmez, eski biçim
+        df = df.drop(columns=RAW_CLOSE)
     if df.empty:
         raise ValueError(f"{ticker} için veri boş döndü veya bulunamadı.")
     inferred = pd.infer_freq(df.index) if len(df) >= 3 else None

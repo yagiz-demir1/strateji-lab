@@ -64,7 +64,7 @@ def kurallar(f, g, p):
     return giris, cikis
 ```
 
-- f: fiyatlar (f.open, f.high, f.low, f.close, f.volume; günlük pandas serileri).
+- f: fiyatlar (f.open, f.high, f.low, f.close, f.volume; günlük pandas serileri). f.close temettü ve bölünmeye göre düzeltilmiştir; o gün işlem gören fiyat seviyesi gerekirse (ör. "fiyat 100'ün üstünde") f.raw_close.
 - g: göstergeler (aşağıdaki liste; fiyat tablosundan hesaplanır, parametreler sırayla ya da adıyla verilir).
 - p: parametreler (`parametreler` sözlüğündeki adlarla, ör. p.pencere).
 - Fonksiyon (giriş, çıkış) döndürür: ikisi de fiyatla aynı uzunlukta True/False (bool) pandas serisi.
