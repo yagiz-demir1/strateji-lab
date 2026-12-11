@@ -129,13 +129,16 @@ export async function updateIndicators() {
     const paneIndex = layout.get(ind.id) || 0;
 
     try {
-      if (!ind.data || ind.symbol !== state.symbol || ind.timeframe !== state.timeframe) {
-        const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params, ind.source);
+      if (!ind.data || ind.symbol !== state.symbol || ind.timeframe !== state.timeframe
+          || ind.currency !== state.currency) {
+        const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params, ind.source,
+          state.currency);
         // Kendi göstergelerinde (06.12) çıktı adları ancak kod çalışınca bilinir: cevaptan alınır.
         if (Array.isArray(result.outputs)) ind.def.outputs = result.outputs;
         ind.data = alignToBars(result.series, state.bars.map((bar) => bar.time));
         ind.symbol = state.symbol;
         ind.timeframe = state.timeframe;
+        ind.currency = state.currency;
       }
 
       ind.def.outputs.forEach((col, i) => {
@@ -210,7 +213,7 @@ const GROUPS = [
   ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma', 'kama', 'alma', 'zlema', 'mcginley']],
   ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg', 'vortex', 'chop']],
   ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome', 'zscore',
-    'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi']],
+    'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi', 'goreli_guc']],
   ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'ad', 'chaikin_osc', 'force']],
   ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev', 'bollinger_b', 'bollinger_width',
     'squeeze', 'hv', 'ulcer']],

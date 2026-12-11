@@ -36,19 +36,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
-## [ ] G-231: Endekse göre göreli güç göstergesi (Yağız 11.12)
+## [ ] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
 
-**Hedef:** Hissenin endekse (ör. XU100, S&P 500) göre göreli gücü grafikte alt panel olarak ve formülde kullanılabilsin.
+**Hedef:** `goreli_guc` strateji testinde (kod, formül, kural kurucu) da değer versin. Şimdi endeks mumları sadece grafik isteğinde okunuyor; strateji kodu ayrı süreçte çalıştığı için değer boş kalıyor, kural kurucuda gizli.
 
 **Bitme şartı (test):**
-- Göreli güç = hisse kapanışı / endeks kapanışı (aynı günler; endekste olmayan gün önceki endeks değeriyle), isteğe bağlı oran ortalaması
-- Endeks sayı koduyla seçilir (parametreler sadece sayı); 0 = sembolün kendi piyasasının endeksi
-- Testler gerçek Yahoo'ya gitmez; endeks fiyatı sahte kaynakla verilir; geleceğe bakmama testi geçer
-- Endeks verisi yoksa değer boş, hata yok
+- Strateji testi isteği endeksin günlük mumlarını da okur ve strateji sürecine verir; `goreli_guc(0, 20) > 0` formülü sahte veride işlem üretir
+- Kural kurucuda `goreli_guc` seçilebilir (`CHART_ONLY_INDICATORS`'tan çıkar)
+- Geleceğe bakmama testi endeks verisiyle geçer
 
-**Dokunulacak dosyalar:** `src/vela/indicators/`, `src/vela/web/app.py` (gösterge API'si), `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/i18n/en.json`, testler
+**Dokunulacak dosyalar:** `src/vela/web/app.py`, `src/vela/strategies/sandbox.py`, `src/vela/indicators/relative.py`, `src/vela/web/static/js/indicators.js`, testler
 
-**Kapsam dışı:** Birden çok endeksle aynı anda karşılaştırma.
+**Kapsam dışı:** Toplu test ve tarayıcıda göreli güç.
 
 ## [ ] G-160: Arayüzü İngilizceye çevirme (Yağız 10.12: diller Türkçe + İngilizce; 11.12 "ayarlardan İngilizce yapalım")
 
@@ -190,3 +189,19 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **3. Çekirdek sistem (HEDEF uzun vadeli hedef)**
 - Nedensellik kartları (Faz 3), nedensellik testleri (Faz 4), hibrit karar sistemi (Faz 5). Sıra ve gerekçe: `KARARLAR.md`'ye yazılacak.
 
+## [x] G-340: Grafik ayarları: para birimi (TL / USD / EUR), grafik türü, renkler (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Soldaki "Grafik ayarları" düğmesi bir panel açsın: grafik TL, USD ya da EUR olarak (her mum kendi gününün kuruyla, bütün geçmiş) gösterilsin; grafik türü ve renkler değişsin; seçimler saklansın.
+
+**Bitme şartı (test):** (`tests/test_grafik_para_birimi.py`, `tests/js/chart-settings.test.mjs`, `tests/tarayici/test_grafik_ayarlari.py`)
+- `/api/candles?currency=USD`: her günlük mum o günün kur kapanışıyla; kur başlamadan önceki mumlar yok ve uyarıda yazar; eksik günde son bilinen kur, 4 günden eskiyse uyarı
+- EUR, USD üzerinden; USD hisse TL'ye; Londra hissesi peni → sterlin → dolar; haftalık mum çevrilmiş günlüklerden; saatlik mum bir önceki günün kuruyla
+- Geleceğe bakmaz: sonraki günlerin kuru değişince geçmiş mumlar aynı kalır; döviz kuru sembolü ve bilinmeyen para 400; parametresiz istek eskisi gibi
+- Göstergeler çevrilmiş mumlardan; çizimler para birimine göre ayrı saklanır
+- Heikin-Ashi önceki mumlardan; bozuk saklı ayar varsayılana döner; ekranda panel, para birimi, tür, renk, yeniden açılışta korunma, Varsayılana dön
+
+**Dokunulacak dosyalar:** `src/vela/data/chart_currency.py`, `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{chart-settings.js,app.js,api.js,drawings.js,indicator-panel.js,state.js}`, testler.
+
+**Kapsam dışı:** Strateji testinin para birimi (Test ayarlarındaki "yerel / USD" aynen), benchmark ve reel getiri (ayrı PR), fiyat alarmlarının çevrilmesi.

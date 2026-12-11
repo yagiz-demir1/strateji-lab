@@ -292,6 +292,19 @@ a:hover { color: var(--parlak); }
 .arac-menu-oge span { white-space: nowrap; }
 .arac-menu-oge svg { width: 20px; height: 20px; flex: 0 0 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .arac-menu-oge:hover, .arac-menu-oge[aria-pressed="true"] { color: var(--parlak); background: var(--kenar); }
+/* G-340: Grafik ayarları paneli (para birimi, grafik türü, renkler) */
+.grafik-ayarlari { min-width: 260px; max-width: 300px; padding: 10px 12px; gap: 6px; color: var(--ikincil); font: 13px Inter, system-ui, sans-serif; }
+.grafik-ayarlari .ga-baslik { margin-top: 4px; color: var(--parlak); font-weight: 600; font-size: 12px; }
+.grafik-ayarlari .ga-satir { display: flex; flex-wrap: wrap; gap: 4px; }
+.grafik-ayarlari .ga-satir .dugme[aria-pressed="true"] { color: var(--parlak); background: var(--kenar); }
+.grafik-ayarlari .ga-not { margin: 0; color: var(--soluk); font-size: 11px; line-height: 1.4; }
+.grafik-ayarlari .ga-not[hidden] { display: none; }
+.grafik-ayarlari .ga-secim { padding: 4px 6px; color: var(--yazi); background: var(--zemin); border: 1px solid var(--kenar-koyu); border-radius: 4px; font: inherit; }
+.grafik-ayarlari .ga-renk { display: flex; align-items: center; gap: 8px; }
+.grafik-ayarlari .ga-renk input[type="color"] { width: 28px; height: 20px; padding: 0; border: 1px solid var(--kenar-koyu); border-radius: 3px; background: none; cursor: pointer; }
+.grafik-ayarlari .ga-kucuk { margin-left: auto; padding: 1px 6px; color: var(--ikincil); background: transparent; border: 1px solid var(--kenar-koyu); border-radius: 3px; font: 11px Inter, system-ui, sans-serif; cursor: pointer; }
+.grafik-ayarlari .ga-kucuk[hidden] { display: none; }
+.grafik-ayarlari .ga-sifirla { margin-top: 6px; align-self: flex-start; }
 .cizim-stili {
   position: absolute; top: 8px; right: 72px; z-index: 7; /* sağ üstte: soldaki mum bilgisinin üstüne binmez */ display: flex; align-items: center; gap: 6px;
   padding: 4px 6px; background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
