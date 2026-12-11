@@ -74,6 +74,7 @@ from vela.validation.monte_carlo import monte_carlo
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, limited_positions,
                                   measure_currency, measured, usd_window)
 from vela.web.alarms_api import register_alarm_routes
+from vela.web.guide_api import register_guide_routes
 from vela.web.answer_language import AnswerLanguage
 from vela.web.news_api import register_news_routes
 from vela.web.calendar_api import register_calendar_routes
@@ -911,6 +912,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_calendar_routes(app, fetch=calendar_fetch)  # 07.12: Haberler → ekonomik takvim
     register_regime_routes(app, read_daily=read_daily)  # 07.12: piyasa rejimi bölgeleri
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
+    register_guide_routes(app, check_own_page=check_own_page)  # G-275: rehber görüldü bilgisi dosyada
     register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 06.12: alarmlar
                           prefetch=prefetch_daily)
     register_custom_indicator_routes(app, check_own_page=check_own_page, read_candles=read_clean_candles,
