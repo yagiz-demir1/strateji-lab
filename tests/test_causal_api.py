@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from vela.causal import sectors, workspace
+from vela.causal import forward, sectors, workspace
 from vela.web.app import check_own_page
 from vela.web.causal_api import register_causal_routes
 
@@ -367,3 +367,23 @@ def test_confound_endpoint_defaults_gemini_candidates_and_no_trial(tmp_path, mon
     assert part["verdict"] in ("ilişki sürüyor", "ortak neden olabilir", "belirsiz", "yetersiz")
     assert "petrol" in prompts[0]
     assert client.get("/api/causal/trials").json()["family"] == 0  # deneme değil
+
+
+def test_chain_card_and_adding_own_chain_to_forward_test(setup):  # G-205
+    client, work, _, _ = setup
+    work.build()
+    trial = client.post("/api/causal/chain", json={"spec": SPEC, "label": "benim"}).json()
+    assert client.get("/api/causal/chain-card").json()["rows"] == []
+    added = client.post("/api/causal/forward", json={"trial_id": trial["id"]})
+    assert added.status_code == 200 and added.json()["source"] == "hipotez" and added.json()["trial_id"] == trial["id"]
+    assert added.json()["start"] == forward.start_after()  # ertesi iş günü
+    assert client.get("/api/causal/trials").json()["tracked"] == [trial["id"]]
+    again = client.post("/api/causal/forward", json={"trial_id": trial["id"]})
+    assert again.status_code == 409
+    assert client.post("/api/causal/forward", json={"trial_id": 999}).status_code == 404
+    card = client.get("/api/causal/chain-card").json()
+    row = card["rows"][0]
+    assert row["label"] == "benim" and row["past"] == trial["verdict"] and row["result"] == "erken"
+    assert card["summary"]["tracked"] == 1 and card["summary"]["decided"] == 0
+    other = client.post("/api/causal/forward", json={"trial_id": trial["id"]}, headers={"origin": "http://evil.example"})
+    assert other.status_code == 403
