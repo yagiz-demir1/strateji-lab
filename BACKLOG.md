@@ -36,6 +36,14 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
+## [x] G-391: "Failed to fetch": ikinci pencere sunucusuz kalmasın (Yağız 11.12)
+- **Neden:** Vela zaten açıkken ikinci kez açılınca yeni pencere ilk kopyanın sunucusunu kullanır; ilk kopya kapanınca
+  pencerede her istek "Failed to fetch" veriyordu (Yağız'ın günlüğünde 11.12 21:25 iki açılış; 2 kullanıcıda da görüldü).
+- **Yapılan:** pencere bekçisi (`masaustu.watch_server`): bağlı olunan portta art arda 2 kez kimse dinlemezse kendi
+  sunucusunu boş portta başlatır ve pencereyi ona bağlar. Arayüz "Failed to fetch" yerine açık mesaj gösterir (`api.js`).
+- **Dokunulacak dosyalar:** `src/vela/web/masaustu.py`, `src/vela/web/static/js/api.js`, `static/i18n/en.json`, testler.
+- **Bitme şartı:** `tests/test_masaustu_bekci.py`, `tests/js/api.test.mjs`.
+
 ## [x] G-286: ABD hisseleri için SEC'ten uzun finansal geçmiş
 
 **Yapan:** Claude. **Testler:** `tests/test_sec_financials.py`, `tests/test_fundamentals_pit.py`.
