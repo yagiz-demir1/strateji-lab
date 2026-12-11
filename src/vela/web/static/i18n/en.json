@@ -1214,10 +1214,13 @@
     "Emtia için finansal tablo yok.": "No financial statements for a commodity.",
     "Doviz için finansal tablo yok.": "No financial statements for a currency.",
     "Tahvil için finansal tablo yok.": "No financial statements for a bond.",
-    "İş Yatırım: tablo biçimi tanınmadı.": "İş Yatırım: table format not recognised.",
+    "İş Yatırım: tablo biçimi tanınmadı.": "Is Yatirim: table format not recognised.",
     "İşlem günleri tarih sırasında olmalıdır.": "Trading days must be in date order.",
     "Faiz serisi tarih sırasında olmalıdır.": "The rate series must be in date order.",
-    "bekleniyor": "pending"
+    "bekleniyor": "pending",
+    "Final testine hazır": "Ready for final test",
+    "Geleceğe bakıyor": "Looks ahead",
+    "Zayıf": "Weak"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -1602,8 +1605,8 @@
     "Hasılat {}: {}": "Revenue {1}: {2}",
     "Net kâr {}: {}": "Net income {1}: {2}",
     "Serbest nakit akışı {}: {}": "Free cash flow {1}: {2}",
-    "İş Yatırım: cevap beklenen biçimde değil ({}).": "İş Yatırım: the response is not in the expected format ({1}).",
-    "İş Yatırım'da {} için mali tablo yok.": "İş Yatırım has no financial statements for {1}.",
+    "İş Yatırım: cevap beklenen biçimde değil ({}).": "Is Yatirim: the response is not in the expected format ({1}).",
+    "İş Yatırım'da {} için mali tablo yok.": "Is Yatirim has no financial statements for {1}.",
     "Geçersiz dönem: {}": "Invalid period: {1}",
     "{} için finansal tablo yok.": "No financial statements for {1}.",
     "{}: eksik sütun: {}": "{1}: missing column: {2}",

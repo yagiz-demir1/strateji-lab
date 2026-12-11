@@ -560,15 +560,29 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** G-160c, G-160d; varsayılan strateji örneklerinin Python kodu.
 
-## [ ] G-160c: Piyasa bakışı, takvim, finansallar, veri sağlığı ve nedensellik çevirisi
+## [x] G-160c: Piyasa bakışı, takvim, finansallar ve veri sağlığı çevirisi
 
-**Hedef:** Bu sayfalar İngilizcede Türkçe yazı göstermesin (veriden gelen başlıklar ve şirket adları hariç).
+**Hedef:** Piyasa bakışı (genel bakış, tarayıcı, veri sağlığı), ekonomik takvim ve finansallar sekmesi İngilizcede Türkçe yazı göstermesin (şirket adları hariç); endeks/emtia/döviz/tahvil adları, takvim olayları ve bu sayfalara sunucudan gelen notlar çevrilsin; takvimde gün ve saat İngilizce biçimde.
 
-**Bitme şartı (test):** `tests/tarayici/test_dil.py`: her sayfa İngilizcede açılınca Türkçe harfli yazı kalmaz.
+**Bitme şartı (test):** (`tests/tarayici/test_dil.py`)
+- Genel bakış ve tarayıcı: Türkçe harfli yazı kalmaz; dönem başlıkları 1D/1W/1M/3M/YTD/1Y; tarama sonucu İngilizce
+- Veri sağlığı: denetim sonucu ve seviye ("Warning") İngilizce
+- Ekonomik takvim: gün adları İngilizce (Mon…Sun), ay adları İngilizce, olay adları çevrili
+- Finansallar: özet kartları, birim ("billion ₺"), çeyrek etiketi ("2025 Q2"), endeks mesajı İngilizce
 
-**Dokunulacak dosyalar:** `static/i18n/en.json`, gerekirse ilgili `js/*.js` (tuval metinleri), testler
+**Dokunulacak dosyalar:** `static/i18n/en.json`, `js/{calendar.js,clock.js,financial-charts.js}`, testler
 
-**Kapsam dışı:** G-160d.
+**Kapsam dışı:** Nedensellik sayfası (G-160e), G-160d.
+
+## [ ] G-160e: Nedensellik sayfasının çevirisi
+
+**Hedef:** Strateji atölyesi → Nedensellik İngilizcede Türkçe yazı göstermesin: zincir kurucu, sonuç kartları ve tabloları, önce/sonra, ters vakalar, ortak neden, arama, sert hareketler, kayıt ve karne; bu sayfaya `vela.causal` ve `web/causal_api.py`'den gelen notlar ve hatalar. Gemini'nin yazdığı metinler (mekanizma, not) veridir; İngilizcede Gemini'den İngilizce cevap istenmesi ayrı karar.
+
+**Bitme şartı (test):** `tests/tarayici/test_dil.py`: sahte tabloyla zincir testi, önce/sonra, ters vakalar, ortak neden, sert hareketler ve kayıt sekmesi İngilizcede açılınca Türkçe harfli yazı kalmaz (Gemini metni ve kullanıcının yazdığı etiket hariç).
+
+**Dokunulacak dosyalar:** `static/i18n/en.json`, gerekirse `js/causal.js`, testler
+
+**Kapsam dışı:** G-160d; Gemini istem metinleri.
 
 ## [ ] G-160d: Sunucu mesajları ve İngilizce sayı/tarih biçimi
 

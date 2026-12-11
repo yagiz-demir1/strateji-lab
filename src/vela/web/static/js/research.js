@@ -176,6 +176,7 @@ function renderTable(candidates) {
     const result = candidate.result;
     const excess = result ? result.metrics.total_return - result.benchmark.total_return : null;
     const name = element('td', '', candidate.name ?? 'Hatalı aday');
+    if (candidate.name) name.translate = false; // adayın adı modelin yazdığı veridir, çevrilmez
     if (candidate.error) name.title = candidate.error;
     row.append(
       name,
@@ -321,10 +322,13 @@ function renderDetail(candidate, trials) {
     return;
   }
   const header = element('div', 'detay-baslik');
-  header.append(element('strong', '', candidate.name ?? 'Hatalı aday'),
+  const title = element('strong', '', candidate.name ?? 'Hatalı aday');
+  if (candidate.name) title.translate = false;
+  header.append(title,
     element('span', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)));
   const code = element('pre', 'aday-kodu', candidate.code);
   code.id = 'aday-kodu';
+  code.translate = false; // kod çevrilmez
   const chartLabel = element('div', 'grafik-etiketi', `Sermaye eğrisi · strateji (beyaz) ve al-tut (gri, ${page.data.session.universe_name} eşit ağırlıklı)`);
   const chart = element('div', 'aday-grafigi');
   chart.id = 'aday-grafigi';
