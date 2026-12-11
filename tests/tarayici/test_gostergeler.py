@@ -304,7 +304,7 @@ def test_second_indicator_pack_is_in_the_menu_and_draws(app):
 
 
 THIRD_PACK = ("ppo", "trix", "ultimate", "vortex", "chaikin_osc", "force", "chop", "ulcer", "coppock", "fisher",
-              "elder", "crsi", "alma", "zlema", "mcginley")
+              "elder", "crsi", "alma", "zlema", "mcginley", "goreli_guc")  # goreli_guc: G-231
 
 
 def test_third_indicator_pack_is_in_the_menu_and_draws(app):

@@ -1,0 +1,101 @@
+"""Endekse göre göreli güç (11.12, Yağız, G-231).
+
+Mansfield göreli gücü: 100 · (oran / oranın `window` mumluk ortalaması − 1), oran = hisse kapanışı / endeks kapanışı.
+0'ın üstü: hisse son dönemde endeksten iyi gidiyor. Endeks sayı koduyla seçilir (parametreler sadece sayı).
+
+Göstergeye sadece mumlar gelir; endeksin mumları `use_loader` ile verilen okuyucudan alınır (grafik isteği verir).
+Okuyucu yoksa ya da endeks okunamazsa değerler boştur. Sembol ve zaman dilimi mumların `attrs`'ından okunur.
+
+Geleceğe bakmama: her mumda o mumdan önce bilinen endeks değeri kullanılır. Endeks hisseyle aynı saat diliminde işlem
+görüyorsa aynı günün kapanışı, başka bir piyasadaysa (ör. BIST hissesi ve S&P 500) bir önceki kapanışı (S&P aynı gün
+BIST kapandıktan sonra kapanır).
+"""
+
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+import numpy as np
+import pandas as pd
+
+from vela.data.symbols import get_symbol
+
+# Kod → (endeks sembolü, ekranda adı). 0: sembolün kendi piyasasının endeksi.
+INDEXES = {
+    0: (None, "Kendi piyasası"),
+    1: ("XU100.IS", "BIST 100"),
+    2: ("^GSPC", "S&P 500"),
+    3: ("^NDX", "NASDAQ-100"),
+    4: ("^GDAXI", "DAX"),
+    5: ("^FTSE", "FTSE 100"),
+    6: ("^N225", "Nikkei 225"),
+}
+MARKET_INDEX = {"BIST": "XU100.IS", "NYSE": "^GSPC", "NASDAQ": "^NDX", "XETRA": "^GDAXI", "LSE": "^FTSE",
+                "TSE": "^N225"}
+DEFAULT_INDEX = "^GSPC"
+
+Loader = Callable[[str, str], pd.DataFrame]
+_LOADER: ContextVar[Loader | None] = ContextVar("vela_relative_loader", default=None)
+
+
+@contextmanager
+def use_loader(loader: Loader) -> Iterator[None]:
+    """Bu blok içinde endeks mumları `loader(sembol, zaman_dilimi)` ile okunur."""
+    token = _LOADER.set(loader)
+    try:
+        yield
+    finally:
+        _LOADER.reset(token)
+
+
+def _info(symbol: str) -> dict:
+    try:
+        return get_symbol(symbol)
+    except KeyError:
+        return {}
+
+
+def index_for(symbol: str | None, code: int) -> str | None:
+    """Kullanılacak endeks sembolü; kod 0 ise sembolün piyasasından (bilinmiyorsa S&P 500)."""
+    if code != int(code) or int(code) not in INDEXES:
+        raise ValueError(f"endeks 0 ile {max(INDEXES)} arasında bir tam sayı olmalıdır.")
+    ticker = INDEXES[int(code)][0]
+    if ticker is not None:
+        return ticker
+    if not symbol:
+        return None
+    return MARKET_INDEX.get(_info(symbol).get("exchange"), DEFAULT_INDEX)
+
+
+def _empty(prices: pd.DataFrame) -> pd.Series:
+    return pd.Series(np.nan, index=prices.index, dtype=float)
+
+
+def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> pd.Series:
+    """Mansfield göreli gücü (%); endeks okunamazsa boş seri."""
+    if window < 1:
+        raise ValueError("window değeri 1'den küçük olamaz.")
+    symbol = prices.attrs.get("symbol")
+    ticker = index_for(symbol, code)
+    loader = _LOADER.get()
+    if ticker is None or loader is None or prices.empty:
+        return _empty(prices)
+    try:
+        bench = loader(ticker, prices.attrs.get("timeframe", "1d"))
+    except Exception:  # endeks indirilemedi: gösterge boş kalır, grafik bozulmaz
+        return _empty(prices)
+    if bench is None or bench.empty or "close" not in bench:
+        return _empty(prices)
+    bench_close = bench["close"].astype(float).dropna().sort_index()
+    zone = _info(symbol).get("timezone") if symbol else None
+    same_zone = zone is not None and zone == _info(ticker).get("timezone")
+    if not same_zone:
+        bench_close = bench_close.shift(1).dropna()  # başka piyasa: aynı günün kapanışı henüz bilinmiyor
+    stock_index, bench_index = pd.DatetimeIndex(prices.index), pd.DatetimeIndex(bench_close.index)
+    if (stock_index.tz is None) != (bench_index.tz is None):  # biri saat dilimli, biri değil: ikisini de yerel tarih yap
+        stock_index = stock_index.tz_localize(None) if stock_index.tz is not None else stock_index
+        bench_index = bench_index.tz_localize(None) if bench_index.tz is not None else bench_index
+    aligned = pd.Series(bench_close.to_numpy(), index=bench_index).reindex(stock_index, method="ffill")
+    ratio = prices["close"].to_numpy(dtype=float) / aligned.where(aligned > 0).to_numpy()
+    ratio = pd.Series(ratio, index=prices.index)
+    return 100 * (ratio / ratio.rolling(window).mean() - 1)

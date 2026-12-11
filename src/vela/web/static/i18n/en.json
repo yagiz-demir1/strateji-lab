@@ -1664,7 +1664,12 @@
     "fast, slow'dan küçük olmalıdır.": "fast must be smaller than slow.",
     "Ultimate osilatörde kısa < orta < uzun olmalıdır.": "In the Ultimate oscillator short < middle < long is required.",
     "offset 0 ile 1 arasında olmalıdır.": "offset must be between 0 and 1.",
-    "sigma 0'dan büyük olmalıdır.": "sigma must be greater than 0."
+    "sigma 0'dan büyük olmalıdır.": "sigma must be greater than 0.",
+    "Endekse göre göreli güç (Mansfield)": "Relative strength vs index (Mansfield)",
+    "Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)": "Index (0 own market, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)",
+    "Ortalama uzunluğu": "Average length",
+    "Göreli güç %": "Relative strength %",
+    "endeks 0 ile 6 arasında bir tam sayı olmalıdır.": "endeks must be a whole number between 0 and 6."
   },
   "scoped": {
     "#ayarlar-tema": {

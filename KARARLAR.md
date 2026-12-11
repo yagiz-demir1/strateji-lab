@@ -1192,3 +1192,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Verim oranı (Pardo'nun walk-forward efficiency'si): testteki yıllık getiri / eğitimde seçilenlerin yıllık getirilerinin ortalaması; 0,5 ve üstü kabul. Eğitim ortalaması yıllık %1'in altındaysa oran anlamsız (sıfıra yakın bölen dev sayı, negatif bölen ters işaret verir): gösterilmez. Eğitimi %75'ten, testi yarıdan kısa dilim atlanır (kısa dilimi yıllıklaştırmak abartır).
 - İki olasılık: al-tut'u en az bu kadar pencerede şansla yenme (her pencere yazı-tura, tek yönlü binom; pencereler az olduğu için kaba) ve test günlerinde Sharpe farkı için eşleştirilmiş blok önyükleme p değeri (G-061'in testi, 1000 örnek).
 - Ayrı sekme açılmadı: walk-forward tarama ızgarasının üstünde çalışır; aynı denemeler tekrar sayılmaz.
+
+
+
+## 2026-12-11 · Endekse göre göreli güç: endeks verisi ve zamanlama (G-231)
+
+- Göstergeye sadece mumlar gelir; endeks mumları istek başına verilen okuyucudan (`relative.use_loader`, `contextvars`) okunur. Neden: gösterge API'si ve formül dili değişmeden ikinci sembol okunabilsin; paralel isteklerde okuyucu karışmasın.
+- Okuyucu şimdilik sadece grafik isteğinde (`/api/indicator`) var. Strateji testinde ve formülde değer boş kalır (hata yok). Sonraki adım: strateji testine de okuyucu vermek.
+- Endeks hisseyle aynı saat dilimindeyse aynı günün kapanışı, değilse bir önceki kapanışı kullanılır (BIST hissesi + S&P 500: S&P aynı gün daha geç kapanır; yoksa geleceğe bakardı).
+- Mansfield biçimi seçildi (oranın kendi ortalamasına göre %): ham oran (ör. 0,03) okunmuyor; 0 çizgisi "endeksten iyi/kötü" demek.

@@ -62,7 +62,7 @@ from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
-from vela.indicators import registry
+from vela.indicators import registry, relative
 from vela.indicators.timeframe import TIMEFRAME_NAMES, higher_indicator, is_higher
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.results import history as results_history
@@ -605,7 +605,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             elif source_timeframe:
                 result_df = higher_indicator(df, source_timeframe, name, **params)
             else:
-                result_df = registry.compute(name, df, **params)
+                # 11.12 (G-231): endekse göre göreli güç endeksin mumlarını aynı yoldan okur.
+                df.attrs.update(symbol=symbol, timeframe=timeframe)
+                with relative.use_loader(lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0])):
+                    result_df = registry.compute(name, df, **params)
         except ValueError as e:
             raise HTTPException(400, str(e))
 

@@ -523,12 +523,14 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Endekse göre göreli güç (ikinci sembolün fiyatı gerekir, G-231).
 
-## [ ] G-231: Endekse göre göreli güç göstergesi (Yağız 11.12)
+## [x] G-231: Endekse göre göreli güç göstergesi (Yağız 11.12)
+
+**Yapan:** Claude.
 
 **Hedef:** Hissenin endekse (ör. XU100, S&P 500) göre göreli gücü grafikte alt panel olarak ve formülde kullanılabilsin.
 
 **Bitme şartı (test):**
-- Göreli güç = hisse kapanışı / endeks kapanışı (aynı günler; endekste olmayan gün önceki endeks değeriyle), isteğe bağlı oran ortalaması
+- Göreli güç (Mansfield) = 100 · (oran / oranın ortalaması − 1), oran = hisse kapanışı / endeks kapanışı; endekste olmayan gün önceki endeks değeriyle; başka saat dilimindeki endeksin önceki kapanışı (`tests/test_goreli_guc.py`)
 - Endeks sayı koduyla seçilir (parametreler sadece sayı); 0 = sembolün kendi piyasasının endeksi
 - Testler gerçek Yahoo'ya gitmez; endeks fiyatı sahte kaynakla verilir; geleceğe bakmama testi geçer
 - Endeks verisi yoksa değer boş, hata yok
