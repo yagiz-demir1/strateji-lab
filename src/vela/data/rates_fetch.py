@@ -14,22 +14,19 @@ Kullanım: `python -m vela.data.rates_fetch` (iş akışı: `.github/workflows/m
 
 import io
 import sys
-import time
-import urllib.request
 from datetime import date
 from pathlib import Path
 from typing import Callable
 
 import pandas as pd
 
+from vela.data import download
 from vela.data.macro_update import HEADERS
 from vela.data.rates import default_rates_dir
 from vela.data.rates_update import change_points, merge_rates, midpoint
 
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
 BIS_URL = "https://stats.bis.org/api/v1/data/WS_CBPOL/D.{area}?format=csv&startPeriod={start}&detail=dataonly"
-TIMEOUT_SECONDS = 60
-ATTEMPTS = 3
 STALE_DAYS = 45  # kaynağın son günü bundan eskiyse seri güncel değil sayılır (yazılmaz)
 LOW, HIGH = -2.0, 150.0  # akıl kontrolü: politika faizi (yüzde) bu aralıkta olmalı
 SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
@@ -41,17 +38,7 @@ SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
 
 def fetch_text(url: str) -> str:
     """Adresin metni; geçici hatada birkaç kez dener."""
-    request = urllib.request.Request(url, headers=HEADERS)
-    last_error: Exception | None = None
-    for attempt in range(ATTEMPTS):
-        try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https adresi)
-                return response.read().decode("utf-8-sig")
-        except OSError as exc:
-            last_error = exc
-            if attempt + 1 < ATTEMPTS:
-                time.sleep(5 * (attempt + 1))
-    raise OSError(f"okunamadı ({ATTEMPTS} deneme): {url}: {last_error}")
+    return download.fetch_text(url, HEADERS)
 
 
 def parse_fred(text: str) -> pd.Series:

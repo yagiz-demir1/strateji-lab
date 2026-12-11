@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from vela.strategies.sandbox import check_code
-from vela.ui.saved_strategies import slugify
+from vela.ui.saved_strategies import decorator_calls, slugify
 from vela.data.atomic import atomic_write_text
 
 DEFAULT_DIR = Path("veri") / "gostergeler"
@@ -32,39 +32,29 @@ def read_header(code: str) -> dict[str, Any]:
 
     Ad yoksa, değerler sabit değilse ya da biçim yanlışsa ValueError.
     """
-    try:
-        tree = ast.parse(code)
-    except SyntaxError as exc:
-        raise ValueError(f"Sözdizimi hatası: satır {exc.lineno}") from None
-    for node in ast.walk(tree):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        for decorator in node.decorator_list:
-            if not (isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Name)
-                    and decorator.func.id == "gosterge"):
-                continue
-            values: dict[str, Any] = {}
-            names = ["ad", "parametreler", "panel", "seviyeler"]
-            for key, value in [*zip(names, decorator.args), *((kw.arg, kw.value) for kw in decorator.keywords)]:
-                try:
-                    values[key] = ast.literal_eval(value)
-                except ValueError:
-                    raise ValueError(f"@gosterge içindeki {key} sabit bir değer olmalı.") from None
-            name = values.get("ad")
-            if not isinstance(name, str) or not name.strip():
-                raise ValueError('@gosterge dekoratöründe ad metin olarak yazılmalı: @gosterge(ad="Göstergenin adı")')
-            panel = values.get("panel", "alt")
-            if panel not in ("alt", "fiyat"):
-                raise ValueError(f"Geçersiz panel: {panel} ('alt' veya 'fiyat' olmalı)")
-            params = values.get("parametreler") or {}
-            if not isinstance(params, dict) or any(
-                    not isinstance(v, (int, float)) or isinstance(v, bool) for v in params.values()):
-                raise ValueError("parametreler {'ad': sayı} biçiminde olmalı.")
-            levels = values.get("seviyeler") or []
-            if not isinstance(levels, (list, tuple)) or any(
-                    not isinstance(v, (int, float)) or isinstance(v, bool) for v in levels):
-                raise ValueError("seviyeler sayı listesi olmalı.")
-            return {"name": name.strip(), "panel": panel, "params": params, "levels": [float(v) for v in levels]}
+    for decorator in decorator_calls(code, "gosterge"):
+        values: dict[str, Any] = {}
+        names = ["ad", "parametreler", "panel", "seviyeler"]
+        for key, value in [*zip(names, decorator.args), *((kw.arg, kw.value) for kw in decorator.keywords)]:
+            try:
+                values[key] = ast.literal_eval(value)
+            except ValueError:
+                raise ValueError(f"@gosterge içindeki {key} sabit bir değer olmalı.") from None
+        name = values.get("ad")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError('@gosterge dekoratöründe ad metin olarak yazılmalı: @gosterge(ad="Göstergenin adı")')
+        panel = values.get("panel", "alt")
+        if panel not in ("alt", "fiyat"):
+            raise ValueError(f"Geçersiz panel: {panel} ('alt' veya 'fiyat' olmalı)")
+        params = values.get("parametreler") or {}
+        if not isinstance(params, dict) or any(
+                not isinstance(v, (int, float)) or isinstance(v, bool) for v in params.values()):
+            raise ValueError("parametreler {'ad': sayı} biçiminde olmalı.")
+        levels = values.get("seviyeler") or []
+        if not isinstance(levels, (list, tuple)) or any(
+                not isinstance(v, (int, float)) or isinstance(v, bool) for v in levels):
+            raise ValueError("seviyeler sayı listesi olmalı.")
+        return {"name": name.strip(), "panel": panel, "params": params, "levels": [float(v) for v in levels]}
     raise ValueError('Kodda @gosterge(ad="...") ile işaretli bir fonksiyon yok.')
 
 
