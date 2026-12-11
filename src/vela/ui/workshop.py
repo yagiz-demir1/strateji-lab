@@ -19,7 +19,7 @@ def trade_list(prices: pd.DataFrame, positions: pd.Series) -> pd.DataFrame:
     if positions.empty:
         return pd.DataFrame(columns=COLUMNS)
 
-    # Gün gün döngü yok (G-230): yön (işaret) değişen günler işlemin açıldığı ve kapandığı günlerdir.
+    # Gün gün döngü yok (G-240): yön (işaret) değişen günler işlemin açıldığı ve kapandığı günlerdir.
     sign = np.sign(positions.fillna(0.0).to_numpy(dtype=float))
     previous = np.concatenate([[0.0], sign[:-1]])
     changed = sign != previous

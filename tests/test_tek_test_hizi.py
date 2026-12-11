@@ -1,4 +1,4 @@
-"""Tek testin üç yan hesabı hızlı ve az bellekli, sonuçları eskisiyle aynı (G-230, Yağız 11.12).
+"""Tek testin üç yan hesabı hızlı ve az bellekli, sonuçları eskisiyle aynı (G-240, Yağız 11.12).
 
 "Test et" 20 yıllık günlük veride ~600 ms sürüyordu; 450 ms'si strateji değil şu üç hesaptı:
 - Sharpe farkı testi (258 ms, geçici ~260 MB bellek): 2000 örneklemin her günü tek tek kopyalanıyordu.

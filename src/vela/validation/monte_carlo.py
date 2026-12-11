@@ -52,7 +52,7 @@ def _simulate(start: np.ndarray, blocks: list[np.ndarray], orders: np.ndarray) -
     """Her sıra için 1'den başlayan sermaye yolunun (sabit başlangıç, sonra sırayla bloklar) en büyük düşüşü ve
     son değeri. Döner: (en büyük düşüşler, son değerler).
 
-    Yollar gün gün kurulmaz (G-230): her bloğun özeti bir kez çıkarılır. Blok başındaki değer S, o ana kadarki
+    Yollar gün gün kurulmaz (G-240): her bloğun özeti bir kez çıkarılır. Blok başındaki değer S, o ana kadarki
     tepe P (P ≥ S) ise blok içindeki en derin nokta min(S × bloğun en düşüğü / P, blok içi düşüş oranı) olur;
     çünkü değer / max(P, S × blok içi tepe) = min(değer / P, değer / (S × blok içi tepe)). İş, gün sayısıyla değil
     blok (işlem) sayısıyla büyür; sıralar CHUNK'lık gruplarla işlenir.

@@ -68,7 +68,7 @@ def sharpe_diff_test(
     starts = rng.integers(0, n, size=(n_boot, k_blocks))
     # Her örneklem art arda (dairesel) bloklardan oluşur; son blok toplam n güne kırpılır. Günleri tek tek
     # kopyalamak yerine (n_boot × n'lik diziler: 20 yılda ~260 MB) blokların toplamı birikimli toplamdan alınır
-    # (G-230): iş ve bellek blok sayısıyla büyür.
+    # (G-240): iş ve bellek blok sayısıyla büyür.
     lengths = np.full(k_blocks, used_block)
     lengths[-1] = n - used_block * (k_blocks - 1)
     ends = starts + lengths[None, :]

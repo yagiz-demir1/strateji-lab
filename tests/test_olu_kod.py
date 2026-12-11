@@ -30,7 +30,7 @@ IZINLI = {
     "vela.data.panel:asof_close": "hizalı tablo yardımcısı (nedensellik altyapısı)",
     # Komut satırı aracı: README ve testler belgeliyor (python -m vela.experiments.run).
     "vela.experiments.run": "deney komut satırı aracı",
-    # Sabitler (G-232): testlerin sözleşme olarak okuduğu listeler.
+    # Sabitler (G-242): testlerin sözleşme olarak okuduğu listeler.
     "vela.research.session:DECISIONS": "aday kararlarının geçerli değerleri (testler bununla denetler)",
     "vela.strategies.rules:INDICATOR_NAMES": "içe aktarma anındaki gösterge listesi (kabul testi G-064)",
 }
@@ -140,7 +140,7 @@ def test_allowlist_has_no_stale_entries():
 
 def test_every_module_constant_is_used():
     """Modülün en üst düzeyindeki BÜYÜK_HARFLİ sabit ve sınıf içindeki süsleyicili özellik (`@property`) de kodda
-    kullanılmalı (G-232): tanımı dışında hiçbir yerde geçmeyen ad ölüdür."""
+    kullanılmalı (G-242): tanımı dışında hiçbir yerde geçmeyen ad ölüdür."""
     mods = _modules()
     trees = {name: ast.parse(path.read_text(encoding="utf-8")) for name, path in mods.items()}
     used = {}
@@ -174,7 +174,7 @@ def test_every_module_constant_is_used():
 
 def test_every_javascript_export_is_used():
     """Arayüz modüllerinin dışa açtığı (`export`) her ad kendi dosyasında, başka bir modülde, index.html'de ya da
-    JS testlerinde (`tests/js`) kullanılmalı (G-232)."""
+    JS testlerinde (`tests/js`) kullanılmalı (G-242)."""
     files = {path.name: path.read_text(encoding="utf-8") for path in sorted(JS.glob("*.js"))}
     others = (JS.parent / "index.html").read_text(encoding="utf-8") + "\n".join(
         path.read_text(encoding="utf-8") for path in sorted((ROOT / "tests" / "js").glob("*.mjs")))

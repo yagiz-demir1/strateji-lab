@@ -1,4 +1,4 @@
-"""Parametre taramasının kayan pencere hesabı toplu yapılır, sonuç aynı kalır (G-231, Yağız 11.12).
+"""Parametre taramasının kayan pencere hesabı toplu yapılır, sonuç aynı kalır (G-241, Yağız 11.12).
 
 Eskiden her pencere × her kombinasyon için ayrı bir pandas Sharpe hesabı yapılıyordu (36 kombinasyon × 17 pencere =
 612 çağrı, taramanın süresinin ~2/3'ü). Yeni hesap kombinasyonların günlük getirilerini tek tabloda tutar ve her

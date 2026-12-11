@@ -18,7 +18,7 @@ def _window_sharpes(equities: list[pd.Series], index: pd.DatetimeIndex, windows:
                     risk_free: pd.Series | None) -> list[np.ndarray]:
     """Her pencere için bütün adayların Sharpe'ı (`metrics.basic.sharpe` ile aynı tanım; tanımsız → 0).
 
-    Adayların günlük getirileri tek tabloda tutulur ve pencere başına bir kez hesaplanır (G-231); eskiden her
+    Adayların günlük getirileri tek tabloda tutulur ve pencere başına bir kez hesaplanır (G-241); eskiden her
     pencere × her aday için ayrı pandas hesabı yapılıyordu. Getirisinde sonsuz/boş gün olan aday ve ardışık
     günlerden oluşmayan pencere için `sharpe()` çağrılır (sonuç aynı kalsın diye).
     """

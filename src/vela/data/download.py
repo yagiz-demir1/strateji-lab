@@ -1,4 +1,4 @@
-"""Sabit bir https adresinden metin indirme: geçici hatada birkaç kez dener (G-232).
+"""Sabit bir https adresinden metin indirme: geçici hatada birkaç kez dener (G-242).
 
 Faiz (`rates_fetch`), makro (`macro_update`) ve takvim (`calendar_fetch`) güncellemeleri kullanır; eskiden aynı
 döngü üçünde de kopyaydı. Bu modüller GitHub iş akışlarında çalışır; program açıkken çağrılmaz.

@@ -3273,7 +3273,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Kod denetimi (`check_code`), bellek/zaman sınırlarının değerleri, uygulama açılışı.
 
-## [x] G-230: Tek testi hızlandırmak: Sharpe farkı testi, Monte Carlo ve işlem listesi (Yağız 11.12)
+## [x] G-240: Tek testi hızlandırmak: Sharpe farkı testi, Monte Carlo ve işlem listesi (Yağız 11.12)
 
 **Hedef:** "Test et" 20 yıllık günlük veride ~600 ms sürüyordu; 450 ms'si strateji değil üç yan hesaptı (Sharpe farkı testi 258 ms ve geçici ~260 MB bellek, Monte Carlo 167 ms, işlem listesi 25 ms). Üçü gün gün değil blok özetleriyle hesaplansın; sonuçlar aynı kalsın.
 
@@ -4044,7 +4044,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Benzer şirket karşılaştırması (sonraki görev); finansal verinin strateji formülünde kullanılması; marj trendi grafiği.
 
-## [x] G-231: Parametre taramasını hızlandırmak: kayan pencere Sharpe'ları toplu (Yağız 11.12)
+## [x] G-241: Parametre taramasını hızlandırmak: kayan pencere Sharpe'ları toplu (Yağız 11.12)
 
 **Hedef:** Taramada her pencere × her kombinasyon için ayrı pandas Sharpe hesabı yapılıyordu (36 kombinasyon × 17 pencere = 612 çağrı, sürenin ~2/3'ü). Kombinasyonların getirileri tek tabloda tutulsun, pencere başına bir kez hesaplansın; seçilen parametreler ve getiriler aynı kalsın.
 
@@ -4056,7 +4056,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Kombinasyon başına backtest ve metrikler, deflated Sharpe, sağlamlık haritası, arayüz.
 
-## [x] G-232: Küçük artıklar: kullanılmayan sabitler, dışa açık JS adları, üç kopya kod (Yağız 11.12)
+## [x] G-242: Küçük artıklar: kullanılmayan sabitler, dışa açık JS adları, üç kopya kod (Yağız 11.12)
 
 **Hedef:** Ölü kod bekçisi sabitleri, `@property`'leri ve JS `export`'larını da denetlesin; bulduğu artıklar silinsin; üç yerde kopya olan kod tek yerde dursun.
 
@@ -4069,7 +4069,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Davranış değişikliği; `kur.bat` kurulum yolu ve Gemini ajanı dosyaları (Yağız 11.12: şimdilik kalsın).
 
-## [x] G-233: Biten görevleri `BACKLOG.md`'den arşive taşımak (Yağız 11.12)
+## [x] G-243: Biten görevleri `BACKLOG.md`'den arşive taşımak (Yağız 11.12)
 
 **Hedef:** `BACKLOG.md` 104 KB'tı ve 68 görevi bitmişti; her çalışmanın başında baştan okunuyordu. Biten 65 görev aynı sırayla `BACKLOG_ARSIV.md`'nin sonuna taşındı (104 KB → 14 KB). Açık alt maddesi olan görevler, başlıklar ve taslaklar yerinde kaldı.
 

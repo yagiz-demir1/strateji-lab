@@ -1,4 +1,4 @@
-"""Tek indirme yardımcısı (G-232): faiz, makro ve takvim güncellemeleri aynı yeniden deneme kodunu kullanır.
+"""Tek indirme yardımcısı (G-242): faiz, makro ve takvim güncellemeleri aynı yeniden deneme kodunu kullanır.
 
 Eskiden aynı 10 satır üç modülde kopyaydı (`rates_fetch`, `macro_update`, `calendar_fetch`). Ağa çıkılmaz.
 """
