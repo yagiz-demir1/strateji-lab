@@ -26,8 +26,8 @@ from vela.research.evaluate import evaluate_candidate, portfolio_weights
 from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import (FX_SYMBOLS, Assumptions, allowed_positions, cost_note, effective_cost, limited_positions,
-                                  measure_currency, measured, portfolio_cost, symbol_currency, usd_window)
+from vela.web.assumptions import (FX_SYMBOLS, Assumptions, allowed_positions, cost_note, effective_cost,
+                                  limited_positions, measure_currency, measured, portfolio_cost, symbol_currency, usd_window)
 from vela.web.history_api import remember
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from vela.web.real_returns import inflation_between, real_return
@@ -190,10 +190,13 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
                 series, short_note = allowed_positions(series, symbol, body.assumptions)
                 raw_positions[symbol] = allowed_positions(raw_positions[symbol], symbol, body.assumptions)[0]
-                # G-169: tavan/taban (seçiliyse) yerel fiyatla; risk kurallarından sonra.
-                series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
+                # G-169: tavan/taban (seçiliyse) yerel fiyatla; risk kurallarından sonra. Portföy özeti "ertesi gün
+                # açılışı"nda ertesi kapanıştan dolar: kilidi ayrı ölçülür (sembol satırı açılıştan).
+                summary_series = limited_positions(series, development[symbol], symbol, body.assumptions,
+                                                   portfolio=True)[0]
                 raw_positions[symbol] = limited_positions(raw_positions[symbol], development[symbol], symbol,
-                                                          body.assumptions)[0]
+                                                          body.assumptions, portfolio=True)[0]
+                series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
                 row = symbol_row(symbol, close, series, effective_cost(symbol, body.cost_bps, body.assumptions),
                                  options, risk_free, None)
             except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
@@ -210,14 +213,14 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 row["real_total_return"] = real_return(row["total_return"], info["inflation"])
                 row["bench_real_total_return"] = real_return(row["bench_total_return"], info["inflation"])
             rows.append(row)
-            positions[symbol] = series  # portföy özeti de kısıtlı pozisyonlarla
+            positions[symbol] = summary_series  # portföy özeti de kısıtlı pozisyonlarla
             if short_note:
                 blocked.append(symbol)
             if limit_note:
                 locked.append(symbol)
             if window_note:
                 late_fx.append((FX_SYMBOLS[symbol_currency(symbol)][0], window.index[0]))
-                development[symbol], positions[symbol] = window, series.loc[window.index]
+                development[symbol], positions[symbol] = window, summary_series.loc[window.index]
             measured_frames[symbol] = development[symbol].assign(close=close)
             notes += [f"{symbol}: {text}" for text in symbol_notes if "açılış fiyatı yoktu" in text]
             notes += [text for text in symbol_notes if "faiz verisi" in text and text not in notes]  # para başına bir kez

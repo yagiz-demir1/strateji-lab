@@ -786,6 +786,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             return run_backtest(close, series, cost_bps=cost_bps, **options)["equity"]
 
         positions, equity, halted = limit_drawdown(positions, backtest_equity, body.risk)
+        if halted:  # G-169: durdurma satışı da tabanda kilitli günde olmaz; ertesi güne kalır
+            relimited, _ = limited_positions(positions, local_prices, body.symbol, body.assumptions)
+            if not relimited.equals(positions):
+                positions, equity = relimited, backtest_equity(relimited)
         notes += risk_notes(body.risk, risk_info, halted)
         benchmark = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(positions),

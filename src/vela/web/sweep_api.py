@@ -95,6 +95,7 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
 
         try:
             # USD ölçümünde dönem kurun ilk gününden başlar (gerçek veri 06.12); tarama bu dönemde yapılır.
+            local_development = development  # tavan/taban kilidi kırpılmamış yerel fiyatla (ilk günün önceki kapanışı)
             development, window_note = usd_window(development, body.symbol, body.assumptions, read_daily)
             result = run_grid(body.code, development, combos)
             close, options, risk_free, notes = measured(development, body.symbol, body.assumptions, read_daily)
@@ -112,7 +113,7 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 combo["positions"], short_note = allowed_positions(combo["positions"], body.symbol, body.assumptions)
                 if short_note and not short_notes:
                     short_notes.append(short_note)
-                combo["positions"], limit_note = limited_positions(combo["positions"], development, body.symbol,
+                combo["positions"], limit_note = limited_positions(combo["positions"], local_development, body.symbol,
                                                                    body.assumptions)  # G-169: tavan/taban
                 if limit_note:
                     locked += 1

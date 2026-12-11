@@ -1105,7 +1105,7 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 
 - **Karar:** BIST hisselerinde kapanış %9,5 ve üstü yükselmiş ve günün en yükseğindeyse alım, %9,5 ve üstü düşmüş ve günün en düşüğündeyse satım o gün yapılmaz; pozisyon önceki hâlinde kalır, ertesi gün hedefe yeniden gidilir. "next_open"da aynı kural işlemin yapılacağı açılışa uygulanır. Risk kurallarından sonra uygulanır (zarar kes satışı da tabanda dolmaz). Ekranın varsayılanı açık, sunucunun varsayılanı eski davranış.
 - **Neden:** Gerçek veride (BIST 100, 2000–2026) günlük değişimler %9,5–10'da yığılıyor (sınır); tavan kapanışı günlerin %0,55'i, 2020–2023'te %1–2,3'ü. Motor bunu bilmeyince sert yükselişi kovalayan stratejiler gerçekte dolmayan alımlarla iyi görünüyordu: yıllık getiri 20 günlük kırılımda ortalama −0,7 puan, sert yükseliş takibinde −1,9 puan (en kötü sembolde −25) değişti; 50/200 ortalama kesişiminde etki yok.
-- **Sınır:** Fiyatlar düzeltilmiş olduğu için sınır tam %10 değil, %9,5 eşiği kullanılır; temettü günlerinde sapabilir. Tavanda kısmi dolum ve seans içi sınır dokunuşları modellenmez. Kağıt işlem ve alarmlar kapsam dışı.
+- **Sınır:** Fiyatlar düzeltilmiş olduğu için sınır tam %10 değil, %9,5 eşiği kullanılır; temettü günlerinde sapabilir. Tavanda kısmi dolum ve seans içi sınır dokunuşları modellenmez. Portföy hesabı "ertesi gün açılışı"nda ertesi kapanıştan dolduğu için kilidi ertesi kapanışa bakar. Tek testte düşüş durdurmasının satışı da kurala uyar; toplu/karma portföy düşüş durdurmasında uygulanmaz. Kağıt işlem ve alarmlar kapsam dışı.
 
 ## 2026-12-11 · Toplu Yahoo indirmesi yapılmadı; zamanlanmış işler dış saatle başlar
 

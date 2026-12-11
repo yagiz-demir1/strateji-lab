@@ -108,31 +108,32 @@ LIMIT_MOVE = 0.095
 def has_price_limits(symbol: str) -> bool:
     """Bu piyasada günlük tavan/taban sınırı var mı (BIST hissesi)?"""
     market = _market(symbol)
-    return market is not None and market[:2] in PRICE_LIMIT_MARKETS
+    if market is None:  # katalogda yok: BIST hissesi soneki (endeksler XU… ile başlar)
+        return symbol.upper().endswith(".IS") and not symbol.upper().startswith("XU")
+    return market[:2] in PRICE_LIMIT_MARKETS
 
 
 def locked_days(prices: pd.DataFrame, execution: str = "close") -> tuple[pd.Series, pd.Series]:
     """Her sinyal günü için (alım kilitli, satım kilitli) bool serileri.
 
-    "close": sinyal günü kapanışı tavanda/tabanda mı. "next_open": ertesi günün açılışı tavanda/tabanda mı
-    (son gün için ertesi gün yok: kilitli değil). Önceki kapanışı olmayan ilk gün kilitli sayılmaz.
+    "close": sinyal günü kapanışı tavanda/tabanda mı. "next_open": ertesi günün açılışı tavanda/tabanda mı.
+    "next_close": ertesi günün kapanışı (portföy hesabı "ertesi gün açılışı"nda pozisyonu bir gün geciktirip
+    kapanıştan doldurur, `portfolio_measure.lag_for_execution`). Son gün için ertesi gün yok: kilitli değil.
+    Önceki kapanışı olmayan ilk gün ve açılışı eksik (0 ya da boş) gün kilitli sayılmaz.
     """
+    if execution not in ("close", "next_open", "next_close"):
+        raise ValueError(f"Bilinmeyen execution yöntemi: {execution}")
     close = prices["close"].astype(float)
     prev_close = close.shift(1)
-    if execution == "next_open":
-        price = prices["open"].astype(float)
-        top, bottom = prices["high"].astype(float), prices["low"].astype(float)
-    elif execution == "close":
-        price = close
-        top, bottom = prices["high"].astype(float), prices["low"].astype(float)
-    else:
-        raise ValueError(f"Bilinmeyen execution yöntemi: {execution}")
+    price = prices["open"].astype(float) if execution == "next_open" else close
+    top, bottom = prices["high"].astype(float), prices["low"].astype(float)
+    price = price.where(price > 0)  # eksik açılış ölçümde önceki kapanışla doldurulur: kilit sayılmaz
     move = price / prev_close - 1.0
     at_top = (price - top).abs() <= 1e-9 * price.abs().clip(lower=1.0)
     at_bottom = (price - bottom).abs() <= 1e-9 * price.abs().clip(lower=1.0)
     up = ((move >= LIMIT_MOVE) & at_top).fillna(False)
     down = ((move <= -LIMIT_MOVE) & at_bottom).fillna(False)
-    if execution == "next_open":
+    if execution in ("next_open", "next_close"):
         up = up.shift(-1, fill_value=False)
         down = down.shift(-1, fill_value=False)
     return up.astype(bool), down.astype(bool)
@@ -168,7 +169,7 @@ def restrict_price_limits(positions: pd.Series, prices: pd.DataFrame, symbol: st
     if blocked == 0:
         return positions, None
     note = (f"{symbol}: tavan/taban kuralı: kapanışı tavanda olan günde alım, tabanda olan günde satım yapılamadı "
-            f"({blocked} gün); işlem ertesi güne kaldı.") if execution == "close" else (
+            f"({blocked} gün); işlem ertesi güne kaldı.") if execution != "next_open" else (
         f"{symbol}: tavan/taban kuralı: açılışı tavanda olan günde alım, tabanda olan günde satım yapılamadı "
         f"({blocked} gün); işlem ertesi güne kaldı.")
     return limited, note

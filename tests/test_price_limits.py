@@ -195,3 +195,33 @@ def test_portfolio_summary_applies_limits(client):
         return response.json()["summary"]["portfolio"]["total_return"]
 
     assert total(limits="market") != pytest.approx(total())
+
+
+def test_next_close_and_missing_open():
+    prices = candles([
+        (100, 101, 99, 100),
+        (0, 101, 0, 100),        # eksik açılış (eski BIST): açılışta kilit sayılmaz
+        (100, 110, 100, 110),   # kapanış tavanda
+        (110, 111, 109, 110),
+    ])
+    up, down = locked_days(prices, "next_open")
+    assert not up.any() and not down.any()
+    # portföy hesabı "ertesi gün açılışı"nda ertesi kapanıştan dolar: 1. günün sinyali 2. günün kapanışında
+    up, down = locked_days(prices, "next_close")
+    assert up.tolist() == [False, True, False, False] and not down.any()
+
+
+def test_portfolio_flag_uses_next_close():
+    from vela.web.assumptions import limited_positions
+    prices = candles([(100, 101, 99, 100), (100, 101, 99, 100), (100, 110, 100, 110), (110, 111, 109, 110)])
+    target = pd.Series([0, 1, 1, 1], index=prices.index, dtype=float)
+    rules = Assumptions(limits="market", execution="next_open")
+    lagged, note = limited_positions(target, prices, "GARAN.IS", rules, portfolio=True)
+    assert lagged.tolist() == [0, 0, 1, 1] and note
+    opened, none = limited_positions(target, prices, "GARAN.IS", rules)  # 2. günün açılışı tavanda değil
+    assert opened.equals(target) and none is None
+
+
+def test_unlisted_bist_stock_still_has_limits():
+    assert has_price_limits("YENIHISSE.IS")
+    assert not has_price_limits("XUYENI.IS")

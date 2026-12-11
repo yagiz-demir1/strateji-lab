@@ -31,8 +31,8 @@ from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measured, portfolio_cost,
-                                  usd_window)
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measured,
+                                  portfolio_cost, usd_window)
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
@@ -180,7 +180,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                     continue
                 series, short_note = allowed_positions(series.loc[measured_frames[symbol].index], symbol,
                                                        body.assumptions)
-                series, limit_note = limited_positions(series, own[symbol], symbol, body.assumptions)  # G-169
+                series, limit_note = limited_positions(series, own[symbol], symbol, body.assumptions,
+                                                       portfolio=True)  # G-169
                 if short_note:
                     blocked.add(symbol)
                 if limit_note:

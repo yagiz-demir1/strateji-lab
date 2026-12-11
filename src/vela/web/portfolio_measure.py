@@ -14,8 +14,8 @@ import pandas as pd
 from vela.data.cash import cash_series
 from vela.engine.portfolio import align_closes
 from vela.research.evaluate import evaluate_candidate
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measure_currency, measured,
-                                  portfolio_cost, symbol_currency, usd_per_unit, usd_window)
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measure_currency,
+                                  measured, portfolio_cost, symbol_currency, usd_per_unit, usd_window)
 from vela.web.real_returns import inflation_between, real_return
 
 ALT_KEYS = ("metrics", "benchmark", "stats", "windows", "cost")  # karşılaştırma hesabından saklananlar (eğriler hariç)
@@ -90,7 +90,8 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         kept[symbol], short_note = allowed_positions(series.loc[frame.index], symbol, assumptions)
         if short_note:
             blocked += 1
-        kept[symbol], limit_note = limited_positions(kept[symbol], frames[symbol], symbol, assumptions)  # G-169
+        kept[symbol], limit_note = limited_positions(kept[symbol], frames[symbol], symbol, assumptions,
+                                                     portfolio=True)  # G-169
         if limit_note:
             locked += 1
     if not measured_frames:
