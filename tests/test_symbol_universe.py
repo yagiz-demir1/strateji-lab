@@ -124,6 +124,7 @@ NEW_LISTS = {  # etiket: (en az, en çok, kod eki, para, saat dilimi, borsalar)
     "BIST100": (100, 100, ".IS", "TRY", "Europe/Istanbul", {"BIST"}),
     "MDAX": (50, 50, ".DE", "EUR", "Europe/Berlin", {"XETRA"}),
     "SP100": (100, 103, "", "USD", "America/New_York", {"NYSE", "NASDAQ"}),
+    "SP500": (500, 510, "", "USD", "America/New_York", {"NYSE", "NASDAQ"}),  # G-361 (11.12)
     "FTSE100": (100, 101, ".L", "GBP", "Europe/London", {"LSE"}),
     "N225": (225, 225, ".T", "JPY", "Asia/Tokyo", {"TSE"}),
 }
@@ -141,13 +142,14 @@ def test_new_index_lists_counts_and_conventions():
             assert row["sector"] not in ("", "Diğer"), symbol
     assert set(select_symbols(index="BIST30")) <= set(select_symbols(index="BIST100"))
     assert not set(select_symbols(index="MDAX")) & set(select_symbols(index="DAX40"))
-    assert df.loc["AAPL", "indices"] == ["NASDAQ100", "SP100"]  # iki listede olan şirket tek satır
+    assert df.loc["AAPL", "indices"] == ["NASDAQ100", "SP100", "SP500"]  # birden çok listede olan şirket tek satır
     assert {"BRK-B", "BT-A.L", "285A.T", "7203.T", "HALKB.IS", "LHA.DE"} <= set(df.index)
 
 
 def test_source_note_has_the_new_lists_and_counts():
     text = SOURCE_NOTE.read_text(encoding="utf-8")
     for label, tag, unit in (("BIST 100", "BIST100", "pay"), ("MDAX", "MDAX", "pay"), ("FTSE 100", "FTSE100", "pay"),
-                             ("S&P 100", "SP100", "menkul kıymet"), ("Nikkei 225", "N225", "pay")):
+                             ("S&P 100", "SP100", "menkul kıymet"), ("S&P 500", "SP500", "menkul kıymet"),
+                             ("Nikkei 225", "N225", "pay")):
         assert f"{label} = {len(select_symbols(index=tag))} {unit}" in text
     assert "peni" in text  # Londra fiyatlarının birimi yazılı

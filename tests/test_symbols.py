@@ -53,13 +53,17 @@ def test_select_symbols():
     assert "GC=F" in emtia
 
     # Grup süzgeci
-    nasdaq_group = select_symbols(group="nasdaq")
-    assert nasdaq_group == select_symbols(index="NASDAQ100")  # NASDAQ grubunda sadece NASDAQ-100 kıymetleri
-    assert set(select_symbols(group="nyse")) == set(select_symbols(index="SP100")) - set(nasdaq_group)  # 07.12
+    # G-362 (11.12): endeksten çıkmış eski üyeler katalogda etiketsiz satırdır; hiçbir listede görünmez.
+    catalog = load_symbols()
+    former = set(catalog[(catalog["asset_class"] == "hisse") & (catalog["indices"].map(len) == 0)]["symbol"])
+    nasdaq_group = [s for s in select_symbols(group="nasdaq") if s not in former]
+    assert nasdaq_group == select_symbols(index="NASDAQ100")  # NASDAQ grubunda (eski üyeler dışında) NASDAQ-100
+    us = set(select_symbols(index="SP100")) | set(select_symbols(index="SP500"))
+    assert set(select_symbols(group="nyse")) - former == us - set(nasdaq_group)  # 07.12; S&P 500 11.12
     assert "AAPL" in nasdaq_group
 
     # Borsa süzgeci (DAX ve MDAX hisseleri + ^GDAXI ve ^MDAXI endeksleri; MDAX 07.12'de eklendi)
-    dax_exchange = select_symbols(exchange="XETRA")
+    dax_exchange = [s for s in select_symbols(exchange="XETRA") if s not in former]  # G-362: eski DAX üyeleri hariç
     assert len(dax_exchange) == len(select_symbols(index="DAX40")) + len(select_symbols(index="MDAX")) + 2 == 92
     assert {"^GDAXI", "^MDAXI"} <= set(dax_exchange)
     assert "^GDAXI" in dax_exchange
