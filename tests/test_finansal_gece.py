@@ -49,7 +49,7 @@ def test_patient_fetch_retries_then_answers(monkeypatch):
     assert gece.patient_fetch({"companyCode": "THYAO"}, tries=3, wait=waits.append) == {"ok": True, "value": []}
     assert tries == [gece.TIMEOUT] * 3 and waits == [5, 10]
     tries.clear()
-    with pytest.raises(TimeoutError):
+    with pytest.raises(http.client.IncompleteRead):  # son denemenin hatası
         gece.patient_fetch({"companyCode": "THYAO"}, tries=2, wait=waits.append)
 
 
