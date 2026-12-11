@@ -33,11 +33,12 @@ from pathlib import Path
 import pandas as pd
 
 from vela.causal import chain, forward, sectors, trials
+from vela.data.external import MACRO_KINDS
 
 MAX_COUNT = 5
 MAX_LAG = 20
 MAX_MECHANISM = 500
-EXTERNAL_PREFIXES = ("faiz:", "enflasyon:", "reel:")
+EXTERNAL_PREFIXES = ("faiz:", "enflasyon:", "reel:", *(f"{kind}:" for kind in MACRO_KINDS))  # makro: G-370
 NON_STOCK = {"endeks": "Endeksler", "emtia": "Emtialar", "doviz": "Döviz", "tahvil": "Tahvil getirileri"}
 JSON_BLOCK = re.compile(r"```[ \t]*(?:json)?[ \t]*\n?(.*?)```", re.S | re.I)
 CONTAMINATION = ("Model geçmiş piyasayı eğitiminden biliyor olabilir: geçmişteki sonuç ezberden gelmiş olabilir. "
@@ -355,6 +356,11 @@ def normalize(item: dict, allowed: set[str] | None = None, stock_columns: set[st
                 raise ValueError(f"{role}: endeksten arındırma sadece kapanış sütunlarında")
         spec_steps.append({"column": step_column, "direction": check_direction(raw.get("direction"), role),
                            "lag": [int(lag[0]), int(lag[1])], "market": market, "threshold": 0.0})
+        tail = raw.get("tail")
+        if tail is not None:  # G-370: büyük hareket; anahtar sadece verilince yazılır (eski tariflerin anahtarı aynı)
+            if isinstance(tail, bool) or not isinstance(tail, (int, float)) or not 0.01 <= tail <= 0.5:
+                raise ValueError(f"{role}: büyük hareket dilimi (tail) 0,01–0,5 olmalı ({tail!r})")
+            spec_steps[-1]["tail"] = float(tail)
     return {"spec": {"cause": spec_cause, "steps": spec_steps}, "mechanism": mechanism[:MAX_MECHANISM]}
 
 

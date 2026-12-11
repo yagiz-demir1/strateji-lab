@@ -1787,7 +1787,20 @@
     "Ortalama uzunluğu": "Average length",
     "Göreli güç %": "Relative strength %",
     "endeks 0 ile 6 arasında bir tam sayı olmalıdır.": "endeks must be a whole number between 0 and 6.",
-    "Göreli güçte başka zaman dilimi henüz seçilemiyor.": "Another timeframe cannot be chosen yet for relative strength."
+    "Göreli güçte başka zaman dilimi henüz seçilemiyor.": "Another timeframe cannot be chosen yet for relative strength.",
+    "Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı": "Market view: overview (indices, currencies, commodities, rates), sector explorer and screener",
+    "Sektör gezgini": "Sector explorer",
+    "Ülke seç, endeksleri ve sektörleri gör, sektördeki şirketleri listele": "Pick a country, see its indices and sectors, list the companies in a sector",
+    "Ülke seç; endeks seçersen sektörler o endeksin şirketleriyle sayılır. Sektör seçince şirketler listelenir; satıra tıklayınca grafiği açılır.": "Pick a country; if you pick an index, sectors are counted with that index's companies. Pick a sector to list its companies; click a row to open its chart.",
+    "Sektörler": "Sectors",
+    "Şirketler": "Companies",
+    "Şirket ara": "Search company",
+    "Sektör": "Sector",
+    "Almanya": "Germany",
+    "İngiltere": "UK",
+    "Bu seçimde şirket yok.": "No companies in this selection.",
+    "Dow Jones Sanayi": "Dow Jones Industrial",
+    "Russell 2000 (ABD küçük şirketler)": "Russell 2000 (US small caps)"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2043,6 +2056,7 @@
     "{} ölçümü {} sembolde kurun başladığı günden başladı; önceki günler çevrilemez.": "{1} reporting started on the first day of the exchange rate for {2} symbols; earlier days cannot be converted.",
     "Durum en fazla {} sembolde gösterilir ({}: {}).": "Status is shown for at most {1} symbols ({2}: {3}).",
     "Hiçbir strateji test edilemedi: {}": "No strategy could be tested: {1}",
+    "{} geçmiş üyelerle test edildi. {} eski üyenin fiyatı bulunamadı ({}); bunlar çoğunlukla batan ya da satın alınan şirketler. Sonuç hâlâ biraz iyimser olabilir (S&P 500 ölçümünde geçmiş üyelerle yıllık %11,6, gerçek eşit ağırlıklı fonda %9,7).": "{1} was tested with its historical members. No prices were found for {2} former members ({3}); these are mostly companies that went bust or were acquired. The result may still be somewhat optimistic (in the S&P 500 measurement: 11.6% a year with historical members, 9.7% for the real equal-weight fund).",
     "{} üyelik geçmişi {}'den beri kayıtlı; öncesi için bugünkü üyeler kullanıldı (hayatta kalma yanılgısı: endeksten düşen ya da batan şirketler testte yok). Ölçüm: S&P 500'de 2006–2025 testinde bugünkü üyeler, o gün endekste olanlara göre yılda ~5–7 puan fazla getiri ve ~0,2 fazla Sharpe gösterdi; strateji ile al-tut farkı da ~2 puan saptı. Bu sonuç büyük olasılıkla olduğundan iyi.": "{1} membership history is recorded since {2}; today's members were used before that (survivorship bias: companies that left the index or went bust are not in the test). Measured: on the S&P 500 in 2006–2025, today's members showed ~5–7 points more return per year and ~0.2 more Sharpe than the members of the day; the strategy vs buy & hold difference was also off by ~2 points. This result is most likely better than reality.",
     "Azami düşüş sınırı (%{}) {} tarihinde aşıldı; o günden sonra işlem yapılmadı.": "The maximum drawdown limit ({1}%) was breached on {2}; no trades were made after that day.",
     "Kayıtlı strateji bulunamadı: {}": "Saved strategy not found: {1}",
@@ -2363,6 +2377,8 @@
     "{} bir hisse değil: finansal oranlar (fk() …) boş, koşul sağlanmaz.": "{1} is not a stock: financial ratios (fk() …) are empty, conditions are not met.",
     "İşlem maliyeti piyasaya göre: {}; hacme göre kayma sadece hisselerde.": "Trading cost by market: {1}; volume-based slippage applies to stocks only.",
     "İşlem maliyeti piyasaya ve hacme göre: {}, ortalama {} bps (en az {}, en çok {}); az işlem gören günlerde kayma yüksek.": "Trading cost by market and volume: {1}, average {2} bps (min {3}, max {4}); slippage is higher on thinly traded days.",
-    "İşlem maliyeti piyasaya ve hacme göre: sembol başına ortalama {}–{} bps; {} sembolde düşük hacim yüzünden kayma piyasa değerinin üstünde.": "Trading cost by market and volume: average {1}–{2} bps per symbol; in {3} symbols slippage is above the market value because of low volume."
+    "İşlem maliyeti piyasaya ve hacme göre: sembol başına ortalama {}–{} bps; {} sembolde düşük hacim yüzünden kayma piyasa değerinin üstünde.": "Trading cost by market and volume: average {1}–{2} bps per symbol; in {3} symbols slippage is above the market value because of low volume.",
+    "{} şirket": "{1} companies",
+    "Gezgin yüklenemedi: {}": "Explorer could not be loaded: {1}"
   }
 }

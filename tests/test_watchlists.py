@@ -23,8 +23,10 @@ def test_load_watchlists_initially_only_builtin(temp_watchlist_file):
     assert "Emtia" in wl
     # 07.12: yeni endeks listeleri de hazır liste (tarama, toplu test ve araştırmada evren olarak seçilebilir).
     # İlk dört liste yerinde kalır (G-083 kabul testi), yeniler arkasına eklenir.
-    assert list(wl)[:9] == ["BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "FTSE100", "N225"]
+    assert list(wl)[:10] == ["BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "SP500", "FTSE100",
+                             "N225"]  # S&P 500: G-361 (11.12)
     assert (len(wl["BIST100"]), len(wl["MDAX"]), len(wl["N225"])) == (100, 50, 225)
+    assert 500 <= len(wl["SP500"]) <= 510
 
 
 def test_save_and_load_watchlist(temp_watchlist_file, monkeypatch):

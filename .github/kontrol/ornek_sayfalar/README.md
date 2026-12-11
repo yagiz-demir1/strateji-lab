@@ -32,3 +32,7 @@ işaretlemeyle yeniden kuruldu. İçerik o günkü gerçek listedir; okunmayan s
 
 Bir kaynağın sayfa biçimi değişirse haftalık iş akışı kırmızı olur. O zaman yeni sayfa buraya aynı şekilde
 kısaltılarak konur ve okuyucu (`endeks_guncelle.py`) güncellenir.
+
+11.12.2026 (G-361): `wikipedia_sp500.html`, https://en.wikipedia.org/wiki/List_of_S%26P_500_companies (CC BY-SA 4.0).
+GitHub'ın sunucusunda indirilen sayfadan (vela-veri `olcum/uyelik/sp500.html`) okunan kod, ad ve GICS sektörüyle
+aynı işaretlemede yeniden kuruldu; diğer sütunlar yok.
