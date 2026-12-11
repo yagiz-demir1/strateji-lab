@@ -669,13 +669,12 @@
     "Hüküm için en az 63 iş günü (≈3 ay) gerekir; daha kısa kayıtta getiriler şanstan ayırt edilemez.": "A verdict needs at least 63 trading days (≈3 months); with a shorter record returns cannot be told apart from chance.",
     "Fark: strateji getirisi − aynı sembolleri alıp tutmak. Aralık %95 güvenle; aynı anda değerlendirilen satır sayısı arttıkça genişler (şansla 'iyi' çıkmasın diye).": "Difference: strategy return − buying and holding the same symbols. Interval at 95% confidence; it widens as more rows are judged at once (so that none looks 'better' by chance).",
     "İsabet: pozisyonda geçen günlerin kaçında kazandırdığı. Yarı yarıya civarı yazı turadan farksızdır.": "Hit rate: share of days in a position that made money. Around one half is no better than a coin flip.",
-    "Kağıt işlemlerde maliyet düşülür; GitHub'daki sabit stratejilerde düşülmez.": "Costs are deducted for paper trades, not for the fixed strategies on GitHub."
+    "Kağıt işlemlerde maliyet düşülür; GitHub'daki sabit stratejilerde düşülmez.": "Costs are deducted for paper trades, not for the fixed strategies on GitHub.",
     "Başlık": "Headline",
     "Başlıklar": "Headlines",
     "Başlıkta ara": "Search headlines",
     "Başlıkta ara…": "Search headlines…",
     "Gizli arşiv (anahtar varsa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur": "Reads the private archive (if a key is set), central banks and KAP/NSM company filings (every 30 minutes)",
-    "Kaynak": "Source",
     "Merkez bankası duyuruları ve şirket bildirimleri (KAP, SEC, NSM): başlık, kaynak ve zaman": "Central bank announcements and company filings (KAP, SEC, NSM): headline, source and time",
     "Resmi kurum duyuruları (TCMB, Fed, ECB, BoE, BoJ, EIA) ve şirket bildirimleri (KAP, SEC EDGAR, FCA NSM). Sadece başlık, kaynak ve zaman saklanır; başlığa tıklayınca kaynağı tarayıcıda açılır. Saatler Ayarlar → Saat dilimi'ndeki seçimle. Arşiv bu bilgisayarda (nedensellik ekranıyla aynı dosya); \"Başlıkları güncelle\" ile büyür. Sosyal medya: veri yok. Grafikte bir hissenin bildirimleri için sol araç çubuğundaki \"H\" düğmesi.": "Official announcements (CBRT, Fed, ECB, BoE, BoJ, EIA) and company filings (KAP, SEC EDGAR, FCA NSM). Only the headline, source and time are stored; click a headline to open its source in the browser. Times follow Settings → Time zone. The archive is on this computer (same file as the causality screen) and grows with \"Update headlines\". Social media: no data. For a stock's filings on the chart, use the \"H\" button in the left toolbar.",
     "Sadece seçili sembol": "Selected symbol only",
@@ -751,7 +750,7 @@
     "Kağıt · {}": "Paper · {1}",
     "{} ({} ölçülemedi)": "{1} ({2} not measurable)",
     "{} (durduruldu)": "{1} (stopped)",
-    "Yıllık fark {} günden sonra gösterilir": "Annual difference is shown after {1} days"
+    "Yıllık fark {} günden sonra gösterilir": "Annual difference is shown after {1} days",
     "Sadece {}": "Only {1}",
     "{} başlık": "{1} headlines",
     "{} başlık (en yeni {} gösteriliyor)": "{1} headlines (newest {2} shown)",
