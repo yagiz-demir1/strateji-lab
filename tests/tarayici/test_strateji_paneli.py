@@ -81,6 +81,31 @@ def test_final_period_warns_before_and_reports_after(app):
     assert app.problems == []
 
 
+def test_date_range_setting_shows_defaults_and_limits_the_test(app):
+    """G-395: Test ayarlarında tarih aralığı; altında sembolün varsayılan dönemleri ve aşırı uyum uyarısı."""
+    app.open()
+    app.reveal("#test-baslangic")
+    app._wait("() => document.getElementById('test-araligi-varsayilan').textContent.includes('Varsayılan (THYAO.IS)')",
+              None, 20_000, "Varsayılan dönem notu gelmedi")
+    note = app.page.inner_text("#test-ayar-menusu")
+    assert "geliştirme 02.01.2023 – " in note and "final (ayrılmış)" in note and "27.11.2026" in note
+    assert "uydurulur" in note  # aşırı uyum uyarısı
+    box = app.page.locator("#test-ayar-menusu").bounding_box()  # menü ekrana sığar (gerekirse yukarı açılır)
+    assert box["y"] >= 0 and box["y"] + box["height"] <= app.page.viewport_size["height"], box
+    app.page.fill("#test-baslangic", "2023-06-01")
+    app.page.fill("#test-bitis", "2023-12-29")
+    assert "tarih aralığı" in app.page.inner_text("#test-ayar-ozet")
+    run_test(app)
+    header = app.page.inner_text("#strateji-ozet .baslik")
+    assert "01.06.2023 – 29.12.2023" in header, header
+
+    app.reveal("#test-araligi-temizle")
+    app.page.click("#test-araligi-temizle")
+    assert app.page.input_value("#test-baslangic") == "" and app.page.input_value("#test-bitis") == ""
+    assert "tarih aralığı" not in app.page.inner_text("#test-ayar-ozet")
+    assert app.problems == []
+
+
 def test_tab_inserts_spaces_and_code_is_kept_after_reload(app):
     app.open()
     app.page.click("#strateji-kodu")

@@ -350,3 +350,19 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/engine/{factor.py,portfolio.py}`, `src/vela/web/{factor_api.py,app.py}`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{strategy-factor.js,strategy.js,api.js}`, `tests/tarayici/sunucu.py`, testler.
 
 **Kapsam dışı:** Uzun-kısa portföy, birden çok oranın birleşimi (bileşik skor), sektöre göre nötrleme, Piotroski/Altman ve ek oranlar (ayrı thread; `RATIOS`'a eklenince listede kendiliğinden görünür).
+
+## [x] G-395: Strateji testinde tarih aralığını kullanıcı seçer; varsayılan dönemler ayarın altında yazar (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Test ayarlarında başlangıç ve bitiş tarihi seçilsin; altında seçili sembolün varsayılan geliştirme ve final (ayrılmış) dönemleri ve aşırı uyum uyarısı yazsın. Boş bırakılınca eski davranış.
+
+**Bitme şartı (test):** (`tests/test_test_araligi.py`, `tests/tarayici/test_strateji_paneli.py`)
+- Tarih verilmezse sonuç eskisiyle aynı; verilirse sonuç tam o günler arasında
+- Geliştirmede bitiş sınırdan sonraysa sınırın öncesine, finalde başlangıç sınırdan önceyse sınıra kırpılır ve not yazılır (final sınırı G-045 değişmez)
+- Ters aralık ve verisiz aralık 400; `GET /api/strategy/periods` sembolün iki dönemini verir, bilinmeyen sembol 404
+- Ekranda not sembolün tarihleriyle görünür, menü ekrana sığar, "Tarihleri temizle" alanları boşaltır; yeni metinler `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{strategy.js,api.js}`, testler.
+
+**Kapsam dışı:** Toplu test, tarama, karşılaştırma ve portföy sekmelerinde tarih aralığı; final sınırını kullanıcının taşıması.

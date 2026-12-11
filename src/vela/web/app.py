@@ -179,6 +179,9 @@ class StrategyTest(BaseModel):
     # G-341: karşılaştırma "hold" (al-tut; eski davranış), "index" (piyasanın endeksi) ya da "cash" (politika faizi).
     # Varsayımların dışında: sadece tek testte (toplu test, tarama, karma al-tut ile karşılaştırır).
     benchmark: Literal["hold", "index", "cash"] = "hold"
+    # G-395: kullanıcının seçtiği tarih aralığı (seçili dönemin içinde). Boşsa dönemin tamamı (eski davranış).
+    start: date | None = None
+    end: date | None = None
 
 
 # Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
@@ -208,6 +211,35 @@ def period_boundary(cutoff: str | None, final: pd.DataFrame) -> str | None:
     if cutoff:
         return pd.Timestamp(cutoff).date().isoformat()
     return final.index[0].date().isoformat() if not final.empty else None
+
+
+def chosen_range(period_prices: pd.DataFrame, period: str, cutoff: str | None, final: pd.DataFrame,
+                 start: date | None, end: date | None) -> tuple[pd.DataFrame, str | None]:
+    """G-395: dönemin fiyatlarını kullanıcının seçtiği aralığa keser; dönem dışına taşan uç sınıra kırpılır.
+
+    Ayrılmış (final) dönem sınırı değişmez: geliştirmede bitiş sınırdan sonraysa sınırın öncesine, finalde başlangıç
+    sınırdan önceyse sınıra çekilir ve not döner. Aralıkta veri yoksa ValueError.
+    """
+    if start is not None and end is not None and start > end:
+        raise ValueError("Başlangıç tarihi bitiş tarihinden sonra olamaz.")
+    if start is None and end is None:
+        return period_prices, None
+    boundary = period_boundary(cutoff, final)
+    note = None
+    if boundary is not None:
+        if period == "gelistirme" and end is not None and end >= date.fromisoformat(boundary):
+            note = (f"Bitiş tarihi ayrılmış dönemin içindeydi; test {boundary} öncesinde bitti. "
+                    "Sonrası için dönemi Final seç.")
+        if period == "final" and start is not None and start < date.fromisoformat(boundary):
+            note = f"Başlangıç tarihi ayrılmış dönemden önceydi; test {boundary} gününden başladı."
+    selected = period_prices
+    if start is not None:
+        selected = selected[selected.index >= pd.Timestamp(start)]
+    if end is not None:
+        selected = selected[selected.index <= pd.Timestamp(end)]
+    if selected.empty:
+        raise ValueError("Seçilen tarih aralığında veri yok.")
+    return selected, note
 
 
 def today() -> date:
@@ -852,6 +884,25 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             raise HTTPException(400, str(exc)) from None
         return {"symbol": symbol, "drawings": saved}
 
+    @app.get("/api/strategy/periods")
+    def strategy_periods(symbol: str = Query(...)) -> dict:
+        """G-395: sembolün varsayılan geliştirme ve ayrılmış (final) dönemleri; Test ayarlarındaki not için."""
+        known_symbol(symbol)
+        df, _ = read_or_download(symbol, "1d")
+        prices = clean_candles(df) if not df.empty else df
+        if prices.empty:
+            raise HTTPException(502, f"{symbol} için veri yok.")
+        prices.index = prices.index.tz_localize(None)
+        cutoff = holdout_start()
+        development, final = split_holdout(prices, years=2, cutoff=cutoff)
+
+        def span(part: pd.DataFrame) -> dict | None:
+            return ({"start": part.index[0].date().isoformat(), "end": part.index[-1].date().isoformat()}
+                    if not part.empty else None)
+
+        return {"symbol": symbol, "development": span(development), "final": span(final),
+                "cutoff": period_boundary(cutoff, final)}
+
     @app.post("/api/strategy/test")
     def strategy_test(request: Request, body: StrategyTest) -> dict:  # async değil: test sunucuyu bekletmesin
         """Python stratejisini seçili sembolün günlük verisinde test eder; her test bir deneme sayılır (G-094)."""
@@ -880,6 +931,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         period_prices = development if body.period == "gelistirme" else final
         if period_prices.empty:
             raise HTTPException(400, f"{body.symbol} için {PERIOD_NAMES[body.period]} döneminde veri yok.")
+        try:  # G-395: seçilen aralık; strateji yine dönemin bütün geçmişini görür (göstergeler ısınsın)
+            period_prices, range_note = chosen_range(period_prices, body.period, cutoff, final, body.start, body.end)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
         try:
             result = run_strategy_code(body.code, development if body.period == "gelistirme" else prices,
                                        params=body.params)
@@ -896,6 +951,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         positions = result["positions"].loc[prices.index]
         if window_note:
             notes.insert(0, window_note)
+        if range_note:
+            notes.insert(0, range_note)
         # 07.12: piyasaya göre koşullar (seçiliyse): BIST hissesinde açığa satış yok, maliyet piyasanın profili.
         # Açığa satış kısıtı risk kurallarından önce: önce izin verilen yön, sonra boyut.
         positions, short_note = allowed_positions(positions, body.symbol, body.assumptions)
@@ -979,6 +1036,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "trials": count_trials(results_db, body.period, source="ekran"),
             "period": body.period,
             "cutoff": period_boundary(cutoff, final),
+            "range": {"start": body.start.isoformat() if body.start else None,  # G-395: kullanıcının seçtiği aralık
+                      "end": body.end.isoformat() if body.end else None},
             "sharpe_test": sharpe_summary(equity, benchmark, deposit),
             "assumptions": body.assumptions.model_dump(),
             "cost_bps": shown_cost(cost_bps),  # kullanılan maliyet (hacme göreyse dönemin ortalaması); (piyasaya göre seçiliyse profilin değeri)

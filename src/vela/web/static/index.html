@@ -236,6 +236,17 @@
                 <option value="final">Final</option>
               </select>
             </label>
+            <div class="test-araligi">
+              <label class="alan-etiketi">Başlangıç
+                <input id="test-baslangic" class="kucuk-kontrol" type="date" aria-label="Test başlangıç tarihi">
+              </label>
+              <label class="alan-etiketi">Bitiş
+                <input id="test-bitis" class="kucuk-kontrol" type="date" aria-label="Test bitiş tarihi">
+              </label>
+              <button type="button" id="test-araligi-temizle" class="dugme" title="Tarihleri sil: seçili dönemin tamamı test edilir">Tarihleri temizle</button>
+              <p id="test-araligi-varsayilan" class="soluk-not test-araligi-notu">Boş bırakılırsa seçili dönemin tamamı test edilir.</p>
+              <p class="soluk-not test-araligi-notu">Dikkat: ayar yaparken final (ayrılmış) dönemine bakma. Strateji o veriye uydurulur; sonuç iyi görünür ama ileride tutma olasılığı düşer.</p>
+            </div>
             <label class="alan-etiketi">Maliyet
               <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
             </label>

@@ -69,6 +69,11 @@ function errorMessage(body, status) {
   return detail ?? `Sunucu hatası (${status})`;
 }
 
+export function fetchStrategyPeriods(symbol) {
+  // G-395: sembolün varsayılan geliştirme ve final (ayrılmış) dönemleri
+  return getJson(`/api/strategy/periods?${new URLSearchParams({ symbol })}`);
+}
+
 export async function postStrategyTest(payload) {
   // G-095: kod çalıştıran istek JSON olmalı (G-094 güvenlik kuralı); hata mesajı sunucunun Türkçe metnidir.
   const response = await fetch('/api/strategy/test', {

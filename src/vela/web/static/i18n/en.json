@@ -1885,7 +1885,17 @@
     "Büyük hareket": "Big move",
     "Doğrulamaya çıkan zincir yok: bu nedenden sonra tutarlı bir yol bulunamadı.": "No chain reached confirmation: no consistent path was found after this cause.",
     "Geniş arama şansla anlamlı görünen çok sayıda zincir üretir; bu yüzden sonuç iki düzeltmeden geçti (2000–2017'de bütün adaylar, 2018 sonrasında bütün finalistler ve her adım tek tek).": "A wide search produces many chains that look significant by chance; so the result went through two corrections (all candidates in 2000–2017, all finalists and every single step after 2018).",
-    "Desteklenen zincir de adaydır: ileri teste ekleyip gerçek zamanlı izlemeden karar için kullanma.": "A supported chain is still a candidate: do not use it for decisions before adding it to the forward test and tracking it in real time."
+    "Desteklenen zincir de adaydır: ileri teste ekleyip gerçek zamanlı izlemeden karar için kullanma.": "A supported chain is still a candidate: do not use it for decisions before adding it to the forward test and tracking it in real time.",
+    "Bitiş": "End",
+    "Test başlangıç tarihi": "Test start date",
+    "Test bitiş tarihi": "Test end date",
+    "Tarihleri temizle": "Clear dates",
+    "Tarihleri sil: seçili dönemin tamamı test edilir": "Clear the dates: the whole selected period is tested",
+    "Boş bırakılırsa seçili dönemin tamamı test edilir.": "If left empty, the whole selected period is tested.",
+    "Dikkat: ayar yaparken final (ayrılmış) dönemine bakma. Strateji o veriye uydurulur; sonuç iyi görünür ama ileride tutma olasılığı düşer.": "Caution: don't look at the final (held-out) period while tuning. The strategy gets fitted to that data; the result looks good but is less likely to hold up later.",
+    "tarih aralığı": "date range",
+    "Başlangıç tarihi bitiş tarihinden sonra olamaz.": "The start date cannot be after the end date.",
+    "Seçilen tarih aralığında veri yok.": "No data in the selected date range."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2501,6 +2511,9 @@
     "{n} aday tarandı, {} zincir doğrulamaya çıktı, {} tanesi destekleniyor.": "{1} candidates screened, {2} chains reached confirmation, {3} of them supported.",
     "{n} geçiş, {} saniye. Hükümler: {}": "{1} passes, {2} seconds. Verdicts: {3}",
     "Geçiş {} ({}): {} aday tarandı…": "Pass {1} ({2}): {3} candidates screened…",
-    "Derin arama tamamlanamadı: {}": "Deep search could not finish: {1}"
+    "Derin arama tamamlanamadı: {}": "Deep search could not finish: {1}",
+    "Varsayılan ({}): geliştirme {} – {}; final (ayrılmış) {} – {}. Tarihler boş bırakılırsa seçili dönemin tamamı test edilir.": "Default ({1}): development {2} – {3}; final (held-out) {4} – {5}. If the dates are left empty, the whole selected period is tested.",
+    "Bitiş tarihi ayrılmış dönemin içindeydi; test {} öncesinde bitti. Sonrası için dönemi Final seç.": "The end date was inside the held-out period; the test ended before {1}. For later dates, choose the Final period.",
+    "Başlangıç tarihi ayrılmış dönemden önceydi; test {} gününden başladı.": "The start date was before the held-out period; the test started on {1}."
   }
 }
