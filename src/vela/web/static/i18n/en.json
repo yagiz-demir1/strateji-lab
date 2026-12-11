@@ -1145,7 +1145,23 @@
     "Şirket bildirimleri (H): KAP, SEC, NSM başlıklarını grafikte göster/gizle (Haberler → Başlıklar'daki arşiv)": "Company filings (H): show/hide KAP, SEC, NSM headlines on the chart (archive in News → Headlines)",
     "Başlıklar güncelleniyor… (kaynaklar sırayla okunur)": "Updating headlines… (sources are read one by one)",
     "Arşivde başlık yok. \"Başlıkları güncelle\"ye bas.": "No headlines in the archive. Press \"Update headlines\".",
-    "Bu süzgeçle başlık yok.": "No headlines match this filter."
+    "Bu süzgeçle başlık yok.": "No headlines match this filter.",
+    "İlk açılıştaki 4 adımlık tanıtımı yeniden göster": "Show the 4-step introduction from the first start again",
+    "Rehber": "Guide",
+    "Yeniden göster": "Show again",
+    "Rehberi kapat; Ayarlar → Rehber'den yeniden açılır": "Close the guide; reopen it from Settings → Guide",
+    "Geç": "Skip",
+    "‹ Geri": "‹ Back",
+    "İleri ›": "Next ›",
+    "Bitir": "Finish",
+    "Vela'ya hoş geldin": "Welcome to Vela",
+    "Vela bir strateji araştırma aracıdır: fikrini geçmiş veride, işlem maliyetleri dahil test eder ve al-tut ile karşılaştırır. İşlem yapmaz, aracı kuruma bağlanmaz. Sonuçlar geçmişi ölçer; yatırım tavsiyesi değildir.": "Vela is a strategy research tool: it tests your idea on past data, including trading costs, and compares it with buy-and-hold. It does not trade and does not connect to a broker. Results measure the past; they are not investment advice.",
+    "Veri: bir sembol seç": "Data: pick a symbol",
+    "Sağdaki listeden ya da üstteki \"Sembol ara\" kutusundan bir hisse, endeks, emtia ya da döviz seç. Fiyatlar ilk seçimde indirilir ve bilgisayarına kaydedilir; Ayarlar → Veri'den güncellenir.": "Pick a stock, index, commodity or currency from the list on the right or the \"Search symbol\" box at the top. Prices are downloaded the first time and saved on your computer; update them from Settings → Data.",
+    "İlk strateji": "First strategy",
+    "\"Hazır stratejiler\" menüsünden bir strateji seç (ör. ortalama kesişimi). Kural editöre yazılır. Kod yazmak istemezsen \"Kural kurucu\" ile göstergelerden kural kur.": "Pick a strategy from the \"Ready-made strategies\" menu (e.g. moving average crossover). The rule is written to the editor. If you don't want to write code, build a rule from indicators with \"Rule builder\".",
+    "İlk test": "First test",
+    "\"Test et\"e bas: strateji seçili sembolün geliştirme döneminde test edilir. Sonuç sekmesinde getiri, en büyük düşüş ve al-tut farkı görünür. \"Final\" dönemi ayrılmış veridir; en sonda bir kez bak.": "Press \"Run test\": the strategy is tested on the development period of the selected symbol. The Result tab shows the return, the maximum drawdown and the difference to buy-and-hold. The \"Final\" period is held-out data; look at it once, at the very end."
   },
   "scoped": {
     "#ayarlar-tema": {

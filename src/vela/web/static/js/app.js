@@ -41,6 +41,7 @@ import { setupCalendarPage } from './calendar.js';
 import { setupNewsPage } from './news.js';
 import { setupCustomIndicatorEditor } from './custom-indicators.js';
 import { setupSettings, versionText } from './settings.js';
+import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
 import { chartTheme, themedChart } from './theme.js';
@@ -384,6 +385,7 @@ async function start() {
     await setupIndicatorPanel(chart);
     setupCustomIndicatorEditor(); // 06.12: kendi göstergesi
     setupSettings(); // 10.12: Ayarlar düğmesi
+    setupGuide(); // G-201: ilk açılış rehberi
   } catch (error) {
     console.error('Start error', error);
     setStatus('Başlatma hatası: ' + error.message, true);
