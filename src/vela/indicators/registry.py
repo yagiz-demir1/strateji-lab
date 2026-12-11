@@ -97,3 +97,4 @@ def load_plugins(package: str = "vela.indicators.plugins") -> list[str]:
 
 # Yerleşik göstergeleri otomatik kaydet (builtin bu modülden sadece yukarıda tanımlı adları alır).
 import vela.indicators.builtin  # noqa: E402,F401
+import vela.indicators.external_series  # noqa: E402,F401  (11.12: faiz/enflasyon/reel faiz)
