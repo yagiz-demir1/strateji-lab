@@ -51,7 +51,7 @@ def test_real_chain_survives_unrelated_confounder():
     result = confound.check(panel, SPEC, ["close:N", "close:Z"])
     assert all(row["verdict"] == "ilişki sürüyor" for row in result["confounders"])
     assert result["all_removed"]["verdict"] == "ilişki sürüyor"
-    assert result["alpha_each"] == pytest.approx(0.05 / 2)
+    assert result["alpha_each"] == pytest.approx(0.05 / 3)  # 2 aday + hepsi birlikte
 
 
 def test_insufficient_and_not_significant_chain():
@@ -106,3 +106,31 @@ def test_gemini_proposals_are_validated():
     assert [p["column"] for p in proposed] == ["close:Z"] and len(rejected) == 3
     assert seen["schema"] == confound.CONFOUNDER_SCHEMA and "A düşünce B düşer" in seen["prompt"]
     assert "p=" not in seen["prompt"] and "lift" not in seen["prompt"]  # model sonucu görmez
+
+
+def test_lost_events_alone_do_not_mean_common_cause():
+    """Gürültü aday olayların yarısını götürse de fark aynı kalıyorsa "ortak neden" denmez (sadece n azaldı)."""
+    panel = _panel(common=False)
+    rng = np.random.default_rng(7)
+    noisy = rng.normal(0, 0.01, len(panel))
+    noisy[rng.random(len(panel)) < 0.3] *= 6  # günlerin %30'u sert
+    panel["close:G"] = 100 * np.cumprod(1 + noisy)
+    row = confound.check(panel, SPEC, ["close:G"])["confounders"][0]
+    assert row["share"] > 0.2 and row["verdict"] == "ilişki sürüyor" and row["kept"] >= confound.KEEP
+
+
+def test_rarely_changing_series_does_not_flag_every_day():
+    panel = _panel(common=False)
+    rate = np.zeros(len(panel))
+    rate[::200] = 1.0  # 200 günde bir değişen faiz
+    panel["faiz:X"] = np.cumsum(rate)
+    flagged = confound.flags(panel, "faiz:X")
+    assert flagged.mean() < 0.05
+
+
+def test_too_many_candidates_are_reported_as_skipped():
+    panel = _panel(common=False)
+    for i in range(confound.MAX_CONFOUNDERS + 1):
+        panel[f"close:K{i}"] = panel["close:N"]
+    result = confound.check(panel, SPEC, [f"close:K{i}" for i in range(confound.MAX_CONFOUNDERS + 1)])
+    assert len(result["confounders"]) == confound.MAX_CONFOUNDERS and result["skipped"] == [f"close:K{confound.MAX_CONFOUNDERS}"]

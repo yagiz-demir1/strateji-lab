@@ -4,10 +4,16 @@ Soru: "A olduktan sonra B, sonra C oldu" bağını, aslında hepsini aynı anda 
 iştahı, dolar endeksi, ABD faizi…) mi üretiyor? Kontrol:
 1. Z'nin **sert günü**: kendi son bir yılının |getiri| en uç %10'u (eşik sadece geçmişten; `olay:` sütununda bayrağın
    kendisi). X olayı o gün ya da bir önceki işlem günü Z sert hareket ettiyse "Z'li olay" sayılır.
-2. Zincirin doğrudan yolu (`chain.run_chain`, `exclude`) Z'li olaylar çıkarılarak yeniden ölçülür. Taban oran aynı kalır.
-3. Hüküm (her Z için, Bonferroni: α / Z sayısı): temiz olay < 30 → `yetersiz`; temiz olaylarda yol hâlâ tabandan
-   yüksek ve p < α/k → `ilişki sürüyor`; değilse → `ortak neden olabilir`. Bütün Z'ler birlikte çıkarılınca da ölçülür.
-4. Zincirin bu dönemde olayı 30'dan azsa `yetersiz`; zaten anlamlı değilse (fark ≤ 0 ya da p ≥ α) kontrol yapılmaz: `zincir anlamlı değil`.
+2. Zincirin doğrudan yolu (`chain.run_chain`, `exclude`) iki ayrı olay kümesinde ölçülür: Z'siz ("temiz") olaylar ve
+   Z'li olaylar. Taban oran aynı kalır.
+3. Hüküm (her Z için; Bonferroni: α / (Z sayısı + 1), "hepsi birlikte" de bir test sayılır):
+   - temiz olay < 30 → `yetersiz`;
+   - temiz olaylarda yolun tabana göre farkı (lift) asıl farkın en az yarısı → `ilişki sürüyor` (sadece örnek azaldı
+     diye "ortak neden" denmez: p değil, farkın büyüklüğü karşılaştırılır);
+   - fark yarıdan çok düştü **ve** Z'li olaylarda yol temizlerdekinden anlamlı sık (tek yönlü Fisher, p < α / (k+1))
+     → `ortak neden olabilir`; düştü ama Fisher anlamlı değil → `belirsiz`.
+   Genel hüküm adaylardan gelir; "hepsi birlikte" satırı ayrıca gösterilir.
+4. Zincirin bu dönemde olayı 30'dan azsa `yetersiz`; fark ≤ 0 ya da p ≥ α ise `zincir anlamlı değil`.
 
 Bu bir **deneme değildir**: tarif değişmez, kayda girmez, FDR ailesini büyütmez; aynı zincirin sağlamlık kontrolüdür.
 Gemini aday Z önerebilir (`propose_confounders`): model sadece zinciri ve mekanizmayı görür, hiçbir sonucu görmez;
@@ -30,9 +36,10 @@ WINDOW = 252
 ALPHA = 0.05
 MIN_SAMPLE = 30
 MAX_PROPOSED = 3
-MAX_CONFOUNDERS = 6
 # Yapay zekasız varsayılan adaylar: küresel risk iştahı, oynaklık, dolar, ABD faizi (tabloda olanlar).
 DEFAULTS = ("close:^GSPC", "close:^VIX", "close:DX-Y.NYB", "close:^TNX")
+MAX_CONFOUNDERS = len(DEFAULTS) + MAX_PROPOSED
+KEEP = 0.5  # temiz olaylarda farkın en az bu kadarı kalırsa ilişki sürüyor
 CONFOUNDER_SCHEMA = {"type": "array", "items": {"type": "object", "properties": {
     "column": {"type": "string"}, "reason": {"type": "string"}}, "required": ["column", "reason"]}}
 NOTE = ("Ortak neden kontrolü: adayın sert hareket ettiği gün (ya da bir önceki gün) başlayan olaylar çıkarılıp yol "
@@ -48,7 +55,7 @@ def flags(panel: pd.DataFrame, column: str, *, tail: float = TAIL, window: int =
         size = sharp._returns(panel, column).abs()
         past = size.dropna()
         threshold = past.rolling(window, min_periods=window).quantile(1 - tail).shift(1).reindex(size.index)
-        hit = (size >= threshold) & threshold.notna()
+        hit = (size > threshold) & (size > 0) & threshold.notna()  # seyrek değişen seride eşik 0: her gün sayılmaz
     return (hit | hit.shift(1, fill_value=False)).rename(column)
 
 
@@ -71,47 +78,73 @@ def _ok(direct: dict, alpha: float) -> bool:
     return lift is not None and p is not None and lift == lift and p == p and lift > 0 and p < alpha
 
 
-def _verdict(direct: dict, alpha: float) -> str:
-    if direct["n"] < MIN_SAMPLE:
-        return "yetersiz"
-    return "ilişki sürüyor" if _ok(direct, alpha) else "ortak neden olabilir"
-
-
 def _brief(direct: dict) -> dict:
-    return {k: direct.get(k) for k in ("n", "p_chain", "base_rate", "lift", "p_analytic", "ci")}
+    return {k: direct.get(k) for k in ("n", "hits", "p_chain", "base_rate", "lift", "p_analytic", "ci")}
+
+
+def _events(panel: pd.DataFrame, spec: dict, period, mask: pd.Series | None = None) -> int:
+    """Ham X olay günü sayısı (seyreltmeden önce); `mask` verilirse onlardan Z'li olanlar."""
+    first = chain.within(chain._cause_event(panel, spec["cause"]), period)
+    hit = first > 0.5
+    if mask is not None:
+        hit &= mask.reindex(first.index).fillna(False).astype(bool)
+    return int(hit.sum())
+
+
+def _measure(panel, spec, period, mask, original: dict, alpha: float, raw_total: int) -> dict:
+    clean = chain.run_chain(panel, spec, period=period, exclude=mask, permutations=0)["direct"]
+    tainted = chain.run_chain(panel, spec, period=period, exclude=~mask, permutations=0)["direct"]
+    fisher = sharp._fisher_greater(tainted["hits"], tainted["n"], clean["hits"], clean["n"])
+    kept = clean["lift"] / original["lift"] if clean["n"] and clean["lift"] == clean["lift"] else None
+    if clean["n"] < MIN_SAMPLE:
+        verdict = "yetersiz"
+    elif kept is not None and kept >= KEEP:
+        verdict = "ilişki sürüyor"
+    elif fisher < alpha:
+        verdict = "ortak neden olabilir"
+    else:
+        verdict = "belirsiz"
+    removed = _events(panel, spec, period, mask)
+    return {**_brief(clean), "kept": kept, "tainted_n": tainted["n"], "tainted_p_chain": tainted["p_chain"],
+            "p_fisher": fisher, "share": removed / raw_total if raw_total else None, "verdict": verdict}
 
 
 def check(panel: pd.DataFrame, spec: dict, confounders: list[str], *, period=None, alpha: float = ALPHA,
           reasons: dict[str, str] | None = None) -> dict:
-    """Zinciri her aday Z için Z'li olaylar çıkarılarak yeniden ölçer. Döner: original, confounders, all_removed."""
+    """Zinciri her aday Z için Z'siz ve Z'li olaylarda ayrı ölçer. Döner: original, confounders, all_removed, verdict.
+
+    Aday sayısı `MAX_CONFOUNDERS`'ı aşarsa fazlası ölçülmez ve `skipped`'te döner."""
     missing = [c for c in confounders if c not in panel.columns]
     if missing:
         raise ValueError(f"Tabloda yok: {', '.join(missing)}")
-    columns = list(dict.fromkeys(c for c in confounders if c not in chain_columns(spec)))[:MAX_CONFOUNDERS]
-    original = chain.run_chain(panel, spec, period=period)["direct"]
+    unique = list(dict.fromkeys(c for c in confounders if c not in chain_columns(spec)))
+    columns, skipped = unique[:MAX_CONFOUNDERS], unique[MAX_CONFOUNDERS:]
+    original = chain.run_chain(panel, spec, period=period, permutations=0)["direct"]
+    each = alpha / (len(columns) + 1)
     base = {"spec": spec, "period": list(period) if period else None, "original": _brief(original),
-            "confounders": [], "all_removed": None, "alpha_each": alpha / max(len(columns), 1), "note": NOTE}
+            "confounders": [], "all_removed": None, "alpha_each": each, "skipped": skipped, "note": NOTE}
     if not columns:
         return {**base, "verdict": "aday yok"}
     if original["n"] < MIN_SAMPLE:
         return {**base, "verdict": "yetersiz"}
     if not _ok(original, alpha):
         return {**base, "verdict": "zincir anlamlı değil"}
-    each = alpha / len(columns)
+    raw_total = _events(panel, spec, period)
     masks, rows = {}, []
     for column in columns:
         masks[column] = flags(panel, column)
-        direct = chain.run_chain(panel, spec, period=period, exclude=masks[column])["direct"]
-        rows.append({"column": column, "reason": (reasons or {}).get(column), **_brief(direct),
-                     "share": 1 - direct["n"] / original["n"] if original["n"] else None,
-                     "verdict": _verdict(direct, each)})
+        rows.append({"column": column, "reason": (reasons or {}).get(column),
+                     **_measure(panel, spec, period, masks[column], original, each, raw_total)})
     union = pd.concat(masks.values(), axis=1).fillna(False).any(axis=1)
-    together = chain.run_chain(panel, spec, period=period, exclude=union)["direct"]
-    all_removed = {**_brief(together), "share": 1 - together["n"] / original["n"], "verdict": _verdict(together, each)}
-    verdict = "ortak neden olabilir" if any(r["verdict"] == "ortak neden olabilir" for r in rows) or \
-        all_removed["verdict"] == "ortak neden olabilir" else \
-        ("yetersiz" if all_removed["verdict"] == "yetersiz" else "ilişki sürüyor")
-    return {**base, "confounders": rows, "all_removed": all_removed, "alpha_each": each, "verdict": verdict}
+    all_removed = _measure(panel, spec, period, union, original, each, raw_total)
+    verdicts = {row["verdict"] for row in rows}
+    if "ortak neden olabilir" in verdicts:
+        verdict = "ortak neden olabilir"
+    elif verdicts == {"ilişki sürüyor"}:
+        verdict = "ilişki sürüyor"
+    else:
+        verdict = "belirsiz"
+    return {**base, "confounders": rows, "all_removed": all_removed, "verdict": verdict}
 
 
 def build_prompt(spec: dict, mechanism: str, guide: propose.Guide) -> str:

@@ -347,7 +347,9 @@ def test_confound_endpoint_defaults_gemini_candidates_and_no_trial(tmp_path, mon
     assert [p["column"] for p in body["proposed"]] == ["close:XU100.IS"] and len(body["rejected"]) == 1
     part = body["discovery"]
     assert set(body) >= {"discovery", "confirmation"}
-    assert part["verdict"] in ("zincir anlamlı değil", "ilişki sürüyor", "ortak neden olabilir", "yetersiz")
-    assert all(row["reason"].startswith("Gemini:") for row in part["confounders"])
+    assert part["original"]["n"] >= 30 and part["original"]["lift"] > 0  # petrol → enerji zinciri anlamlı
+    assert [row["column"] for row in part["confounders"]] == ["close:XU100.IS"]
+    assert part["confounders"][0]["reason"] == "Gemini: piyasa geneli"
+    assert part["verdict"] in ("ilişki sürüyor", "ortak neden olabilir", "belirsiz", "yetersiz")
     assert "petrol" in prompts[0]
     assert client.get("/api/causal/trials").json()["family"] == 0  # deneme değil
