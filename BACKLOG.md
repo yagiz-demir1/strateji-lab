@@ -285,6 +285,22 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-206: İleri test karnesinde zincir sayımı zincir karnesiyle aynı (Yağız 11.12)
+
+**Yapan:** Claude. Ajan bu görevi almaz. Önce G-205 bitmeli.
+
+**Hedef:** İleri test karnesi ile Nedensellik → Zincir karnesi aynı zincir için aynı sonucu gösterir.
+
+**Bitme şartı (test):**
+- `forward.scorecard.chain_summary` sonucu `chain_card.card` ile hesaplar: tek başına p < 0,05 ama düzeltmeden geçemeyen zincir "zayif" sayılır, "tutuyor" değil; tutma oranı düzeltmeden geçenlerden.
+- `/api/karne/zincirler` karnenin şansla karşılaştırma özetini (`text`) verir; sayfa tabloda "Zayıf" sütununu ve özeti gösterir.
+
+**Dokunulacak dosyalar:** `src/vela/forward/scorecard.py`, `src/vela/web/static/js/scorecard.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_scorecard.py`
+
+**Kapsam dışı:** Strateji satırlarının hükmü, `causal/forward.check`.
+
+**Örnek girdi → çıktı:** 41 hükümlü zincirden biri p = 0,03 → Tutuyor 0, Zayıf 1.
+
 ## [x] G-205: Nedensellik zinciri karnesi: geçmiş ve ileri sonuç tek tabloda (Yağız 11.12)
 
 **Yapan:** Claude. Ajan bu görevi almaz.
