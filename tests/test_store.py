@@ -1,4 +1,4 @@
-"""Parquet + DuckDB veri deposu testleri (G-063)."""
+"""Parquet veri deposu testleri (G-063)."""
 
 from unittest.mock import patch
 
@@ -127,21 +127,6 @@ def test_update_store(temp_store, sample_df):
         for tf in ["1d", "1w", "1mo"]:
             assert (temp_store / tf / "AAPL.parquet").exists()
 
-def test_query(temp_store, sample_df):
-    """DuckDB sorgusunun depodaki dosyalardan veri getirdiğini doğrular."""
-    from vela.data.store import write_prices, query
-    
-    write_prices("AAPL", sample_df, root=temp_store)
-    write_prices("MSFT", sample_df.iloc[:5], root=temp_store)
-    
-    sql = "SELECT symbol, count(*) as n FROM fiyatlar WHERE timeframe = '1d' GROUP BY symbol ORDER BY symbol"
-    res = query(sql, root=temp_store)
-    
-    assert len(res) == 2
-    assert res.iloc[0]["symbol"] == "AAPL"
-    assert res.iloc[0]["n"] == 10
-    assert res.iloc[1]["symbol"] == "MSFT"
-    assert res.iloc[1]["n"] == 5
 
 def test_atomic_write(temp_store, sample_df):
     """Yazma sırasında hata olursa eski dosyanın korunduğunu doğrular."""
@@ -161,20 +146,18 @@ def test_atomic_write(temp_store, sample_df):
     assert path.stat().st_mtime_ns == mtime_before
 
 
-
 # --- İnceleme eki (Claude, G-063) ---
 
 
-def test_unnamed_index_is_written_as_date_and_queryable(tmp_path):
-    """Gerçek veride indeksin adı boş ya da 'Date' olabilir; depo her zaman 'date' yazar ve sorgu çalışır."""
-    from vela.data.store import query, read_prices, write_prices
+def test_unnamed_index_is_written_as_date(tmp_path):
+    """Gerçek veride indeksin adı boş ya da 'Date' olabilir; depo her zaman 'date' yazar."""
+    from vela.data.store import read_prices, write_prices
 
     idx = pd.bdate_range("2024-01-01", periods=5)
     for name, symbol in ((None, "AAA"), ("Date", "^BBB")):
         df = pd.DataFrame({"open": 1.0, "high": 2.0, "low": 0.5, "close": 1.5, "volume": 10.0}, index=idx.copy())
         df.index.name = name
         write_prices(symbol, df, root=tmp_path)
-        assert read_prices(symbol, root=tmp_path).index.name == "date"
-    out = query("SELECT symbol, count(*) AS n, min(date) AS ilk FROM fiyatlar GROUP BY 1 ORDER BY 1", root=tmp_path)
-    assert out["symbol"].tolist() == ["AAA", "^BBB"]
-    assert out["n"].tolist() == [5, 5]
+        back = read_prices(symbol, root=tmp_path)
+        assert back.index.name == "date"
+        assert len(back) == 5
