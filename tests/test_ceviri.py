@@ -98,7 +98,7 @@ def test_translations_contain_no_turkish_letters():
 
 def test_pattern_placeholders_match():
     for turkish, english in load_dictionary()["patterns"].items():
-        count = turkish.count("{}")
+        count = turkish.count("{}") + turkish.count("{n}")  # {n}: sayıyla başlayan parça
         assert count > 0, turkish
         used = sorted({int(n) for n in re.findall(r"\{(\d+)\}", english)})
         assert used == list(range(1, count + 1)), (turkish, english)
@@ -109,3 +109,12 @@ def test_language_names_are_not_translated():
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert '<select id="ayarlar-dil" translate="no">' in html
     assert 'id="ayarlar-deger-dil" translate="no"' in html
+
+
+def test_default_language_is_one_setting_shared_with_index_html():
+    # Varsayılan dil tek yerde (i18n.js DEFAULT_LANGUAGE); index.html'deki ilk betik aynı değeri kullanır.
+    script = (STATIC_DIR / "js" / "i18n.js").read_text(encoding="utf-8")
+    default = re.search(r"export const DEFAULT_LANGUAGE = '(\w+)';", script).group(1)
+    assert default == "tr"
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    assert f"(localStorage.getItem('vela.dil') || '{default}') === 'en'" in html
