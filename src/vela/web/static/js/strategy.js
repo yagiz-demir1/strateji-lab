@@ -17,6 +17,7 @@ import { setupPortfolioTab, showPortfolioTab } from './strategy-portfolio.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
+import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
 import { formatMoment } from './clock.js';
@@ -437,8 +438,8 @@ function renderEquityChart() {
       layout: { ...theme.layout, attributionLogo: false },
       localization: { locale: 'tr-TR', priceFormatter: (value) => decimal(value) },
     }));
-    panel.benchmarkSeries = panel.equityChart.addSeries(LineSeries, { color: BENCHMARK_COLOR, lineWidth: 1, title: 'Al-tut' });
-    panel.equitySeries = panel.equityChart.addSeries(LineSeries, { color: STRATEGY_COLOR, lineWidth: 2, title: 'Strateji' });
+    panel.benchmarkSeries = panel.equityChart.addSeries(LineSeries, { color: BENCHMARK_COLOR, lineWidth: 1, title: t('Al-tut') });
+    panel.equitySeries = panel.equityChart.addSeries(LineSeries, { color: STRATEGY_COLOR, lineWidth: 2, title: t('Strateji') });
   }
   for (const series of panel.extraSeries) panel.equityChart.removeSeries(series);
   panel.extraSeries = [];
@@ -446,7 +447,7 @@ function renderEquityChart() {
     panel.equitySeries.setData([]);
     panel.result.rows.filter((row) => row.equity).forEach((row, index) => {
       const series = panel.equityChart.addSeries(LineSeries, {
-        color: COMPARE_COLORS[index % COMPARE_COLORS.length], lineWidth: 2, title: chartTitle(row),
+        color: COMPARE_COLORS[index % COMPARE_COLORS.length], lineWidth: 2, title: t(chartTitle(row)),
       });
       series.setData(row.equity);
       panel.extraSeries.push(series);
@@ -669,7 +670,7 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupMenus();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
   setupSweep({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol });
-  setupStrategyBuilder({ writeCode }); // G-129
+  setupStrategyBuilder({ writeCode, runTest }); // G-129, G-200
   setupStatusTab({ getCode: () => $('strateji-kodu').value, onOpenSymbol }); // G-130
   setupStrategyCompare({ // G-131 (toplu) ve 07.12 (seçili sembolde)
     getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol, getSymbol,
