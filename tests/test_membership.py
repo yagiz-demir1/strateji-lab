@@ -62,6 +62,8 @@ def test_note_mentions_bias_before_recording_start(tmp_path):
     path = write_events(tmp_path / "e.csv", [])
     note = membership.survivorship_note("BIST30", pd.Timestamp("2015-01-01"), path=path)
     assert "hayatta kalma" in note and membership.RECORDING_START in note
+    # G-360: uyarı ölçülen sapmayı söyler (S&P 500, 2006–2025: bugünkü üyeler yılda ~5–7 puan fazla gösterdi)
+    assert "S&P 500" in note and "5–7 puan" in note and "Sharpe" in note
     assert membership.survivorship_note("Benim listem", pd.Timestamp("2015-01-01"), path=path) is None
     assert membership.survivorship_note("BIST30", pd.Timestamp(membership.RECORDING_START), path=path) is None
 
@@ -122,6 +124,8 @@ def test_batch_uses_point_in_time_members(client):
     assert rows["GARAN.IS"]["total_return"] == pytest.approx(close.iloc[-1] / close.loc["2018-01-02"] - 1, rel=1e-9)
     assert any("hayatta kalma" in note for note in result["notes"])
     assert any("eski üye" in note for note in result["notes"])
+    # G-360: sayfa uyarıyı belirgin kutuda göstersin diye ayrıca döner
+    assert "hayatta kalma" in result["survivorship"] and result["survivorship"] in result["notes"]
 
 
 def test_user_list_has_no_membership_rule(client, tmp_path, monkeypatch):
@@ -132,3 +136,4 @@ def test_user_list_has_no_membership_rule(client, tmp_path, monkeypatch):
     close = frame("GARAN.IS")["close"]
     assert result["rows"][0]["total_return"] == pytest.approx(close.iloc[-1] / close.iloc[0] - 1, rel=1e-9)
     assert not any("hayatta kalma" in note for note in result["notes"])
+    assert result.get("survivorship") is None

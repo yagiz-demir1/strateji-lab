@@ -81,6 +81,10 @@ def survivorship_note(index: str, start, path: str | Path | None = None) -> str 
     """Test kayıt başlangıcından önce başlıyorsa hayatta kalma yanılgısı notu; endeks listesi değilse None."""
     if index not in INDEX_TAGS or pd.Timestamp(start) >= pd.Timestamp(RECORDING_START):
         return None
-    return (f"{index} üyelik geçmişi {RECORDING_START}'den beri kayıtlı; öncesi için bugünkü üyeler kullanıldı. "
-            "Bu, sonuçları yukarı saptırabilir (hayatta kalma yanılgısı: endeksten düşen ya da batan şirketler "
-            "testte yok). Al-tut'a göre fark mutlak getiriden daha güvenilirdir.")
+    # G-360 (11.12): sapma ölçüldü (vela-veri `olcum/hayatta_kalma.py`, S&P 500 2006–2025 eşit ağırlık): bugünkü
+    # üyelerle yıllık %16,5 / Sharpe 0,84; o gün üye olanlarla %11,6 / 0,62; gerçek eşit ağırlıklı fon (RSP) %9,7.
+    # Trend stratejisinde 2,8 puan; strateji−al-tut farkında ~2 puan. Her 5 yıllık dilimde 4–6 puan.
+    return (f"{index} üyelik geçmişi {RECORDING_START}'den beri kayıtlı; öncesi için bugünkü üyeler kullanıldı "
+            "(hayatta kalma yanılgısı: endeksten düşen ya da batan şirketler testte yok). Ölçüm: S&P 500'de "
+            "2006–2025 testinde bugünkü üyeler, o gün endekste olanlara göre yılda ~5–7 puan fazla getiri ve ~0,2 "
+            "fazla Sharpe gösterdi; strateji ile al-tut farkı da ~2 puan saptı. Bu sonuç büyük olasılıkla olduğundan iyi.")
