@@ -219,13 +219,26 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
     if not refresh:
         return {"symbol": symbol, "records": [], "source": None, "updated": None}
     long_done = bool(cached and cached.get("full")) and not old_rows
+    is_bist = symbol.upper().endswith(".IS")
+    if source is None and is_bist:  # G-374: gece hazırlanmış BIST kaydı varsa İş Yatırım'a gidilmez
+        from vela.data import finansal_gece
+        ready = finansal_gece.prepared(symbol, cache_dir)
+        if ready is not None:
+            old = cached["records"] if cached else []
+            # Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer; ikisi de İş Yatırım'sa ilk görülen kalır.
+            records = merge_records(ready["records"], old) if not long_done else merge_records(old, ready["records"])
+            result = {"symbol": symbol, "records": records, "source": "İş Yatırım (gece)",
+                      "updated": datetime.now().isoformat(timespec="seconds"), "full": True,
+                      "rows": ready.get("rows", 1), "currency": ready.get("currency") or {}}
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+            return result
     try:
         raw, earnings = (source or _default_source)(symbol, not long_done)
     except Exception:
         if cached is not None:
             return cached
         raise
-    is_bist = symbol.upper().endswith(".IS")
     full = raw.get("source") == "İş Yatırım" if is_bist else True
     new = records_from_tables(symbol, raw, earnings)
     old = cached["records"] if cached else []

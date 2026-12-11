@@ -1322,3 +1322,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 ## 2026-12-11 · Mevduata karşı Sharpe testi fazla getiriyle (G-341 düzeltmesi)
 - Mevduat serisi neredeyse hiç oynamaz: ham Sharpe'ı 15–30 çıkar ve "Sharpe farkı" anlamsız biçimde anlamlı görünür. Karşılaştırma mevduatsa onun Sharpe'ı 0 sayılır (kendi faizine göre) ve test stratejinin faizin üstündeki günlük getirisinin Sharpe'ının 0'dan farkıdır (`sharpe_excess_test`).
 - Geçmişe karşılaştırmanın adı varsayımların içinde `benchmark_label` olarak yazılır, sadece al-tut dışındaysa: eski kayıtlar ve al-tut kayıtları aynı kalır.
+## 2026-12-11 · BIST mali tabloları gece indirilir (G-373)
+
+- Neden: İş Yatırım gündüz programdan 20 sn'de çoğu zaman cevap vermiyor, Yahoo 4–5 yıl veriyor. Gece 90 sn bekleme ve 3 deneme ile 2007'den beri (veri 2008'den) indirilir; Yağız gece indirmeyi seçti (11.12 kart).
+- Gecede yalnız İş Yatırım: Yahoo'ya düşülmez, okunamayan sembolün eski kaydı kalır. 45 dk sınır; kalan sonraki gece. Güncel kayıt 7 gün atlanır.
+- Dosya gizli vela-veri'nin `kayit/finansallar` dalında (veri dağıtılmaz; birkaç MB, sürüm ekindeki yönlendirme/anahtar sorunu yok); program haber arşiviyle aynı salt okunur anahtarla 12 saatte bir indirir (G-374). Anahtar yoksa eski yol.
