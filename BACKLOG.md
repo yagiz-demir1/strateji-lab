@@ -772,6 +772,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Varsayılan strateji örneklerinin Python kod yorumları.
 
+## [x] G-215: Gemini'nin yazdığı metinler seçili dilde (Yağız 11.12)
+
+**Hedef:** Arayüz English seçiliyken Gemini'nin ürettiği metinler (nedensellik önerisi ve sorudan zincir, ortak neden gerekçesi, "Gemini ile anlat", sert hareket/ters vaka gerekçesi, araştırma kod yorumu) İngilizce gelsin; Türkçede istek değişmesin.
+
+**Bitme şartı (test):** (`tests/test_gemini_dil.py`, `tests/tarayici/test_dil.py`)
+- English'te Gemini isteğinde İngilizce sistem talimatı var, istemde "Türkçe" talimatı kalmıyor; Türkçede istek aynen
+- Sayfa English'te her sunucu isteğine `X-Vela-Dil: en` ekler, Türkçede eklemez; sunucu dili isteğin süresince taşır, bilinmeyen dil Türkçe
+- "Gemini ile anlat" sayı denetimi İngilizce yazımı ("15.9%", "16 percent", "2,000") kabul eder, uydurma sayıyı yine reddeder
+
+**Dokunulacak dosyalar:** `src/vela/research/gemini.py`, `src/vela/web/answer_language.py` (yeni), `src/vela/web/app.py`, `src/vela/causal/explain.py`, `js/i18n.js`, testler
+
+**Kapsam dışı:** Üçüncü dil; Gemini'nin önceden yazıp kaydedilmiş Türkçe metinlerinin çevirisi.
+
 ## [x] G-158: İngiltere şirket bildirimleri (FCA NSM) başlık kaynağı (`data/nsm.py`, Yağız 10.12)
 
 **Hedef:** İzlenen LSE hisselerinin FCA NSM bildirimleri haber arşivine başlık ve zaman olarak girsin; az istek; FCA kullanım şartları gereği bağlantı sadece ana sayfa; sert hareket ve ters vaka açıklamasında sadece o şirketin kendi hareketine aday olsun.
