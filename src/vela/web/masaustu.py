@@ -15,6 +15,9 @@ GitHub'daki son sürüme bakılır, varsa indirilip program yeniden başlar (`ma
 program kapanır. İlk açılışta kendini `%LOCALAPPDATA%\\Programs\\Vela`'ya kurar, masaüstüne kısayol ekler ve eski
 kaynak kurulumun verilerini taşır.
 
+Vela zaten açıkken açılan pencere açık kopyanın sunucusunu kullanır; o kopya kapanırsa pencere bekçisi kendi
+sunucusunu başlatır (11.12, "Failed to fetch"; `watch_server`).
+
 Sunucu sadece 127.0.0.1'i dinler: aynı ağdaki başka bir cihaz bağlanamaz.
 `--test`: sunucuyu başlatır, ana sayfayı ve sembol listesini dener, kapanır (GitHub'daki derlemede kullanılır).
 """
@@ -177,6 +180,63 @@ def wait_until_up(url: str, timeout: float = 60, errors: list[str] | None = None
         except Exception:
             time.sleep(0.3)
     return False
+
+
+def server_gone(port: int, timeout: float = 5) -> bool:
+    """Bu portta hiç sunucu yok mu? Sadece bağlantı reddedilince True: meşgul (yavaş) ya da hata veren sunucu
+    "gitmiş" sayılmaz; yoksa yoğun bir anda gereksiz ikinci sunucu açılırdı."""
+    try:
+        with _LOCAL.open(f"http://{HOST}:{port}/api/surum", timeout=timeout) as response:
+            response.read()
+    except urllib.error.HTTPError:
+        return False
+    except urllib.error.URLError as error:
+        return isinstance(error.reason, (ConnectionRefusedError, ConnectionResetError))
+    except (ConnectionRefusedError, ConnectionResetError):
+        return True
+    except Exception:  # zaman aşımı vb.: sunucu var ama meşgul
+        return False
+    return False
+
+
+def watch_server(state: dict, gone: Callable[[int], bool], own_alive: Callable[[], bool],
+                 start_own: Callable[[], int | None], reload: Callable[[int], None], stop: threading.Event,
+                 interval: float = 3.0, misses: int = 2) -> None:
+    """Pencere bekçisi (11.12, "Failed to fetch"). Vela zaten açıkken ikinci kez açılınca yeni pencere ilk kopyanın
+    sunucusunu kullanır (`choose_port`); ilk kopya kapanınca bu pencerede her istek "Failed to fetch" veriyordu.
+    Aynı şey iki kopya aynı anda açılıp ikincinin sunucusu portu alamayınca da olur. Bekçi pencerenin bağlı olduğu
+    portu yoklar: art arda `misses` kez kimse dinlemiyorsa ve bu programın kendi sunucusu çalışmıyorsa kendi sunucusunu
+    başlatır (`start_own`, yeni portu döndürür) ve pencereyi ona bağlar (`reload`). Başlatamazsa sonra yeniden dener."""
+    failures = 0
+    while not stop.wait(interval):
+        if not gone(state["port"]) or own_alive():
+            failures = 0
+            continue
+        failures += 1
+        if failures < misses:
+            continue
+        failures = 0
+        port = start_own()
+        if port is not None:
+            state["port"] = port
+            reload(port)
+
+
+def start_server(port: int, state: dict) -> None:
+    """Bu programın kendi sunucusunu arka planda başlatır; `state`e sunucu ve iş parçacığı yazılır."""
+    import uvicorn
+
+    from vela.web.app import create_app
+
+    server = uvicorn.Server(uvicorn.Config(create_app(), host=HOST, port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True, name="vela-sunucu")
+    state["server"], state["thread"] = server, thread
+    thread.start()
+
+
+def own_server_alive(state: dict) -> bool:
+    thread = state.get("thread")
+    return bool(thread and thread.is_alive())
 
 
 def self_test(url: str, live_symbol: str | None = None) -> bool:
@@ -387,6 +447,27 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
         except Exception:
             pass
 
+    watch = {"port": port}  # pencerenin bağlı olduğu port (bekçi değiştirebilir)
+    stopped = threading.Event()
+
+    def take_over() -> int | None:
+        """Bağlı olunan sunucu kapandı: bu programın kendi sunucusunu boş bir portta başlatır."""
+        try:
+            new_port = next(p for p in PORTS if is_free(p))
+        except StopIteration:
+            print("Bekçi: boş port yok; sonra yeniden denenecek.")
+            return None
+        print(f"Bekçi: bağlı olunan Vela sunucusu kapandı; kendi sunucusu {new_port} portunda başlatılıyor.")
+        start_server(new_port, state)
+        new_url = f"http://{HOST}:{new_port}/"
+        errors: list[str] = []
+        if wait_until_up(new_url + "api/symbols", timeout=120, errors=errors):
+            return new_port
+        print(f"Bekçi: sunucu açılamadı ({errors[0] if errors else 'zaman aşımı'}).")
+        state["server"].should_exit = True  # yarım kalan sunucu durur; bekçi sonra yeniden dener
+        state["thread"].join(15)
+        return None
+
     def background() -> None:
         close_splash()  # pencere açıldı: logo artık pencerede
         try:
@@ -410,19 +491,16 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
                 status(f"Eski kurulumdan {len(copied)} dosya taşındı.")
             if not running:
                 status("Başlatılıyor…")
-                import uvicorn
-
-                from vela.web.app import create_app
-
-                server = uvicorn.Server(uvicorn.Config(create_app(), host=HOST, port=port, log_level="warning"))
-                state["server"] = server
-                threading.Thread(target=server.run, daemon=True).start()
+                start_server(port, state)
                 errors: list[str] = []
                 if not wait_until_up(url + "api/symbols", timeout=120, errors=errors):
                     reason = errors[0] if errors else "sunucu 2 dakikada açılmadı"
                     status(f"Vela başlatılamadı: {reason}. Ayrıntı: " + str(data / "vela_gunluk.txt"))
                     return
             window.load_url(url)
+            threading.Thread(target=watch_server, daemon=True, name="vela-bekci", kwargs=dict(
+                state=watch, gone=server_gone, own_alive=lambda: own_server_alive(state), start_own=take_over,
+                reload=lambda new_port: window.load_url(f"http://{HOST}:{new_port}/"), stop=stopped)).start()
             if window_test:
                 time.sleep(8)
                 loaded = window.evaluate_js("document.getElementById('grafik') !== null")
@@ -434,6 +512,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
             status("Bir hata oldu. Ayrıntı: " + str(data / "vela_gunluk.txt"))
 
     webview.start(background, **window_start_options(data))
+    stopped.set()
     if state.get("server"):
         state["server"].should_exit = True
     if window_test:

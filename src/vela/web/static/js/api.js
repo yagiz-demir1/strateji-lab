@@ -1,7 +1,24 @@
 // Sunucuya istekler (G-074 API'si). Hata durumunda sunucunun Türkçe mesajıyla Error atılır.
 
+// 11.12: sunucuya hiç ulaşılamazsa (kapandı ya da yeniden başlıyor) tarayıcı sadece "Failed to fetch" der. Onun
+// yerine bu mesaj gösterilir; masaüstü penceresi kapanan sunucuyu fark edip kendininkini başlatır (masaustu.py bekçi).
+export const CONNECTION_LOST = "Vela'nın yerel sunucusuna ulaşılamadı (kapandı ya da yeniden başlıyor). "
+  + 'Birkaç saniye bekleyip yeniden deneyin; düzelmezse Vela\'yı kapatıp yeniden açın.';
+
+async function request(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    const lost = new Error(CONNECTION_LOST);
+    lost.connectionLost = true;
+    lost.cause = error;
+    throw lost;
+  }
+}
+
 async function getJson(url) {
-  const response = await fetch(url);
+  const response = await request(url);
   let body = null;
   try {
     body = await response.json();
@@ -71,7 +88,7 @@ function errorMessage(body, status) {
 
 export async function postStrategyTest(payload) {
   // G-095: kod çalıştıran istek JSON olmalı (G-094 güvenlik kuralı); hata mesajı sunucunun Türkçe metnidir.
-  const response = await fetch('/api/strategy/test', {
+  const response = await request('/api/strategy/test', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -99,7 +116,7 @@ export function fetchDrawings(key) {
 
 export async function saveDrawings(key, drawings) {
   // G-096: sembolün bütün çizimleri yazılır (sunucu biçimi denetler).
-  const response = await fetch(`/api/drawings?${drawingQuery(key)}`, {
+  const response = await request(`/api/drawings?${drawingQuery(key)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ drawings }),
@@ -116,7 +133,7 @@ export async function saveDrawings(key, drawings) {
 
 async function sendJson(method, url, payload) {
   // G-099: JSON gövdeli istek; hata mesajı sunucunun Türkçe metnidir.
-  const response = await fetch(url, {
+  const response = await request(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: payload === undefined ? undefined : JSON.stringify(payload),
@@ -205,7 +222,7 @@ export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
 // G-185: Ayarlar → Hata kaydı
 export const fetchErrorLog = () => getJson('/api/hatalar?limit=1');
 export async function fetchErrorText() {
-  const response = await fetch('/api/hatalar/metin');
+  const response = await request('/api/hatalar/metin');
   if (!response.ok) throw new Error(`Sunucu hatası (${response.status})`);
   return response.text();
 }
@@ -217,7 +234,7 @@ export const createBackup = (ayarlar) => sendJson('POST', '/api/yedek', { ayarla
 export const restoreBackup = (ad, ayarlar) => sendJson('POST', '/api/yedek/geri-yukle', { ad, ayarlar });
 export const openBackupFolder = () => sendJson('POST', '/api/yedek/klasor');
 export async function uploadBackup(file) {
-  const response = await fetch(`/api/yedek/yukle?${new URLSearchParams({ ad: file.name })}`, {
+  const response = await request(`/api/yedek/yukle?${new URLSearchParams({ ad: file.name })}`, {
     method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file,
   });
   let body = null;
