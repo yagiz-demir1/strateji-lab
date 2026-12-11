@@ -75,6 +75,14 @@ def test_changes_after_history_file_use_wikipedia_dates():
     assert events == [("2026-10-01", "BBB", "cikis"), ("2026-10-01", "NEW", "giris")]
 
 
+def test_exit_without_new_entry_is_recorded_today():
+    """Geçmiş dosyasından sonra sadece çıkan varsa (giren yok) çıkış bugünle yazılır; eskiden hiç yazılmıyordu."""
+    events, _, notes = gu.fix_renames_and_gap([], {"AAA"}, {"AAA": "1990-01-01"}, "1996-01-02", {"AAA", "BBB"},
+                                              today="2026-12-11")
+    assert events == [("2026-12-11", "BBB", "cikis")]
+    assert "çıkış günü 2026-12-11" in notes[0]
+
+
 def test_dax_name_without_yahoo_code_gets_a_placeholder():
     page = DAX_PAGE.replace("Sartorius", "Mannesmann")
     events, _ = gu.dax_events(page, gu._updater())

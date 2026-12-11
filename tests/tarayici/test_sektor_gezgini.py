@@ -29,10 +29,13 @@ def test_country_index_sector_company_and_open_chart(app):
     assert len(rows(app)) == count
     assert app.page.inner_text("#gezgin-ozet") == f"Türkiye · BIST 30 · Banka · {count} şirket"
 
-    # Ülke değişince endeks ve sektör sıfırlanır; ABD'de NASDAQ ve NYSE birlikte, S&P 500 sadece grafik.
+    # Ülke değişince endeks ve sektör sıfırlanır; ABD'de NASDAQ ve NYSE birlikte. Üye listesi olmayan endeks (Dow
+    # Jones) sadece grafik; S&P 500 üye listesi (#338) gelince üyeli endeks ve S&P 100 onun alt endeksi.
     app.page.click('#gezgin-ulkeler [data-ulke="us"]')
     assert app.page.inner_text("#gezgin-ozet").startswith("ABD · ")
-    assert "sadece-grafik" in app.page.get_attribute('#gezgin-endeksler [data-endeks="^GSPC"]', "class")
+    assert "sadece-grafik" in app.page.get_attribute('#gezgin-endeksler [data-endeks="^DJI"]', "class")
+    assert app.page.locator('#gezgin-endeksler [data-endeks="SP500"] .gezgin-grafik[data-sembol="^GSPC"]').count() == 1
+    assert "alt-1" in app.page.get_attribute('#gezgin-endeksler [data-endeks="SP100"]', "class")
     app.page.fill("#gezgin-ara", "micro")
     assert "MSFT" in rows(app)
 
@@ -65,7 +68,8 @@ def test_selection_is_restored_after_reload(app):
     app.page.fill("#gezgin-ara", "garan")
     app.page.click('#gezgin-ulkeler [data-ulke="de"]')
     assert app.page.input_value("#gezgin-ara") == ""
-    assert len(rows(app)) == 90
+    german = int(app.page.inner_text('#gezgin-ulkeler [data-ulke="de"] .sayi'))
+    assert german >= 90 and len(rows(app)) == german  # sembol listesi büyüdükçe değişir (11.12: 96)
     app.page.click('#gezgin-endeksler [data-endeks="DAX40"]')
     app.page.click('#gezgin-sektorler [data-sektor="Otomotiv"]')
     app.page.reload()
