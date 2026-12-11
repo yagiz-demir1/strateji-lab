@@ -1117,3 +1117,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 
 - **Bulgu:** yfinance 1.8 `download([çok sembol])` her sembol için ayrı istek atıyor (iş parçacığıyla); istek sayısı azalmaz, program zaten 6 işçiyle aynı anda indiriyor. İstek sayısını gerçekten azaltan yol vela-veri'nin hazır dosyası (uygulamaya token gerekir; sunucu adımına bırakıldı).
 - **Bulgu:** GitHub zamanlayıcısı vela'daki 10 dakikalık tetikleyiciyi de atlıyor (10.12'de ~23 saatte 1 çalışma). Yağız'a dış zamanlayıcı (cron-job.org → `veri-tetik.yml` `workflow_dispatch`, sadece vela'da Actions izinli ayrı token) kurulumu verildi; kod değişmedi.
+## 2026-12-11 · Sadece testlerin kullandığı kod tutulmaz (G-180)
+
+- **Karar:** Yağız (kart) "kırpma" işini seçti. Uygulamanın, iş akışlarının ve `.github` betiklerinin çağırmadığı fonksiyon ve modüller silindi; `tests/test_olu_kod.py` yenilerini yakalar.
+- **Neden:** böyle kod ekranda hiçbir şey yapmaz ama bakım ister, testleri uzatır ve ajanlara yanlış ipucu verir (ör. eski `validation/sweep.py` dururken yeni tarama `code_sweep.py`'de yazılmıştı).
+- **Kural:** yeni bir fonksiyon bir giriş noktasına bağlanmadan birleşmez. Bilerek bekletilen kod (geliştirilen nedensellik parçaları, `vela-veri`'deki iş akışının çalıştırdığı `data/nightly.py`) testteki `IZINLI` listesine nedeniyle yazılır; kullanılmaya başlayınca oradan çıkar (liste eskiyince test uyarır).
