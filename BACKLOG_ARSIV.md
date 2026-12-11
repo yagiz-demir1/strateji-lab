@@ -4416,3 +4416,15 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 - Esas faaliyet kârı, işletme nakit akışı, toplam yükümlülük, birikmiş kâr tablolardan okunur (İş Yatırım: 2OCE + 2OCF)
 
 **Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `src/vela/indicators/fundamental_ratios.py`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, testler.
+
+## [x] G-287: Finansallar sekmesinde "Tüm geçmiş"; ABD hisselerinde tablolar SEC'ten (Yağız 11.12: "tamam")
+
+**Yapan:** Claude.
+
+**Hedef:** ABD hisselerinde sekme tabloları SEC'ten gelsin (iletişim bilgisi girilmişse; 2009'dan beri), "Tüm geçmiş" düğmesi bütün dönemleri göstersin. Varsayılan görünüm aynı kalır (son 5 yıl / 8 çeyrek, G-077).
+
+**Bitme şartı (test):**
+- `tests/test_fundamentals.py`: "Tüm geçmiş" 12 yılın hepsini verir, varsayılan görünüm 5 yıl, tek indirme. ABD hissesinde önce SEC denenir; SEC okunamazsa ya da iletişim bilgisi yoksa Yahoo kullanılır.
+- `tests/test_sec_financials.py`: kayıtlar sekme tablolarına dönüşür (Yahoo satır adları, hisse başı kâr).
+- `tests/test_web_api.py`: `tum=true` parametresi.
+- `tests/tarayici/test_finansallar.py`: düğme istek gönderir ve geri döner.

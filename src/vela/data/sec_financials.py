@@ -202,6 +202,7 @@ def records(company: dict) -> list[dict]:
             values["gross_profit"] = gross
             ocf, capex = take(series["operating_cash_flow"]), take(series["capex"])
             values["operating_cash_flow"] = ocf
+            values["capex"] = -capex if capex is not None else None  # Yahoo gibi eksi (nakit çıkışı)
             values["free_cash_flow"] = ocf - capex if ocf is not None and capex is not None else None
             values["total_debt"] = _debt(take, debt_parts)
             if values["total_liabilities"] is None:
@@ -283,3 +284,38 @@ def source(ticker: str, get: Callable[[str], bytes | str] = _get) -> dict[str, A
     if not found:
         raise LookupError(f"SEC'te {ticker} için us-gaap finansal tablo yok.")
     return {"records": found, "source": "SEC", "info": {"currency": "USD", "financialCurrency": "USD"}}
+
+
+# Finansallar sekmesi (G-287): kayıt kalemi → (tablo, Yahoo satır adı)
+TABLE_ROWS = {
+    "revenue": ("income", "Total Revenue"), "gross_profit": ("income", "Gross Profit"),
+    "ebitda": ("income", "EBITDA"), "operating_income": ("income", "Operating Income"),
+    "net_income": ("income", "Net Income"),
+    "total_assets": ("balance", "Total Assets"),
+    "total_liabilities": ("balance", "Total Liabilities Net Minority Interest"),
+    "equity": ("balance", "Stockholders Equity"), "cash": ("balance", "Cash And Cash Equivalents"),
+    "total_debt": ("balance", "Total Debt"), "shares": ("balance", "Ordinary Shares Number"),
+    "current_assets": ("balance", "Current Assets"), "current_liabilities": ("balance", "Current Liabilities"),
+    "operating_cash_flow": ("cashflow", "Operating Cash Flow"), "capex": ("cashflow", "Capital Expenditure"),
+    "free_cash_flow": ("cashflow", "Free Cash Flow"),
+}
+
+
+def tables(ticker: str, get: Callable[[str], bytes | str] = _get) -> dict[str, Any]:
+    """`fundamentals._yfinance_source` biçiminde tablolar (Finansallar sekmesi): bütün dönemler, şirketin ilk beyanı.
+    Hisse başı kâr = net kâr / pay sayısı (sulandırılmış değil)."""
+    import pandas as pd
+
+    found = source(ticker, get)["records"]
+    out: dict[str, Any] = {"source": "SEC"}
+    for kind, suffix in (("A", "annual"), ("Q", "quarterly")):
+        rows: dict[str, dict[str, dict]] = {"income": {}, "balance": {}, "cashflow": {}}
+        for record in (r for r in found if r["kind"] == kind):
+            end, values = pd.Timestamp(record["end"]), record["values"]
+            for key, (table, name) in TABLE_ROWS.items():
+                rows[table].setdefault(name, {})[end] = values.get(key)
+            shares, income = values.get("shares"), values.get("net_income")
+            rows["income"].setdefault("Diluted EPS", {})[end] = income / shares if income is not None and shares else None
+        for table, data in rows.items():
+            out[f"{table}_{suffix}"] = pd.DataFrame(data).T.astype(float) if data else pd.DataFrame()
+    return out

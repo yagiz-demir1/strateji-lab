@@ -178,3 +178,15 @@ def test_debt_tag_groups_and_liabilities_fallback():
     assert q1["total_debt"] == 48 and q1["total_liabilities"] == 580
     gaap["LongTermDebt"] = usd([fact(None, "2023-03-31", 44, "2023-05-01")])  # toplam etiket varsa o (çift sayım yok)
     assert by_end(sec.records(data))["2023-03-31"]["values"]["total_debt"] == 47
+
+
+def test_tables_for_financials_tab():
+    """G-287: kayıtlar → sekme tabloları (Yahoo satır adları, bütün dönemler)."""
+    raw = sec.tables("AAPL", get=lambda url: json.dumps(company() if "companyfacts" in url else {
+        "0": {"cik_str": 320193, "ticker": "AAPL", "title": "Apple"}}))
+    assert raw["source"] == "SEC"
+    income = raw["income_quarterly"]
+    assert income.loc["Total Revenue", pd.Timestamp("2023-06-30")] == 120
+    assert income.loc["Diluted EPS", pd.Timestamp("2023-03-31")] == pytest.approx(10 / 1000)
+    assert raw["balance_quarterly"].loc["Stockholders Equity", pd.Timestamp("2023-03-31")] == 400
+    assert raw["income_annual"].loc["Total Revenue", pd.Timestamp("2023-12-31")] == 500

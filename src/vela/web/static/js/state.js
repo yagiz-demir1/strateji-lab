@@ -16,6 +16,7 @@ export const state = {
   timeframe: DEFAULT_TIMEFRAME,
   tab: 'grafik', // 'grafik' ya da 'finansallar' (G-090)
   financialPeriod: 'annual', // 'annual' ya da 'quarterly' (G-091)
+  financialFull: false, // G-287: "Tüm geçmiş" (varsayılan son 5 yıl / 8 çeyrek)
   financialTable: 'gelir', // 'gelir', 'bilanco' ya da 'nakit' (G-092)
   financialData: null, // son gelen finansal veri: tablo değişince yeniden istenmez (G-092)
   bars: [],

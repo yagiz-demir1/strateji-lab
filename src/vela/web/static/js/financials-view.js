@@ -291,6 +291,7 @@ function updatePeriodButtons() {
   for (const button of document.querySelectorAll('#finansal-kontroller button[data-donem]')) {
     button.setAttribute('aria-pressed', String(button.dataset.donem === state.financialPeriod));
   }
+  $('finansal-tum')?.setAttribute('aria-pressed', String(state.financialFull));
 }
 
 
@@ -303,6 +304,7 @@ export async function loadFinancials() {
   baslik.textContent = info ? `${info.name} · ${info.symbol}` : symbol;
   if (state.tab !== 'finansallar') return;
   const period = state.financialPeriod;
+  const full = state.financialFull;
   showFinancialContent(false);
   if ($('finansal-karsilastirma')) $('finansal-karsilastirma').hidden = true;
   // Başka şirkete geçildiyse eski şirketin karşılaştırma satırları hemen silinir (cevabı beklemeden).
@@ -315,9 +317,9 @@ export async function loadFinancials() {
     : 'Yükleniyor…';
   box.style.display = 'block';
   try {
-    const data = await fetchFinancials(symbol, period);
+    const data = await fetchFinancials(symbol, period, full);
     // Bu arada başka sembol ya da dönem seçildiyse onun cevabı gelecek.
-    if (symbol !== state.symbol || period !== state.financialPeriod) return;
+    if (symbol !== state.symbol || period !== state.financialPeriod || full !== state.financialFull) return;
     const parts = [info?.name || data.symbol, data.symbol, data.currency].filter(Boolean);
     baslik.textContent = parts.join(' · ');
     if (data.available === false) {
@@ -352,6 +354,10 @@ export function setupFinancialControls() {
       loadFinancials();
     });
   }
+  $('finansal-tum')?.addEventListener('click', () => {
+    state.financialFull = !state.financialFull;
+    loadFinancials();
+  });
   $('karsilastir')?.addEventListener('click', loadPeers);
   $('karsilastirma-ekle-dugme')?.addEventListener('click', addPeer);
   $('karsilastirma-ekle')?.addEventListener('keydown', (event) => {

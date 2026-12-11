@@ -737,3 +737,32 @@ def test_isyatirim_retained_earnings_hidden_row():
     period = dict(industrial(1), **{"2OCE": 30.0, "2OCF": 12.0})
     raw = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": {(2025, 12): period}}), today=TODAY)
     assert raw["balance_annual"].loc["Retained Earnings"].tolist() == [42.0]
+
+
+# ---------- G-287: Finansallar sekmesinde bütün geçmiş, ABD'de SEC ----------
+
+def test_full_history_shows_every_period_default_stays_five(tmp_path):
+    years = [f"{year}-12-31" for year in range(2024, 2012, -1)]  # 12 yıl
+    source = FakeSource(income_annual=table({"Total Revenue": [float(i) for i in range(12)]}, years))
+    full = fundamentals.get_financials("AAPL", source=source, cache_dir=tmp_path, full_history=True)
+    short = fundamentals.get_financials("AAPL", source=source, cache_dir=tmp_path)
+    assert len(short["columns"]) == 5 and full["columns"][0] == "2013" and len(full["columns"]) == 12
+    assert source.calls == 1  # "Tüm geçmiş" indirmesi varsayılan görünümü de yazar
+
+
+def test_us_source_prefers_sec_and_falls_back_to_yahoo(monkeypatch):
+    from vela.data import sec_financials
+    yahoo = FakeSource()
+    monkeypatch.setattr(fundamentals, "_yfinance_source", yahoo)
+    monkeypatch.setattr(fundamentals, "_yahoo_info", lambda symbol: {"marketCap": 5.0})
+    monkeypatch.setattr(sec_financials, "available", lambda: True)
+    monkeypatch.setattr(sec_financials, "tables", lambda symbol: {"source": "SEC"})
+    raw = fundamentals._us_source("AAPL")
+    assert raw["source"] == "SEC" and raw["info"]["marketCap"] == 5.0 and yahoo.calls == 0
+    monkeypatch.setattr(sec_financials, "tables", lambda symbol: (_ for _ in ()).throw(OSError("403")))
+    fundamentals._us_source("AAPL")
+    monkeypatch.setattr(sec_financials, "available", lambda: False)
+    fundamentals._us_source("AAPL")
+    assert yahoo.calls == 2
+    assert fundamentals._default_fetch("AAPL") is fundamentals._us_source
+    assert fundamentals._default_fetch("THYAO.IS") is fundamentals._bist_source

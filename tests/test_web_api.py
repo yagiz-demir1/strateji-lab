@@ -944,3 +944,13 @@ def test_events_endpoint_source_error_is_502(tmp_path):
     res = client.get("/api/events", params={"symbol": "AAPL"})
     assert res.status_code == 502
     assert "ağ yok" in res.json()["detail"]
+
+
+def test_financials_full_history_param(tmp_path):
+    """G-287: `tum=true` "Tüm geçmiş" görünümünü ister (ayrı önbellek kaydı)."""
+    source = FakeFinancialsSource()
+    store_root = tmp_path / "depo"
+    client = TestClient(create_app(store_root=store_root, financials_source=source))
+    res = client.get("/api/financials", params={"symbol": "AAPL", "tum": "true"})
+    assert res.status_code == 200
+    assert (store_root / "finansallar" / "AAPL_annual_tum.json").is_file()
