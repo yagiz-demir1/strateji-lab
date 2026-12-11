@@ -6,7 +6,7 @@
 import { fetchIndicators, fetchStrategyTemplates, postRulesCode, postTemplateCode } from './api.js';
 import { $, element } from './dom.js';
 import { SOURCE_TIMEFRAMES } from './timeframes.js';
-import { paramLabel, outputLabel } from './indicators.js';
+import { paramLabel, outputLabel, CHART_ONLY_INDICATORS } from './indicators.js';
 
 const OPERATORS = [
   ['crosses_above', 'yukarı keser'],
@@ -162,6 +162,7 @@ async function loadSeries() {
   const indicators = await fetchIndicators();
   const series = [{ value: 'close', label: 'Kapanış', name: 'close', column: null, params: {} }];
   for (const indicator of indicators) {
+    if (CHART_ONLY_INDICATORS.has(indicator.name)) continue; // G-231: strateji testinde değeri yok
     for (const output of indicator.outputs) {
       const many = indicator.outputs.length > 1;
       series.push({
