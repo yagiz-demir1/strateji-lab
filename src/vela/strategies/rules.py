@@ -21,7 +21,6 @@ def indicator_names() -> list[str]:
 
 # İçe aktarma anındaki liste (yerleşik göstergeler). Sonradan yüklenen eklentiler için indicator_names().
 INDICATOR_NAMES = indicator_names()
-OPERATORS = [">", "<", "crosses_above", "crosses_below"]
 
 
 @dataclass

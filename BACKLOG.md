@@ -21,6 +21,46 @@ Ajan G-093 ve G-094 bitince durur. Yeni `## [ ]` görevi Yağız onaylamadan ekl
 - **Bölünen görev:** Bir görev bölünürse kalan parçası aynı işin devamıdır ve yapılır; yeni konu açılmaz.
 - **Yeniden başlatmak için:** Yağız'ın onayladığı görevler `## [ ]` başlığıyla buraya eklenir.
 
+## [x] G-240: Tek testi hızlandırmak: Sharpe farkı testi, Monte Carlo ve işlem listesi (Yağız 11.12)
+
+**Hedef:** "Test et" 20 yıllık günlük veride ~600 ms sürüyordu; 450 ms'si strateji değil üç yan hesaptı (Sharpe farkı testi 258 ms ve geçici ~260 MB bellek, Monte Carlo 167 ms, işlem listesi 25 ms). Üçü gün gün değil blok özetleriyle hesaplansın; sonuçlar aynı kalsın.
+
+**Bitme şartı (test):** (`tests/test_tek_test_hizi.py`)
+- Üç hesabın sonucu eski hesabın kopyasıyla aynı (göreli fark ≤ 1e-8; p değeri ve işlem listesi birebir)
+- Sharpe farkı testi 20 yıllık seride 40 MB'tan az bellek ayırır (eski: ~260 MB)
+- Monte Carlo aynı girdide eski hesaptan en az 5 kat hızlı
+- İşlem listesi 20 yıllık seride gün başına okuma yapmaz (100'den az seri okuması; eski: ~11 bin)
+- Sharpe farkı testinde tamamen düz örneklem (hep nakit) sayılmaz: eski kodda yuvarlama gürültüsü yüzünden sayılıyor, güven aralığının üst ucu 4e16 çıkabiliyordu
+
+**Dokunulacak dosyalar:** `src/vela/validation/sharpe_test.py`, `src/vela/validation/monte_carlo.py`, `src/vela/ui/workshop.py`, `tests/test_tek_test_hizi.py`
+
+**Kapsam dışı:** Yöntemler (örneklem sayısı, blok uzunluğu, tohum), sonuçların biçimi, arayüz, toplu test ve parametre taraması.
+
+## [x] G-244: Parametre taramasını hızlandırmak: kayan pencere Sharpe'ları toplu (Yağız 11.12)
+
+**Hedef:** Taramada her pencere × her kombinasyon için ayrı pandas Sharpe hesabı yapılıyordu (36 kombinasyon × 17 pencere = 612 çağrı, sürenin ~2/3'ü). Kombinasyonların getirileri tek tabloda tutulsun, pencere başına bir kez hesaplansın; seçilen parametreler ve getiriler aynı kalsın.
+
+**Bitme şartı (test):** (`tests/test_tarama_hizi.py`)
+- Kayan pencerede seçilen parametreler ve eğitim Sharpe'ları eski yöntemle aynı (nakit faizli, açığa satışlı ve sermayesi sıfıra inen adaylı durumlar dahil)
+- 26 kombinasyon × 13 pencerede `sharpe()` pencere başına en fazla bir kez çağrılır (eski: 338 + 13)
+
+**Dokunulacak dosyalar:** `src/vela/validation/walkforward.py` (G-241 walk-forward raporu birleşince hesap oraya taşındı), `tests/test_tarama_hizi.py`
+
+**Kapsam dışı:** Kombinasyon başına backtest ve metrikler, deflated Sharpe, sağlamlık haritası, arayüz.
+
+## [x] G-242: Küçük artıklar: kullanılmayan sabitler, dışa açık JS adları, üç kopya kod (Yağız 11.12)
+
+**Hedef:** Ölü kod bekçisi sabitleri, `@property`'leri ve JS `export`'larını da denetlesin; bulduğu artıklar silinsin; üç yerde kopya olan kod tek yerde dursun.
+
+**Bitme şartı (test):**
+- `tests/test_olu_kod.py`: tanımı dışında kullanılmayan BÜYÜK_HARFLİ sabit ya da `@property` yok; hiçbir yerde kullanılmayan JS `export` yok
+- `tests/test_download.py`: faiz, makro ve takvim güncellemeleri tek indirme yardımcısını (`data/download.py`) kullanır; yeniden deneme, hata mesajı ve başlıklar eskisi gibi
+- Bütün eski testler geçer (parametre birleştirme `call_arguments`, dekoratör bulma `decorator_calls`)
+
+**Dokunulacak dosyalar:** `src/vela/data/download.py` (yeni), `src/vela/data/{rates_fetch,macro_update,calendar_fetch,nightly}.py`, `src/vela/engine/risk.py`, `src/vela/strategies/{rules,python_strategy}.py`, `src/vela/indicators/{custom,formula}.py`, `src/vela/ui/saved_{strategies,indicators}.py`, `src/vela/web/assumptions.py`, `src/vela/web/static/js/drawings.js`, `tests/test_olu_kod.py`, `tests/test_download.py`, `tests/test_formula.py`
+
+**Kapsam dışı:** Davranış değişikliği; `kur.bat` kurulum yolu ve Gemini ajanı dosyaları (Yağız 11.12: şimdilik kalsın).
+
 ## Faz 3 öncesi geliştirmeler (2026-12-06, Yağız onayı: "küçük olanları hallet; ikinci haricinde olanları yap; ekrandaki eksikleri ve çalışmayan düğmeleri tamamla; 2'ye geçmeden bekle")
 
 Program gerçek işlem yapmaz; sadece takip, izleme ve strateji testi. Sıra: küçükler (Claude) → faiz dosyalarının kendiliğinden güncellenmesi → kayıtlı stratejilerin bugünkü durumu → hazır stratejiler ve kural kurucu → ekran denetimi. Portföy düzeyinde stratejiler bu turda yok (Yağız bekleyecek). Ajana üç bağımsız saf Python görevi (G-124, G-125, G-126); indirme betiği, iş akışı, API ve ekran Claude'da.
