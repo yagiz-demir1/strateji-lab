@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from vela.data.symbols import get_symbol
 from vela.strategies.sandbox import run_strategy_code
 from vela.ui import alarms, saved_strategies
+import vela.data.fundamentals_pit as fundamentals_pit
 
 
 class AlarmSpec(BaseModel):
@@ -78,6 +79,12 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         errors: dict[str, str] = {}
         new_events = 0
         prefetch([a["symbol"] for a in active])  # eskimiş semboller aynı anda indirilir (08.12)
+        for alarm in active:  # G-285: koşulda ya da stratejide fk() gibi oran varsa finansal veri indirilir
+            try:
+                fundamentals_pit.want(alarm.get("formula"), saved_strategies.load_strategy(alarm["strategy"])["code"]
+                                      if alarm.get("kind") == "strateji" else None)
+            except (KeyError, OSError, ValueError):
+                pass
         for alarm in active:
             symbol = alarm["symbol"]
             try:

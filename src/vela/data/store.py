@@ -101,6 +101,9 @@ def resample_prices(df: pd.DataFrame, timeframe: str) -> pd.DataFrame:
     }
     if "raw_close" in df.columns:  # düzeltilmemiş kapanış (11.12): dönemin son günü
         agg_rules["raw_close"] = "last"
+    for column in df.columns:  # nokta-zamanlı finansal oranlar (G-284): dönemin son günündeki değer
+        if str(column).startswith("fin_"):
+            agg_rules[column] = "last"
     
     resampled = df.resample(rule).agg(agg_rules)
     # Tarihi verideki son güne çek

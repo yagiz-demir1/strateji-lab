@@ -23,6 +23,9 @@ CODE_NAMES = {"1w": "haftalik", "1mo": "aylik"}
 _ORDER = ["1h", "2h", "4h", "1d", "1w", "1mo"]
 _AGGREGATION = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum",
                 "raw_close": "last"}  # düzeltilmemiş kapanış (11.12): f.haftalik.raw_close
+# Nokta-zamanlı finansal oranlar (G-284): dönemin son günündeki değer (g.haftalik.fk()).
+_AGGREGATION.update({f"fin_{name}": "last" for name in ("fk", "pddd", "fd_favok", "net_marj", "favok_marj", "roe",
+                                                        "borc_ozk", "satis_buyume", "kar_buyume")})
 
 
 def is_higher(source: str, chart: str) -> bool:

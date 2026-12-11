@@ -1664,7 +1664,18 @@
     "fast, slow'dan küçük olmalıdır.": "fast must be smaller than slow.",
     "Ultimate osilatörde kısa < orta < uzun olmalıdır.": "In the Ultimate oscillator short < middle < long is required.",
     "offset 0 ile 1 arasında olmalıdır.": "offset must be between 0 and 1.",
-    "sigma 0'dan büyük olmalıdır.": "sigma must be greater than 0."
+    "sigma 0'dan büyük olmalıdır.": "sigma must be greater than 0.",
+    "Finansal oranlar": "Financial ratios",
+    "F/K (fiyat / kazanç)": "P/E (price / earnings)",
+    "PD/DD (piyasa değeri / defter değeri)": "P/B (market cap / book value)",
+    "Satış büyümesi (yıllık)": "Revenue growth (yearly)",
+    "Net kâr büyümesi (yıllık)": "Net income growth (yearly)",
+    "Özkaynak kârlılığı (ROE)": "Return on equity (ROE)",
+    "Borç / özkaynak": "Debt / equity",
+    "; finansal oranlar (hisselerde, açıklandığı günden sonra):": "; financial ratios (stocks, from the day they are published):",
+    "dönemler yasal son başvuru gününden sonra kullanıldı (geç tarafta)": "periods were used after the legal filing deadline (late side)",
+    "dönemler açıklama gününden bir gün sonra kullanıldı": "periods were used one day after the announcement day",
+    "açıklama günü bilinmeyen dönemlerde tahmini gecikme kullanıldı (çeyrek 90, yıl 120 gün)": "an estimated delay was used where the announcement day is unknown (quarter 90, year 120 days)"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2207,6 +2218,9 @@
     "Geçmişte desteklenen zincirlerin ileride daha sık tutup tutmadığını sınamak için iki grupta da en az {n} hükümlü zincir gerekir (desteklenen {n}, diğer {n}).": "Testing whether chains supported in the past hold more often going forward needs at least {1} chains with a verdict in both groups (supported {2}, other {3}).",
     "Geçmişte desteklenen zincirler ileride daha sık tutuyor (desteklenen {}, diğer {}; p = {}).": "Chains supported in the past hold more often going forward (supported {1}, other {2}; p = {3}).",
     "Geçmişteki destek ileriyi öngörmüyor: fark şanstan ayrılmıyor (desteklenen {}, diğer {}; p = {}).": "Past support does not predict the forward result: the difference is not distinguishable from chance (supported {1}, other {2}; p = {3}).",
-    "Kayıtta {n} numaralı zincir yok.": "No chain number {1} in the log."
+    "Kayıtta {n} numaralı zincir yok.": "No chain number {1} in the log.",
+    "Finansal veri ({}): {} gününden itibaren, {} çeyrek ve {} yıllık dönem; {}. Öncesinde finansal oranlar boş, koşul sağlanmaz.": "Financial data ({1}): from {2}, {3} quarterly and {4} annual periods; {5}. Before that, financial ratios are empty and conditions are not met.",
+    "{} için finansal veri bulunamadı{}: fk() gibi değerler boş, koşul sağlanmaz.": "No financial data found for {1}{2}: values like fk() are empty, conditions are not met.",
+    "{} bir hisse değil: finansal oranlar (fk() …) boş, koşul sağlanmaz.": "{1} is not a stock: financial ratios (fk() …) are empty, conditions are not met."
   }
 }

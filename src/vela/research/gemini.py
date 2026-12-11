@@ -82,6 +82,8 @@ def kurallar(f, g, p):
 
 - f: fiyatlar (f.open, f.high, f.low, f.close, f.volume; günlük pandas serileri). f.close temettü ve bölünmeye göre düzeltilmiştir; o gün işlem gören fiyat seviyesi gerekirse (ör. "fiyat 100'ün üstünde") f.raw_close.
 - g: göstergeler (aşağıdaki liste; fiyat tablosundan hesaplanır, parametreler sırayla ya da adıyla verilir).
+  Hisselerde finansal oranlar da göstergedir: g.fk(), g.pddd(), g.fd_favok(), g.net_marj(), g.favok_marj(), g.roe(),
+  g.borc_ozk(), g.satis_buyume(), g.kar_buyume() (her güne o gün açıklanmış dönemden; veri olmayan gün NaN).
 - p: parametreler (`parametreler` sözlüğündeki adlarla, ör. p.pencere).
 - Fonksiyon (giriş, çıkış) döndürür: ikisi de fiyatla aynı uzunlukta True/False (bool) pandas serisi.
   Giriş günü pozisyon açılır, çıkış günü kapanır; ikisi aynı gün True ise giriş geçerlidir.

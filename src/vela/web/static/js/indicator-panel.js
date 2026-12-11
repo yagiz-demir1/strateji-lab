@@ -218,6 +218,9 @@ const GROUPS = [
   // 11.12: dış seriler (o gün bilinen değer; enflasyon yayın gününden itibaren)
   ['Faiz ve enflasyon', ['faiz_try', 'faiz_usd', 'faiz_eur', 'enflasyon_tr', 'enflasyon_us', 'enflasyon_de',
     'enflasyon_uk', 'reel_try', 'reel_usd', 'reel_eur']],
+  // G-285: finansal oranlar (her güne o gün açıklanmış dönemlerden; hisselerde)
+  ['Finansal oranlar', ['fk', 'pddd', 'fd_favok', 'net_marj', 'favok_marj', 'roe', 'borc_ozk', 'satis_buyume',
+    'kar_buyume']],
 ];
 // Arama: harf büyüklüğü ve Türkçe harfler fark etmez ("süper" → supertrend, "Hareketli" → hareketli).
 const FOLD = { ç: 'c', ğ: 'g', ı: 'i', i̇: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
