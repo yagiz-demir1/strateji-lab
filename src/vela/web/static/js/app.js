@@ -14,8 +14,9 @@
 
 import './i18n.js'; // G-160: dil seçimi; app.js'in gövdesi sözlük yüklendikten sonra çalışır (öncesinde yazılanı da çevirir)
 import {
-  createChart, CandlestickSeries, HistogramSeries, ColorType, CrosshairMode, PriceScaleMode,
+  createChart, HistogramSeries, ColorType, CrosshairMode, PriceScaleMode,
 } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { setupChartSettings, readChartSettings, requestCurrency, seriesSpec, seriesData, withChartColors } from './chart-settings.js';
 import { formatPrice, legendParts, priceDecimals } from './format.js';
 import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
 import { resolveSymbol } from './lists.js';
@@ -47,35 +48,45 @@ import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButto
 import { chartTheme, themedChart } from './theme.js';
 import { locale } from './i18n.js';
 
-const UP = '#26a69a';
-const DOWN = '#ef5350';
 const VISIBLE_BARS = 200;
+// G-340: Grafik ayarları (para birimi, grafik türü, renkler); panel kurulunca onun güncel hâli okunur.
+let chartSettings = readChartSettings();
 
 // --- Grafik -----------------------------------------------------------------
 
+const chartColors = () => withChartColors(chartTheme(), chartSettings); // tema + Grafik ayarlarındaki renkler
 const chart = themedChart(createChart($('grafik'), {
   autoSize: true,
   layout: {
-    ...chartTheme().layout, // 10.12: renkler temadan (Ayarlar → Tema)
+    ...chartColors().layout, // 10.12: renkler temadan (Ayarlar → Tema)
     fontFamily: 'Inter, system-ui, sans-serif',
     // Atıf sayfanın altındaki satırla veriliyor (lisans: atıf metni + tradingview.com bağlantısı); grafikte logo yok (Yağız, 06.12).
     attributionLogo: false,
   },
-  grid: chartTheme().grid,
+  grid: chartColors().grid,
   rightPriceScale: { ...chartTheme().rightPriceScale, scaleMargins: { top: 0.12, bottom: 0.22 } },
   timeScale: { ...chartTheme().timeScale, rightOffset: 6 },
   crosshair: { mode: CrosshairMode.Normal },
   localization: { locale: locale() },
-}));
+}), chartColors);
 
-const candleSeries = chart.addSeries(CandlestickSeries, {
-  upColor: UP,
-  downColor: DOWN,
-  borderVisible: false,
-  wickUpColor: UP,
-  wickDownColor: DOWN,
-  priceFormat: { type: 'custom', minMove: 0.01, formatter: (price) => formatPrice(price, state.decimals) },
-});
+const priceFormat = () => ({ type: 'custom', minMove: 10 ** -state.decimals, formatter: (price) => formatPrice(price, state.decimals) });
+
+// Ana fiyat serisi (G-340: türü Grafik ayarlarından: mum, çubuk, çizgi, alan, Heikin-Ashi).
+// Her tür için bir seri bir kez kurulur; seçili olmayanlar boş kalır. Neden: seriyi kaldırmak, fare grafiğin
+// üstündeyken kütüphanede hata verir (kaldırılan seri için bekleyen imleç olayı).
+const mainSeries = new Map();
+function seriesOf(kind) {
+  if (!mainSeries.has(kind)) mainSeries.set(kind, chart.addSeries(kind, { priceFormat: priceFormat() }, 0));
+  return mainSeries.get(kind);
+}
+function activeSeries() {
+  const { kind, options } = seriesSpec(chartSettings);
+  const series = seriesOf(kind);
+  series.applyOptions({ ...options, visible: true, priceFormat: priceFormat() });
+  return series;
+}
+let candleSeries = activeSeries();
 
 const volumeSeries = chart.addSeries(HistogramSeries, {
   priceScaleId: 'hacim',
@@ -110,7 +121,8 @@ function renderLegend(bar) {
   box.replaceChildren();
   const info = state.bySymbol.get(state.symbol);
   const timeframe = timeframeByCode(state.timeframe);
-  const title = [state.symbol, info?.name, timeframe?.label, info?.exchange].filter(Boolean).join(' · ');
+  // G-340: başka para biriminde gösteriliyorsa başlıkta yazar (ör. "· USD").
+  const title = [state.symbol, info?.name, timeframe?.label, info?.exchange, state.currency].filter(Boolean).join(' · ');
   const first = document.createElement('div');
   first.append(span('baslik', title));
   if (bar) {
@@ -131,31 +143,72 @@ function renderLegend(bar) {
   }
 }
 
+// --- Grafik ayarları (G-340) ------------------------------------------------------
+
+function volumeData() {
+  const { up, down } = chartSettings;
+  const tint = (hex) => `${hex}59`; // %35 görünür
+  return state.bars.map((bar, i) => ({
+    time: bar.time,
+    value: bar.volume,
+    color: tint(bar.close >= (i > 0 ? state.bars[i - 1].close : bar.open) ? up : down),
+  }));
+}
+
+/** Grafik türü ya da mum rengi değişti: ana seri yeniden kurulur, çizimler yeni seriye taşınır. */
+function rebuildMainSeries() {
+  const old = candleSeries;
+  candleSeries = activeSeries();
+  if (old !== candleSeries) {
+    drawings.attachTo(candleSeries);
+    old.setData([]);
+    old.applyOptions({ visible: false });
+  }
+  candleSeries.setData(seriesData(chartSettings, state.bars));
+  volumeSeries.setData(volumeData());
+}
+
+function onChartSettings(settings, what) {
+  chartSettings = settings;
+  if (what === 'currency') {
+    rebuildMainSeries(); // "Varsayılana dön" türü ve renkleri de değiştirir
+    chart.applyOptions(chartColors());
+    loadChart();
+  } else if (what === 'type') {
+    rebuildMainSeries();
+    chart.applyOptions(chartColors());
+  } else {
+    chart.applyOptions(chartColors());
+  }
+}
+
 // --- Veri yükleme -------------------------------------------------------------
 
 async function loadChart() {
   const request = ++state.request;
   const info = state.bySymbol.get(state.symbol);
   state.decimals = priceDecimals(info?.asset_class);
-  candleSeries.applyOptions({ priceFormat: { type: 'custom', minMove: 10 ** -state.decimals, formatter: (price) => formatPrice(price, state.decimals) } });
+  state.currency = requestCurrency(chartSettings, info); // G-340: '' = sembolün kendi parası
+  candleSeries.applyOptions({ priceFormat: priceFormat() });
   chart.applyOptions({ timeScale: { timeVisible: isIntraday(state.timeframe) } });
   setStatus('Yükleniyor…');
   renderLegend(undefined);
   try {
-    const data = await fetchCandles(state.symbol, state.timeframe);
+    const data = await fetchCandles(state.symbol, state.timeframe, state.currency);
     if (request !== state.request) return;
     state.warning = data.warning;
     state.bars = data.candles || [];
+    if (state.currency) { // G-340: çevrilen fiyat küçük olabilir (ör. 2 TL'lik hisse ≈ 0,05 $): daha çok ondalık
+      const last = Math.abs(state.bars.at(-1)?.close ?? 100);
+      state.decimals = Math.max(state.decimals, last >= 100 ? 2 : last >= 1 ? 3 : last >= 0.01 ? 4 : 6);
+      candleSeries.applyOptions({ priceFormat: priceFormat() });
+    }
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
-    candleSeries.setData(state.bars);
-    drawings.setBars(state.symbol, state.bars);
+    candleSeries.setData(seriesData(chartSettings, state.bars));
+    drawings.setBars(drawingKey(), state.bars);
     corporateEvents.load(state.symbol, state.bars);
     regimes.load(state.symbol, state.bars);
-    volumeSeries.setData(state.bars.map((bar, i) => ({
-      time: bar.time,
-      value: bar.volume,
-      color: bar.close >= (i > 0 ? state.bars[i - 1].close : bar.open) ? 'rgba(38,166,154,0.35)' : 'rgba(239,83,80,0.35)',
-    })));
+    volumeSeries.setData(volumeData());
     const count = state.bars.length;
     if (count > VISIBLE_BARS) {
       chart.timeScale().setVisibleLogicalRange({ from: count - VISIBLE_BARS, to: count + 5 });
@@ -171,12 +224,17 @@ async function loadChart() {
     candleSeries.setData([]);
     volumeSeries.setData([]);
     state.bars = [];
-    drawings.setBars(state.symbol, []);
+    drawings.setBars(drawingKey(), []);
     corporateEvents.load(state.symbol, []);
     regimes.load(state.symbol, []);
     state.indexByTime = new Map();
     setStatus(error.message, true);
   }
+}
+
+/** G-340: çizimler para birimine göre ayrı saklanır (USD grafikteki çizgi TL fiyatında anlamsız olur). */
+function drawingKey() {
+  return state.currency ? `${state.symbol}@${state.currency}` : state.symbol;
 }
 
 // --- Adres çubuğu ------------------------------------------------------------
@@ -351,6 +409,7 @@ async function start() {
   setupErrorReporting(); // G-185: yakalanmamış hatalar bu bilgisayardaki hata kaydına
   renderTimeframes();
   setupLogScale();
+  chartSettings = setupChartSettings({ onChange: onChartSettings }).get(); // G-340: Grafik ayarları paneli
   setupTabs();
   setupFinancialControls();
   setupStrategyPanel({ getSymbol: () => state.symbol, onOpenSymbol: selectSymbol }); // G-108: toplu test satırı grafiği açar
