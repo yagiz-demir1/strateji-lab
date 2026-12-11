@@ -1329,3 +1329,14 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Arka plan işi bellekte, aynı anda tek iş:** bir arama gerçek veride ~2 dakika. Durum dosyaya yazılmaz; program kapanırsa ilerleme gider ama bulunan zincirler deneme kaydında kalır.
 - **Oynaklık etiketi hükmü değiştirmez:** büyük hareket adımında yolda kalan olaylarda karşı yöndeki büyük hareket de sayılır; yazılan yön işaret testinde (p < 0,05) daha sık değilse "Oynaklık". Kuyruk riski bilgisi olarak geçerli (büyük hareket olasılığı gerçekten arttı), yön bilgisi değil; bu yüzden eleme yerine etiket.
 - **Sıralama:** desteklenenler başta, sonra doğrulama dönemindeki olasılığın tabana oranı ("Tabanın katı"): en uç olasılıklar üstte.
+## 2026-12-11 · BIST mali tabloları gece indirilir (G-373)
+
+- Neden: İş Yatırım gündüz programdan 20 sn'de çoğu zaman cevap vermiyor, Yahoo 4–5 yıl veriyor. Gece 90 sn bekleme ve 3 deneme ile 2007'den beri (veri 2008'den) indirilir; Yağız gece indirmeyi seçti (11.12 kart).
+- Gecede yalnız İş Yatırım: Yahoo'ya düşülmez, okunamayan sembolün eski kaydı kalır. 45 dk sınır; kalan sonraki gece. Güncel kayıt 7 gün atlanır.
+- Dosya gizli vela-veri'nin `kayit/finansallar` dalında (veri dağıtılmaz; birkaç MB, sürüm ekindeki yönlendirme/anahtar sorunu yok); program haber arşiviyle aynı salt okunur anahtarla 12 saatte bir indirir (G-374). Anahtar yoksa eski yol.
+
+## 2026-12-11 · Piotroski F ve Altman Z tanımı (G-372)
+
+- Piotroski: 9 ölçüt, bir yıl önceki döneme (TTM ve 4 çeyrek önceki bilanço) göre. Uzun vadeli borç yerine toplam finansal borç / varlık (İş Yatırım ve Yahoo'da ortak kalem). Kalemlerden biri eksikse boş (eksik ölçütü 0 saymak skoru düşük gösterirdi).
+- Altman Z: 1968 orijinali (halka açık sanayi). Banka/sigortada dönen varlık yok → boş. Esas faaliyet kârı FVÖK yerine kullanıldı.
+- Eşikler sadece çizgi (Piotroski 2/8, Altman 1,81/2,99); al-sat önerisi değil.

@@ -4375,3 +4375,44 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 - Nokta-zamanlı yükleme duraklamaya uyar ve hatayı hatırlar
 
 **Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_fundamentals.py`.
+
+## [x] G-373: BIST mali tablolarını gece indir (Yağız 11.12: "Gece indirme (vela-veri)")
+
+**Yapan:** Claude.
+
+**Hedef:** İş Yatırım yavaş ve dalgalı (11.12 ölçüm: istek 4–44 sn, bir turda yarısı 60 sn'de cevapsız). BIST mali tabloları gece gizli vela-veri'de 2007'den beri sabırla indirilsin, nokta-zamanlı kayıt olarak `bist-finansallar.json`'a yazılsın.
+
+**Bitme şartı (test):** (`tests/test_finansal_gece.py`)
+- İstek zaman aşımında ve yarım cevapta bekleyip tekrar dener, son denemede hatayı verir
+- İlk indirme uzun geçmiş, sonra son yıllar; güncel sembol atlanır
+- Okunamayan sembolün eski kaydı kalır, diğerleri sürer; hiçbiri gelmezse çıkış kodu 1
+- Süre sınırı dolunca durur; kaydı olmayan semboller önce
+- Listeden çıkan sembol dosyadan çıkar; sadece BIST hisseleri
+
+**Dokunulacak dosyalar:** `src/vela/data/finansal_gece.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_finansal_gece.py` (iş akışı vela-veri'de).
+
+**Kapsam dışı:** vela-veri iş akışı (ayrı öneri, o depoda); Finansallar sekmesinin tabloları (sekme bugünkü gibi İş Yatırım/Yahoo).
+
+## [x] G-374: Program gece hazırlanmış BIST kaydını okusun
+
+**Yapan:** Claude.
+
+**Hedef:** BIST hissesinde formül oranları önce vela-veri `kayit/finansallar` dalındaki `bist-finansallar.json`'dan gelsin (salt okunur anahtar `VELA_VERI_ANAHTARI`); gündüz İş Yatırım beklenmesin.
+
+**Bitme şartı (test):** (`tests/test_finansal_gece.py`)
+- Dosya en çok 12 saatte bir indirilir; anahtar yoksa istek yok; hata sonrası 1 saat denenmez
+- Dosyadaki sembolde İş Yatırım ve Yahoo'ya hiç gidilmez
+- Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer
+
+## [x] G-372: Piotroski F ve Altman Z skorları formülde ve taramada (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** `piotroski() >= 7`, `altman_z() < 1.81` gibi kurallar; her gün o gün açıklanmış dönemlerden (geleceğe bakmadan).
+
+**Bitme şartı (test):** (`tests/test_fundamentals_pit.py`, `tests/test_fundamentals.py`)
+- Elle hesaplanmış 9 puan; kötüleşen yılda 1 puan; önceki yıl yoksa ya da kalem eksikse (banka) boş
+- Elle hesaplanmış Altman Z; açıklanmadan önce boş
+- Esas faaliyet kârı, işletme nakit akışı, toplam yükümlülük, birikmiş kâr tablolardan okunur (İş Yatırım: 2OCE + 2OCF)
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `src/vela/indicators/fundamental_ratios.py`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, testler.
