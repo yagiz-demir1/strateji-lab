@@ -1752,7 +1752,7 @@
     "Maks. düşüş": "Max DD",
     "En büyük düşüş (sadece bu rejimin günleri art arda)": "Max drawdown (only this regime's days, chained)",
     "Fark şansla açıklanabilir mi (p değeri)": "Can the difference be explained by chance (p-value)",
-    "yetersiz (toplam)": "insufficient (total)",,
+    "yetersiz (toplam)": "insufficient (total)",
     "Piyasa + hacim: küçük hissede kayma yüksek": "Market + volume: higher slippage in small stocks",
     "piyasa + hacim maliyeti": "market + volume cost",
     "hacme göre kayma": "volume-based slippage",
