@@ -635,7 +635,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Nedensellik sayfası (G-160e), G-160d.
 
-## [ ] G-160e: Nedensellik sayfasının çevirisi
+## [x] G-160e: Nedensellik sayfasının çevirisi
 
 **Hedef:** Strateji atölyesi → Nedensellik İngilizcede Türkçe yazı göstermesin: zincir kurucu, sonuç kartları ve tabloları, önce/sonra, ters vakalar, ortak neden, arama, sert hareketler, kayıt ve karne; bu sayfaya `vela.causal` ve `web/causal_api.py`'den gelen notlar ve hatalar. Gemini'nin yazdığı metinler (mekanizma, not) veridir; İngilizcede Gemini'den İngilizce cevap istenmesi ayrı karar.
 

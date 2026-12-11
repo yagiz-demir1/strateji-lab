@@ -6,6 +6,7 @@ import {
   checkCausalConfounders, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
+import { t } from './i18n.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const VERDICTS = {
@@ -33,14 +34,14 @@ const num = (value, digits = 3) => (value === null || value === undefined ? '–
 function labelOf(column) {
   for (const group of [...groups, ...sectorGroups]) {
     const found = group.columns.find((item) => item.column === column);
-    if (found) return found.label && found.label !== column ? `${found.label}` : column;
+    if (found) return found.label && found.label !== column ? t(found.label) : column;
   }
-  return column.replace(/^close:sektor:/, '').replace(/^close:/, '');
+  return t(column.replace(/^close:sektor:/, '').replace(/^close:/, ''));
 }
 
 export function chainText(spec) {
   const parts = [`${labelOf(spec.cause.column)} ${DIRECTION[spec.cause.direction] ?? ''}`.trim()];
-  for (const item of spec.steps) parts.push(`${labelOf(item.column)} ${DIRECTION[item.direction]} (${item.lag[0]}–${item.lag[1]} gün)`);
+  for (const item of spec.steps) parts.push(`${labelOf(item.column)} ${DIRECTION[item.direction]} ${t(`(${item.lag[0]}–${item.lag[1]} gün)`)}`);
   return parts.join(' → ');
 }
 
@@ -52,6 +53,18 @@ function setStatus(text, kind = 'bos') {
 
 function badge(text, kind) {
   return element('span', `saglik-seviye ${kind}`, text);
+}
+
+/** Gemini'nin ya da kullanıcının yazdığı metin: veridir, sözlükten geçmez. */
+function dataSpan(text) {
+  const span = element('span', '', text);
+  span.translate = false;
+  return span;
+}
+
+/** Sunucunun birkaç cümlelik metni cümle cümle çevrilir ("2. adım" bölünmez: noktadan sonra küçük harf). */
+function sentences(text) {
+  return String(text ?? '').split(/(?<=\.) (?=[A-ZÇĞİÖŞÜ\d])/).map((part) => t(part)).join(' ');
 }
 
 function verdictKind(verdict) {
@@ -234,7 +247,7 @@ async function askQuestion() {
     await applySpec(result.spec);
     $('nd-etiket').value = result.mechanism.slice(0, 300);
     const note = $('nd-sor-not');
-    note.textContent = `Mekanizma: ${result.mechanism} · ${result.note}`;
+    note.replaceChildren(`${t('Mekanizma:')} `, dataSpan(result.mechanism), ` · ${t(result.note)}`);
     note.hidden = false;
   });
 }
@@ -316,7 +329,11 @@ function resultCard(result) {
     element('span', 'nd-zincir', chainText(result.spec)));
   box.append(head, element('p', 'soluk-not', `${result.reason}. Şans düzeltmesi: ${result.fdr.family} deneme, `
     + `düzeltilmiş değer ${num(result.fdr.q_value)} (eşik ${num(result.fdr.q, 2)}).`));
-  if (result.mechanism) box.append(element('p', 'nd-mekanizma', `Mekanizma: ${result.mechanism}`));
+  if (result.mechanism) {
+    const mechanism = element('p', 'nd-mekanizma', `${t('Mekanizma:')} `);
+    mechanism.append(dataSpan(result.mechanism));
+    box.append(mechanism);
+  }
   if (result.contaminated) box.append(element('p', 'soluk-not nd-uyari', result.contamination_note));
   if (result.discovery.suspicious || result.confirmation.suspicious) {
     box.append(element('p', 'soluk-not nd-uyari', 'Şüpheli: adımların çarpımı ile doğrudan yol tutmuyor ya da örnek az; ara adım gerçek aracı olmayabilir.'));
@@ -338,12 +355,13 @@ function summaryPart(result) {
   explainButton.addEventListener('click', () => run(explainButton, 'Gemini sonucu anlatıyor…', async () => {
     const answer = await explainCausalResult(result, strong());
     text.textContent = answer.text ?? answer.rejected;
+    text.translate = !answer.text; // modelin açıklaması veridir; ret mesajı çevrilir
     text.classList.toggle('nd-uyari', !answer.text);
     text.hidden = false;
   }));
   const head = element('div', 'nd-satir');
   head.append(element('span', 'kucuk-baslik', 'Özet'), element('span', 'bosluk'), explainButton);
-  part.append(head, element('p', 'nd-ozet', result.summary), text);
+  part.append(head, element('p', 'nd-ozet', sentences(result.summary)), text);
   return part;
 }
 
@@ -398,7 +416,7 @@ async function findContrary() {
       + `${result.n_contrary} kez koptu (adım adım: ${result.broken_at.join(', ')}). ${result.relation.note}`)];
     if (result.label_error) nodes.push(element('p', 'soluk-not nd-uyari', result.label_error));
     const factors = result.factors.slice(0, 10).map((f) => [badge(f.significant ? 'Belirgin' : 'Zayıf', f.significant ? 'uyari' : 'bilgi'),
-      `${f.step}. adım (${labelOf(f.node)})`, `${labelOf(f.column)} (${f.kind})`, `${pct(f.share_contrary, 0)} (${f.hits}/${f.cases})`,
+      `${f.step}. adım (${labelOf(f.node)})`, `${labelOf(f.column)} (${t(f.kind)})`, `${pct(f.share_contrary, 0)} (${f.hits}/${f.cases})`,
       pct(f.base, 0), num(f.p_value)]);
     if (factors.length) nodes.push(table(['Hüküm', 'Kopan adım', 'Etken', 'Ters vakalarda', 'Tutan vakalarda', 'p'], factors));
     const rows = result.cases.map((c) => [c.date, `${c.broken_step}. adım: ${labelOf(c.broken_column)} ${DIRECTION[c.expected]} beklendi`,
@@ -433,7 +451,7 @@ async function runPropose() {
   if (question.length < 3) { setStatus('Bir soru yaz.', 'hata'); return; }
   await run($('nd-oner'), 'Gemini zincir öneriyor, motor ölçüyor…', async () => {
     const result = await proposeCausal(question, Number($('nd-oneri-sayi').value), strong());
-    $('nd-oneri-sonuc').replaceChildren(element('p', 'soluk-not', result.note), ...proposalNodes(result));
+    $('nd-oneri-sonuc').replaceChildren(element('p', 'soluk-not', sentences(result.note)), ...proposalNodes(result));
   });
 }
 
@@ -510,7 +528,7 @@ async function runLoop() {
 }
 
 function causesText(move) {
-  return move.known_causes.map((c) => `${c.kind}: ${c.detail}`).join('; ');
+  return move.known_causes.map((c) => `${t(c.kind)}: ${t(c.detail)}`).join('; ');
 }
 
 function headlineCell(move) {
@@ -538,7 +556,7 @@ async function runSharp() {
       column: $('nd-sert-sutun').value, since: $('nd-sert-bas').value || null,
       label: $('nd-sert-gemini').checked, refresh_news: $('nd-sert-haber').checked,
     });
-    const counts = Object.entries(result.counts).map(([k, v]) => `${k}: ${v}`).join(' · ');
+    const counts = Object.entries(result.counts).map(([k, v]) => `${t(k)}: ${v}`).join(' · ');
     const summary = `${result.moves.length} sert gün · ${counts || 'yok'}. Bilinen nedeni olan gün oranı: sert günlerde `
       + `${pct(result.share_known, 0)}, sıradan günlerde ${pct(result.base_known, 0)}. Sosyal medya: veri yok.`;
     const rows = result.moves.map((move) => {
@@ -586,14 +604,14 @@ async function loadRecords() {
     $('nd-denemeler').replaceChildren(
       element('p', 'soluk-not', `Ailede ${trials.value.family} deneme (taranan adaylar dahil). Yeni deneme eklendikçe eski sonuçların eşiği de yükselir.`),
       table(['#', 'Kaynak', 'Not', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)'], trials.value.rows.map((row) => [
-        String(row.id), row.source, row.label ?? '', num(row.p_discovery), num(row.q_value),
+        String(row.id), t(row.source), dataSpan(row.label ?? ''), num(row.p_discovery), num(row.q_value),
         badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now))])));
   } else {
     $('nd-denemeler').replaceChildren(element('p', 'soluk-not', trials.reason.message));
   }
   if (forward.status === 'fulfilled') {
     $('nd-ileri').replaceChildren(table(['#', 'Not', 'Başlangıç', 'Olay', 'Yol olasılığı', 'Taban', 'Durum'],
-      forward.value.rows.map((row) => [String(row.id), row.label ?? '', row.start, String(row.n ?? '–'), pct(row.p_chain),
+      forward.value.rows.map((row) => [String(row.id), dataSpan(row.label ?? ''), row.start, String(row.n ?? '–'), pct(row.p_chain),
         pct(row.base_rate), badge(FORWARD[row.status] ?? row.status, row.status === 'tutuyor' ? 'tamam'
           : row.status === 'tutmuyor' || row.status === 'hata' ? 'uyari' : 'bilgi')])));
   } else {
@@ -641,7 +659,7 @@ async function checkConfounders() {
     box.dataset.durum = result.discovery.verdict;
     box.append(...confoundPart('2000–2017 (bulma)', result.discovery), ...confoundPart('2018– (doğrulama)', result.confirmation));
     if (result.rejected?.length) {
-      box.append(element('p', 'soluk-not', `Gemini'nin reddedilen önerileri: ${result.rejected.map((r) => r.reason).join('; ')}`));
+      box.append(element('p', 'soluk-not', `Gemini'nin reddedilen önerileri: ${result.rejected.map((r) => t(r.reason)).join('; ')}`));
     }
     box.append(element('p', 'soluk-not', result.note));
     $('nd-ortak-sonuc').replaceChildren(box);
