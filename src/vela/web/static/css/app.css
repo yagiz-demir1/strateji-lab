@@ -820,3 +820,4 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .test-ayar-menusu .dugme { width: 100%; text-align: left; border: 1px solid var(--kenar); border-radius: 6px; background: var(--kontrol); }
 .sonuc-islemler { margin-top: 14px; }
 .sonuc-islemler .kucuk-baslik { margin: 0 0 6px; }
+.rapor-cubugu { display: flex; justify-content: flex-end; margin-bottom: 6px; }

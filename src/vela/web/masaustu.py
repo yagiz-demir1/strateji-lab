@@ -344,6 +344,8 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
 
     import webview  # sadece pencere modunda (requirements-exe.txt)
 
+    webview.settings["ALLOW_DOWNLOADS"] = True  # 11.12: "Raporu indir" (pywebview indirmeyi varsayılan olarak kapatır)
+
     window = webview.create_window("Vela", html=mg.loading_html(), width=1440, height=900, min_size=(960, 600),
                                    background_color="#0B0B0B", text_select=True, zoomable=True)
     state: dict = {}

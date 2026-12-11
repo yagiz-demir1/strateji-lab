@@ -21,6 +21,7 @@ import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumption
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
 import { formatMoment } from './clock.js';
 import { chartTheme, themedChart } from './theme.js';
+import { downloadText, reportFileName, reportMarkdown, tableParts } from './report-export.js';
 
 const CODE_KEY = 'vela.strateji.kod';
 const INDENT = '    ';
@@ -47,7 +48,7 @@ const smallPriceFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits:
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
 const panel = {
-  result: null, equityChart: null, equitySeries: null, benchmarkSeries: null, extraSeries: [], getSymbol: () => '',
+  result: null, request: null, equityChart: null, equitySeries: null, benchmarkSeries: null, extraSeries: [], getSymbol: () => '',
 };
 // Karşılaştırmada her stratejinin sermaye eğrisi ayrı renkte (07.12); al-tut gri kalır.
 const COMPARE_COLORS = ['#2962ff', '#f7a600', '#26a69a', '#ef5350', '#ab47bc', '#29b6f6', '#d4e157', '#ff7043'];
@@ -466,6 +467,8 @@ function chartTitle(row) {
 // Seçili sembolde karşılaştırma sonucu (07.12): tablo strategy-compare.js'de çizilir; burada grafik ve sekmeler.
 function showComparison(result) {
   panel.result = result;
+  panel.request = null;
+  $('rapor-indir').disabled = true; // rapor tek testin; karşılaştırma tablosu kendi sekmesinde
   const table = $('islem-tablosu');
   const row = element('tr');
   row.append(element('td', 'soluk-not', 'Karşılaştırmada işlem listesi yok; bir stratejinin işlemleri için onu tek başına test et.'));
@@ -506,6 +509,7 @@ async function runTest() {
   try {
     const result = await postStrategyTest(request);
     panel.result = result;
+    panel.request = request;
     renderSummary(result, request);
     renderNotes(result);
     renderMetricsTable(result);
@@ -513,12 +517,33 @@ async function runTest() {
     renderMonteCarlo(result);
     renderTrades(result);
     renderEquityChart();
+    $('rapor-indir').disabled = false;
     setStatus('', 'tamam');
   } catch (error) {
     setStatus(error.message, 'hata');
   } finally {
     button.disabled = false;
   }
+}
+
+// 11.12: son tek testin raporu (.md): ekrandaki özet, notlar, Sonuç tabloları ve kod.
+function downloadReport() {
+  const { result, request } = panel;
+  if (!result || !request) return;
+  const cards = [...document.querySelectorAll('#strateji-ozet .kartlar .etiket')]
+    .map((label) => [label.textContent, label.nextElementSibling?.textContent ?? '']);
+  const notes = [...document.querySelectorAll('#strateji-notlar p')].map((p) => p.textContent);
+  const tables = [
+    ['Metrikler', 'strateji-metrikler'], ['Piyasa rejimine göre', 'strateji-rejimler'],
+    ['Monte Carlo', 'strateji-monte-carlo'], ['İşlemler', 'islem-tablosu'],
+  ].map(([title, id]) => ({ title, ...tableParts($(id)) }));
+  const now = new Date();
+  const text = reportMarkdown({
+    title: result.name, header: document.querySelector('#strateji-ozet .baslik')?.textContent ?? '',
+    cards, notes, tables, code: request.code, created: formatMoment(now, SAVED_DATE),
+  });
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  downloadText(text, reportFileName(result.name, request.symbol, day));
 }
 
 // --- Kayıtlı stratejilerim (G-103) ------------------------------------------------
@@ -626,6 +651,7 @@ async function loadSaved() {
 
 function setupControls() {
   $('strateji-test-et').addEventListener('click', runTest);
+  $('rapor-indir').addEventListener('click', downloadReport);
   $('strateji-kaydet').addEventListener('click', saveCurrent);
   const period = $('strateji-donem');
   period.addEventListener('change', () => {
