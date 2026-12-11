@@ -1,76 +1,194 @@
-// İlk açılış rehberi (G-201): yeni kullanıcıya 4 adımda Vela'nın ne olduğu, veri, ilk strateji ve ilk test.
-// Bir kez görünür (localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Rehber yeniden açar.
+// İlk açılış rehberi (G-201): yeni kullanıcıya Vela'nın ne olduğu, veri, ilk strateji ve ilk test.
+// G-275 (Yağız 11.12): parametre taraması, tarayıcı ve Strateji atölyesi de anlatılır (9 adım). Bu adımlar ilgili
+// sayfayı açar (`page`); rehber kapanınca grafiğe dönülür. `target` bir öğe ya da öğe listesi döndürür.
+// Bir kez görünür (bilgisayarda `veri/rehber.json`, G-275; tarayıcıda ayrıca localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Rehber yeniden açar.
 // Kart sayfayı kilitlemez: kullanıcı vurgulanan öğeyi kart açıkken deneyebilir.
-import { $ } from './dom.js';
+import { $, element } from './dom.js';
+import { currentPage, showPage } from './pages.js';
 
 const KEY = 'vela.rehber';
 
 const STEPS = [
   {
     title: 'Vela\'ya hoş geldin',
-    text: 'Vela bir strateji araştırma aracıdır: fikrini geçmiş veride, işlem maliyetleri dahil test eder ve '
-      + 'al-tut ile karşılaştırır. İşlem yapmaz, aracı kuruma bağlanmaz. Sonuçlar geçmişi ölçer; yatırım tavsiyesi değildir.',
-    target: null,
+    text: [
+      'Vela bir strateji araştırma aracıdır: fikrini geçmiş veride, işlem maliyetleri dahil test eder ve al-tut ile '
+        + 'karşılaştırır. İşlem yapmaz, aracı kuruma bağlanmaz. Sonuçlar geçmişi ölçer; yatırım tavsiyesi değildir.',
+      'Bu rehber bir fikri baştan sona test etmeyi adım adım gösterir. Çerçeveli öğeyi rehber açıkken deneyebilirsin.',
+    ],
   },
   {
     title: 'Veri: bir sembol seç',
-    text: 'Sağdaki listeden ya da üstteki "Sembol ara" kutusundan bir hisse, endeks, emtia ya da döviz seç. '
-      + 'Fiyatlar ilk seçimde indirilir ve bilgisayarına kaydedilir; Ayarlar → Veri\'den güncellenir.',
+    text: [
+      '1. Sağdaki listeden bir sembole bas ya da üstteki "Sembol ara" kutusuna adını yaz.',
+      '2. Grafik açılır. Fiyatlar ilk seçimde indirilir ve bilgisayarına kaydedilir.',
+      '3. Verileri sonra güncellemek için: Ayarlar → Veri.',
+    ],
     target: () => document.querySelector('.izleme'),
   },
   {
-    title: 'İlk strateji',
-    text: '"Hazır stratejiler" menüsünden bir strateji seç (ör. ortalama kesişimi). Kural editöre yazılır. '
-      + 'Kod yazmak istemezsen "Kural kurucu" ile göstergelerden kural kur.',
+    title: 'İlk strateji: bir kural seç',
+    text: [
+      '1. Alttaki strateji panelinde "Hazır stratejiler" menüsünü aç ve bir strateji seç (ör. ortalama kesişimi).',
+      '2. Açılan formda sayıları değiştir ve "Uygula"ya bas: kural editöre yazılır.',
+      '3. Kod yazmak istemezsen "Kural kurucu…" ile göstergelerden giriş ve çıkış kuralı kur.',
+    ],
     target: () => $('hazir-stratejiler'),
     before: () => { if ($('sekme-kod')?.getAttribute('aria-selected') !== 'true') $('sekme-kod')?.click(); },
   },
   {
     title: 'İlk test',
-    text: '"Test et"e bas: strateji seçili sembolün geliştirme döneminde test edilir. Sonuç sekmesinde getiri, '
-      + 'en büyük düşüş ve al-tut farkı görünür. "Final" dönemi ayrılmış veridir; en sonda bir kez bak.',
+    text: [
+      '1. "Test et"e bas: kural seçili sembolün geliştirme döneminde, işlem maliyetleriyle test edilir.',
+      '2. Sonuç sekmesi açılır: getiri, en büyük düşüş ve al-tut farkı. Fark eksiyse kural bu dönemde sadece '
+        + 'beklemekten geride kalmıştır.',
+      '3. Kuralı "Kaydet" ile sakla. "Final" dönemi (Test ayarları) ayrılmış veridir; en sonda bir kez bak.',
+    ],
     target: () => $('strateji-test-et'),
+  },
+  {
+    title: 'Parametre taraması',
+    text: [
+      '1. Strateji panelinde Diğer → Tarama (rehber şimdi açtı).',
+      '2. "Öner"e bas: koddaki sayılar aralık olarak yazılır (ör. hizli=10,20,30). İstersen elle değiştir.',
+      '3. "▶ Tara"ya bas: her kombinasyon test edilir, en iyisi ve tablo görünür.',
+      '4. "Komşular" ±%20 ve ±%40 değerleri dener. Sonuç komşularda da benzerse kural daha sağlamdır; tek bir değerde '
+        + 'iyiyse şans olabilir. Her kombinasyon bir deneme sayılır.',
+    ],
+    target: () => $('param-izgara'),
+    before: () => $('sekme-param')?.click(),
+  },
+  {
+    title: 'Tarayıcı',
+    text: [
+      '1. Üstte Piyasa bakışı → Tarayıcı (rehber şimdi açtı).',
+      '2. Kutuya bir koşul yaz ya da alttaki örneklerden birine bas (ör. close > sma(close, 200)).',
+      '3. Listeyi seç ve "Tara"ya bas: koşulu son günde sağlayan semboller listelenir.',
+      '4. Bir satıra basınca o sembolün grafiği açılır; oradan stratejiyi o sembolde test edebilirsin.',
+    ],
+    target: () => $('tarama-kosulu'),
+    page: 'tarayici',
+  },
+  {
+    title: 'Strateji atölyesi: sonuç geçmişi',
+    text: [
+      '1. Üstteki "Strateji atölyesi" düğmesi testlerin sonrasını toplar. İlk sayfa: Sonuç geçmişi.',
+      '2. Her test (tek sembol, toplu test, parametre taraması) buraya kendiliğinden kaydedilir.',
+      '3. En az iki satırı işaretle ve "Karşılaştır"a bas: sonuçlar yan yana görünür.',
+    ],
+    target: () => $('sayfa-gecmis'),
+    page: 'gecmis',
+  },
+  {
+    title: 'Strateji atölyesi: ileri test',
+    text: [
+      'Soru: geçmişte iyi görünen kural sonradan da tutuyor mu?',
+      '1. Kağıt işlem bölümünde kayıtlı bir strateji ve sembol seç, "Takibe al"a bas (gerçek para yok).',
+      '2. Stratejinin sinyali her iş günü kaydedilir ve aynı dönemin testiyle karşılaştırılır.',
+      '3. Karne, geçmiş testi gerçek zamanlı sonuçla, belirsizliğiyle birlikte karşılaştırır.',
+    ],
+    target: () => $('kagit-ekle'),
+    page: 'ileri',
+  },
+  {
+    title: 'Strateji atölyesi: yapay zeka araştırması ve nedensellik',
+    text: [
+      '1. Yapay zeka araştırması: isteğini yaz ve "Araştırmayı başlat"a bas. Model strateji önerir, Vela onu aynı '
+        + 'kurallarla test eder. Gemini anahtarı gerekir; sayfa nasıl ekleneceğini yazar.',
+      '2. Nedensellik: önce "Veriyi hazırla", sonra sorunu yaz (ör. "Petrol düşerse THYAO ne olur?"), "Zincire çevir" '
+        + 've "Test et". Sonuç olasılıklı bir zincirdir; şans düzeltmesi çok denemeden çıkan tesadüfleri eler.',
+      '3. İkisi de geçmiş ilişkileri ölçer; geleceği garanti etmez. Rehber Ayarlar → Rehber\'den yeniden açılır.',
+    ],
+    target: () => [$('sayfa-arastirma'), $('sayfa-nedensellik')],
+    page: 'nedensellik',
   },
 ];
 
 let index = 0;
+let movedPage = false; // rehber sayfa değiştirdiyse kapanınca açıldığı sayfaya döner
+let startPage = null;
 
 function clearHighlight() {
   for (const node of document.querySelectorAll('.rehber-vurgu')) node.classList.remove('rehber-vurgu');
 }
 
+function overlaps(a, b) {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/** Kart vurgulanan öğenin üstüne gelmesin: önce üstte dener, örterse alta iner. */
+function place(targets) {
+  const card = $('rehber');
+  card.classList.remove('rehber-altta');
+  const rects = targets.map((node) => node.getBoundingClientRect());
+  if (rects.some((rect) => overlaps(card.getBoundingClientRect(), rect))) card.classList.add('rehber-altta');
+}
+
 function render() {
   const step = STEPS[index];
+  const page = step.page ?? null;
+  if (currentPage() !== page) {
+    showPage(page);
+    movedPage = true;
+  }
   step.before?.();
   clearHighlight();
-  step.target?.()?.classList.add('rehber-vurgu');
+  const targets = [step.target?.()].flat().filter(Boolean);
+  for (const node of targets) node.classList.add('rehber-vurgu');
   $('rehber-adim').textContent = `${index + 1} / ${STEPS.length}`;
   $('rehber-baslik').textContent = step.title;
-  $('rehber-metin').textContent = step.text;
+  // Her satır ayrı öğe: çeviri (i18n.js) satır satır çalışır, numaralı adımlar alt alta durur.
+  $('rehber-metin').replaceChildren(...step.text.map((line) => element('span', 'rehber-satir', line)));
   $('rehber-geri').disabled = index === 0;
   $('rehber-ileri').textContent = index === STEPS.length - 1 ? 'Bitir' : 'İleri ›';
+  place(targets);
+}
+
+// G-275: Vela.exe'nin penceresi gizli modda açılır, localStorage her kapanışta silinir. Asıl kayıt bilgisayardaki
+// dosyadır (`/api/rehber`); localStorage sadece tarayıcıda hızlı yol ve sunucuya ulaşılamazsa yedektir.
+function rememberLocally() {
+  try { localStorage.setItem(KEY, 'goruldu'); } catch { /* saklama kapalı */ }
 }
 
 function markSeen() {
-  try { localStorage.setItem(KEY, 'goruldu'); } catch { /* saklama kapalı: sonraki açılışta yine görünür */ }
+  rememberLocally();
+  fetch('/api/rehber/goruldu', { method: 'POST' }).catch(() => { /* sunucuya ulaşılamadı: localStorage kalır */ });
 }
 
 function close() {
   $('rehber').hidden = true;
   clearHighlight();
   markSeen();
+  if (movedPage && currentPage() !== startPage) showPage(startPage);
+  movedPage = false;
 }
 
 /** Rehberi ilk adımdan açar (ilk açılışta ve Ayarlar → Rehber'de). */
 export function openGuide() {
   index = 0;
+  movedPage = false;
+  startPage = currentPage();
   $('rehber').hidden = false;
   render();
   $('rehber-ileri').focus();
 }
 
-function seen() {
+function seenLocally() {
   try { return localStorage.getItem(KEY) === 'goruldu'; } catch { return false; }
+}
+
+/** Rehber daha önce görüldü mü: bilgisayardaki kayıt ya da bu tarayıcının saklaması. */
+async function seen() {
+  const local = seenLocally();
+  try {
+    const response = await fetch('/api/rehber');
+    if (!response.ok) return local;
+    if ((await response.json()).goruldu) return true;
+    if (local) markSeen(); // eski sürümde tarayıcıda görülmüş: bilgisayara da yaz
+    return local;
+  } catch {
+    return local;
+  }
 }
 
 export function setupGuide() {
@@ -89,5 +207,5 @@ export function setupGuide() {
     $('ayarlar-penceresi').close();
     openGuide();
   });
-  if (!seen()) openGuide();
+  seen().then((done) => { if (!done && $('rehber').hidden) openGuide(); });
 }
