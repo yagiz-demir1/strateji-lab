@@ -205,14 +205,15 @@ export function setCustomEditorOpener(open) {
 }
 
 // 08.12 (Yağız): menü gruplu; "Kendin yap" en üstte, altında arama kutusu. Yeni gösterge buraya da eklenir.
-// 11.12 (G-200): ikinci paket gruplara dağıtıldı; pivot için "Destek ve direnç" grubu.
+// 11.12 (G-200): ikinci paket gruplara dağıtıldı; pivot için "Destek ve direnç" grubu. G-230: üçüncü paket.
 const GROUPS = [
-  ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma', 'kama']],
-  ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg']],
-  ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome', 'zscore']],
-  ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'ad']],
+  ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma', 'kama', 'alma', 'zlema', 'mcginley']],
+  ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg', 'vortex', 'chop']],
+  ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome', 'zscore',
+    'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi']],
+  ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'ad', 'chaikin_osc', 'force']],
   ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev', 'bollinger_b', 'bollinger_width',
-    'squeeze', 'hv']],
+    'squeeze', 'hv', 'ulcer']],
   ['Destek ve direnç', ['pivot']],
   // 11.12: dış seriler (o gün bilinen değer; enflasyon yayın gününden itibaren)
   ['Faiz ve enflasyon', ['faiz_try', 'faiz_usd', 'faiz_eur', 'enflasyon_tr', 'enflasyon_us', 'enflasyon_de',
