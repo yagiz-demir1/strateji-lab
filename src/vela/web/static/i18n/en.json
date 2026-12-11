@@ -632,7 +632,18 @@
     "Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; \"ertesi gün açılışı\" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün ±%10 sınırında kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.": "No real orders are sent; these are the test's accounting assumptions. Signals form at the close; \"next day's open\" fills the trade at the following day's open price. Borrow cost is charged only on short sales. When USD is chosen, signals are still computed from local prices. Interest on cash: money not in a position earns that currency's policy rate, and Sharpe is measured on the return above this rate. Cost by market, on every buy and sell: BIST stocks 20, US 5, Germany and Japan 10, London 35 (stamp duty included), commodities and indices 5 bps. Short selling BIST stocks is treated as effectively closed to retail investors; a short position waits in cash. Price limits: if a BIST stock is locked at the day's ±10% limit, buying (at the upper limit) or selling (at the lower limit) is not possible that day and the trade moves to the next day.",
     "Tavan/taban": "Price limits",
     "BIST hissede uygula (gerçekçi)": "Apply on BIST stocks (realistic)",
-    "Yok say": "Ignore"
+    "Yok say": "Ignore",
+    "Hata kaydı": "Error log",
+    "Kaydı panoya kopyalar; destek için paylaşabilirsin": "Copies the log to the clipboard so you can share it for support",
+    "Panoya kopyala": "Copy to clipboard",
+    "Kayıt dosyasının bulunduğu klasörü açar": "Opens the folder that contains the log file",
+    "Klasörü aç": "Open folder",
+    "Temizle": "Clear",
+    "Kayıt sadece bu bilgisayarda tutulur, hiçbir yere gönderilmez. Anahtar ve şifreye benzeyen değerler \"***\" olarak yazılır.": "The log is kept only on this computer and is never sent anywhere. Values that look like keys or passwords are written as \"***\".",
+    "Kayıt yok": "No entries",
+    "Hata kaydı boş: beklenmeyen bir hata olmadı.": "The error log is empty: no unexpected errors.",
+    "Kayıt panoya kopyalandı.": "Log copied to the clipboard.",
+    "Panoya yazılamadı; metin seçildi, Ctrl+C ile kopyala.": "Could not write to the clipboard; the text is selected, copy it with Ctrl+C."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -690,6 +701,11 @@
     "{} mum": "{1} candles",
     "{} hisse": "{1} shares",
     "Şimdi: {}": "Now: {1}",
-    "Piyasa rejimi. {}": "Market regime. {1}"
+    "Piyasa rejimi. {}": "Market regime. {1}",
+    "{} kayıt · en yeni üstte. Dosya: {}": "{1} entries · newest first. File: {2}",
+    "{} kayıt": "{1} entries",
+    "Hata kaydı okunamadı: {}": "Could not read the error log: {1}",
+    "Klasör açıldı: {}": "Folder opened: {1}",
+    "Temizlenemedi: {}": "Could not clear: {1}"
   }
 }
