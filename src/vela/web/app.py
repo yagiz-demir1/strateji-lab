@@ -733,6 +733,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 period=period,
                 source=financials_source,
                 cache_dir=cache_dir,
+                stale_ok=True,  # G-360: eski kayıt beklemeden gösterilir, arka planda yenilenir
             )
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
@@ -754,7 +755,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         extras = [item.strip().upper() for item in extra.split(",") if item.strip()]
         try:
             return compare_financials(symbol, period=period, extra=extras, source=financials_source,
-                                      cache_dir=cache_dir)
+                                      cache_dir=cache_dir, stale_ok=True)
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
 

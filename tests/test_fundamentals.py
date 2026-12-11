@@ -486,3 +486,138 @@ def test_isyatirim_longer_history_and_shares_row():
     assert raw["balance_annual"].loc[fundamentals.SHARES_ROW].tolist() == [4.0, 4.0]
     default = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": periods}), today=TODAY)
     assert [ts.year for ts in default["income_annual"].columns] == [2025]  # varsayılan 8 yıl: 2014 yok
+
+
+# ---------- G-360: Finansallar sekmesi hızlı açılır ----------
+
+import threading
+import time
+
+
+@pytest.fixture(autouse=True)
+def isyatirim_breaker_reset(monkeypatch):
+    """İş Yatırım'ın "cevap vermiyor" hafızası testler arasında taşınmasın."""
+    monkeypatch.setattr(fundamentals, "_isyatirim_down_until", 0.0)
+
+
+def test_isyatirim_requests_run_in_parallel():
+    """11.12 ölçüm: İş Yatırım isteği başına ~10 sn. 7 istek sırayla ~70 sn sürüyordu; aynı anda gönderilir."""
+    slow = isyatirim_fake({"XI_29": {(2025, 12): industrial(1), (2025, 9): industrial(1)}})
+    active, peak, lock = [0], [0], threading.Lock()
+
+    def fetch(params):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        time.sleep(0.3)
+        with lock:
+            active[0] -= 1
+        return slow(params)
+
+    start = time.monotonic()
+    raw = fundamentals.isyatirim_tables("THYAO", fetch=fetch, today=TODAY)
+    elapsed = time.monotonic() - start
+    assert len(slow.calls) == 7  # 3 biçim yoklaması + 1 eski yıllık + 3 çeyreklik
+    assert peak[0] >= 3
+    assert elapsed < 1.0  # sırayla 7 × 0,3 = 2,1 sn
+    assert raw["group"] == "XI_29" and not raw["income_quarterly"].empty
+
+
+def test_isyatirim_parallel_requests_for_a_bank_use_the_bank_group():
+    """Tahminle istenen sanayi çeyrekleri boş döner; banka biçimi seçilince kendi istekleri kullanılır."""
+    bank = {"1Z": 1000.0, "2O": 120.0, "1A": 80.0, "3CE": 60.0, "3CH": 25.0, "3Z": 20.0, "2OA": 4.0}
+    fetch = isyatirim_fake({"XI_29": {}, "UFRS_K": {(2025, 12): bank, (2026, 3): bank}})
+    raw = fundamentals.isyatirim_tables("GARAN", fetch=fetch, today=TODAY)
+    assert raw["group"] == "UFRS_K"
+    assert raw["balance_quarterly"].loc["Total Assets"].iloc[-1] == 1000.0
+
+
+def test_one_download_serves_both_periods(tmp_path):
+    """Yıllık açılınca çeyreklik de aynı indirmeden önbelleğe yazılır: Çeyreklik düğmesi beklemez."""
+    calls = []
+    data = full_source()
+
+    def source(symbol):
+        calls.append(symbol)
+        return data(symbol)
+
+    fundamentals.get_financials("AAPL", source=source, cache_dir=tmp_path)
+    quarterly = fundamentals.get_financials("AAPL", period="quarterly", source=source, cache_dir=tmp_path)
+    assert len(calls) == 1
+    assert quarterly["stats_basis"] == {"kind": "ttm", "from": "2024 Ç4", "to": "2025 Ç3"}
+
+
+def test_same_company_at_once_is_downloaded_once(tmp_path):
+    """Sekme ve karşılaştırma aynı şirketi aynı anda isterse tek indirme yapılır."""
+    calls = []
+    data = full_source()
+
+    def source(symbol):
+        calls.append(symbol)
+        time.sleep(0.3)
+        return data(symbol)
+
+    threads = [threading.Thread(target=fundamentals.get_financials, args=("AAPL",),
+                                kwargs={"source": source, "cache_dir": tmp_path}) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(calls) == 1
+
+
+def test_old_cache_is_shown_at_once_and_refreshed_in_background(tmp_path):
+    """Süresi geçmiş kayıt beklemeden döner (`stale`); yenisi arka planda indirilip önbelleğe yazılır."""
+    import os
+    fundamentals.get_financials("AAPL", source=full_source(), cache_dir=tmp_path)
+    path = tmp_path / "AAPL_annual.json"
+    old = time.time() - 30 * 86400
+    os.utime(path, (old, old))
+    release = threading.Event()
+    newer = full_source(info={"marketCap": 999.0, "financialCurrency": "USD"})
+
+    def slow(symbol):
+        release.wait(5)
+        return newer(symbol)
+
+    start = time.monotonic()
+    result = fundamentals.get_financials("AAPL", source=slow, cache_dir=tmp_path, stale_ok=True)
+    assert time.monotonic() - start < 1.0
+    assert result["stale"] is True and result["stats"]["market_cap"] == 500.0
+    release.set()
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and path.stat().st_mtime <= old:
+        time.sleep(0.05)
+    fresh = fundamentals.get_financials("AAPL", source=slow, cache_dir=tmp_path, stale_ok=True)
+    assert fresh["stats"]["market_cap"] == 999.0 and "stale" not in fresh
+
+
+def test_isyatirim_not_answering_is_remembered(tmp_path, monkeypatch):
+    """İş Yatırım zaman aşımına düşerse Yahoo'ya geçilir ve 10 dk boyunca başka şirkette de beklenmez."""
+    tries = []
+
+    def timeout(company):
+        tries.append(company)
+        raise TimeoutError("timed out")
+    monkeypatch.setattr(fundamentals, "isyatirim_tables", timeout)
+    monkeypatch.setattr(fundamentals, "_yfinance_source", FakeSource())
+    assert fundamentals.get_financials("THYAO.IS", cache_dir=tmp_path)["source"] == "Yahoo"
+    assert fundamentals.get_financials("GARAN.IS", cache_dir=tmp_path)["source"] == "Yahoo"
+    assert tries == ["THYAO"]
+    monkeypatch.setattr(fundamentals, "_isyatirim_down_until", 0.0)  # süre doldu: yeniden denenir
+    fundamentals.get_financials("AKBNK.IS", cache_dir=tmp_path)
+    assert tries == ["THYAO", "AKBNK"]
+
+
+def test_bist_yahoo_fallback_is_kept_only_one_day(tmp_path, monkeypatch):
+    """İş Yatırım'a ulaşılamadığında Yahoo'dan gelen BIST tablosu 1 gün saklanır (7 değil): ertesi gün yeniden denenir."""
+    import os
+    monkeypatch.setattr(fundamentals, "isyatirim_tables", lambda company: (_ for _ in ()).throw(OSError("yok")))
+    yahoo = FakeSource()
+    monkeypatch.setattr(fundamentals, "_yfinance_source", yahoo)
+    fundamentals.get_financials("THYAO.IS", cache_dir=tmp_path)
+    two_days = time.time() - 2 * 86400
+    os.utime(tmp_path / "THYAO.IS_annual.json", (two_days, two_days))
+    monkeypatch.setattr(fundamentals, "_isyatirim_down_until", 0.0)
+    fundamentals.get_financials("THYAO.IS", cache_dir=tmp_path)
+    assert yahoo.calls == 2
