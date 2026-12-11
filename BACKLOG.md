@@ -475,6 +475,37 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 
 
+## [x] G-230: Üçüncü gösterge paketi: 15 gösterge (Yağız 11.12, "ek paket")
+
+**Yapan:** Claude.
+
+**Hedef:** Grafik menüsünde ve strateji formülü/kodunda PPO, TRIX, Ultimate osilatör, Vortex, Chaikin osilatörü, Force endeksi, Choppiness, Ulcer endeksi, Coppock eğrisi, Fisher dönüşümü, Elder Ray, Connors RSI, ALMA, ZLEMA ve McGinley Dinamik kullanılabilsin.
+
+**Bitme şartı (test):** (`tests/test_ek_gostergeler_3.py`, `tests/tarayici/test_gostergeler.py`, `tests/js/indicators.test.mjs`)
+- 15 kayıt başlıklı, parametreleri sayı; varsayılan parametreyle son mumda sonlu değer verir; başlıkların İngilizcesi sözlükte
+- Elle hesaplanan örnekler: PPO = yüzde MACD; TRIX düz seride 0; Ultimate kapanış tepede 100, dipte 0; Vortex düzenli yükselişte 1,5/0,5; Chaikin = A/D'nin EMA farkı; Force; Choppiness düz aralıkta 100, trendde 38,2 altı; Ulcer; Coppock (ROC sırası serbest); Fisher yükselişte pozitif, tetik bir mum geride, boşluktan sonra baştan; Elder Ray; Connors RSI üç parçası; ALMA ağırlıkları; ZLEMA doğruda gecikmesiz; McGinley ilk değer SMA, boş/0 kapanışta bozulmaz; Ultimate'te kısa < orta < uzun
+- Formülde `crsi(3, 2, 100)`, `zlema(20)`, `vortex(column='vi_plus')` çalışır
+- Geleceğe bakmama testi (`test_no_lookahead.py`) hepsini kendiliğinden kapsar
+- Menüde gruplu; ALMA fiyat üstünde, Connors RSI ayrı panelde çizilir
+
+**Dokunulacak dosyalar:** `src/vela/indicators/{extra.py,builtin.py}`, `src/vela/web/static/js/{indicator-panel.js,indicators.js}`, `src/vela/web/static/i18n/en.json`, testler
+
+**Kapsam dışı:** Endekse göre göreli güç (ikinci sembolün fiyatı gerekir, G-231).
+
+## [ ] G-231: Endekse göre göreli güç göstergesi (Yağız 11.12)
+
+**Hedef:** Hissenin endekse (ör. XU100, S&P 500) göre göreli gücü grafikte alt panel olarak ve formülde kullanılabilsin.
+
+**Bitme şartı (test):**
+- Göreli güç = hisse kapanışı / endeks kapanışı (aynı günler; endekste olmayan gün önceki endeks değeriyle), isteğe bağlı oran ortalaması
+- Endeks sayı koduyla seçilir (parametreler sadece sayı); 0 = sembolün kendi piyasasının endeksi
+- Testler gerçek Yahoo'ya gitmez; endeks fiyatı sahte kaynakla verilir; geleceğe bakmama testi geçer
+- Endeks verisi yoksa değer boş, hata yok
+
+**Dokunulacak dosyalar:** `src/vela/indicators/`, `src/vela/web/app.py` (gösterge API'si), `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/i18n/en.json`, testler
+
+**Kapsam dışı:** Birden çok endeksle aynı anda karşılaştırma.
+
 ## [x] G-200: İkinci gösterge paketi: 10 gösterge (Yağız 11.12, "önerilen 10")
 
 **Yapan:** Claude.

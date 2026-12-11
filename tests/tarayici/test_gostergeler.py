@@ -203,7 +203,7 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     app.page.fill("#gosterge-ara", "süper")  # Türkçe harf, büyük-küçük fark etmez
     assert menu_names(app) == ["supertrend"]
     app.page.fill("#gosterge-ara", "hacim")  # grup adı da aranır
-    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad"}  # 11.12: VWAP, A/D (G-200)
+    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad", "chaikin_osc", "force"}  # G-200, G-230
     app.page.fill("#gosterge-ara", "ortalama")
     filtered = menu_names(app)
     assert "sma" in filtered and "ema" in filtered and "rsi" not in filtered
@@ -300,6 +300,28 @@ def test_second_indicator_pack_is_in_the_menu_and_draws(app):
     app.page.click('button[data-gosterge="squeeze"]')
     app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Sıkışma')")
+    assert app.problems == []
+
+
+THIRD_PACK = ("ppo", "trix", "ultimate", "vortex", "chaikin_osc", "force", "chop", "ulcer", "coppock", "fisher",
+              "elder", "crsi", "alma", "zlema", "mcginley")
+
+
+def test_third_indicator_pack_is_in_the_menu_and_draws(app):
+    """11.12 (G-230): üçüncü paket menüde; fiyat üstü (ALMA) ve panel (Connors RSI) göstergesi çizilir."""
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    names = menu_names(app)
+    for name in THIRD_PACK:
+        assert name in names
+    app.page.click('button[data-gosterge="alma"]')
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('ALMA')")
+    assert app.page.get_attribute("#grafik", "data-bolme-sayisi") == "1"
+    app.page.click("#gostergeler")
+    app.page.click('button[data-gosterge="crsi"]')
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Connors')")
     assert app.problems == []
 
 
