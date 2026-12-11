@@ -1002,7 +1002,11 @@
     "Hüküm için en az 63 iş günü (≈3 ay) gerekir; daha kısa kayıtta getiriler şanstan ayırt edilemez.": "A verdict needs at least 63 trading days (≈3 months); with a shorter record returns cannot be told apart from chance.",
     "Fark: strateji getirisi − aynı sembolleri alıp tutmak. Aralık %95 güvenle; aynı anda değerlendirilen satır sayısı arttıkça genişler (şansla 'iyi' çıkmasın diye).": "Difference: strategy return − buying and holding the same symbols. Interval at 95% confidence; it widens as more rows are judged at once (so that none looks 'better' by chance).",
     "İsabet: pozisyonda geçen günlerin kaçında kazandırdığı. Yarı yarıya civarı yazı turadan farksızdır.": "Hit rate: share of days in a position that made money. Around one half is no better than a coin flip.",
-    "Kağıt işlemlerde maliyet düşülür; GitHub'daki sabit stratejilerde düşülmez.": "Costs are deducted for paper trades, not for the fixed strategies on GitHub."
+    "Kağıt işlemlerde maliyet düşülür; GitHub'daki sabit stratejilerde düşülmez.": "Costs are deducted for paper trades, not for the fixed strategies on GitHub.",
+    "Ortak neden var mı?": "Is there a common cause?",
+    "Gemini aday önersin": "Let Gemini suggest candidates",
+    "Gemini sadece zinciri ve notu görür, sonuçları görmez; en çok 3 aday önerir": "Gemini sees only the chain and the note, not the results; it suggests at most 3 candidates",
+    "Ortak nedeni kontrol et": "Check for a common cause"
   },
   "scoped": {
     "#ayarlar-tema": {

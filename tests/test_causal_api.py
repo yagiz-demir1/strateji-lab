@@ -336,3 +336,34 @@ def test_scorecard_counts_sources_with_and_without_table(setup):
     rows = {row["source"]: row for row in client.get("/api/causal/scorecard").json()["rows"]}
     assert rows["hipotez"]["trials"] == 1 and rows["gemini"]["trials"] == 1
     assert sum(rows["gemini"]["forward"].values()) == 1
+
+
+def test_confound_endpoint_defaults_gemini_candidates_and_no_trial(tmp_path, monkeypatch):
+    """G-173: ortak neden kontrolü iki dönemde ölçülür, deneme kaydına girmez; Gemini adayı listeden olmalı."""
+    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
+    work = workspace.Workspace(symbols=SYMBOLS, read_daily=read_daily, prefetch=lambda s: None, root=tmp_path)
+    prompts = []
+
+    def ask_factory(**_):
+        def ask(prompt, schema=None):
+            prompts.append(prompt)
+            return json.dumps([{"column": "close:XU100.IS", "reason": "piyasa geneli"},
+                               {"column": "close:YOK", "reason": "uydurma"}])
+        return ask
+
+    app = FastAPI()
+    register_causal_routes(app, work=work, check_own_page=check_own_page, ask_factory=ask_factory)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    work.build()
+    plain = client.post("/api/causal/confound", json={"spec": SPEC}).json()
+    assert plain["discovery"]["verdict"] == "aday yok" and prompts == []  # tabloda varsayılan aday yok
+    body = client.post("/api/causal/confound", json={"spec": SPEC, "mechanism": "petrol", "gemini": True}).json()
+    assert [p["column"] for p in body["proposed"]] == ["close:XU100.IS"] and len(body["rejected"]) == 1
+    part = body["discovery"]
+    assert set(body) >= {"discovery", "confirmation"}
+    assert part["original"]["n"] >= 30 and part["original"]["lift"] > 0  # petrol → enerji zinciri anlamlı
+    assert [row["column"] for row in part["confounders"]] == ["close:XU100.IS"]
+    assert part["confounders"][0]["reason"] == "Gemini: piyasa geneli"
+    assert part["verdict"] in ("ilişki sürüyor", "ortak neden olabilir", "belirsiz", "yetersiz")
+    assert "petrol" in prompts[0]
+    assert client.get("/api/causal/trials").json()["family"] == 0  # deneme değil
