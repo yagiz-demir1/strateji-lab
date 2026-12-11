@@ -1165,3 +1165,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Çeyreklik büyüme geçen yılın aynı çeyreğine göre (mevsimsellik). Yahoo çoğunlukla 5 çeyrek verir; son 4 çeyreği önceki 4 çeyrekle karşılaştırmak 8 çeyrek isterdi.
 - Eski değer sıfır ya da eksiyse büyüme, payda eksiyse kat (F/K, FD/FAVÖK, net borç/FAVÖK) boş. Neden: zarardan kâra geçişte yüzde ve eksi kat anlamsız sayı üretir.
 - Piyasa değeri kaynağın güncel değeri, tablolar son dönem: FD/FAVÖK ve serbest nakit verimi bu ikisini karıştırır; ekranda not olarak yazılı. Strateji testinde finansal veri yine kullanılmaz (bkz. 2026-11 kararı).
+
+
+## 2026-12-11 · Benzer şirket: aynı pazar ve sektör, düğmeyle indirme (G-204)
+
+- Benzer = sembol listesinde aynı pazar (grup; NASDAQ+NYSE tek "ABD") ve aynı sektör. Neden: farklı ülkelerde muhasebe, para birimi ve piyasa çarpanları farklı; sektör listedeki tek ortak sınıflama. 227 pazar-sektör grubunun 83'ünde tek şirket var: bu yüzden elle sembol ekleme var.
+- Tablo kendiliğinden değil "Karşılaştır" ile indirilir: 10'a yakın şirketin tablosu ilk seferde yavaş (önbellek 7 gün). Aynı şirkette dönem değişince yenilenir; başka şirkete geçince sıfırlanır.
+- Ortanca seçili şirket hariç. Para birimleri karışıksa piyasa değeri ortancası yazılmaz (oranlar birimsiz, karşılaştırılabilir).

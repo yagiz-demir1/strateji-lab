@@ -241,3 +241,62 @@ def test_financials_source_note(app):
     app.page.wait_for_function("() => document.getElementById('finansal-kaynak').innerText.startsWith('Kaynak: ')")
     assert app.page.locator("#finansal-baslik").inner_text().count(" · ") == 2  # başlık değişmedi
     assert app.problems == []
+
+
+def test_peer_comparison(app):
+    """G-204: Karşılaştır düğmesi aynı pazar ve sektördeki şirketleri tabloya koyar; sembol eklenip çıkarılır."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-ozet .kart")
+    assert app.page.locator("#finansal-karsilastirma").is_visible()
+    assert "Ulaştırma" in app.page.locator("#karsilastirma-sektor").inner_text()
+    assert app.page.locator("#karsilastirma-tablo tbody tr").count() == 0  # düğmeye basılmadan indirilmez
+
+    app.page.click("#karsilastir")
+    app.page.wait_for_selector("#karsilastirma-tablo tbody tr")
+    rows = app.page.locator("#karsilastirma-tablo tbody tr")
+    symbols = rows.evaluate_all("rows => rows.map(r => r.dataset.sembol)")
+    assert symbols == ["THYAO.IS", "PGSUS.IS", "TAVHL.IS", "GRSEL.IS", "ortanca"]
+    assert "secili" in (rows.nth(0).get_attribute("class") or "")
+    headers = app.page.locator("#karsilastirma-tablo th").all_inner_texts()
+    assert headers[:3] == ["Şirket", "Piyasa değeri", "F/K"]
+    first = rows.nth(1).locator("td").all_inner_texts()
+    assert first[1:3] == ["404 mr ₺", "4,1"]
+    median = rows.nth(4).locator("td").all_inner_texts()
+    assert median[0] == "Benzerlerin ortancası" and median[2] == "4,1"
+
+    # Sembol ekleme: bilinmeyen, hisse olmayan ve geçerli.
+    app.page.fill("#karsilastirma-ekle", "YOKBU")
+    app.page.click("#karsilastirma-ekle-dugme")
+    assert "Bilinmeyen sembol" in app.page.locator("#karsilastirma-mesaj").inner_text()
+    app.page.fill("#karsilastirma-ekle", "XU100.IS")
+    app.page.click("#karsilastirma-ekle-dugme")
+    assert "Sadece hisseler" in app.page.locator("#karsilastirma-mesaj").inner_text()
+    app.page.fill("#karsilastirma-ekle", "sndk")
+    app.page.click("#karsilastirma-ekle-dugme")
+    app.page.wait_for_function("() => document.getElementById('karsilastirma-mesaj').textContent.includes('SNDK')")
+    assert "Okunamayan" in app.page.locator("#karsilastirma-mesaj").inner_text()
+    app.page.fill("#karsilastirma-ekle", "aapl")
+    app.page.press("#karsilastirma-ekle", "Enter")
+    app.page.wait_for_selector("#karsilastirma-tablo tr[data-sembol='AAPL']")
+    # ABD şirketi eklenince para birimleri karışır: ortancada piyasa değeri yok.
+    median = app.page.locator("#karsilastirma-tablo tr[data-sembol='ortanca'] td").all_inner_texts()
+    assert median[1] == "–"
+    app.page.click("#karsilastirma-tablo tr[data-sembol='AAPL'] button.kaldir")
+    app.page.wait_for_function("() => !document.querySelector(\"#karsilastirma-tablo tr[data-sembol='AAPL']\")")
+
+    # Şirket adına tıklamak o şirketin finansallarını açar.
+    app.page.click("#karsilastirma-tablo tr[data-sembol='PGSUS.IS'] a")
+    app.page.wait_for_function("() => location.hash === '#PGSUS.IS/finansallar'")
+    app.page.wait_for_function("() => document.getElementById('finansal-baslik').innerText.includes('PGSUS.IS')")
+    assert app.page.locator("#karsilastirma-tablo tbody tr").count() == 0  # yeni şirkette yeniden düğmeyle
+    assert app.problems == []
+
+
+def test_no_peer_comparison_for_index(app):
+    app.open("#XU100.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_function("() => document.getElementById('finansal-mesaj').textContent.length > 0 "
+                               "&& !document.getElementById('finansal-mesaj').textContent.includes('Yükleniyor')")
+    assert not app.page.locator("#finansal-karsilastirma").is_visible()
+    assert app.problems == []
