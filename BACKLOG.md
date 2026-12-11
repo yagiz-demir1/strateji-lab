@@ -68,6 +68,43 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Üçüncü bir dil; veri kaynaklarından gelen başlıklar (haber, bildirim), şirket adları ve kullanıcının yazdığı kod çevrilmez.
 
+## [x] G-360: Hayatta kalma uyarısı ölçülen sapmayla ve belirgin (Yağız 11.12)
+
+**Hedef:** Endeks listesiyle toplu test ve strateji karması bugünkü üyeleri geçmişe uyguladığında uyarı ölçülen sapmayı söylesin ve sıradan notlar arasında kaybolmasın.
+
+**Bitme şartı (test):**
+- Not S&P 500 ölçümünü (2006–2025, yılda ~5–7 puan, ~0,2 Sharpe, strateji−al-tut ~2 puan) yazar
+- Toplu test ve karma cevabında `survivorship` alanı; kullanıcı listesinde yok
+- Sayfada uyarı kutusunda bir kez görünür; İngilizce çevirisi var
+
+**Dokunulacak dosyalar:** `src/vela/data/membership.py`, `src/vela/web/batch_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/static/js/strategy-batch.js`, `src/vela/web/static/js/strategy-portfolio.js`, `src/vela/web/static/i18n/en.json`, testler
+
+**Kapsam dışı:** Geçmiş üyelik verisi (G-361, G-362).
+
+## [ ] G-361: S&P 500 listesi (Yağız 11.12)
+
+**Hedef:** S&P 500 hazır liste olsun (geçmiş üyelik verisi en iyi bu endekste var).
+
+**Bitme şartı (test):**
+- `semboller.csv`'de bugünkü ~503 üye `SP500` etiketiyle, Türkçe sektörle; günlük endeks kontrolü listeyi okur ve akıl kontrolü (500–510)
+- Toplu test ve karma sınırı listeyi ve eski üyelerini alır
+
+**Dokunulacak dosyalar:** `veri/semboller.csv`, `.github/kontrol/endeks_guncelle.py`, `src/vela/ui/watchlists.py`, `src/vela/data/membership.py`, `src/vela/web/batch_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/static/js/lists.js`, `src/vela/web/static/i18n/en.json`, testler
+
+**Kapsam dışı:** Nedensellik ve tarama ekranlarının sembol sınırları.
+
+## [ ] G-362: S&P 500 ve DAX geçmiş üyeliği (Yağız 11.12)
+
+**Hedef:** S&P 500 (fja05680/sp500, 1996'dan beri) ve DAX 40 (Almanca Wikipedia değişiklik tablosu) giriş/çıkışları `endeks_degisiklikleri.csv`'ye; eski üyeler Yahoo'da verisi varsa katalogda etiketsiz satır.
+
+**Bitme şartı (test):**
+- Bu iki listede geçmiş kaydı başladıktan sonraki testte hayatta kalma notu yok; verisi olmayan eski üyeler sayıyla notta
+- Sembol başına üyelik maskesi bilinen bir giriş ve çıkışta doğru
+
+**Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `src/vela/data/membership.py`, `araclar/` (tek seferlik dönüştürücü), testler
+
+**Kapsam dışı:** FTSE 100, Nikkei 225, BIST, NASDAQ-100, S&P 100 (ücretsiz geçmiş kaynak yok).
+
 ## Gece veri hazırlama (2026-12-08, Yağız onayı: "1. ve 2. adımları atalım"; GitHub'da, veri gizli)
 
 Nedenselliğin (Faz 3–4) ön şartı: her iş günü gece veriler toplanır ve "o gün bilinen" değerlerle hizalanır.
@@ -215,6 +252,22 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/web/{assumptions.py,benchmarks.py,app.py,batch_api.py,portfolio_api.py,portfolio_measure.py}`, `src/vela/data/cash.py`, `src/vela/web/static/{index.html,i18n/en.json}`, `src/vela/web/static/js/{assumptions.js,strategy.js}`, testler.
 
 **Kapsam dışı:** Toplu test, tarama ve karmada endeks/faiz karşılaştırması (al-tut kalır); kur riskinden korunma; mevduat stopajı.
+
+## [x] G-360: Finansallar sekmesi hızlı açılsın (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Finansallar sekmesi BIST hissesinde 1 dakikaya varan beklemeden kurtulsun. 11.12 ölçüm (Yağız'ın bilgisayarı): Yahoo tabloları ~2 sn; İş Yatırım isteği ~10,5 sn ya da 40 sn'de cevapsız; BIST'te 7 istek sırayla (~70 sn), çeyreklik düğmesinde bir kez daha.
+
+**Bitme şartı (test):** (`tests/test_fundamentals.py`, `tests/test_web_api.py`)
+- İş Yatırım istekleri aynı anda gider: istek başı 0,3 sn bekleyen sahte kaynakla 7 istek 1 sn'den kısa sürer; banka biçiminde doğru grup
+- Bir indirme yıllık ve çeyreklik kaydını birlikte yazar (çeyreklik için ikinci indirme yok); aynı şirket aynı anda bir kez indirilir
+- Süresi geçmiş kayıt beklemeden `stale` ile döner, yenisi arka planda yazılır
+- İş Yatırım zaman aşımında (20 sn) Yahoo'ya geçilir ve 10 dk boyunca denenmez; Yahoo'dan gelen BIST kaydı 1 gün saklanır
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/web/app.py`, `src/vela/web/static/js/financials-view.js`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Endeks/sektör/şirket tarayıcısı (ayrı thread), nokta-zamanlı veri (`fundamentals_pit.py`) kendi akışı.
 
 ## [x] G-370: Nedensellik derin arama altyapısı: geniş aday havuzu, büyük hareket, ayrı şans düzeltmesi (Yağız 11.12)
 
