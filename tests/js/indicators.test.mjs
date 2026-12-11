@@ -116,6 +116,8 @@ test('11.12 (G-230): üçüncü paketin etiketleri', () => {
   assert.strictEqual(outputLabel('vi_minus', 'vortex'), 'VI−');
   assert.strictEqual(outputLabel('bull', 'elder'), 'Boğa gücü');
   assert.strictEqual(outputLabel('trigger', 'fisher'), 'Tetik');
+  assert.ok(paramLabel('endeks', 'goreli_guc').startsWith('Endeks (0 kendi piyasası, 1 BIST 100')); // G-231
+  assert.strictEqual(outputLabel('goreli_guc', 'goreli_guc'), 'Göreli güç %');
 });
 
 

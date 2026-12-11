@@ -4191,6 +4191,22 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Dokunulacak dosyalar:** `BACKLOG.md`, `BACKLOG_ARSIV.md`
 
+## [x] G-231: Endekse göre göreli güç göstergesi, 1. parça: grafik (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Hissenin endekse (ör. XU100, S&P 500) göre göreli gücü grafikte alt panel olarak ve formülde kullanılabilsin.
+
+**Bitme şartı (test):**
+- Göreli güç = hisse kapanışı / endeks kapanışı (aynı günler; endekste olmayan gün önceki endeks değeriyle), isteğe bağlı oran ortalaması
+- Endeks sayı koduyla seçilir (parametreler sadece sayı); 0 = sembolün kendi piyasasının endeksi
+- Testler gerçek Yahoo'ya gitmez; endeks fiyatı sahte kaynakla verilir; geleceğe bakmama testi geçer
+- Endeks verisi yoksa değer boş, hata yok
+
+**Dokunulacak dosyalar:** `src/vela/indicators/`, `src/vela/web/app.py` (gösterge API'si), `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/i18n/en.json`, testler
+
+**Kapsam dışı:** Birden çok endeksle aynı anda karşılaştırma.
+
 ## [x] G-352: Makro seriler grafikte ve formülde: işsizlik, büyüme, iş ve tüketici güveni (Yağız 11.12)
 
 **Yapan:** Claude.

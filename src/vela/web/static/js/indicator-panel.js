@@ -210,7 +210,7 @@ const GROUPS = [
   ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma', 'kama', 'alma', 'zlema', 'mcginley']],
   ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg', 'vortex', 'chop']],
   ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome', 'zscore',
-    'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi']],
+    'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi', 'goreli_guc']],
   ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'ad', 'chaikin_osc', 'force']],
   ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev', 'bollinger_b', 'bollinger_width',
     'squeeze', 'hv', 'ulcer']],
