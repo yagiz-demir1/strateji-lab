@@ -3,6 +3,7 @@
 // "Toplu test et" aynı seçimi kullanır.
 
 import { $ } from './dom.js';
+import { isoDay } from './format.js';
 
 const KEY = 'vela.varsayimlar';
 // Ekranın varsayılanı aynı gün kapanışı (Yağız, 06.12): eski BIST verisinde açılış fiyatı çoğu gün eksik.
@@ -61,6 +62,7 @@ export function assumptionsLabel(value = current) {
   if (value.limits === 'market') parts.push('tavan/taban'); // eski kayıtlarda alan yok: sınır yok sayılmıştı
   // Geçmiş kaydı (inceleme 11.12): al-tut dışında neye karşı test edildiği; ekrandaki seçimde bu alan yok.
   if (value.benchmark_label) parts.push(`karşılaştırma: ${value.benchmark_label}`);
+  if (value.final_boundary) parts.push(`final sınırı: ${isoDay(value.final_boundary)}`); // G-395
   return parts.join(' · ');
 }
 

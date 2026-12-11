@@ -893,6 +893,12 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .test-ayar-menusu.acik { display: flex; flex-direction: column; gap: 8px; }
 .test-ayar-menusu .alan-etiketi { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .test-ayar-menusu .dugme { width: 100%; text-align: left; border: 1px solid var(--kenar); border-radius: 6px; background: var(--kontrol); }
+/* G-395: test tarih aralığı ve varsayılan dönem notu */
+.test-araligi { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; border-top: 1px solid var(--kenar); border-bottom: 1px solid var(--kenar); }
+.test-ayar-menusu { max-width: 320px; }
+.menu.yukari { top: auto; bottom: calc(100% + 4px); }
+.test-araligi-notu { margin: 0; font-size: 12px; line-height: 1.35; }
+.test-araligi-uyari { color: var(--uyari-yazi); }
 .sonuc-islemler { margin-top: 14px; }
 .sonuc-islemler .kucuk-baslik { margin: 0 0 6px; }
 

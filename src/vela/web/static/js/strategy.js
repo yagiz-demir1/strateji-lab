@@ -6,7 +6,7 @@
 
 import { createChart, LineSeries, ColorType } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
-  postStrategyTest, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
+  postStrategyTest, fetchStrategyPeriods, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
 } from './api.js';
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { setupSweep, showSweepTab } from './strategy-sweep.js';
@@ -141,6 +141,20 @@ function closeMenus(except = null) {
   }
 }
 
+// G-395: menü ekranın altına taşarsa (strateji çubuğu sayfanın altında) yukarı açılır ve sığdığı kadar uzar.
+function fitMenu(menu, button) {
+  menu.classList.remove('yukari');
+  menu.style.maxHeight = '';
+  const below = window.innerHeight - menu.getBoundingClientRect().top - 8;
+  const above = button.getBoundingClientRect().top - 12;
+  if (menu.scrollHeight > below && above > below) {
+    menu.classList.add('yukari');
+    menu.style.maxHeight = `${Math.floor(above)}px`;
+  } else {
+    menu.style.maxHeight = `${Math.floor(Math.max(below, 120))}px`;
+  }
+}
+
 function setupMenus() {
   for (const [buttonId, menuId] of MENUS) {
     $(buttonId).addEventListener('click', (event) => {
@@ -149,6 +163,7 @@ function setupMenus() {
       closeMenus(menuId);
       $(menuId).classList.toggle('acik', open);
       $(buttonId).setAttribute('aria-expanded', String(open));
+      if (open) fitMenu($(menuId), $(buttonId));
     });
   }
   document.addEventListener('click', (event) => {
@@ -157,7 +172,16 @@ function setupMenus() {
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenus(); });
   // Menüden pencere açan ya da sekme seçen düğmeler menüyü kapatır (Dönem/Maliyet değiştirirken açık kalır).
   for (const id of ['varsayimlar', 'risk-ayarlari', 'strateji-karsilastir']) $(id).addEventListener('click', () => closeMenus());
-  for (const id of ['strateji-donem', 'strateji-maliyet']) $(id).addEventListener('change', showTestSummary);
+  for (const id of ['strateji-donem', 'strateji-maliyet', 'test-baslangic', 'test-bitis', 'test-siniri']) {
+    $(id).addEventListener('change', showTestSummary);
+  }
+  $('test-ayarlari').addEventListener('click', showDefaultPeriods);
+  $('test-araligi-temizle').addEventListener('click', () => {
+    $('test-baslangic').value = '';
+    $('test-bitis').value = '';
+    $('test-siniri').value = '';
+    showTestSummary();
+  });
   for (const id of ['risk-penceresi', 'varsayim-penceresi']) $(id).addEventListener('close', showTestSummary);
   document.addEventListener('vela:risk', showTestSummary); // risk seçimi kaydedilince hemen (close olayını beklemeden)
   showTestSummary();
@@ -168,7 +192,32 @@ function showTestSummary() {
   const period = $('strateji-donem').selectedOptions[0]?.textContent ?? '';
   const risk = riskLabel() ? ' · risk' : '';
   const cost = $('strateji-maliyet').disabled ? 'piyasa maliyeti' : `${costBps()} bps`; // Varsayımlar: piyasaya göre
-  $('test-ayar-ozet').textContent = `${period} · ${cost}${risk}`;
+  const range = $('test-baslangic').value || $('test-bitis').value ? ' · tarih aralığı' : '';
+  const boundary = $('test-siniri').value ? ' · final sınırı değişti' : '';
+  $('test-ayar-ozet').textContent = `${period}${range}${boundary} · ${cost}${risk}`;
+}
+
+// G-395: Test ayarları açılınca seçili sembolün varsayılan dönemleri tarih alanlarının altına yazılır.
+const periodCache = new Map();
+async function showDefaultPeriods() {
+  const symbol = panel.getSymbol?.();
+  if (!symbol) return;
+  try {
+    if (!periodCache.has(symbol)) periodCache.set(symbol, await fetchStrategyPeriods(symbol));
+  } catch {
+    return; // not "boş bırakılırsa…" olarak kalır; test yine çalışır
+  }
+  if (panel.getSymbol() !== symbol) return; // bu arada sembol değişti
+  const { development: dev, final } = periodCache.get(symbol);
+  const span = (part) => (part ? [isoDay(part.start), isoDay(part.end)] : ['—', '—']);
+  const [devStart, devEnd] = span(dev);
+  const [finalStart, finalEnd] = span(final);
+  $('test-araligi-varsayilan').textContent = `Varsayılan (${symbol}): geliştirme ${devStart} – ${devEnd}; `
+    + `final (ayrılmış) ${finalStart} – ${finalEnd}. Tarihler boş bırakılırsa seçili dönemin tamamı test edilir.`;
+  for (const id of ['test-baslangic', 'test-bitis', 'test-siniri']) {
+    $(id).min = (dev ?? final)?.start ?? '';
+    $(id).max = (final ?? dev)?.end ?? '';
+  }
 }
 
 function showTab(name) {
@@ -545,6 +594,10 @@ async function runTest() {
     benchmark: getBenchmark(), // G-341
     risk: getRisk(),
   };
+  // G-395: kullanıcının seçtiği tarih aralığı (boşsa dönemin tamamı)
+  if ($('test-baslangic').value) request.start = $('test-baslangic').value;
+  if ($('test-bitis').value) request.end = $('test-bitis').value;
+  if ($('test-siniri').value) request.cutoff = $('test-siniri').value; // Yağız 11.12: final sınırı da seçilebilir
   button.disabled = true;
   setStatus(`${request.symbol} test ediliyor… (kod ayrı süreçte çalışıyor)`, 'calisiyor');
   try {
