@@ -141,6 +141,17 @@
           <p id="nakit-notu" class="grafik-notu"></p>
         </figure>
       </div>
+      <section id="finansal-karsilastirma" class="finansal-karsilastirma" aria-label="Benzer şirketlerle karşılaştırma" hidden>
+        <header><strong>Benzer şirketlerle karşılaştırma</strong><span id="karsilastirma-sektor" class="birim"></span></header>
+        <div class="karsilastirma-kontroller">
+          <button type="button" id="karsilastir">Karşılaştır</button>
+          <input id="karsilastirma-ekle" type="text" maxlength="20" autocomplete="off" placeholder="Sembol ekle (ör. MSFT)" aria-label="Karşılaştırmaya sembol ekle">
+          <button type="button" id="karsilastirma-ekle-dugme">Ekle</button>
+        </div>
+        <p id="karsilastirma-mesaj" class="grafik-notu" role="status"></p>
+        <div class="karsilastirma-kaydirma"><table id="karsilastirma-tablo" class="finansal-tablo karsilastirma-tablo"></table></div>
+        <p class="soluk-not">Aynı pazar ve sektördeki en çok 10 şirket, oranlar aynı dönem türünden. Ortanca seçili şirket hariç hesaplanır. Bilgi içindir, yatırım tavsiyesi değildir.</p>
+      </section>
       <div id="finansal-tablo-konteyner" class="finansal-tablo-konteyner" hidden>
         <div id="finansal-birim" class="finansal-birim"></div>
         <table id="finansal-tablo" class="finansal-tablo"></table>
@@ -739,9 +750,10 @@
       <span class="kucuk-baslik">Nedensellik zincirleri: kayıttan sonraki olaylar</span>
       <div class="tablo-cercevesi">
         <table id="karne-zincirler" class="veri-tablosu aday-tablosu piyasa-tablosu">
-          <thead><tr><th>Kaynak</th><th>Kayıt</th><th>Tutuyor</th><th>Tutmuyor</th><th title="Kayıttan sonra yeterli olay (30) birikmedi">Bekliyor</th><th title="Hükmü verilmiş kayıtlarda tutuyor oranı, %95 aralık">Tutma oranı</th><th title="Hiç ilişki yokken tesadüfen tutuyor denme oranı">Şansla</th></tr></thead>
+          <thead><tr><th>Kaynak</th><th>Kayıt</th><th title="İzlenen bütün zincirlerle şans düzeltmesinden geçen">Tutuyor</th><th title="Tek başına anlamlı ama şans düzeltmesinden geçemeyen">Zayıf</th><th>Tutmuyor</th><th title="Kayıttan sonra yeterli olay (30) birikmedi">Bekliyor</th><th title="Hükmü verilmiş kayıtlarda şans düzeltmesinden geçen oranı, %95 aralık">Tutma oranı</th></tr></thead>
           <tbody><tr><td class="soluk-not" colspan="7">Yükleniyor…</td></tr></tbody>
         </table>
+        <p id="karne-zincir-ozet" class="soluk-not"></p>
       </div>
       <ul id="karne-notlar" class="soluk-not karne-notlar"></ul>
     </div>
