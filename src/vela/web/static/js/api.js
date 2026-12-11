@@ -263,3 +263,4 @@ export const fetchCausalForward = () => getJson('/api/causal/forward');
 export const explainSharpMoves = (body) => sendJson('POST', '/api/causal/sharp', body);
 export const compareCausalRelation = (spec, split) => sendJson('POST', '/api/causal/relation', { spec, split });
 export const findContraryMoves = (spec, label) => sendJson('POST', '/api/causal/contrary', { spec, label });
+export const checkCausalConfounders = (body) => sendJson('POST', '/api/causal/confound', body); // G-173
