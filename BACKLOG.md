@@ -285,6 +285,76 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-186: Yedekleme: kullanıcı verisi tek dosyaya yedeklenir ve geri yüklenir (Yağız 11.12, beta hazırlığı)
+
+**Yapan:** Claude. Ajan bu görevi almaz. Önce G-185 bitmeli (Ayarlar düğmeleri ve klasör açma onu kullanır).
+
+**Hedef:** Kullanıcı bilgisayar değiştirince ya da veri bozulunca stratejilerini, kağıt işlemlerini, alarmlarını ve ayarlarını kaybetmesin.
+
+**Bitme şartı (test):** (`tests/test_backup.py`, `tests/tarayici/test_ayarlar.py`)
+- Yedek (.zip) stratejiler, göstergeler, kağıt işlem, nedensellik kaydı, alarmlar, çizimler, izleme listeleri, ileri test günlüğü, deneme veritabanı ve `vela.*` arayüz ayarlarını içerir; anahtarlar ve kilit dosyaları girmez
+- Geri yükleme yedekteki hâli koyar (sonradan eklenen strateji silinir, veritabanı eski satır sayısına döner); yedekte olmayan parça değişmez
+- Geri yüklemeden önce şimdiki durum `…-geri-yukleme-oncesi.zip` olarak yedeklenir
+- Manifest yok, başka uygulama, yeni biçim, `..`/mutlak yol, bilinmeyen dosya, bozuk zip, klasör dışı ad: reddedilir, hiçbir şey değişmez
+- API: liste, yedek al, geri yükle, dosyadan ekle (geçersiz dosya kaydedilmez), klasörü aç; yazanlar sadece kendi sayfadan
+- Ayarlar → Yedekleme: yedek al → strateji sil + ayar değiştir → geri yükle (onaylı) → ikisi de geri gelir
+
+**Dokunulacak dosyalar:** `src/vela/web/backup.py`, `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/settings.js,js/api.js}`, `tests/helpers.py`, testler
+
+**Kapsam dışı:** Fiyat verisinin yedeği, API anahtarlarının yedeği, zamanlanmış otomatik yedek, buluta yedek.
+
+## [x] G-185: Hata kaydı: çökme ve hatalar bu bilgisayarda kaydedilir (Yağız 11.12, beta hazırlığı)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Beklenmeyen sunucu ve arayüz hataları kaybolmasın: bir dosyaya yazılsın, kullanıcı Ayarlar'da görüp kopyalayabilsin. Dışarı hiçbir şey gönderilmez.
+
+**Bitme şartı (test):** (`tests/test_error_log.py`, `tests/tarayici/test_ayarlar.py`)
+- Kayıt `veri/hatalar.jsonl` (`VELA_HATA_DOSYASI`); her satır zaman (UTC), kaynak, mesaj, ayrıntı, yer, sürüm; okuma en yeni önce, bozuk satır atlanır
+- Dosya 512 KB'yi geçince en yeni kayıtlar kalır; uzun alanlar kesilir; anahtar/token/şifre değerleri `***`
+- Yakalanmamış istek hatası yazılır ve 500 dönmeye devam eder; HTTPException yazılmaz
+- İş parçacığı ve ana akış hataları yazılır; önceki kanca da çalışır; iki kez kurulum tek kayıt yazar
+- `POST /api/hatalar` sadece kendi sayfadan ve dakikada en çok 30 kayıt; `GET /api/hatalar`, `/api/hatalar/metin`, `DELETE`, `POST /api/hatalar/klasor`
+- Sayfadaki yakalanmamış JavaScript hatası kayda girer; Ayarlar → Hata kaydı satırında sayı, bölümde metin; Temizle boşaltır
+
+**Dokunulacak dosyalar:** `src/vela/web/error_log.py`, `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/error-report.js,js/settings.js,js/api.js,js/app.js}`, `tests/helpers.py`, testler
+
+**Kapsam dışı:** Dış hata toplama servisi (Sentry vb.; Yağız onayı gerekir), otomatik gönderme, `vela_gunluk.txt`'nin değişmesi.
+
+## [x] G-200: Hazır strateji şablonları: 13 şablon, gruplar, kod yazmadan parametre formu (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Kod bilmeyen kullanıcı hazır bir stratejiyi seçip sayılarını formdan değiştirerek test edebilsin.
+
+**Bitme şartı (test):** (`tests/test_templates.py`, `tests/test_builder_api.py`, `tests/tarayici/test_strateji_kurma.py`)
+- 13 şablon (5 eski + EMA kesişimi, Supertrend, ADX trend filtresi, Parabolik SAR, Bollinger dönüşü, Stokastik dönüşü, Donchian kırılımı, Keltner kırılımı); ilk beşi yerleşik stratejiyle aynı pozisyonları verir
+- Her şablonun grubu (Trend takibi, Ortalamaya dönüş, Momentum, Kırılım), "nasıl çalışır" ve "zayıf yanı" metni, parametre tanımları var; tanımlar koddaki sözlükle aynı
+- Her şablon örnek veride hem içeride hem nakitte gün verir; gelecek sızıntısı yok
+- `render_code(key, values)` yeni sayıları koda yazar; sınır dışı, bilinmeyen parametre ve bozuk sıra (ör. kısa ≥ uzun) Türkçe hata; `POST /api/strategy/template-code`
+- Menü gruplu; şablon seçilince editörün üstünde form açılır; "Uygula ve test et" kodu yeni sayılarla yazıp testi çalıştırır; sınır dışı değer formda hata verir
+- Metinlerde "tavsiye", "garanti", "al/sat sinyali" yok
+
+**Dokunulacak dosyalar:** `src/vela/strategies/templates.py`, `src/vela/web/builder_api.py`, `src/vela/web/static/{index.html,css/app.css,js/api.js,js/strategy.js,js/strategy-builder.js}`, testler
+
+**Kapsam dışı:** Kısa yönlü şablonlar; kural kurucunun değişmesi; ilk açılış rehberi (G-201).
+## [x] G-173: Nedensellik ortak neden kontrolü (Yağız 11.12)
+
+**Hedef:** Bir zincir için "bunu aslında ortak bir üçüncü neden mi üretiyor?" sorusu ölçülsün: adayın sert günleri çıkarılınca bağ sürüyor mu; adayları istenirse Gemini önersin (sonuç görmeden).
+
+**Bitme şartı (test):** (`tests/test_causal_confound.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- Ortak şokun ürettiği sahte zincirde hüküm "ortak neden olabilir"; gerçek zincir ilgisiz adayla "ilişki sürüyor"
+- Sadece olay azaldığı için "ortak neden" denmez: fark temiz olaylarda en az yarı kalırsa "ilişki sürüyor"; yarıdan çok düşer ve adaylı olaylarda yol anlamlı sıksa (Fisher, α / (k+1)) "ortak neden olabilir", değilse "belirsiz"; hepsi birlikte de ayrıca ölçülür
+- Seyrek değişen seri her günü sert saymaz; 7'den fazla aday ölçülmez ve bildirilir
+- Olay 30'dan azsa "yetersiz"; zincir anlamlı değilse "zincir anlamlı değil"
+- Aday bayrağı sadece o gün ve önceki gün hareketinden (ileriye bakmaz); `run_chain(exclude=…)` taban oranı değiştirmez
+- Varsayılan adaylar (S&P 500, VIX, DXY, ABD 10Y) tabloda olan ve zincirde olmayanlar
+- Gemini önerisi listedeki sütunlarla, en çok 3, gerekçeli; istemde sonuç yok; kontrol deneme kaydına girmez
+- `POST /api/causal/confound` bulma ve doğrulama dönemini ayrı döndürür; zincir sekmesinde "Ortak nedeni kontrol et" düğmesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/{confound.py (yeni),chain.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/api.js,js/causal.js}`, testler
+
+**Kapsam dışı:** Ortak nedenin zincire eklenmesi ya da tarifin değiştirilmesi; kısmi korelasyon / regresyon modelleri.
 ## [x] G-171: İleri test karnesi (Yağız 11.12)
 
 **Hedef:** İleri test sayfasının üstünde kağıt işlemlerin, GitHub'daki sabit stratejilerin ve nedensellik zincirlerinin gerçek zamanlı sonucu tek tabloda, belirsizliğiyle görünsün (Faz 6: "en az 3–6 ay" kanıt).
@@ -409,6 +479,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Mum ve gösterge renkleri (iki temada da aynı), çizim renkleri.
 
+## [x] G-170: Düzeltilmemiş (ham) kapanış: seviye kuralları geçmişte doğru ölçülsün (Yağız 11.12, altyapı taraması)
+
+**Hedef:** Strateji kodu o gün işlem gören fiyatı görebilsin (`f.raw_close`): "fiyat 100 TL'yi geçerse" gibi kurallar eski yıllarda da ekrandaki fiyata baksın. Getiri ve göstergeler düzeltilmiş fiyatla kalır.
+
+**Bitme şartı (test):** (`tests/test_raw_prices.py`, `.github/kontrol/test_sembol_kontrol.py`)
+- Yahoo `auto_adjust=False` tablosundan düzeltilmiş OHLC eski hesapla aynı; `raw_close` = Close × sonraki bölünmelerin çarpımı
+- `raw_close`'u olmayan eski önbellek bir kez baştan iner; ham fiyat vermeyen kaynakta sütun eklenmez (eski biçim)
+- Depo, haftalık/aylık mumlar ve birim kırılması düzeltmesi `raw_close`'u taşır
+- `f.raw_close` seviye kuralında ham fiyatı kullanır; yoksa düzeltilmiş kapanış; grafik JSON'u değişmez
+- Gerçek veri: AAPL 2020-08-28 ve NVDA 2024-06-07'de ham/düzeltilmiş ≥ bölünme oranı (sembol kontrolü iş akışı)
+
+**Dokunulacak dosyalar:** `src/vela/data/{loader.py,store.py,quality.py}`, `src/vela/strategies/python_strategy.py`, `src/vela/web/app.py` (`clean_candles`), `src/vela/research/gemini.py`, `src/vela/web/static/js/strategy.js`, `.github/kontrol/sembol_kontrol.py`, testler
+
+**Kapsam dışı:** Gece veri tablosu (`nightly.py`), saatlik veri, grafikte ham fiyat gösterimi, tavan/taban kuralının ham fiyatla hesaplanması.
+
 ## [x] G-169: BIST tavan/taban kuralı (Yağız 11.12, altyapı taraması)
 
 **Hedef:** Testte BIST hissesinin günlük ±%10 sınırı hesaba girsin: kapanışı tavanda kilitli günde alım, tabanda kilitli günde satım yapılamasın, işlem ertesi güne kalsın. Gerçek veride (BIST 100, 2000–2026) 20 günlük kırılımda yıllık getiri ortalama −0,7 puan, sert yükseliş takibinde −1,9 puan değişiyor.
@@ -495,15 +580,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Strateji paneli sonuçları ve atölye sayfaları (G-160b), piyasa/takvim/finansallar/nedensellik (G-160c), sunucu mesajları ve sayı/tarih biçimi (G-160d).
 
-## [ ] G-160b: Strateji paneli ve atölye sayfalarının çevirisi
+## [x] G-160b: Strateji paneli ve atölye sayfalarının çevirisi
 
-**Hedef:** Strateji paneli (sonuç, toplu test, tarama, karma, karşılaştırma, durum, kayıtlılar, alarm, kural kurucu, kendi göstergen) ve atölye (sonuç geçmişi, ileri test, kağıt işlem, yapay zeka araştırması) İngilizcede Türkçe yazı göstermesin; grafik seri adları (Al-tut, Strateji) çevrilsin.
+**Hedef:** Strateji paneli (sonuç, toplu test, tarama, karma, karşılaştırma, durum, kayıtlılar, alarm, kural kurucu, kendi göstergen), gösterge menüsü, hazır stratejiler ve atölye (sonuç geçmişi, ileri test, kağıt işlem, yapay zeka araştırması) İngilizcede Türkçe yazı göstermesin; bu ekranlara sunucudan gelen notlar ve hatalar da çevrilsin; grafik seri adları (Al-tut, Strateji, Karma) çevrilsin. Varsayılan dil tek ayar olsun (Yağız 11.12: ileride English varsayılan olabilir).
 
-**Bitme şartı (test):** `tests/tarayici/test_dil.py`: her sekme/sayfa İngilizcede açılıp örnek bir test çalıştırıldıktan sonra Türkçe harfli yazı kalmaz (şirket adları hariç).
+**Bitme şartı (test):** (`tests/tarayici/test_dil.py`, `tests/test_ceviri.py`)
+- İngilizcede strateji testi, tarama ve karma çalıştırılınca, öbür sekmeler ve atölye sayfaları açılınca Türkçe harfli yazı kalmaz (şirket adları hariç); sonuç kartları İngilizce
+- Gösterge menüsü ve hazır stratejiler İngilizce
+- Varsayılan dil `DEFAULT_LANGUAGE`'da; index.html'deki ilk betik aynı değeri kullanır
 
-**Dokunulacak dosyalar:** `static/i18n/en.json`, gerekirse ilgili `js/strategy*.js`, `history.js`, `forward.js`, `paper.js`, `research.js` (sadece tuvale yazılan metinlerde `t()`), testler
+**Dokunulacak dosyalar:** `static/i18n/en.json`, `static/index.html`, `js/{i18n.js,strategy.js,strategy-portfolio.js}`, testler
 
-**Kapsam dışı:** G-160c, G-160d.
+**Kapsam dışı:** G-160c, G-160d; varsayılan strateji örneklerinin Python kodu.
 
 ## [ ] G-160c: Piyasa bakışı, takvim, finansallar, veri sağlığı ve nedensellik çevirisi
 
@@ -517,7 +605,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 ## [ ] G-160d: Sunucu mesajları ve İngilizce sayı/tarih biçimi
 
-**Hedef:** Sunucudan gelen hata ve uyarı mesajları çevrilsin; İngilizcede sayılar 1,234.50 ve %4.8 → 4.8%, tarihler ve grafik ekseni İngilizce ay adlarıyla.
+**Hedef:** Sunucudan gelen hata ve uyarı mesajları (G-160b'de çevrilen strateji/atölye mesajları dışındakiler) çevrilsin; İngilizcede sayılar 1,234.50 ve %4.8 → 4.8%, tarihler ve grafik ekseni İngilizce ay adlarıyla.
 
 **Bitme şartı (test):** `tests/test_ceviri.py`: sunucudaki kullanıcıya dönen mesajların sözlükte karşılığı; `tests/tarayici/test_dil.py`: İngilizcede fiyat ve yüzde biçimi, eksende İngilizce ay adı; Türkçede biçim değişmez.
 

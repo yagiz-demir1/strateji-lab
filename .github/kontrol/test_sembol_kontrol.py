@@ -61,3 +61,14 @@ def test_warm_asks_for_quotes_in_chunks_of_at_most_sixty():
     assert [path for path, _ in calls] == ["/api/quotes"] * 3
     assert [len(chunk) for _, chunk in calls] == [60, 60, 10]
     assert [s for _, chunk in calls for s in chunk] == symbols
+
+
+def test_raw_close_check():
+    import pandas as pd
+    days = pd.to_datetime(["2020-08-28", "2020-08-31"])
+    good = pd.DataFrame({"close": [124.0, 129.0], "raw_close": [499.0, 129.0]}, index=days)
+    bad = good.assign(raw_close=[124.0, 129.0])  # bölünme geri alınmamış
+    splits = {"AAPL": ("2020-08-28", 4.0)}
+    assert sk.raw_close_problems(lambda s: good, splits) == []
+    assert "AAPL" in sk.raw_close_problems(lambda s: bad, splits)[0]
+    assert "okunamadı" in sk.raw_close_problems(lambda s: good.drop(columns="raw_close"), splits)[0]

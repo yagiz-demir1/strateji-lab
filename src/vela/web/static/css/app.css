@@ -290,7 +290,7 @@ a:hover { color: var(--parlak); }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="ileri"], [data-sayfa="takvim"], [data-sayfa="veri-sagligi"], [data-sayfa="nedensellik"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="ileri"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="veri-sagligi"], [data-sayfa="nedensellik"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -516,6 +516,16 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #hazir-menusu { min-width: 300px; }
 #hazir-menusu button { display: flex; flex-direction: column; gap: 2px; }
 #hazir-menusu .menu-aciklama { color: var(--soluk); font-size: 11px; }
+/* G-200: hazır stratejinin parametre formu (editörün üstünde) */
+#hazir-menusu { max-height: min(520px, 70vh); }
+.sablon-formu { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--izgara); background: var(--panel); font-size: 12px; }
+.sablon-ust { display: flex; align-items: center; gap: 6px; }
+.sablon-not { margin: 0; font-size: 11px; }
+.sablon-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sablon-parametreleri { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.sablon-parametreleri label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.sablon-parametreleri input { width: 72px; }
+.sablon-formu .pencere-hata { margin: 0; min-height: 0; }
 #kural-penceresi { max-width: 860px; width: min(860px, 96vw); }
 .kural-grubu legend { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--yazi); }
 .kural-satirlari { display: grid; gap: 6px; }
@@ -627,7 +637,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .olay-isareti.bilanco { background: #5b8cff; }
 .olay-isareti.bilanco.yukari { background: var(--yukari); color: #0b0b0b; }
 .olay-isareti.bilanco.asagi { background: var(--asagi); color: #0b0b0b; }
+.olay-isareti.haber { background: #4dd0e1; }
 .olay-isareti:hover { outline: 2px solid var(--parlak); }
+.olay-detayi:has(.olay-haber) { max-width: 440px; max-height: 260px; overflow-y: auto; }
+.olay-haber { display: block; margin: 2px 0; color: var(--yazi); text-decoration: none; line-height: 1.35; }
+.olay-haber:hover { text-decoration: underline; }
 .olay-detayi {
   position: absolute; z-index: 30; min-width: 190px; max-width: 260px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;
   background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); font-size: 12px;
@@ -805,6 +819,15 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .ayar-oge .ayar-ok { color: var(--soluk); font-size: 18px; line-height: 1; }
 .ayar-oge.cikis { color: var(--hata-yazi); }
 .ayar-icerik { margin-bottom: 8px; }
+/* G-185: Ayarlar → Hata kaydı */
+.hata-kaydi { max-height: 260px; overflow: auto; margin: 0 0 10px; padding: 8px; font-size: 11px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 6px; }
+.hata-kaydi[hidden] { display: none; }
+.ayar-dugmeler { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ayar-dugmeler [hidden] { display: none; }
+/* G-186: Ayarlar → Yedekleme: geri yükleme onayı */
+.dugme.tehlikeli { color: var(--hata-yazi); border-color: var(--hata-yazi); }
+#ayarlar-yedek-liste { max-width: 100%; }
+.ayar-icerik[data-bolum="yedek"] > .soluk-not { margin-bottom: 10px; }
 .ayar-oge[hidden], .simge-dugme[hidden] { display: none; }
 
 /* Strateji çubuğu sadeleştirildi (10.12, Yağız): "Diğer ▾" ve "⚙ Test ayarları ▾" açılır menüleri. */
@@ -831,3 +854,4 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .karne-hukum.iyi { color: var(--yukari); font-weight: 600; }
 .karne-hukum.kotu { color: var(--asagi); font-weight: 600; }
 .karne-hukum.erken, .karne-hukum.belirsiz { color: var(--soluk); }
+.rapor-cubugu { display: flex; justify-content: flex-end; margin-bottom: 6px; }

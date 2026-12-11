@@ -1,7 +1,9 @@
 """Ayarlar düğmesi (10.12, Yağız): üst çubuğun sağında, "özel çalışma alanı"nın hemen sağında içi boş dişli simgesi;
 basınca şimdilik boş "Ayarlar" penceresi açılır."""
 
+import os
 import re
+from pathlib import Path
 
 
 def open_section(app, name):
@@ -41,7 +43,7 @@ def test_settings_button_opens_and_closes_empty_window(app):
     assert app.page.inner_text("#ayarlar-baslik") == "Ayarlar"
     # Satır satır liste (Yağız 10.12); Çıkış tarayıcıda yok
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Tema", "Dil", "Saat", "Veri", "Hakkında"]
+    assert rows == ["Tema", "Dil", "Saat", "Veri", "Yedekleme", "Hata kaydı", "Hakkında"]  # G-185, G-186
     open_section(app, "veri")
     assert app.page.inner_text("#ayarlar-baslik") == "Veri"
     assert app.page.is_hidden("#ayarlar-liste")
@@ -184,4 +186,64 @@ def test_theme_light_dark_and_system_apply_to_page_and_chart(app):
     app.wait_until_ready()
     assert app.page.evaluate("() => document.documentElement.dataset.tema") == "acik"  # saklanır
     app.page.evaluate("() => localStorage.removeItem('vela.tema')")
+    assert app.problems == []
+
+
+def test_page_error_is_recorded_and_shown_in_error_log(app):
+    """G-185: sayfadaki yakalanmamış hata bu bilgisayardaki hata kayda yazılır; Ayarlar → Hata kaydı'nda görünür."""
+    app.open()
+    app.page.click("#ayarlar")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-deger-hatalar').innerText === 'Kayıt yok'")
+    app.page.click("#ayarlar-kapat")
+    with app.page.expect_response(lambda r: r.url.endswith("/api/hatalar") and r.request.method == "POST") as sent:
+        app.page.evaluate("() => { setTimeout(() => { throw new Error('deneme hatası 185'); }); }")
+    assert sent.value.status == 200
+    app.page.click("#ayarlar")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-deger-hatalar').innerText === '1 kayıt'")
+    open_section(app, "hatalar")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-hata-metin').innerText.includes('deneme hatası 185')")
+    text = app.page.inner_text("#ayarlar-hata-metin")
+    assert "[arayüz]" in text and "Error: deneme hatası 185" in text
+    assert "1 kayıt" in app.page.inner_text("#ayarlar-hata-durum")
+    app.page.click("#ayarlar-hata-temizle")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-hata-durum').innerText.includes('boş')")
+    assert app.page.is_hidden("#ayarlar-hata-metin")
+    assert app.page.is_disabled("#ayarlar-hata-kopyala")
+    # Beklenen tek sorun bizim attığımız hata
+    assert [p for p in app.problems if "deneme hatası 185" not in p] == []
+
+
+def test_backup_and_restore_bring_back_strategies_and_settings(app):
+    """G-186: Ayarlar → Yedekleme: yedek al, veri değişsin, geri yükle; stratejiler ve arayüz ayarları geri gelir."""
+    strategies = Path(os.environ["VELA_STRATEJI_DIR"])
+    strategies.mkdir(parents=True, exist_ok=True)
+    (strategies / "yedek_deneme.py").write_text("# yedeklenecek strateji\n", encoding="utf-8")
+    app.open()
+    app.page.evaluate("() => localStorage.setItem('vela.deneme', 'bir')")
+    app.page.click("#ayarlar")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-deger-yedek').innerText === 'Yedek yok'")
+    open_section(app, "yedek")
+    app.page.click("#ayarlar-yedek-al")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-yedek-durum').innerText.includes('Yedek kaydedildi')")
+    assert os.environ["VELA_YEDEK_DIR"] in app.page.inner_text("#ayarlar-yedek-durum")
+    assert app.page.eval_on_selector_all("#ayarlar-yedek-liste option", "os => os.length") == 1
+    name = app.page.input_value("#ayarlar-yedek-liste")
+
+    # Yedekten sonra: strateji silindi, ayar değişti
+    (strategies / "yedek_deneme.py").unlink()
+    app.page.evaluate("() => localStorage.setItem('vela.deneme', 'iki')")
+    app.page.click("#ayarlar-yedek-geri")
+    assert app.page.is_visible("#ayarlar-yedek-onay") and app.page.is_visible("#ayarlar-yedek-uyari")
+    with app.page.expect_navigation(timeout=15_000):
+        app.page.click("#ayarlar-yedek-onay")
+    assert (strategies / "yedek_deneme.py").is_file()
+    assert app.page.evaluate("() => localStorage.getItem('vela.deneme')") == "bir"
+
+    # Geri yüklemeden önceki durum da yedeklendi; dosyadan ekleme listeye yeni satır koyar
+    app.page.click("#ayarlar")
+    open_section(app, "yedek")
+    app.page.wait_for_function("() => document.querySelectorAll('#ayarlar-yedek-liste option').length === 2")
+    app.page.set_input_files("#ayarlar-yedek-dosya-girdi", str(Path(os.environ["VELA_YEDEK_DIR"]) / name))
+    app.page.wait_for_function("() => document.querySelectorAll('#ayarlar-yedek-liste option').length === 3")
+    assert app.page.input_value("#ayarlar-yedek-liste").startswith("yuklenen-")
     assert app.problems == []

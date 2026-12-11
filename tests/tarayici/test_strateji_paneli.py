@@ -458,3 +458,23 @@ def test_single_test_shows_monte_carlo_note_and_table(app):
     for label in ("Gerçek sıra", "Sıra karıştırma", "Yeniden örnekleme", "En büyük düşüş", "Toplam getiri"):
         assert label in text
     assert app.problems == []
+
+
+def test_report_download_after_a_test(app):
+    """11.12: Sonuç sekmesinde "Raporu indir" testin özetini, notlarını, tablolarını ve kodunu Markdown indirir."""
+    app.open()
+    app.strategy_tab("sonuc")
+    assert app.page.is_disabled("#rapor-indir")  # test yokken indirilecek bir şey yok
+    run_test(app)
+    app.strategy_tab("sonuc")
+    with app.page.expect_download() as info:
+        app.page.click("#rapor-indir")
+    download = info.value
+    assert download.suggested_filename.startswith("vela-rapor-")
+    assert download.suggested_filename.endswith("-THYAO.IS-" + download.suggested_filename[-13:-3] + ".md")
+    text = open(download.path(), encoding="utf-8").read()
+    assert text.startswith("# ")
+    for part in ("THYAO.IS", "Toplam getiri", "## Notlar", "Sharpe farkı", "## Metrikler", "Yıllık oynaklık",
+                 "## İşlemler", "Giriş fiyatı", "```python", "@strateji"):
+        assert part in text, part
+    assert app.problems == []

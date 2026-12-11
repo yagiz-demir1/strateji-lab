@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
 <script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = t === 'acik' || (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches) ? 'acik' : 'koyu'; } catch { document.documentElement.dataset.tema = 'koyu'; }</script>
-<script>/* G-160: English seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir) */ try { if (localStorage.getItem('vela.dil') === 'en') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
+<script>/* G-160: English seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir); 'tr' = DEFAULT_LANGUAGE */ try { if ((localStorage.getItem('vela.dil') || 'tr') === 'en') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
 <script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
@@ -53,6 +53,7 @@
 <nav id="haberler-sekmeleri" class="alt-baslik" aria-label="Haberler" hidden>
   <span class="kucuk-baslik">Haberler</span>
   <button type="button" id="sayfa-takvim" class="dugme" aria-pressed="false" title="Faiz kararları ve önemli veri açıklamaları: resmi tarihler ve açıklanan değerler">Ekonomik takvim</button>
+  <button type="button" id="sayfa-basliklar" class="dugme" aria-pressed="false" title="Merkez bankası duyuruları ve şirket bildirimleri (KAP, SEC, NSM): başlık, kaynak ve zaman">Başlıklar</button>
 </nav>
 
 <div class="govde">
@@ -92,6 +93,7 @@
     <button type="button" class="arac" data-arac="metin" aria-pressed="false" aria-label="Metin" title="Metin: tıkla, yaz, Enter (çift tıklayınca düzenlenir)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14" /></svg></button>
     <span class="arac-ayirici" aria-hidden="true"></span>
     <button type="button" id="olay-isaretleri" class="arac" aria-pressed="true" aria-label="Temettü, bilanço ve bölünme işaretleri" title="Temettü (T), bilanço (B) ve bölünme (÷) işaretlerini göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" /><path d="M10 9h4M12 9v7" /></svg></button>
+    <button type="button" id="haber-isaretleri" class="arac" aria-pressed="false" aria-label="Şirket bildirimi işaretleri" title="Şirket bildirimleri (H): KAP, SEC, NSM başlıklarını grafikte göster/gizle (Haberler → Başlıklar'daki arşiv)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h11v14H7a2 2 0 0 1-2-2z" /><path d="M16 9h3v8a2 2 0 0 1-2 2M8 9h5M8 12h5M8 15h3" /></svg></button>
     <button type="button" id="rejim-bolgeleri" class="arac" aria-pressed="false" aria-label="Piyasa rejimi bölgeleri" title="Piyasa rejimi: yükseliş (yeşil), düşüş (kırmızı) ve yatay (gri) dönemleri göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 16l5-6 4 3 7-8" /><path d="M14 5h6v6" /></svg></button>
     <button type="button" id="log-olcek" class="arac" aria-pressed="false" aria-label="Logaritmik ölçek" title="Log ölçek: fiyat ekseninde eşit yüzdelik değişimler eşit aralıkta görünür"><span class="arac-yazi" aria-hidden="true">log</span></button>
     <button type="button" id="cizim-miknatis" class="arac" aria-pressed="false" aria-label="Mıknatıs" title="Mıknatıs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4" /></svg></button>
@@ -202,13 +204,28 @@
         <div class="kod-kolonu">
           <div class="kod-araclari">
             <div class="menulu-dugme">
-              <button type="button" id="hazir-stratejiler" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Klasik bir stratejiyi editöre yaz">Hazır stratejiler ▾</button>
+              <button type="button" id="hazir-stratejiler" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Klasik bir stratejiyi seç; sayılarını kod yazmadan değiştir">Hazır stratejiler ▾</button>
               <div id="hazir-menusu" class="menu" role="menu"></div>
             </div>
             <button type="button" id="kural-kurucu" class="dugme kucuk-dugme" title="Kod yazmadan, göstergelerden giriş ve çıkış kuralı kur">Kural kurucu…</button>
             <span class="bosluk"></span>
             <span class="soluk-not kod-ipucu">Editöre yazılan kod Ctrl+Z ile geri alınır.</span>
           </div>
+          <form id="sablon-formu" class="sablon-formu" novalidate hidden aria-labelledby="sablon-basligi">
+            <div class="sablon-ust">
+              <strong id="sablon-basligi"></strong>
+              <span class="bosluk"></span>
+              <button type="button" id="sablon-kapat" class="dugme kucuk-dugme" aria-label="Parametre formunu kapat" title="Formu kapat (kod editörde kalır)">×</button>
+            </div>
+            <p id="sablon-aciklama" class="sablon-not"></p>
+            <p id="sablon-zayif" class="sablon-not soluk-not"></p>
+            <div class="sablon-satir">
+              <span id="sablon-parametreleri" class="sablon-parametreleri"></span>
+              <button type="submit" id="sablon-uygula" class="dugme kucuk-dugme" title="Sayıları editördeki koda yaz">Uygula</button>
+              <button type="button" id="sablon-test-et" class="dugme kucuk-dugme birincil" title="Sayıları koda yaz ve test et">▶ Uygula ve test et</button>
+            </div>
+            <p id="sablon-hata" class="pencere-hata" role="alert"></p>
+          </form>
           <textarea id="strateji-kodu" class="kod-alani" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Python stratejisi"></textarea>
         </div>
         <div class="ozet-kolonu">
@@ -222,6 +239,7 @@
       </div>
       <div id="alt-sonuc" class="alt-icerik iki-kolon" role="tabpanel" aria-labelledby="sekme-sonuc" hidden>
         <div class="tablo-kaydirma">
+          <div class="rapor-cubugu"><button type="button" id="rapor-indir" class="dugme kucuk-dugme" disabled title="Son testin özeti, notları, tabloları ve kodu tek dosyada (Markdown, .md)">⤓ Raporu indir</button></div>
           <table id="strateji-metrikler" class="veri-tablosu">
             <tbody><tr><td class="soluk-not">Henüz test yapılmadı.</td></tr></tbody>
           </table>
@@ -445,7 +463,7 @@
       <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
     </div>
     <div id="tarama-ornekleri" class="ornekler" aria-label="Örnek koşullar"></div>
-    <p class="soluk-not formul-yardimi">Formül: <code>open high low close volume</code>, <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code>; <code>and</code>, <code>or</code>, <code>not</code>. Koşul her sembolün son günlük mumunda denenir.</p>
+    <p class="soluk-not formul-yardimi">Formül: <code>open high low close volume</code>, <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code>, faiz ve enflasyon: <code>faiz_try()</code>, <code>enflasyon_us()</code>, <code>reel_usd()</code>; <code>and</code>, <code>or</code>, <code>not</code>. Koşul her sembolün son günlük mumunda denenir.</p>
     <div id="tarama-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -552,6 +570,32 @@
   </div>
 </section>
 
+<section id="basliklar" class="arastirma" aria-label="Başlıklar" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="basliklar-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Başlıklar</span>
+      <span id="basliklar-sayilar" class="soluk-not"></span>
+      <span class="bosluk"></span>
+      <input type="search" id="basliklar-ara" class="menu-arama" placeholder="Başlıkta ara…" autocomplete="off" aria-label="Başlıkta ara">
+      <label class="takvim-suzgec">Tür <select id="basliklar-tur"><option value="">Hepsi</option></select></label>
+      <label class="takvim-suzgec">Kaynak <select id="basliklar-kaynak"><option value="">Hepsi</option></select></label>
+      <label class="takvim-suzgec"><input type="checkbox" id="basliklar-sembol"> <span id="basliklar-sembol-adi">Sadece seçili sembol</span></label>
+      <button type="button" id="basliklar-guncelle" class="dugme" title="Gizli arşiv (anahtar varsa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur">Başlıkları güncelle</button>
+    </div>
+    <p class="soluk-not">Resmi kurum duyuruları (TCMB, Fed, ECB, BoE, BoJ, EIA) ve şirket bildirimleri (KAP, SEC EDGAR, FCA NSM). Sadece başlık, kaynak ve zaman saklanır; başlığa tıklayınca kaynağı tarayıcıda açılır. Saatler Ayarlar → Saat dilimi'ndeki seçimle. Arşiv bu bilgisayarda (nedensellik ekranıyla aynı dosya); "Başlıkları güncelle" ile büyür. Sosyal medya: veri yok. Grafikte bir hissenin bildirimleri için sol araç çubuğundaki "H" düğmesi.</p>
+    <div id="basliklar-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <div class="tablo-cercevesi">
+      <table id="basliklar-tablosu" class="veri-tablosu aday-tablosu takvim-tablosu">
+        <thead><tr><th>Zaman</th><th>Tür</th><th>Kaynak</th><th>Başlık</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="4">Yükleniyor…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 <section id="nedensellik" class="arastirma" aria-label="Nedensellik" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
@@ -605,6 +649,12 @@
         <button type="button" id="nd-ters" class="dugme">Sebebini ara</button>
       </div>
       <div id="nd-ters-sonuc"></div>
+      <div class="nd-satir">
+        <span class="etiket">Ortak neden var mı?</span>
+        <label class="takvim-suzgec" title="Gemini sadece zinciri ve notu görür, sonuçları görmez; en çok 3 aday önerir"><input type="checkbox" id="nd-ortak-gemini"> Gemini aday önersin</label>
+        <button type="button" id="nd-ortak" class="dugme">Ortak nedeni kontrol et</button>
+      </div>
+      <div id="nd-ortak-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="arama" hidden>
       <div class="nd-satir">
@@ -771,6 +821,8 @@
       <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil" translate="no"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" id="ayarlar-cikis" class="ayar-oge cikis" hidden><span class="ayar-ad">Çıkış</span></button>
     </div>
@@ -803,6 +855,36 @@
         <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
         <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>
       </div>
+    </section>
+    <!-- G-186 (11.12): kullanıcı verisi tek dosyaya yedeklenir ve geri yüklenir. -->
+    <section class="ayar-icerik" data-bolum="yedek" data-baslik="Yedekleme" hidden>
+      <p class="soluk-not">Stratejiler, kendi göstergelerin, kağıt işlemler, alarmlar, çizimler, listeler, ileri test ve nedensellik kayıtları, deneme geçmişi ve bu ayarlar tek dosyaya yazılır. API anahtarları ve fiyat verisi yedeğe girmez.</p>
+      <div class="ayar-dugmeler">
+        <button type="button" id="ayarlar-yedek-al" class="dugme">Yedek al</button>
+        <button type="button" id="ayarlar-yedek-klasor" class="dugme" title="Yedeklerin bulunduğu klasörü açar">Klasörü aç</button>
+      </div>
+      <p id="ayarlar-yedek-durum" class="soluk-not" role="status"></p>
+      <label class="ayar-satiri genis">Geri yüklenecek yedek
+        <select id="ayarlar-yedek-liste"></select>
+      </label>
+      <div class="ayar-dugmeler">
+        <button type="button" id="ayarlar-yedek-geri" class="dugme">Geri yükle</button>
+        <button type="button" id="ayarlar-yedek-onay" class="dugme tehlikeli" hidden>Evet, şimdiki verinin yerine koy</button>
+        <button type="button" id="ayarlar-yedek-dosya" class="dugme" title="Başka bir klasördeki ya da bilgisayardaki yedeği listeye ekler">Dosyadan ekle…</button>
+        <input type="file" id="ayarlar-yedek-dosya-girdi" accept=".zip,application/zip" hidden>
+      </div>
+      <p id="ayarlar-yedek-uyari" class="soluk-not" hidden>Seçili yedekteki veri şimdikinin yerine geçer. Önce şimdiki durum kendiliğinden yedeklenir.</p>
+    </section>
+    <!-- G-185 (11.12): beklenmeyen hatalar bu bilgisayarda kaydedilir; dışarı gönderilmez. -->
+    <section class="ayar-icerik" data-bolum="hatalar" data-baslik="Hata kaydı" hidden>
+      <p id="ayarlar-hata-durum" class="soluk-not" role="status"></p>
+      <pre id="ayarlar-hata-metin" class="hata-kaydi" tabindex="0" hidden></pre>
+      <div class="ayar-dugmeler">
+        <button type="button" id="ayarlar-hata-kopyala" class="dugme" title="Kaydı panoya kopyalar; destek için paylaşabilirsin">Panoya kopyala</button>
+        <button type="button" id="ayarlar-hata-klasor" class="dugme" title="Kayıt dosyasının bulunduğu klasörü açar">Klasörü aç</button>
+        <button type="button" id="ayarlar-hata-temizle" class="dugme">Temizle</button>
+      </div>
+      <p class="soluk-not">Kayıt sadece bu bilgisayarda tutulur, hiçbir yere gönderilmez. Anahtar ve şifreye benzeyen değerler "***" olarak yazılır.</p>
     </section>
     <section class="ayar-icerik" data-bolum="hakkinda" data-baslik="Hakkında" hidden>
       <p id="ayarlar-surum" class="soluk-not"></p>
