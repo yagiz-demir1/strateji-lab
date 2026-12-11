@@ -322,3 +322,17 @@ def test_refresh_news_uses_archive_and_shows_note(tmp_path, monkeypatch):
     assert any("B1 Özel Durum" in h["title"] for h in move["headlines"])
     quiet = client.post("/api/causal/sharp", json={"column": "close:B1.IS"}).json()
     assert len(calls) == 1 and quiet["news_info"] is None
+
+
+def test_scorecard_counts_sources_with_and_without_table(setup):
+    """G-172: karne tablo yokken de döner; Gemini önerisi ve elle zincir kendi kaynağında sayılır."""
+    client, work, _, _ = setup
+    empty = client.get("/api/causal/scorecard").json()
+    assert [row["source"] for row in empty["rows"]] == ["gemini", "arama", "hipotez"]
+    assert all(row["trials"] == 0 for row in empty["rows"]) and "en az 20" in empty["comparison"]["text"]
+    work.build()
+    client.post("/api/causal/chain", json={"spec": SPEC})
+    client.post("/api/causal/propose", json={"request": "petrol", "count": 1})
+    rows = {row["source"]: row for row in client.get("/api/causal/scorecard").json()["rows"]}
+    assert rows["hipotez"]["trials"] == 1 and rows["gemini"]["trials"] == 1
+    assert sum(rows["gemini"]["forward"].values()) == 1
