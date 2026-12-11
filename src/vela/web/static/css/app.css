@@ -824,3 +824,14 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .test-ayar-menusu .dugme { width: 100%; text-align: left; border: 1px solid var(--kenar); border-radius: 6px; background: var(--kontrol); }
 .sonuc-islemler { margin-top: 14px; }
 .sonuc-islemler .kucuk-baslik { margin: 0 0 6px; }
+
+/* G-171: ileri test karnesi */
+.karne { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.karne-notlar { margin: 2px 0 0; padding-left: 18px; }
+.karne-ilerleme { display: inline-block; width: 48px; height: 6px; margin-left: 6px; vertical-align: middle;
+  background: var(--kenar); border-radius: 3px; overflow: hidden; }
+.karne-ilerleme > span { display: block; height: 100%; background: var(--soluk); }
+.karne-ilerleme.tamam > span { background: var(--yukari); }
+.karne-hukum.iyi { color: var(--yukari); font-weight: 600; }
+.karne-hukum.kotu { color: var(--asagi); font-weight: 600; }
+.karne-hukum.erken, .karne-hukum.belirsiz { color: var(--soluk); }
