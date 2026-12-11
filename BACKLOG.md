@@ -285,6 +285,23 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-168: Gemini nedensellik önerisinde geri bildirim ve zorunlu JSON (Yağız 11.12)
+
+**Hedef:** Gemini önceki turlarda neden reddedildiğini, hangi önerinin örneği yetersiz kaldığını ve hangi konuların zaten denendiğini görsün; cevabı JSON şemasıyla istensin. Boşa giden çağrı ve bozuk cevap azalsın.
+
+**Bitme şartı (test):** (`tests/test_causal_feedback.py`)
+- Reddedilen öneriler `oneri-redler.jsonl`'e yazılır; sonraki istemde nedenleriyle listelenir (en çok 10, en yeni)
+- Bulma döneminde n < 30 olan önceki öneri istemde "örnek yetersiz" diye işaretlenir
+- İstem bütün kaynaklardaki denemelerin konu özetini (neden → son adım, kaç deneme) verir; doğrulama p'si ve hüküm yine görünmez
+- `GeminiProposer.ask(prompt, schema=...)` isteğe `responseMimeType: application/json` ve `responseJsonSchema` ekler; şemasız çağrıda eklenmez
+- Model JSON modunu 400 ile reddederse aynı istek bir kez JSON modu olmadan tekrarlanır (sonraki çağrılarda da kapalı)
+- İstekte `temperature` yok (Gemini 3 için önerilen varsayılan 1,0)
+- `propose` ve `question.translate`, şema kabul eden `ask`'e şemayı verir; tek argümanlı `ask` aynen çalışır
+
+**Dokunulacak dosyalar:** `src/vela/causal/{propose.py,question.py,loop.py}`, `src/vela/research/gemini.py`, `src/vela/web/causal_api.py`, `tests/test_causal_feedback.py`
+
+**Kapsam dışı:** Doğrulama/ileri test sonucunu modele göstermek; çok turlu döngü; gizli ad modu; sert hareket etiketleme ve açıklama istemleri.
+
 ## [x] G-167: "Başlıkları güncelle" gizli arşivi ve KAP/NSM'yi okusun (Yağız 11.12)
 
 **Hedef:** Nedensellik → Sert hareketler'deki "Başlıkları güncelle" sadece merkez bankası akışlarını değil, gizli `vela-veri` arşivinin tamamını (KAP, NSM, SEC dahil) ve KAP/NSM'yi doğrudan okusun; şirket bildirimleri o şirketin sert gününde aday başlık olsun.

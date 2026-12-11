@@ -90,12 +90,12 @@ class Budget:
 def run_round(panel: pd.DataFrame, request: str, ask: Callable[[str], str], register: trials.Register,
               forward_log: forward.ForwardLog, budget: Budget, *, count: int = 2,
               symbols: pd.DataFrame | None = None, allow_stocks: bool = False,
-              now: pd.Timestamp | None = None) -> dict:
+              now: pd.Timestamp | None = None, reject_log: propose.RejectLog | None = None) -> dict:
     """Bir tur: sınırı kontrol eder, modelden öneri ister, ölçer. Döner: öneri sonucu + "round" + "budget"."""
     number = budget.take(now)
     try:
         result = propose.propose(panel, request, ask, register, forward_log, count=count, symbols=symbols,
-                                 allow_stocks=allow_stocks, now=now)
+                                 allow_stocks=allow_stocks, now=now, reject_log=reject_log)
     except Exception:  # model çağrısı düştü (kota, ağ): tur sayılmaz
         budget.give_back(now)
         raise
