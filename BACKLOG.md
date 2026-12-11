@@ -632,7 +632,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** G-160d; Gemini istem metinleri.
 
-## [ ] G-160d: Sunucu mesajları ve İngilizce sayı/tarih biçimi
+## [x] G-160d: Sunucu mesajları ve İngilizce sayı/tarih biçimi
 
 **Hedef:** Sunucudan gelen hata ve uyarı mesajları (G-160b'de çevrilen strateji/atölye mesajları dışındakiler) çevrilsin; İngilizcede sayılar 1,234.50 ve %4.8 → 4.8%, tarihler ve grafik ekseni İngilizce ay adlarıyla.
 

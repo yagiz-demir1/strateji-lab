@@ -17,7 +17,7 @@ import { setupPortfolioTab, showPortfolioTab } from './strategy-portfolio.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
-import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
+import { t, locale } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
 import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
 import { formatMoment } from './clock.js';
@@ -44,9 +44,9 @@ def kesisim(f, g, p):
     return hizli > yavas, hizli < yavas
 `;
 
-const priceFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const smallPriceFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
-const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+const priceFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const smallPriceFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const dateFormat = new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
 const panel = {
   result: null, request: null, equityChart: null, equitySeries: null, benchmarkSeries: null, extraSeries: [], getSymbol: () => '',
@@ -436,7 +436,7 @@ function renderEquityChart() {
       ...theme,
       autoSize: true,
       layout: { ...theme.layout, attributionLogo: false },
-      localization: { locale: 'tr-TR', priceFormatter: (value) => decimal(value) },
+      localization: { locale: locale(), priceFormatter: (value) => decimal(value) },
     }));
     panel.benchmarkSeries = panel.equityChart.addSeries(LineSeries, { color: BENCHMARK_COLOR, lineWidth: 1, title: t('Al-tut') });
     panel.equitySeries = panel.equityChart.addSeries(LineSeries, { color: STRATEGY_COLOR, lineWidth: 2, title: t('Strateji') });
