@@ -54,7 +54,20 @@ INSTANT_TAGS = {
     "total_liabilities": ["Liabilities"],
     "retained_earnings": ["RetainedEarningsAccumulatedDeficit"],
 }
-DEBT_TAGS = ["LongTermDebtNoncurrent", "LongTermDebtCurrent", "ShortTermBorrowings", "CommercialPaper"]
+# Finansal borç = uzun vadeli borç (ilk dolu grup) + kısa vadeli borçlanma. Şirketler farklı etiketler kullanır
+# (11.12 gerçek veri: KO "LongTermDebtNoncurrent" yerine "...AndCapitalLeaseObligations"). Kiralama yükümlülüğü
+# (ASC 842) dahil değil; Yahoo'nun "Total Debt"ü kiralamayı da katar, bu yüzden SEC rakamı daha düşük olabilir.
+LONG_DEBT_GROUPS = [
+    ["LongTermDebt"],
+    ["LongTermDebtNoncurrent", "LongTermDebtCurrent"],
+    ["LongTermDebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsCurrent"],
+    ["LongTermDebtNoncurrent"],
+]
+SHORT_DEBT_TAGS = ["ShortTermBorrowings", "CommercialPaper"]
+DEBT_TAGS = sorted({tag for group in LONG_DEBT_GROUPS for tag in group} | set(SHORT_DEBT_TAGS))
+# Toplam yükümlülük etiketi ("Liabilities") çoğu şirkette yok: pasif toplamı − özkaynak (azınlık payı dahil) ile bulunur.
+LIABILITY_FALLBACK = ("LiabilitiesAndStockholdersEquity",
+                      ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "StockholdersEquity"])
 QUARTER_DAYS = (80, 100)
 YEAR_DAYS = (340, 380)
 COVER_DAYS = 120  # kapak sayfasındaki pay sayısı dönem sonundan en çok bu kadar sonra
@@ -140,12 +153,26 @@ def _instants(by_tag: dict[str, list[Fact]], tags: list[str]) -> dict[date, tupl
     return out
 
 
+def _debt(take: Callable, parts: dict) -> float | None:
+    """Uzun vadeli borç (dönemde dolu ilk etiket grubu) + kısa vadeli borçlanma; hiçbiri yoksa None."""
+    long_values: list[float] = []
+    for group in LONG_DEBT_GROUPS:
+        found = [v for v in (take(parts[tag]) for tag in group) if v is not None]
+        if found:
+            long_values = found
+            break
+    short = [v for v in (take(parts[tag]) for tag in SHORT_DEBT_TAGS) if v is not None]
+    return sum(long_values + short) if long_values or short else None
+
+
 def records(company: dict) -> list[dict]:
     """companyfacts cevabı → dönem kayıtları ({"end", "kind", "available", "basis", "values"})."""
     flows = {key: _facts(company, tags) for key, tags in FLOW_TAGS.items()}
     instants = {key: _instants(_facts(company, tags, "shares" if key == "shares" else "money"), tags)
                 for key, tags in INSTANT_TAGS.items()}
     debt_parts = {tag: _instants(_facts(company, [tag]), [tag]) for tag in DEBT_TAGS}
+    liability_parts = {tag: _instants(_facts(company, [tag]), [tag]) for tag in LIABILITY_FALLBACK[1]}
+    liability_parts["total"] = _instants(_facts(company, [LIABILITY_FALLBACK[0]]), [LIABILITY_FALLBACK[0]])
     cover = sorted(((end, value, filed) for end, _, value, filed in
                     _facts_dei(company)), key=lambda row: row[0])
     out = []
@@ -176,8 +203,13 @@ def records(company: dict) -> list[dict]:
             ocf, capex = take(series["operating_cash_flow"]), take(series["capex"])
             values["operating_cash_flow"] = ocf
             values["free_cash_flow"] = ocf - capex if ocf is not None and capex is not None else None
-            parts = [take(debt_parts[tag]) for tag in DEBT_TAGS]
-            values["total_debt"] = sum(p for p in parts if p is not None) if any(p is not None for p in parts) else None
+            values["total_debt"] = _debt(take, debt_parts)
+            if values["total_liabilities"] is None:
+                total = take(liability_parts["total"])
+                equity_all = next((v for v in (take(liability_parts[t]) for t in LIABILITY_FALLBACK[1])
+                                   if v is not None), None)
+                if total is not None and equity_all is not None:
+                    values["total_liabilities"] = total - equity_all
             values["shares"] = take(instants["shares"])
             if values["shares"] is None:  # kapak sayfası: dönem sonundan sonraki ilk sayım
                 later = [(e, v, f) for e, v, f in cover if end <= e <= end + timedelta(days=COVER_DAYS)]

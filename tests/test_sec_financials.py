@@ -160,3 +160,21 @@ def test_items_for_extra_ratios_and_scores():
     assert (q2["operating_cash_flow"], q2["free_cash_flow"]) == (18, 13)  # birikimliden: 30−12, (30−9)−(12−4)
     assert (q1["total_assets"], q1["current_assets"], q1["current_liabilities"], q1["total_liabilities"],
             q1["retained_earnings"], q1["operating_income"]) == (900, 300, 150, 500, 200, 15)
+
+
+def test_debt_tag_groups_and_liabilities_fallback():
+    """11.12 gerçek veri: KO uzun vadeli borcu başka etiketle veriyor; çoğu şirkette "Liabilities" yok."""
+    data = company()
+    gaap = data["facts"]["us-gaap"]
+    usd = lambda rows: {"units": {"USD": rows}}  # noqa: E731
+    del gaap["LongTermDebtNoncurrent"], gaap["LongTermDebtCurrent"]
+    gaap["LongTermDebtAndCapitalLeaseObligations"] = usd([fact(None, "2023-03-31", 40, "2023-05-01")])
+    gaap["LongTermDebtAndCapitalLeaseObligationsCurrent"] = usd([fact(None, "2023-03-31", 5, "2023-05-01")])
+    gaap["CommercialPaper"] = usd([fact(None, "2023-03-31", 3, "2023-05-01")])
+    gaap["LiabilitiesAndStockholdersEquity"] = usd([fact(None, "2023-03-31", 1000, "2023-05-01")])
+    gaap["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"] = usd(
+        [fact(None, "2023-03-31", 420, "2023-05-01")])
+    q1 = by_end(sec.records(data))["2023-03-31"]["values"]
+    assert q1["total_debt"] == 48 and q1["total_liabilities"] == 580
+    gaap["LongTermDebt"] = usd([fact(None, "2023-03-31", 44, "2023-05-01")])  # toplam etiket varsa o (çift sayım yok)
+    assert by_end(sec.records(data))["2023-03-31"]["values"]["total_debt"] == 47
