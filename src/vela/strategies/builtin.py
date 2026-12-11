@@ -36,7 +36,7 @@ def _spec_from_dict(value):
 
 
 def rule_from_dict(data) -> Rule:
-    """{"left": {...}, "op": ..., "right": {...} ya da sayı} sözlüğünü Rule'a çevirir (rule_to_dict'in tersi)."""
+    """{"left": {...}, "op": ..., "right": {...} ya da sayı} sözlüğünü Rule'a çevirir."""
     if isinstance(data, Rule):
         return data
     return Rule(_spec_from_dict(data["left"]), data["op"], _spec_from_dict(data["right"]))

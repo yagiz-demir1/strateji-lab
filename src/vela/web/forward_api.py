@@ -21,7 +21,7 @@ from typing import Callable
 import pandas as pd
 from fastapi import FastAPI, Query
 
-from vela.data.symbols import get_symbol
+from vela.data.symbols import display_name
 from vela.forward.journal import forward_equity
 from vela.metrics import finite_or_none
 from vela.data.atomic import atomic_write_text
@@ -55,12 +55,6 @@ def save_journal(text: str, path: Path) -> None:
     atomic_write_text(path, text, newline="")
 
 
-def _name(ticker: str) -> str:
-    try:
-        return get_symbol(ticker)["name"]
-    except KeyError:
-        return ticker
-
 
 def summarize(path: Path) -> dict:
     """Günlük dosyasından özet (dosya yoksa ya da boşsa `available: False`)."""
@@ -80,7 +74,7 @@ def summarize(path: Path) -> dict:
     for key, record in journal.groupby(keys, sort=False).tail(1).set_index(keys).iterrows():
         ticker, strategy, params = key
         rows.append({
-            "ticker": ticker, "name": _name(ticker), "strategy": strategy,
+            "ticker": ticker, "name": display_name(ticker), "strategy": strategy,
             "title": TITLES.get(strategy, strategy), "params": params,
             "position": finite_or_none(record["position"]), "close": finite_or_none(record["close"]),
             "asof": str(record["asof"])[:10], "days": int(counts[key]),
