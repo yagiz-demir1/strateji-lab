@@ -1227,6 +1227,14 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Haftalık/aylıkta dönemin son günündeki değer. Saatlik grafikte oranlar gösterge ucunda eklenir.
 - **İnceleme sonrası (11.12):** İş Yatırım yıl sayıları 4'ün katı (ilk 16, yenileme 4; 4'ten az dönemli istek boş döner). Uzun geçmiş gelene kadar (BIST'te kaynak Yahoo'ya düştüyse) her yenilemede yeniden istenir. Fiyat ve tablo para birimi farklıysa (ör. TWD tablo, USD fiyat) piyasa değerli oranlar (F/K, PD/DD, FD/FAVÖK) boş; Londra fiyatı peni → sterlin. Ham kapanış yoksa (saatlik mum, eski depo) piyasa değerli oranlar boş (bölünmeden sonra yanlış olurdu); marj, ROE, büyüme yine hesaplanır. Bilanço kalemleri onları taşıyan en yeni dönemden. Haftalık/aylık son değer boşsa boş kalır. Alarm ve kağıt takipte indirme bayrağı her iş için ayrı. Yapay zeka araştırması finansal veriyi henüz indirmediği için oranlar modelin gösterge listesinde yok.
 
+## 2026-12-11 · Hacme göre kayma: Kyle-Obizhaeva makas terimi, sabit kaymanın altına inmez (G-310)
+
+- Model: yarım makas = 8,21 bps · (σ/%2) · (W/W*)^(−1/3), W = σ · günlük dolar hacmi, W* = 0,02 · 40 milyon $ (Kyle-Obizhaeva 2016, Econometrica; değerler yazarların sunumundan). σ ve hacim (medyan) önceki 60 günden, en az 20 gün; o günün verisi kullanılmaz.
+- Neden bu model: günlük OHLC'den makas tahmini (Abdi-Ranaldo) gerçek veride (715 sembol, 2016–2026, çeyreklik) büyük hisselerde de ~30 bps verdi ve hacimle ilişkisi çıkmadı (oynaklık gürültüsü). Endeks üyesi dışında küçük hisse verisi olmadığı için kendi kalibrasyonumuz mümkün değildi.
+- Kayma en az piyasanın eski sabit değeri: büyük hissede sonuç değişmez, model sadece cezayı artırır (tutucu). Tavan 300 bps. Hacim dolara çevrilir (TL enflasyonu nominal hacmi şişirmesin); Yahoo Londra fiyatı peni olduğu için 100'e bölünür.
+- Sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil). Seçenek ayrı ("liquidity"); varsayılan "market" kaldı: Yağız seçerse varsayılan yapılabilir.
+- Bilinen sınır: düzeltilmiş kapanış × hacim eski yıllarda dolar hacmini temettü oranı kadar düşük gösterir (kayma biraz yüksek çıkar); kendi emrinin fiyat etkisi yok.
+
 ## 2026-12-11 · Grafikte para birimi çevrimi (G-340)
 
 - **Karar:** Mumlar sunucuda çevrilir: günlük mum o günün kur kapanışıyla (OHLC aynı kurla, mumun şekli korunur), haftalık/aylık mum çevrilmiş günlüklerden, saatlik mum bir önceki günün kur kapanışıyla. Kur zinciri USD üzerinden. Kur yoksa son bilinen kur (sadece geçmiş); kur başlamadan önceki mumlar gösterilmez.
