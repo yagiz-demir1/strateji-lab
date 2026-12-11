@@ -1303,6 +1303,8 @@
     "Kağıt · {}": "Paper · {1}",
     "{} ({} ölçülemedi)": "{1} ({2} not measurable)",
     "{} (durduruldu)": "{1} (stopped)",
-    "Yıllık fark {} günden sonra gösterilir": "Annual difference is shown after {1} days"
+    "Yıllık fark {} günden sonra gösterilir": "Annual difference is shown after {1} days",
+    "3 ay: %{}": "3 months: {1}%",
+    "6 ay ({} gün): %{}": "6 months ({1} days): {2}%"
   }
 }

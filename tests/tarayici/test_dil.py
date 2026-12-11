@@ -133,10 +133,15 @@ def test_theme_light_is_translated_by_context(app):
 # --- G-160b: strateji paneli ve atölye ---------------------------------------------------------------------------------
 
 
+def user_names(app) -> list[str]:
+    """Kullanıcının verdiği adlar (sonuç geçmişindeki strateji adları): veridir, çevrilmez."""
+    return app.page.evaluate("() => fetch('/api/history').then((r) => r.json()).then((rows) => rows.map((r) => r.strategy))")
+
+
 def turkish_leftovers(app) -> list[str]:
-    """Görünen Türkçe harfli yazılar; şirket adları çıkarılır (özel addır, çevrilmez)."""
+    """Görünen Türkçe harfli yazılar; şirket adları ve kullanıcının verdiği adlar çıkarılır (özel addır, çevrilmez)."""
     leftovers = app.page.evaluate(LEFTOVER_SCRIPT, TURKISH_LETTERS)
-    for name in sorted(company_names(app), key=len, reverse=True):
+    for name in sorted(set(company_names(app)) | set(user_names(app)), key=len, reverse=True):
         leftovers = [text.replace(name, "") for text in leftovers]
     return [text for text in leftovers if any(c in TURKISH_LETTERS for c in text)]
 
