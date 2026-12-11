@@ -1261,3 +1261,20 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/validation/{walkforward.py,code_sweep.py}`, `src/vela/web/sweep_api.py`, `src/vela/web/static/{index.html,css/app.css,js/strategy-sweep.js,i18n/en.json}`, `tests/test_walk_forward_report.py`, `tests/tarayici/test_strateji_paneli.py`, `tests/kabul/test_kabul_g112.py` (anahtar listesine yeni alanlar)
 
 **Kapsam dışı:** Ayrı bir walk-forward sekmesi; araştırma ajanının (`research/evaluate.py`) pencereleri; tek testteki (Sonuç) metrikler.
+
+## [x] G-340: Grafik ayarları: para birimi (TL / USD / EUR), grafik türü, renkler (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Soldaki "Grafik ayarları" düğmesi bir panel açsın: grafik TL, USD ya da EUR olarak (her mum kendi gününün kuruyla, bütün geçmiş) gösterilsin; grafik türü ve renkler değişsin; seçimler saklansın.
+
+**Bitme şartı (test):** (`tests/test_grafik_para_birimi.py`, `tests/js/chart-settings.test.mjs`, `tests/tarayici/test_grafik_ayarlari.py`)
+- `/api/candles?currency=USD`: her günlük mum o günün kur kapanışıyla; kur başlamadan önceki mumlar yok ve uyarıda yazar; eksik günde son bilinen kur, 4 günden eskiyse uyarı
+- EUR, USD üzerinden; USD hisse TL'ye; Londra hissesi peni → sterlin → dolar; haftalık mum çevrilmiş günlüklerden; saatlik mum bir önceki günün kuruyla
+- Geleceğe bakmaz: sonraki günlerin kuru değişince geçmiş mumlar aynı kalır; döviz kuru sembolü ve bilinmeyen para 400; parametresiz istek eskisi gibi
+- Göstergeler çevrilmiş mumlardan; çizimler para birimine göre ayrı saklanır
+- Heikin-Ashi önceki mumlardan; bozuk saklı ayar varsayılana döner; ekranda panel, para birimi, tür, renk, yeniden açılışta korunma, Varsayılana dön
+
+**Dokunulacak dosyalar:** `src/vela/data/chart_currency.py`, `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{chart-settings.js,app.js,api.js,drawings.js,indicator-panel.js,state.js}`, testler.
+
+**Kapsam dışı:** Strateji testinin para birimi (Test ayarlarındaki "yerel / USD" aynen), benchmark ve reel getiri (ayrı PR), fiyat alarmlarının çevrilmesi.
