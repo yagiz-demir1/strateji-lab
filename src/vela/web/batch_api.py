@@ -26,7 +26,7 @@ from vela.research.evaluate import evaluate_candidate, portfolio_weights
 from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import (FX_SYMBOLS, Assumptions, allowed_positions, cost_note, effective_cost,
+from vela.web.assumptions import (FX_SYMBOLS, Assumptions, allowed_positions, cost_note, effective_cost, limited_positions,
                                   measure_currency, measured, portfolio_cost, symbol_currency, usd_window)
 from vela.web.history_api import remember
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
@@ -180,6 +180,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
         real_missing: list[tuple[str, str]] = []
         blocked: list[str] = []  # açığa satışı kapalı piyasada kısa pozisyonu 0'a çekilen semboller (07.12)
+        locked: list[str] = []  # tavan/taban yüzünden işlemi ertesi güne kalan semboller (G-169)
         late_fx: list[tuple[str, pd.Timestamp]] = []  # USD ölçümünde dönemi kurun başladığı güne kısalan semboller
         for symbol, series in list(positions.items()):
             try:
@@ -189,6 +190,10 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
                 series, short_note = allowed_positions(series, symbol, body.assumptions)
                 raw_positions[symbol] = allowed_positions(raw_positions[symbol], symbol, body.assumptions)[0]
+                # G-169: tavan/taban (seçiliyse) yerel fiyatla; risk kurallarından sonra.
+                series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
+                raw_positions[symbol] = limited_positions(raw_positions[symbol], development[symbol], symbol,
+                                                          body.assumptions)[0]
                 row = symbol_row(symbol, close, series, effective_cost(symbol, body.cost_bps, body.assumptions),
                                  options, risk_free, None)
             except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
@@ -208,6 +213,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             positions[symbol] = series  # portföy özeti de kısıtlı pozisyonlarla
             if short_note:
                 blocked.append(symbol)
+            if limit_note:
+                locked.append(symbol)
             if window_note:
                 late_fx.append((FX_SYMBOLS[symbol_currency(symbol)][0], window.index[0]))
                 development[symbol], positions[symbol] = window, series.loc[window.index]
@@ -232,6 +239,9 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if blocked:
             notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
                          "kısa pozisyon nakitte beklendi.")
+        if locked:
+            notes.append(f"Tavan/taban kuralı: {len(locked)} sembolde kilitli günde alım ya da satım yapılamadı; "
+                         "işlem ertesi güne kaldı.")
         if (text := cost_note([row["symbol"] for row in rows], body.assumptions)):
             notes.append(text)
         if real_missing and len(real_missing) == len(rows):

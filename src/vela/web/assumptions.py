@@ -12,6 +12,8 @@ Gerçek emir gönderilmez; bunlar strateji testinin hesap seçenekleridir (çeki
 - `costs` (07.12): "fixed" (istekteki `cost_bps` her sembolde; eski davranış) ya da "market" (sembolün piyasasına göre
   komisyon + kayma [+ vergi], `vela.engine.market_rules`).
 - `shorts` (07.12): "allow" (her yerde açığa satış; eski davranış) ya da "market" (BIST hisselerinde kısa pozisyon 0).
+- `limits` (G-169, 11.12): "none" (tavan/taban yok sayılır; eski davranış) ya da "market" (BIST hisselerinde kapanışı
+  tavanda olan günde alım, tabanda olan günde satım yapılamaz; işlem ertesi güne kalır, `market_rules`).
 """
 
 from typing import Callable, Literal, NamedTuple
@@ -22,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from vela.data.cash import cash_series
 from vela.data.rates import currency_of
 from vela.data.symbols import get_symbol
-from vela.engine.market_rules import describe_cost, restrict_shorts, trade_cost_bps
+from vela.engine.market_rules import describe_cost, restrict_price_limits, restrict_shorts, trade_cost_bps
 
 # 1 birim yerel paranın USD değeri: (kur sembolü, ters mi). USD/TRY ters çevrilir (1 TL = 1 / kur dolar).
 FX_SYMBOLS = {"TRY": ("USDTRY=X", True), "EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False),
@@ -40,6 +42,7 @@ class Assumptions(BaseModel):
     cash: Literal["none", "rate"] = "none"
     costs: Literal["fixed", "market"] = "fixed"
     shorts: Literal["allow", "market"] = "allow"
+    limits: Literal["none", "market"] = "none"
 
 
 class Measure(NamedTuple):
@@ -77,6 +80,9 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
         lines.append(f"- İşlem maliyeti: her alım ve satımda işlem tutarının {cost_bps:g} baz puanı.")
     if assumptions.shorts == "market":
         lines.append("- Açığa satış: BIST hisselerinde yapılamaz (kısa pozisyon nakitte bekler).")
+    if assumptions.limits == "market":
+        lines.append("- Tavan/taban: BIST hisselerinde fiyat günün sınırında (±%10) kilitliyse o gün alım (tavanda) ya da "
+                     "satım (tabanda) yapılamaz; işlem ertesi güne kalır.")
     if assumptions.borrow_bps:
         lines.append("- Açığa satışın ödünç maliyeti portföy hesabına girmez.")
     lines.append("- Sonuç ayrıca enflasyondan arındırılarak (reel getiri) raporlanır; karar Sharpe ve deflated "
@@ -113,6 +119,17 @@ def allowed_positions(positions: pd.Series, symbol: str, assumptions: Assumption
     if assumptions.shorts != "market":
         return positions, None
     return restrict_shorts(positions, symbol)
+
+
+def limited_positions(positions: pd.Series, prices: pd.DataFrame, symbol: str,
+                      assumptions: Assumptions) -> tuple[pd.Series, str | None]:
+    """"market"te tavan/taban kilitli günlerdeki alım ya da satım ertesi güne kalır (not döner; G-169).
+
+    `prices`: sembolün yerel fiyatları (USD'ye çevrilmeden; sınır yerel fiyatın günlük değişimine göredir).
+    """
+    if assumptions.limits != "market":
+        return positions, None
+    return restrict_price_limits(positions, prices, symbol, assumptions.execution)
 
 
 def symbol_currency(symbol: str) -> str:

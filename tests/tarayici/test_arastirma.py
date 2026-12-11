@@ -109,7 +109,7 @@ def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(
     assert "nakit faizli" in app.page.inner_text("#arastirma-varsayim-ozeti")
     app.page.click("#arastirma-ayarlar-dugmesi")  # run_research ayarları yeniden açar
     run_research(app)
-    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 0, "currency": "local", "cash": "rate", "costs": "market", "shorts": "market"}
+    assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 0, "currency": "local", "cash": "rate", "costs": "market", "shorts": "market", "limits": "market"}
     status = app.page.inner_text("#arastirma-durum")
     assert "Varsayımlar: aynı gün kapanışı · nakit faizli" in status
 

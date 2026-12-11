@@ -25,8 +25,8 @@ from vela.strategies.sandbox import check_code, run_strategy_code_grid
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.code_sweep import sweep_report
 from vela.validation.robustness import robustness_map
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, measure_currency, measured,
-                                  usd_window)
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, limited_positions,
+                                  measure_currency, measured, usd_window)
 from vela.web.history_api import remember
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
@@ -106,12 +106,20 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
         cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions)
         short_notes = []
+        locked = 0  # tavan/taban yüzünden işlemi ertesi güne kalan kombinasyonlar (G-169)
         for combo in result["results"]:
             if combo.get("positions") is not None:
                 combo["positions"], short_note = allowed_positions(combo["positions"], body.symbol, body.assumptions)
                 if short_note and not short_notes:
                     short_notes.append(short_note)
+                combo["positions"], limit_note = limited_positions(combo["positions"], development, body.symbol,
+                                                                   body.assumptions)  # G-169: tavan/taban
+                if limit_note:
+                    locked += 1
         notes += [text for text in (cost_note([body.symbol], body.assumptions), *short_notes) if text]
+        if locked:
+            notes.append(f"Tavan/taban kuralı: {locked} kombinasyonda kilitli günde alım ya da satım yapılamadı; "
+                         "işlem ertesi güne kaldı.")
         report = sweep_report(result["results"], close, cost_bps=cost_bps, options=options, risk_free=risk_free)
         robustness = robustness_map(report["combos"], {name: list(dict.fromkeys(values)) for name, values in body.grid.items()},
                                     benchmark_sharpe=report["benchmark"]["sharpe"])

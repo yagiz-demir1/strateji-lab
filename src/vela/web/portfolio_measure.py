@@ -14,8 +14,8 @@ import pandas as pd
 from vela.data.cash import cash_series
 from vela.engine.portfolio import align_closes
 from vela.research.evaluate import evaluate_candidate
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, measure_currency, measured, portfolio_cost,
-                                  symbol_currency, usd_per_unit, usd_window)
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measure_currency, measured,
+                                  portfolio_cost, symbol_currency, usd_per_unit, usd_window)
 from vela.web.real_returns import inflation_between, real_return
 
 ALT_KEYS = ("metrics", "benchmark", "stats", "windows", "cost")  # karşılaştırma hesabından saklananlar (eğriler hariç)
@@ -74,6 +74,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     errors: dict[str, str] = {}
     measured_frames, kept = {}, {}
     blocked = 0  # açığa satışı kapalı piyasada kısa pozisyonu 0'a çekilen semboller (07.12)
+    locked = 0  # tavan/taban yüzünden işlemi ertesi güne kalan semboller (G-169)
     late = 0  # USD ölçümünde dönemi kurun başladığı güne kısalan semboller
     per_symbol = assumptions.model_copy(update={"cash": "none"})  # sembol başına nakit serisi gerekmez (portföyde hesaplanır)
     for symbol, series in positions.items():
@@ -89,11 +90,17 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         kept[symbol], short_note = allowed_positions(series.loc[frame.index], symbol, assumptions)
         if short_note:
             blocked += 1
+        kept[symbol], limit_note = limited_positions(kept[symbol], frames[symbol], symbol, assumptions)  # G-169
+        if limit_note:
+            locked += 1
     if not measured_frames:
         raise ValueError("Hiçbir sembol ölçülemedi: " + "; ".join(errors.values()))
     if blocked:
         notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {blocked} sembolde kısa "
                      "pozisyon nakitte beklendi.")
+    if locked:
+        notes.append(f"Tavan/taban kuralı: {locked} sembolde kilitli günde alım ya da satım yapılamadı; işlem ertesi "
+                     "güne kaldı.")
     if (text := cost_note(measured_frames, assumptions)):
         notes.append(text)
     cost_bps = portfolio_cost(measured_frames, cost_bps, assumptions)

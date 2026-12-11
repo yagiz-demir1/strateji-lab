@@ -31,7 +31,8 @@ from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import Assumptions, allowed_positions, cost_note, measured, portfolio_cost, usd_window
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measured, portfolio_cost,
+                                  usd_window)
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
@@ -148,6 +149,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         per_symbol = body.assumptions.model_copy(update={"cash": "none"})  # faiz portföy düzeyinde hesaplanır
         lookahead = False
         blocked = set()
+        locked = set()  # tavan/taban yüzünden işlemi ertesi güne kalan semboller (G-169)
         for number, (sleeve, target) in enumerate(zip(body.sleeves, targets), start=1):
             own = {symbol: development[symbol] for symbol in target["symbols"] if symbol in development}
             if not own:
@@ -178,8 +180,11 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                     continue
                 series, short_note = allowed_positions(series.loc[measured_frames[symbol].index], symbol,
                                                        body.assumptions)
+                series, limit_note = limited_positions(series, own[symbol], symbol, body.assumptions)  # G-169
                 if short_note:
                     blocked.add(symbol)
+                if limit_note:
+                    locked.add(symbol)
                 positions[symbol] = series
             if not positions:
                 raise HTTPException(400, f"{number}. strateji ({sleeve.target}) hiçbir sembolde çalışmadı.")
@@ -271,6 +276,9 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         }
 
         # 7) Notlar, reel getiri, denemeler.
+        if locked:
+            notes.append(f"Tavan/taban kuralı: {len(locked)} sembolde kilitli günde alım ya da satım yapılamadı; "
+                         "işlem ertesi güne kaldı.")
         if blocked:
             notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
                          "kısa pozisyon nakitte beklendi.")
