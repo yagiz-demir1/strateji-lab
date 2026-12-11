@@ -181,3 +181,86 @@ def test_grid_reports_lookahead():
     out = sandbox.run_strategy_code_grid(code, _grid_prices(), [{"n": 1}])
     assert len(out["lookahead"]) > 0
 
+
+
+# --- Hazır bekleyen süreç (G-182) ---------------------------------------------------------------------------------
+
+SIMPLE = '@strateji(ad="Basit", parametreler={"esik": 105})\ndef basit(f, g, p):\n    return f.close > p.esik, f.close < p.esik\n'
+# Kullanıcı kodu modül durumunu değiştirir; bir sonraki çalıştırma bunu görmemeli (süreç tek kullanımlık).
+DIRTY = ('import pandas as pd\n@strateji(ad="Kirli")\ndef kirli(f, g, p):\n    pd.vela_izi = 1\n'
+         '    return f.close > 0, f.close < 0\n')
+CHECK = ('import pandas as pd\n@strateji(ad="Bak")\ndef bak(f, g, p):\n    iz = getattr(pd, "vela_izi", 0)\n'
+         '    return f.close > 0 if iz == 0 else f.close < 0, f.close < 0\n')
+
+
+def _standby_pid():
+    entry = sandbox._standby
+    return None if entry is None else entry[0].pid
+
+
+def test_next_run_uses_the_waiting_process_and_a_new_one_takes_its_place(monkeypatch):
+    monkeypatch.delenv(sandbox.STANDBY_ENV, raising=False)
+    sandbox.stop_standby()
+    sandbox.run_strategy_code(SIMPLE, sample_prices(20))
+    waiting = sandbox._standby[0]
+    assert waiting.is_alive()
+    res = sandbox.run_strategy_code(SIMPLE, sample_prices(20), params={"esik": 110})
+    assert res["params"] == {"esik": 110}
+    assert sandbox.last_pid == waiting.pid  # iş bekleyen süreçte çalıştı
+    waiting.join(timeout=5)
+    assert not waiting.is_alive()  # kullanılan süreç kapandı (tek kullanımlık)
+    assert _standby_pid() not in (None, waiting.pid)  # yerine yenisi bekliyor
+    sandbox.stop_standby()
+    assert sandbox._standby is None
+
+
+def test_user_code_does_not_leak_into_the_next_run(monkeypatch):
+    monkeypatch.delenv(sandbox.STANDBY_ENV, raising=False)
+    sandbox.run_strategy_code(DIRTY, sample_prices(20))
+    res = sandbox.run_strategy_code(CHECK, sample_prices(20))
+    assert bool(res["positions"].iloc[-1] > 0)  # pd.vela_izi yok: temiz süreç
+
+
+def test_waiting_process_is_dropped_when_environment_changes(monkeypatch):
+    monkeypatch.delenv(sandbox.STANDBY_ENV, raising=False)
+    sandbox.run_strategy_code(SIMPLE, sample_prices(20))
+    old = sandbox._standby[0]
+    monkeypatch.setenv("VELA_DENEME_ORTAMI", "degisti")  # ör. testlerde klasör yolları
+    sandbox.run_strategy_code(SIMPLE, sample_prices(20))
+    old.join(timeout=5)
+    assert not old.is_alive() and old.exitcode != 0  # iş almadan kapatıldı
+    assert sandbox.last_pid != old.pid
+    assert sandbox._standby[2][0]["VELA_DENEME_ORTAMI"] == "degisti"
+
+
+def test_timeout_and_errors_still_work_with_the_waiting_process(monkeypatch):
+    monkeypatch.delenv(sandbox.STANDBY_ENV, raising=False)
+    sandbox.run_strategy_code(SIMPLE, sample_prices(20))  # hazır süreç oluşur
+    loop = '@strateji(ad="Sonsuz")\ndef s(f, g, p):\n    while True:\n        pass\n'
+    with pytest.raises(ValueError, match="zaman sınırı"):
+        sandbox.run_strategy_code(loop, sample_prices(20), timeout=1.0)
+    with pytest.raises(ValueError, match="sıfır|zero|division"):
+        sandbox.run_strategy_code('@strateji(ad="H")\ndef h(f, g, p):\n    return 1 / 0, None\n', sample_prices(20))
+    assert sandbox.run_strategy_code(SIMPLE, sample_prices(20))["name"] == "Basit"
+
+
+def test_waiting_process_can_be_turned_off(monkeypatch):
+    monkeypatch.delenv(sandbox.STANDBY_ENV, raising=False)
+    sandbox.run_strategy_code(SIMPLE, sample_prices(20))
+    waiting = sandbox._standby[0]
+    monkeypatch.setenv(sandbox.STANDBY_ENV, "0")
+    assert sandbox.run_strategy_code(SIMPLE, sample_prices(20))["name"] == "Basit"
+    assert sandbox._standby is None
+    waiting.join(timeout=5)
+    assert not waiting.is_alive()  # kapatılınca bekleyen süreç de kapanır
+
+
+def test_waiting_process_is_dropped_when_working_folder_changes(monkeypatch, tmp_path):
+    monkeypatch.delenv(sandbox.STANDBY_ENV, raising=False)
+    sandbox.run_strategy_code(SIMPLE, sample_prices(20))
+    old = sandbox._standby[0]
+    monkeypatch.chdir(tmp_path)
+    sandbox.run_strategy_code(SIMPLE, sample_prices(20))
+    old.join(timeout=5)
+    assert not old.is_alive() and old.exitcode != 0
+    assert sandbox._standby[2][1] == str(tmp_path)
