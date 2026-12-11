@@ -285,6 +285,23 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-200: Hazır strateji şablonları: 13 şablon, gruplar, kod yazmadan parametre formu (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Kod bilmeyen kullanıcı hazır bir stratejiyi seçip sayılarını formdan değiştirerek test edebilsin.
+
+**Bitme şartı (test):** (`tests/test_templates.py`, `tests/test_builder_api.py`, `tests/tarayici/test_strateji_kurma.py`)
+- 13 şablon (5 eski + EMA kesişimi, Supertrend, ADX trend filtresi, Parabolik SAR, Bollinger dönüşü, Stokastik dönüşü, Donchian kırılımı, Keltner kırılımı); ilk beşi yerleşik stratejiyle aynı pozisyonları verir
+- Her şablonun grubu (Trend takibi, Ortalamaya dönüş, Momentum, Kırılım), "nasıl çalışır" ve "zayıf yanı" metni, parametre tanımları var; tanımlar koddaki sözlükle aynı
+- Her şablon örnek veride hem içeride hem nakitte gün verir; gelecek sızıntısı yok
+- `render_code(key, values)` yeni sayıları koda yazar; sınır dışı, bilinmeyen parametre ve bozuk sıra (ör. kısa ≥ uzun) Türkçe hata; `POST /api/strategy/template-code`
+- Menü gruplu; şablon seçilince editörün üstünde form açılır; "Uygula ve test et" kodu yeni sayılarla yazıp testi çalıştırır; sınır dışı değer formda hata verir
+- Metinlerde "tavsiye", "garanti", "al/sat sinyali" yok
+
+**Dokunulacak dosyalar:** `src/vela/strategies/templates.py`, `src/vela/web/builder_api.py`, `src/vela/web/static/{index.html,css/app.css,js/api.js,js/strategy.js,js/strategy-builder.js}`, testler
+
+**Kapsam dışı:** Kısa yönlü şablonlar; kural kurucunun değişmesi; ilk açılış rehberi (G-201).
 ## [x] G-173: Nedensellik ortak neden kontrolü (Yağız 11.12)
 
 **Hedef:** Bir zincir için "bunu aslında ortak bir üçüncü neden mi üretiyor?" sorusu ölçülsün: adayın sert günleri çıkarılınca bağ sürüyor mu; adayları istenirse Gemini önersin (sonuç görmeden).
