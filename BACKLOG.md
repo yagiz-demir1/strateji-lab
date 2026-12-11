@@ -285,6 +285,24 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-186: Yedekleme: kullanıcı verisi tek dosyaya yedeklenir ve geri yüklenir (Yağız 11.12, beta hazırlığı)
+
+**Yapan:** Claude. Ajan bu görevi almaz. Önce G-185 bitmeli (Ayarlar düğmeleri ve klasör açma onu kullanır).
+
+**Hedef:** Kullanıcı bilgisayar değiştirince ya da veri bozulunca stratejilerini, kağıt işlemlerini, alarmlarını ve ayarlarını kaybetmesin.
+
+**Bitme şartı (test):** (`tests/test_backup.py`, `tests/tarayici/test_ayarlar.py`)
+- Yedek (.zip) stratejiler, göstergeler, kağıt işlem, nedensellik kaydı, alarmlar, çizimler, izleme listeleri, ileri test günlüğü, deneme veritabanı ve `vela.*` arayüz ayarlarını içerir; anahtarlar ve kilit dosyaları girmez
+- Geri yükleme yedekteki hâli koyar (sonradan eklenen strateji silinir, veritabanı eski satır sayısına döner); yedekte olmayan parça değişmez
+- Geri yüklemeden önce şimdiki durum `…-geri-yukleme-oncesi.zip` olarak yedeklenir
+- Manifest yok, başka uygulama, yeni biçim, `..`/mutlak yol, bilinmeyen dosya, bozuk zip, klasör dışı ad: reddedilir, hiçbir şey değişmez
+- API: liste, yedek al, geri yükle, dosyadan ekle (geçersiz dosya kaydedilmez), klasörü aç; yazanlar sadece kendi sayfadan
+- Ayarlar → Yedekleme: yedek al → strateji sil + ayar değiştir → geri yükle (onaylı) → ikisi de geri gelir
+
+**Dokunulacak dosyalar:** `src/vela/web/backup.py`, `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/settings.js,js/api.js}`, `tests/helpers.py`, testler
+
+**Kapsam dışı:** Fiyat verisinin yedeği, API anahtarlarının yedeği, zamanlanmış otomatik yedek, buluta yedek.
+
 ## [x] G-185: Hata kaydı: çökme ve hatalar bu bilgisayarda kaydedilir (Yağız 11.12, beta hazırlığı)
 
 **Yapan:** Claude. Ajan bu görevi almaz.
