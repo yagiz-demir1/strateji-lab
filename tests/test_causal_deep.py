@@ -132,8 +132,9 @@ def test_conditional_search_follows_the_cause_and_stops_when_the_path_runs_out_o
             assert item["discovery"]["direct"]["p_analytic"] < 1e-6  # bütün yol tek başına "çok anlamlı" görünüyordu
 
 
-def test_a_path_whose_extensions_are_all_cut_stays_a_finalist(tmp_path):
-    """Kod incelemesi: `keep` bir yolun bütün uzatmalarını kesince yolun kendisi de kayboluyordu."""
+def test_short_path_and_its_extensions_are_both_finalists_without_duplicates(tmp_path):
+    """Kısa yol uzatmalarıyla birlikte finalist kalır ve iki kez yazılmaz. (Kod incelemesi: `keep` bir yolun bütün
+    uzatmalarını kesince yol kayboluyordu; o durum bu test verisinde oluşmuyor, düzeltme sadece çift kaydı sınar.)"""
     panel = _two_link_panel()
     cause = {"column": "close:BZ=F", "direction": "down", "quantile": 0.1}
     items = search.pool(panel, _symbols(), lags=[(1, 1)])
