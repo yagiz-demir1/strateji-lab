@@ -1893,10 +1893,14 @@
     "Tarihleri temizle": "Clear dates",
     "Tarihleri sil: seçili dönemin tamamı test edilir": "Clear the dates: the whole selected period is tested",
     "Boş bırakılırsa seçili dönemin tamamı test edilir.": "If left empty, the whole selected period is tested.",
-    "Dikkat: ayar yaparken final (ayrılmış) dönemine bakma. Strateji o veriye uydurulur; sonuç iyi görünür ama ileride tutma olasılığı düşer.": "Caution: don't look at the final (held-out) period while tuning. The strategy gets fitted to that data; the result looks good but is less likely to hold up later.",
     "tarih aralığı": "date range",
     "Başlangıç tarihi bitiş tarihinden sonra olamaz.": "The start date cannot be after the end date.",
-    "Seçilen tarih aralığında veri yok.": "No data in the selected date range."
+    "Seçilen tarih aralığında veri yok.": "No data in the selected date range.",
+    "Dikkat: ayar yaparken final (ayrılmış) dönemine bakma. Strateji o veriye uydurulur; sonuç iyi görünür ama ileride tutma olasılığı düşer. Final başlangıcını ileri almak saklanan veriyi geliştirmeye katar.": "Caution: don't look at the final (held-out) period while tuning. The strategy gets fitted to that data; the result looks good but is less likely to hold up later. Moving the final start later adds held-out data to development.",
+    "Final başlangıcı": "Final start",
+    "Final döneminin başladığı gün": "The day the final period starts",
+    "Final (saklanan) döneminin başladığı gün; öncesi geliştirme dönemidir": "The day the final (held-out) period starts; everything before it is the development period",
+    "final sınırı değişti": "final boundary changed"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2515,6 +2519,8 @@
     "Derin arama tamamlanamadı: {}": "Deep search could not finish: {1}",
     "Varsayılan ({}): geliştirme {} – {}; final (ayrılmış) {} – {}. Tarihler boş bırakılırsa seçili dönemin tamamı test edilir.": "Default ({1}): development {2} – {3}; final (held-out) {4} – {5}. If the dates are left empty, the whole selected period is tested.",
     "Bitiş tarihi ayrılmış dönemin içindeydi; test {} öncesinde bitti. Sonrası için dönemi Final seç.": "The end date was inside the held-out period; the test ended before {1}. For later dates, choose the Final period.",
-    "Başlangıç tarihi ayrılmış dönemden önceydi; test {} gününden başladı.": "The start date was before the held-out period; the test started on {1}."
+    "Başlangıç tarihi ayrılmış dönemden önceydi; test {} gününden başladı.": "The start date was before the held-out period; the test started on {1}.",
+    "Final sınırı varsayılandan ({}) sonraya alındı: geliştirme dönemi saklanan verinin {} öncesine kadarki kısmını içeriyor. Bu veriye göre ayar yapmak aşırı uyum riskini artırır; sonucu ileride tutacak diye okuma.": "The final boundary was moved later than the default ({1}): the development period includes the held-out data up to {2}. Tuning on this data raises the risk of overfitting; don't read the result as likely to hold up.",
+    "final sınırı: {}": "final boundary: {1}"
   }
 }

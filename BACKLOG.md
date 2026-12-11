@@ -373,4 +373,6 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 
 **Dokunulacak dosyalar:** `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{strategy.js,api.js}`, testler.
 
-**Kapsam dışı:** Toplu test, tarama, karşılaştırma ve portföy sekmelerinde tarih aralığı; final sınırını kullanıcının taşıması.
+- Yağız 11.12 (kart): "Final başlangıcı" alanı final sınırını taşır; varsayılandan sonraya alınınca sonuçta aşırı uyum uyarısı, geçmiş kaydında "final sınırı"; uyarı alanın hemen altında
+
+**Kapsam dışı:** Toplu test, tarama, karşılaştırma ve portföy sekmelerinde tarih aralığı.

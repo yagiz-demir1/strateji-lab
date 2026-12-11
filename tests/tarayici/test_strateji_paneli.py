@@ -99,9 +99,23 @@ def test_date_range_setting_shows_defaults_and_limits_the_test(app):
     header = app.page.inner_text("#strateji-ozet .baslik")
     assert "01.06.2023 – 29.12.2023" in header, header
 
+    # Yağız 11.12: final sınırı da seçilir; uyarı alanın hemen altında
+    assert app.page.evaluate("document.getElementById('test-siniri').closest('label').nextElementSibling.id")\
+        == "test-siniri-uyarisi"
+    app.reveal("#test-siniri")
+    app.page.fill("#test-baslangic", "")
+    app.page.fill("#test-bitis", "")
+    app.page.fill("#test-siniri", "2025-06-02")
+    assert "final sınırı değişti" in app.page.inner_text("#test-ayar-ozet")
+    run_test(app)
+    header = app.page.inner_text("#strateji-ozet .baslik")
+    assert "30.05.2025" in header, header  # geliştirme yeni sınırın önceki işlem gününde biter
+    assert "aşırı uyum" in app.page.inner_text("#strateji-notlar")
+
     app.reveal("#test-araligi-temizle")
     app.page.click("#test-araligi-temizle")
     assert app.page.input_value("#test-baslangic") == "" and app.page.input_value("#test-bitis") == ""
+    assert app.page.input_value("#test-siniri") == ""
     assert "tarih aralığı" not in app.page.inner_text("#test-ayar-ozet")
     assert app.problems == []
 

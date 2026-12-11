@@ -1356,7 +1356,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Borç kalemi iki yılda da yoksa Piotroski'de borç 0 sayılır: borçsuz şirketlerin (ör. AAPL 2012) skoru boş kalmasın.
 - Bilinen boşluk: bazı çeyreklerde işletme nakit akışı türetilemiyor (AAPL, MSFT 2018). O günlerde Piotroski boş kalıyor.
 
-## 2026-12-11 · Kullanıcı test tarih aralığını seçer, final sınırı değişmez (G-395)
+## 2026-12-11 · Kullanıcı test tarih aralığını ve final sınırını seçer (G-395)
 
 - **Karar:** Tek testte (▶ Test et) başlangıç ve bitiş tarihi seçilebilir; aralık seçili dönemin içinde uygulanır. Geliştirmede bitiş 29.11.2024 sınırını geçerse sınırın öncesine, finalde başlangıç sınırdan önceyse sınıra kırpılır ve sonuçta not yazar. Strateji yine dönemin bütün geçmişini görür (göstergeler ısınsın), sonuç sadece seçilen günlerden ölçülür.
-- **Neden:** Yağız test aralığını kendisi seçmek istedi. Sınırı kullanıcıya açmak final verisini geliştirmeye sızdırır (G-045, G-095); son 2 yıl Final dönemi seçilerek yine görülebilir.
+- **Neden:** Yağız test aralığını kendisi seçmek istedi.
+- **Ek (Yağız, 11.12 kart):** Final başlangıcı (sınır) da tek testte seçilebilir; boşsa 29.11.2024 (G-045 varsayılanı değişmez). Sınır varsayılandan sonraya alınırsa sonuçta aşırı uyum uyarısı yazar ve geçmiş kaydına `final_boundary` girer. Uyarı ayarın hemen altında durur. Risk: saklanan veri geliştirmeye katılır; bunu Yağız bilerek seçti.

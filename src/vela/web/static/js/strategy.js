@@ -172,13 +172,14 @@ function setupMenus() {
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenus(); });
   // Menüden pencere açan ya da sekme seçen düğmeler menüyü kapatır (Dönem/Maliyet değiştirirken açık kalır).
   for (const id of ['varsayimlar', 'risk-ayarlari', 'strateji-karsilastir']) $(id).addEventListener('click', () => closeMenus());
-  for (const id of ['strateji-donem', 'strateji-maliyet', 'test-baslangic', 'test-bitis']) {
+  for (const id of ['strateji-donem', 'strateji-maliyet', 'test-baslangic', 'test-bitis', 'test-siniri']) {
     $(id).addEventListener('change', showTestSummary);
   }
   $('test-ayarlari').addEventListener('click', showDefaultPeriods);
   $('test-araligi-temizle').addEventListener('click', () => {
     $('test-baslangic').value = '';
     $('test-bitis').value = '';
+    $('test-siniri').value = '';
     showTestSummary();
   });
   for (const id of ['risk-penceresi', 'varsayim-penceresi']) $(id).addEventListener('close', showTestSummary);
@@ -192,7 +193,8 @@ function showTestSummary() {
   const risk = riskLabel() ? ' · risk' : '';
   const cost = $('strateji-maliyet').disabled ? 'piyasa maliyeti' : `${costBps()} bps`; // Varsayımlar: piyasaya göre
   const range = $('test-baslangic').value || $('test-bitis').value ? ' · tarih aralığı' : '';
-  $('test-ayar-ozet').textContent = `${period}${range} · ${cost}${risk}`;
+  const boundary = $('test-siniri').value ? ' · final sınırı değişti' : '';
+  $('test-ayar-ozet').textContent = `${period}${range}${boundary} · ${cost}${risk}`;
 }
 
 // G-395: Test ayarları açılınca seçili sembolün varsayılan dönemleri tarih alanlarının altına yazılır.
@@ -212,7 +214,7 @@ async function showDefaultPeriods() {
   const [finalStart, finalEnd] = span(final);
   $('test-araligi-varsayilan').textContent = `Varsayılan (${symbol}): geliştirme ${devStart} – ${devEnd}; `
     + `final (ayrılmış) ${finalStart} – ${finalEnd}. Tarihler boş bırakılırsa seçili dönemin tamamı test edilir.`;
-  for (const id of ['test-baslangic', 'test-bitis']) {
+  for (const id of ['test-baslangic', 'test-bitis', 'test-siniri']) {
     $(id).min = (dev ?? final)?.start ?? '';
     $(id).max = (final ?? dev)?.end ?? '';
   }
@@ -595,6 +597,7 @@ async function runTest() {
   // G-395: kullanıcının seçtiği tarih aralığı (boşsa dönemin tamamı)
   if ($('test-baslangic').value) request.start = $('test-baslangic').value;
   if ($('test-bitis').value) request.end = $('test-bitis').value;
+  if ($('test-siniri').value) request.cutoff = $('test-siniri').value; // Yağız 11.12: final sınırı da seçilebilir
   button.disabled = true;
   setStatus(`${request.symbol} test ediliyor… (kod ayrı süreçte çalışıyor)`, 'calisiyor');
   try {

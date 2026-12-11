@@ -95,3 +95,25 @@ def test_varsayilan_donemler(client):
 
 def test_varsayilan_donemler_bilinmeyen_sembol(client):
     assert client.get("/api/strategy/periods", params={"symbol": "YOK.IS"}).status_code == 404
+
+
+def test_sinir_kullanici_tarafindan_tasinir(client):
+    """Yağız 11.12 (kart): final sınırı da ayarlanabilir; varsayılandan sonraya alınınca uyarı yazar."""
+    result = run(client, cutoff="2023-06-01").json()
+    assert days(result)[-1] < pd.Timestamp("2023-06-01")
+    assert days(result)[-1] > pd.Timestamp(CUTOFF)
+    assert result["cutoff"] == "2023-06-01"
+    assert any("saklanan" in text and "aşırı uyum" in text for text in result["notes"])
+    final = run(client, period="final", cutoff="2023-06-01").json()
+    assert days(final)[0] >= pd.Timestamp("2023-06-01")
+
+
+def test_sinir_one_alininca_uyari_yok(client):
+    result = run(client, cutoff="2020-01-02").json()
+    assert days(result)[-1] < pd.Timestamp("2020-01-02")
+    assert not any("aşırı uyum" in text for text in result["notes"])
+
+
+def test_sinir_verinin_disinda_reddedilir(client):
+    assert run(client, cutoff="2010-01-01").status_code == 400
+    assert run(client, period="final", cutoff="2030-01-01").status_code == 400

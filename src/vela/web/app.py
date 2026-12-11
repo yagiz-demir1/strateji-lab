@@ -182,6 +182,8 @@ class StrategyTest(BaseModel):
     # G-395: kullanıcının seçtiği tarih aralığı (seçili dönemin içinde). Boşsa dönemin tamamı (eski davranış).
     start: date | None = None
     end: date | None = None
+    # Yağız 11.12 (G-395): final (saklanan) döneminin başladığı gün de seçilebilir; boşsa sabit sınır (G-045).
+    cutoff: date | None = None
 
 
 # Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
@@ -240,6 +242,17 @@ def chosen_range(period_prices: pd.DataFrame, period: str, cutoff: str | None, f
     if selected.empty:
         raise ValueError("Seçilen tarih aralığında veri yok.")
     return selected, note
+
+
+def moved_boundary_note(chosen: date | None, default: str | None, period: str) -> str | None:
+    """G-395: sınır varsayılandan sonraya alınıp geliştirmede test edilirse saklanan veri kullanılmış olur: uyarı."""
+    if chosen is None or default is None or period != "gelistirme":
+        return None
+    if chosen <= date.fromisoformat(pd.Timestamp(default).date().isoformat()):
+        return None
+    return (f"Final sınırı varsayılandan ({pd.Timestamp(default).date().isoformat()}) sonraya alındı: geliştirme dönemi "
+            f"saklanan verinin {chosen.isoformat()} öncesine kadarki kısmını içeriyor. Bu veriye göre ayar yapmak "
+            "aşırı uyum riskini artırır; sonucu ileride tutacak diye okuma.")
 
 
 def today() -> date:
@@ -926,7 +939,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
         # Sabit final sınırı (G-045, G-095). Geliştirmede kod final verisini hiç görmez; finalde pozisyonlar
         # bütün veriden hesaplanır (göstergeler ısınsın), sonra final günlerine kesilir.
-        cutoff = holdout_start()
+        default_cutoff = holdout_start()
+        cutoff = body.cutoff.isoformat() if body.cutoff else default_cutoff  # G-395: kullanıcı sınırı taşıyabilir
         development, final = split_holdout(prices, years=2, cutoff=cutoff)
         period_prices = development if body.period == "gelistirme" else final
         if period_prices.empty:
@@ -953,6 +967,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             notes.insert(0, window_note)
         if range_note:
             notes.insert(0, range_note)
+        default_final = default_cutoff or (body.cutoff and period_boundary(None, split_holdout(prices_all, years=2)[1]))
+        boundary_note = moved_boundary_note(body.cutoff, default_final, body.period)
+        if boundary_note:
+            notes.insert(0, boundary_note)
         # 07.12: piyasaya göre koşullar (seçiliyse): BIST hissesinde açığa satış yok, maliyet piyasanın profili.
         # Açığa satış kısıtı risk kurallarından önce: önce izin verilen yön, sonra boyut.
         positions, short_note = allowed_positions(positions, body.symbol, body.assumptions)
@@ -1016,6 +1034,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         stored = stored_assumptions(body.assumptions, body.risk)
         if benchmark_label != HOLD_LABEL:  # geçmişte neye karşı test edildiği (al-tut eski kayıtlar gibi yazılmaz)
             stored["benchmark_label"] = benchmark_label
+        if body.cutoff:  # G-395: kullanıcının seçtiği final sınırı geçmişte görünsün
+            stored["final_boundary"] = body.cutoff.isoformat()
         history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
             results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
             cost_bps=shown_cost(cost_bps), assumptions=stored,

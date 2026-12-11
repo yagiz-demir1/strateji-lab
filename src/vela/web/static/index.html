@@ -243,9 +243,12 @@
               <label class="alan-etiketi">Bitiş
                 <input id="test-bitis" class="kucuk-kontrol" type="date" aria-label="Test bitiş tarihi">
               </label>
+              <label class="alan-etiketi" title="Final (saklanan) döneminin başladığı gün; öncesi geliştirme dönemidir">Final başlangıcı
+                <input id="test-siniri" class="kucuk-kontrol" type="date" aria-label="Final döneminin başladığı gün">
+              </label>
+              <p id="test-siniri-uyarisi" class="test-araligi-notu test-araligi-uyari">Dikkat: ayar yaparken final (ayrılmış) dönemine bakma. Strateji o veriye uydurulur; sonuç iyi görünür ama ileride tutma olasılığı düşer. Final başlangıcını ileri almak saklanan veriyi geliştirmeye katar.</p>
               <button type="button" id="test-araligi-temizle" class="dugme" title="Tarihleri sil: seçili dönemin tamamı test edilir">Tarihleri temizle</button>
               <p id="test-araligi-varsayilan" class="soluk-not test-araligi-notu">Boş bırakılırsa seçili dönemin tamamı test edilir.</p>
-              <p class="soluk-not test-araligi-notu">Dikkat: ayar yaparken final (ayrılmış) dönemine bakma. Strateji o veriye uydurulur; sonuç iyi görünür ama ileride tutma olasılığı düşer.</p>
             </div>
             <label class="alan-etiketi">Maliyet
               <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps

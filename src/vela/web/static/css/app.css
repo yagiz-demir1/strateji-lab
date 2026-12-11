@@ -898,6 +898,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .test-ayar-menusu { max-width: 320px; }
 .menu.yukari { top: auto; bottom: calc(100% + 4px); }
 .test-araligi-notu { margin: 0; font-size: 12px; line-height: 1.35; }
+.test-araligi-uyari { color: var(--uyari-yazi); }
 .sonuc-islemler { margin-top: 14px; }
 .sonuc-islemler .kucuk-baslik { margin: 0 0 6px; }
 
