@@ -1123,6 +1123,7 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 
 **Bitme şartı (test):** (`tests/test_walk_forward_report.py`, `tests/tarayici/test_strateji_paneli.py`)
 - `walk_forward_splits(..., step_years, anchored)`: 2/2/2 adımla pencereler çakışmaz; genişleyen pencerede eğitim hep ilk yıldan başlar
+- Başı/sonu yarım yıl olan dilim atlanır (eğitim %75, test %50 altı); sermaye 0'a inince rapor bozulmaz
 - Seçim sadece eğitim verisine bakar: son test yılının fiyatları değişince seçilen parametreler aynı kalır
 - Birleşik test eğrisi ilk eğitimin son gününde 1'den başlar, sadece test günlerini içerir, sonu pencere getirilerinin çarpımı
 - Verim oranı = testteki yıllık getiri / eğitimdeki yıllık getirilerin ortalaması (eğitim ortalaması ≤ 0 ise yok)
@@ -1130,6 +1131,6 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 - Tarama yolu `train_years` (1–10), `test_years` (1–3), `anchored` alır; sınır dışı 422; veri kısaysa not süreleri yazar
 - Ekranda Eğitim/Test/pencere türü seçilir, istekte gider, saklanır; sonuçta pencere tablosu, grafik, "Verim oranı" kartı ve olasılık notları
 
-**Dokunulacak dosyalar:** `src/vela/validation/{walkforward.py,code_sweep.py}`, `src/vela/web/sweep_api.py`, `src/vela/web/static/{index.html,css/app.css,js/strategy-sweep.js,i18n/en.json}`, `tests/test_walk_forward_report.py`, `tests/tarayici/test_strateji_paneli.py`
+**Dokunulacak dosyalar:** `src/vela/validation/{walkforward.py,code_sweep.py}`, `src/vela/web/sweep_api.py`, `src/vela/web/static/{index.html,css/app.css,js/strategy-sweep.js,i18n/en.json}`, `tests/test_walk_forward_report.py`, `tests/tarayici/test_strateji_paneli.py`, `tests/kabul/test_kabul_g112.py` (anahtar listesine yeni alanlar)
 
 **Kapsam dışı:** Ayrı bir walk-forward sekmesi; araştırma ajanının (`research/evaluate.py`) pencereleri; tek testteki (Sonuç) metrikler.

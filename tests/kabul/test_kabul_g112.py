@@ -86,7 +86,7 @@ def test_walk_forward_chooses_on_train_and_measures_on_the_next_year():
                          # G-241: ayarlar, birleşik eğri, verim oranı ve olasılıklar
                          "beat_p", "train_years", "test_years", "anchored", "oos_annual", "oos_bench_annual",
                          "oos_sharpe", "oos_bench_sharpe", "oos_max_drawdown", "oos_bench_max_drawdown",
-                         "efficiency", "sharpe_p", "equity", "bench_equity"}
+                         "efficiency", "sharpe_p", "sharpe_diff", "equity", "bench_equity"}
     assert [w["test_start"][:4] for w in walk["windows"]] == ["2018", "2019", "2020"]
     assert walk["count"] == 3 and walk["distinct_params"] == 1
     for window in walk["windows"]:

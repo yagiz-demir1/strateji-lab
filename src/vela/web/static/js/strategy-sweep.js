@@ -116,7 +116,7 @@ function walkForwardNotes(walk) {
     + `al-tut ${percent(walk.oos_bench_return, true)} (yıllık ${percent(walk.oos_bench_annual, true)}, Sharpe `
     + `${decimal(walk.oos_bench_sharpe)}).`));
   if (walk.efficiency === null) {
-    notes.push(element('p', 'not', 'Verim oranı hesaplanamadı: seçilen parametreler eğitimde ortalama kazandırmadı.'));
+    notes.push(element('p', 'not', 'Verim oranı hesaplanamadı: seçilen parametreler eğitimde ortalama yıllık %1 bile kazandırmadı.'));
   } else {
     const verdict = walk.efficiency >= WF_GOOD ? 'eğitimdeki başarının çoğu testte de sürüyor'
       : (walk.efficiency < 0 ? 'testte kaybettiriyor: geçmişe uydurma olasılığı yüksek' : 'eğitimdeki başarı testte büyük ölçüde kayboluyor');
@@ -125,12 +125,12 @@ function walkForwardNotes(walk) {
       + `kabul edilir; ${verdict}.`));
   }
   if (walk.beat_p !== null) {
-    notes.push(element('p', 'not', `${walk.count} pencerenin ${walk.beat}'inde al-tut'u geçti. Her pencere yazı-tura olsaydı `
+    notes.push(element('p', 'not', `${walk.count} pencereden ${walk.beat} tanesinde al-tut'u geçti. Her pencere yazı-tura olsaydı `
       + `en az bu kadarını şansla geçme olasılığı ${probability(walk.beat_p)}.`));
   }
   if (walk.sharpe_p !== null) {
     notes.push(element('p', 'not', `Test dilimlerindeki Sharpe farkı (strateji − al-tut) `
-      + `${decimal(walk.oos_sharpe - walk.oos_bench_sharpe)}; bu kadar farkın şansla çıkma olasılığı ${probability(walk.sharpe_p)}. `
+      + `${decimal(walk.sharpe_diff)}; bu kadar farkın şansla çıkma olasılığı ${probability(walk.sharpe_p)}. `
       + '%5 altı: şansla açıklanması zor.'));
   }
   notes.push(element('p', 'not', `${walk.count} pencerede ${walk.distinct_params} farklı parametre seçildi`

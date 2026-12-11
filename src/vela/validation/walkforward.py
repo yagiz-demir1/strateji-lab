@@ -14,6 +14,11 @@ from vela.metrics import equity_metrics, finite_or_none
 from vela.metrics.basic import annual_return, sharpe
 from vela.validation.sharpe_test import sharpe_diff_test
 
+DAYS_PER_YEAR = 252
+MIN_TRAIN_SHARE = 0.75  # eğitim diliminin en az bu kadarı veride olmalı (veri yıl ortasında başlıyorsa ilk pencere düşer)
+MIN_TEST_SHARE = 0.5  # test dilimi için aynısı (son yıl çoğu zaman yarım: geliştirme dönemi sınırı)
+MIN_TRAIN_ANNUAL = 0.01  # verim oranının paydası: eğitimde yıllık %1'den az kazanç varsa oran anlamsız büyür
+
 
 def walk_forward_splits(
     index: pd.DatetimeIndex, train_years: int = 3, test_years: int = 1, step_years: int = 1, anchored: bool = False
@@ -71,7 +76,13 @@ def _clean(value: Any) -> float:
 
 
 def _curve(equity: pd.Series) -> list[dict]:
-    return [{"time": day.date().isoformat(), "value": float(value)} for day, value in equity.items()]
+    return [{"time": day.date().isoformat(), "value": _clean(value)} for day, value in equity.items()]
+
+
+def _finite_returns(equity: pd.Series) -> pd.Series:
+    """Günlük getiriler (ilk gün hariç); sermaye 0'a inince çıkan NaN/sonsuz 0 sayılır (eğri 0'da kalır)."""
+    returns = equity.pct_change().iloc[1:]
+    return returns.replace([np.inf, -np.inf], np.nan).fillna(0.0)
 
 
 def walk_forward_report(
@@ -86,14 +97,18 @@ def walk_forward_report(
 
     candidates: [{'params': dict, '_equity': pd.Series}] (aynı tarih indeksiyle, bütün dönem)
     bench_equity: al-tut sermaye eğrisi (aynı indeks)
-    Pencere yoksa (veri kısa) None. Pencereler çakışmaz (adım = test süresi).
+    Pencere yoksa (veri kısa) None. Pencereler çakışmaz (adım = test süresi). Eğitimi %75'ten, testi yarıdan kısa
+    kalan pencere (verinin başı/sonu yarım yılsa) atlanır.
 
     Geleceğe bakma yok: seçim sadece eğitim günlerinin sermaye değerlerine bakar. Test diliminin ilk günü
     eğitimin son gününe göre ölçülür; o güne kadar strateji sadece geçmiş veriyle karar vermiştir.
     """
     index = bench_equity.index
-    splits = walk_forward_splits(index, train_years=train_years, test_years=test_years, step_years=test_years,
-                                 anchored=anchored)
+    splits = [(train, test) for train, test in walk_forward_splits(
+        index, train_years=train_years, test_years=test_years, step_years=test_years, anchored=anchored)
+        # Kısa dilim yıllıklaştırılınca abartılı çıkar (14 günde %4 → yıllık %114): yarım dilimler atlanır.
+        if len(train) >= MIN_TRAIN_SHARE * DAYS_PER_YEAR * train_years
+        and len(test) >= MIN_TEST_SHARE * DAYS_PER_YEAR * test_years]
     if not splits:
         return None
 
@@ -112,8 +127,8 @@ def walk_forward_report(
         with_start = index[index.get_loc(train_idx[-1]):index.get_loc(test_idx[-1]) + 1]  # eğitimin son günü + test
         test_eq, bench_eq = equity.loc[with_start], bench_equity.loc[with_start]
         rf_test = risk_free.loc[test_idx] if risk_free is not None else None
-        test_ret = float(test_eq.iloc[-1] / test_eq.iloc[0] - 1.0)
-        bench_ret = float(bench_eq.iloc[-1] / bench_eq.iloc[0] - 1.0)
+        test_ret = _clean(test_eq.iloc[-1] / test_eq.iloc[0] - 1.0)
+        bench_ret = _clean(bench_eq.iloc[-1] / bench_eq.iloc[0] - 1.0)
         windows.append({
             "train_start": train_idx[0].date().isoformat(),
             "train_end": train_idx[-1].date().isoformat(),
@@ -128,8 +143,8 @@ def walk_forward_report(
             "bench_return": bench_ret,
             "beat": bool(test_ret > bench_ret),
         })
-        test_returns.append(test_eq.pct_change().iloc[1:])
-        bench_returns.append(bench_eq.pct_change().iloc[1:])
+        test_returns.append(_finite_returns(test_eq))
+        bench_returns.append(_finite_returns(bench_eq))
 
     start_day = splits[0][0][-1]
     oos_ret = pd.concat(test_returns)
@@ -143,14 +158,15 @@ def walk_forward_report(
     # Verim oranı (walk-forward efficiency, Pardo): testteki yıllık getiri / eğitimdeki yıllık getirilerin ortalaması.
     # Eğitimde kazanmayan seçimde oran anlamsız: None.
     train_mean = float(np.mean([w["train_annual"] for w in windows]))
-    efficiency = _clean(metrics["annual_return"]) / train_mean if train_mean > 0 else None
+    efficiency = _clean(metrics["annual_return"]) / train_mean if train_mean >= MIN_TRAIN_ANNUAL else None
 
     # Testteki Sharpe al-tut'tan farklı mı: eşleştirilmiş blok önyükleme (iki yönlü p). Kısa seride hesaplanmaz.
-    sharpe_p = None
+    sharpe_p = sharpe_diff = None
     if len(oos_ret) >= 30:
         excess = oos_ret - rf_oos if rf_oos is not None else oos_ret
         bench_excess = bench_ret_all - rf_oos if rf_oos is not None else bench_ret_all
-        sharpe_p = finite_or_none(sharpe_diff_test(excess, bench_excess, n_boot=1000)["p_value"])
+        tested = sharpe_diff_test(excess, bench_excess, n_boot=1000)
+        sharpe_p, sharpe_diff = finite_or_none(tested["p_value"]), finite_or_none(tested["diff"])
 
     count = len(windows)
     beat = sum(1 for w in windows if w["beat"])
@@ -172,6 +188,7 @@ def walk_forward_report(
         "oos_bench_max_drawdown": _clean(bench_metrics["max_drawdown"]),
         "efficiency": efficiency,
         "sharpe_p": sharpe_p,
+        "sharpe_diff": sharpe_diff,  # testin ölçtüğü fark (p değeriyle aynı tanım)
         "distinct_params": len({repr(sorted(w["params"].items())) for w in windows}),
         "equity": _curve(oos_equity),
         "bench_equity": _curve(oos_bench),

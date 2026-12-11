@@ -1587,7 +1587,6 @@
     "Al-tut'tan iyi pencere": "Windows beating buy & hold",
     "Verim oranı": "Efficiency ratio",
     "Walk-forward": "Walk-forward",
-    "Verim oranı hesaplanamadı: seçilen parametreler eğitimde ortalama kazandırmadı.": "Efficiency ratio could not be calculated: the chosen parameters did not make money on average in training.",
     "1 yıl": "1 year",
     "2 yıl": "2 years",
     "3 yıl": "3 years",
@@ -1598,7 +1597,8 @@
     "8 yıl": "8 years",
     "9 yıl": "9 years",
     "10 yıl": "10 years",
-    "Walk-forward getirisi": "Walk-forward return"
+    "Walk-forward getirisi": "Walk-forward return",
+    "Verim oranı hesaplanamadı: seçilen parametreler eğitimde ortalama yıllık %1 bile kazandırmadı.": "Efficiency ratio could not be calculated: the chosen parameters did not make even 1% a year on average in training."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -1711,7 +1711,6 @@
     "Final dönemi ({} ve sonrası) bu testte kullanılmadı. Ekrandan yapılan geliştirme denemesi: {}. Deneme arttıkça şans eseri iyi sonuç bulma olasılığı artar.": "The final period ({1} and later) was not used in this test. Development trials run from the screen: {2}. The more trials, the more likely a good result is found by luck.",
     "En iyi: {}. Bu, {} denemenin en iyisi; çok deneme yapınca biri şansla iyi çıkar.": "Best: {1}. This is the best of {2} trials; with many trials one turns out well by luck.",
     "Deflated Sharpe {}: deneme sayısı hesaba katılınca en iyi sonucun gerçek olma olasılığı. {} ve üstü güçlü; altı şansla açıklanabilir.": "Deflated Sharpe {1}: the probability that the best result is real once the number of trials is accounted for. {2} or higher is strong; below that it can be explained by luck.",
-    "Kayan pencere: her yıl, önceki 3 yılda en iyi Sharpe'ı veren parametreyle ölçüldü. Toplam {} (al-tut {}); {} yılda {} farklı parametre seçildi (parametre yıldan yıla değişiyor: kararsız).": "Rolling window: each year was measured with the parameters that gave the best Sharpe over the previous 3 years. Total {1} (buy & hold {2}); {4} different parameter sets were chosen in {3} years (parameters change from year to year: unstable).",
     "{}: {} → {} (al-tut {})": "{1}: {2} → {3} (buy & hold {4})",
     "Final dönemi ({} ve sonrası) taramada kullanılmadı. Ekrandan yapılan geliştirme denemesi: {}.": "The final period ({1} and later) was not used in the sweep. Development trials run from the screen: {2}.",
     "Sağlamlık {}/100 ({}): en iyi ayarın {} komşusu en iyinin Sharpe'ının ortalama %{}'ini koruyor (komşu ortalaması {}, en kötüsü {}; en iyi {}). Bir adım yanında çalışmayan ayar büyük olasılıkla geçmişe uydurulmuştur. 70 ve üstü sağlam, 40 altı kırılgan.": "Robustness {1}/100 ({2}): the best setting's {3} neighbours keep {4}% of the best Sharpe on average (neighbour average {5}, worst {6}; best {7}). A setting that fails one step away is most likely fitted to the past. 70 or higher is robust, below 40 fragile.",
@@ -2126,9 +2125,9 @@
     "Verim oranı {}: testteki yıllık getiri / eğitimdeki yıllık getiri. {} ve üstü kabul edilir; eğitimdeki başarının çoğu testte de sürüyor.": "Efficiency ratio {1}: annual return in test / annual return in training. {2} or above is acceptable; most of the training performance carries into the test.",
     "Verim oranı {}: testteki yıllık getiri / eğitimdeki yıllık getiri. {} ve üstü kabul edilir; testte kaybettiriyor: geçmişe uydurma olasılığı yüksek.": "Efficiency ratio {1}: annual return in test / annual return in training. {2} or above is acceptable; it loses money in the test: overfitting to the past is likely.",
     "Verim oranı {}: testteki yıllık getiri / eğitimdeki yıllık getiri. {} ve üstü kabul edilir; eğitimdeki başarı testte büyük ölçüde kayboluyor.": "Efficiency ratio {1}: annual return in test / annual return in training. {2} or above is acceptable; most of the training performance is lost in the test.",
-    "{} pencerenin {}'inde al-tut'u geçti. Her pencere yazı-tura olsaydı en az bu kadarını şansla geçme olasılığı {}.": "Beat buy & hold in {2} of {1} windows. If each window were a coin toss, the probability of beating it at least this often by chance is {3}.",
     "Test dilimlerindeki Sharpe farkı (strateji − al-tut) {}; bu kadar farkın şansla çıkma olasılığı {}. %5 altı: şansla açıklanması zor.": "Sharpe difference in the test slices (strategy − buy & hold) {1}; probability of a difference this large by chance {2}. Below 5%: hard to explain by chance.",
     "{} pencerede {} farklı parametre seçildi.": "{2} different parameter sets were chosen in {1} windows.",
-    "{} pencerede {} farklı parametre seçildi (parametre pencereden pencereye değişiyor: kararsız).": "{2} different parameter sets were chosen in {1} windows (parameters change from window to window: unstable)."
+    "{} pencerede {} farklı parametre seçildi (parametre pencereden pencereye değişiyor: kararsız).": "{2} different parameter sets were chosen in {1} windows (parameters change from window to window: unstable).",
+    "{} pencereden {} tanesinde al-tut'u geçti. Her pencere yazı-tura olsaydı en az bu kadarını şansla geçme olasılığı {}.": "Beat buy & hold in {2} of {1} windows. If each window were a coin toss, the probability of beating it at least this often by chance is {3}."
   }
 }

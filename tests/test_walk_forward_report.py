@@ -66,14 +66,46 @@ def test_selection_ignores_test_period_prices():
     assert chosen == chosen2
 
 
+def trend(daily: dict[int, float]) -> pd.Series:
+    """Yıla göre sabit günlük getirili sermaye eğrisi (2015–2022)."""
+    index = pd.bdate_range("2015-01-01", "2022-12-31", name="date")
+    returns = np.array([daily[day.year] for day in index])
+    return pd.Series(np.cumprod(1 + returns), index=index)
+
+
 def test_efficiency_is_test_annual_over_training_annual():
-    close = series(8)
-    report = walk_forward_report(candidates(close), close / close.iloc[0])
+    up = trend({year: 0.0006 for year in range(2015, 2023)})  # her yıl aynı kazanç: oran 1'e yakın
+    report = walk_forward_report([{"params": {"p": 1}, "_equity": up}], up)
     train_mean = np.mean([w["train_annual"] for w in report["windows"]])
-    if train_mean > 0:
-        assert report["efficiency"] == pytest.approx(report["oos_annual"] / train_mean)
-    else:
-        assert report["efficiency"] is None
+    assert train_mean > 0.1
+    assert report["efficiency"] == pytest.approx(report["oos_annual"] / train_mean)
+    assert report["efficiency"] == pytest.approx(1.0, abs=0.02)
+
+
+def test_efficiency_is_none_when_training_did_not_earn():
+    flat = trend({year: 0.00002 for year in range(2015, 2023)})  # yıllık ~%0,5: eşiğin altında
+    report = walk_forward_report([{"params": {"p": 1}, "_equity": flat}], flat)
+    assert 0 < np.mean([w["train_annual"] for w in report["windows"]]) < 0.01
+    assert report["efficiency"] is None
+
+
+def test_short_edge_years_are_skipped():
+    close = series(8).loc["2015-12-10":]  # ilk yılda 16 gün
+    walk = walk_forward_report(candidates(close), close / close.iloc[0], train_years=1, test_years=1)
+    assert walk["windows"][0]["train_start"] == "2016-01-01"  # 2015'in kırıntısı eğitim sayılmadı
+    close = series(8).loc[:"2022-01-20"]  # son yılda 14 gün
+    walk = walk_forward_report(candidates(close), close / close.iloc[0], train_years=1, test_years=1)
+    assert walk["windows"][-1]["test_start"][:4] == "2021"
+
+
+def test_equity_hitting_zero_does_not_break_the_report():
+    close = series(6)
+    broke = close / close.iloc[0]
+    broke.loc["2019-06-03":] = 0.0  # test yılında para bitiyor
+    report = walk_forward_report([{"params": {"p": 1}, "_equity": broke}], close / close.iloc[0])
+    json.dumps(report, allow_nan=False)
+    assert report["equity"][-1]["value"] == 0.0
+    assert report["sharpe_p"] is None or 0 <= report["sharpe_p"] <= 1
 
 
 def test_always_long_equals_benchmark_and_probabilities_are_bounded():
@@ -83,6 +115,7 @@ def test_always_long_equals_benchmark_and_probabilities_are_bounded():
     assert report["oos_total_return"] == pytest.approx(report["oos_bench_return"])
     assert report["beat"] == 0 and report["beat_p"] == 1.0
     assert 0.0 <= report["sharpe_p"] <= 1.0
+    assert report["sharpe_diff"] == pytest.approx(0.0)
 
 
 def test_beat_probability_is_binomial_tail():
