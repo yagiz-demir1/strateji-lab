@@ -10,6 +10,7 @@ import { percent, decimal, isoDay } from './format.js';
 import { $, element } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { chartTheme, cssVar, themedChart } from './theme.js';
+import { locale } from './i18n.js';
 
 const POLL_MS = 2000;
 const CONFIRM_MS = 4000;
@@ -294,7 +295,7 @@ function renderChart(container, result) {
     grid: { vertLines: { visible: false }, horzLines: theme().grid.horzLines },
     rightPriceScale: { borderVisible: false },
     timeScale: { borderVisible: false },
-    localization: { locale: 'tr-TR', priceFormatter: (value) => decimal(value) },
+    localization: { locale: locale(), priceFormatter: (value) => decimal(value) },
     handleScroll: false,
     handleScale: false,
   }), theme);

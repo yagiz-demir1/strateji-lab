@@ -7,6 +7,7 @@ import { $, element } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { formatMoment } from './clock.js';
 import { locale } from './i18n.js';
+import { withPercent } from './format.js';
 
 const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const FLAGS = { TR: 'TR', US: 'ABD', EA: 'EUR', GB: 'GBR', JP: 'JPN' };
@@ -47,8 +48,8 @@ export function valueText(value, unit) {
   if (value === '' || value === null || value === undefined) return '';
   const number = Number(value);
   if (Number.isNaN(number)) return String(value);
-  const text = number.toLocaleString('tr-TR', { maximumFractionDigits: 3 });
-  if (unit === '%') return `%${text}`;
+  const text = number.toLocaleString(locale(), { maximumFractionDigits: 3 });
+  if (unit === '%') return withPercent(text);
   if (unit === 'bin kişi') return `${number > 0 ? '+' : ''}${text} bin`;
   return text;
 }

@@ -1543,7 +1543,14 @@
     "seri": "series",
     "veri yok": "no data",
     "Model geçmiş piyasayı eğitiminden biliyor olabilir: geçmişteki sonuç ezberden gelmiş olabilir.": "The model may know past markets from its training: a past result may come from memory.",
-    "Asıl sınav ileri test kaydıdır (sadece kayıttan sonraki olaylar).": "The real test is the forward-test record (only events after recording)."
+    "Asıl sınav ileri test kaydıdır (sadece kayıttan sonraki olaylar).": "The real test is the forward-test record (only events after recording).",
+    "Bu istek sadece bu bilgisayardaki sayfadan kabul edilir.": "This request is only accepted from the page on this computer.",
+    "Kod çalıştıran istek sadece kendi sayfamızdan kabul edilir.": "A request that runs code is only accepted from our own page.",
+    "Strateji testi şimdilik sadece günlük (1d) veride yapılır.": "Strategy tests currently run only on daily (1d) data.",
+    "Kendi göstergelerinde başka zaman dilimi henüz seçilemiyor.": "Another timeframe cannot be chosen yet in custom indicators.",
+    "Dosya çok büyük.": "The file is too large.",
+    "Çok fazla hata kaydı; bir dakika sonra yeniden yazılır.": "Too many error entries; logging resumes in a minute.",
+    "En az bir sembol gerekli.": "At least one symbol is required."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2046,6 +2053,26 @@
     "okunamadı: {}.": "could not read: {1}.",
     "KAP ve NSM {n} dakikada bir okunur (sıradaki {} UTC).": "KAP and NSM are read every {1} minutes (next at {2} UTC).",
     "{n} başlık": "{1} headlines",
-    "{n} işlem günü": "{1} trading days"
+    "{n} işlem günü": "{1} trading days",
+    "Bilinmeyen sembol: {}": "Unknown symbol: {1}",
+    "{} verisi şu an başka bir istekte indiriliyor; biraz sonra tekrar deneyin.": "Data for {1} is being downloaded by another request; try again shortly.",
+    "Bilinmeyen zaman dilimi: {}. Geçerli: {}": "Unknown timeframe: {1}. Valid: {2}",
+    "Bilinmeyen zaman dilimi: {}": "Unknown timeframe: {1}",
+    "Bilinmeyen kaynak zaman dilimi: {}. Geçerli: 1w, 1mo": "Unknown source timeframe: {1}. Valid: 1w, 1mo",
+    "Geçersiz dönem: {}. 'annual' veya 'quarterly' olmalıdır.": "Invalid period: {1}. Must be 'annual' or 'quarterly'.",
+    "{} hazır bir liste; silinemez.": "{1} is a built-in list; it cannot be deleted.",
+    "Liste bulunamadı: {}": "List not found: {1}",
+    "Bilinmeyen dönem: {}; seçenekler: {}.": "Unknown period: {1}; options: {2}.",
+    "{} için {} döneminde veri yok.": "No data for {1} in the {2} period.",
+    "Bilinmeyen parametre: {}": "Unknown parameter: {1}",
+    "{} için finansal tablolar alınamadı: {}": "Could not get financial statements for {1}: {2}",
+    "{} için temettü ve bilanço tarihleri alınamadı: {}": "Could not get dividend and earnings dates for {1}: {2}",
+    "{} için saatlik veri alınamadı: {}": "Could not get hourly data for {1}: {2}",
+    "Klasör açılamadı: {}": "Could not open the folder: {1}",
+    "Tabloda yok: {}": "Not in the table: {1}",
+    "Gemini: {}": "Gemini: {1}",
+    "{n}. strateji: {}": "Strategy {1}: {2}",
+    "Bir istekte en fazla {} sembol sorulabilir.": "At most {1} symbols can be requested at once.",
+    "Karne hesaplanamadı: {}": "Could not calculate the scorecard: {1}"
   }
 }
