@@ -14,6 +14,7 @@ import urllib.request
 from contextvars import ContextVar
 
 import vela.indicators.builtin  # noqa: F401  (göstergeler kayıt sistemine eklenir)
+from vela.data.fundamentals_pit import RATIOS
 from vela.indicators import registry
 from vela.strategies.sandbox import ALLOWED_IMPORTS, FORBIDDEN_NAMES
 
@@ -61,6 +62,8 @@ def indicator_guide() -> str:
     """Kayıtlı göstergelerin kısa tarifi: çağrı biçimi, varsayılanlar ve çıktılar."""
     lines = []
     for name in registry.names():
+        if name in RATIOS:  # finansal oranlar (G-285) araştırmada henüz indirilmiyor: model önermesin
+            continue
         definition = registry.get(name)
         params = ", ".join(f"{key}={spec.get('default')}" for key, spec in definition.param_specs.items())
         outputs = definition.outputs

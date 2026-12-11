@@ -221,6 +221,9 @@ const GROUPS = [
   // 11.12: dış seriler (o gün bilinen değer; enflasyon yayın gününden itibaren)
   ['Faiz ve enflasyon', ['faiz_try', 'faiz_usd', 'faiz_eur', 'enflasyon_tr', 'enflasyon_us', 'enflasyon_de',
     'enflasyon_uk', 'reel_try', 'reel_usd', 'reel_eur']],
+  // G-285: finansal oranlar (her güne o gün açıklanmış dönemlerden; hisselerde)
+  ['Finansal oranlar', ['fk', 'pddd', 'fd_favok', 'net_marj', 'favok_marj', 'roe', 'borc_ozk', 'satis_buyume',
+    'kar_buyume']],
   // G-352: makro seriler (yayın gününden itibaren; büyüme çeyreklik GSYH'nin yıllık değişimi, güven 100 = ortalama)
   ['Makro', ['issizlik_tr', 'issizlik_us', 'issizlik_de', 'issizlik_uk', 'buyume_tr', 'buyume_us', 'buyume_de',
     'buyume_uk', 'is_guveni_tr', 'is_guveni_us', 'is_guveni_de', 'is_guveni_uk', 'tuketici_guveni_tr',

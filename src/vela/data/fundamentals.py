@@ -117,6 +117,7 @@ FLOW_KEYS = {"revenue", "gross_profit", "ebitda", "operating_income", "net_incom
 YAHOO_NAMES = {key: (yahoo if isinstance(yahoo, str) else yahoo[-1])
                for items in ITEMS.values() for key, _, yahoo in items}  # eps → "Basic EPS"
 TABLE_OF = {key: table for table, items in ITEMS.items() for key, _, _ in items}
+SHARES_ROW = "Ordinary Shares Number"  # Yahoo bilançosundaki pay sayısı satırı
 
 
 def _diff(a: float | None, b: float | None) -> float | None:
@@ -152,6 +153,8 @@ def isyatirim_tables(
     company: str,
     fetch: Callable[[dict[str, Any]], dict[str, Any]] = _isyatirim_fetch,
     today: date | None = None,
+    annual_years: int | None = None,
+    quarter_years: int | None = None,
 ) -> dict[str, Any]:
     """İş Yatırım mali tabloları → `_yfinance_source` biçiminde tablolar (satırlar Yahoo adlarıyla, sütunlar dönem sonu).
 
@@ -160,8 +163,10 @@ def isyatirim_tables(
     Şirket hiçbir biçimde bulunamazsa `LookupError`.
     """
     today = today or date.today()
-    annual = [(year, 12) for year in range(today.year - ANNUAL_YEARS + 1, today.year + 1)]
-    quarterly = [(year, month) for year in range(today.year - QUARTER_YEARS + 1, today.year + 1)
+    annual_years = annual_years or ANNUAL_YEARS  # nokta-zamanlı geçmiş (G-284) daha uzun ister
+    quarter_years = quarter_years or QUARTER_YEARS
+    annual = [(year, 12) for year in range(today.year - annual_years + 1, today.year + 1)]
+    quarterly = [(year, month) for year in range(today.year - quarter_years + 1, today.year + 1)
                  for month in (3, 6, 9, 12)]
 
     def request(group: str, periods: list[tuple[int, int]]) -> list[dict[str, Any]]:
@@ -231,6 +236,8 @@ def isyatirim_tables(
             end = pd.Timestamp(year, month, 1) + pd.offsets.MonthEnd(0)
             for key, yahoo in YAHOO_NAMES.items():
                 tables[TABLE_OF[key]].setdefault(yahoo, {})[end] = row.get(key)
+            # Pay sayısı (ödenmiş sermaye) ekranda gösterilmez; nokta-zamanlı piyasa değeri için (G-284)
+            tables["balance"].setdefault(SHARES_ROW, {})[end] = row.get("shares")
         out = {}
         for table, rows in tables.items():
             frame = pd.DataFrame(rows).T if rows else pd.DataFrame()

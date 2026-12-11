@@ -46,7 +46,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -56,6 +56,7 @@ from pydantic import BaseModel
 
 import vela.data.chart_currency as chart_currency
 from vela.data.fundamentals import compare_financials, get_financials
+import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.corporate_actions import get_corporate_actions
 import vela.data.intraday as intraday
 from vela.data.loader import forget_latest_day
@@ -65,7 +66,7 @@ from vela.data.symbols import get_symbol, load_symbols
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from vela.indicators import registry, relative
 from vela.indicators.timeframe import TIMEFRAME_NAMES, higher_indicator, is_higher
-from vela.engine.backtest import run_backtest, run_buy_and_hold
+from vela.engine.backtest import run_backtest
 from vela.results import history as results_history
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.results.db import count_trials, log_trial
@@ -98,6 +99,7 @@ from vela.web.health_api import register_health_routes
 from vela.web.causal_api import default_workspace, register_causal_routes
 from vela.web.history_api import register_history_routes, remember
 from vela.web.quotes_api import register_quote_routes
+from vela.web.benchmarks import benchmark_equity
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import register_regime_routes, strategy_regimes
 from vela.web.research_api import register_research_routes
@@ -171,6 +173,9 @@ class StrategyTest(BaseModel):
     period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
     assumptions: Assumptions = Assumptions()  # test varsayımları (G-111); verilmezse kapanış, 0, yerel
     risk: RiskSettings = RiskSettings()  # zarar kes, işlem başına risk, azami düşüş; verilmezse kapalı
+    # G-341: karşılaştırma "hold" (al-tut; eski davranış), "index" (piyasanın endeksi) ya da "cash" (politika faizi).
+    # Varsayımların dışında: sadece tek testte (toplu test, tarama, karma al-tut ile karşılaştırır).
+    benchmark: Literal["hold", "index", "cash"] = "hold"
 
 
 # Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
@@ -222,6 +227,7 @@ def clean_candles(df: pd.DataFrame) -> pd.DataFrame:
     """
     prices = ["open", "high", "low", "close"]
     extra = ["raw_close"] if "raw_close" in df.columns else []  # düzeltilmemiş kapanış (11.12): f.raw_close
+    extra += [c for c in df.columns if str(c).startswith("fin_")]  # finansal oranlar (G-284): fk() …
     data = df[prices + ["volume"] + extra].astype(float)
     index = pd.DatetimeIndex(data.index)
     index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
@@ -304,7 +310,7 @@ def candles_to_json(df: pd.DataFrame) -> list[dict]:
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
                results_db=None, research_proposer=None, research_runner=None, forward_fetch=None, paper_clock=None,
                calendar_fetch=None, events_source=None, causal_ask=None, news_fetch=None,
-               news_refresh=None) -> FastAPI:
+               news_refresh=None, fundamentals_pit_source=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
@@ -321,6 +327,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     causal_ask: nedensellik sekmesinin modeli (istem → metin işlevi döndüren fabrika; G-146); testlerde sahte, yoksa
     Gemini. news_fetch: başlık akışı okuyucu; testlerde sahte, yoksa internet. news_refresh: "Başlıkları güncelle"
     (G-167: gizli arşiv + KAP/NSM); testlerde sahte, yoksa `news_sync.refresh`.
+    fundamentals_pit_source: nokta-zamanlı finansal kaynak (G-285, `fundamentals_pit.load` biçiminde); testlerde sahte.
     """
     results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)
@@ -336,6 +343,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     def symbol_lock(symbol: str) -> threading.Lock:
         with locks_guard:
             return locks.setdefault(symbol, threading.Lock())
+
+    # Nokta-zamanlı finansal kayıtlar Finansallar sekmesinin önbelleğiyle aynı yerde (G-285).
+    fundamentals_cache = Path(store_root) / "finansallar" if store_root is not None else None
 
     def is_fresh(symbol: str) -> bool:
         path = store_path(symbol, "1d", root=store_root)
@@ -506,12 +516,25 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                     daily_memory.pop(next(iter(daily_memory)))
         return daily, notes
 
+    def with_fundamentals(symbol: str, daily: pd.DataFrame) -> tuple[pd.DataFrame, str | None]:
+        """Hisselerde nokta-zamanlı finansal oranlar (G-285, `fin_*` sütunları). İstekte fk() gibi bir ad geçtiyse
+        (`fundamentals_pit.want`) veri indirilir ve kapsam notu döner; geçmediyse sadece önbellek eklenir."""
+        try:
+            info = get_symbol(symbol)
+        except KeyError:
+            info = {}
+        return fundamentals_pit.attach(symbol, daily, info.get("asset_class") == "hisse", cache_dir=fundamentals_cache,
+                                       source=fundamentals_pit_source, currency=info.get("currency"))
+
     def checked_daily(symbol: str, timeframe: str, warning: str | None) -> tuple[pd.DataFrame, str | None]:
         """Günlük veri temizlenir (`data.quality`); haftalık ve aylık mumlar temizlenmiş günlükten üretilir.
 
         Notlar uyarıya "Veri uyarısı:" diye eklenir ve `attrs["veri_uyarilari"]`da durur (toplu test sembolüyle gösterir).
         """
         daily, notes = cleaned_daily(symbol)
+        daily, fin_note = with_fundamentals(symbol, daily)
+        if fin_note:
+            notes = [*notes, fin_note]
         data = daily if timeframe == "1d" else resample_prices(daily, timeframe)
         data.attrs["veri_uyarilari"] = notes
         if notes:
@@ -637,7 +660,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             raise HTTPException(400, "Göreli güçte başka zaman dilimi henüz seçilemiyor.")
 
         # Verinin yüklenmesi ve hesaplama
+        fundamentals_pit.want(name)  # G-285: finansal oran göstergesi istendiyse veri indirilir
         df, warning = read_candles(symbol, timeframe)  # grafiğin gördüğü mumlarla aynı (G-078, G-340)
+        if timeframe in HOURLY_TIMEFRAMES and name in fundamentals_pit.RATIOS and not df.empty:
+            df, _ = with_fundamentals(symbol, df)  # saatlik mumlar günlük depodan geçmez: oranlar burada eklenir
         try:
             if source_timeframe and timeframe == "1w":
                 # Haftalık grafikte aylık değer günlük veriden kurulur (haftalık mumlar ay sınırını aşar),
@@ -821,6 +847,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         if body.period not in PERIODS:
             raise HTTPException(400, f"Bilinmeyen dönem: {body.period!r}; seçenekler: {', '.join(PERIODS)}.")
 
+        fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)
         df, warning = read_or_download(body.symbol, "1d")
         prices = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlar
         if prices.empty:
@@ -880,7 +907,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             if not relimited.equals(positions):
                 positions, equity = relimited, backtest_equity(relimited)
         notes += risk_notes(body.risk, risk_info, halted)
-        benchmark = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
+        # G-341: karşılaştırma al-tut, piyasanın endeksi ya da mevduat faizi (seçime göre).
+        benchmark, benchmark_label, benchmark_note = benchmark_equity(close, body.symbol, body.assumptions, body.benchmark,
+                                                                      cost_bps, options, read_daily)
+        if benchmark_note:
+            notes.append(benchmark_note)
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(positions),
                    "hit_rate": hit_rate(close, positions)}
         bench = equity_metrics(benchmark, risk_free)
@@ -916,6 +947,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "warning": warning,
             "metrics": clean_metrics,
             "benchmark": clean_benchmark,
+            "benchmark_label": benchmark_label,  # G-341: "Al-tut", endeksin adı ya da "Mevduat (politika faizi)"
             "equity": series_to_points(equity),
             "benchmark_equity": series_to_points(benchmark),
             "trades": [trade_to_json(row) for row in trades.to_dict("records")],
@@ -950,6 +982,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                              proposer_factory=research_proposer, runner=research_runner)
     register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d"), store_root=store_root,
+                         enrich=with_fundamentals,
                          prefetch=prefetch_daily)
     register_strategy_routes(app, check_own_page=check_own_page)
     register_compare_routes(app, check_own_page=check_own_page,  # 07.12: tek sembolde strateji karşılaştırması
