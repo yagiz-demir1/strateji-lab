@@ -138,3 +138,29 @@ def test_schema_accepts_example_chain():
     assert set(item["required"]) == {"mechanism", "cause", "steps"}
     assert set(CHAIN) <= set(item["properties"])
     assert item["properties"]["steps"]["items"]["properties"]["direction"]["enum"] == ["up", "down"]
+
+
+def test_other_bad_request_is_not_retried_without_json():
+    from vela.research.gemini import ModelError
+    bad_key = urllib.error.HTTPError("u", 400, "Bad Request", {},
+                                     io.BytesIO(b'{"error": {"message": "API key not valid", "status": "INVALID_ARGUMENT"}}'))
+    http = Http([bad_key])
+    with pytest.raises(ModelError):
+        _proposer(http).ask("a", schema=propose.CHAIN_SCHEMA)
+    assert len(http.bodies) == 1
+
+
+def test_not_measured_but_valid_chains_are_not_logged_as_mistakes(tmp_path):
+    rejects = propose.RejectLog(tmp_path / propose.REJECT_FILE)
+    rejects.add([{"chain": {}, "reason": "bu zincir zaten denendi (yeni deneme sayılmaz)"},
+                 {"chain": {}, "reason": "istenenden fazla öneri (2); ölçülmedi"},
+                 {"chain": {}, "reason": "neden: close:A1.IS bir hisse; otomatik öneride sadece sektör düzeyi"},
+                 {"chain": {}, "reason": "mekanizma yok"}])
+    assert [r["reason"] for r in rejects.recent()] == ["mekanizma yok"]
+
+
+def test_json_mode_prompt_asks_for_bare_json(logs):
+    register, log, _ = logs
+    ask = SchemaAsk(_answer(CHAIN))
+    propose.propose(_panel(n=1500), "petrol", ask, register, log, symbols=_symbols())
+    assert propose.JSON_WORDS in ask.prompts[0] and propose.BLOCK_WORDS not in ask.prompts[0]

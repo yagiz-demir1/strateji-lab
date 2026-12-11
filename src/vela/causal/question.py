@@ -89,7 +89,7 @@ Görev: tek bir zincir ver (listede tek eleman).
 """
 
 
-def translate(panel: pd.DataFrame, question: str, ask: Callable[[str], str], *,
+def translate(panel: pd.DataFrame, question: str, ask: Callable[..., str], *,
               symbols: pd.DataFrame | None = None) -> dict:
     """Soruyu tek zincire çevirir. Döner: {"spec", "mechanism", "stocks", "rejected", "note"}.
 

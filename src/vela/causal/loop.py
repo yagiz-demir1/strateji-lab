@@ -87,7 +87,7 @@ class Budget:
                 self.path.write_text(json.dumps({day: int(data[day]) - 1}), encoding="utf-8")
 
 
-def run_round(panel: pd.DataFrame, request: str, ask: Callable[[str], str], register: trials.Register,
+def run_round(panel: pd.DataFrame, request: str, ask: Callable[..., str], register: trials.Register,
               forward_log: forward.ForwardLog, budget: Budget, *, count: int = 2,
               symbols: pd.DataFrame | None = None, allow_stocks: bool = False,
               now: pd.Timestamp | None = None, reject_log: propose.RejectLog | None = None) -> dict:

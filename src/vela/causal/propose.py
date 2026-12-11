@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
 import re
 import threading
 from collections import Counter
@@ -43,6 +44,10 @@ CONTAMINATION = ("Model geçmiş piyasayı eğitiminden biliyor olabilir: geçmi
                  "Asıl sınav ileri test kaydıdır (sadece kayıttan sonraki olaylar).")
 
 REJECT_FILE = "oneri-redler.jsonl"
+BLOCK_WORDS = "Cevap biçimi: tek bir ```json bloğunda zincir listesi."
+JSON_WORDS = "Cevap biçimi: sadece JSON zincir listesi (kod bloğu yok)."
+# Hata olmayan redler (ayar ya da sayı yüzünden ölçülmedi): sonraki istemde "hata" diye gösterilmez.
+NOT_MISTAKES = ("zaten denendi", "istenenden fazla", "bir hisse")
 REJECT_LIMIT = 10
 TOPIC_LIMIT = 15
 MIN_N = 30
@@ -70,7 +75,9 @@ def ask_chains(ask: Callable[..., str], prompt: str) -> str:
         accepts = "schema" in inspect.signature(ask).parameters
     except (TypeError, ValueError):
         accepts = False
-    return ask(prompt, schema=CHAIN_SCHEMA) if accepts else ask(prompt)
+    if not accepts:
+        return ask(prompt)
+    return ask(prompt.replace(BLOCK_WORDS, JSON_WORDS), schema=CHAIN_SCHEMA)
 
 
 class RejectLog:
@@ -82,6 +89,7 @@ class RejectLog:
         self.path = Path(path)
 
     def add(self, items: list[dict]) -> None:
+        items = [i for i in items if not any(word in str(i.get("reason", "")) for word in NOT_MISTAKES)]
         if not items:
             return
         with self._lock:
@@ -89,7 +97,9 @@ class RejectLog:
             rows = self._read()[-(REJECT_LIMIT * 5):]  # dosya büyümesin
             rows += [{"reason": str(i.get("reason", ""))[:300], "chain": i.get("chain")} for i in items]
             text = "".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in rows)
-            self.path.write_text(text, encoding="utf-8")
+            temporary = self.path.with_name(self.path.name + ".tmp")
+            temporary.write_text(text, encoding="utf-8")
+            os.replace(temporary, self.path)  # okuyan yarım dosya görmez
 
     def _read(self) -> list[dict]:
         try:
@@ -107,7 +117,8 @@ class RejectLog:
         return rows
 
     def recent(self, limit: int = REJECT_LIMIT) -> list[dict]:
-        return self._read()[-limit:]
+        with self._lock:
+            return self._read()[-limit:]
 
 
 def _label(row) -> str:
@@ -396,7 +407,7 @@ def parse_chains(text: str, guide: Guide, *, stock_columns: set[str] | None = No
     return chains, rejected
 
 
-def propose(panel: pd.DataFrame, request: str, ask: Callable[[str], str], register: trials.Register,
+def propose(panel: pd.DataFrame, request: str, ask: Callable[..., str], register: trials.Register,
             forward_log: forward.ForwardLog, *, count: int = 3, symbols: pd.DataFrame | None = None,
             allow_stocks: bool = False, now: pd.Timestamp | None = None,
             reject_log: RejectLog | None = None) -> dict:
@@ -414,6 +425,9 @@ def propose(panel: pd.DataFrame, request: str, ask: Callable[[str], str], regist
                           rejected=reject_log.recent() if reject_log is not None else None)
     text = ask_chains(ask, prompt)
     chains, rejected = parse_chains(text, guide, stock_columns=stocks)
+    if reject_log is not None:  # ölçüm düşse bile biçim hataları geri bildirime girer
+        reject_log.add(rejected)
+    parsed_rejections = len(rejected)
 
     tried = {_key(r["spec"]) for r in register.all() if r.get("spec")}
     start = forward.start_after(now)
@@ -437,6 +451,6 @@ def propose(panel: pd.DataFrame, request: str, ask: Callable[[str], str], regist
                        "forward_id": entry["id"], "forward_start": start})
         results.append(result)
     if reject_log is not None:
-        reject_log.add(rejected)
+        reject_log.add(rejected[parsed_rejections:])
     return trials._clean({"request": request, "chains": results, "rejected": rejected, "forward_start": start,
                           "note": "Model önerir, istatistik motoru karar verir. " + CONTAMINATION})
