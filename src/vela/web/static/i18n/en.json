@@ -1112,7 +1112,9 @@
     "Yıllık enflasyon – Birleşik Krallık": "Annual inflation – United Kingdom",
     "Reel faiz – Türkiye": "Real rate – Turkey",
     "Reel faiz – ABD": "Real rate – US",
-    "Reel faiz – Euro bölgesi": "Real rate – Euro area"
+    "Reel faiz – Euro bölgesi": "Real rate – Euro area",
+    "⤓ Raporu indir": "⤓ Download report",
+    "Son testin özeti, notları, tabloları ve kodu tek dosyada (Markdown, .md)": "Summary, notes, tables and code of the last test in one file (Markdown, .md)"
   },
   "scoped": {
     "#ayarlar-tema": {
