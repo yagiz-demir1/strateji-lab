@@ -160,6 +160,8 @@ export const postStrategySweep = (payload) => sendJson('POST', '/api/strategy/sw
 
 // G-129: hazır stratejiler ve kural kurucu (kod üretir, çalıştırmaz).
 export const fetchStrategyTemplates = () => getJson('/api/strategy/templates');
+// G-200: hazır stratejinin kodu, formdaki parametrelerle.
+export const postTemplateCode = (key, params) => sendJson('POST', '/api/strategy/template-code', { key, params });
 export const postRulesCode = (body) => sendJson('POST', '/api/strategy/rules-code', body);
 
 // G-130: stratejinin bugünkü durumu (listedeki her sembolde; deneme sayılmaz).
@@ -181,6 +183,33 @@ export function fetchVersion() {
 export const checkForUpdate = () => getJson('/api/guncelleme'); // 10.12: Ayarlar → Hakkında
 export const fetchDataRefresh = () => getJson('/api/veri-guncelleme'); // 10.12: Ayarlar → Veri
 export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
+// G-185: Ayarlar → Hata kaydı
+export const fetchErrorLog = () => getJson('/api/hatalar?limit=1');
+export async function fetchErrorText() {
+  const response = await fetch('/api/hatalar/metin');
+  if (!response.ok) throw new Error(`Sunucu hatası (${response.status})`);
+  return response.text();
+}
+export const clearErrorLog = () => sendJson('DELETE', '/api/hatalar');
+export const openErrorFolder = () => sendJson('POST', '/api/hatalar/klasor');
+// G-186: Ayarlar → Yedekleme
+export const fetchBackups = () => getJson('/api/yedek');
+export const createBackup = (ayarlar) => sendJson('POST', '/api/yedek', { ayarlar });
+export const restoreBackup = (ad, ayarlar) => sendJson('POST', '/api/yedek/geri-yukle', { ad, ayarlar });
+export const openBackupFolder = () => sendJson('POST', '/api/yedek/klasor');
+export async function uploadBackup(file) {
+  const response = await fetch(`/api/yedek/yukle?${new URLSearchParams({ ad: file.name })}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file,
+  });
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) throw new Error(errorMessage(body, response.status));
+  return body;
+}
 
 // 06.12: alarmlar (G-133 kaydı; kontrol gün sonu verisiyle).
 export const fetchAlarms = () => getJson('/api/alarms');
@@ -215,6 +244,8 @@ export const fetchDataHealth = (universe, refresh = false) =>
 
 // 06.12: ileri test günlüğü (G-053; GitHub'da her iş günü kaydedilir).
 export const fetchForward = (refresh = false) => getJson(`/api/forward?refresh=${refresh}`);
+export const fetchScorecard = () => getJson('/api/karne'); // G-171
+export const fetchScorecardChains = () => getJson('/api/karne/zincirler');
 export const fetchCalendar = (refresh = false) => getJson(`/api/calendar?refresh=${refresh}`); // 07.12
 
 // G-146: Strateji atölyesi → Nedensellik
@@ -234,3 +265,9 @@ export const fetchCausalForward = () => getJson('/api/causal/forward');
 export const explainSharpMoves = (body) => sendJson('POST', '/api/causal/sharp', body);
 export const compareCausalRelation = (spec, split) => sendJson('POST', '/api/causal/relation', { spec, split });
 export const findContraryMoves = (spec, label) => sendJson('POST', '/api/causal/contrary', { spec, label });
+export const checkCausalConfounders = (body) => sendJson('POST', '/api/causal/confound', body); // G-173
+
+// 11.12: Haberler → Başlıklar; grafikte şirket bildirimi işaretleri (aynı arşiv)
+export const fetchNews = (params = {}) => getJson(`/api/news?${new URLSearchParams(
+  Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null))}`);
+export const refreshNews = () => sendJson('POST', '/api/news/refresh');

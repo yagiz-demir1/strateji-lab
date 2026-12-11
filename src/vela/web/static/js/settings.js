@@ -1,7 +1,10 @@
 // Ayarlar (10.12, Yağız): üst çubuğun sağındaki dişli düğmesi bu pencereyi açar.
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
-import { checkForUpdate, fetchDataRefresh, fetchVersion, startDataRefresh } from './api.js';
+import {
+  checkForUpdate, clearErrorLog, createBackup, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchVersion,
+  openBackupFolder, openErrorFolder, restoreBackup, startDataRefresh, uploadBackup,
+} from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
 import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
@@ -74,6 +77,165 @@ function startRefresh() {
   });
 }
 
+// G-185: Ayarlar → Hata kaydı (bu bilgisayardaki kayıt; dışarı gönderilmez).
+export function errorCountText(total) {
+  return total ? `${total} kayıt` : 'Kayıt yok';
+}
+
+function showErrorCount() {
+  fetchErrorLog().then((answer) => { $('ayarlar-deger-hatalar').textContent = errorCountText(answer.toplam); })
+    .catch(() => { $('ayarlar-deger-hatalar').textContent = ''; });
+}
+
+async function refreshErrors() {
+  const status = $('ayarlar-hata-durum');
+  const text = $('ayarlar-hata-metin');
+  try {
+    const [answer, body] = await Promise.all([fetchErrorLog(), fetchErrorText()]);
+    status.textContent = answer.toplam
+      ? `${errorCountText(answer.toplam)} · en yeni üstte. Dosya: ${answer.dosya}`
+      : 'Hata kaydı boş: beklenmeyen bir hata olmadı.';
+    text.textContent = body;
+    text.hidden = !answer.toplam;
+    $('ayarlar-hata-kopyala').disabled = !answer.toplam;
+    $('ayarlar-hata-temizle').disabled = !answer.toplam;
+  } catch (error) {
+    status.textContent = `Hata kaydı okunamadı: ${error.message}`;
+  }
+}
+
+function setupErrorLog() {
+  $('ayarlar-hata-kopyala').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('ayarlar-hata-metin').textContent);
+      $('ayarlar-hata-durum').textContent = 'Kayıt panoya kopyalandı.';
+    } catch {
+      // Pano izni yoksa metni seçili bırak: Ctrl+C ile kopyalanır.
+      const range = document.createRange();
+      range.selectNodeContents($('ayarlar-hata-metin'));
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      $('ayarlar-hata-durum').textContent = 'Panoya yazılamadı; metin seçildi, Ctrl+C ile kopyala.';
+    }
+  });
+  $('ayarlar-hata-klasor').addEventListener('click', () => {
+    openErrorFolder().then((answer) => { $('ayarlar-hata-durum').textContent = `Klasör açıldı: ${answer.klasor}`; })
+      .catch((error) => { $('ayarlar-hata-durum').textContent = error.message; });
+  });
+  $('ayarlar-hata-temizle').addEventListener('click', () => {
+    clearErrorLog().then(refreshErrors)
+      .catch((error) => { $('ayarlar-hata-durum').textContent = `Temizlenemedi: ${error.message}`; });
+  });
+}
+
+// G-186: Ayarlar → Yedekleme. Arayüz ayarları (tarayıcıda saklanan vela.* değerleri) yedeğe sayfadan gider,
+// geri yüklemede sayfaya yazılır ve sayfa yenilenir.
+export function savedSettings(storage = localStorage) {
+  const values = {};
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (key?.startsWith('vela.')) values[key] = storage.getItem(key);
+  }
+  return values;
+}
+
+export function applySettings(values, storage = localStorage) {
+  const old = [];
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (key?.startsWith('vela.')) old.push(key);
+  }
+  for (const key of old) storage.removeItem(key);
+  for (const [key, value] of Object.entries(values || {})) {
+    if (key.startsWith('vela.') && typeof value === 'string') storage.setItem(key, value);
+  }
+}
+
+export function backupLabel(item) {
+  const size = item.boyut >= 1_048_576 ? `${(item.boyut / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(item.boyut / 1024))} KB`;
+  return `${item.ad} · ${moment(item.zaman)} · ${size}`;
+}
+
+function confirmRestore(show) {
+  $('ayarlar-yedek-onay').hidden = !show;
+  $('ayarlar-yedek-uyari').hidden = !show;
+  $('ayarlar-yedek-geri').hidden = show;
+}
+
+let backupRequest = 0; // sadece en son isteğin cevabı listeyi yazar (önceki yavaş cevap yeni listeyi ezmesin)
+
+async function refreshBackups(select = null) {
+  const request = ++backupRequest;
+  try {
+    const answer = await fetchBackups();
+    if (request !== backupRequest) return;
+    const list = $('ayarlar-yedek-liste');
+    list.replaceChildren(...answer.yedekler.map((item) => new Option(backupLabel(item), item.ad)));
+    if (select) {
+      list.value = select;
+      confirmRestore(false); // açık onay başka yedeğe geçmesin
+    }
+    $('ayarlar-yedek-geri').disabled = !answer.yedekler.length;
+    $('ayarlar-deger-yedek').textContent = answer.yedekler.length ? `Son: ${moment(answer.yedekler[0].zaman)}` : 'Yedek yok';
+    if (!$('ayarlar-yedek-durum').textContent) $('ayarlar-yedek-durum').textContent = `Klasör: ${answer.klasor}`;
+  } catch (error) {
+    if (request === backupRequest) $('ayarlar-yedek-durum').textContent = `Yedekler okunamadı: ${error.message}`;
+  }
+}
+
+function setupBackup() {
+  const status = (text) => { $('ayarlar-yedek-durum').textContent = text; };
+  $('ayarlar-yedek-al').addEventListener('click', async () => {
+    $('ayarlar-yedek-al').disabled = true;
+    status('Yedek alınıyor…');
+    try {
+      const answer = await createBackup(savedSettings());
+      await refreshBackups(answer.ad); // önce liste: "kaydedildi" yazısı görününce yedek listede de olsun
+      status(`Yedek kaydedildi: ${answer.yol}`);
+    } catch (error) {
+      status(`Yedek alınamadı: ${error.message}`);
+    } finally {
+      $('ayarlar-yedek-al').disabled = false;
+    }
+  });
+  $('ayarlar-yedek-klasor').addEventListener('click', () => {
+    openBackupFolder().then((answer) => status(`Klasör açıldı: ${answer.klasor}`)).catch((error) => status(error.message));
+  });
+  $('ayarlar-yedek-liste').addEventListener('change', () => confirmRestore(false));
+  $('ayarlar-yedek-geri').addEventListener('click', () => {
+    if ($('ayarlar-yedek-liste').value) confirmRestore(true);
+  });
+  $('ayarlar-yedek-onay').addEventListener('click', async () => {
+    const name = $('ayarlar-yedek-liste').value;
+    $('ayarlar-yedek-onay').disabled = true;
+    status('Geri yükleniyor…');
+    try {
+      const answer = await restoreBackup(name, savedSettings());
+      applySettings(answer.ayarlar);
+      status(`Geri yüklendi. Önceki durum ${answer.onceki} olarak saklandı. Sayfa yenileniyor…`);
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (error) {
+      status(`Geri yüklenemedi: ${error.message}`);
+      confirmRestore(false);
+    } finally {
+      $('ayarlar-yedek-onay').disabled = false;
+    }
+  });
+  $('ayarlar-yedek-dosya').addEventListener('click', () => $('ayarlar-yedek-dosya-girdi').click());
+  $('ayarlar-yedek-dosya-girdi').addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const answer = await uploadBackup(file);
+      await refreshBackups(answer.ad);
+      status(`${file.name} listeye eklendi. Geri yüklemek için "Geri yükle"ye bas.`);
+    } catch (error) {
+      status(`Eklenemedi: ${error.message}`);
+    }
+  });
+}
+
 function setupTheme() {
   const select = $('ayarlar-tema');
   select.replaceChildren(...THEMES.map(([code, name]) => new Option(name, code)));
@@ -120,8 +282,18 @@ function showSection(name) {
   $('ayarlar-liste').hidden = Boolean(section);
   $('ayarlar-geri').hidden = !section;
   $('ayarlar-baslik').textContent = section ? section.dataset.baslik : 'Ayarlar';
-  if (!section) showRowValues();
+  if (!section) {
+    showRowValues();
+    showErrorCount();
+    refreshBackups();
+  }
   if (name === 'veri') refreshDataState();
+  if (name === 'hatalar') refreshErrors();
+  if (name === 'yedek') {
+    confirmRestore(false);
+    $('ayarlar-yedek-durum').textContent = '';
+    refreshBackups();
+  }
   if (name === 'hakkinda') {
     fetchVersion().then((info) => { $('ayarlar-surum').textContent = versionText(info); })
       .catch(() => { $('ayarlar-surum').textContent = 'Vela · sürüm bilinmiyor'; });
@@ -132,6 +304,8 @@ export function setupSettings() {
   setupTheme();
   setupLanguage();
   setupClock();
+  setupErrorLog();
+  setupBackup();
   $('ayarlar').addEventListener('click', () => {
     showExit();
     showSection(null);
