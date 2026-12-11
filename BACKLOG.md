@@ -302,6 +302,23 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/strategies/templates.py`, `src/vela/web/builder_api.py`, `src/vela/web/static/{index.html,css/app.css,js/api.js,js/strategy.js,js/strategy-builder.js}`, testler
 
 **Kapsam dışı:** Kısa yönlü şablonlar; kural kurucunun değişmesi; ilk açılış rehberi (G-201).
+## [x] G-173: Nedensellik ortak neden kontrolü (Yağız 11.12)
+
+**Hedef:** Bir zincir için "bunu aslında ortak bir üçüncü neden mi üretiyor?" sorusu ölçülsün: adayın sert günleri çıkarılınca bağ sürüyor mu; adayları istenirse Gemini önersin (sonuç görmeden).
+
+**Bitme şartı (test):** (`tests/test_causal_confound.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- Ortak şokun ürettiği sahte zincirde hüküm "ortak neden olabilir"; gerçek zincir ilgisiz adayla "ilişki sürüyor"
+- Sadece olay azaldığı için "ortak neden" denmez: fark temiz olaylarda en az yarı kalırsa "ilişki sürüyor"; yarıdan çok düşer ve adaylı olaylarda yol anlamlı sıksa (Fisher, α / (k+1)) "ortak neden olabilir", değilse "belirsiz"; hepsi birlikte de ayrıca ölçülür
+- Seyrek değişen seri her günü sert saymaz; 7'den fazla aday ölçülmez ve bildirilir
+- Olay 30'dan azsa "yetersiz"; zincir anlamlı değilse "zincir anlamlı değil"
+- Aday bayrağı sadece o gün ve önceki gün hareketinden (ileriye bakmaz); `run_chain(exclude=…)` taban oranı değiştirmez
+- Varsayılan adaylar (S&P 500, VIX, DXY, ABD 10Y) tabloda olan ve zincirde olmayanlar
+- Gemini önerisi listedeki sütunlarla, en çok 3, gerekçeli; istemde sonuç yok; kontrol deneme kaydına girmez
+- `POST /api/causal/confound` bulma ve doğrulama dönemini ayrı döndürür; zincir sekmesinde "Ortak nedeni kontrol et" düğmesi
+
+**Dokunulacak dosyalar:** `src/vela/causal/{confound.py (yeni),chain.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/api.js,js/causal.js}`, testler
+
+**Kapsam dışı:** Ortak nedenin zincire eklenmesi ya da tarifin değiştirilmesi; kısmi korelasyon / regresyon modelleri.
 ## [x] G-171: İleri test karnesi (Yağız 11.12)
 
 **Hedef:** İleri test sayfasının üstünde kağıt işlemlerin, GitHub'daki sabit stratejilerin ve nedensellik zincirlerinin gerçek zamanlı sonucu tek tabloda, belirsizliğiyle görünsün (Faz 6: "en az 3–6 ay" kanıt).

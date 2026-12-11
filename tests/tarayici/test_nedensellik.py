@@ -71,6 +71,11 @@ def test_causal_page_chain_gemini_sharp_and_records(app):
     app.page.wait_for_selector("#nd-ters-sonuc .nd-kart")
     assert "koptu" in app.page.inner_text("#nd-ters-sonuc")
 
+    app.page.click("#nd-ortak")  # G-173: ortak neden kontrolü (sahte tabloda varsayılan aday yok)
+    app.page.wait_for_selector("#nd-ortak-sonuc .nd-kart")
+    confounders = app.page.inner_text("#nd-ortak-sonuc").lower()  # başlıklar CSS ile büyük harf
+    assert "2000–2017 (bulma)" in confounders and "2018– (doğrulama)" in confounders and "aday yok" in confounders
+
     app.page.click("#nedensellik .alt-sekme[data-bolum='gemini']")
     assert app.page.is_visible("#nd-soru") and app.page.is_hidden("#nd-test")
     app.page.fill("#nd-soru", "Petrol sektörleri nasıl etkiler?")
