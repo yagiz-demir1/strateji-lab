@@ -268,3 +268,120 @@ def test_cache_from_before_source_field_is_refreshed(tmp_path):
     assert source.calls == 1 and result["source"] == "Yahoo"
     fundamentals.get_financials("AAPL", source=source, cache_dir=tmp_path)
     assert source.calls == 1  # yeni kayıt önbellekten
+
+
+# ---------- G-203: ek oranlar, son 4 çeyrek (TTM) ve büyüme ----------
+
+QUARTERS = ["2024-09-30", "2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30"]
+
+
+def full_source(**overrides):
+    """Yıllık 2023–2024 ve 5 art arda çeyrek; FAVÖK ve nakit dahil bütün kalemler."""
+    data = {
+        "income_annual": table({
+            "Total Revenue": [200.0, 160.0], "Gross Profit": [80.0, 60.0], "EBITDA": [50.0, 40.0],
+            "Operating Income": [40.0, 30.0], "Net Income": [30.0, 20.0]}, YEARS[:2]),
+        "balance_annual": table({
+            "Stockholders Equity": [150.0, 120.0], "Total Debt": [60.0, 50.0],
+            "Cash And Cash Equivalents": [20.0, 25.0]}, YEARS[:2]),
+        "cashflow_annual": table({"Free Cash Flow": [25.0, 15.0]}, YEARS[:2]),
+        "income_quarterly": table({
+            "Total Revenue": [40.0, 50.0, 55.0, 60.0, 65.0], "Gross Profit": [16.0, 20.0, 22.0, 24.0, 26.0],
+            "EBITDA": [10.0, 12.0, 13.0, 14.0, 15.0], "Operating Income": [8.0, 10.0, 11.0, 12.0, 13.0],
+            "Net Income": [5.0, 7.0, 8.0, 9.0, 10.0]}, QUARTERS),
+        "balance_quarterly": table({
+            "Stockholders Equity": [130.0, 150.0, 155.0, 160.0, 170.0], "Total Debt": [55.0, 60.0, 62.0, 64.0, 68.0],
+            "Cash And Cash Equivalents": [22.0, 20.0, 18.0, 19.0, 14.0]}, QUARTERS),
+        "cashflow_quarterly": table({"Free Cash Flow": [4.0, 6.0, 7.0, 8.0, 9.0]}, QUARTERS),
+        "info": {"marketCap": 500.0, "financialCurrency": "USD"},
+    }
+    data.update(overrides)
+    return lambda symbol: data
+
+
+def test_annual_extra_ratios_and_growth(tmp_path):
+    stats = fundamentals.get_financials("AAPL", source=full_source(), cache_dir=tmp_path)["stats"]
+    assert stats["gross_margin"] == pytest.approx(80 / 200)
+    assert stats["ebitda_margin"] == pytest.approx(50 / 200)
+    assert stats["operating_margin"] == pytest.approx(40 / 200)
+    assert stats["net_margin"] == pytest.approx(30 / 200)
+    assert stats["roe"] == pytest.approx(30 / 150)
+    assert stats["net_debt_to_ebitda"] == pytest.approx((60 - 20) / 50)
+    assert stats["fcf_yield"] == pytest.approx(25 / 500)
+    assert stats["ev_to_ebitda"] == pytest.approx((500 + 60 - 20) / 50)
+    assert stats["revenue_growth"] == pytest.approx(200 / 160 - 1)
+    assert stats["net_income_growth"] == pytest.approx(30 / 20 - 1)
+    # Kaynak F/K vermezse piyasa değeri / net kâr.
+    assert stats["pe"] == pytest.approx(500 / 30)
+
+
+def test_stats_basis_names_the_period(tmp_path):
+    annual = fundamentals.get_financials("AAPL", source=full_source(), cache_dir=tmp_path)
+    assert annual["stats_basis"] == {"kind": "annual", "from": "2024", "to": "2024"}
+    quarterly = fundamentals.get_financials("AAPL", period="quarterly", source=full_source(), cache_dir=tmp_path)
+    assert quarterly["stats_basis"] == {"kind": "ttm", "from": "2024 Ç4", "to": "2025 Ç3"}
+
+
+def test_quarterly_ratios_use_the_last_four_quarters(tmp_path):
+    stats = fundamentals.get_financials("AAPL", period="quarterly", source=full_source(),
+                                        cache_dir=tmp_path)["stats"]
+    revenue, net, ebitda, fcf = 50 + 55 + 60 + 65, 7 + 8 + 9 + 10, 12 + 13 + 14 + 15, 6 + 7 + 8 + 9
+    assert stats["net_margin"] == pytest.approx(net / revenue)
+    assert stats["gross_margin"] == pytest.approx((20 + 22 + 24 + 26) / revenue)
+    assert stats["roe"] == pytest.approx(net / 170)  # bilanço: son çeyrek
+    assert stats["debt_to_equity"] == pytest.approx(68 / 170)
+    assert stats["net_debt_to_ebitda"] == pytest.approx((68 - 14) / ebitda)
+    assert stats["fcf_yield"] == pytest.approx(fcf / 500)
+    assert stats["pe"] == pytest.approx(500 / net)
+    # Büyüme: son çeyrek, geçen yılın aynı çeyreğine göre (2025 Ç3 / 2024 Ç3).
+    assert stats["revenue_growth"] == pytest.approx(65 / 40 - 1)
+    assert stats["net_income_growth"] == pytest.approx(10 / 5 - 1)
+
+
+def test_quarterly_ratios_need_four_consecutive_quarters(tmp_path):
+    """Arada eksik çeyrek varsa son 4 çeyrek toplamı yapılmaz: oranlar boş, dayanak yok."""
+    gap = ["2024-06-30", "2025-03-31", "2025-06-30", "2025-09-30"]
+    source = full_source(
+        income_quarterly=table({"Total Revenue": [1.0, 2.0, 3.0, 4.0], "Net Income": [1.0, 1.0, 1.0, 1.0]}, gap),
+        balance_quarterly=table({"Stockholders Equity": [9.0, 9.0, 9.0, 9.0]}, gap),
+        cashflow_quarterly=table({"Free Cash Flow": [1.0, 1.0, 1.0, 1.0]}, gap))
+    result = fundamentals.get_financials("AAPL", period="quarterly", source=source, cache_dir=tmp_path)
+    assert result["stats"]["net_margin"] is None
+    assert result["stats"]["roe"] is None
+    assert result["stats_basis"] is None
+    # Piyasa oranları (kaynaktan gelen) yine görünür.
+    assert result["stats"]["market_cap"] == 500.0
+
+
+def test_growth_series_per_column(tmp_path):
+    annual = fundamentals.get_financials("AAPL", source=full_source(), cache_dir=tmp_path)
+    assert annual["columns"] == ["2023", "2024"]
+    assert annual["growth"]["revenue"] == [None, pytest.approx(0.25)]
+    quarterly = fundamentals.get_financials("AAPL", period="quarterly", source=full_source(), cache_dir=tmp_path)
+    # Çeyreklikte geçen yılın aynı çeyreğiyle: sadece 2025 Ç3'ün karşılığı (2024 Ç3) var.
+    assert quarterly["growth"]["net_income"] == [None, None, None, None, pytest.approx(1.0)]
+
+
+def test_growth_from_a_loss_is_not_a_percentage(tmp_path):
+    """Zarardan kâra geçişte yüzde değişim anlamsız: boş kalır."""
+    income = table({"Total Revenue": [200.0, 160.0], "Net Income": [30.0, -10.0]}, YEARS[:2])
+    stats = fundamentals.get_financials("AAPL", source=full_source(income_annual=income), cache_dir=tmp_path)["stats"]
+    assert stats["net_income_growth"] is None
+    assert stats["revenue_growth"] == pytest.approx(0.25)
+
+
+def test_negative_ebitda_gives_no_multiple(tmp_path):
+    income = table({"Total Revenue": [200.0, 160.0], "EBITDA": [-5.0, 4.0], "Net Income": [-8.0, 2.0]}, YEARS[:2])
+    stats = fundamentals.get_financials("AAPL", source=full_source(income_annual=income), cache_dir=tmp_path)["stats"]
+    assert stats["ev_to_ebitda"] is None
+    assert stats["net_debt_to_ebitda"] is None
+    assert stats["pe"] is None  # zararda F/K yok
+    assert stats["ebitda_margin"] == pytest.approx(-5 / 200)
+
+
+def test_cache_without_new_fields_is_refreshed(tmp_path):
+    import json
+    (tmp_path / "AAPL_annual.json").write_text(json.dumps({"symbol": "AAPL", "source": "Yahoo", "stats": {}}),
+                                               encoding="utf-8")
+    result = fundamentals.get_financials("AAPL", source=full_source(), cache_dir=tmp_path)
+    assert "growth" in result
