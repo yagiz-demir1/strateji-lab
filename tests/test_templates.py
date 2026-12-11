@@ -1,4 +1,7 @@
-"""G-129: hazır stratejiler; her şablon yerleşik stratejiyle aynı pozisyonları verir (varsayılan parametrelerle)."""
+"""G-129: hazır stratejiler; ilk beş şablon yerleşik stratejiyle aynı pozisyonları verir (varsayılan parametrelerle).
+
+G-200: 13 şablon, gruplar, parametre tanımları ve kod yazmadan parametre değiştirme (`render_code`).
+"""
 
 import numpy as np
 import pandas as pd
@@ -8,7 +11,7 @@ import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayda gire
 from vela.forward.journal import DEFAULT_PARAMS
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.strategies.sandbox import check_code
-from vela.strategies.templates import TEMPLATES, template_list
+from vela.strategies.templates import GROUPS, TEMPLATES, render_code, template_list
 from vela.ui.params import build_strategy
 
 BUILTIN = {  # şablon → yerleşik strateji adı
@@ -32,12 +35,12 @@ def prices():
 
 def test_keys_are_unique_and_every_builtin_has_a_template():
     keys = [item["key"] for item in TEMPLATES]
-    assert len(set(keys)) == len(keys) == 5
-    assert set(BUILTIN) == set(keys)
+    assert len(set(keys)) == len(keys) == 13
+    assert set(BUILTIN) <= set(keys)
     assert all(item["title"] and item["description"] and item["code"] for item in template_list())
 
 
-@pytest.mark.parametrize("item", TEMPLATES, ids=[item["key"] for item in TEMPLATES])
+@pytest.mark.parametrize("item", [t for t in TEMPLATES if t["key"] in BUILTIN], ids=list(BUILTIN))
 def test_template_matches_the_builtin_strategy(item, prices):
     check_code(item["code"])
     strategy = compile_strategy(item["code"])
@@ -47,3 +50,58 @@ def test_template_matches_the_builtin_strategy(item, prices):
     assert got.sum() > 0  # örnek veride en az bir gün içeride
     np.testing.assert_array_equal(got.to_numpy(), expected.to_numpy())
     assert lookahead_dates(strategy, prices) == []
+
+
+# --- G-200 ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("item", TEMPLATES, ids=[item["key"] for item in TEMPLATES])
+def test_every_template_runs_without_lookahead_and_declares_its_params(item, prices):
+    assert item["group"] in GROUPS
+    assert item["how"] and item["weak"]  # nasıl çalışır, nerede zorlanır
+    check_code(item["code"])
+    strategy = compile_strategy(item["code"])
+    assert strategy.name and strategy.direction == "uzun"
+    # Formdaki parametreler koddaki sözlükle aynı (ad, sıra ve varsayılan değer).
+    assert {p["key"]: p["default"] for p in item["params"]} == strategy.params
+    assert list(strategy.params) == [p["key"] for p in item["params"]]
+    for p in item["params"]:
+        assert p["label"] and p["min"] <= p["default"] <= p["max"]
+    got = strategy.positions(prices)
+    assert 0 < got.sum() < len(got)  # örnek veride hem içeride hem nakitte gün var
+    assert lookahead_dates(strategy, prices) == []
+
+
+@pytest.mark.parametrize("item", TEMPLATES, ids=[item["key"] for item in TEMPLATES])
+def test_render_code_writes_new_values_into_the_code(item, prices):
+    values = {}
+    for p in item["params"]:  # her parametre varsayılandan farklı, sınırların içinde
+        value = p["min"] if p["default"] != p["min"] else p["max"]
+        values[p["key"]] = value
+    code = render_code(item["key"], values)
+    check_code(code)
+    strategy = compile_strategy(code)
+    assert strategy.params == values
+    assert all(isinstance(strategy.params[p["key"]], type(p["default"])) for p in item["params"])
+    strategy.positions(prices)  # çalışır
+    # Boş değer: varsayılan kalır.
+    assert compile_strategy(render_code(item["key"], {})).params == compile_strategy(item["code"]).params
+
+
+def test_render_code_rejects_bad_values():
+    with pytest.raises(ValueError, match="Bilinmeyen hazır strateji"):
+        render_code("yok", {})
+    with pytest.raises(ValueError, match="en az 2"):
+        render_code("ortalama-kesisimi", {"hizli": 1})
+    with pytest.raises(ValueError, match="Bilinmeyen parametre"):
+        render_code("ortalama-kesisimi", {"zzz": 3})
+    with pytest.raises(ValueError, match="Kısa ortalama"):  # kısa ortalama uzundan kısa olmalı
+        render_code("ortalama-kesisimi", {"hizli": 200, "yavas": 50})
+    # Tam sayı parametresine kesirli sayı yuvarlanır.
+    assert compile_strategy(render_code("rsi-donusu", {"pencere": 9.6})).params["pencere"] == 10
+
+
+def test_texts_do_not_read_as_investment_advice():
+    for item in TEMPLATES:
+        text = " ".join([item["title"], item["description"], item["how"], item["weak"]]).lower()
+        for word in ("tavsiye", "garanti", "kazandırır", "al sinyali", "sat sinyali"):
+            assert word not in text, (item["key"], word)
