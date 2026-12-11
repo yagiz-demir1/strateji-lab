@@ -5,7 +5,6 @@ Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değ
 Streamlit sayfası testi 29.11 akşamı çıkarıldı: yeni arayüz web uygulaması (KARARLAR, yeni hedef).
 """
 
-import json
 
 import pandas as pd
 import pytest
@@ -49,30 +48,3 @@ def test_trade_list_direction_flip_and_short_return():
     assert workshop.trade_list(prices, pd.Series(0, index=prices.index)).empty
 
 
-def test_save_and_load_cards(card_dir):
-    path = workshop.save_card("rsi_dip", "rsi(close, 14) < 30", "rsi(close, 14) > 50", "uzun", "Aşırı satımdan dönüş")
-    assert path == card_dir / "rsi_dip.json"
-    assert json.loads(path.read_text(encoding="utf-8")) == {
-        "name": "rsi_dip", "giris": "rsi(close, 14) < 30", "cikis": "rsi(close, 14) > 50", "yon": "uzun",
-        "hypothesis": "Aşırı satımdan dönüş"}
-    cards = workshop.load_cards()
-    assert [c["name"] for c in cards] == ["rsi_dip"]
-    assert cards[0]["giris"] == "rsi(close, 14) < 30"
-
-
-@pytest.mark.parametrize("bad", [
-    {"name": "rsi_dip"},                       # aynı ad (aşağıda önce kaydediliyor)
-    {"name": "bozuk", "giris": "close[0] > 1"},
-    {"name": "", },
-    {"name": "../disari"},
-    {"name": "a/b"},
-    {"name": "yon", "yon": "yukari"},
-])
-def test_invalid_cards_raise_and_do_not_overwrite(bad, card_dir):
-    workshop.save_card("rsi_dip", "rsi(close, 14) < 30", "rsi(close, 14) > 50", "uzun", "ilk")
-    args = {"name": "x", "giris": "rsi(close, 14) < 30", "cikis": "rsi(close, 14) > 50", "yon": "uzun",
-            "hypothesis": "h", **bad}
-    with pytest.raises(ValueError):
-        workshop.save_card(args["name"], args["giris"], args["cikis"], args["yon"], args["hypothesis"])
-    assert json.loads((card_dir / "rsi_dip.json").read_text(encoding="utf-8"))["hypothesis"] == "ilk"
-    assert sorted(p.name for p in card_dir.iterdir()) == ["rsi_dip.json"]

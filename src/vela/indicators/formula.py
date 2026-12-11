@@ -5,8 +5,6 @@ tanımlamasını sağlar. Formüller geleceğe bakamaz ve sadece izinli işlemle
 """
 
 import ast
-import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -297,40 +295,3 @@ def evaluate(formula_or_text: str | Formula, prices: pd.DataFrame) -> pd.Series:
     return res
 
 
-def load_formula_indicators(directory: str | Path | None = None) -> list[str]:
-    """JSON dosyalarından formül göstergelerini yükler ve kaydeder."""
-    if directory is None:
-        # VELA_GOSTERGE_DIR, yoksa depo kökündeki veri/gostergeler (çalışma klasöründen bağımsız).
-        directory = os.environ.get("VELA_GOSTERGE_DIR") or _REPO_ROOT / "veri" / "gostergeler"
-    directory = Path(directory)
-
-    if not directory.exists() or not directory.is_dir():
-        return []
-
-    loaded: list[str] = []
-    for path in sorted(directory.glob("*.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        name = data["name"]
-        formula_str = data["formula"]
-        display = data.get("display", "panel")
-        levels = tuple(data.get("levels", []))
-        parsed_form = parse_formula(formula_str)
-
-        def _make_func(form):
-            def _func(prices: pd.DataFrame, **params):
-                return pd.DataFrame({"deger": evaluate(form, prices)})
-            return _func
-
-        registry.register(
-            registry.IndicatorDef(
-                name=name,
-                func=_make_func(parsed_form),
-                param_specs={},
-                outputs=["deger"],
-                display=display,
-                levels=levels,
-                title=data.get("title", name),
-            )
-        )
-        loaded.append(name)
-    return loaded

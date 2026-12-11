@@ -5,7 +5,7 @@ Bir kural "sol taraf, işlem, sağ taraf" biçimindedir; örnek: "rsi(14) < 30" 
 olduğu gün 0 olur; arada önceki pozisyon korunur (G-013'teki threshold_positions mantığı).
 """
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -40,23 +40,6 @@ class Rule:
     left: IndicatorSpec
     op: str
     right: "IndicatorSpec | float"
-
-
-def spec_from_period(name: str, period: int) -> IndicatorSpec:
-    """Arayüzdeki tek "periyot" kutusundan gösterge tanımı kurar.
-
-    close parametresizdir; macd varsayılan 12/26/9 kullanır; stochastic için periyot %K penceresidir.
-    """
-    if name == "close":
-        return IndicatorSpec("close")
-    if name == "macd":
-        return IndicatorSpec("macd")
-    if name == "stochastic":
-        return IndicatorSpec("stochastic", {"k": int(period), "d": 3})
-
-    if "window" in indicator_registry.get(name).param_specs:
-        return IndicatorSpec(name, {"window": int(period)})
-    return IndicatorSpec(name)
 
 
 def indicator_series(prices: pd.DataFrame, spec: IndicatorSpec) -> pd.Series:
@@ -100,6 +83,3 @@ def rule_positions(prices: pd.DataFrame, entry: Rule, exit: Rule) -> pd.Series:
     return positions
 
 
-def rule_to_dict(rule: Rule) -> dict:
-    """Kuralı deneme kaydı için JSON'a çevrilebilir sözlüğe dönüştürür."""
-    return asdict(rule)

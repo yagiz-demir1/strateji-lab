@@ -299,6 +299,18 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/forward/scorecard.py` (yeni), `src/vela/web/scorecard_api.py` (yeni), `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/api.js,js/forward.js,js/paper.js,js/scorecard.js}`, testler
 
 **Kapsam dışı:** `causal/*` dosyaları (nedensellik YZ karnesi G-169 ayrı); backtestle tutarlılık (kağıt ayrıntısında zaten var); karneyi dışa aktarma.
+## [x] G-180: Kullanılmayan kodu silmek ve ad kopyalarını birleştirmek (Yağız 11.12)
+
+**Hedef:** Uygulamanın, iş akışlarının ve betiklerin hiç kullanmadığı, sadece kendi testlerinin çağırdığı kod silinsin; aynı işi yapan kopyalar tek fonksiyonda toplansın. Ekranda hiçbir şey değişmez.
+
+**Bitme şartı (test):** (`tests/test_olu_kod.py`, `tests/test_symbols.py`)
+- Her `src/vela` modülüne bir giriş noktasından (`vela.web`, iş akışlarının `python -m` modülleri, `.github` betikleri…) ulaşılır
+- En üst düzeydeki her fonksiyon/sınıf `src/` kodunda ya da iş akışı/betiklerde kullanılır; istisnalar `IZINLI`'de nedeniyle
+- `display_name`: listedeki ad, listede yoksa sembolün kendisi
+
+**Dokunulacak dosyalar:** `src/vela/{validation/sweep.py (silinir),validation/walkforward.py,ui/workshop.py,ui/watchlists.py,forward/paper.py,indicators/formula.py,strategies/rules.py,strategies/builtin.py,engine/portfolio.py,data/macro.py,data/symbols.py,web/batch_api.py,web/status_api.py,web/forward_api.py}`, silinen kodun testleri, `tests/test_olu_kod.py` (yeni)
+
+**Kapsam dışı:** Nedensellik (`causal/*`), veri hattı, gece hazırlığı, arşivler, iş akışları; `ui/compare.py` (gerçek veri iş akışı kullanıyor).
 ## [x] G-168: Gemini nedensellik önerisinde geri bildirim ve zorunlu JSON (Yağız 11.12)
 
 **Hedef:** Gemini önceki turlarda neden reddedildiğini, hangi önerinin örneği yetersiz kaldığını ve hangi konuların zaten denendiğini görsün; cevabı JSON şemasıyla istensin. Boşa giden çağrı ve bozuk cevap azalsın.
