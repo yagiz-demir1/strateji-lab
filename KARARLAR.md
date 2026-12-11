@@ -1117,3 +1117,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 
 - **Bulgu:** yfinance 1.8 `download([çok sembol])` her sembol için ayrı istek atıyor (iş parçacığıyla); istek sayısı azalmaz, program zaten 6 işçiyle aynı anda indiriyor. İstek sayısını gerçekten azaltan yol vela-veri'nin hazır dosyası (uygulamaya token gerekir; sunucu adımına bırakıldı).
 - **Bulgu:** GitHub zamanlayıcısı vela'daki 10 dakikalık tetikleyiciyi de atlıyor (10.12'de ~23 saatte 1 çalışma). Yağız'a dış zamanlayıcı (cron-job.org → `veri-tetik.yml` `workflow_dispatch`, sadece vela'da Actions izinli ayrı token) kurulumu verildi; kod değişmedi.
+
+## 2026-12-11 · Zaman damgalı kur/faiz/emtia arşivi silindi (G-054 kaldırıldı)
+
+- **Karar (Yağız, karar kartı):** `vela/archive`, `tests/test_archive.py` ve hafta içi çalışan `arsiv.yml` silindi. `kayit/arsiv` dalındaki toplanmış dosyalar silinmedi.
+- **Neden:** Arşiv hiçbir ekranda ya da hesapta kullanılmıyordu. 7 seri (USDTRY, EURUSD, EURTRY, Brent, altın, ABD 10 yıl, VIX) gece veri hazırlığında zaten var. Piyasa fiyatları sonradan pek değişmez; değişen kısım çoğunlukla temettü/bölünme düzeltmesi, bunu da veri sağlığı ekranı yakalıyor.
+- **Yan etki:** `model-olcum.yml`'den G-054 seçeneği kaldırıldı (kabul testi silindi).

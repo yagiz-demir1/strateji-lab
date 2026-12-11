@@ -78,7 +78,7 @@ def test_package_setup_is_in_one_shared_step_with_pip_cache():
         if "uses: ./.github/actions/kurulum" in text:
             users.append(workflow.name)
             assert text.index("actions/checkout") < text.index("./.github/actions/kurulum"), workflow.name
-    assert {"test.yml", "ajan.yml", "arsiv.yml", "ileri-gunluk.yml"} <= set(users)
+    assert {"test.yml", "ajan.yml", "makro-veri.yml", "ileri-gunluk.yml"} <= set(users)
 
 
 def test_agent_is_paused_and_only_starts_by_hand():
