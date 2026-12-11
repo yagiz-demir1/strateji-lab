@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from vela.engine.portfolio import align_closes, equal_weight, run_portfolio, strategy_weights
+from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 
 
 def test_align_closes_union_and_ffill():
@@ -71,46 +71,3 @@ def test_equal_weight_logic():
     np.testing.assert_allclose(w.iloc[1].to_numpy(), [0.5, 0.5])
 
 
-def test_strategy_weights_integration():
-    """Kayıtlı strateji üzerinden ağırlık üretimi."""
-
-    idx = pd.to_datetime(["2025-01-01", "2025-01-02"])
-    # Sabit OHLCV tabloları
-    df_a = pd.DataFrame(
-        {"open": 100, "high": 100, "low": 100, "close": [100, 110], "volume": 1},
-        index=idx,
-    )
-    df_b = pd.DataFrame(
-        {"open": 100, "high": 100, "low": 100, "close": [100, 90], "volume": 1},
-        index=idx,
-    )
-
-    # Varlık sayısı = 2. Ağırlıklar strateji pozisyonu / 2 olmalı.
-    weights = strategy_weights(
-        {"A": df_a, "B": df_b}, "ma_crossover", {"fast": 1, "slow": 2}
-    )
-    assert weights.shape == (2, 2)
-    assert (weights <= 0.5).all().all()
-
-
-def test_strategy_position_is_kept_on_the_assets_holiday():
-    """Claude incelemesi: varlığın tatil gününde (diğer piyasa açık) pozisyon 0'a düşmemeli; düşerse pozisyondan çıkıp
-    ertesi gün yeniden girilir (iki kez maliyet) ve ertesi günün getirisi kaçar."""
-    from vela.strategies import registry
-    from vela.strategies.registry import StrategyDef
-
-    days = pd.bdate_range("2024-01-01", periods=4)
-    a = pd.DataFrame({"close": [10.0, 11.0, 12.0, 13.0]}, index=days)
-    b = pd.DataFrame({"close": [20.0, 21.0, 22.0]}, index=days.delete(2))  # b'nin 3. gün tatili
-    name = "hep_uzun_g059_test"
-    registry.register(StrategyDef(name=name, func=lambda prices, **_: pd.Series(1.0, index=prices.index)))
-    try:
-        weights = strategy_weights({"a": a, "b": b}, name)
-    finally:
-        registry._REGISTRY.pop(name, None)
-    assert list(weights.index) == list(days)
-    assert weights["b"].tolist() == [0.5, 0.5, 0.5, 0.5]
-    closes = align_closes({"a": a, "b": b})
-    result = run_portfolio(closes, weights, cost_bps=10)
-    # Sadece 0. gündeki giriş maliyeti var (tatilde çıkış-giriş yok).
-    assert result["equity"].iloc[0] == pytest.approx(1 - 0.001)

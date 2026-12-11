@@ -75,6 +75,3 @@ def delete_watchlist(name: str) -> None:
         _write_user_lists(lists)
 
 
-def grid_layout(n: int, columns: int = 3) -> list[list[int]]:
-    """n grafiğin satır/sütun yerleşimi: grid_layout(7, 3) → [[0, 1, 2], [3, 4, 5], [6]]."""
-    return [list(range(start, min(start + columns, n))) for start in range(0, n, columns)]

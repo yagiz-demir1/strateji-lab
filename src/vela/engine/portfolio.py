@@ -2,7 +2,6 @@
 
 import numpy as np
 import pandas as pd
-from vela.strategies import registry
 
 
 def align_closes(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
@@ -110,26 +109,3 @@ def equal_weight(closes: pd.DataFrame) -> pd.DataFrame:
     return weights
 
 
-def strategy_weights(
-    frames: dict[str, pd.DataFrame], strategy: str, params: dict | None = None
-) -> pd.DataFrame:
-    """Kayıtlı stratejiyi her varlıkta çalıştırır ve varlık sayısına bölerek ağırlıkları döndürür."""
-    if params is None:
-        params = {}
-
-    s_def = registry.get(strategy)
-    n = len(frames)
-    if n == 0:
-        return pd.DataFrame()
-
-    positions = {}
-    for name, frame in frames.items():
-        # Her varlık için strateji pozisyonu (-1...1) hesaplanır
-        pos = s_def.func(frame, **params)
-        positions[name] = pos
-
-    # Bütün varlıkları birleştirip varlık sayısına böler (eşit sermaye dağılımı).
-    # Varlığın tatil gününde (başka piyasa açık) pozisyon korunur (ileri doldurma); yoksa pozisyondan çıkıp ertesi gün
-    # yeniden girilir: iki kez maliyet ve kaçan getiri (Claude incelemesi). İlk verisinden önce pozisyon 0.
-    df = pd.DataFrame(positions).sort_index()
-    return df.ffill().fillna(0.0) / n
