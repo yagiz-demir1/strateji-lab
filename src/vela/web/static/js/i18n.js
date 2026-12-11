@@ -9,21 +9,25 @@
 //   - `scoped`: aynı Türkçe kelime yerine göre farklı çevrilecekse, CSS seçici → { metin: çeviri } (ör. tema "Açık" =
 //     Light, alarmda "Açık" = On). Öğe seçicinin içindeyse önce buraya bakılır.
 //   - `patterns`: "{}" yerine değişken olan metinler; çeviride {1}, {2}… sırasıyla yerleşir. Değişken parça da
-//     sözlükte varsa o da çevrilir (ör. "Durum: {}" + "Açık" → "Status: Open").
+//     sözlükte varsa o da çevrilir (ör. "Durum: {}" + "Açık" → "Status: Open"). " · " ile ayrılmış satırların
+//     her parçası ayrı çevrilir.
 // `translate="no"` olan öğelerin içine (şirket adları, haber başlıkları, kullanıcının yazdığı kod) dokunulmaz.
 // Sözlükte olmayan metin Türkçe kalır; `tests/test_ceviri.py` index.html'deki her metnin sözlükte olduğunu denetler.
 
 const KEY = 'vela.dil';
 export const LANGUAGES = [['tr', 'Türkçe'], ['en', 'English']];
+// Dil seçmemiş kullanıcının dili (Yağız 11.12: ileride English olabilir). Değişirse index.html'deki küçük betikteki
+// aynı değer de değişir (tests/test_ceviri.py ikisinin aynı olduğunu denetler).
+export const DEFAULT_LANGUAGE = 'tr';
 const ATTRIBUTES = ['title', 'placeholder', 'aria-label', 'alt', 'label'];
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'KBD', 'SAMP']);
 
 function stored() {
   try {
     const value = localStorage.getItem(KEY);
-    return LANGUAGES.some(([code]) => code === value) ? value : 'tr';
+    return LANGUAGES.some(([code]) => code === value) ? value : DEFAULT_LANGUAGE;
   } catch {
-    return 'tr';
+    return DEFAULT_LANGUAGE;
   }
 }
 
@@ -46,9 +50,13 @@ const cache = new Map();
 const normalize = (text) => text.replace(/\s+/g, ' ').trim();
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// "{}": herhangi bir parça; "{n}": sayıyla başlayan parça (ör. "Hacim {n}" gösterge adı "Hacim Ağırlıklı…"yı yakalamasın).
 function compile(turkish, english) {
-  const parts = normalize(turkish).split('{}');
-  const regex = new RegExp(`^${parts.map(escapeRegex).join('(.+?)')}$`, 's');
+  const text = normalize(turkish);
+  const parts = text.split(/\{n?\}/);
+  const slots = text.match(/\{n?\}/g) || [];
+  const regex = new RegExp(`^${parts.map((part, i) => escapeRegex(part)
+    + (i < slots.length ? (slots[i] === '{n}' ? '([-+−–]?[\\d%].*?)' : '(.+?)') : '')).join('')}$`, 's');
   const needle = parts.reduce((longest, part) => (part.length > longest.length ? part : longest), '');
   return { regex, needle, english, size: parts.join('').length };
 }
@@ -79,7 +87,7 @@ export function t(text, depth = 0, maps = []) {
   let result;
   for (const entries of maps) if (result === undefined) result = entries.get(key);
   if (result === undefined) result = exact.get(key);
-  if (result === undefined && depth < 3) {
+  if (result === undefined && depth < 6) {
     for (const pattern of patterns) {
       if (pattern.needle && !key.includes(pattern.needle)) continue;
       const match = pattern.regex.exec(key);
@@ -87,6 +95,12 @@ export function t(text, depth = 0, maps = []) {
       result = pattern.english.replace(/\{(\d+)\}/g, (_, n) => t(match[Number(n)] ?? '', depth + 1, maps));
       break;
     }
+  }
+  // "A · B · C" gibi parçalı satırlar (başlıklar, özetler): bütünü sözlükte yoksa her parça ayrı çevrilir.
+  if (result === undefined && key.includes(' · ')) {
+    const parts = key.split(' · ');
+    const translated = parts.map((part) => t(part, depth + 1, maps));
+    if (translated.some((part, i) => part !== parts[i])) result = translated.join(' · ');
   }
   if (cached && depth === 0) {
     if (cache.size > 5000) cache.clear(); // değişen sayılı metinler (ör. tuvaldeki ölçüm) birikmesin

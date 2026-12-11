@@ -160,6 +160,8 @@ export const postStrategySweep = (payload) => sendJson('POST', '/api/strategy/sw
 
 // G-129: hazır stratejiler ve kural kurucu (kod üretir, çalıştırmaz).
 export const fetchStrategyTemplates = () => getJson('/api/strategy/templates');
+// G-200: hazır stratejinin kodu, formdaki parametrelerle.
+export const postTemplateCode = (key, params) => sendJson('POST', '/api/strategy/template-code', { key, params });
 export const postRulesCode = (body) => sendJson('POST', '/api/strategy/rules-code', body);
 
 // G-130: stratejinin bugünkü durumu (listedeki her sembolde; deneme sayılmaz).
@@ -181,6 +183,15 @@ export function fetchVersion() {
 export const checkForUpdate = () => getJson('/api/guncelleme'); // 10.12: Ayarlar → Hakkında
 export const fetchDataRefresh = () => getJson('/api/veri-guncelleme'); // 10.12: Ayarlar → Veri
 export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
+// G-185: Ayarlar → Hata kaydı
+export const fetchErrorLog = () => getJson('/api/hatalar?limit=1');
+export async function fetchErrorText() {
+  const response = await fetch('/api/hatalar/metin');
+  if (!response.ok) throw new Error(`Sunucu hatası (${response.status})`);
+  return response.text();
+}
+export const clearErrorLog = () => sendJson('DELETE', '/api/hatalar');
+export const openErrorFolder = () => sendJson('POST', '/api/hatalar/klasor');
 
 // 06.12: alarmlar (G-133 kaydı; kontrol gün sonu verisiyle).
 export const fetchAlarms = () => getJson('/api/alarms');

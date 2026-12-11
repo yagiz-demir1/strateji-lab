@@ -1,7 +1,10 @@
 // Ayarlar (10.12, Yağız): üst çubuğun sağındaki dişli düğmesi bu pencereyi açar.
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
-import { checkForUpdate, fetchDataRefresh, fetchVersion, startDataRefresh } from './api.js';
+import {
+  checkForUpdate, clearErrorLog, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchVersion, openErrorFolder,
+  startDataRefresh,
+} from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
 import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
@@ -74,6 +77,57 @@ function startRefresh() {
   });
 }
 
+// G-185: Ayarlar → Hata kaydı (bu bilgisayardaki kayıt; dışarı gönderilmez).
+export function errorCountText(total) {
+  return total ? `${total} kayıt` : 'Kayıt yok';
+}
+
+function showErrorCount() {
+  fetchErrorLog().then((answer) => { $('ayarlar-deger-hatalar').textContent = errorCountText(answer.toplam); })
+    .catch(() => { $('ayarlar-deger-hatalar').textContent = ''; });
+}
+
+async function refreshErrors() {
+  const status = $('ayarlar-hata-durum');
+  const text = $('ayarlar-hata-metin');
+  try {
+    const [answer, body] = await Promise.all([fetchErrorLog(), fetchErrorText()]);
+    status.textContent = answer.toplam
+      ? `${errorCountText(answer.toplam)} · en yeni üstte. Dosya: ${answer.dosya}`
+      : 'Hata kaydı boş: beklenmeyen bir hata olmadı.';
+    text.textContent = body;
+    text.hidden = !answer.toplam;
+    $('ayarlar-hata-kopyala').disabled = !answer.toplam;
+    $('ayarlar-hata-temizle').disabled = !answer.toplam;
+  } catch (error) {
+    status.textContent = `Hata kaydı okunamadı: ${error.message}`;
+  }
+}
+
+function setupErrorLog() {
+  $('ayarlar-hata-kopyala').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('ayarlar-hata-metin').textContent);
+      $('ayarlar-hata-durum').textContent = 'Kayıt panoya kopyalandı.';
+    } catch {
+      // Pano izni yoksa metni seçili bırak: Ctrl+C ile kopyalanır.
+      const range = document.createRange();
+      range.selectNodeContents($('ayarlar-hata-metin'));
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      $('ayarlar-hata-durum').textContent = 'Panoya yazılamadı; metin seçildi, Ctrl+C ile kopyala.';
+    }
+  });
+  $('ayarlar-hata-klasor').addEventListener('click', () => {
+    openErrorFolder().then((answer) => { $('ayarlar-hata-durum').textContent = `Klasör açıldı: ${answer.klasor}`; })
+      .catch((error) => { $('ayarlar-hata-durum').textContent = error.message; });
+  });
+  $('ayarlar-hata-temizle').addEventListener('click', () => {
+    clearErrorLog().then(refreshErrors)
+      .catch((error) => { $('ayarlar-hata-durum').textContent = `Temizlenemedi: ${error.message}`; });
+  });
+}
+
 function setupTheme() {
   const select = $('ayarlar-tema');
   select.replaceChildren(...THEMES.map(([code, name]) => new Option(name, code)));
@@ -120,8 +174,12 @@ function showSection(name) {
   $('ayarlar-liste').hidden = Boolean(section);
   $('ayarlar-geri').hidden = !section;
   $('ayarlar-baslik').textContent = section ? section.dataset.baslik : 'Ayarlar';
-  if (!section) showRowValues();
+  if (!section) {
+    showRowValues();
+    showErrorCount();
+  }
   if (name === 'veri') refreshDataState();
+  if (name === 'hatalar') refreshErrors();
   if (name === 'hakkinda') {
     fetchVersion().then((info) => { $('ayarlar-surum').textContent = versionText(info); })
       .catch(() => { $('ayarlar-surum').textContent = 'Vela · sürüm bilinmiyor'; });
@@ -132,6 +190,7 @@ export function setupSettings() {
   setupTheme();
   setupLanguage();
   setupClock();
+  setupErrorLog();
   $('ayarlar').addEventListener('click', () => {
     showExit();
     showSection(null);

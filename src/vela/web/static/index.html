@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
 <script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = t === 'acik' || (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches) ? 'acik' : 'koyu'; } catch { document.documentElement.dataset.tema = 'koyu'; }</script>
-<script>/* G-160: English seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir) */ try { if (localStorage.getItem('vela.dil') === 'en') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
+<script>/* G-160: English seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir); 'tr' = DEFAULT_LANGUAGE */ try { if ((localStorage.getItem('vela.dil') || 'tr') === 'en') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
 <script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
@@ -202,13 +202,28 @@
         <div class="kod-kolonu">
           <div class="kod-araclari">
             <div class="menulu-dugme">
-              <button type="button" id="hazir-stratejiler" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Klasik bir stratejiyi editöre yaz">Hazır stratejiler ▾</button>
+              <button type="button" id="hazir-stratejiler" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Klasik bir stratejiyi seç; sayılarını kod yazmadan değiştir">Hazır stratejiler ▾</button>
               <div id="hazir-menusu" class="menu" role="menu"></div>
             </div>
             <button type="button" id="kural-kurucu" class="dugme kucuk-dugme" title="Kod yazmadan, göstergelerden giriş ve çıkış kuralı kur">Kural kurucu…</button>
             <span class="bosluk"></span>
             <span class="soluk-not kod-ipucu">Editöre yazılan kod Ctrl+Z ile geri alınır.</span>
           </div>
+          <form id="sablon-formu" class="sablon-formu" novalidate hidden aria-labelledby="sablon-basligi">
+            <div class="sablon-ust">
+              <strong id="sablon-basligi"></strong>
+              <span class="bosluk"></span>
+              <button type="button" id="sablon-kapat" class="dugme kucuk-dugme" aria-label="Parametre formunu kapat" title="Formu kapat (kod editörde kalır)">×</button>
+            </div>
+            <p id="sablon-aciklama" class="sablon-not"></p>
+            <p id="sablon-zayif" class="sablon-not soluk-not"></p>
+            <div class="sablon-satir">
+              <span id="sablon-parametreleri" class="sablon-parametreleri"></span>
+              <button type="submit" id="sablon-uygula" class="dugme kucuk-dugme" title="Sayıları editördeki koda yaz">Uygula</button>
+              <button type="button" id="sablon-test-et" class="dugme kucuk-dugme birincil" title="Sayıları koda yaz ve test et">▶ Uygula ve test et</button>
+            </div>
+            <p id="sablon-hata" class="pencere-hata" role="alert"></p>
+          </form>
           <textarea id="strateji-kodu" class="kod-alani" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Python stratejisi"></textarea>
         </div>
         <div class="ozet-kolonu">
@@ -777,6 +792,7 @@
       <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil" translate="no"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" id="ayarlar-cikis" class="ayar-oge cikis" hidden><span class="ayar-ad">Çıkış</span></button>
     </div>
@@ -809,6 +825,17 @@
         <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
         <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>
       </div>
+    </section>
+    <!-- G-185 (11.12): beklenmeyen hatalar bu bilgisayarda kaydedilir; dışarı gönderilmez. -->
+    <section class="ayar-icerik" data-bolum="hatalar" data-baslik="Hata kaydı" hidden>
+      <p id="ayarlar-hata-durum" class="soluk-not" role="status"></p>
+      <pre id="ayarlar-hata-metin" class="hata-kaydi" tabindex="0" hidden></pre>
+      <div class="ayar-dugmeler">
+        <button type="button" id="ayarlar-hata-kopyala" class="dugme" title="Kaydı panoya kopyalar; destek için paylaşabilirsin">Panoya kopyala</button>
+        <button type="button" id="ayarlar-hata-klasor" class="dugme" title="Kayıt dosyasının bulunduğu klasörü açar">Klasörü aç</button>
+        <button type="button" id="ayarlar-hata-temizle" class="dugme">Temizle</button>
+      </div>
+      <p class="soluk-not">Kayıt sadece bu bilgisayarda tutulur, hiçbir yere gönderilmez. Anahtar ve şifreye benzeyen değerler "***" olarak yazılır.</p>
     </section>
     <section class="ayar-icerik" data-bolum="hakkinda" data-baslik="Hakkında" hidden>
       <p id="ayarlar-surum" class="soluk-not"></p>
