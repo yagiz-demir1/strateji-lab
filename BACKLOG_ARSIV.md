@@ -4191,7 +4191,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Dokunulacak dosyalar:** `BACKLOG.md`, `BACKLOG_ARSIV.md`
 
-## [x] G-310: Makro seriler grafikte ve formülde: işsizlik, büyüme, iş ve tüketici güveni (Yağız 11.12)
+## [x] G-352: Makro seriler grafikte ve formülde: işsizlik, büyüme, iş ve tüketici güveni (Yağız 11.12)
 
 **Yapan:** Claude.
 

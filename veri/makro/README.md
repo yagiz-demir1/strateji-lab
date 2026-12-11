@@ -19,7 +19,7 @@ böylece testler geleceğe bakmaz. Reel getiri (enflasyondan arındırılmış s
 | `cpi_de` Almanya TÜFE | EUR | OECD | `DEU.M.N.CPI.IX._T.N._Z` |
 | `cpi_uk` Birleşik Krallık TÜFE | GBP | OECD | `GBR.M.N.CPI.IX._T.N._Z` |
 
-G-310 (11.12.2026) makro seriler, hepsi OECD; ülke kodu TUR / USA / DEU / GBR (`_tr`, `_us`, `_de`, `_uk`):
+G-352 (11.12.2026) makro seriler, hepsi OECD; ülke kodu TUR / USA / DEU / GBR (`_tr`, `_us`, `_de`, `_uk`):
 
 | Seri | Ne | Akış (kurum, sürüm) | Gecikme (gün) |
 |---|---|---|---|

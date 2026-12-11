@@ -6,7 +6,7 @@ strateji kodu bu serileri buradan alır. Geleceğe bakılmaz:
 - enflasyon: o gün **yayımlanmış** son dönemin yıllık değişimi (`veri/makro/<seri>.csv`, `published` sütunu).
   Dönemin kendisi değil yayın günü esas alınır: Şubat enflasyonu Mart'ta açıklandıysa Şubat'ta bilinmiyordu.
 - reel: `((1 + faiz) / (1 + enflasyon) − 1)`, yüzde.
-- makro (G-310): işsizlik oranı, yıllık reel büyüme (çeyreklik GSYH seviyesinden, 4 çeyrek önceye göre), iş dünyası
+- makro (G-352): işsizlik oranı, yıllık reel büyüme (çeyreklik GSYH seviyesinden, 4 çeyrek önceye göre), iş dünyası
   ve tüketici güveni (OECD, 100 = uzun dönem ortalaması); enflasyon gibi yayın gününe göre (`veri/makro/<seri>.csv`).
 Dosya yoksa seri boştur (NaN), hata değildir; bozuk dosya ise `rates`/`macro` modüllerinin hatasını verir.
 """
@@ -24,7 +24,7 @@ from vela.data.rates import load_rates
 RATE_TITLES = {"TRY": "Türkiye", "EUR": "Euro bölgesi", "USD": "ABD"}
 INFLATION_TITLES = {"tufe_tr": "Türkiye", "cpi_us": "ABD", "cpi_de": "Almanya", "cpi_uk": "Birleşik Krallık"}
 REAL_INFLATION = {"TRY": "tufe_tr", "EUR": "cpi_de", "USD": "cpi_us"}  # reel faizde kullanılan enflasyon
-# G-310: makro seriler. tür → (başlık, birim, dosya öneki, yıllık değişim mi). Dış seri adı `<tür>:<ülke>`.
+# G-352: makro seriler. tür → (başlık, birim, dosya öneki, yıllık değişim mi). Dış seri adı `<tür>:<ülke>`.
 COUNTRY_TITLES = {"tr": "Türkiye", "us": "ABD", "de": "Almanya", "uk": "Birleşik Krallık"}
 MACRO_KINDS = {
     "issizlik": ("İşsizlik oranı", "%", "issizlik", False),

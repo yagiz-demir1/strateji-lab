@@ -132,12 +132,12 @@ def test_repository_catalog_is_valid():
     for row in catalog.to_dict("records"):
         assert source_url(row["provider"], row["code"]).startswith("https://")
     assert (catalog["lag_days"].astype(int) >= 30).all()  # aylık veri: yayın gecikmesi en az bir ay
-    priced = catalog[catalog["currency"] != ""]  # G-310: makro seriler (işsizlik, GSYH, güven) para birimine bağlı değil
+    priced = catalog[catalog["currency"] != ""]  # G-352: makro seriler (işsizlik, GSYH, güven) para birimine bağlı değil
     assert dict(zip(priced["currency"], priced["name"])) == SERIES_BY_CURRENCY
     assert [item["name"] for item in macro.list_series(macro_dir=root)] == catalog["name"].tolist()
 
 
-# G-310: başka OECD kurumundaki akışlar (`<kurum>,<akış>,<sürüm>/<anahtar>`) ve çeyreklik dönem.
+# G-352: başka OECD kurumundaki akışlar (`<kurum>,<akış>,<sürüm>/<anahtar>`) ve çeyreklik dönem.
 GDP_CODE = "OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA,1.1/Q.Y.USA.S1.S1.B1GQ._Z._Z._Z.XDC.LR.LA.T0102"
 QNA_HEADER = ("DATAFLOW,FREQ,ADJUSTMENT,REF_AREA,SECTOR,COUNTERPART_SECTOR,TRANSACTION,INSTR_ASSET,ACTIVITY,"
               "EXPENDITURE,UNIT_MEASURE,PRICE_BASE,TRANSFORMATION,TABLE_IDENTIFIER,TIME_PERIOD,OBS_VALUE,"

@@ -351,7 +351,7 @@ def test_rate_series_opens_as_sub_panel(app):
 
 
 def test_macro_series_open_as_sub_panel(app):
-    """G-310: işsizlik, büyüme, iş ve tüketici güveni menüde "Makro" grubunda; seçilince alt panelde çizilir."""
+    """G-352: işsizlik, büyüme, iş ve tüketici güveni menüde "Makro" grubunda; seçilince alt panelde çizilir."""
     import os
     from pathlib import Path
 

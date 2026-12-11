@@ -6,7 +6,7 @@ Katalog (`seriler.csv`) satırlarından `provider` dolu olanlar indirilir; `publ
 Kaynaklar (ikisi de anahtar istemez; 06.12.2026'da GitHub makinesinden denendi):
 - `fred`: `code` FRED seri kodu (ör. `CPIAUCSL`).
 - `oecd`: `code` = `<veri akışı>/<anahtar>` (ör. `DSD_PRICES@DF_PRICES_ALL/DEU.M.N.CPI.IX._T.N._Z`); kurum
-  `OECD.SDD.TPS`, sürüm 1.0. Başka kurumdaki akış için `<kurum>,<veri akışı>,<sürüm>/<anahtar>` (G-310: GSYH
+  `OECD.SDD.TPS`, sürüm 1.0. Başka kurumdaki akış için `<kurum>,<veri akışı>,<sürüm>/<anahtar>` (G-352: GSYH
   `OECD.SDD.NAD`, güven endeksleri `OECD.SDD.STES`). Çeyreklik dönem (`2026-Q3`) çeyreğin ilk günü olur. Türkiye için COICOP 2018 akışı kullanılır: eski akışta (COICOP 1999) Türkiye 2025-12'de bitiyor.
 
 Güvenlik ağları (yanlış veri sessizce yazılmasın):
@@ -37,7 +37,7 @@ HEADERS = {"User-Agent": "vela/1.0 (+https://github.com/yagiz-demir1/vela)", "Ac
 # OECD çıktısında tek seri beklenir: bu sütunların hepsi bütün satırlarda aynı olmalı (iki seri karışmasın).
 OECD_SERIES_COLUMNS = ("REF_AREA", "FREQ", "METHODOLOGY", "MEASURE", "UNIT_MEASURE", "EXPENDITURE", "ADJUSTMENT",
                        "TRANSFORMATION", "BASE_PER",
-                       # G-310: işsizlik (SEX, AGE, ACTIVITY), GSYH (SECTOR … PRICE_BASE), güven (TIME_HORIZ)
+                       # G-352: işsizlik (SEX, AGE, ACTIVITY), GSYH (SECTOR … PRICE_BASE), güven (TIME_HORIZ)
                        "SEX", "AGE", "ACTIVITY", "SECTOR", "COUNTERPART_SECTOR", "TRANSACTION", "INSTR_ASSET",
                        "PRICE_BASE", "TABLE_IDENTIFIER", "REF_YEAR_PRICE", "TIME_HORIZ", "CURRENCY")
 

@@ -1,4 +1,4 @@
-"""Faiz, enflasyon, reel faiz ve makro seriler (G-310: işsizlik, büyüme, iş/tüketici güveni) gösterge olarak (11.12; dış seriler `vela.data.external`, G-135).
+"""Faiz, enflasyon, reel faiz ve makro seriler (G-352: işsizlik, büyüme, iş/tüketici güveni) gösterge olarak (11.12; dış seriler `vela.data.external`, G-135).
 
 Böylece aynı seri grafikte alt panel olarak açılır, formülde (`faiz_try() > 40`), kural kurucuda ve strateji
 kodunda (`g.reel_usd()`) kullanılır. Parametre almazlar. Her gün o gün bilinen değer yazılır: faiz karar günü
@@ -23,7 +23,7 @@ INDICATORS = {
     "reel_usd": "reel:USD",
     "reel_eur": "reel:EUR",
 }
-# G-310: makro seriler (grafikte "Makro" grubu); ad `<tür>_<ülke>`, ör. `issizlik_tr()`, `buyume_us()`.
+# G-352: makro seriler (grafikte "Makro" grubu); ad `<tür>_<ülke>`, ör. `issizlik_tr()`, `buyume_us()`.
 MACRO_INDICATORS = {f"{kind}_{c}": f"{kind}:{c}" for kind in external.MACRO_KINDS for c in external.COUNTRY_TITLES}
 INDICATORS.update(MACRO_INDICATORS)
 _TITLES = {item["name"]: item["title"] for item in external.available()}

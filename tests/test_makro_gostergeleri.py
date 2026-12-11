@@ -1,4 +1,4 @@
-"""G-310: makro seriler (işsizlik, büyüme, iş ve tüketici güveni) grafikte, formülde ve strateji kodunda.
+"""G-352: makro seriler (işsizlik, büyüme, iş ve tüketici güveni) grafikte, formülde ve strateji kodunda.
 
 Her gün o gün **yayımlanmış** son dönemin değeri yazılır (`published` sütunu); dönem değil yayın günü esas alınır.
 """
