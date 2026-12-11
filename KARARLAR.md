@@ -247,17 +247,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-11-29 — Sharpe'ta nakit getirisi: payda getirinin standart sapması
 
-
-
 - **Karar:** `sharpe(..., cash_returns=...)` fazla getirinin ortalamasını getirinin (fazla getirinin değil) standart sapmasına böler.
 
 - **Neden:** Hep nakitte duran stratejide fazla getiri sadece yuvarlama gürültüsüdür; onun standart sapmasına bölmek rastgele büyük Sharpe değerleri verir. Günlük veride iki tanımın farkı ihmal edilebilir.
 
-
-
 ## 2026-11-29 — Bozuk faiz dosyası hata verir
-
-
 
 - **Karar:** `load_rates` dosya yoksa boş seri döner, dosya bozuksa `ValueError` verir.
 
@@ -265,19 +259,13 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-11-29 — Önbellekte ölçek kontrolü (düzeltilmiş fiyatlar)
 
-
-
 - **Karar:** Önbelleğe eksik kısım eklenirken önbellekteki son (baş kısımda ilk) geçerli gün de yeniden indirilir. O günün kapanışı göreli 1e-6'dan fazla değişmişse eski önbellek atılır ve bütün aralık tek seferde indirilir.
 
 - **Neden:** yfinance `auto_adjust=True` geçmiş fiyatları her yeni temettü ve bölünmede yeniden ölçekler. Eski ölçekteki parça yeni ölçekteki parçayla birleşince birleşme gününde sahte bir getiri oluşuyordu: 2'ye 1 bölünmede −%50, temettüde temettü kadar. BIST'te bedelsiz sermaye artırımları sık olduğu için bu, TL varlıklarda önbellek her güncellendiğinde sonuçları bozabiliyordu.
 
 - **Bedel:** Her artımlı indirme 1 gün fazla veri ister; ölçek değişince bütün aralık yeniden indirilir (temettü başına bir kez).
 
-
-
 ## 2026-11-29 — Geleceğe bakma testi
-
-
 
 - **Karar:** `tests/test_no_lookahead.py` kayıt sistemindeki her stratejiyi (eklentiler dahil), kural kurucudaki her göstergeyi ve bütün gösterge fonksiyonlarını kesilmiş veriyle dener: t gününde kesilen verinin sonucu, bütün verinin ilk t günüyle bit bit aynı olmalı.
 
@@ -285,15 +273,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-11-29 — İleri günlük ayrı veri dalında
 
-
-
 - **Karar:** G-053 günlüğü ana dalda değil `kayit/ileri` veri dalında tutulur; her iş günü `ileri-gunluk.yml` sona ekler ve yedek iş akışı bu dalı da gizli yedeğe kopyalar.
 
 - **Neden:** Ana dala her değişiklik öneriyle gelir; günlük her gün değişen veri olduğu için her gün öneri açmak gürültü olurdu. Günlük geriye dönük yeniden üretilemez; bu yüzden ayrı dalda, sadece sona eklenerek (var olan satır değişirse iş hata verir) ve yedekli tutulur.
 
 ## 2026-11-29 — Strateji atölyesi mimarisi
-
-
 
 - **Karar (kullanıcı onayı):** Çok sembol ve grafik için dört katman: (1) sembol listesi + Parquet/DuckDB veri deposu, (2) gösterge kayıt sistemi + güvenli formül dili, (3) tarayıcı, (4) arayüz (şimdilik Streamlit + Lightweight Charts). Çekirdek arayüzden bağımsız tutulur.
 
@@ -311,8 +295,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Neden:** Parquet büyük veri taramalarında CSV'ye göre çok daha hızlıdır ve veri tiplerini korur. DuckDB ile tüm depoya tek bir SQL görünümü üzerinden erişim sağlanarak analitik sorgu kapasitesi artırıldı.
 
 ## 2026-11-29 — OpenRouter üçüncü yedek (kapalı başlar)
-
-
 
 - **Karar:** Ajan zinciri Gemini → Cursor → OpenRouter. OpenRouter elle `model=openrouter` seçilince kullanılır; kendiliğinden yedek olması `AJAN_OPENROUTER_YEDEK=evet` ile açılır.
 
@@ -838,7 +820,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karşılaştırma ayrı API değil (G-131):** her strateji var olan toplu test yoluyla çalışır; deneme sayımı, geçmiş kaydı ve varsayımlar toplu testle aynı kalır. Strateji başına deflated Sharpe gösterilmez (toplu kayıtta günlük istatistik yok).
 - **Web ekranında karşılığı olmayanlar listesi (2026-12-06 · G-107) kapandı:** karşılaştırma G-131, hazır stratejiler ve kural kurucu G-129, işlem seçenekleri G-111/G-122.
 
-
 ## 2026-12-06 · Tek kurma, tek kaldırma (Yağız'ın isteği)
 
 - **İstek:** "1 tane kurma, 1 tane de silme olsun." Depo kökünde iki başlatıcı (`baslat.bat`, `baslat_web.bat`) ve bir `setup.sh` vardı; kurulum dosyası gibi görünüp karışıyordu.
@@ -1112,3 +1093,24 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Hatalar sadece kullanıcının bilgisayarındaki `hatalar.jsonl`'e yazılır; dış hata toplama servisi (Sentry vb.) ve otomatik gönderim yok. Kullanıcı kaydı Ayarlar'dan kopyalayıp kendisi paylaşır.
 - **Neden:** Yağız veriyi gizli tutmak istiyor (08.12); dış servis hem gizlilik metni hem hesap gerektirir. Beta kullanıcısı az olduğu sürece elle paylaşım yeterli. Dış servis Yağız onaylarsa ayrı görev.
 - **Kural:** kayda yazmadan önce anahtar/token/şifreye benzeyen değerler `***` olur; arayüzden gelen kayıt sadece kendi sayfamızdan ve dakikada 30 taneyle sınırlı.
+
+## 2026-12-11 · BIST tavan/taban: kilitli günde işlem ertesi güne kalır (G-169)
+
+- **Karar:** BIST hisselerinde kapanış %9,5 ve üstü yükselmiş ve günün en yükseğindeyse alım, %9,5 ve üstü düşmüş ve günün en düşüğündeyse satım o gün yapılmaz; pozisyon önceki hâlinde kalır, ertesi gün hedefe yeniden gidilir. "next_open"da aynı kural işlemin yapılacağı açılışa uygulanır. Risk kurallarından sonra uygulanır (zarar kes satışı da tabanda dolmaz). Ekranın varsayılanı açık, sunucunun varsayılanı eski davranış.
+- **Neden:** Gerçek veride (BIST 100, 2000–2026) günlük değişimler %9,5–10'da yığılıyor (sınır); tavan kapanışı günlerin %0,55'i, 2020–2023'te %1–2,3'ü. Motor bunu bilmeyince sert yükselişi kovalayan stratejiler gerçekte dolmayan alımlarla iyi görünüyordu: yıllık getiri 20 günlük kırılımda ortalama −0,7 puan, sert yükseliş takibinde −1,9 puan (en kötü sembolde −25) değişti; 50/200 ortalama kesişiminde etki yok.
+- **Sınır:** Fiyatlar düzeltilmiş olduğu için sınır tam %10 değil, %9,5 eşiği kullanılır; temettü günlerinde sapabilir. Tavanda kısmi dolum ve seans içi sınır dokunuşları modellenmez. Portföy hesabı "ertesi gün açılışı"nda ertesi kapanıştan dolduğu için kilidi ertesi kapanışa bakar. Tek testte düşüş durdurmasının satışı da kurala uyar; toplu/karma portföy düşüş durdurmasında uygulanmaz. Kağıt işlem ve alarmlar kapsam dışı.
+
+## 2026-12-11 · Toplu Yahoo indirmesi yapılmadı; zamanlanmış işler dış saatle başlar
+
+- **Bulgu:** yfinance 1.8 `download([çok sembol])` her sembol için ayrı istek atıyor (iş parçacığıyla); istek sayısı azalmaz, program zaten 6 işçiyle aynı anda indiriyor. İstek sayısını gerçekten azaltan yol vela-veri'nin hazır dosyası (uygulamaya token gerekir; sunucu adımına bırakıldı).
+- **Bulgu:** GitHub zamanlayıcısı vela'daki 10 dakikalık tetikleyiciyi de atlıyor (10.12'de ~23 saatte 1 çalışma). Yağız'a dış zamanlayıcı (cron-job.org → `veri-tetik.yml` `workflow_dispatch`, sadece vela'da Actions izinli ayrı token) kurulumu verildi; kod değişmedi.
+## 2026-12-11 · Sadece testlerin kullandığı kod tutulmaz (G-180)
+
+- **Karar:** Yağız (kart) "kırpma" işini seçti. Uygulamanın, iş akışlarının ve `.github` betiklerinin çağırmadığı fonksiyon ve modüller silindi; `tests/test_olu_kod.py` yenilerini yakalar.
+- **Neden:** böyle kod ekranda hiçbir şey yapmaz ama bakım ister, testleri uzatır ve ajanlara yanlış ipucu verir (ör. eski `validation/sweep.py` dururken yeni tarama `code_sweep.py`'de yazılmıştı).
+- **Kural:** yeni bir fonksiyon bir giriş noktasına bağlanmadan birleşmez. Bilerek bekletilen kod (geliştirilen nedensellik parçaları, `vela-veri`'deki iş akışının çalıştırdığı `data/nightly.py`) testteki `IZINLI` listesine nedeniyle yazılır; kullanılmaya başlayınca oradan çıkar (liste eskiyince test uyarır).
+## 2026-12-11 · İngilizce çeviri: kod Türkçe kalır, sözlük sayfayı çevirir (G-160)
+
+- **Karar:** Metinler kodda Türkçe kalır. English seçilince `js/i18n.js` sayfadaki metin düğümlerini ve ipuçlarını `static/i18n/en.json` sözlüğüyle değiştirir; sonradan yazılanları (sunucu mesajları dahil) MutationObserver yakalar. Değişkenli metinler `{}` kalıbıyla (`"Son kapanış: {}"` → `"Last close: {1}"`); aynı kelime yerine göre farklıysa `scoped` (CSS seçici). Dil değişince sayfa yeniden yüklenir.
+- **Neden:** ~1.800 metin 40 JS dosyasına ve sunucuya dağılmış; her birini `t('anahtar')`'a çevirmek her dosyayı değiştirir ve paralel işlerle sürekli çakışır. Bu yolla sayfa modülleri değişmeden kalır, Türkçede hiçbir şey değişmez (çeviri sadece English'te çalışır).
+- **Kural:** `translate="no"` olan öğeler (şirket adları, haber başlıkları gibi veriler) ve kod kutuları çevrilmez. Tuvale (canvas) yazılan metin sayfa çevirisine girmez: orada `t()` çağrılır. Ekrandaki metni Türkçe bir sabitle karşılaştıran kod yazılmaz (İngilizcede metin değişmiştir). index.html'ye eklenen her metin sözlüğe de eklenir (`tests/test_ceviri.py` denetler).

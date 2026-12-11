@@ -70,8 +70,8 @@ from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import run_strategy_code
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.validation.monte_carlo import monte_carlo
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, measure_currency, measured,
-                                  usd_window)
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, limited_positions,
+                                  measure_currency, measured, usd_window)
 from vela.web.alarms_api import register_alarm_routes
 from vela.web.calendar_api import register_calendar_routes
 from vela.web.compare_api import register_compare_routes
@@ -778,12 +778,22 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         raw_positions = positions
         positions, risk_info = sized_positions(development if body.period == "gelistirme" else prices_all,
                                                positions, body.risk)
+        # G-169: tavan/taban (seçiliyse) risk kurallarından sonra: zarar kes satışı da tabanda dolmaz.
+        local_prices = development if body.period == "gelistirme" else prices_all
+        positions, limit_note = limited_positions(positions, local_prices, body.symbol, body.assumptions)
+        raw_positions = limited_positions(raw_positions, local_prices, body.symbol, body.assumptions)[0]
+        if limit_note:
+            notes.append(limit_note)
 
         def backtest_equity(series: pd.Series) -> pd.Series:
             # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe faize göre ölçülür.
             return run_backtest(close, series, cost_bps=cost_bps, **options)["equity"]
 
         positions, equity, halted = limit_drawdown(positions, backtest_equity, body.risk)
+        if halted:  # G-169: durdurma satışı da tabanda kilitli günde olmaz; ertesi güne kalır
+            relimited, _ = limited_positions(positions, local_prices, body.symbol, body.assumptions)
+            if not relimited.equals(positions):
+                positions, equity = relimited, backtest_equity(relimited)
         notes += risk_notes(body.risk, risk_info, halted)
         benchmark = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(positions),

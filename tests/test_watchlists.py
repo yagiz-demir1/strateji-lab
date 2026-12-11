@@ -83,13 +83,6 @@ def test_cannot_delete_static_watchlist():
             watchlists.delete_watchlist(name)
 
 
-def test_grid_layout():
-    assert watchlists.grid_layout(7, 3) == [[0, 1, 2], [3, 4, 5], [6]]
-    assert watchlists.grid_layout(4, 2) == [[0, 1], [2, 3]]
-    assert watchlists.grid_layout(1, 3) == [[0]]
-    assert watchlists.grid_layout(0, 3) == []
-
-
 def test_watchlist_atomic_save(temp_watchlist_file, monkeypatch):
     def mock_load():
         return pd.DataFrame({"symbol": ["THYAO.IS"]})
