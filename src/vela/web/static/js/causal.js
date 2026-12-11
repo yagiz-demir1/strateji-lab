@@ -546,6 +546,7 @@ async function runSharp() {
       return [move.date, pct(move.return), tag, causesText(move) || '–', headlineCell(move)];
     });
     const nodes = [element('p', 'soluk-not', summary)];
+    if (result.news_info) nodes.push(element('p', 'soluk-not', result.news_info)); // G-167
     for (const note of [result.warning, result.label_error]) if (note) nodes.push(element('p', 'soluk-not nd-uyari', note));
     nodes.push(table(['Gün', 'Getiri', 'Sınıf', 'Bilinen neden', 'Haber'], rows), element('p', 'soluk-not', result.note));
     $('nd-sert-sonuc').replaceChildren(...nodes);

@@ -1094,3 +1094,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Yağız ~40 taslak arasından P2'yi seçti: sağ yelken çapraz bölünmüş (yeşil = eğitim verisi, kırmızı uç = test verisi), sol yelken açık yeşil, düz gövde.
 - **Neden:** eski logoda gri yelken ve ince direk 16–22 pikselde kayboluyordu; yeni çizim küçükte okunur ve programın temel yöntemini (eğitim/test ayrımı) anlatır. Mumlu yelkenler reddedildi (küçükte çubuk grafiğe dönüşüyor).
 - **Kural:** logo tek kaynaktan çizilir: `static/logo.svg` ile `masaustu_guncelle.LOGO_SVG` aynı şekilleri taşır (test denetler); `vela.ico` ve `vela_acilis.png` bu SVG'den üretilir. Taslaklar: proje dosyalarında `vela-logo/`.
+
+## 2026-12-11 · Başlık arşivi uygulamaya salt okunur anahtarla iner (G-167)
+
+- **Karar:** Yağız (kart) salt okunur GitHub anahtarını seçti: `VELA_VERI_ANAHTARI` (`anahtarlar.env` ya da ortam), sadece `vela-veri` içeriğini okuma izni. Anahtar yoksa uygulama KAP/NSM'yi kendisi okur.
+- **Neden:** arşiv saatlik ve boşluksuz; doğrudan okuma sadece düğmeye basılan anları (KAP son 2 gün) kapsar. Veri gizli kalır (Yağız, 08.12).
+- **Kural:** arşiv satırı kendi `first_seen_utc`'siyle eklenir, ileri tarihli satır atılır (ileriye bakma yok); arşiv önce eklenir ki bu bilgisayarda henüz olmayan başlıkta arşivin erken zamanı kalsın (var olan satır değişmez). KAP/NSM en fazla 30 dakikada bir sorgulanır (KAP sık sorguyu engelliyor).
