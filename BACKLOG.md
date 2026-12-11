@@ -152,26 +152,6 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **3. Çekirdek sistem (HEDEF uzun vadeli hedef)**
 - Nedensellik kartları (Faz 3), nedensellik testleri (Faz 4), hibrit karar sistemi (Faz 5). Sıra ve gerekçe: `KARARLAR.md`'ye yazılacak.
 
-## [x] G-241: Walk-forward testi: ayarlı pencereler, birleşik test eğrisi, verim oranı (Yağız 11.12)
-
-**Yapan:** Claude.
-
-**Hedef:** Parametre taramasındaki basit kayan pencere (3 yıl eğitim → 1 yıl test, sadece getiri listesi) tam bir walk-forward testine dönsün: süreler ve pencere türü seçilsin, test dilimleri birleşik eğri olarak görülsün, aşırı uydurma sayıyla ve olasılıkla ölçülsün.
-
-**Bitme şartı (test):** (`tests/test_walk_forward_report.py`, `tests/tarayici/test_strateji_paneli.py`)
-- `walk_forward_splits(..., step_years, anchored)`: 2/2/2 adımla pencereler çakışmaz; genişleyen pencerede eğitim hep ilk yıldan başlar
-- Başı/sonu yarım yıl olan dilim atlanır (eğitim %75, test %50 altı); sermaye 0'a inince rapor bozulmaz
-- Seçim sadece eğitim verisine bakar: son test yılının fiyatları değişince seçilen parametreler aynı kalır
-- Birleşik test eğrisi ilk eğitimin son gününde 1'den başlar, sadece test günlerini içerir, sonu pencere getirilerinin çarpımı
-- Verim oranı = testteki yıllık getiri / eğitimdeki yıllık getirilerin ortalaması (eğitim ortalaması yıllık %1'in altındaysa yok)
-- Al-tut'u yenme olasılığı tek yönlü binom (5/5 → 1/32); Sharpe farkı p değeri 0–1 arası; hep içeride olan aday al-tut ile aynı
-- Tarama yolu `train_years` (1–10), `test_years` (1–3), `anchored` alır; sınır dışı 422; veri kısaysa not süreleri yazar
-- Ekranda Eğitim/Test/pencere türü seçilir, istekte gider, saklanır; sonuçta pencere tablosu, grafik, "Verim oranı" kartı ve olasılık notları
-
-**Dokunulacak dosyalar:** `src/vela/validation/{walkforward.py,code_sweep.py}`, `src/vela/web/sweep_api.py`, `src/vela/web/static/{index.html,css/app.css,js/strategy-sweep.js,i18n/en.json}`, `tests/test_walk_forward_report.py`, `tests/tarayici/test_strateji_paneli.py`, `tests/kabul/test_kabul_g112.py` (anahtar listesine yeni alanlar)
-
-**Kapsam dışı:** Ayrı bir walk-forward sekmesi; araştırma ajanının (`research/evaluate.py`) pencereleri; tek testteki (Sonuç) metrikler.
-
 ## [x] G-340: Grafik ayarları: para birimi (TL / USD / EUR), grafik türü, renkler (Yağız 11.12)
 
 **Yapan:** Claude.
