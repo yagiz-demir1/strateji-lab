@@ -190,8 +190,8 @@ function setupBackup() {
     status('Yedek alınıyor…');
     try {
       const answer = await createBackup(savedSettings());
+      await refreshBackups(answer.ad); // önce liste: "kaydedildi" yazısı görününce yedek listede de olsun
       status(`Yedek kaydedildi: ${answer.yol}`);
-      await refreshBackups(answer.ad);
     } catch (error) {
       status(`Yedek alınamadı: ${error.message}`);
     } finally {
@@ -228,8 +228,8 @@ function setupBackup() {
     if (!file) return;
     try {
       const answer = await uploadBackup(file);
-      status(`${file.name} listeye eklendi. Geri yüklemek için "Geri yükle"ye bas.`);
       await refreshBackups(answer.ad);
+      status(`${file.name} listeye eklendi. Geri yüklemek için "Geri yükle"ye bas.`);
     } catch (error) {
       status(`Eklenemedi: ${error.message}`);
     }
