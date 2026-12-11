@@ -516,6 +516,16 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #hazir-menusu { min-width: 300px; }
 #hazir-menusu button { display: flex; flex-direction: column; gap: 2px; }
 #hazir-menusu .menu-aciklama { color: var(--soluk); font-size: 11px; }
+/* G-180: hazır stratejinin parametre formu (editörün üstünde) */
+#hazir-menusu { max-height: min(520px, 70vh); }
+.sablon-formu { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--izgara); background: var(--panel); font-size: 12px; }
+.sablon-ust { display: flex; align-items: center; gap: 6px; }
+.sablon-not { margin: 0; font-size: 11px; }
+.sablon-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sablon-parametreleri { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.sablon-parametreleri label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.sablon-parametreleri input { width: 72px; }
+.sablon-formu .pencere-hata { margin: 0; min-height: 0; }
 #kural-penceresi { max-width: 860px; width: min(860px, 96vw); }
 .kural-grubu legend { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--yazi); }
 .kural-satirlari { display: grid; gap: 6px; }

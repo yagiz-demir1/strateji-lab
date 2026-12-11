@@ -16,7 +16,10 @@ def test_template_menu_writes_a_strategy_and_undo_restores_the_old_code(app):
     app.page.click("#hazir-stratejiler")
     items = app.page.locator("#hazir-menusu [data-hazir]")
     items.first.wait_for()
-    assert items.count() == 5
+    assert items.count() == 13
+    # G-180: şablonlar türe göre gruplanır.
+    groups = app.page.locator("#hazir-menusu .menu-grup-basligi").all_text_contents()
+    assert groups == ["Trend takibi", "Ortalamaya dönüş", "Momentum", "Kırılım"]
     assert app.page.get_attribute("#hazir-stratejiler", "aria-expanded") == "true"
     app.page.click('#hazir-menusu [data-hazir="rsi-donusu"]')
     assert app.page.is_hidden("#hazir-menusu")
@@ -30,6 +33,38 @@ def test_template_menu_writes_a_strategy_and_undo_restores_the_old_code(app):
     app.page.reload()
     app.wait_until_ready()
     assert "RSI dönüşü" in code(app)  # editördeki kod saklanır
+    assert app.problems == []
+
+
+def test_template_params_form_changes_numbers_without_code_and_runs_the_test(app):
+    """G-180: şablon seçilince parametre formu açılır; sayılar kod yazmadan değişir, "Uygula ve test et" çalıştırır."""
+    app.open()
+    app.page.click("#hazir-stratejiler")
+    app.page.click('#hazir-menusu [data-hazir="donchian-kirilimi"]')
+    form = app.page.locator("#sablon-formu")
+    form.wait_for()
+    assert "Donchian kırılımı" in app.page.inner_text("#sablon-basligi")
+    assert "bugün hariç" in app.page.inner_text("#sablon-aciklama")  # nasıl çalışır
+    inputs = form.locator("input[data-param]")
+    assert inputs.count() == 2
+    assert app.page.input_value('#sablon-formu input[data-param="giris"]') == "20"
+    # Sınır dışı değer Türkçe hatayla reddedilir; kod değişmez.
+    app.page.fill('#sablon-formu input[data-param="giris"]', "1")
+    app.page.click("#sablon-uygula")
+    app.page.wait_for_function("() => document.getElementById('sablon-hata').textContent.includes('en az')")
+    assert '"giris": 20' in code(app)
+    app.page.fill('#sablon-formu input[data-param="giris"]', "55")
+    app.page.click("#sablon-test-et")
+    app.page.wait_for_function("() => document.getElementById('strateji-kodu').value.includes('\"giris\": 55')")
+    assert app.page.inner_text("#sablon-hata") == ""
+    app._wait("() => document.getElementById('strateji-test-et').disabled === false"
+              " && document.getElementById('strateji-durum').dataset.durum !== 'calisiyor'"
+              " && !document.getElementById('strateji-ozet').textContent.includes('Kodu yazıp')",
+              None, TIMEOUT, "Strateji testi bitmedi")
+    assert "Donchian kırılımı" in app.page.inner_text("#strateji-ozet")
+    # Kapat düğmesi formu gizler.
+    app.page.click("#sablon-kapat")
+    assert app.page.is_hidden("#sablon-formu")
     assert app.problems == []
 
 

@@ -14,13 +14,26 @@ def client(tmp_path):
                                  results_db=tmp_path / "s.sqlite"), base_url=BASE)
 
 
-def test_templates_list_five_compilable_strategies(tmp_path):
+def test_templates_list_compilable_strategies_with_groups_and_params(tmp_path):
     items = client(tmp_path).get("/api/strategy/templates").json()
-    assert [item["key"] for item in items] == ["ortalama-kesisimi", "rsi-donusu", "momentum-12-1",
-                                               "bollinger-kirilimi", "macd"]
+    assert [item["key"] for item in items][:5] == ["ortalama-kesisimi", "rsi-donusu", "momentum-12-1",
+                                                   "bollinger-kirilimi", "macd"]
+    assert len(items) == 13
     for item in items:
         check_code(item["code"])
         assert compile_strategy(item["code"]).name
+        assert item["group"] and item["params"]
+
+
+def test_template_code_with_new_params(tmp_path):
+    """G-180: kod yazmadan parametre değiştirme."""
+    c = client(tmp_path)
+    response = c.post("/api/strategy/template-code", json={"key": "rsi-donusu", "params": {"alt": 25, "ust": 75}})
+    assert response.status_code == 200, response.text
+    assert compile_strategy(response.json()["code"]).params == {"pencere": 14, "alt": 25, "ust": 75}
+    bad = c.post("/api/strategy/template-code", json={"key": "rsi-donusu", "params": {"alt": -5}})
+    assert bad.status_code == 400 and "en az" in bad.json()["detail"]
+    assert c.post("/api/strategy/template-code", json={"key": "yok", "params": {}}).status_code == 400
 
 
 def test_rules_become_code(tmp_path):

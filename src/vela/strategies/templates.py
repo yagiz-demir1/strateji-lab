@@ -1,16 +1,35 @@
-"""Hazır stratejiler (G-129): beş klasik strateji Python koduyla, editöre açılmak için.
+"""Hazır stratejiler (G-129, G-180): klasik stratejiler Python koduyla, editöre açılmak için.
 
-Web ekranında strateji Python koduyla yazılır; eski çekirdekteki yerleşik stratejiler (G-014 … G-016, G-038) burada
-aynı kuralları ve aynı varsayılan parametreleri (`vela.forward.journal.DEFAULT_PARAMS`) taşıyan kod şablonlarıdır.
-Testler her şablonun yerleşik stratejiyle aynı pozisyonları verdiğini sınar (`tests/test_templates.py`).
-Parametreler koddaki sözlükte durur: "Tarama" sekmesi onları ızgarada dener.
+Web ekranında strateji Python koduyla yazılır. İlk beş şablon eski çekirdekteki yerleşik stratejilerin (G-014 … G-016,
+G-038) kurallarını ve varsayılan parametrelerini (`vela.forward.journal.DEFAULT_PARAMS`) taşır; testler aynı
+pozisyonları verdiklerini sınar (`tests/test_templates.py`).
+
+G-180: şablonlar türe göre gruplanır ve her şablon parametrelerini tanımlar (ad, etiket, varsayılan, sınırlar).
+Arayüz bu tanımlarla bir form çizer; `render_code` formdaki sayıları koddaki `parametreler={...}` sözlüğüne yazar.
+Böylece kullanıcı kod yazmadan sayıları değiştirip test eder. Metinler kuralı anlatır; yatırım tavsiyesi değildir.
+Parametreler koddaki sözlükte durduğu için "Tarama" sekmesi onları ızgarada da dener.
 """
+
+import re
+
+GROUPS = ("Trend takibi", "Ortalamaya dönüş", "Momentum", "Kırılım")  # menüdeki sıra: ilk görünüş
+
+
+def _p(key: str, label: str, default, low, high) -> dict:
+    """Bir parametre tanımı: koddaki ad, formdaki etiket, varsayılan, en küçük ve en büyük değer."""
+    return {"key": key, "label": label, "default": default, "min": low, "max": high}
+
 
 TEMPLATES = [
     {
         "key": "ortalama-kesisimi",
         "title": "Ortalama kesişimi (50/200)",
+        "group": "Trend takibi",
         "description": "Kısa ortalama uzun ortalamanın üstündeyken içeride, altına inince nakitte.",
+        "how": "Kısa vadeli ortalama uzun vadeli ortalamanın üstüne çıkınca pozisyon açılır, altına inince kapanır.",
+        "weak": "Yatay piyasada sık yön değiştirir; geç girer, geç çıkar.",
+        "params": [_p("hizli", "Kısa ortalama (gün)", 50, 2, 400), _p("yavas", "Uzun ortalama (gün)", 200, 3, 500)],
+        "order": [("hizli", "yavas", "Kısa ortalama uzun ortalamadan kısa olmalı.")],
         "code": '''# Hazır strateji: ortalama kesişimi (altın kesişim / ölüm kesişimi).
 # Kısa ortalama uzun ortalamanın üstündeyken içeride, altına inince nakitte.
 
@@ -23,9 +42,15 @@ def ortalama_kesisimi(f, g, p):
     {
         "key": "rsi-donusu",
         "title": "RSI dönüşü (30/70)",
-        "description": "RSI aşırı satımda (30 altı) al, aşırı alımda (70 üstü) sat.",
+        "group": "Ortalamaya dönüş",
+        "description": "RSI 30'un altına inince pozisyon açılır, 70'in üstüne çıkınca kapanır.",
+        "how": "RSI fiyatın son dönemdeki yükseliş ve düşüş gücünü 0–100 arasında ölçer. Düşük değer sert düşüşten sonra toparlanma beklentisiyle kullanılır.",
+        "weak": "Güçlü düşüş trendinde RSI uzun süre düşük kalır; pozisyon zararla taşınabilir.",
+        "params": [_p("pencere", "RSI penceresi (gün)", 14, 2, 100), _p("alt", "Alt eşik", 30, 1, 50),
+                   _p("ust", "Üst eşik", 70, 50, 99)],
+        "order": [("alt", "ust", "Alt eşik üst eşikten küçük olmalı.")],
         "code": '''# Hazır strateji: RSI dönüşü (ortalamaya dönüş).
-# RSI aşırı satım bölgesine inince al, aşırı alım bölgesine çıkınca sat; arada pozisyon korunur.
+# RSI aşırı satım bölgesine inince pozisyon açılır, aşırı alım bölgesine çıkınca kapanır; arada pozisyon korunur.
 
 @strateji(ad="RSI dönüşü", parametreler={"pencere": 14, "alt": 30, "ust": 70})
 def rsi_donusu(f, g, p):
@@ -36,7 +61,12 @@ def rsi_donusu(f, g, p):
     {
         "key": "momentum-12-1",
         "title": "Momentum 12-1",
+        "group": "Momentum",
         "description": "Son bir yılın getirisi (son ay hariç) pozitifse içeride, değilse nakitte.",
+        "how": "Son 12 ayın getirisine bakar; en son ay kısa vadeli geri dönüşler yüzünden hesaba katılmaz.",
+        "weak": "Ani trend dönüşlerinde (kriz sonrası toparlanma gibi) geç kalır.",
+        "params": [_p("geriye", "Geriye bakış (gün)", 252, 20, 756), _p("atla", "Atlanan son günler", 21, 0, 126)],
+        "order": [("atla", "geriye", "Atlanan günler geriye bakıştan az olmalı.")],
         "code": '''# Hazır strateji: momentum 12-1 (zaman serisi momentumu).
 # Son 252 işlem gününün getirisi, son 21 gün hariç tutularak ölçülür; pozitifse içeride, değilse nakitte.
 
@@ -50,9 +80,14 @@ def momentum_12_1(f, g, p):
     {
         "key": "bollinger-kirilimi",
         "title": "Bollinger kırılımı (20, 2)",
-        "description": "Fiyat üst bandı aşınca al, orta bandın altına inince sat.",
+        "group": "Kırılım",
+        "description": "Fiyat üst bandı aşınca pozisyon açılır, orta bandın altına inince kapanır.",
+        "how": "Bollinger bantları ortalamanın iki standart sapma üstü ve altıdır. Üst bandın aşılması yeni bir trendin başlangıcı olarak okunur.",
+        "weak": "Yalancı kırılımlarda (fiyat bandı aşıp hemen geri döner) küçük zararlar birikir.",
+        "params": [_p("pencere", "Pencere (gün)", 20, 5, 200), _p("k", "Bant genişliği (sapma)", 2.0, 0.5, 4.0)],
+        "order": [],
         "code": '''# Hazır strateji: Bollinger kırılımı (trend başlangıcı).
-# Kapanış üst bandın üstüne çıkınca al, orta bandın (ortalama) altına inince sat; arada pozisyon korunur.
+# Kapanış üst bandın üstüne çıkınca pozisyon açılır, orta bandın (ortalama) altına inince kapanır.
 
 @strateji(ad="Bollinger kırılımı", parametreler={"pencere": 20, "k": 2.0})
 def bollinger_kirilimi(f, g, p):
@@ -63,7 +98,13 @@ def bollinger_kirilimi(f, g, p):
     {
         "key": "macd",
         "title": "MACD (12, 26, 9)",
+        "group": "Trend takibi",
         "description": "MACD çizgisi sinyal çizgisinin üstündeyken içeride, altındayken nakitte.",
+        "how": "MACD iki üstel ortalamanın farkıdır; sinyal çizgisi bu farkın ortalamasıdır. Fark hızlanınca pozisyon açılır.",
+        "weak": "Yatay piyasada çok sık işlem yapar; maliyetler sonucu aşındırır.",
+        "params": [_p("hizli", "Hızlı ortalama (gün)", 12, 2, 100), _p("yavas", "Yavaş ortalama (gün)", 26, 3, 200),
+                   _p("sinyal", "Sinyal ortalaması (gün)", 9, 2, 50)],
+        "order": [("hizli", "yavas", "Hızlı ortalama yavaş ortalamadan kısa olmalı.")],
         "code": '''# Hazır strateji: MACD.
 # MACD çizgisi sinyal çizgisinin üstündeyken içeride, altına inince nakitte.
 
@@ -74,9 +115,196 @@ def macd(f, g, p):
     return yukarida, ~yukarida
 ''',
     },
+    # --- G-180: yeni şablonlar ---------------------------------------------------------------
+    {
+        "key": "ema-kesisimi",
+        "title": "Üstel ortalama kesişimi (20/50)",
+        "group": "Trend takibi",
+        "description": "Kısa üstel ortalama uzun üstel ortalamanın üstündeyken içeride, altına inince nakitte.",
+        "how": "Basit ortalama kesişimiyle aynı fikir; üstel ortalama son günlere daha çok ağırlık verdiği için daha erken döner.",
+        "weak": "Erken dönmenin bedeli daha çok yanlış dönüştür; yatay piyasada işlem sayısı artar.",
+        "params": [_p("hizli", "Kısa ortalama (gün)", 20, 2, 200), _p("yavas", "Uzun ortalama (gün)", 50, 3, 400)],
+        "order": [("hizli", "yavas", "Kısa ortalama uzun ortalamadan kısa olmalı.")],
+        "code": '''# Hazır strateji: üstel ortalama kesişimi.
+# Kısa üstel ortalama uzunun üstündeyken içeride, altına inince nakitte.
+
+@strateji(ad="Üstel ortalama kesişimi", parametreler={"hizli": 20, "yavas": 50})
+def ema_kesisimi(f, g, p):
+    yukarida = g.ema(p.hizli) > g.ema(p.yavas)
+    return yukarida, ~yukarida
+''',
+    },
+    {
+        "key": "supertrend",
+        "title": "Supertrend (10, 3)",
+        "group": "Trend takibi",
+        "description": "Kapanış Supertrend çizgisinin üstündeyken içeride, altına inince nakitte.",
+        "how": "Supertrend, fiyatın oynaklığına (ATR) göre fiyatın altında ya da üstünde ilerleyen bir izleyen durdurma çizgisidir.",
+        "weak": "Çarpan küçükse sık çıkar; büyükse düşüşün büyük kısmını taşır.",
+        "params": [_p("pencere", "ATR penceresi (gün)", 10, 2, 100), _p("carpan", "ATR çarpanı", 3.0, 0.5, 10.0)],
+        "order": [],
+        "code": '''# Hazır strateji: Supertrend takibi.
+# Kapanış Supertrend çizgisinin üstündeyken içeride, altına inince nakitte.
+
+@strateji(ad="Supertrend", parametreler={"pencere": 10, "carpan": 3.0})
+def supertrend_takibi(f, g, p):
+    cizgi = g.supertrend(p.pencere, p.carpan)
+    return f.close > cizgi, f.close < cizgi
+''',
+    },
+    {
+        "key": "adx-trend",
+        "title": "ADX trend filtresi (14, 25)",
+        "group": "Trend takibi",
+        "description": "Trend güçlü (ADX eşiğin üstünde) ve yukarı yönlüyse pozisyon açılır, yön aşağı dönünce kapanır.",
+        "how": "ADX trendin gücünü ölçer, yönünü değil. Yönü +DI ve −DI karşılaştırması verir. Zayıf trendde işlem açılmaz.",
+        "weak": "ADX gecikmeli bir göstergedir; trendin ilk kısmını kaçırır.",
+        "params": [_p("pencere", "Pencere (gün)", 14, 2, 100), _p("esik", "ADX eşiği", 25, 5, 60)],
+        "order": [],
+        "code": '''# Hazır strateji: ADX trend filtresi.
+# ADX eşiğin üstünde (güçlü trend) ve +DI −DI'nin üstündeyse pozisyon açılır; +DI −DI'nin altına inince kapanır.
+
+@strateji(ad="ADX trend filtresi", parametreler={"pencere": 14, "esik": 25})
+def adx_trend(f, g, p):
+    a = g.adx(p.pencere)
+    yukari = a["plus_di"] > a["minus_di"]
+    return (a["adx"] > p.esik) & yukari, a["plus_di"] < a["minus_di"]
+''',
+    },
+    {
+        "key": "parabolik-sar",
+        "title": "Parabolik SAR (0,02 / 0,2)",
+        "group": "Trend takibi",
+        "description": "Kapanış SAR noktalarının üstündeyken içeride, altına inince nakitte.",
+        "how": "Parabolik SAR, trend sürdükçe fiyata hızlanarak yaklaşan bir durdurma noktasıdır.",
+        "weak": "Yatay piyasada noktalar sık yer değiştirir; çok işlem yapar.",
+        "params": [_p("adim", "Hızlanma adımı", 0.02, 0.005, 0.1), _p("azami", "En büyük hızlanma", 0.2, 0.05, 0.5)],
+        "order": [("adim", "azami", "Hızlanma adımı en büyük hızlanmadan küçük olmalı.")],
+        "code": '''# Hazır strateji: Parabolik SAR takibi.
+# Kapanış SAR'ın üstündeyken içeride, altına inince nakitte.
+
+@strateji(ad="Parabolik SAR", parametreler={"adim": 0.02, "azami": 0.2})
+def parabolik_sar(f, g, p):
+    sar = g.psar(p.adim, p.azami)
+    return f.close > sar, f.close < sar
+''',
+    },
+    {
+        "key": "bollinger-donusu",
+        "title": "Bollinger dönüşü (20, 2)",
+        "group": "Ortalamaya dönüş",
+        "description": "Kapanış alt bandın altına inince pozisyon açılır, orta banda dönünce kapanır.",
+        "how": "Fiyatın ortalamadan iki standart sapma uzaklaşmasının çoğu zaman geçici olduğu varsayımına dayanır.",
+        "weak": "Sert düşüşte fiyat bandın altında kalmaya devam edebilir; zarar kesme ile birlikte denenmeli.",
+        "params": [_p("pencere", "Pencere (gün)", 20, 5, 200), _p("k", "Bant genişliği (sapma)", 2.0, 0.5, 4.0)],
+        "order": [],
+        "code": '''# Hazır strateji: Bollinger dönüşü (ortalamaya dönüş).
+# Kapanış alt bandın altına inince pozisyon açılır, orta bandın (ortalama) üstüne çıkınca kapanır.
+
+@strateji(ad="Bollinger dönüşü", parametreler={"pencere": 20, "k": 2.0})
+def bollinger_donusu(f, g, p):
+    bant = g.bollinger(p.pencere, p.k)
+    return f.close < bant["lower"], f.close > bant["mid"]
+''',
+    },
+    {
+        "key": "stokastik-donusu",
+        "title": "Stokastik dönüşü (14, 3, 20/80)",
+        "group": "Ortalamaya dönüş",
+        "description": "Stokastik %K 20'nin altına inince pozisyon açılır, 80'in üstüne çıkınca kapanır.",
+        "how": "Stokastik, kapanışın son günlerin en düşük ile en yüksek fiyatı arasında nerede durduğunu 0–100 arasında gösterir.",
+        "weak": "Trendli piyasada uzun süre uç bölgede kalır; RSI dönüşüyle aynı zayıflığı taşır.",
+        "params": [_p("pencere", "%K penceresi (gün)", 14, 2, 100), _p("yumusatma", "%D yumuşatma (gün)", 3, 1, 20),
+                   _p("alt", "Alt eşik", 20, 1, 50), _p("ust", "Üst eşik", 80, 50, 99)],
+        "order": [("alt", "ust", "Alt eşik üst eşikten küçük olmalı.")],
+        "code": '''# Hazır strateji: Stokastik dönüşü (ortalamaya dönüş).
+# %K alt eşiğin altına inince pozisyon açılır, üst eşiğin üstüne çıkınca kapanır; arada pozisyon korunur.
+
+@strateji(ad="Stokastik dönüşü", parametreler={"pencere": 14, "yumusatma": 3, "alt": 20, "ust": 80})
+def stokastik_donusu(f, g, p):
+    s = g.stochastic(p.pencere, p.yumusatma)
+    return s["k"] < p.alt, s["k"] > p.ust
+''',
+    },
+    {
+        "key": "donchian-kirilimi",
+        "title": "Donchian kırılımı (20/10)",
+        "group": "Kırılım",
+        "description": "Kapanış son 20 günün en yükseğini aşınca pozisyon açılır, son 10 günün en düşüğünün altına inince kapanır.",
+        "how": "Kanal, önceki günlerin en yüksek ve en düşük fiyatıdır (bugün hariç). Yeni zirve trendin sürdüğü şeklinde okunur.",
+        "weak": "Yalancı kırılımlarda küçük zararlar birikir; kazancın çoğu az sayıdaki uzun trendden gelir.",
+        "params": [_p("giris", "Giriş kanalı (gün)", 20, 2, 250), _p("cikis", "Çıkış kanalı (gün)", 10, 2, 250)],
+        "order": [],
+        "code": '''# Hazır strateji: Donchian kırılımı (kanal kırılımı).
+# Kapanış önceki 20 günün en yükseğini aşınca pozisyon açılır, önceki 10 günün en düşüğünün altına inince kapanır.
+# shift(1): kanal bugünü içermez, sadece önceki günlerden hesaplanır.
+
+@strateji(ad="Donchian kırılımı", parametreler={"giris": 20, "cikis": 10})
+def donchian_kirilimi(f, g, p):
+    ust = g.donchian(p.giris)["upper"].shift(1)
+    alt = g.donchian(p.cikis)["lower"].shift(1)
+    return f.close > ust, f.close < alt
+''',
+    },
+    {
+        "key": "keltner-kirilimi",
+        "title": "Keltner kırılımı (20, 2)",
+        "group": "Kırılım",
+        "description": "Kapanış Keltner kanalının üstüne çıkınca pozisyon açılır, orta çizginin altına inince kapanır.",
+        "how": "Keltner kanalı üstel ortalamanın iki ATR üstü ve altıdır. Bollinger'e benzer ama genişliği oynaklıkla (ATR) ölçer.",
+        "weak": "Yalancı kırılımlarda küçük zararlar birikir.",
+        "params": [_p("pencere", "Ortalama (gün)", 20, 5, 200), _p("carpan", "ATR çarpanı", 2.0, 0.5, 5.0)],
+        "order": [],
+        "code": '''# Hazır strateji: Keltner kırılımı.
+# Kapanış üst kanalın üstüne çıkınca pozisyon açılır, orta çizginin altına inince kapanır. ATR penceresi 10 gün.
+
+@strateji(ad="Keltner kırılımı", parametreler={"pencere": 20, "carpan": 2.0})
+def keltner_kirilimi(f, g, p):
+    kanal = g.keltner(p.pencere, 10, p.carpan)
+    return f.close > kanal["upper"], f.close < kanal["mid"]
+''',
+    },
 ]
+
+_BY_KEY = {item["key"]: item for item in TEMPLATES}
+_PARAMS_LITERAL = re.compile(r"parametreler=\{[^}]*\}")
 
 
 def template_list() -> list[dict]:
-    """API için: her şablonun anahtarı, başlığı, açıklaması ve kodu."""
-    return [dict(item) for item in TEMPLATES]
+    """API için: her şablonun anahtarı, başlığı, grubu, açıklamaları, parametre tanımları ve kodu."""
+    return [{k: v for k, v in item.items() if k != "order"} for item in TEMPLATES]
+
+
+def render_code(key: str, values: dict) -> str:
+    """Şablonun kodunu verilen parametrelerle döndürür; verilmeyen parametre varsayılanında kalır.
+
+    Değerler sınırların dışındaysa, bilinmeyen bir parametre verilirse ya da sıra kuralı (ör. kısa ortalama
+    uzundan kısa) bozulursa Türkçe ValueError. Tam sayı parametresine verilen kesirli sayı yuvarlanır.
+    """
+    item = _BY_KEY.get(key)
+    if item is None:
+        raise ValueError(f"Bilinmeyen hazır strateji: {key}")
+    known = {p["key"]: p for p in item["params"]}
+    unknown = sorted(set(values) - set(known))
+    if unknown:
+        raise ValueError(f"Bilinmeyen parametre: {', '.join(unknown)}")
+    final = {}
+    for key_, spec in known.items():
+        raw = values.get(key_, spec["default"])
+        try:
+            number = float(raw)
+        except (TypeError, ValueError):
+            raise ValueError(f'"{spec["label"]}" sayı olmalı.') from None
+        if number != number:  # NaN
+            raise ValueError(f'"{spec["label"]}" sayı olmalı.')
+        value = int(round(number)) if isinstance(spec["default"], int) else number
+        if value < spec["min"]:
+            raise ValueError(f'"{spec["label"]}" en az {spec["min"]} olmalı.')
+        if value > spec["max"]:
+            raise ValueError(f'"{spec["label"]}" en çok {spec["max"]} olmalı.')
+        final[key_] = value
+    for small, big, message in item["order"]:
+        if final[small] >= final[big]:
+            raise ValueError(message)
+    literal = ", ".join(f'"{k}": {v!r}' for k, v in final.items())
+    return _PARAMS_LITERAL.sub(lambda _: f"parametreler={{{literal}}}", item["code"], count=1)
