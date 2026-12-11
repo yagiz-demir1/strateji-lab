@@ -809,6 +809,13 @@
   </div>
 </section>
 
+<!-- G-201: ilk açılış rehberi (sayfayı kilitlemeyen kart; vurgulanan öğe kart açıkken denenebilir). -->
+<section id="rehber" class="rehber" role="dialog" aria-labelledby="rehber-baslik" aria-describedby="rehber-metin" hidden>
+  <div class="rehber-ust"><span id="rehber-adim" class="soluk-not"></span><span class="bosluk"></span><button type="button" id="rehber-gec" class="dugme kucuk-dugme" title="Rehberi kapat; Ayarlar → Rehber'den yeniden açılır">Geç</button></div>
+  <h2 id="rehber-baslik"></h2>
+  <p id="rehber-metin"></p>
+  <div class="rehber-alt"><button type="button" id="rehber-geri" class="dugme">‹ Geri</button><span class="bosluk"></span><button type="button" id="rehber-ileri" class="dugme birincil">İleri ›</button></div>
+</section>
 <dialog id="ayarlar-penceresi" class="pencere ayarlar-penceresi" aria-labelledby="ayarlar-baslik">
   <form method="dialog">
     <div class="ayar-ust">
@@ -824,6 +831,7 @@
       <button type="button" class="ayar-oge" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" id="ayarlar-rehber" class="ayar-oge" title="İlk açılıştaki 4 adımlık tanıtımı yeniden göster"><span class="ayar-ad">Rehber</span><span class="ayar-deger">Yeniden göster</span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" id="ayarlar-cikis" class="ayar-oge cikis" hidden><span class="ayar-ad">Çıkış</span></button>
     </div>
 
