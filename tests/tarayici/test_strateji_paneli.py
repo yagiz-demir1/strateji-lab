@@ -310,6 +310,35 @@ def test_sweep_suggests_a_grid_and_lists_every_combination(app):
     assert app.problems == []
 
 
+def test_sweep_walk_forward_settings_table_and_chart(app):
+    """G-241: eğitim/test yılı ve pencere türü isteğe gider, saklanır; test dilimleri tablo ve grafikte."""
+    app.open()
+    bodies = []
+    app.page.on("request", lambda request: bodies.append(request.post_data_json)
+                if request.url.endswith("/api/strategy/sweep") else None)
+    app.strategy_tab("param")
+    assert app.page.input_value("#param-egitim") == "3" and app.page.input_value("#param-test") == "1"
+    app.page.select_option("#param-egitim", "1")
+    app.page.select_option("#param-pencere", "genisleyen")
+    run_sweep(app, grid="hizli=10,20; yavas=50")
+    assert {key: bodies[-1][key] for key in ("train_years", "test_years", "anchored")} == {
+        "train_years": 1, "test_years": 1, "anchored": True}
+    app.page.wait_for_selector("#param-wf:not([hidden])")
+    rows = app.page.locator("#param-wf-tablosu tbody tr")
+    assert rows.count() >= 1
+    assert app.page.locator("#param-wf-grafigi canvas").count() >= 1
+    summary = app.page.inner_text("#param-ozet")
+    assert "Verim oranı" in summary and "Al-tut'tan iyi pencere" in summary
+    notes = app.page.inner_text("#param-notlar")
+    assert "Walk-forward (Genişleyen pencere, 1 yıl eğitim → 1 yıl test)" in notes
+    assert "Verim oranı" in notes and "yazı-tura" in notes
+
+    app.page.reload()
+    app.strategy_tab("param")
+    assert app.page.input_value("#param-egitim") == "1" and app.page.input_value("#param-pencere") == "genisleyen"
+    assert app.problems == []
+
+
 def test_sweep_reports_bad_grids_in_turkish_without_sending_a_request(app):
     app.open()
     requests = []

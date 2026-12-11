@@ -1157,3 +1157,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Pivot takvimde hemen önceki dönemin değerlerini kullanır; verideki ilk dönem (yarım olabilir) ve arada mumsuz dönem varsa değer boştur. VWAP dönem içinde birikir. İkisi de kesilmiş veride aynı sonucu verir.
 - Tarihsel oynaklık yıllıklaştırmayı mum aralığından bulur (günlük 252, haftalık 52, aylık 12, saatlik günlük mum × 252); `annual` 0 dışında verilirse o kullanılır.
 - ZigZag ve ortalanmış DPO eklenmedi: ikisi de sonraki mumlara bakar, testte sahte başarı üretir.
+
+## 2026-12-11 · Walk-forward: adım = test süresi, verim oranı yıllık getiriyle (G-241)
+
+- Pencere test süresi kadar kayar; test dilimleri çakışmaz, böylece art arda eklenince her gün bir kez sayılır (birleşik eğri). Eski 1 yıllık adım 1 yıllık testte aynı sonucu verir.
+- Seçim ölçütü eskisi gibi eğitimdeki Sharpe (taramanın sıralamasıyla aynı).
+- Verim oranı (Pardo'nun walk-forward efficiency'si): testteki yıllık getiri / eğitimde seçilenlerin yıllık getirilerinin ortalaması; 0,5 ve üstü kabul. Eğitim ortalaması 0 ya da altındaysa oran anlamsız (bölen negatif işareti ters çevirir): gösterilmez.
+- İki olasılık: al-tut'u en az bu kadar pencerede şansla yenme (her pencere yazı-tura, tek yönlü binom; pencereler az olduğu için kaba) ve test günlerinde Sharpe farkı için eşleştirilmiş blok önyükleme p değeri (G-061'in testi, 1000 örnek).
+- Ayrı sekme açılmadı: walk-forward tarama ızgarasının üstünde çalışır; aynı denemeler tekrar sayılmaz.
