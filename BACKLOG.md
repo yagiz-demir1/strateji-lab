@@ -461,6 +461,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Mum ve gösterge renkleri (iki temada da aynı), çizim renkleri.
 
+## [x] G-170: Düzeltilmemiş (ham) kapanış: seviye kuralları geçmişte doğru ölçülsün (Yağız 11.12, altyapı taraması)
+
+**Hedef:** Strateji kodu o gün işlem gören fiyatı görebilsin (`f.raw_close`): "fiyat 100 TL'yi geçerse" gibi kurallar eski yıllarda da ekrandaki fiyata baksın. Getiri ve göstergeler düzeltilmiş fiyatla kalır.
+
+**Bitme şartı (test):** (`tests/test_raw_prices.py`, `.github/kontrol/test_sembol_kontrol.py`)
+- Yahoo `auto_adjust=False` tablosundan düzeltilmiş OHLC eski hesapla aynı; `raw_close` = Close × sonraki bölünmelerin çarpımı
+- `raw_close`'u olmayan eski önbellek bir kez baştan iner; ham fiyat vermeyen kaynakta sütun eklenmez (eski biçim)
+- Depo, haftalık/aylık mumlar ve birim kırılması düzeltmesi `raw_close`'u taşır
+- `f.raw_close` seviye kuralında ham fiyatı kullanır; yoksa düzeltilmiş kapanış; grafik JSON'u değişmez
+- Gerçek veri: AAPL 2020-08-28 ve NVDA 2024-06-07'de ham/düzeltilmiş ≥ bölünme oranı (sembol kontrolü iş akışı)
+
+**Dokunulacak dosyalar:** `src/vela/data/{loader.py,store.py,quality.py}`, `src/vela/strategies/python_strategy.py`, `src/vela/web/app.py` (`clean_candles`), `src/vela/research/gemini.py`, `src/vela/web/static/js/strategy.js`, `.github/kontrol/sembol_kontrol.py`, testler
+
+**Kapsam dışı:** Gece veri tablosu (`nightly.py`), saatlik veri, grafikte ham fiyat gösterimi, tavan/taban kuralının ham fiyatla hesaplanması.
+
 ## [x] G-169: BIST tavan/taban kuralı (Yağız 11.12, altyapı taraması)
 
 **Hedef:** Testte BIST hissesinin günlük ±%10 sınırı hesaba girsin: kapanışı tavanda kilitli günde alım, tabanda kilitli günde satım yapılamasın, işlem ertesi güne kalsın. Gerçek veride (BIST 100, 2000–2026) 20 günlük kırılımda yıllık getiri ortalama −0,7 puan, sert yükseliş takibinde −1,9 puan değişiyor.

@@ -71,7 +71,7 @@ class PythonStrategy:
 
 
 class ProxyF:
-    """Fiyat sütunlarına (open, high, low, close, volume) erişim sağlayan yardımcı."""
+    """Fiyat sütunlarına (open, high, low, close, volume, raw_close) erişim sağlayan yardımcı."""
 
     def __init__(self, df: pd.DataFrame):
         self._df = df
@@ -86,6 +86,19 @@ class ProxyF:
     def close(self): return self._df["close"]
     @property
     def volume(self): return self._df["volume"]
+
+    @property
+    def raw_close(self):
+        """Düzeltilmemiş kapanış (11.12): o gün işlem gören fiyat; "fiyat 100'ü geçerse" gibi seviye kuralları için.
+        Getiri ve göstergeler için f.close (temettü ve bölünmeye göre düzeltilmiş) kullanılır. Ham fiyatı hiç
+        olmayan veride (endeks, eski önbellek) düzeltilmiş kapanış döner."""
+        close = self._df["close"]
+        if "raw_close" not in self._df.columns:
+            return close.rename("raw_close")
+        # Boş günlerde ham/düzeltilmiş oranı en yakın günden taşınır (oran bölünmeler arasında sabite yakın):
+        # ham ve düzeltilmiş fiyat aynı seride karışıp sahte seviye sıçraması yapmaz.
+        ratio = (self._df["raw_close"].astype(float) / close).ffill().bfill().fillna(1.0)
+        return (close * ratio).rename("raw_close")
 
     # 08.12 çoklu zaman dilimi: f.haftalik.close, f.aylik.high … (en son biten haftanın/ayın değeri;
     # dönem bitmeden kullanılmaz, bkz. vela.indicators.timeframe)

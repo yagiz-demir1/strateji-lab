@@ -99,6 +99,8 @@ def resample_prices(df: pd.DataFrame, timeframe: str) -> pd.DataFrame:
         "close": "last",
         "volume": "sum"
     }
+    if "raw_close" in df.columns:  # düzeltilmemiş kapanış (11.12): dönemin son günü
+        agg_rules["raw_close"] = "last"
     
     resampled = df.resample(rule).agg(agg_rules)
     # Tarihi verideki son güne çek
