@@ -81,7 +81,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Geçmiş üyelik verisi (G-361, G-362).
 
-## [ ] G-361: S&P 500 listesi (Yağız 11.12)
+## [x] G-361: S&P 500 listesi (Yağız 11.12)
 
 **Hedef:** S&P 500 hazır liste olsun (geçmiş üyelik verisi en iyi bu endekste var).
 
@@ -93,7 +93,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Nedensellik ve tarama ekranlarının sembol sınırları.
 
-## [ ] G-362: S&P 500 ve DAX geçmiş üyeliği (Yağız 11.12)
+## [x] G-362: S&P 500 ve DAX geçmiş üyeliği (Yağız 11.12)
 
 **Hedef:** S&P 500 (fja05680/sp500, 1996'dan beri) ve DAX 40 (Almanca Wikipedia değişiklik tablosu) giriş/çıkışları `endeks_degisiklikleri.csv`'ye; eski üyeler Yahoo'da verisi varsa katalogda etiketsiz satır.
 
@@ -101,7 +101,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Bu iki listede geçmiş kaydı başladıktan sonraki testte hayatta kalma notu yok; verisi olmayan eski üyeler sayıyla notta
 - Sembol başına üyelik maskesi bilinen bir giriş ve çıkışta doğru
 
-**Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `src/vela/data/membership.py`, `araclar/` (tek seferlik dönüştürücü), testler
+**Dokunulacak dosyalar:** `veri/endeks_degisiklikleri.csv`, `veri/semboller.csv`, `veri/semboller_kaynak.md`, `src/vela/data/membership.py`, `src/vela/web/batch_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/static/i18n/en.json`, `araclar/gecmis_uyelik.py` (tek seferlik dönüştürücü), testler
 
 **Kapsam dışı:** FTSE 100, Nikkei 225, BIST, NASDAQ-100, S&P 100 (ücretsiz geçmiş kaynak yok).
 
