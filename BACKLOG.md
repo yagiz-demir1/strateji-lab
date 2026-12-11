@@ -285,6 +285,24 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-185: Hata kaydı: çökme ve hatalar bu bilgisayarda kaydedilir (Yağız 11.12, beta hazırlığı)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Beklenmeyen sunucu ve arayüz hataları kaybolmasın: bir dosyaya yazılsın, kullanıcı Ayarlar'da görüp kopyalayabilsin. Dışarı hiçbir şey gönderilmez.
+
+**Bitme şartı (test):** (`tests/test_error_log.py`, `tests/tarayici/test_ayarlar.py`)
+- Kayıt `veri/hatalar.jsonl` (`VELA_HATA_DOSYASI`); her satır zaman (UTC), kaynak, mesaj, ayrıntı, yer, sürüm; okuma en yeni önce, bozuk satır atlanır
+- Dosya 512 KB'yi geçince en yeni kayıtlar kalır; uzun alanlar kesilir; anahtar/token/şifre değerleri `***`
+- Yakalanmamış istek hatası yazılır ve 500 dönmeye devam eder; HTTPException yazılmaz
+- İş parçacığı ve ana akış hataları yazılır; önceki kanca da çalışır; iki kez kurulum tek kayıt yazar
+- `POST /api/hatalar` sadece kendi sayfadan ve dakikada en çok 30 kayıt; `GET /api/hatalar`, `/api/hatalar/metin`, `DELETE`, `POST /api/hatalar/klasor`
+- Sayfadaki yakalanmamış JavaScript hatası kayda girer; Ayarlar → Hata kaydı satırında sayı, bölümde metin; Temizle boşaltır
+
+**Dokunulacak dosyalar:** `src/vela/web/error_log.py`, `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/error-report.js,js/settings.js,js/api.js,js/app.js}`, `tests/helpers.py`, testler
+
+**Kapsam dışı:** Dış hata toplama servisi (Sentry vb.; Yağız onayı gerekir), otomatik gönderme, `vela_gunluk.txt`'nin değişmesi.
+
 ## [x] G-200: Hazır strateji şablonları: 13 şablon, gruplar, kod yazmadan parametre formu (Yağız 11.12)
 
 **Yapan:** Claude.
