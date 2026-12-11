@@ -2,8 +2,8 @@
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
 import {
-  checkForUpdate, clearErrorLog, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchVersion, openErrorFolder,
-  startDataRefresh,
+  checkForUpdate, clearErrorLog, createBackup, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchVersion,
+  openBackupFolder, openErrorFolder, restoreBackup, startDataRefresh, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice } from './theme.js';
@@ -127,6 +127,111 @@ function setupErrorLog() {
   });
 }
 
+// G-186: Ayarlar → Yedekleme. Arayüz ayarları (tarayıcıda saklanan vela.* değerleri) yedeğe sayfadan gider,
+// geri yüklemede sayfaya yazılır ve sayfa yenilenir.
+export function savedSettings(storage = localStorage) {
+  const values = {};
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (key?.startsWith('vela.')) values[key] = storage.getItem(key);
+  }
+  return values;
+}
+
+export function applySettings(values, storage = localStorage) {
+  const old = [];
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (key?.startsWith('vela.')) old.push(key);
+  }
+  for (const key of old) storage.removeItem(key);
+  for (const [key, value] of Object.entries(values || {})) {
+    if (key.startsWith('vela.') && typeof value === 'string') storage.setItem(key, value);
+  }
+}
+
+export function backupLabel(item) {
+  const size = item.boyut >= 1_048_576 ? `${(item.boyut / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(item.boyut / 1024))} KB`;
+  return `${item.ad} · ${moment(item.zaman)} · ${size}`;
+}
+
+function confirmRestore(show) {
+  $('ayarlar-yedek-onay').hidden = !show;
+  $('ayarlar-yedek-uyari').hidden = !show;
+  $('ayarlar-yedek-geri').hidden = show;
+}
+
+let backupRequest = 0; // sadece en son isteğin cevabı listeyi yazar (önceki yavaş cevap yeni listeyi ezmesin)
+
+async function refreshBackups(select = null) {
+  const request = ++backupRequest;
+  try {
+    const answer = await fetchBackups();
+    if (request !== backupRequest) return;
+    const list = $('ayarlar-yedek-liste');
+    list.replaceChildren(...answer.yedekler.map((item) => new Option(backupLabel(item), item.ad)));
+    if (select) list.value = select;
+    $('ayarlar-yedek-geri').disabled = !answer.yedekler.length;
+    $('ayarlar-deger-yedek').textContent = answer.yedekler.length ? `Son: ${moment(answer.yedekler[0].zaman)}` : 'Yedek yok';
+    if (!$('ayarlar-yedek-durum').textContent) $('ayarlar-yedek-durum').textContent = `Klasör: ${answer.klasor}`;
+  } catch (error) {
+    if (request === backupRequest) $('ayarlar-yedek-durum').textContent = `Yedekler okunamadı: ${error.message}`;
+  }
+}
+
+function setupBackup() {
+  const status = (text) => { $('ayarlar-yedek-durum').textContent = text; };
+  $('ayarlar-yedek-al').addEventListener('click', async () => {
+    $('ayarlar-yedek-al').disabled = true;
+    status('Yedek alınıyor…');
+    try {
+      const answer = await createBackup(savedSettings());
+      status(`Yedek kaydedildi: ${answer.yol}`);
+      await refreshBackups(answer.ad);
+    } catch (error) {
+      status(`Yedek alınamadı: ${error.message}`);
+    } finally {
+      $('ayarlar-yedek-al').disabled = false;
+    }
+  });
+  $('ayarlar-yedek-klasor').addEventListener('click', () => {
+    openBackupFolder().then((answer) => status(`Klasör açıldı: ${answer.klasor}`)).catch((error) => status(error.message));
+  });
+  $('ayarlar-yedek-liste').addEventListener('change', () => confirmRestore(false));
+  $('ayarlar-yedek-geri').addEventListener('click', () => {
+    if ($('ayarlar-yedek-liste').value) confirmRestore(true);
+  });
+  $('ayarlar-yedek-onay').addEventListener('click', async () => {
+    const name = $('ayarlar-yedek-liste').value;
+    $('ayarlar-yedek-onay').disabled = true;
+    status('Geri yükleniyor…');
+    try {
+      const answer = await restoreBackup(name, savedSettings());
+      applySettings(answer.ayarlar);
+      status(`Geri yüklendi. Önceki durum ${answer.onceki} olarak saklandı. Sayfa yenileniyor…`);
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (error) {
+      status(`Geri yüklenemedi: ${error.message}`);
+      confirmRestore(false);
+    } finally {
+      $('ayarlar-yedek-onay').disabled = false;
+    }
+  });
+  $('ayarlar-yedek-dosya').addEventListener('click', () => $('ayarlar-yedek-dosya-girdi').click());
+  $('ayarlar-yedek-dosya-girdi').addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const answer = await uploadBackup(file);
+      status(`${file.name} listeye eklendi. Geri yüklemek için "Geri yükle"ye bas.`);
+      await refreshBackups(answer.ad);
+    } catch (error) {
+      status(`Eklenemedi: ${error.message}`);
+    }
+  });
+}
+
 function setupTheme() {
   const select = $('ayarlar-tema');
   select.replaceChildren(...THEMES.map(([code, name]) => new Option(name, code)));
@@ -168,9 +273,15 @@ function showSection(name) {
   if (!section) {
     showRowValues();
     showErrorCount();
+    refreshBackups();
   }
   if (name === 'veri') refreshDataState();
   if (name === 'hatalar') refreshErrors();
+  if (name === 'yedek') {
+    confirmRestore(false);
+    $('ayarlar-yedek-durum').textContent = '';
+    refreshBackups();
+  }
   if (name === 'hakkinda') {
     fetchVersion().then((info) => { $('ayarlar-surum').textContent = versionText(info); })
       .catch(() => { $('ayarlar-surum').textContent = 'Vela · sürüm bilinmiyor'; });
@@ -181,6 +292,7 @@ export function setupSettings() {
   setupTheme();
   setupClock();
   setupErrorLog();
+  setupBackup();
   $('ayarlar').addEventListener('click', () => {
     showExit();
     showSection(null);

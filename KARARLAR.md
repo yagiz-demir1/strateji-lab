@@ -1112,3 +1112,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Hatalar sadece kullanıcının bilgisayarındaki `hatalar.jsonl`'e yazılır; dış hata toplama servisi (Sentry vb.) ve otomatik gönderim yok. Kullanıcı kaydı Ayarlar'dan kopyalayıp kendisi paylaşır.
 - **Neden:** Yağız veriyi gizli tutmak istiyor (08.12); dış servis hem gizlilik metni hem hesap gerektirir. Beta kullanıcısı az olduğu sürece elle paylaşım yeterli. Dış servis Yağız onaylarsa ayrı görev.
 - **Kural:** kayda yazmadan önce anahtar/token/şifreye benzeyen değerler `***` olur; arayüzden gelen kayıt sadece kendi sayfamızdan ve dakikada 30 taneyle sınırlı.
+
+## 2026-12-11 · Yedek sunucuda yazılır, tarayıcıdan inmez (G-186)
+
+- **Karar:** "Yedek al" dosyayı Belgeler\Vela yedekleri'ne (`VELA_YEDEK_DIR`) yazar; "Klasörü aç" Gezgin'i açar. Başka yerdeki yedek "Dosyadan ekle…" ile seçilir.
+- **Neden:** Vela.exe penceresi (pywebview, WebView2) dosya indirmeyi varsayılan olarak engelliyor (`ALLOW_DOWNLOADS` kapalı); açmak masaüstü başlatıcısını değiştirmeyi gerektirirdi. Belgeler klasörü Vela kaldırılsa da kalır.
+- **Kural:** API anahtarları (`anahtarlar.env`) ve fiyat verisi yedeğe girmez. Geri yükleme önce şimdiki durumu yedekler; yedekte olan parça yedekteki hâliyle değişir, olmayan parçaya dokunulmaz. Biçim `manifest.json` `bicim` ile sürümlenir; daha yeni biçim reddedilir.
