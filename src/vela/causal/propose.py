@@ -13,13 +13,22 @@ motoru **karar verir**:
    kayıttan sonraki olaylardır.
 5. Modele gösterilen geçmiş sadece **bulma dönemi** sonuçlarıdır (p, n). Doğrulama p-değeri ve hüküm gösterilmez:
    model doğrulama sonucuna göre tarif değiştirirse doğrulama dönemi tek kullanımlık olmaktan çıkar.
+6. Geri bildirim (G-168): model önceki turlarda reddedilen önerileri nedenleriyle (`RejectLog`), bulma döneminde örneği
+   yetersiz (n < 30) kalanları ve bütün kaynaklarda denenmiş konuların özetini (`topics`: neden → son adım, kaç
+   deneme; sonuç yok) görür. Cevap JSON şemasıyla istenir (`CHAIN_SCHEMA`); şema kabul etmeyen `ask` düz istemle
+   çalışır.
 """
 
 from __future__ import annotations
 
+import inspect
 import json
+import os
 import re
+import threading
+from collections import Counter
 from collections.abc import Callable
+from pathlib import Path
 
 import pandas as pd
 
@@ -34,7 +43,82 @@ JSON_BLOCK = re.compile(r"```[ \t]*(?:json)?[ \t]*\n?(.*?)```", re.S | re.I)
 CONTAMINATION = ("Model geçmiş piyasayı eğitiminden biliyor olabilir: geçmişteki sonuç ezberden gelmiş olabilir. "
                  "Asıl sınav ileri test kaydıdır (sadece kayıttan sonraki olaylar).")
 
+REJECT_FILE = "oneri-redler.jsonl"
+BLOCK_WORDS = "Cevap biçimi: tek bir ```json bloğunda zincir listesi."
+JSON_WORDS = "Cevap biçimi: sadece JSON zincir listesi (kod bloğu yok)."
+# Hata olmayan redler (ayar ya da sayı yüzünden ölçülmedi): sonraki istemde "hata" diye gösterilmez.
+NOT_MISTAKES = ("zaten denendi", "istenenden fazla", "bir hisse")
+REJECT_LIMIT = 10
+TOPIC_LIMIT = 15
+MIN_N = 30
+ARROW = {"up": "↑", "down": "↓"}
+
 Guide = dict[str, list[tuple[str, str]]]
+
+_STEP_SCHEMA = {"type": "object", "properties": {
+    "column": {"type": "string"}, "direction": {"type": "string", "enum": ["up", "down"]},
+    "lag": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+    "market": {"type": "string"}}, "required": ["column", "direction", "lag"]}
+# Gemini'nin JSON modu için zincir listesi şeması (G-168); doğrulama yine `normalize`'dadır.
+CHAIN_SCHEMA = {"type": "array", "items": {"type": "object", "properties": {
+    "mechanism": {"type": "string"},
+    "cause": {"type": "object", "properties": {
+        "column": {"type": "string"}, "direction": {"type": "string", "enum": ["up", "down"]},
+        "quantile": {"type": "number"}, "window": {"type": "integer"}}, "required": ["column", "direction"]},
+    "steps": {"type": "array", "items": _STEP_SCHEMA, "minItems": 2, "maxItems": 5}},
+    "required": ["mechanism", "cause", "steps"]}}
+
+
+def ask_chains(ask: Callable[..., str], prompt: str) -> str:
+    """`ask` şema kabul ediyorsa (`GeminiProposer.ask`) JSON şemasıyla, etmiyorsa düz istemle çağırır."""
+    try:
+        accepts = "schema" in inspect.signature(ask).parameters
+    except (TypeError, ValueError):
+        accepts = False
+    if not accepts:
+        return ask(prompt)
+    return ask(prompt.replace(BLOCK_WORDS, JSON_WORDS), schema=CHAIN_SCHEMA)
+
+
+class RejectLog:
+    """Reddedilen öneriler (JSON satırları): sonraki istemde nedenleriyle gösterilir. Deneme değildir."""
+
+    _lock = threading.Lock()
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+
+    def add(self, items: list[dict]) -> None:
+        items = [i for i in items if not any(word in str(i.get("reason", "")) for word in NOT_MISTAKES)]
+        if not items:
+            return
+        with self._lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            rows = self._read()[-(REJECT_LIMIT * 5):]  # dosya büyümesin
+            rows += [{"reason": str(i.get("reason", ""))[:300], "chain": i.get("chain")} for i in items]
+            text = "".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in rows)
+            temporary = self.path.with_name(self.path.name + ".tmp")
+            temporary.write_text(text, encoding="utf-8")
+            os.replace(temporary, self.path)  # okuyan yarım dosya görmez
+
+    def _read(self) -> list[dict]:
+        try:
+            lines = self.path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return []
+        rows = []
+        for line in lines:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict):
+                rows.append(row)
+        return rows
+
+    def recent(self, limit: int = REJECT_LIMIT) -> list[dict]:
+        with self._lock:
+            return self._read()[-limit:]
 
 
 def _label(row) -> str:
@@ -97,7 +181,41 @@ def _history_lines(items: list[dict]) -> str:
                           [f"{s.get('column')} {s.get('direction')}" for s in spec.get("steps") or []])
         p = item.get("p_discovery")
         p_text = "ölçülemedi" if p is None else f"{p:.4g}"
-        lines.append(f"{number}. {item.get('label')}: {path} (2000–2017 p={p_text}, n={item.get('n_discovery')})")
+        n = item.get("n_discovery")
+        small = " örnek yetersiz: neden olayı çok seyrek" if isinstance(n, (int, float)) and n < MIN_N else ""
+        lines.append(f"{number}. {item.get('label')}: {path} (2000–2017 p={p_text}, n={n}){small}")
+    return "\n".join(lines)
+
+
+def topics(register: trials.Register, limit: int = TOPIC_LIMIT) -> str:
+    """Bütün kaynaklarda denenmiş konular: "neden yön → son adım: k deneme" (sonuç yok), en çok denenen önce."""
+    counts: Counter = Counter()
+    for row in register.all():
+        spec = row.get("spec") or {}
+        cause, steps = spec.get("cause") or {}, spec.get("steps") or []
+        if not cause.get("column") or not steps:
+            continue
+        head = str(cause["column"])
+        if not head.startswith("olay:"):
+            head += f" {ARROW.get(cause.get('direction'), '')}"
+        last = steps[-1]
+        counts[f"{head} → {last.get('column')} {ARROW.get(last.get('direction'), '')}"] += 1
+    if not counts:
+        return ""
+    return "\n".join(f"- {topic}: {k} deneme" for topic, k in counts.most_common(limit))
+
+
+def _reject_lines(items: list[dict]) -> str:
+    lines = []
+    for item in items:
+        chain_ = item.get("chain")
+        if isinstance(chain_, dict) and isinstance(chain_.get("cause"), dict):
+            steps = chain_.get("steps") if isinstance(chain_.get("steps"), list) else []
+            what = " → ".join([str(chain_["cause"].get("column"))] +
+                              [str(s.get("column")) for s in steps if isinstance(s, dict)])
+        else:
+            what = str(chain_)[:80]
+        lines.append(f"- {what}: {item.get('reason')}")
     return "\n".join(lines)
 
 
@@ -120,8 +238,16 @@ FORMAT = """Cevap biçimi: tek bir ```json bloğunda zincir listesi. Örnek:
 """
 
 
-def build_prompt(request: str, guide: Guide, past: list[dict], count: int) -> str:
-    """Modelin göreceği istem (Türkçe)."""
+def build_prompt(request: str, guide: Guide, past: list[dict], count: int, *, topics: str = "",
+                 rejected: list[dict] | None = None) -> str:
+    """Modelin göreceği istem (Türkçe). `topics`: denenmiş konu özeti; `rejected`: önceki redler (G-168)."""
+    extra = ""
+    if topics:
+        extra += ("\nDenenmiş konular (bütün kaynaklar; aynı neden ve sonuçla ancak farklı bir mekanizma varsa öner):\n"
+                  f"{topics}\n")
+    if rejected:
+        extra += ("\nReddedilen önceki öneriler (ölçülmedi; aynı hatayı tekrarlama):\n"
+                  f"{_reject_lines(rejected)}\n")
     columns = "\n".join(f"{title}:\n" + "\n".join(f"- {c} ({desc})" for c, desc in items)
                         for title, items in guide.items())
     return f"""Sen bir makroekonomi ve piyasa araştırmacısısın. Kullanıcının sorusuna uygun, ekonomik mekanizması olan
@@ -138,7 +264,7 @@ Kullanılabilir sütunlar:
 
 Önceki öneriler (sadece 2000–2017 sonucu):
 {_history_lines(past)}
-
+{extra}
 Görev: {count} yeni zincir öner.
 """
 
@@ -281,9 +407,10 @@ def parse_chains(text: str, guide: Guide, *, stock_columns: set[str] | None = No
     return chains, rejected
 
 
-def propose(panel: pd.DataFrame, request: str, ask: Callable[[str], str], register: trials.Register,
+def propose(panel: pd.DataFrame, request: str, ask: Callable[..., str], register: trials.Register,
             forward_log: forward.ForwardLog, *, count: int = 3, symbols: pd.DataFrame | None = None,
-            allow_stocks: bool = False, now: pd.Timestamp | None = None) -> dict:
+            allow_stocks: bool = False, now: pd.Timestamp | None = None,
+            reject_log: RejectLog | None = None) -> dict:
     """Modelden zincir ister, geçerlileri ölçer (deneme kaydı) ve ileri test kaydına alır.
 
     `ask`: istemi alıp metin döndüren işlev (`GeminiProposer.ask`). `symbols` verilirse ve tabloda sektör serisi yoksa
@@ -294,9 +421,13 @@ def propose(panel: pd.DataFrame, request: str, ask: Callable[[str], str], regist
         panel = sectors.add_sector_series(panel, symbols)
     guide = allowed_columns(panel, symbols, allow_stocks=allow_stocks)
     stocks = stock_columns(symbols) if symbols is not None and not allow_stocks else None
-    prompt = build_prompt(request, guide, history(register), count)
-    text = ask(prompt)
+    prompt = build_prompt(request, guide, history(register), count, topics=topics(register),
+                          rejected=reject_log.recent() if reject_log is not None else None)
+    text = ask_chains(ask, prompt)
     chains, rejected = parse_chains(text, guide, stock_columns=stocks)
+    if reject_log is not None:  # ölçüm düşse bile biçim hataları geri bildirime girer
+        reject_log.add(rejected)
+    parsed_rejections = len(rejected)
 
     tried = {_key(r["spec"]) for r in register.all() if r.get("spec")}
     start = forward.start_after(now)
@@ -319,5 +450,7 @@ def propose(panel: pd.DataFrame, request: str, ask: Callable[[str], str], regist
         result.update({"mechanism": item["mechanism"], "contaminated": True, "contamination_note": CONTAMINATION,
                        "forward_id": entry["id"], "forward_start": start})
         results.append(result)
+    if reject_log is not None:
+        reject_log.add(rejected[parsed_rejections:])
     return trials._clean({"request": request, "chains": results, "rejected": rejected, "forward_start": start,
                           "note": "Model önerir, istatistik motoru karar verir. " + CONTAMINATION})

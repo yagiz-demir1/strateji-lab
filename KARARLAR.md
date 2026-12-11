@@ -1101,6 +1101,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Neden:** arşiv saatlik ve boşluksuz; doğrudan okuma sadece düğmeye basılan anları (KAP son 2 gün) kapsar. Veri gizli kalır (Yağız, 08.12).
 - **Kural:** arşiv satırı kendi `first_seen_utc`'siyle eklenir, ileri tarihli satır atılır (ileriye bakma yok); arşiv önce eklenir ki bu bilgisayarda henüz olmayan başlıkta arşivin erken zamanı kalsın (var olan satır değişmez). KAP/NSM en fazla 30 dakikada bir sorgulanır (KAP sık sorguyu engelliyor).
 
+## 2026-12-11 · Gemini: JSON şeması, sıcaklık varsayılan (G-168)
+
+- Zincir önerisi ve soru çevirisi `responseMimeType: application/json` + `responseJsonSchema` ile istenir; model ya da API 400 verirse o istemci için JSON modu kapanır ve düz istemle tekrar denenir. Neden: bozuk cevap ve ret azalır; yeni model adlarında kırılmaz.
+- `temperature` gönderilmez (önceden 0,9). Neden: Google, Gemini 3 modellerinde varsayılan 1,0'ı öneriyor; düşük değer döngüye girme ve kalite kaybı yapabiliyor (ai.google.dev, Gemini 3 belgesi).
+- Model doğrulama/ileri test sonucunu yine görmez; yeni gördükleri sadece ret nedenleri, n < 30 işareti ve konu sayıları.
+
 ## 2026-12-11 · BIST tavan/taban: kilitli günde işlem ertesi güne kalır (G-169)
 
 - **Karar:** BIST hisselerinde kapanış %9,5 ve üstü yükselmiş ve günün en yükseğindeyse alım, %9,5 ve üstü düşmüş ve günün en düşüğündeyse satım o gün yapılmaz; pozisyon önceki hâlinde kalır, ertesi gün hedefe yeniden gidilir. "next_open"da aynı kural işlemin yapılacağı açılışa uygulanır. Risk kurallarından sonra uygulanır (zarar kes satışı da tabanda dolmaz). Ekranın varsayılanı açık, sunucunun varsayılanı eski davranış.
