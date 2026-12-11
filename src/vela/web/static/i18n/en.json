@@ -1,6 +1,7 @@
 {
   "exact": {
     "Vela": "Vela",
+    "Vela'nın yerel sunucusuna ulaşılamadı (kapandı ya da yeniden başlıyor). Birkaç saniye bekleyip yeniden deneyin; düzelmezse Vela'yı kapatıp yeniden açın.": "Could not reach Vela's local server (it closed or is restarting). Wait a few seconds and try again; if it persists, close and reopen Vela.",
     "Karşılaştırma al-tut kaldı: sembol endeksin kendisi.": "Comparison stayed buy & hold: the symbol is the index itself.",
     "Karşılaştırma al-tut kaldı: bu piyasa için endeks tanımlı değil.": "Comparison stayed buy & hold: no index is defined for this market.",
     "Al-tut (varlığın kendisi)": "Buy & hold (the asset itself)",
