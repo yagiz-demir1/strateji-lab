@@ -171,6 +171,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         errors = dict(result.get("errors") or {})
         notes: list[str] = []
         rows, measured_frames = [], {}
+        row_costs: dict = {}  # sembol → kullanılan maliyet (hacme göreyse günlük seri, G-310)
         inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
         real_missing: list[tuple[str, str]] = []
         blocked: list[str] = []  # açığa satışı kapalı piyasada kısa pozisyonu 0'a çekilen semboller (07.12)
@@ -191,8 +192,9 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 raw_positions[symbol] = limited_positions(raw_positions[symbol], development[symbol], symbol,
                                                           body.assumptions, portfolio=True)[0]
                 series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
-                row = symbol_row(symbol, close, series, effective_cost(symbol, body.cost_bps, body.assumptions),
-                                 options, risk_free, None)
+                row_costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions, development[symbol],
+                                                   read_daily)  # G-310: yerel, kırpılmamış geçmiş
+                row = symbol_row(symbol, close, series, row_costs[symbol], options, risk_free, None)
             except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
                 errors[symbol] = str(exc)
                 del positions[symbol]
@@ -239,7 +241,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if locked:
             notes.append(f"Tavan/taban kuralı: {len(locked)} sembolde kilitli günde alım ya da satım yapılamadı; "
                          "işlem ertesi güne kaldı.")
-        if (text := cost_note([row["symbol"] for row in rows], body.assumptions)):
+        if (text := cost_note([row["symbol"] for row in rows], body.assumptions, row_costs)):
             notes.append(text)
         if real_missing and len(real_missing) == len(rows):
             notes.append(real_missing[0][1])
@@ -266,7 +268,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         portfolio_currency = portfolio_currencies(measured_frames, body.assumptions)[1]
         cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, body.assumptions, read_daily)
         notes += [text for text in cash_notes if text not in notes]  # faiz verisi notu satırlardan gelmiş olabilir
-        portfolio_costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions)  # 07.12
+        portfolio_costs = portfolio_cost(measured_frames, body.cost_bps, body.assumptions, read_daily,
+                                         development)  # 07.12
 
         def portfolio_result(chosen: dict[str, pd.Series]) -> dict:
             return evaluate_candidate(measured_frames, chosen, portfolio_costs, cash_returns=cash_returns,

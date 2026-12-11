@@ -7,7 +7,7 @@ import pandas as pd
 def run_backtest(
     close: pd.Series,
     positions: pd.Series,
-    cost_bps: float = 0.0,
+    cost_bps: "float | pd.Series" = 0.0,
     cash_returns: pd.Series | None = None,
     open_prices: pd.Series | None = None,
     execution: str = "close",
@@ -17,7 +17,8 @@ def run_backtest(
 
     Pozisyonlar -1 (açığa satış) ile 1 (tam alım) arasında olabilir. Pozisyonun kullanılmayan
     kısmı (1 - |p|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır.
-    Maliyet = cost_bps / 10000 * |pozisyon_degisimi|.
+    Maliyet = cost_bps / 10000 * |pozisyon_degisimi|. cost_bps tek sayı ya da günlük seri olabilir (hacme göre
+    kayma, G-310): seri tarihle eşlenir; gün i'deki işlem (kapanışta ya da açılışta) gün i'nin değerini öder.
     Ödünç maliyeti (G-057): gün i'de taşınan açık pozisyon p < 0 ise sermaye ayrıca
     1 − max(−p, 0) · borrow_bps / 10000 · takvim_günü / 365 ile çarpılır (takvim_günü: gün i ile önceki
     işlem günü arası). "close"da taşınan pozisyon p_{i-1}, "next_open"da gün içi s_{i-1}.
@@ -29,7 +30,14 @@ def run_backtest(
       0. günün sermayesi 1'dir. i >= 1. gün için sermaye gece getirisi (s_{i-2} ile), 
       açılış işlem maliyeti (|s_{i-1}-s_{i-2}| ile) ve gün içi getiri (s_{i-1} ile) bileşimidir.
     """
-    if cost_bps < 0:
+    if isinstance(cost_bps, pd.Series):
+        aligned = cost_bps.reindex(close.index)
+        if aligned.isna().any():
+            raise ValueError("cost_bps serisi close'un bütün tarihlerini kapsamalıdır.")
+        cost_bps = aligned.to_numpy(dtype=float)
+        if (cost_bps < 0).any():
+            raise ValueError("cost_bps değeri 0'dan küçük olamaz.")
+    elif cost_bps < 0:
         raise ValueError("cost_bps değeri 0'dan küçük olamaz.")
     if borrow_bps < 0:
         raise ValueError("borrow_bps değeri 0'dan küçük olamaz.")
@@ -61,7 +69,9 @@ def run_backtest(
         # pozisyon değişiminin maliyeti. Çarpanlar sırayla dizilip np.cumprod ile soldan sağa çarpılır; eski
         # gün gün döngüyle aynı işlemler aynı sırada yapılır (sonuç bit bit aynı, ~100 kat hızlı).
         factors = np.empty(2 * n - 1)
-        factors[0] = 1.0 - cost_rate * abs(pos_v[0])  # 0. gün: nakitten ilk pozisyona geçiş maliyeti
+        first_rate = cost_rate[0] if np.ndim(cost_rate) else cost_rate
+        rest_rate = cost_rate[1:] if np.ndim(cost_rate) else cost_rate
+        factors[0] = 1.0 - first_rate * abs(pos_v[0])  # 0. gün: nakitten ilk pozisyona geçiş maliyeti
         price_ret = close_v[1:] / close_v[:-1] - 1.0
         if cash_returns is None:
             factors[1::2] = 1.0 + pos_v[:-1] * price_ret
@@ -70,7 +80,7 @@ def run_backtest(
             factors[1::2] = 1.0 + pos_v[:-1] * price_ret + (1.0 - np.abs(pos_v[:-1])) * cash_v
         if borrow_bps > 0:  # 0'da çarpan eklenmez: sonuç eskisiyle bit bit aynı kalır
             factors[1::2] *= 1.0 - np.maximum(-pos_v[:-1], 0.0) * borrow_rate * calendar_days
-        factors[2::2] = 1.0 - cost_rate * np.abs(pos_v[1:] - pos_v[:-1])
+        factors[2::2] = 1.0 - rest_rate * np.abs(pos_v[1:] - pos_v[:-1])
         equity_values = np.cumprod(factors)[0::2]
     
     elif execution == "next_open":
@@ -101,7 +111,8 @@ def run_backtest(
             id_ret = close_v[1:] / open_v[1:] - 1.0
             
             overnight = 1.0 + pprev_pos[1:] * ov_ret
-            cost = 1.0 - cost_rate * np.abs(prev_pos[1:] - pprev_pos[1:])
+            day_rate = cost_rate[1:] if np.ndim(cost_rate) else cost_rate  # açılıştaki işlem o günün değeri
+            cost = 1.0 - day_rate * np.abs(prev_pos[1:] - pprev_pos[1:])
             intraday = 1.0 + prev_pos[1:] * id_ret + (1.0 - np.abs(prev_pos[1:])) * nakit_v[1:]
             
             day_factors[1:] = overnight * cost * intraday
