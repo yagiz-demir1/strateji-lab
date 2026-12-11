@@ -4327,3 +4327,21 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/indicators/`, `src/vela/web/app.py` ve test çalıştıran API'ler, `src/vela/scan/screener.py`, `src/vela/data/store.py`, `src/vela/web/static/`, `src/vela/research/gemini.py`, testler
 
 **Kapsam dışı:** SEC kaynağı (G-286).
+
+## [x] G-330: Rejime göre sonuç: yıllık getiri, en büyük düşüş, şans testi, "yetersiz" etiketi ve oynaklık ekseni (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Sonuç sekmesindeki "Piyasa rejimine göre" tablosu (07.12) farklı uzunluktaki rejimleri kıyaslanabilir göstersin, az günlü sonucu anlamlıymış gibi sunmasın ve stratejinin yüksek / düşük oynaklıkta nasıl çalıştığını da göstersin.
+
+**Bitme şartı (test):** (`tests/test_regime.py`, `tests/test_regime_api.py`, `tests/tarayici/test_rejim_bolgeleri.py`)
+- 63 günden az getiri günü olan rejimde `enough` yanlış; yıllık getiri ve p değeri yok; 63 ve üstünde yıllık = (1+toplam)^(252/gün) − 1
+- En büyük düşüş sadece o rejimin günleri art arda eklenerek hesaplanır
+- Şans testi (günlük fark getirisi, dairesel blok önyükleme, sabit tohum): belirgin farkta p < 0,01, gürültüde p > 0,05; strateji = al-tut ise p = 1; testli rejim sayısıyla Bonferroni
+- Oynaklık rejimi: 20 günlük oynaklık geçmiş 252 günün ortancasının üstündeyse yüksek; ilk 271 gün rejimsiz; gelecekteki değişim geçmiş etiketi değiştirmez
+- Tek test yanıtında `regimes.min_days`, satırlarda yeni alanlar, `regimes.volatility` (iki satır)
+- Ekranda başlıkta "yıllık getiri", yeni sütunlar ("Maks. düşüş", "Şans testi": "p 0,01 · anlamlı" ya da "yetersiz") ve "Oynaklığa göre" tablosu; İngilizce karşılıkları
+
+**Dokunulacak dosyalar:** `src/vela/metrics/regime.py`, `src/vela/web/regime_api.py`, `src/vela/web/static/{index.html,css/app.css,js/strategy.js,i18n/en.json}`, `tests/test_regime.py`, `tests/test_regime_api.py`, `tests/tarayici/test_rejim_bolgeleri.py`
+
+**Kapsam dışı:** Toplu test, portföy ve karşılaştırma sayfalarına rejim sütunu; rejim kuralının eşiklerini değiştirmek.
