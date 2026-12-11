@@ -1,6 +1,8 @@
 // Finansallar sekmesinin çubuk grafikleri (G-102): saf SVG üretimi (kütüphane yok), Node ile test edilir.
 // Değerler tablonun birimine bölünür (ör. milyar ₺); eksik değerde çubuk çizilmez, "–" yazılır.
 
+import { t } from './i18n.js';
+
 const WIDTH = 360;
 const HEIGHT = 190;
 const MARGIN = { top: 22, bottom: 26, left: 12, right: 44 }; // sağda ölçek sayıları
@@ -100,5 +102,6 @@ export function barChartSvg({ categories, series, divisor = 1, valueLabels = fal
 export function missingNote(categories, values) {
   const gaps = categories.filter((_, index) => missing(values[index]));
   if (gaps.length === 0) return '';
-  return `${gaps.join(', ')} ${gaps.length === 1 ? 'verisi' : 'verileri'} bulunamadı: çubuk yok, değer –`;
+  // Dönemler tek tek çevrilir ("2025 Ç2" → "2025 Q2"): virgüllü liste bir kalıba bütün olarak uymaz.
+  return `${gaps.map((gap) => t(gap)).join(', ')} ${gaps.length === 1 ? 'verisi' : 'verileri'} bulunamadı: çubuk yok, değer –`;
 }

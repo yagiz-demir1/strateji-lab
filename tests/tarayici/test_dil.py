@@ -215,3 +215,69 @@ def test_english_template_menu_and_form(app):
     leftovers = [t for t in app.page.locator("#sablon-formu label").all_inner_texts() if any(c in TURKISH_LETTERS for c in t)]
     assert leftovers == []
     assert app.problems == []
+
+
+# --- G-160c: piyasa bakışı, veri sağlığı, takvim, finansallar -------------------------------------------------------------
+
+
+def test_english_market_overview_and_scanner(app):
+    open_in(app, "en")
+    app.open_market("piyasa")
+    app.page.wait_for_selector("#piyasa-gruplari .piyasa-tablosu tbody tr")
+    app.page.wait_for_selector(".faiz-karti .ayrinti")
+    assert turkish_leftovers(app) == []
+    heads = app.page.eval_on_selector_all(".piyasa-tablosu[data-grup]:first-of-type th", "es => es.map(e => e.innerText)")
+    assert heads[0] in ("Indices", "Currencies", "Commodities", "Bond yields")
+    assert heads[1:9] == ["Name", "Last", "1D", "1W", "1M", "3M", "YTD", "1Y"]
+    assert app.page.locator(".faiz-karti .ad", has_text="Policy rate · Turkey (CBRT)").count() == 1
+    app.open_market("tarayici")
+    app.page.click('#tarama-ornekleri button:has-text("Above the 200-day average")')
+    app.page.select_option("#tarama-evren", "Emtia")
+    app.page.click("#tarama-baslat")
+    app.page.wait_for_function("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", timeout=60_000)
+    assert "symbols meet the condition on the last bar" in app.page.inner_text("#tarama-durum")
+    assert turkish_leftovers(app) == []
+    assert app.problems == []
+
+
+def test_english_data_health_page(app):
+    response = app.page.request.put(f"{app.base_url}api/watchlists/Dil", data={"symbols": ["THYAO.IS", "ASELS.IS"]})
+    assert response.ok
+    open_in(app, "en")
+    app.open_market("veri-sagligi")
+    app.page.wait_for_function("() => [...document.querySelectorAll('#saglik-liste option')].some(o => o.value === 'Dil')")
+    app.page.select_option("#saglik-liste", "Dil")
+    app.page.click("#saglik-denetle")
+    app.page.wait_for_selector("#saglik-tablosu tbody tr[data-sembol='THYAO.IS']")
+    assert turkish_leftovers(app) == []
+    assert app.page.inner_text("tr[data-sembol='THYAO.IS'] .saglik-seviye") == "Warning"
+    assert "business days ago" in app.page.inner_text("tr[data-sembol='THYAO.IS'] .saglik-sorunlar")
+    assert app.problems == []
+
+
+def test_english_economic_calendar(app):
+    open_in(app, "en")
+    app.page.click("#sayfa-haberler")
+    app.page.wait_for_selector("#takvim-yaklasan tbody tr td.gun")
+    assert turkish_leftovers(app) == []
+    days = app.page.eval_on_selector_all("#takvim-yaklasan td.gun, #takvim-gecmis td.gun", "es => es.map(e => e.innerText)")
+    assert days and all(day[:3] in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") for day in days)
+    periods = app.page.eval_on_selector_all("#takvim-gecmis td.donem", "es => es.map(e => e.innerText)")
+    assert any(period.startswith(("Oct ", "Nov ")) for period in periods)
+    assert app.page.locator("#takvim td.olay", has_text="Fed rate decision").count() >= 1
+    assert app.problems == []
+
+
+def test_english_financials_tab(app):
+    open_in(app, "en")
+    app.page.goto(app.base_url + "#THYAO.IS/finansallar")
+    app.page.wait_for_selector("#finansal-ozet .kart")
+    assert turkish_leftovers(app) == []
+    assert app.page.locator("#finansal-ozet .kart", has_text="Market cap").count() == 1
+    assert app.page.inner_text("#finansal-birim") == "billion ₺"
+    app.page.click('#finansal-kontroller button[data-donem="quarterly"]')
+    app.page.wait_for_function("() => /\\d{4} Q[1-4]/.test(document.getElementById('finansal-tablo').innerText)")
+    assert turkish_leftovers(app) == []
+    app.page.goto(app.base_url + "#XU100.IS/finansallar")
+    app.page.wait_for_function("() => document.getElementById('finansal-mesaj').innerText === 'No financial statements for an index.'")
+    assert app.problems == []
