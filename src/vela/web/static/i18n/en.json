@@ -1783,7 +1783,20 @@
     "Ortalama uzunluğu": "Average length",
     "Göreli güç %": "Relative strength %",
     "endeks 0 ile 6 arasında bir tam sayı olmalıdır.": "endeks must be a whole number between 0 and 6.",
-    "Göreli güçte başka zaman dilimi henüz seçilemiyor.": "Another timeframe cannot be chosen yet for relative strength."
+    "Göreli güçte başka zaman dilimi henüz seçilemiyor.": "Another timeframe cannot be chosen yet for relative strength.",
+    "Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı": "Market view: overview (indices, currencies, commodities, rates), sector explorer and screener",
+    "Sektör gezgini": "Sector explorer",
+    "Ülke seç, endeksleri ve sektörleri gör, sektördeki şirketleri listele": "Pick a country, see its indices and sectors, list the companies in a sector",
+    "Ülke seç; endeks seçersen sektörler o endeksin şirketleriyle sayılır. Sektör seçince şirketler listelenir; satıra tıklayınca grafiği açılır.": "Pick a country; if you pick an index, sectors are counted with that index's companies. Pick a sector to list its companies; click a row to open its chart.",
+    "Sektörler": "Sectors",
+    "Şirketler": "Companies",
+    "Şirket ara": "Search company",
+    "Sektör": "Sector",
+    "Almanya": "Germany",
+    "İngiltere": "UK",
+    "Bu seçimde şirket yok.": "No companies in this selection.",
+    "Dow Jones Sanayi": "Dow Jones Industrial",
+    "Russell 2000 (ABD küçük şirketler)": "Russell 2000 (US small caps)"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2360,6 +2373,8 @@
     "{} bir hisse değil: finansal oranlar (fk() …) boş, koşul sağlanmaz.": "{1} is not a stock: financial ratios (fk() …) are empty, conditions are not met.",
     "İşlem maliyeti piyasaya göre: {}; hacme göre kayma sadece hisselerde.": "Trading cost by market: {1}; volume-based slippage applies to stocks only.",
     "İşlem maliyeti piyasaya ve hacme göre: {}, ortalama {} bps (en az {}, en çok {}); az işlem gören günlerde kayma yüksek.": "Trading cost by market and volume: {1}, average {2} bps (min {3}, max {4}); slippage is higher on thinly traded days.",
-    "İşlem maliyeti piyasaya ve hacme göre: sembol başına ortalama {}–{} bps; {} sembolde düşük hacim yüzünden kayma piyasa değerinin üstünde.": "Trading cost by market and volume: average {1}–{2} bps per symbol; in {3} symbols slippage is above the market value because of low volume."
+    "İşlem maliyeti piyasaya ve hacme göre: sembol başına ortalama {}–{} bps; {} sembolde düşük hacim yüzünden kayma piyasa değerinin üstünde.": "Trading cost by market and volume: average {1}–{2} bps per symbol; in {3} symbols slippage is above the market value because of low volume.",
+    "{} şirket": "{1} companies",
+    "Gezgin yüklenemedi: {}": "Explorer could not be loaded: {1}"
   }
 }

@@ -268,3 +268,66 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/web/app.py`, `src/vela/web/static/js/financials-view.js`, `src/vela/web/static/i18n/en.json`, testler.
 
 **Kapsam dışı:** Endeks/sektör/şirket tarayıcısı (ayrı thread), nokta-zamanlı veri (`fundamentals_pit.py`) kendi akışı.
+
+## [x] G-380: Sektör gezgini: ülke → endeks/sektör → şirket (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Piyasa bakışı altında bir ülke seçilip endeksleri (alt endeksleriyle) ve sektörleri görülsün; sektör seçilince şirketler listelensin, satırdan grafik açılsın.
+
+**Bitme şartı (test):** (`tests/test_gezgin.py`, `tests/tarayici/test_sektor_gezgini.py`)
+- Beş ülke (Türkiye, ABD, Almanya, İngiltere, Japonya); ABD = NASDAQ + NYSE; her hisse tek ülkede
+- Endeks üye sayısı ve alt endeks bağı (BIST 30 → BIST 100); üye listesi olmayan ülke endeksi (S&P 500, Dow, Russell) sadece grafik; sektör endeksi (XBANK) sektörün yanında; bilinmeyen yeni endeks etiketi de görünür
+- Endeks seçilince sektörler o endeksin şirketleriyle sayılır; sektör seçilince şirketler; arama; seçim saklanır; satır ve "Grafik" düğmesi grafiği açar
+
+**Dokunulacak dosyalar:** `src/vela/data/explorer.py`, `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{explorer.js,api.js,app.js,pages.js}`, testler.
+
+**Kapsam dışı:** Sektör getirileri / ısı haritası, yeni sembol ya da endeks eklemek.
+
+## [x] G-370: Nedensellik derin arama altyapısı: geniş aday havuzu, büyük hareket, ayrı şans düzeltmesi (Yağız 11.12)
+
+**Yapan:** Claude. Üç parçalı işin ilki (G-371 sade zincir, G-372 derin arama ekranı).
+
+**Hedef:** Arama sektörlerin dışına (endeks, emtia, döviz, tahvil, faiz, enflasyon, makro) ve 5 adıma kadar çıkabilsin, "büyük hareket" sonucunu ölçebilsin; binlerce aday taransa da elle yazılan zincirlerin hükmü bozulmasın ve şansla bulunan zincir desteklenmesin.
+
+**Bitme şartı (test):** (`tests/test_causal_deep.py`)
+- Büyük hareket (`tail`): sonuç serinin kendi geçmişinin en uç diliminde; eşik olay gününden sonraki veriyi okumaz; değişmeyen gün büyük hareket sayılmaz; zincir tarifinde taşınır
+- `search.pool`: sektör + endeks + emtia + dış seriler (makro dahil), hisse ve takvim olayı yok
+- `search.search(candidates, keep, family, conditional)`: `keep` işi sınırlar; koşullu taramada gerçek iki adımlı zincir ilk sırada, yol olay bitince durur, araya şansla giren halka desteklenmez
+- Adlı aile ana aileyi etkilemez (ve tersi); doğrulama p'si ailenin bütün finalistleriyle birlikte düzeltilir; sonradan gelen finalistler eski hükmü düşürür
+- Nadir yolda p normal yaklaşımı yerine tam binom
+
+**Dokunulacak dosyalar:** `src/vela/causal/{step.py,chain.py,search.py,trials.py,propose.py}`, `tests/test_causal_deep.py`
+
+**Kapsam dışı:** Arayüz ve API (G-371, G-372); hisse düzeyinde arama; oynaklık kümelenmesini yön bilgisinden ayırmak (G-372'de sonuçta etiket olarak).
+
+## [ ] G-371: Sade zincir: neden (ve istenirse hedef) seçilir, gerisini motor ve Gemini seçer (Yağız 11.12)
+
+**Yapan:** Claude. Önce G-370 bitmeli.
+
+**Hedef:** Zincir sekmesinde kullanıcı sadece nedeni (istersen hedefi) seçsin; yön, gecikme ve ara adımları motor bulma döneminde seçsin, Gemini mekanizması olan ara adımları önerip aday sayısını azaltsın. Eski ayrıntılı ayarlar "Gelişmiş" altında kalsın.
+
+**Bitme şartı (test):**
+- `POST /api/causal/auto` {cause, target?, gemini?}: en çok 5 zincir döner; hedef verilirse her zincir hedefte biter; taranan her aday ailede sayılır
+- Gemini açıkken model sadece seri listesini görür (sonuç görmez), önerdiği seriler dışında aday taranmaz; model hata verirse bütün havuzla devam eder ve notta yazar
+- Ekranda tek düğme; "Gelişmiş" kapalıyken adım satırları görünmez; yeni metinler `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/causal/{search.py,propose.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,css/app.css,i18n/en.json}`, testler.
+
+**Kapsam dışı:** Arka plan işi ve ilerleme göstergesi (G-372).
+
+## [ ] G-372: Derin arama: 5 adıma kadar, büyük hareketler, arka planda (Yağız 11.12)
+
+**Yapan:** Claude. Önce G-371 bitmeli.
+
+**Hedef:** Bir nedenden başlayıp hem en güçlü ilişkileri hem nadir ve büyük hareketleri (Yağız'ın seçimi: ikisi birden) arayan, arka planda çalışan ve ilerlemesini gösteren derin arama; sonuçlar "aday" etiketiyle, ileri teste eklenebilir.
+
+**Bitme şartı (test):**
+- `POST /api/causal/deep` işi başlatır, `GET` ilerlemeyi (taranan aday, geçen süre) ve bitince sonucu verir; aynı anda tek iş
+- Her arama iki geçiş (her hareket, büyük hareket), aile "derin"; sonuçta taranan aday sayısı, finalist sayısı ve hüküm sayıları
+- Büyük hareket adımında karşı yön de aynı ölçüde arttıysa "oynaklık (yön bilgisi değil)" etiketi
+- Ekranda ilerleme, sonuç tablosu, "İleri teste ekle"; yeni metinler `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/causal/{search.py,deep.py}`, `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/causal.js,css/app.css,i18n/en.json}`, testler.
+
+**Kapsam dışı:** Hisse düzeyinde derin arama; birden çok nedeni sırayla tarayan toplu iş.
