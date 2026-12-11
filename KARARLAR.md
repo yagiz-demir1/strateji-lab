@@ -1122,3 +1122,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Yağız (kart) "kırpma" işini seçti. Uygulamanın, iş akışlarının ve `.github` betiklerinin çağırmadığı fonksiyon ve modüller silindi; `tests/test_olu_kod.py` yenilerini yakalar.
 - **Neden:** böyle kod ekranda hiçbir şey yapmaz ama bakım ister, testleri uzatır ve ajanlara yanlış ipucu verir (ör. eski `validation/sweep.py` dururken yeni tarama `code_sweep.py`'de yazılmıştı).
 - **Kural:** yeni bir fonksiyon bir giriş noktasına bağlanmadan birleşmez. Bilerek bekletilen kod (geliştirilen nedensellik parçaları, `vela-veri`'deki iş akışının çalıştırdığı `data/nightly.py`) testteki `IZINLI` listesine nedeniyle yazılır; kullanılmaya başlayınca oradan çıkar (liste eskiyince test uyarır).
+## 2026-12-11 · DuckDB çıktı; exe'ye pyarrow'un sadece Parquet parçaları girer (G-181)
+
+- **Karar:** Yağız (kart) "kırpma" işini seçti. DuckDB kaldırıldı; `araclar/pyinstaller_hooks/hook-pyarrow.py` hazır kancanın yerine geçer.
+- **Neden:** Vela.exe v2026.12.11 açılınca 237 MB; DuckDB 45 MB'tı ve tek kullanıcısı (`store.query`) uygulamada çağrılmıyordu. pyarrow'un Flight, S3, ORC, başlık ve `.lib` dosyaları ~35 MB ve hiç kullanılmıyor (Parquet sadece yerel diskte, pandas ile).
+- **Kural:** Çok sembollü SQL sorgusu gerekirse DuckDB geri eklenir (exe'de `--exclude-module duckdb` satırı da çıkar). pyarrow'dan yeni bir parça (ör. S3) kullanılırsa kancadaki `LEFT_OUT`'tan çıkarılır. `Vela.exe --test` Parquet'i dener; Windows derlemesi eksik parçayı yakalar.
