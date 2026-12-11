@@ -150,6 +150,12 @@ _standby_lock = threading.Lock()
 _standby: Optional[tuple] = None  # (süreç, bağlantı, açıldığı andaki ortam: değişkenler, klasör, sys.path)
 last_pid: Optional[int] = None  # son işi çalıştıran sürecin kimliği (hazır süreç kullanıldı mı: tanı ve test)
 
+# Art arda birkaç iş çalıştıran istekler (strateji karşılaştırma, strateji karması) için ek hazır süreçler (G-246).
+# Tek hazır süreçle ikinci ve sonraki her iş, yeni açılan sürecin yüklenmesini (~0,4–0,8 sn) bekliyordu. İstek başında
+# `prewarm(iş sayısı)` gereken süreçleri aynı anda açar; her iş yine kendi tek kullanımlık sürecinde çalışır.
+MAX_WARM = 4  # aynı anda en fazla bu kadar süreç bekler (her biri ~100 MB bellek; 4 çekirdekte yükleme yarışmasın)
+_extra: list = []  # `_standby` ile aynı biçimde kayıtlar; sıradaki iş `_standby`'ı alır, yerine buradan geçer
+
 
 def _context_snapshot() -> tuple:
     """Alt sürecin aldığı ortam: bunlar değişirse bekleyen süreç eskimiş sayılır."""
@@ -226,12 +232,13 @@ def _take_standby():
     if not _standby_enabled():
         stop_standby()
         return None
-    with _standby_lock:
-        entry, _standby = _standby, None
-    if entry is not None and (not entry[0].is_alive() or entry[2] != _context_snapshot()):
-        _discard(entry)
-        entry = None
-    return entry
+    snapshot = _context_snapshot()
+    while True:
+        with _standby_lock:
+            entry, _standby = _standby, (_extra.pop(0) if _extra else None)
+        if entry is None or (entry[0].is_alive() and entry[2] == snapshot):
+            return entry
+        _discard(entry)  # eskimiş: sıradaki bekleyene bak
 
 
 def _refill_standby() -> None:
@@ -248,12 +255,40 @@ def _refill_standby() -> None:
             _standby = None
 
 
+def prewarm(count: int) -> None:
+    """Art arda `count` iş çalıştıracak isteğin başında çağrılır: bekleyen süreç sayısını `count`'a (en çok
+    `MAX_WARM`) tamamlar. Süreçler aynı anda yüklenir; açılamazsa sessizce geçilir (iş yeni süreçle yine çalışır)."""
+    global _standby
+    if not _standby_enabled():
+        return
+    wanted = min(int(count), MAX_WARM)
+    with _standby_lock:
+        try:
+            if _standby is None and wanted >= 1:
+                _standby = _start_standby()
+            while 1 + len(_extra) < wanted:
+                _extra.append(_start_standby())
+        except Exception:
+            pass
+
+
+def release_extra() -> None:
+    """İstek bitince: kullanılmayan ek süreçleri kapatır (bellek); bir hazır süreç beklemeye devam eder."""
+    with _standby_lock:
+        entries = list(_extra)
+        _extra.clear()
+    for entry in entries:
+        _discard(entry)
+
+
 def stop_standby() -> None:
-    """Bekleyen hazır süreci kapatır (program kapanırken)."""
+    """Bekleyen hazır süreçleri kapatır (program kapanırken)."""
     global _standby
     with _standby_lock:
-        entry, _standby = _standby, None
-    if entry is not None:
+        entries = [entry for entry in (_standby, *_extra) if entry is not None]
+        _standby = None
+        _extra.clear()
+    for entry in entries:
         _discard(entry)
 
 
