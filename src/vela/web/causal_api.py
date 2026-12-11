@@ -23,6 +23,7 @@ arama ve Gemini önerisinde hiç yoktur.
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import pandas as pd
@@ -30,7 +31,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from vela.causal import explain, forward, loop, propose, question, search, sharp, trials, workspace
-from vela.data import news
+from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
            "LSE": "close:^FTSE", "TSE": "close:^N225"}
@@ -95,9 +96,11 @@ def _headlines_path() -> Path:
 
 def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own_page: Callable[[Request], None],
                            ask_factory: Callable[[], Callable[[str], str]] | None = None,
-                           news_fetch: Callable[[str], bytes | str] | None = None) -> None:
+                           news_fetch: Callable[[str], bytes | str] | None = None,
+                           news_refresh: Callable[[Path], dict] | None = None) -> None:
     """ask_factory(): istem → metin döndüren işlev (Gemini); testlerde sahte. `ask_factory(strong=True)` güçlü
-    (ücretli) modeli ister; güçlü model hiç istenmeyen yerde factory argümansız çağrılır. news_fetch: başlık okuyucu."""
+    (ücretli) modeli ister; güçlü model hiç istenmeyen yerde factory argümansız çağrılır. news_fetch: başlık okuyucu.
+    news_refresh(yol) → özet: "Başlıkları güncelle" (G-167); testlerde sahte, yoksa `news_sync.refresh`."""
 
     def ask_default(strong: bool = False, paid_fallback: bool = True) -> Callable[[str], str]:
         from vela.research.gemini import GeminiProposer, QuotaExhausted
@@ -288,10 +291,11 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         if body.column not in panel.columns:
             raise HTTPException(400, f"Tabloda yok: {body.column}")
         path = _headlines_path()
-        warning = None
+        warning = news_info = None
         if body.refresh_news:
-            try:
-                summary = news.run(path, fetch=news_fetch)
+            try:  # G-167: gizli arşiv (anahtar varsa) + resmi akışlar + KAP/NSM (30 dakikada bir)
+                summary = (news_refresh or partial(news_sync.refresh, fetch=news_fetch))(path)
+                news_info = news_sync.note(summary)
                 if summary["failed"]:
                     warning = "Okunamayan başlık kaynakları: " + "; ".join(
                         f"{code} ({reason})" for code, reason in summary["failed"].items())
@@ -304,6 +308,7 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             raise HTTPException(400, f"Tarih okunamadı: {body.since}") from None
         result = sharp.explain(panel, body.column, headlines=news.load(path), ask=ask, since=since)
         result["warning"] = warning
+        result["news_info"] = news_info
         result["moves"] = list(reversed(result["moves"]))  # en yeni üstte
         return result
 

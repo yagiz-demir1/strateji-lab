@@ -211,6 +211,12 @@ def fake_causal_factory(strong: bool = False, **options):
     return fake_causal_ask
 
 
+def fake_news_refresh(path):
+    """G-167: "Başlıkları güncelle"nin sahtesi; ağa çıkmaz, arşive bir şey yazmaz."""
+    return {"new": 3, "total": 3, "failed": {}, "archive": {"status": "indirildi", "new": 2},
+            "company": {"status": "okundu"}}
+
+
 # Kağıt işlem kaydının "şimdi"si (07.12): testler değiştirir (takip anı ve kayıt anı); sahte veri 27.11'de biter.
 PAPER_CLOCK = {"now": datetime(2026, 11, 2, 12, 0, tzinfo=UTC)}
 
@@ -225,7 +231,8 @@ class RunningServer:
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
                          research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
-                         paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=fake_causal_factory)
+                         paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=fake_causal_factory,
+                         news_refresh=fake_news_refresh)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 

@@ -285,3 +285,40 @@ def test_contrary_moves_endpoint(setup):
     assert bad.status_code == 400
     other = client.post("/api/causal/contrary", json={"spec": SPEC}, headers={"origin": "http://evil.example"})
     assert other.status_code == 403
+
+
+def test_refresh_news_uses_archive_and_shows_note(tmp_path, monkeypatch):
+    """G-167: "Başlıkları güncelle" gizli arşivi + KAP'ı okur; şirket bildirimi o şirketin sert gününde aday olur."""
+    from vela.data import news, news_sync
+
+    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
+    work = workspace.Workspace(symbols=SYMBOLS, read_daily=read_daily, prefetch=lambda s: None, root=tmp_path)
+    work.build()
+    panel = work.load()
+    returns = panel["close:B1.IS"].pct_change()
+    day = returns.loc["2020-01-01":].abs().idxmax()  # B1'in sert günlerinden biri
+    stamp = f"{day:%Y-%m-%d}T08:00:00Z"
+    archive = [{"id": news.row_id("kap", "https://www.kap.org.tr/tr/Bildirim/5"), "source": "kap",
+                "title": "B1 Özel Durum: yeni sözleşme", "url": "https://www.kap.org.tr/tr/Bildirim/5",
+                "published_utc": stamp, "first_seen_utc": stamp}]
+    text = ",".join(news.COLUMNS) + "\n" + "\n".join(",".join(r[c] for c in news.COLUMNS) for r in archive) + "\n"
+    calls = []
+
+    def refresh(path):
+        calls.append(path)
+        return news_sync.refresh(path, fetch=lambda url: (_ for _ in ()).throw(OSError("ağ yok")),
+                                 get=lambda url, secret: text, secret="t", now="2026-12-11T03:00:00Z")
+
+    monkeypatch.setattr(news_sync, "COMPANY_SOURCES", ())  # KAP/NSM'ye gerçek istek atılmaz
+    app = FastAPI()
+    register_causal_routes(app, work=work, check_own_page=check_own_page, news_refresh=refresh)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    result = client.post("/api/causal/sharp", json={"column": "close:B1.IS", "since": "2020-01-01",
+                                                    "refresh_news": True}).json()
+    assert len(calls) == 1
+    assert "gizli arşivden 1" in result["news_info"]
+    assert "Okunamayan" in result["warning"]  # RSS düştü: ayrı uyarı
+    move = next(m for m in result["moves"] if m["date"] == f"{day:%Y-%m-%d}")
+    assert any("B1 Özel Durum" in h["title"] for h in move["headlines"])
+    quiet = client.post("/api/causal/sharp", json={"column": "close:B1.IS"}).json()
+    assert len(calls) == 1 and quiet["news_info"] is None

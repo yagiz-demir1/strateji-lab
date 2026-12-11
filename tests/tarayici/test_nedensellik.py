@@ -82,9 +82,11 @@ def test_causal_page_chain_gemini_sharp_and_records(app):
     app.page.click("#nedensellik .alt-sekme[data-bolum='sert']")
     app.page.select_option("#nd-sert-sutun", "close:XU100.IS")
     app.page.fill("#nd-sert-bas", "2020-01-01")
+    app.page.check("#nd-sert-haber")  # G-167: gizli arşiv + KAP/NSM (sahte)
     app.page.click("#nd-sert")
     app.page.wait_for_selector("#nd-sert-sonuc table tbody tr")
     sharp = app.page.inner_text("#nd-sert-sonuc")
+    assert "Başlıklar: 3 yeni başlık" in sharp and "gizli arşivden 2" in sharp and "KAP ve NSM okundu" in sharp
     assert "sert gün" in sharp and "Sosyal medya: veri yok" in sharp and "sıradan günlerde" in sharp and "sert günlerde" in sharp
 
     app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")

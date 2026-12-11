@@ -643,12 +643,12 @@
       <div class="nd-satir">
         <select id="nd-sert-sutun" class="kucuk-kontrol nd-sutun" aria-label="Seri"></select>
         <label class="takvim-suzgec">Başlangıç <input id="nd-sert-bas" type="date" class="kucuk-kontrol" value="2020-01-01"></label>
-        <label class="takvim-suzgec"><input type="checkbox" id="nd-sert-haber"> Başlıkları güncelle</label>
+        <label class="takvim-suzgec" title="Gizli arşiv (anahtar varsa: anahtarlar.env → VELA_VERI_ANAHTARI), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur"><input type="checkbox" id="nd-sert-haber"> Başlıkları güncelle</label>
         <label class="takvim-suzgec"><input type="checkbox" id="nd-sert-gemini"> Gemini ile haber etiketi</label>
         <span class="bosluk"></span>
         <button type="button" id="nd-sert" class="dugme birincil">Göster</button>
       </div>
-      <p class="soluk-not">Sert hareket: serinin kendi son bir yılının en uç %2'lik günü. Bilinen neden: aynı gün ya da önceki işlem günü ilgili takvim olayı, faiz kararı ya da petrol, kur, ABD faizinde sert hareket. Haber: resmi kaynak başlıkları ("Başlıkları güncelle" ile bu bilgisayarda biriken arşivden; arşivden önceki günlerde haber yok). Sosyal medya: veri yok.</p>
+      <p class="soluk-not">Sert hareket: serinin kendi son bir yılının en uç %2'lik günü. Bilinen neden: aynı gün ya da önceki işlem günü ilgili takvim olayı, faiz kararı ya da petrol, kur, ABD faizinde sert hareket. Haber: resmi kaynak ve şirket bildirimi (KAP, NSM) başlıkları ("Başlıkları güncelle" ile; anahtar varsa saatlik gizli arşivin tamamı da gelir; arşivden önceki günlerde haber yok). Sosyal medya: veri yok.</p>
       <div id="nd-sert-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="kayit" hidden>
