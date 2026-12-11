@@ -157,6 +157,7 @@ function setupMenus() {
   for (const id of ['varsayimlar', 'risk-ayarlari', 'strateji-karsilastir']) $(id).addEventListener('click', () => closeMenus());
   for (const id of ['strateji-donem', 'strateji-maliyet']) $(id).addEventListener('change', showTestSummary);
   for (const id of ['risk-penceresi', 'varsayim-penceresi']) $(id).addEventListener('close', showTestSummary);
+  document.addEventListener('vela:risk', showTestSummary); // risk seçimi kaydedilince hemen (close olayını beklemeden)
   showTestSummary();
 }
 

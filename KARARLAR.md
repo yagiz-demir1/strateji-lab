@@ -1211,6 +1211,14 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Bilinen sınır: veri cuma akşamı tek saatlik mumla başlarsa ilk mumlar günlük sanılır; VWAP verinin ilk pazartesisinde bir kez gün ortasında sıfırlanabilir. Sonrası etkilenmez.
 - Pivot: istenen dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte haftalık pivot = önceki ayın pivotu). VWAP: dönem mumdan uzun olmalı, değilse bir üst dönem (günlük grafikte "gün" seçilirse hafta, aylıkta yıl). Neden: aksi halde pivot hiç çizilmiyor, VWAP tipik fiyata eşit kalıyordu; kullanıcı hata görmüyordu.
 
+## 2026-12-11 · Hacme göre kayma: Kyle-Obizhaeva makas terimi, sabit kaymanın altına inmez (G-310)
+
+- Model: yarım makas = 8,21 bps · (σ/%2) · (W/W*)^(−1/3), W = σ · günlük dolar hacmi, W* = 0,02 · 40 milyon $ (Kyle-Obizhaeva 2016, Econometrica; değerler yazarların sunumundan). σ ve hacim (medyan) önceki 60 günden, en az 20 gün; o günün verisi kullanılmaz.
+- Neden bu model: günlük OHLC'den makas tahmini (Abdi-Ranaldo) gerçek veride (715 sembol, 2016–2026, çeyreklik) büyük hisselerde de ~30 bps verdi ve hacimle ilişkisi çıkmadı (oynaklık gürültüsü). Endeks üyesi dışında küçük hisse verisi olmadığı için kendi kalibrasyonumuz mümkün değildi.
+- Kayma en az piyasanın eski sabit değeri: büyük hissede sonuç değişmez, model sadece cezayı artırır (tutucu). Tavan 300 bps. Hacim dolara çevrilir (TL enflasyonu nominal hacmi şişirmesin); Yahoo Londra fiyatı peni olduğu için 100'e bölünür.
+- Sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil). Seçenek ayrı ("liquidity"); varsayılan "market" kaldı: Yağız seçerse varsayılan yapılabilir.
+- Bilinen sınır: düzeltilmiş kapanış × hacim eski yıllarda dolar hacmini temettü oranı kadar düşük gösterir (kayma biraz yüksek çıkar); kendi emrinin fiyat etkisi yok.
+
 ## 2026-12-11 · Grafikte para birimi çevrimi (G-340)
 
 - **Karar:** Mumlar sunucuda çevrilir: günlük mum o günün kur kapanışıyla (OHLC aynı kurla, mumun şekli korunur), haftalık/aylık mum çevrilmiş günlüklerden, saatlik mum bir önceki günün kur kapanışıyla. Kur zinciri USD üzerinden. Kur yoksa son bilinen kur (sadece geçmiş); kur başlamadan önceki mumlar gösterilmez.
@@ -1230,6 +1238,19 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Endeks verisi en çok 5 mum ileri taşınır (tatil); daha eskiyse değer boş (indirme yarım kalmışsa donmuş endeksle yanlış çizgi çıkmasın).
 - Endeks hisseyle aynı saat dilimindeyse aynı günün kapanışı, değilse bir önceki mumun kapanışı kullanılır (BIST hissesi + S&P 500: S&P aynı gün daha geç kapanır; yoksa geleceğe bakardı). Bilerek temkinli: önce kapanan endekste de (ABD hissesi + BIST 100) bir mum geriden gelir; haftalık grafikte bir hafta.
 - `window` 0: ortalama yok, ham oran × 100 (görevdeki "isteğe bağlı oran ortalaması"). Varsayılan Mansfield (50): ham oran (ör. 0,03) okunmuyor; 0 çizgisi "endeksten iyi/kötü".
+
+## 2026-12-11 · Oynaklık hedefi: boyut, bant, kaldıraç yok (G-333)
+
+- Boyut = min(1, hedef / tarihsel oynaklık(20)). Oynaklık `hist_vol` ile, sadece o güne kadarki kapanışlardan; pozisyon o günün kapanışında alınır (geleceğe bakmaz). Neden 1 üst sınır: kaldıraç motorda yok (pozisyon −1…1), düşük oynaklıkta boyut büyütülmez.
+- Boyut girişte alınır; işlem sürerken yeni boyut 10 puan ve üstü farklıysa güncellenir. Neden: her gün yeniden boyutlamak küçük farklarda bile maliyet doğurur; işlem başına risk de girişte sabitti.
+- İşlem başına riskle birlikte seçilirse küçük boyut. Neden: çarpım iki kuralın hiçbirine karşılık gelmez.
+- Isınmada (ilk 20 getiri) girilmez: ATR'li zarar kesle aynı davranış.
+## 2026-12-11 · Arayüz ayarları dosyada; pencere gizli modda değil (G-276)
+
+- Kökten çözüm: `webview.start(private_mode=False, storage_path=<veri>/pencere)`. Yetmez: port 8000 doluysa başka porta geçilir ve localStorage o adrese ayrıdır; WebView2 profili silinebilir. Bu yüzden asıl kopya dosyada.
+- Genel eşitleme: `js/kalici.js` `Storage.prototype.setItem/removeItem`'ı sarar; `vela.` ile başlayan her anahtar tam liste olarak `PUT /api/arayuz-ayarlari`'ye gider. Açılışta eşzamanlı GET (yerel sunucu, ms) eksik anahtarları doldurur; tema ve dil ilk çizimden önce hazır olur.
+- Çakışmada tarayıcıdaki değer kazanır (en yeni odur); dosya sadece eksikleri doldurur. `localStorage.clear()` dosyaya yansımaz (exe'nin silmesiyle aynı görünür).
+- Yeni ayar ekleyen: anahtarı `vela.` ile başlat, değeri metin yap; başka bir şey gerekmez.
 
 ## 2026-12-11 · Rejim sonucu: yeterlilik eşiği, şans testi ve oynaklık ekseni (G-330)
 

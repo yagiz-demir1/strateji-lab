@@ -3413,6 +3413,21 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Benzer şirket karşılaştırması (sonraki görev); finansal verinin strateji formülünde kullanılması; marj trendi grafiği.
 
+## [x] G-276: Arayüz ayarları exe'de kalıcı (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Tema, dil, saat, göstergeler, çizim ayarları, walk-forward, varsayımlar, risk, seçili liste, strateji kodu gibi bütün `vela.*` ayarları (24 anahtar) Vela.exe kapanıp açılınca kaybolmasın.
+
+**Bitme şartı (test):** (`tests/test_arayuz_ayarlari_api.py`, `tests/tarayici/test_kalici_ayarlar.py`)
+- `GET/PUT /api/arayuz-ayarlari` (+ sayfa kapanışı için `POST`): `veri/arayuz_ayarlari.json`, tam liste yazılır; sadece `vela.*` metinleri; 2 MB üstü 413; başka siteden 403; bozuk dosya boş sayılır
+- localStorage silinip sayfa yenilenince tema ve dil dosyadan geri gelir; silinen ayar dosyadan da silinir; eski tarayıcı ayarları ilk açılışta dosyaya yazılır
+- Pencere `private_mode=False`, saklama veri klasöründe (`pencere/`)
+
+**Dokunulacak dosyalar:** `src/vela/web/{ui_settings_api.py,app.py,masaustu.py}`, `src/vela/web/static/{index.html,js/kalici.js,i18n/en.json}`, `tests/{helpers.py,test_arayuz_ayarlari_api.py}`, `tests/tarayici/test_kalici_ayarlar.py`, `.gitignore`
+
+**Kapsam dışı:** Yedeklemenin ayarları dosyadan okuması (sayfa zaten gönderiyor).
+
 ## [x] G-275: Rehber kullanımı anlatır; atölye ve tarama adımları; bir kez görünür (Yağız 11.12)
 
 **Yapan:** Claude.
@@ -4255,6 +4270,25 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/data/{external.py,macro_update.py}`, `src/vela/indicators/external_series.py`, `src/vela/web/static/{index.html,js/indicator-panel.js,i18n/en.json}`, `veri/makro/{seriler.csv,README.md,<16 yeni seri>.csv}`, `tests/test_makro_gostergeleri.py`, `tests/test_macro_update.py`, `tests/tarayici/test_gostergeler.py`
 
 **Kapsam dışı:** Nedensellik aracında bu serileri aday yapmak (`causal/propose.py` önekleri); PMI (ücretsiz resmi kaynak yok, yerine OECD iş güveni); ilk açıklanan (revizyonsuz) değerler.
+
+## [x] G-333: Oynaklığa göre pozisyon büyüklüğü (oynaklık hedefi) (Yağız 11.12)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Risk penceresinde yıllık oynaklık hedefi seçilir; pozisyon, son 20 mumun oynaklığına göre küçülür. Tek test, toplu test, karşılaştırma ve strateji karmasında çalışır. Sabit risk yüzdesi (işlem başına risk) zaten vardı.
+
+**Bitme şartı (test):**
+- `vol_scale` = min(1, hedef / `hist_vol`), ısınmada NaN; gelecekteki fiyat geçmiş boyutu değiştirmez.
+- `apply_vol_target`: boyut girişte alınır, işlem içinde 10 puan ve üstü farkta güncellenir; ısınmada girilmez.
+- İşlem başına riskle birlikte küçük boyut kullanılır; boş ayar eski sonucu verir.
+- `/api/strategy/test`, `/api/strategy/batch`, `/api/strategy/portfolio` `risk.vol_target_pct`'yi uygular; 0 ve 200 üstü 422.
+- Risk penceresinde alan; sonuçta "Ort. boyut", "Boyut güncelleme" ve not; seçim saklanır.
+
+**Dokunulacak dosyalar:** `src/vela/engine/risk.py`, `src/vela/web/risk_settings.py`, `src/vela/web/static/js/risk.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_oynaklik_hedefi*.py`, `tests/tarayici/test_oynaklik_hedefi_paneli.py`
+
+**Kapsam dışı:** Hesap (portföy) düzeyinde oynaklık hedefi; kaldıraç (boyut 1'i geçmez).
+
+**Örnek girdi → çıktı:** hedef %15, son 20 günün yıllık oynaklığı %30 → pozisyonun 0,5'i.
 
 ## [x] G-330: Rejime göre sonuç: yıllık getiri, en büyük düşüş, şans testi, "yetersiz" etiketi ve oynaklık ekseni (Yağız 11.12)
 

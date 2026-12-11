@@ -43,6 +43,7 @@ def temporary_paths(root: Path) -> dict[str, str]:
         "VELA_HATA_DOSYASI": str(root / "hatalar.jsonl"),  # 11.12: hata kaydı (G-185)
         "VELA_YEDEK_DIR": str(root / "yedekler"),  # 11.12: Ayarlar → Yedekleme (G-186)
         "VELA_REHBER_DOSYASI": str(root / "rehber.json"),  # G-275: ilk açılış rehberi görüldü bilgisi
+        "VELA_ARAYUZ_AYAR_DOSYASI": str(root / "arayuz_ayarlari.json"),  # G-276: vela.* arayüz ayarları
     }
 
 

@@ -72,10 +72,11 @@ from vela.results.db import count_trials, log_trial
 from vela.strategies.sandbox import run_strategy_code
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.validation.monte_carlo import monte_carlo
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, limited_positions,
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, limited_positions, shown_cost,
                                   measure_currency, measured, usd_window)
 from vela.web.alarms_api import register_alarm_routes
 from vela.web.guide_api import register_guide_routes
+from vela.web.ui_settings_api import register_ui_settings_routes
 from vela.web.answer_language import AnswerLanguage
 from vela.web.news_api import register_news_routes
 from vela.web.calendar_api import register_calendar_routes
@@ -853,8 +854,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         # 07.12: piyasaya göre koşullar (seçiliyse): BIST hissesinde açığa satış yok, maliyet piyasanın profili.
         # Açığa satış kısıtı risk kurallarından önce: önce izin verilen yön, sonra boyut.
         positions, short_note = allowed_positions(positions, body.symbol, body.assumptions)
-        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions)
-        notes += [text for text in (cost_note([body.symbol], body.assumptions), short_note) if text]
+        # G-310: hacme göre kayma bütün yerel geçmişten (dönemin ilk günleri de geçmişi görsün; her gün sadece öncesi)
+        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions,
+                                  development if body.period == "gelistirme" else prices_all, read_daily)
+        notes += [text for text in (cost_note([body.symbol], body.assumptions, {body.symbol: cost_bps}), short_note)
+                  if text]
         # Risk kuralları (engine/risk.py): zarar kes ve boyut stratejinin gördüğü yerel mumlarla (ATR ısınsın).
         raw_positions = positions
         positions, risk_info = sized_positions(development if body.period == "gelistirme" else prices_all,
@@ -902,8 +906,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
         history_id = remember(  # G-117: sonuç geçmişe yazılır (ekrandan gidince kaybolmasın)
             results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
-            cost_bps=cost_bps, assumptions=stored_assumptions(body.assumptions, body.risk), params=result["params"],
-            metrics=clean_metrics, benchmark=clean_benchmark, start=prices.index[0].date().isoformat(),
+            cost_bps=shown_cost(cost_bps), assumptions=stored_assumptions(body.assumptions, body.risk),
+            params=result["params"], metrics=clean_metrics, benchmark=clean_benchmark, start=prices.index[0].date().isoformat(),
             end=prices.index[-1].date().isoformat(), code=body.code, equity=equity, risk_free=risk_free)
         return {
             "name": result["name"],
@@ -921,7 +925,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "cutoff": period_boundary(cutoff, final),
             "sharpe_test": sharpe_summary(equity, benchmark),
             "assumptions": body.assumptions.model_dump(),
-            "cost_bps": cost_bps,  # kullanılan maliyet (piyasaya göre seçiliyse profilin değeri)
+            "cost_bps": shown_cost(cost_bps),  # kullanılan maliyet (hacme göreyse dönemin ortalaması); (piyasaya göre seçiliyse profilin değeri)
             "notes": notes,
             "history_id": history_id,
             # Güvenilirlik denetimi 3 (07.12): karşılaştırma sayfasındaki deflated Sharpe, tek test için.
@@ -965,6 +969,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_regime_routes(app, read_daily=read_daily)  # 07.12: piyasa rejimi bölgeleri
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
     register_guide_routes(app, check_own_page=check_own_page)  # G-275: rehber görüldü bilgisi dosyada
+    register_ui_settings_routes(app, check_own_page=check_own_page)  # G-276: vela.* ayarları dosyada da
     register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 06.12: alarmlar
                           prefetch=prefetch_daily)
     register_custom_indicator_routes(app, check_own_page=check_own_page, read_candles=read_clean_candles,
