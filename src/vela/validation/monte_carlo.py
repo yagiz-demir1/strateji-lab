@@ -21,7 +21,7 @@ import pandas as pd
 
 from vela.metrics.trades import trade_start_indices
 
-CHUNK = 100  # aynı anda bellekte tutulan yol sayısı (8000 günde ~6 MB'lık diziler)
+CHUNK = 100  # aynı anda işlenen sıra sayısı (bellek işlem sayısıyla sınırlı kalır)
 MIN_TRADES = 10  # daha az işlemde blokların dağılımı anlamlı değil
 LUCKY_SHARE = 0.9  # karıştırılmış sıraların en az %90'ında düşüş daha derinse gerçek sıra şanslı
 METHOD = ("İşlemler (sonraki işleme kadarki nakit günleriyle) {n} kez rastgele sıraya dizildi ve {n} kez yerine "
@@ -39,21 +39,39 @@ def _percentiles(values: np.ndarray) -> dict:
     return {"p5": float(p5), "p50": float(p50), "p95": float(p95)}
 
 
-def _simulate(start: np.ndarray, blocks: list[np.ndarray], orders: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Her sıra için 1'den başlayan sermaye yolu (sabit başlangıç, sonra sırayla bloklar).
+def _summary(block: np.ndarray) -> tuple[float, float, float, float]:
+    """Bir bloğun özeti, blok başındaki değer 1 sayılarak: (son değer, en düşük değer, en yüksek değer,
+    blok içi en derin düşüş oranı = değer / o güne kadarki blok içi tepe). Boş blok hiçbir şeyi değiştirmez."""
+    if not len(block):
+        return 1.0, np.inf, 0.0, 1.0
+    path = np.cumprod(block)
+    return float(path[-1]), float(path.min()), float(path.max()), float((path / np.maximum.accumulate(path)).min())
 
-    Döner: (en büyük düşüşler, son değerler). Yollar CHUNK'lık gruplarla kurulur; bellek gün sayısıyla sınırlı kalır.
+
+def _simulate(start: np.ndarray, blocks: list[np.ndarray], orders: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Her sıra için 1'den başlayan sermaye yolunun (sabit başlangıç, sonra sırayla bloklar) en büyük düşüşü ve
+    son değeri. Döner: (en büyük düşüşler, son değerler).
+
+    Yollar gün gün kurulmaz (G-230): her bloğun özeti bir kez çıkarılır. Blok başındaki değer S, o ana kadarki
+    tepe P (P ≥ S) ise blok içindeki en derin nokta min(S × bloğun en düşüğü / P, blok içi düşüş oranı) olur;
+    çünkü değer / max(P, S × blok içi tepe) = min(değer / P, değer / (S × blok içi tepe)). İş, gün sayısıyla değil
+    blok (işlem) sayısıyla büyür; sıralar CHUNK'lık gruplarla işlenir.
     """
+    head = np.cumprod(np.concatenate([[1.0], start]))
+    head_peak, head_last = float(head.max()), float(head[-1])
+    head_ratio = float((head / np.maximum.accumulate(head)).min())
+    totals, lows, highs, ratios = (np.array(column) for column in zip(*(_summary(block) for block in blocks)))
+    orders = np.asarray(orders)
     drawdowns, finals = [], []
     for first in range(0, len(orders), CHUNK):
-        rows = [np.concatenate([start, *(blocks[i] for i in order)]) for order in orders[first:first + CHUNK]]
-        width = max(len(row) for row in rows)
-        factors = np.ones((len(rows), width + 1))
-        for number, row in enumerate(rows):  # yeniden örneklemede yol uzunlukları farklı; eksik kalan 1 (değişmez)
-            factors[number, 1:len(row) + 1] = row
-        paths = np.cumprod(factors, axis=1)
-        drawdowns.append(_drawdowns(paths))
-        finals.append(paths[:, -1])
+        order = orders[first:first + CHUNK]
+        after = head_last * np.cumprod(totals[order], axis=1)  # her bloktan sonraki değer
+        before = np.concatenate([np.full((len(order), 1), head_last), after[:, :-1]], axis=1)
+        tops = np.concatenate([np.full((len(order), 1), head_peak), (before * highs[order])[:, :-1]], axis=1)
+        peaks = np.maximum.accumulate(tops, axis=1)  # her bloktan önceki tepe
+        lowest = np.minimum(before * lows[order] / peaks, ratios[order]).min(axis=1, initial=head_ratio)
+        drawdowns.append(np.minimum(lowest, head_ratio) - 1.0)
+        finals.append(after[:, -1] if after.shape[1] else np.full(len(order), head_last))
     return np.concatenate(drawdowns), np.concatenate(finals)
 
 

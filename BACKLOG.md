@@ -298,6 +298,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/strategies/sandbox.py`, `tests/test_sandbox.py`
 
 **Kapsam dışı:** Kod denetimi (`check_code`), bellek/zaman sınırlarının değerleri, uygulama açılışı.
+## [x] G-230: Tek testi hızlandırmak: Sharpe farkı testi, Monte Carlo ve işlem listesi (Yağız 11.12)
+
+**Hedef:** "Test et" 20 yıllık günlük veride ~600 ms sürüyordu; 450 ms'si strateji değil üç yan hesaptı (Sharpe farkı testi 258 ms ve geçici ~260 MB bellek, Monte Carlo 167 ms, işlem listesi 25 ms). Üçü gün gün değil blok özetleriyle hesaplansın; sonuçlar aynı kalsın.
+
+**Bitme şartı (test):** (`tests/test_tek_test_hizi.py`)
+- Üç hesabın sonucu eski hesabın kopyasıyla aynı (göreli fark ≤ 1e-8; p değeri ve işlem listesi birebir)
+- Sharpe farkı testi 20 yıllık seride 40 MB'tan az bellek ayırır (eski: ~260 MB)
+- Monte Carlo aynı girdide eski hesaptan en az 5 kat hızlı
+- İşlem listesi 20 yıllık seride gün başına okuma yapmaz (100'den az seri okuması; eski: ~11 bin)
+
+**Dokunulacak dosyalar:** `src/vela/validation/sharpe_test.py`, `src/vela/validation/monte_carlo.py`, `src/vela/ui/workshop.py`, `tests/test_tek_test_hizi.py`
+
+**Kapsam dışı:** Yöntemler (örneklem sayısı, blok uzunluğu, tohum), sonuçların biçimi, arayüz, toplu test ve parametre taraması.
+
 ## [x] G-201: İlk açılış rehberi (Yağız 11.12)
 
 **Yapan:** Claude.

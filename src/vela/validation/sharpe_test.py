@@ -66,16 +66,25 @@ def sharpe_diff_test(
     k_blocks = math.ceil(n / used_block)
 
     starts = rng.integers(0, n, size=(n_boot, k_blocks))
-    offsets = np.arange(used_block)
-    block_indices = (starts[:, :, None] + offsets[None, None, :]).reshape(n_boot, k_blocks * used_block)[:, :n] % n
+    # Her örneklem art arda (dairesel) bloklardan oluşur; son blok toplam n güne kırpılır. Günleri tek tek
+    # kopyalamak yerine (n_boot × n'lik diziler: 20 yılda ~260 MB) blokların toplamı birikimli toplamdan alınır
+    # (G-230): iş ve bellek blok sayısıyla büyür.
+    lengths = np.full(k_blocks, used_block)
+    lengths[-1] = n - used_block * (k_blocks - 1)
+    ends = starts + lengths[None, :]
 
-    vals_a = ret_a.values[block_indices]
-    vals_b = ret_b.values[block_indices]
+    def boot_stats(series: pd.Series, center: float) -> tuple[np.ndarray, np.ndarray]:
+        values = series.to_numpy(dtype=float) - center  # ortalanmış değerlerde birikimli toplam hassas kalır
+        doubled = np.concatenate([values, values])
+        sums = np.concatenate([[0.0], np.cumsum(doubled)])
+        squares = np.concatenate([[0.0], np.cumsum(doubled * doubled)])
+        total = (sums[ends] - sums[starts]).sum(axis=1)
+        total_sq = (squares[ends] - squares[starts]).sum(axis=1)
+        variance = np.maximum(total_sq - total * total / n, 0.0) / (n - 1)
+        return center + total / n, np.sqrt(variance)
 
-    boot_means_a = vals_a.mean(axis=1)
-    boot_stds_a = vals_a.std(axis=1, ddof=1)
-    boot_means_b = vals_b.mean(axis=1)
-    boot_stds_b = vals_b.std(axis=1, ddof=1)
+    boot_means_a, boot_stds_a = boot_stats(ret_a, mean_a)
+    boot_means_b, boot_stds_b = boot_stats(ret_b, mean_b)
 
     with np.errstate(divide="ignore", invalid="ignore"):
         boot_sharpes_a = np.where(boot_stds_a > 0, sqrt_252 * boot_means_a / boot_stds_a, np.nan)
