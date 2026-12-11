@@ -74,7 +74,8 @@ def _call(path: str, params: dict, token: str | None, get: Get | None):
 def exchanges_report(codes: Iterable[str], *, token: str | None = None, get: Get | None = None) -> str:
     """EODHD'nin borsa listesinde aranan kodlar var mı, varsa kaç sembol var (1 + kod başına 1 istek)."""
     listed = {str(row.get("Code")): row for row in _call("exchanges-list/", {}, token, get)}
-    lines = [f"EODHD borsa sayısı: {len(listed)}"]
+    lines = [f"EODHD borsa sayısı: {len(listed)}",
+             "Kodlar: " + ", ".join(f"{code} ({row.get('Country')})" for code, row in sorted(listed.items()))]
     for code in codes:
         if code not in listed:
             lines.append(f"- {code}: listede yok")
