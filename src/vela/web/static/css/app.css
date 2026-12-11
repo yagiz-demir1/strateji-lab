@@ -152,9 +152,14 @@ a:hover { color: var(--parlak); }
 .finansal-mesaj { padding: 40px; text-align: center; color: var(--soluk); border: 1px solid var(--kenar); border-radius: 12px; font-size: 14px; }
 .finansal-mesaj:empty { display: none; }
 .finansal-kontroller { display: flex; gap: 8px; margin-bottom: 16px; }
-.finansal-ozet { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 24px; }
+.finansal-ozet { display: grid; gap: 14px; margin-bottom: 8px; }
+.finansal-ozet .oran-grubu h3 { margin: 0 0 6px; color: var(--soluk); font-size: 12px; font-weight: 600; }
+.finansal-ozet .kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.finansal-dayanak { margin: 0 0 4px; color: var(--soluk); font-size: 12px; }
+.finansal-tablo tr.degisim-satiri td { color: var(--soluk); font-size: 12px; }
+.finansal-tablo tr.degisim-satiri td:first-child { padding-left: 22px; }
 /* 08.12: tabloların kaynağı (BIST: İş Yatırım, diğerleri: Yahoo) */
-.finansal-kaynak { margin: -16px 0 20px; color: var(--soluk); font-size: 12px; }
+.finansal-kaynak { margin: 0 0 20px; color: var(--soluk); font-size: 12px; }
 .finansal-kaynak:empty { display: none; }
 .finansal-ozet .kart { padding: 12px 14px; border: 1px solid var(--kenar); border-radius: 8px; background: var(--kontrol); }
 .finansal-ozet .etiket { display: block; color: var(--soluk); font-size: 12px; margin-bottom: 6px; }

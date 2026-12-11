@@ -298,6 +298,22 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/strategies/sandbox.py`, `tests/test_sandbox.py`
 
 **Kapsam dışı:** Kod denetimi (`check_code`), bellek/zaman sınırlarının değerleri, uygulama açılışı.
+## [x] G-203: Finansallar: yeni oranlar, çeyreklikte son 4 çeyrek, büyüme (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Finansallar sekmesi şirketin değerlemesini, kârlılığını, büyümesini ve borçluluğunu tek bakışta göstersin; çeyreklik görünümde de oranlar dolsun.
+
+**Bitme şartı (test):** (`tests/test_fundamentals.py`, `tests/tarayici/test_finansallar.py`, `tests/js/financials-view.test.mjs`)
+- Yeni oranlar: brüt, FAVÖK ve esas faaliyet marjı, FD/FAVÖK, serbest nakit verimi, net borç/FAVÖK, hasılat ve net kâr büyümesi; kaynak F/K vermezse piyasa değeri / net kâr
+- Çeyreklikte akış kalemleri son 4 çeyreğin toplamı (art arda 4 çeyrek yoksa boş), bilanço son çeyrek; büyüme son çeyreğin geçen yılın aynı çeyreğine göre
+- Zarardan çıkışta büyüme ve eksi FAVÖK/zararda kat boş
+- Kartlar 4 grupta (Değerleme, Kârlılık, Büyüme, Borçluluk); altında oranların dönem dayanağı yazılı
+- Gelir tablosunda hasılat ve net kârın altında "Yıllık değişim" satırı; yeni metinler `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/web/static/{index.html,css/app.css,js/financials-view.js,i18n/en.json}`, `tests/test_fundamentals.py`, `tests/tarayici/test_finansallar.py`, `tests/js/financials-view.test.mjs`
+
+**Kapsam dışı:** Benzer şirket karşılaştırması (sonraki görev); finansal verinin strateji formülünde kullanılması; marj trendi grafiği.
 ## [x] G-201: İlk açılış rehberi (Yağız 11.12)
 
 **Yapan:** Claude.
