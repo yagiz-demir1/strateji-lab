@@ -14,6 +14,41 @@ from vela.validation.dsr import deflated_sharpe
 from vela.validation.walkforward import walk_forward_splits
 
 
+def _window_sharpes(equities: list[pd.Series], index: pd.DatetimeIndex, windows: list[pd.DatetimeIndex],
+                    risk_free: pd.Series | None) -> list[np.ndarray]:
+    """Her pencere için bütün adayların Sharpe'ı (`metrics.basic.sharpe` ile aynı tanım; tanımsız → 0).
+
+    Adayların günlük getirileri tek tabloda tutulur ve pencere başına bir kez hesaplanır (G-231); eskiden her
+    pencere × her aday için ayrı pandas hesabı yapılıyordu. Getirisinde sonsuz/boş gün olan aday ve ardışık
+    günlerden oluşmayan pencere için `sharpe()` çağrılır (sonuç aynı kalsın diye).
+    """
+    values = np.array([equity.to_numpy(dtype=float) for equity in equities])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        returns = values[:, 1:] / values[:, :-1] - 1.0  # returns[:, j]: j+1. günün getirisi
+    regular = np.isfinite(returns).all(axis=1)
+    cash = risk_free.to_numpy(dtype=float)[1:] if risk_free is not None else None
+    result = []
+    for window in windows:
+        positions = index.get_indexer(window)
+        first, last = int(positions[0]), int(positions[-1])
+        contiguous = first >= 0 and last - first + 1 == len(positions)
+        sharpes = np.zeros(len(equities))
+        if contiguous and last - first >= 2:  # pencerenin ilk gününün getirisi yoktur: last - first getiri
+            part = returns[:, first:last]
+            std = part.std(axis=1, ddof=1)
+            excess = part - cash[first:last] if cash is not None else part
+            with np.errstate(divide="ignore", invalid="ignore"):
+                fast = excess.mean(axis=1) / std * np.sqrt(252)
+            sharpes = np.where(regular & (std > 0) & np.isfinite(fast), fast, 0.0)
+        for number, equity in enumerate(equities):
+            if contiguous and regular[number]:
+                continue
+            value = sharpe(equity.loc[window], cash_returns=risk_free.loc[window] if risk_free is not None else None)
+            sharpes[number] = value if value is not None and math.isfinite(value) else 0.0
+        result.append(sharpes)
+    return result
+
+
 def sweep_report(
     results: list[dict[str, Any]],
     close: pd.Series,
@@ -148,18 +183,11 @@ def sweep_report(
         walk_forward = None
     else:
         windows = []
-        for train_idx, test_idx in splits:
-            best_candidate = None
-            best_sr = -float("inf")
-            for cand in sorted_working:
-                train_eq = cand["_equity"].loc[train_idx]
-                rf_train = risk_free.loc[train_idx] if risk_free is not None else None
-                cand_sr = sharpe(train_eq, cash_returns=rf_train)
-                if cand_sr is None or not math.isfinite(cand_sr):
-                    cand_sr = 0.0
-                if best_candidate is None or cand_sr > best_sr:
-                    best_sr = cand_sr
-                    best_candidate = cand
+        train_sharpes = _window_sharpes([cand["_equity"] for cand in sorted_working], close.index,
+                                        [train_idx for train_idx, _ in splits], risk_free)
+        for (train_idx, test_idx), sharpes in zip(splits, train_sharpes):
+            # Eğitim penceresinde Sharpe'ı en yüksek aday; eşitlikte tablo sırasında (Sharpe'a göre) önce gelen.
+            best_candidate = sorted_working[int(np.argmax(sharpes))]
 
             cand_eq = best_candidate["_equity"]
             test_ret = float(cand_eq.loc[test_idx[-1]] / cand_eq.loc[train_idx[-1]] - 1.0)

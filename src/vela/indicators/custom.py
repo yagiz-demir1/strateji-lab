@@ -2,13 +2,12 @@
 
 import re
 from dataclasses import dataclass, field
-from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 
-from vela.strategies.python_strategy import ProxyF, ProxyG
+from vela.strategies.python_strategy import call_arguments
 
 @dataclass
 class CustomIndicator:
@@ -21,17 +20,7 @@ class CustomIndicator:
 
     def compute(self, prices: pd.DataFrame, **params) -> pd.DataFrame:
         """Göstergeyi hesaplar ve çıktıları doğrulayıp DataFrame olarak döndürür."""
-        p_dict = {**self.params, **params}
-        # Bilinmeyen parametre kontrolü
-        allowed = set(self.params.keys())
-        overrides = set(params.keys())
-        if overrides - allowed:
-            unknown = ", ".join(sorted(list(overrides - allowed)))
-            raise ValueError(f"Bilinmeyen parametre: {unknown}")
-
-        p_obj = SimpleNamespace(**p_dict)
-        f = ProxyF(prices)
-        g = ProxyG(prices)
+        p_obj, f, g = call_arguments(self.params, params, prices)
 
         try:
             result = self.func(f, g, p_obj)

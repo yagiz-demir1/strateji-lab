@@ -30,7 +30,11 @@ IZINLI = {
     "vela.data.panel:asof_close": "hizalı tablo yardımcısı (nedensellik altyapısı)",
     # Komut satırı aracı: README ve testler belgeliyor (python -m vela.experiments.run).
     "vela.experiments.run": "deney komut satırı aracı",
+    # Sabitler (G-232): testlerin sözleşme olarak okuduğu listeler.
+    "vela.research.session:DECISIONS": "aday kararlarının geçerli değerleri (testler bununla denetler)",
+    "vela.strategies.rules:INDICATOR_NAMES": "içe aktarma anındaki gösterge listesi (kabul testi G-064)",
 }
+JS = SRC / "vela" / "web" / "static" / "js"
 
 
 def _modules() -> dict[str, Path]:
@@ -130,5 +134,56 @@ def test_allowlist_has_no_stale_entries():
         module, _, attr = key.partition(":")
         assert module in mods, f"IZINLI'deki modül artık yok: {key}"
         if attr:
-            assert re.search(rf"^(def|class) {attr}\b", mods[module].read_text(encoding="utf-8"), re.M), \
+            assert re.search(rf"^((def|class) )?{attr}\b", mods[module].read_text(encoding="utf-8"), re.M), \
                 f"IZINLI'deki ad artık yok: {key}"
+
+
+def test_every_module_constant_is_used():
+    """Modülün en üst düzeyindeki BÜYÜK_HARFLİ sabit ve sınıf içindeki süsleyicili özellik (`@property`) de kodda
+    kullanılmalı (G-232): tanımı dışında hiçbir yerde geçmeyen ad ölüdür."""
+    mods = _modules()
+    trees = {name: ast.parse(path.read_text(encoding="utf-8")) for name, path in mods.items()}
+    used = {}
+    for tree in trees.values():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                used[node.id] = used.get(node.id, 0) + 1
+            elif isinstance(node, ast.Attribute):
+                used[node.attr] = used.get(node.attr, 0) + 1
+            elif isinstance(node, ast.alias):
+                used[node.name.rsplit(".", 1)[-1]] = 1
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.isidentifier():
+                used[node.value] = 1
+    outside = "\n".join(_outside_texts())
+    dead = []
+    for name, tree in sorted(trees.items()):
+        defined = []
+        for node in tree.body:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+            defined += [target.id for target in targets if isinstance(target, ast.Name) and target.id.isupper()]
+            if isinstance(node, ast.ClassDef):
+                defined += [item.name for item in node.body if isinstance(item, ast.FunctionDef) and any(
+                    isinstance(d, ast.Name) and d.id == "property" for d in item.decorator_list)]
+        for word in defined:
+            if word.startswith("__") or used.get(word) or re.search(rf"\b{re.escape(word)}\b", outside):
+                continue
+            if f"{name}:{word}" not in IZINLI:
+                dead.append(f"{name}:{word}")
+    assert dead == [], f"Tanımı dışında kullanılmayan sabit/özellikler: {dead}"
+
+
+def test_every_javascript_export_is_used():
+    """Arayüz modüllerinin dışa açtığı (`export`) her ad kendi dosyasında, başka bir modülde, index.html'de ya da
+    JS testlerinde (`tests/js`) kullanılmalı (G-232)."""
+    files = {path.name: path.read_text(encoding="utf-8") for path in sorted(JS.glob("*.js"))}
+    others = (JS.parent / "index.html").read_text(encoding="utf-8") + "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted((ROOT / "tests" / "js").glob("*.mjs")))
+    dead = []
+    for name, text in files.items():
+        rest = others + "\n".join(body for other, body in files.items() if other != name)
+        for match in re.finditer(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", text, re.M):
+            word = re.escape(match.group(1))
+            pattern = rf"(?<![\w$]){word}(?![\w$])"
+            if len(re.findall(pattern, text)) < 2 and not re.search(pattern, rest):
+                dead.append(f"{name}:{match.group(1)}")
+    assert dead == [], f"Hiçbir yerde kullanılmayan dışa açık adlar: {dead}"
