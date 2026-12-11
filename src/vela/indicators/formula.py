@@ -5,7 +5,6 @@ tanımlamasını sağlar. Formüller geleceğe bakamaz ve sadece izinli işlemle
 """
 
 import ast
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -32,7 +31,6 @@ SERIES_FUNCTIONS = {
     "crosses_above": (2, 2, ()),
     "crosses_below": (2, 2, ()),
 }
-_REPO_ROOT = Path(__file__).resolve().parents[3]  # src/vela/indicators/formula.py → depo kökü
 
 
 def _number(node: ast.AST) -> float | None:
