@@ -95,13 +95,14 @@ def market_regime(close: pd.Series) -> pd.Series:
 
 def volatility_regime(close: pd.Series) -> pd.Series:
     """Her günün onaylı oynaklık rejimi (HIGH_VOL, LOW_VOL ya da None); sadece o güne kadarki kapanışlarla."""
-    returns = np.log(close.astype(float)).diff()
+    known = close.astype(float).dropna()  # eksik kapanış pencereleri bir yıl boyunca boşaltmasın
+    returns = np.log(known).diff()
     vol = returns.rolling(VOL_DAYS, min_periods=VOL_DAYS).std()
     reference = vol.rolling(VOL_LOOKBACK, min_periods=VOL_LOOKBACK).median()
-    raw = pd.Series(LOW_VOL, index=close.index, dtype=object)
+    raw = pd.Series(LOW_VOL, index=known.index, dtype=object)
     raw[vol > reference] = HIGH_VOL
     raw[reference.isna()] = None
-    return confirmed(raw)
+    return confirmed(raw).reindex(close.index).astype(object).where(lambda x: x.notna(), None)
 
 
 def excess_p_value(excess, draws: int = BOOT_DRAWS, seed: int = 0) -> float | None:
@@ -118,7 +119,7 @@ def excess_p_value(excess, draws: int = BOOT_DRAWS, seed: int = 0) -> float | No
     mean = values.mean()
     centered = values - mean
     if not np.any(np.abs(centered) > 1e-15):
-        return 1.0 if abs(mean) < 1e-15 else 0.0
+        return 1.0 if abs(mean) < 1e-15 else 1 / (draws + 1)  # önyüklemenin en küçük p'si
     block = max(1, round(n ** (1 / 3)))
     blocks = -(-n // block)
     rng = np.random.default_rng(seed)

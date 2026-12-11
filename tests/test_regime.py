@@ -193,3 +193,19 @@ def test_breakdown_accepts_volatility_axis():
     assert [row["regime"] for row in rows] == list(VOL_ORDER)
     assert [row["name"] for row in rows] == ["Yüksek", "Düşük"]
     assert sum(row["days"] for row in rows) == int(regimes.shift(1).iloc[1:].notna().sum())
+
+
+def test_volatility_regime_survives_a_missing_close():
+    # Tek eksik kapanış oynaklık rejimini bir yıl dondurmasın.
+    rng = np.random.default_rng(0)
+    n = 700
+    daily = np.where(np.arange(n) < 450, rng.normal(0, 0.005, n), rng.normal(0, 0.03, n))
+    close = pd.Series(100 * np.exp(np.cumsum(daily)), index=pd.bdate_range("2020-01-01", periods=n))
+    gap = close.copy()
+    gap.iloc[400] = np.nan
+    regimes = volatility_regime(gap)
+    assert (regimes.iloc[480:600] == HIGH_VOL).all()
+
+
+def test_constant_nonzero_excess_has_bootstrap_floor():
+    assert excess_p_value(np.full(100, 0.001)) == pytest.approx(1 / 1001)

@@ -332,17 +332,17 @@ function renderMetricsTable(result) {
 // (toplam getiri soluk yazılır). Aynı tablo biçimi oynaklık ekseni (yüksek / düşük) için de kullanılır.
 function renderRegimes(result) {
   const regimes = result.regimes;
-  fillRegimeTable($('strateji-rejimler'), regimes?.rows ?? [], regimes?.method, regimes?.min_days, 'Piyasa rejimine göre');
+  fillRegimeTable($('strateji-rejimler'), regimes?.rows ?? [], `Piyasa rejimi: ${regimes?.method}`, regimes?.min_days, 'Piyasa rejimine göre');
   const vol = regimes?.volatility;
-  fillRegimeTable($('strateji-oynakliklar'), vol?.rows ?? [], vol?.method, regimes?.min_days, 'Oynaklığa göre');
+  fillRegimeTable($('strateji-oynakliklar'), vol?.rows ?? [], `Oynaklık rejimi: ${vol?.method}`, regimes?.min_days, 'Oynaklığa göre');
 }
 
 function fillRegimeTable(table, rows, method, minDays, title) {
   table.hidden = rows.length === 0;
   if (table.hidden) return;
-  table.title = `Piyasa rejimi: ${method} Bir günün getirisi önceki kapanıştaki rejime yazılır.`
+  table.title = `${method} Bir günün getirisi önceki kapanıştaki rejime yazılır.`
     + ` Yıllık getiri ve şans testi için rejimde en az ${minDays} gün gerekir; azsa toplam getiri soluk yazılır.`
-    + ' Şans testi: günlük fark getirisi (strateji − al-tut) blok önyüklemeyle sınanır, rejim sayısına göre düzeltilir.';
+    + ' Şans testi: günlük fark getirisi (strateji − al-tut) blok önyüklemeyle sınanır, tablodaki rejim sayısına göre düzeltilir.';
   const head = element('thead');
   const headRow = element('tr');
   const labels = [['Rejim'], ['Gün'], ['Strateji'], ['Al-tut'], ['Fark'], ['Maks. düşüş', 'En büyük düşüş (sadece bu rejimin günleri art arda)'],
@@ -360,10 +360,11 @@ function fillRegimeTable(table, rows, method, minDays, title) {
     const enough = row.enough;
     const strategyValue = enough ? row.annual_strategy : row.strategy_return;
     const benchmarkValue = enough ? row.annual_benchmark : row.benchmark_return;
-    const raw = enough ? row.annual_strategy - row.annual_benchmark : null;
+    // Az günlü rejimde toplam getiriler (soluk) ve toplam fark; "Şans testi" hücresi "yetersiz (toplam)" der.
+    const raw = isMissing(strategyValue) || isMissing(benchmarkValue) ? null : strategyValue - benchmarkValue;
     const diff = raw !== null && Math.abs(raw) < 0.0005 ? 0 : raw; // yuvarlanınca sıfır olan fark "-%0,0" görünmesin
     const returnCell = (value) => element('td', enough ? tone(value) : 'soluk-not', missing ? '–' : percent(value, true));
-    let verdict = 'yetersiz';
+    let verdict = missing ? 'yetersiz' : 'yetersiz (toplam)';
     if (row.p_value !== null && row.p_value !== undefined) {
       verdict = row.significant ? `p ${decimal(row.p_value)} · anlamlı` : `p ${decimal(row.p_value)}`;
     }
@@ -375,7 +376,7 @@ function fillRegimeTable(table, rows, method, minDays, title) {
       dayCell,
       returnCell(strategyValue),
       returnCell(benchmarkValue),
-      element('td', tone(diff), diff === null ? '–' : percent(diff, true)),
+      element('td', enough ? tone(diff) : 'soluk-not', diff === null ? '–' : percent(diff, true)),
       element('td', '', missing ? '–' : percent(row.max_drawdown)),
       element('td', '', missing ? '–' : percent(row.in_market)),
       chance,
