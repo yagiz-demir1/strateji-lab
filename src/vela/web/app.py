@@ -73,6 +73,7 @@ from vela.validation.monte_carlo import monte_carlo
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, limited_positions,
                                   measure_currency, measured, usd_window)
 from vela.web.alarms_api import register_alarm_routes
+from vela.web.news_api import register_news_routes
 from vela.web.calendar_api import register_calendar_routes
 from vela.web.compare_api import register_compare_routes
 from vela.web.forward_api import register_forward_routes
@@ -913,6 +914,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_causal_routes(app, work=default_workspace(read_daily=read_daily, prefetch=prefetch_daily),
                            check_own_page=check_own_page, ask_factory=causal_ask, news_fetch=news_fetch,
                            news_refresh=news_refresh)
+    # 11.12: Haberler → Başlıklar ve grafikte şirket bildirimi işaretleri (aynı başlık arşivi)
+    register_news_routes(app, check_own_page=check_own_page, news_fetch=news_fetch, news_refresh=news_refresh)
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

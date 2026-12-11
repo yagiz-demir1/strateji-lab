@@ -52,6 +52,7 @@
 <nav id="haberler-sekmeleri" class="alt-baslik" aria-label="Haberler" hidden>
   <span class="kucuk-baslik">Haberler</span>
   <button type="button" id="sayfa-takvim" class="dugme" aria-pressed="false" title="Faiz kararları ve önemli veri açıklamaları: resmi tarihler ve açıklanan değerler">Ekonomik takvim</button>
+  <button type="button" id="sayfa-basliklar" class="dugme" aria-pressed="false" title="Merkez bankası duyuruları ve şirket bildirimleri (KAP, SEC, NSM): başlık, kaynak ve zaman">Başlıklar</button>
 </nav>
 
 <div class="govde">
@@ -91,6 +92,7 @@
     <button type="button" class="arac" data-arac="metin" aria-pressed="false" aria-label="Metin" title="Metin: tıkla, yaz, Enter (çift tıklayınca düzenlenir)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14" /></svg></button>
     <span class="arac-ayirici" aria-hidden="true"></span>
     <button type="button" id="olay-isaretleri" class="arac" aria-pressed="true" aria-label="Temettü, bilanço ve bölünme işaretleri" title="Temettü (T), bilanço (B) ve bölünme (÷) işaretlerini göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" /><path d="M10 9h4M12 9v7" /></svg></button>
+    <button type="button" id="haber-isaretleri" class="arac" aria-pressed="false" aria-label="Şirket bildirimi işaretleri" title="Şirket bildirimleri (H): KAP, SEC, NSM başlıklarını grafikte göster/gizle (Haberler → Başlıklar'daki arşiv)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h11v14H7a2 2 0 0 1-2-2z" /><path d="M16 9h3v8a2 2 0 0 1-2 2M8 9h5M8 12h5M8 15h3" /></svg></button>
     <button type="button" id="rejim-bolgeleri" class="arac" aria-pressed="false" aria-label="Piyasa rejimi bölgeleri" title="Piyasa rejimi: yükseliş (yeşil), düşüş (kırmızı) ve yatay (gri) dönemleri göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 16l5-6 4 3 7-8" /><path d="M14 5h6v6" /></svg></button>
     <button type="button" id="log-olcek" class="arac" aria-pressed="false" aria-label="Logaritmik ölçek" title="Log ölçek: fiyat ekseninde eşit yüzdelik değişimler eşit aralıkta görünür"><span class="arac-yazi" aria-hidden="true">log</span></button>
     <button type="button" id="cizim-miknatis" class="arac" aria-pressed="false" aria-label="Mıknatıs" title="Mıknatıs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4" /></svg></button>
@@ -548,6 +550,32 @@
       </table>
     </div>
     <button type="button" id="takvim-daha" class="dugme" hidden>Bütün geçmişi göster</button>
+  </div>
+</section>
+
+<section id="basliklar" class="arastirma" aria-label="Başlıklar" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="basliklar-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Başlıklar</span>
+      <span id="basliklar-sayilar" class="soluk-not"></span>
+      <span class="bosluk"></span>
+      <input type="search" id="basliklar-ara" class="menu-arama" placeholder="Başlıkta ara…" autocomplete="off" aria-label="Başlıkta ara">
+      <label class="takvim-suzgec">Tür <select id="basliklar-tur"><option value="">Hepsi</option></select></label>
+      <label class="takvim-suzgec">Kaynak <select id="basliklar-kaynak"><option value="">Hepsi</option></select></label>
+      <label class="takvim-suzgec"><input type="checkbox" id="basliklar-sembol"> <span id="basliklar-sembol-adi">Sadece seçili sembol</span></label>
+      <button type="button" id="basliklar-guncelle" class="dugme" title="Gizli arşiv (anahtar varsa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur">Başlıkları güncelle</button>
+    </div>
+    <p class="soluk-not">Resmi kurum duyuruları (TCMB, Fed, ECB, BoE, BoJ, EIA) ve şirket bildirimleri (KAP, SEC EDGAR, FCA NSM). Sadece başlık, kaynak ve zaman saklanır; başlığa tıklayınca kaynağı tarayıcıda açılır. Saatler Ayarlar → Saat dilimi'ndeki seçimle. Arşiv bu bilgisayarda (nedensellik ekranıyla aynı dosya); "Başlıkları güncelle" ile büyür. Sosyal medya: veri yok. Grafikte bir hissenin bildirimleri için sol araç çubuğundaki "H" düğmesi.</p>
+    <div id="basliklar-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+  </div>
+  <div class="aday-kolonu">
+    <div class="tablo-cercevesi">
+      <table id="basliklar-tablosu" class="veri-tablosu aday-tablosu takvim-tablosu">
+        <thead><tr><th>Zaman</th><th>Tür</th><th>Kaynak</th><th>Başlık</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="4">Yükleniyor…</td></tr></tbody>
+      </table>
+    </div>
   </div>
 </section>
 

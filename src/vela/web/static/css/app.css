@@ -290,7 +290,7 @@ a:hover { color: var(--parlak); }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="ileri"], [data-sayfa="takvim"], [data-sayfa="veri-sagligi"], [data-sayfa="nedensellik"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="ileri"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="veri-sagligi"], [data-sayfa="nedensellik"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -627,7 +627,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .olay-isareti.bilanco { background: #5b8cff; }
 .olay-isareti.bilanco.yukari { background: var(--yukari); color: #0b0b0b; }
 .olay-isareti.bilanco.asagi { background: var(--asagi); color: #0b0b0b; }
+.olay-isareti.haber { background: #4dd0e1; }
 .olay-isareti:hover { outline: 2px solid var(--parlak); }
+.olay-detayi:has(.olay-haber) { max-width: 440px; max-height: 260px; overflow-y: auto; }
+.olay-haber { display: block; margin: 2px 0; color: var(--yazi); text-decoration: none; line-height: 1.35; }
+.olay-haber:hover { text-decoration: underline; }
 .olay-detayi {
   position: absolute; z-index: 30; min-width: 190px; max-width: 260px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;
   background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); font-size: 12px;
