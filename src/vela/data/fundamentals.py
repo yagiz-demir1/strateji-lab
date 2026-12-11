@@ -118,6 +118,8 @@ ISYATIRIM_ITEMS: dict[str, dict[str, Any]] = {
         "capex": ["4CAI"],
         "free_cash_flow": ["4CB"],
         "shares": ["2OA"],  # ödenmiş sermaye (TL); BIST'te pay başına nominal 1 TL → pay sayısı
+        "current_assets": ["1A"],  # dönen varlıklar (G-371, ekranda yok; cari oran için)
+        "current_liabilities": ["2A"],  # kısa vadeli yükümlülükler
     },
     "banka": {  # UFRS banka biçimi (GARAN, ISCTR)
         "revenue": ["3CE"],  # toplam faaliyet gelirleri
@@ -148,6 +150,9 @@ YAHOO_NAMES = {key: (yahoo if isinstance(yahoo, str) else yahoo[-1])
                for items in ITEMS.values() for key, _, yahoo in items}  # eps → "Basic EPS"
 TABLE_OF = {key: table for table, items in ITEMS.items() for key, _, _ in items}
 SHARES_ROW = "Ordinary Shares Number"  # Yahoo bilançosundaki pay sayısı satırı
+# Ekranda gösterilmeyen, sadece nokta-zamanlı oranlar için yazılan bilanço satırları (İş Yatırım anahtarı → Yahoo adı)
+HIDDEN_BALANCE = {"shares": SHARES_ROW, "current_assets": "Current Assets",  # G-371
+                  "current_liabilities": "Current Liabilities"}
 
 
 def _diff(a: float | None, b: float | None) -> float | None:
@@ -288,8 +293,9 @@ def isyatirim_tables(
             end = pd.Timestamp(year, month, 1) + pd.offsets.MonthEnd(0)
             for key, yahoo in YAHOO_NAMES.items():
                 tables[TABLE_OF[key]].setdefault(yahoo, {})[end] = row.get(key)
-            # Pay sayısı (ödenmiş sermaye) ekranda gösterilmez; nokta-zamanlı piyasa değeri için (G-284)
-            tables["balance"].setdefault(SHARES_ROW, {})[end] = row.get("shares")
+            # Pay sayısı (ödenmiş sermaye) ve dönen kalemler ekranda gösterilmez; nokta-zamanlı oranlar için (G-284, G-371)
+            for key, yahoo in HIDDEN_BALANCE.items():
+                tables["balance"].setdefault(yahoo, {})[end] = row.get(key)
         out = {}
         for table, rows in tables.items():
             frame = pd.DataFrame(rows).T if rows else pd.DataFrame()

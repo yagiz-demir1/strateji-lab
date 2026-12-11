@@ -4346,6 +4346,21 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Toplu test, portföy ve karşılaştırma sayfalarına rejim sütunu; rejim kuralının eşiklerini değiştirmek.
 
+## [x] G-371: Ek finansal oranlar formülde: ROA, brüt marj, serbest nakit akışı verimi, PEG, cari oran (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** G-285'teki 9 orana 5 oran eklensin; aynı nokta-zamanlı kurallarla (açıklandığı günden sonra) formülde, taramada ve grafikte kullanılsın.
+
+**Bitme şartı (test):** (`tests/test_fundamentals_pit.py`)
+- Elle hesaplanmış ROA, brüt marj, FCF verimi (piyasa değerine göre), PEG (F/K / yıllık kâr büyümesi %), cari oran
+- Kâr küçülürse PEG boş; kalem yoksa ek oranlar boş
+- Nakit akış tablosu ve dönen varlık / kısa vadeli yükümlülük satırları okunur
+- Eski önbellek (yeni kalemler yok) günü dolmadan uzun geçmişle bir kez yeniden indirilir
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_fundamentals_pit.py`, `tests/test_fundamentals.py`.
+
+**Kapsam dışı:** Piotroski F ve Altman Z skorları (G-372); SEC kaynağına yeni etiketler (#337 birleşince).
 ## [x] G-375: İş Yatırım isteklerinde sınır ve hata ayrımı (11.12 inceleme bulguları, G-360'tan sonra)
 
 **Yapan:** Claude.
