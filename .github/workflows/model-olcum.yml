@@ -18,7 +18,7 @@ on:
         description: "Yeniden yaptırılacak görev"
         required: true
         type: choice
-        options: [G-062, G-056, G-055, G-054]
+        options: [G-062, G-056, G-055]  # G-054 (veri arşivi) 11.12 silindi
         default: G-062
 
 permissions:
@@ -50,7 +50,6 @@ jobs:
             G-062) base=6cfa766d81d3; kabul=tests/test_symbols.py ;;
             G-056) base=37e36e518e95; kabul=tests/test_execution.py ;;
             G-055) base=cb47caac4113; kabul=tests/test_trial_counting.py ;;
-            G-054) base=45e2669f011f; kabul=tests/test_archive.py ;;
           esac
           git show "origin/main:$kabul" > /tmp/kabul_test.py
           git show origin/main:.github/ajan/ajan.py > /tmp/ajan.py   # ölçülen, ajanın bugünkü hâli
