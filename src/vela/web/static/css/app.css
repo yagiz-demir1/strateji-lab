@@ -845,3 +845,4 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .karne-hukum.iyi { color: var(--yukari); font-weight: 600; }
 .karne-hukum.kotu { color: var(--asagi); font-weight: 600; }
 .karne-hukum.erken, .karne-hukum.belirsiz { color: var(--soluk); }
+.rapor-cubugu { display: flex; justify-content: flex-end; margin-bottom: 6px; }
