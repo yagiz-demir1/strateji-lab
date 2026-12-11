@@ -72,7 +72,10 @@ export function t(text, depth = 0, maps = []) {
   const key = normalize(text);
   if (!key || !/\p{L}/u.test(key)) return text;
   const cached = !maps.length;
-  if (cached && cache.has(key)) return cache.get(key);
+  if (cached && cache.has(key)) {
+    const hit = cache.get(key);
+    return hit === key ? text : hit; // sözlükte yok: gelen metin aynen (kendi boşluklarıyla) döner
+  }
   let result;
   for (const entries of maps) if (result === undefined) result = entries.get(key);
   if (result === undefined) result = exact.get(key);
@@ -85,9 +88,11 @@ export function t(text, depth = 0, maps = []) {
       break;
     }
   }
-  if (result === undefined) result = text;
-  if (cached && depth === 0) cache.set(key, result);
-  return result;
+  if (cached && depth === 0) {
+    if (cache.size > 5000) cache.clear(); // değişen sayılı metinler (ör. tuvaldeki ölçüm) birikmesin
+    cache.set(key, result ?? key);
+  }
+  return result ?? text;
 }
 
 function skipped(element) {
@@ -168,7 +173,8 @@ export async function startLanguage() {
   document.documentElement.lang = choice;
   if (choice === 'tr') return;
   try {
-    const response = await fetch('/static/i18n/en.json');
+    const response = await fetch('/static/i18n/en.json', { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     loadDictionary(await response.json());
     translateTree(document.documentElement);
     document.title = t(document.title);

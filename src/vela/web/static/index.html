@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
 <script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = t === 'acik' || (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches) ? 'acik' : 'koyu'; } catch { document.documentElement.dataset.tema = 'koyu'; }</script>
-<script>/* G-160: English seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir) */ try { if (localStorage.getItem('vela.dil') === 'en') document.documentElement.style.visibility = 'hidden'; } catch {}</script>
+<script>/* G-160: English seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir) */ try { if (localStorage.getItem('vela.dil') === 'en') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
 <script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
