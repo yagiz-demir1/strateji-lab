@@ -1186,6 +1186,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Davranış düzeltmesi:** Sharpe farkı testinde tamamen düz örneklem (bütün günleri aynı getiri, ör. hep nakit) artık kesin olarak sayılmaz. Eski kod bunu `std > 0` ile amaçlıyordu ama yuvarlama gürültüsü (1e-19) yüzünden sayıyor, Sharpe 4e16 çıkıyor ve güven aralığının üst ucu bozuluyordu. Sadece çok az işlem yapan stratejilerde ve kısa dönemlerde p değeri değişebilir.
 - **Tarama (G-244):** Kayan pencere Sharpe'ları toplu; getirisi tanımsız (sermayesi sıfıra inen) aday için eski tek tek hesap kullanılır ki seçim aynı kalsın.
 - **Arşiv (G-243):** `BACKLOG.md` kısa tutulur: biten görevler `BACKLOG_ARSIV.md`'nin sonuna taşınır. Neden: her çalışma başında baştan okunan dosya 104 KB olmuştu. Yağız 11.12'de `kur.bat` kurulum yolunun ve bekleyen Gemini ajanı dosyalarının şimdilik kalmasını seçti.
+- **Ek hazır süreçler (G-246):** Karşılaştırma ve karma testi kalan iş sayısı kadar (en çok 4) süreci önceden açtırır; her iş yine tek kullanımlık süreçte. Stratejileri aynı anda çalıştırmak seçilmedi: deneme sayımı ve Geçmiş sırası değişirdi, kazancın çoğu zaten süreç açılmasındaydı. Sınır 4: süreç başına ~100 MB ve 4 çekirdekte yüklemeler birbirini yavaşlatmasın.
+- **Testlerin hızı (ölçüm, değişiklik yok):** 606 işlemci-saniyesi, 4 çekirdek dolu (~2,5 dk); sabit bekleme ~5 sn. Kalan büyük pay tarayıcı testleri (%55) ve strateji süreçlerinin açılması (%17). Testlerde hazır süreci kapatmak ya da Linux'ta `forkserver` kullanmak süreyi kısaltırdı ama Windows'taki gerçek yolu (spawn + hazır süreç) daha az sınardı; yapılmadı.
 
 ## 2026-12-11 · Üçüncü gösterge paketi: tanım seçimleri (G-230)
 
@@ -1229,6 +1231,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Endeks hisseyle aynı saat dilimindeyse aynı günün kapanışı, değilse bir önceki mumun kapanışı kullanılır (BIST hissesi + S&P 500: S&P aynı gün daha geç kapanır; yoksa geleceğe bakardı). Bilerek temkinli: önce kapanan endekste de (ABD hissesi + BIST 100) bir mum geriden gelir; haftalık grafikte bir hafta.
 - `window` 0: ortalama yok, ham oran × 100 (görevdeki "isteğe bağlı oran ortalaması"). Varsayılan Mansfield (50): ham oran (ör. 0,03) okunmuyor; 0 çizgisi "endeksten iyi/kötü".
 
+## 2026-12-11 · Oynaklık hedefi: boyut, bant, kaldıraç yok (G-333)
+
+- Boyut = min(1, hedef / tarihsel oynaklık(20)). Oynaklık `hist_vol` ile, sadece o güne kadarki kapanışlardan; pozisyon o günün kapanışında alınır (geleceğe bakmaz). Neden 1 üst sınır: kaldıraç motorda yok (pozisyon −1…1), düşük oynaklıkta boyut büyütülmez.
+- Boyut girişte alınır; işlem sürerken yeni boyut 10 puan ve üstü farklıysa güncellenir. Neden: her gün yeniden boyutlamak küçük farklarda bile maliyet doğurur; işlem başına risk de girişte sabitti.
+- İşlem başına riskle birlikte seçilirse küçük boyut. Neden: çarpım iki kuralın hiçbirine karşılık gelmez.
+- Isınmada (ilk 20 getiri) girilmez: ATR'li zarar kesle aynı davranış.
 ## 2026-12-11 · Arayüz ayarları dosyada; pencere gizli modda değil (G-276)
 
 - Kökten çözüm: `webview.start(private_mode=False, storage_path=<veri>/pencere)`. Yetmez: port 8000 doluysa başka porta geçilir ve localStorage o adrese ayrıdır; WebView2 profili silinebilir. Bu yüzden asıl kopya dosyada.

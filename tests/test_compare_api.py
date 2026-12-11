@@ -118,3 +118,19 @@ def test_unknown_symbol_and_period_are_refused(make):
     client = make()
     assert compare(client, [MA, SLOW], symbol="YOK.XX").status_code == 404
     assert compare(client, [MA, SLOW], period="baska").status_code == 400
+
+
+def test_compare_warms_a_process_for_each_remaining_strategy_and_releases_them(make, monkeypatch):
+    """G-246: her strateji ayrı süreçte çalışır; istek, kalan strateji sayısı kadar süreci önceden açtırır (ikinci
+    ve sonraki stratejiler yeni sürecin yüklenmesini beklemesin) ve bitince kullanılmayanları kapatır."""
+    from vela.strategies import sandbox
+
+    calls, real = [], sandbox.prewarm
+    monkeypatch.setattr(sandbox, "prewarm", lambda count: (calls.append(count), real(count))[1])
+    client = make()
+    assert compare(client, [MA, SLOW, NEVER]).status_code == 200
+    assert calls == [3, 2, 1]
+    assert sandbox._extra == []
+    calls.clear()
+    assert compare(client, [MA, SLOW], symbol="YOK.XX").status_code == 404  # yarıda kesilen istek de bırakır
+    assert calls == [2] and sandbox._extra == []
