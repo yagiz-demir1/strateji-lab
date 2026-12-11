@@ -1,4 +1,4 @@
-"""Faiz, enflasyon ve reel faiz serileri gösterge olarak (11.12; dış seriler `vela.data.external`, G-135).
+"""Faiz, enflasyon, reel faiz ve makro seriler (G-310: işsizlik, büyüme, iş/tüketici güveni) gösterge olarak (11.12; dış seriler `vela.data.external`, G-135).
 
 Böylece aynı seri grafikte alt panel olarak açılır, formülde (`faiz_try() > 40`), kural kurucuda ve strateji
 kodunda (`g.reel_usd()`) kullanılır. Parametre almazlar. Her gün o gün bilinen değer yazılır: faiz karar günü
@@ -23,6 +23,9 @@ INDICATORS = {
     "reel_usd": "reel:USD",
     "reel_eur": "reel:EUR",
 }
+# G-310: makro seriler (grafikte "Makro" grubu); ad `<tür>_<ülke>`, ör. `issizlik_tr()`, `buyume_us()`.
+MACRO_INDICATORS = {f"{kind}_{c}": f"{kind}:{c}" for kind in external.MACRO_KINDS for c in external.COUNTRY_TITLES}
+INDICATORS.update(MACRO_INDICATORS)
 _TITLES = {item["name"]: item["title"] for item in external.available()}
 
 
@@ -33,7 +36,15 @@ def _make(name: str, series: str):
     return compute
 
 
+def _levels(name: str) -> tuple:
+    if name.startswith(("reel", "buyume")):
+        return (0,)
+    if "guveni" in name:
+        return (100,)  # OECD güven endeksi: 100 = uzun dönem ortalaması
+    return ()
+
+
 for _name, _series in INDICATORS.items():
     register(IndicatorDef(name=_name, func=_make(_name, _series), param_specs={}, outputs=[_name],
-                          display="panel", levels=(0,) if _name.startswith("reel") else (),
+                          display="panel", levels=_levels(_name),
                           title=_TITLES[_series]))

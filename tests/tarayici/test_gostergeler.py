@@ -348,3 +348,29 @@ def test_rate_series_opens_as_sub_panel(app):
         assert app.problems == []
     finally:
         rates.unlink(missing_ok=True)
+
+
+def test_macro_series_open_as_sub_panel(app):
+    """G-310: işsizlik, büyüme, iş ve tüketici güveni menüde "Makro" grubunda; seçilince alt panelde çizilir."""
+    import os
+    from pathlib import Path
+
+    series = Path(os.environ["VELA_MAKRO_DIR"]) / "issizlik_tr.csv"
+    series.parent.mkdir(parents=True, exist_ok=True)
+    series.write_text("period,value,published\n2010-01-01,10.5,2010-03-15\n", encoding="utf-8")
+    try:
+        app.open()
+        app.page.click("#gostergeler")
+        group = app.page.locator("#gosterge-menusu .menu-grup", has_text="Makro")
+        assert group.locator("button[data-gosterge]").count() == 16
+        app.page.fill("#gosterge-ara", "işsizlik")
+        assert app.page.locator('button[data-gosterge="issizlik_us"]').is_visible()
+        assert not app.page.locator('button[data-gosterge="rsi"]').is_visible()
+        app.page.fill("#gosterge-ara", "")
+        app.page.click('button[data-gosterge="issizlik_tr"]')
+        app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+        app.page.wait_for_function(
+            "() => document.getElementById('gosterge-listesi').innerText.includes('İşsizlik oranı')")
+        assert app.problems == []
+    finally:
+        series.unlink(missing_ok=True)
