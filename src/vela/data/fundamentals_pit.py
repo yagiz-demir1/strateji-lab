@@ -79,7 +79,8 @@ GUESS_DAYS = {"Q": 90, "A": 120}
 # İş Yatırım her istekte tam 4 dönem ister (azı boş döner): yıl sayıları 4'ün katı (son 4 yıl + 4'lü gruplar).
 PIT_YEARS = 16  # ilk (uzun) indirmede istenen geçmiş (yıl)
 REFRESH_YEARS = 4  # sonraki yenilemelerde sadece son yıllar
-PENCE = {"GBp", "GBX", "GBx"}  # Londra fiyatları peni: tablolar sterlin
+PENCE = {"GBp", "GBX", "GBx"}
+LONG_SOURCES = ("İş Yatırım", "SEC")  # uzun, kendi tarihli geçmiş veren kaynaklar  # Londra fiyatları peni: tablolar sterlin
 MAX_AGE_DAYS = 3
 
 
@@ -169,8 +170,33 @@ def _earnings_dates(symbol: str) -> list[date]:
     return sorted({pd.Timestamp(t).date() for t in table.index})
 
 
+def _is_us(symbol: str) -> bool:
+    from vela.data.sec_edgar import US_EXCHANGES
+    from vela.data.symbols import get_symbol
+    try:
+        return get_symbol(symbol).get("exchange") in US_EXCHANGES
+    except KeyError:
+        return False
+
+
+def _long_capable(symbol: str) -> bool:
+    """Uzun geçmiş veren kaynak var mı: BIST (İş Yatırım), ABD (SEC, iletişim bilgisi girilmişse)."""
+    if symbol.upper().endswith(".IS"):
+        return True
+    from vela.data import sec_financials
+    return _is_us(symbol) and sec_financials.available()
+
+
 def _default_source(symbol: str, first: bool) -> tuple[dict[str, Any], list[date]]:
-    """BIST: İş Yatırım (`first`: uzun geçmiş henüz alınmadı), okunamazsa Yahoo. Diğerleri: Yahoo + açıklama günleri."""
+    """BIST: İş Yatırım (`first`: uzun geçmiş henüz alınmadı), okunamazsa Yahoo. ABD: SEC (iletişim bilgisi varsa;
+    G-286), okunamazsa Yahoo. Diğerleri: Yahoo + açıklama günleri."""
+    if _is_us(symbol):
+        from vela.data import sec_financials
+        if sec_financials.available():
+            try:
+                return sec_financials.source(symbol), []
+            except (OSError, ValueError, LookupError):
+                pass
     if symbol.upper().endswith(".IS"):
         years = PIT_YEARS if first else REFRESH_YEARS
         try:
@@ -209,9 +235,8 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
         if cached is not None:
             return cached
         raise
-    is_bist = symbol.upper().endswith(".IS")
-    full = raw.get("source") == "İş Yatırım" if is_bist else True
-    new = records_from_tables(symbol, raw, earnings)
+    full = raw.get("source") in LONG_SOURCES or not _long_capable(symbol)
+    new = raw["records"] if "records" in raw else records_from_tables(symbol, raw, earnings)
     old = cached["records"] if cached else []
     # Uzun geçmiş ilk kez geldiyse (önceki kayıt Yahoo'ya düşmüştü) tutarlılık için yeni kaynak öne geçer; BIST'te
     # açıklanma günü yasal süreden geldiği için bu geçmişi değiştirmez.
@@ -228,7 +253,9 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
 # ---------- Bir güne kadar bilinen dönemlerden durum ----------
 
 def _quarter_number(end: str) -> int:
-    day = date.fromisoformat(end)
+    """Takvim çeyreği; 52/53 haftalık mali yıllarda dönem ay başına taşabilir (Apple: 1 Temmuz = Haziran çeyreği):
+    bir hafta geri alınarak sayılır."""
+    day = date.fromisoformat(end) - timedelta(days=7)
     return day.year * 4 + (day.month - 1) // 3
 
 
@@ -355,6 +382,7 @@ CURRENCY_TEXT = "fiyat ve tablo para birimi farklı: F/K, PD/DD, FD/FAVÖK hesap
 BASIS_TEXT = {
     "yasal_sure": "dönemler yasal son başvuru gününden sonra kullanıldı (geç tarafta)",
     "aciklama": "dönemler açıklama gününden bir gün sonra kullanıldı",
+    "sec_basvuru": "dönemler SEC'e ilk başvuru gününden bir gün sonra, ilk başvurulan rakamla kullanıldı",
     "tahmini": "açıklama günü bilinmeyen dönemlerde tahmini gecikme kullanıldı (çeyrek 90, yıl 120 gün)",
 }
 

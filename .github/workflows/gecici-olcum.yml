@@ -1,0 +1,15 @@
+name: Geçici SEC ölçümü
+on:
+  push:
+    branches: ["claude/finansal-sec-*"]
+    paths: [".github/olcum/**", ".github/workflows/gecici-olcum.yml"]
+permissions:
+  contents: read
+jobs:
+  olc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - run: python -u .github/olcum/sec_olcum.py

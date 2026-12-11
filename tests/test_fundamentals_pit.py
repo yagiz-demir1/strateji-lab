@@ -272,3 +272,11 @@ def test_balance_items_come_from_newest_record_that_has_them():
     out = pit.on_bars(records, daily_prices())
     row = out.loc[pd.Timestamp("2025-03-03")]
     assert row["fin_fk"] == pytest.approx(12.5) and row["fin_pddd"] == pytest.approx(1.0)
+
+
+def test_fiscal_quarters_spilling_into_next_month_are_consecutive():
+    """52/53 haftalık mali yıl (Apple): çeyrekler 1 Nis, 1 Tem, 30 Eyl, 30 Ara biter; TTM yine 4 çeyrek."""
+    records = quarters([("2023-04-01", 10, 100), ("2023-07-01", 10, 100), ("2023-09-30", 10, 100),
+                        ("2023-12-30", 10, 100)])
+    state = pit.state_at(records, date(2024, 3, 1))
+    assert state["flows"]["net_income"] == 40
