@@ -298,6 +298,32 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/strategies/sandbox.py`, `tests/test_sandbox.py`
 
 **Kapsam dışı:** Kod denetimi (`check_code`), bellek/zaman sınırlarının değerleri, uygulama açılışı.
+## [x] G-181: Vela.exe'yi küçültmek: DuckDB çıkar, pyarrow'un sadece Parquet parçaları (Yağız 11.12)
+
+**Hedef:** Vela.exe'nin açılınca diske açtığı 237 MB'tan kullanılmayan parçalar çıksın: DuckDB (45 MB; tek kullanan `store.query`, uygulama çağırmıyordu) ve pyarrow'un Flight, S3/GCS/Azure/HDFS, ORC, C++ başlık ve `.lib` dosyaları (~35 MB). Ekranda hiçbir şey değişmez.
+
+**Bitme şartı (test):** (`tests/test_masaustu.py`, `tests/test_store.py`)
+- Derleme betiği `duckdb`'yi dışarıda bırakır ve `araclar/pyinstaller_hooks` kancasını verir
+- Kanca Flight/S3/ORC/başlık/`.lib` dosyalarını almaz; Parquet, dataset, fs, compute parçalarını alır
+- Kancanın almadığı modüller ve duckdb engellenince web uygulaması açılır ve Parquet yazıp okur
+- `Vela.exe --test` Parquet yazıp okuyamazsa başarısız olur (Windows derlemesi denetler)
+
+**Dokunulacak dosyalar:** `araclar/{exe_olustur.py,pyinstaller_hooks/hook-pyarrow.py (yeni)}`, `src/vela/web/masaustu.py`, `src/vela/data/store.py`, `requirements.txt`, testler
+
+**Kapsam dışı:** Açılış süresinin kendisi (onefile yapısı), veri hattı, gece hazırlığı.
+## [x] G-172: Nedensellik YZ karnesi (Yağız 11.12)
+
+**Hedef:** Kayıt bölümünde kaynağa göre (Gemini, tarama, senin zincirin) kaç denemenin şans düzeltmesinden geçtiği, doğrulamada ve ileri testte tuttuğu görünsün; "Gemini taramadan iyi mi" sorusu sayıyla cevaplansın.
+
+**Bitme şartı (test):** (`tests/test_causal_scorecard.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- Her kaynak için: ölçülen zincir, ölçülemeyen (n < 30), taramanın taradığı tek adımlı aday sayısı (ayrı), düzeltmeden geçen ve oranı, bugün "destekleniyor" olan, ileri test durum sayıları
+- Gemini ile tarama karşılaştırması tek yönlü Fisher testiyle; iki kaynakta da en az 20 ölçülen deneme yoksa karşılaştırma yapılmaz ve nedeni yazılır
+- Kaynak bilinmeyen satır "diğer" sayılır; boş kayıtta bütün sayılar 0
+- `GET /api/causal/scorecard` karneyi döndürür (tablo yoksa `forward_available: false`); Kayıt bölümünde karne tablosu görünür, ileri test ikinci kez ölçülmez
+
+**Dokunulacak dosyalar:** `src/vela/causal/scorecard.py` (yeni), `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/api.js,js/causal.js}`, testler
+
+**Kapsam dışı:** Doğrulama/ileri test sonucunu modele göstermek; ortak neden kontrolü (G-173); deneme kaydının biçimi.
 
 ## [x] G-180: Kullanılmayan kodu silmek ve ad kopyalarını birleştirmek (Yağız 11.12)
 
@@ -311,6 +337,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/{validation/sweep.py (silinir),validation/walkforward.py,ui/workshop.py,ui/watchlists.py,forward/paper.py,indicators/formula.py,strategies/rules.py,strategies/builtin.py,engine/portfolio.py,data/macro.py,data/symbols.py,web/batch_api.py,web/status_api.py,web/forward_api.py}`, silinen kodun testleri, `tests/test_olu_kod.py` (yeni)
 
 **Kapsam dışı:** Nedensellik (`causal/*`), veri hattı, gece hazırlığı, arşivler, iş akışları; `ui/compare.py` (gerçek veri iş akışı kullanıyor).
+
 ## [x] G-168: Gemini nedensellik önerisinde geri bildirim ve zorunlu JSON (Yağız 11.12)
 
 **Hedef:** Gemini önceki turlarda neden reddedildiğini, hangi önerinin örneği yetersiz kaldığını ve hangi konuların zaten denendiğini görsün; cevabı JSON şemasıyla istensin. Boşa giden çağrı ve bozuk cevap azalsın.

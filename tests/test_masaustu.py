@@ -66,6 +66,56 @@ def test_app_window_uses_chrome_then_edge_on_windows():
     assert masaustu.app_window_command(url, "linux", env, exists=lambda p: True) is None
 
 
+def _pyarrow_left_out() -> list[str]:
+    """Kancanın (araclar/pyinstaller_hooks/hook-pyarrow.py) programa almadığı modüller; PyInstaller yüklemeden okunur."""
+    import ast
+
+    path = Path(__file__).resolve().parents[1] / "araclar" / "pyinstaller_hooks" / "hook-pyarrow.py"
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "LEFT_OUT":
+            return list(ast.literal_eval(node.value))
+    raise AssertionError("LEFT_OUT bulunamadı")
+
+
+def test_pyarrow_hook_leaves_out_flight_s3_and_build_files():
+    """11.12 ölçümü: Flight 15 MB, S3 4 MB, .lib 7 MB, başlıklar 5 MB; Parquet'in parçaları kalır (G-181)."""
+    import importlib.util
+    import sys
+    import types
+
+    left_out = _pyarrow_left_out()
+    assert {"pyarrow.flight", "pyarrow._flight", "pyarrow._s3fs", "pyarrow.orc"} <= set(left_out)
+    assert not {"pyarrow.parquet", "pyarrow._parquet", "pyarrow.dataset", "pyarrow.fs", "pyarrow.lib"} & set(left_out)
+    # Süzgeç fonksiyonları, PyInstaller kurulu olmadan sahte modülle denenir.
+    fake = types.ModuleType("PyInstaller.utils.hooks")
+    fake.collect_data_files = fake.collect_dynamic_libs = lambda *a, **k: []
+    fake.collect_submodules = lambda *a, **k: []
+    saved = {name: sys.modules.get(name) for name in ("PyInstaller", "PyInstaller.utils", "PyInstaller.utils.hooks")}
+    sys.modules.update({"PyInstaller": types.ModuleType("PyInstaller"),
+                        "PyInstaller.utils": types.ModuleType("PyInstaller.utils"), "PyInstaller.utils.hooks": fake})
+    try:
+        path = Path(__file__).resolve().parents[1] / "araclar" / "pyinstaller_hooks" / "hook-pyarrow.py"
+        spec = importlib.util.spec_from_file_location("hook_pyarrow", path)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+    finally:
+        for name, module in saved.items():
+            if module is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = module
+    base = r"C:\py\Lib\site-packages\pyarrow"
+    for dropped in ("arrow_flight.dll", "arrow_s3.dll", "_flight.cp312-win_amd64.pyd", "_s3fs.cp312-win_amd64.pyd",
+                    "arrow.lib", "parquet.lib", r"include\arrow\type.h", "_dataset.pyx", "table.pxi",
+                    r"tests\data\orc\x.jsn.gz"):
+        assert not hook.kept_file(base + "\\" + dropped), dropped
+    for kept in ("arrow.dll", "parquet.dll", "arrow_substrait.dll", "arrow_dataset.dll", "arrow_acero.dll",
+                 "arrow_python.dll", "lib.cp312-win_amd64.pyd", "_parquet.cp312-win_amd64.pyd",
+                 "_dataset_parquet.cp312-win_amd64.pyd", "_fs.cp312-win_amd64.pyd", "_compute.cp312-win_amd64.pyd"):
+        assert hook.kept_file(base + "\\" + kept), kept
+    assert hook.left_out_module("pyarrow.libarrow_python_flight") and not hook.left_out_module("pyarrow.parquet.core")
+
+
 def _build_script():
     import importlib.util
 
@@ -86,7 +136,9 @@ def test_build_script_bundles_page_files_and_symbols_and_leaves_out_streamlit():
                                                   "faiz", "makro"}
     assert (sources[0] / "index.html").exists() or (sources[1] / "index.html").exists()
     excluded = {args[i + 1] for i, a in enumerate(args) if a == "--exclude-module"}
-    assert {"streamlit", "plotly"} <= excluded
+    assert {"streamlit", "plotly", "duckdb"} <= excluded  # duckdb: G-181, kullanılmıyor (45 MB)
+    hooks = Path(args[args.index("--additional-hooks-dir") + 1])
+    assert (hooks / "hook-pyarrow.py").is_file()  # pyarrow'un sadece Parquet parçaları (G-181)
     assert args[0].endswith("masaustu.py") and "--onefile" in args
     # Uygulama gibi (06.12): siyah pencere yok, açılırken logo.
     assert "--windowed" in args and "--console" not in args
@@ -131,6 +183,10 @@ def test_self_test_can_also_check_real_candles_for_one_symbol(monkeypatch):
     assert masaustu.self_test("http://x/", live_symbol="BOS") is False
     answers["http://x/api/market-summary/rates"] = b'[{"rate": null}, {"rate": 2}, {"rate": 3}]'
     assert masaustu.self_test("http://x/") is False  # faiz serisi pakette yoksa deneme başarısız (06.12)
+    answers["http://x/api/market-summary/rates"] = b'[{"rate": 1}, {"rate": 2}, {"rate": 3}]'
+    assert masaustu.parquet_works() is True
+    monkeypatch.setattr(masaustu, "parquet_works", lambda: False)
+    assert masaustu.self_test("http://x/") is False  # pyarrow'un eksik parçası exe denemesinde yakalanır (G-181)
 
 
 def test_web_app_starts_without_the_modules_left_out_of_the_program():
@@ -144,7 +200,7 @@ def test_web_app_starts_without_the_modules_left_out_of_the_program():
     import textwrap
 
     args = _build_script().pyinstaller_args()
-    excluded = sorted(args[i + 1] for i, a in enumerate(args) if a == "--exclude-module")
+    excluded = sorted(args[i + 1] for i, a in enumerate(args) if a == "--exclude-module") + _pyarrow_left_out()
     code = textwrap.dedent(
         """
         import importlib.abc
@@ -161,6 +217,8 @@ def test_web_app_starts_without_the_modules_left_out_of_the_program():
         sys.meta_path.insert(0, LeftOut())
         import vela.web.app
         import vela.web.masaustu
+        # pyarrow'un pakete alınan parçalarıyla Parquet yazılıp okunabiliyor (nedensellik tablosu, G-181)
+        assert vela.web.masaustu.parquet_works()
         """
     ) % (excluded,)
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
