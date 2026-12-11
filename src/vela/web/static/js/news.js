@@ -28,6 +28,7 @@ function newsRow(row) {
   link.href = row.url;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
+  link.setAttribute('translate', 'no'); // haber başlığı veridir, çevrilmez
   const title = element('td');
   title.append(link);
   tr.dataset.kaynak = row.source;

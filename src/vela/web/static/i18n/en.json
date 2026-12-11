@@ -632,7 +632,26 @@
     "Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; \"ertesi gün açılışı\" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün ±%10 sınırında kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.": "No real orders are sent; these are the test's accounting assumptions. Signals form at the close; \"next day's open\" fills the trade at the following day's open price. Borrow cost is charged only on short sales. When USD is chosen, signals are still computed from local prices. Interest on cash: money not in a position earns that currency's policy rate, and Sharpe is measured on the return above this rate. Cost by market, on every buy and sell: BIST stocks 20, US 5, Germany and Japan 10, London 35 (stamp duty included), commodities and indices 5 bps. Short selling BIST stocks is treated as effectively closed to retail investors; a short position waits in cash. Price limits: if a BIST stock is locked at the day's ±10% limit, buying (at the upper limit) or selling (at the lower limit) is not possible that day and the trade moves to the next day.",
     "Tavan/taban": "Price limits",
     "BIST hissede uygula (gerçekçi)": "Apply on BIST stocks (realistic)",
-    "Yok say": "Ignore"
+    "Yok say": "Ignore",
+    "Başlık": "Headline",
+    "Başlıklar": "Headlines",
+    "Başlıkta ara": "Search headlines",
+    "Başlıkta ara…": "Search headlines…",
+    "Gizli arşiv (anahtar varsa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur": "Reads the private archive (if a key is set), central banks and KAP/NSM company filings (every 30 minutes)",
+    "Kaynak": "Source",
+    "Merkez bankası duyuruları ve şirket bildirimleri (KAP, SEC, NSM): başlık, kaynak ve zaman": "Central bank announcements and company filings (KAP, SEC, NSM): headline, source and time",
+    "Resmi kurum duyuruları (TCMB, Fed, ECB, BoE, BoJ, EIA) ve şirket bildirimleri (KAP, SEC EDGAR, FCA NSM). Sadece başlık, kaynak ve zaman saklanır; başlığa tıklayınca kaynağı tarayıcıda açılır. Saatler Ayarlar → Saat dilimi'ndeki seçimle. Arşiv bu bilgisayarda (nedensellik ekranıyla aynı dosya); \"Başlıkları güncelle\" ile büyür. Sosyal medya: veri yok. Grafikte bir hissenin bildirimleri için sol araç çubuğundaki \"H\" düğmesi.": "Official announcements (CBRT, Fed, ECB, BoE, BoJ, EIA) and company filings (KAP, SEC EDGAR, FCA NSM). Only the headline, source and time are stored; click a headline to open its source in the browser. Times follow Settings → Time zone. The archive is on this computer (same file as the causality screen) and grows with \"Update headlines\". Social media: no data. For a stock's filings on the chart, use the \"H\" button in the left toolbar.",
+    "Sadece seçili sembol": "Selected symbol only",
+    "Zaman": "Time",
+    "Resmi": "Official",
+    "Şirket": "Company",
+    "Sosyal": "Social",
+    "Şirket bildirimi": "Company filing",
+    "Şirket bildirimi işaretleri": "Company filing markers",
+    "Şirket bildirimleri (H): KAP, SEC, NSM başlıklarını grafikte göster/gizle (Haberler → Başlıklar'daki arşiv)": "Company filings (H): show/hide KAP, SEC, NSM headlines on the chart (archive in News → Headlines)",
+    "Başlıklar güncelleniyor… (kaynaklar sırayla okunur)": "Updating headlines… (sources are read one by one)",
+    "Arşivde başlık yok. \"Başlıkları güncelle\"ye bas.": "No headlines in the archive. Press \"Update headlines\".",
+    "Bu süzgeçle başlık yok.": "No headlines match this filter."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -690,6 +709,13 @@
     "{} mum": "{1} candles",
     "{} hisse": "{1} shares",
     "Şimdi: {}": "Now: {1}",
-    "Piyasa rejimi. {}": "Market regime. {1}"
+    "Piyasa rejimi. {}": "Market regime. {1}",
+    "Sadece {}": "Only {1}",
+    "{} başlık": "{1} headlines",
+    "{} başlık (en yeni {} gösteriliyor)": "{1} headlines (newest {2} shown)",
+    "Şirket bildirimi · {} ({})": "Company filing · {1} ({2})",
+    "Şirket bildirimi · {}": "Company filing · {1}",
+    "Başlıklar okunamadı: {}": "Could not read headlines: {1}",
+    "Başlıklar güncellenemedi: {}": "Could not update headlines: {1}"
   }
 }

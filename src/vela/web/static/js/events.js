@@ -166,6 +166,7 @@ export function setupEvents({ chart, host, toggle, newsToggle }) {
         link.href = item.url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
+        link.setAttribute('translate', 'no'); // haber başlığı veridir, çevrilmez
         link.textContent = item.title;
         link.title = item.source_title;
         box.append(link);
