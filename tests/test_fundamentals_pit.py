@@ -386,3 +386,11 @@ def test_fiscal_quarters_spilling_into_next_month_are_consecutive():
                         ("2023-12-30", 10, 100)])
     state = pit.state_at(records, date(2024, 3, 1))
     assert state["flows"]["net_income"] == 40
+
+
+def test_piotroski_without_debt_in_both_years_counts_debt_as_zero():
+    """Borçsuz şirket (iki yılda da borç kalemi yok): skor boş kalmaz, borç ölçütü puan almaz."""
+    weak = dict(GOOD_YEAR, net_income=5.0, revenue=90.0, gross_profit=30.0, current_assets=60.0, total_debt=None)
+    records = [annual("2023-12-31", "2024-04-30", **weak),
+               annual("2024-12-31", "2025-04-30", **dict(GOOD_YEAR, total_debt=None))]
+    assert pit.on_bars(records, daily_prices()).loc[pd.Timestamp("2025-05-02"), "fin_piotroski"] == 8.0

@@ -33,7 +33,7 @@ MAX_BYTES = 80_000_000
 
 FLOW_TAGS = {
     "revenue": ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet",
-                "RevenueFromContractWithCustomerIncludingAssessedTax"],
+                "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueGoodsNet"],
     "net_income": ["NetIncomeLoss"],
     "operating_income": ["OperatingIncomeLoss"],
     "dna": ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization",

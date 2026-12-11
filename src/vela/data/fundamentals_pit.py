@@ -357,7 +357,12 @@ def piotroski(flows: dict, balance: dict, before: dict) -> float:
     """Piotroski F (0–9): kârlılık 4, borçluluk/likidite 3, verimlilik 2 ölçüt; her biri 1 puan. Bir yıl önceki
     dönemle karşılaştırılır. Kalemlerden biri eksikse (banka, sigorta, kısa geçmiş) boş. Uzun vadeli borç yerine toplam
     finansal borç / varlık kullanılır (iki kaynakta da aynı kalem)."""
-    prev_flows, prev_balance = before.get("flows") or {}, before.get("balance") or {}
+    prev_flows, prev_balance = before.get("flows") or {}, dict(before.get("balance") or {})
+    balance = dict(balance)
+    if balance.get("total_debt") is None and prev_balance.get("total_debt") is None:
+        # İki yılda da borç kalemi yok (11.12 gerçek veri: AAPL 2012, NVDA 2012 borçsuz): borç sıfır sayılır; borç
+        # oranı düşmediği için o ölçüt puan almaz.
+        balance["total_debt"] = prev_balance["total_debt"] = 0.0
     need = [flows.get(k) for k in ("net_income", "operating_cash_flow", "revenue", "gross_profit")]
     need += [balance.get(k) for k in ("total_assets", "total_debt", "current_assets", "current_liabilities", "shares")]
     need += [prev_flows.get(k) for k in ("net_income", "revenue", "gross_profit")]
