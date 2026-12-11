@@ -730,8 +730,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     def financials(  # async değil: indirme sunucunun diğer isteklerini bekletmesin
         symbol: str = Query(...),
         period: str = Query("annual"),
+        tum: bool = Query(False),
     ) -> dict:
-        """Şirketin finansal tablolarını ve özet oranlarını döndürür (G-087)."""
+        """Şirketin finansal tablolarını ve özet oranlarını döndürür (G-087). `tum`: bütün dönemler (G-287)."""
         try:
             get_symbol(symbol)
         except KeyError:
@@ -748,6 +749,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 source=financials_source,
                 cache_dir=cache_dir,
                 stale_ok=True,  # G-360: eski kayıt beklemeden gösterilir, arka planda yenilenir
+                full_history=tum,
             )
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc

@@ -300,3 +300,19 @@ def test_no_peer_comparison_for_index(app):
                                "&& !document.getElementById('finansal-mesaj').textContent.includes('Yükleniyor')")
     assert not app.page.locator("#finansal-karsilastirma").is_visible()
     assert app.problems == []
+
+
+def test_full_history_toggle(app):
+    """G-287: "Tüm geçmiş" düğmesi bütün dönemleri ister, tekrar basınca son 5 yıla döner."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_function("() => document.getElementById('finansal-kaynak').innerText.startsWith('Kaynak: ')")
+    toggle = app.page.locator("#finansal-tum")
+    assert toggle.get_attribute("aria-pressed") == "false"
+    with app.page.expect_request(lambda r: "/api/financials?" in r.url and "tum=true" in r.url):
+        toggle.click()
+    app.page.wait_for_function("() => document.getElementById('finansal-tum').getAttribute('aria-pressed') === 'true'")
+    with app.page.expect_request(lambda r: "/api/financials?" in r.url and "tum=" not in r.url):
+        toggle.click()
+    assert toggle.get_attribute("aria-pressed") == "false"
+    assert app.problems == []

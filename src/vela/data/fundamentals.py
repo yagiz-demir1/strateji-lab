@@ -469,8 +469,12 @@ def get_financials(
     max_age_days: int = 7,
     symbols_path: str | Path | None = None,
     stale_ok: bool = False,
+    full_history: bool = False,
 ) -> dict[str, Any]:
     """Hissenin finansal tablolarını ve özet oranlarını döndürür.
+
+    `full_history`: kaynaktaki bütün dönemler (G-287; ABD'de SEC ile 2009'dan beri). Varsayılan görünüm son 5 yıl /
+    8 çeyrek.
 
     Hisse olmayan varlıklar için 'available: False' döner. Sonuçlar yerel dosya sisteminde önbelleğe alınır; bir
     indirme iki dönemin (yıllık ve çeyreklik) kaydını birden yazar. `stale_ok`: süresi geçmiş kayıt beklemeden
@@ -491,7 +495,7 @@ def get_financials(
         }
 
     cache_dir = Path(".cache/finansallar") if cache_dir is None else Path(cache_dir)
-    cache_path = cache_dir / f"{safe_stem(symbol)}_{period}.json"
+    cache_path = cache_dir / _cache_name(symbol, period, full_history)
     cached, fresh = _cache_state(cache_path, symbol, max_age_days)
     if fresh:
         return cached
@@ -508,7 +512,7 @@ def get_financials(
                         # Sırada beklerken başka istek (ör. öbür dönem, ön plan) yenilediyse tekrar indirilmez.
                         if cache_path.is_file() and cache_path.stat().st_mtime != queued:
                             return
-                        _download(symbol, info_dict, source, cache_dir, period, 0)
+                        _download(symbol, info_dict, source, cache_dir, period, 0, full_history)
                 except Exception:  # eski kayıt gösterilmeye devam eder; sonraki açılışta yeniden denenir
                     pass
                 finally:
@@ -516,30 +520,62 @@ def get_financials(
                         _refreshing.discard(key)
             threading.Thread(target=refresh, name=f"finansal-{symbol}", daemon=True).start()
         return {**cached, "stale": True}
-    return _download(symbol, info_dict, source, cache_dir, period, max_age_days)
+    return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history)
+
+
+def _cache_name(symbol: str, period: str, full_history: bool = False) -> str:
+    return f"{safe_stem(symbol)}_{period}{'_tum' if full_history else ''}.json"
+
+
+def _us_source(symbol: str) -> dict[str, Any]:
+    """ABD hissesi (G-287): tablolar SEC'ten (iletişim bilgisi girilmişse; 2009'dan beri, şirketin ilk beyanı),
+    piyasa oranları Yahoo'dan. SEC okunamazsa ya da bilgi yoksa bütün veri Yahoo'dan."""
+    from vela.data import sec_financials
+    if sec_financials.available():
+        try:
+            raw = sec_financials.tables(symbol)
+            raw["info"] = {**_yahoo_info(symbol), "financialCurrency": "USD"}
+            return raw
+        except (OSError, ValueError, LookupError):
+            pass
+    return _yfinance_source(symbol)
+
+
+def _default_fetch(symbol: str) -> Callable[[str], dict[str, Any]]:
+    if symbol.upper().endswith(".IS"):
+        return _bist_source
+    from vela.data.sec_edgar import US_EXCHANGES
+    try:
+        exchange = get_symbol(symbol).get("exchange")
+    except KeyError:
+        exchange = None
+    return _us_source if exchange in US_EXCHANGES else _yfinance_source
 
 
 def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: Path, period: str,
-              max_age_days: float) -> dict[str, Any]:
+              max_age_days: float, full_history: bool = False) -> dict[str, Any]:
     """Kaynaktan bir kez okur, iki dönemin sonucunu yazar. Aynı şirketi bekleyen ikinci istek önbellekten alır."""
     with _fetch_locks_guard:
         lock = _fetch_locks.setdefault(str(cache_dir.resolve() / safe_stem(symbol)), threading.Lock())
     with lock:
-        cached, fresh = _cache_state(cache_dir / f"{safe_stem(symbol)}_{period}.json", symbol, max_age_days)
+        cached, fresh = _cache_state(cache_dir / _cache_name(symbol, period, full_history), symbol, max_age_days)
         if fresh:  # beklerken başka istek indirdi
             return cached
-        fetch = source or (_bist_source if symbol.upper().endswith(".IS") else _yfinance_source)
+        fetch = source or _default_fetch(symbol)
         raw = fetch(symbol)
         if not isinstance(raw.get("info"), dict):  # Yahoo şirket bilgisini bazen boş (None) döndürüyor
             raw = {**raw, "info": {}}
-        results = {name: _build(symbol, info_dict, raw, name) for name in ("annual", "quarterly")}
+        # Varsayılan görünüm iki dönemi yazar; "Tüm geçmiş" istenince aynı indirmeden bütün dönemli kayıtlar da yazılır.
+        views = (False, True) if full_history else (False,)
+        results = {(name, full): _build(symbol, info_dict, raw, name, full)
+                   for name in ("annual", "quarterly") for full in views}
         cache_dir.mkdir(parents=True, exist_ok=True)
-        for name, result in results.items():
-            atomic_write_text(cache_dir / f"{safe_stem(symbol)}_{name}.json", json.dumps(result, ensure_ascii=False))
-        return results[period]
+        for (name, full), result in results.items():
+            atomic_write_text(cache_dir / _cache_name(symbol, name, full), json.dumps(result, ensure_ascii=False))
+        return results[(period, full_history)]
 
 
-def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str) -> dict[str, Any]:
+def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_history: bool = False) -> dict[str, Any]:
     """Kaynağın tablolarından bir dönemin (yıllık/çeyreklik) sonucunu kurar."""
     def get_df(key: str) -> pd.DataFrame:
         df = raw.get(f"{key}_{period}")
@@ -548,6 +584,8 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str) -> di
         # Sütunları tarihe çevir, sırala (eskiden yeniye) ve sınırla
         df.columns = pd.to_datetime(df.columns)
         df = df.sort_index(axis=1)
+        if full_history:
+            return df
         limit = 5 if period == "annual" else 8
         return df.iloc[:, -limit:]
 
@@ -563,7 +601,7 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str) -> di
         if not df.empty:
             all_dates = all_dates.union(df.columns)
     # Tablolar farklı yılları kapsayabilir (ör. bilanço bir yıl eski): birleşim de 5/8 sütunla sınırlı.
-    all_dates = sorted(all_dates)[-(5 if period == "annual" else 8):]
+    all_dates = sorted(all_dates) if full_history else sorted(all_dates)[-(5 if period == "annual" else 8):]
     columns = [_format_col(d, period) for d in all_dates]
 
     def get_row_values(df: pd.DataFrame, yahoo_key: str | list[str]) -> list[float | None]:

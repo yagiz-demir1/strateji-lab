@@ -40,8 +40,9 @@ export function fetchIndicatorData(name, symbol, timeframe, params = {}, sourceT
   return getJson(`/api/indicator?${query}`);
 }
 
-export function fetchFinancials(symbol, period = 'annual') {
+export function fetchFinancials(symbol, period = 'annual', full = false) {
   const query = new URLSearchParams({ symbol, period });
+  if (full) query.set('tum', 'true'); // G-287: bütün dönemler
   return getJson(`/api/financials?${query}`);
 }
 
