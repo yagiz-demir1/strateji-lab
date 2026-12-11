@@ -480,7 +480,6 @@
     "Açığa satış": "Short selling",
     "BIST hissede yok (gerçekçi)": "Not on BIST stocks (realistic)",
     "Her yerde serbest": "Allowed everywhere",
-    "Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; \"ertesi gün açılışı\" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler.": "No real orders are sent; these are the test's accounting assumptions. Signals form at the close; \"next day's open\" fills the trade at the following day's open price. Borrow cost is charged only on short sales. When USD is chosen, signals are still computed from local prices. Interest on cash: money not in a position earns that currency's policy rate, and Sharpe is measured on the return above this rate. Cost by market, on every buy and sell: BIST stocks 20, US 5, Germany and Japan 10, London 35 (stamp duty included), commodities and indices 5 bps. Short selling BIST stocks is treated as effectively closed to retail investors; a short position waits in cash.",
     "Kural kurucu": "Rule builder",
     "Strateji adı": "Strategy name",
     "Uzun: kural doğruysa al": "Long: buy when the rule is true",
@@ -629,7 +628,11 @@
     "Yükseliş": "Uptrend",
     "Yatay": "Sideways",
     "Rejim için veri yetersiz": "Not enough data for the regime",
-    "Gösterge hatası": "Indicator error"
+    "Gösterge hatası": "Indicator error",
+    "Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; \"ertesi gün açılışı\" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. USD seçilince sinyaller yine yerel fiyattan hesaplanır. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün ±%10 sınırında kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.": "No real orders are sent; these are the test's accounting assumptions. Signals form at the close; \"next day's open\" fills the trade at the following day's open price. Borrow cost is charged only on short sales. When USD is chosen, signals are still computed from local prices. Interest on cash: money not in a position earns that currency's policy rate, and Sharpe is measured on the return above this rate. Cost by market, on every buy and sell: BIST stocks 20, US 5, Germany and Japan 10, London 35 (stamp duty included), commodities and indices 5 bps. Short selling BIST stocks is treated as effectively closed to retail investors; a short position waits in cash. Price limits: if a BIST stock is locked at the day's ±10% limit, buying (at the upper limit) or selling (at the lower limit) is not possible that day and the trade moves to the next day.",
+    "Tavan/taban": "Price limits",
+    "BIST hissede uygula (gerçekçi)": "Apply on BIST stocks (realistic)",
+    "Yok say": "Ignore"
   },
   "scoped": {
     "#ayarlar-tema": {
