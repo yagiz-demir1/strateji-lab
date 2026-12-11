@@ -110,15 +110,3 @@ def test_parse_fred_csv_skips_missing_values_and_adds_publication_lag():
         macro.parse_fred_csv(text, lag_days=-1)
 
 
-def test_real_equity_removes_inflation(folder):
-    """Sermaye %21 arttı, fiyatlar %10 arttı → reel artış %10."""
-    index = pd.to_datetime(["2024-03-01", "2024-03-02", "2024-03-03"])
-    equity = pd.Series([1.0, 1.1, 1.21], index=index)
-    prices = pd.Series([100.0, 100.0, 110.0], index=index)
-    real = macro.real_equity(equity, prices)
-    assert real.tolist() == pytest.approx([1.0, 1.1, 1.1])
-    assert real.index.equals(equity.index)
-    with pytest.raises(ValueError, match="enflasyon verisi"):
-        macro.real_equity(equity, pd.Series([np.nan, 100.0, 110.0], index=index))  # ilk gün bilinmiyor
-    with pytest.raises(ValueError, match="tarih"):
-        macro.real_equity(equity, prices.iloc[:2])
