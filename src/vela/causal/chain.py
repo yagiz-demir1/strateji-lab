@@ -111,8 +111,12 @@ def path_cases(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str
     return cases
 
 
-def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str | None] | None = None) -> dict:
+def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str | None] | None = None,
+              exclude: pd.Series | None = None) -> dict:
     """Zinciri üç okumayla ölçer; sonuç JSON'a uygun sözlüktür.
+
+    `exclude` (G-173, ortak neden kontrolü): True olan günlerdeki X olayları olay sayılmaz (0 yazılır; taban oran
+    bütün günlerden hesaplanmaya devam eder). Sadece ilk olayı değiştirir; ara adımların koşulsuz olayları aynı kalır.
 
     `period=(başlangıç, bitiş)`: sadece bu aralıktaki **olaylar** sayılır (bulma / doğrulama dönemi, G-142). Veri
     kesilmez: eşik penceresi ve dönem sonundaki sonuç pencereleri bütün tablodan okunur.
@@ -124,7 +128,11 @@ def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str 
     outcomes = [step.outcome(panel, item["column"], **_step_args(item)) for item in steps]
 
     # 1) adım adım: ilk olay X'in kendisi, sonrakiler bir önceki düğümün koşulsuz hareketi
-    events = [within(_cause_event(panel, cause), period)]
+    first = within(_cause_event(panel, cause), period)
+    if exclude is not None:
+        drop = exclude.reindex(first.index).fillna(False).astype(bool)
+        first = first.mask(drop & first.notna(), 0.0)
+    events = [first]
     for item in steps[:-1]:
         events.append(within(move_event(panel, item["column"], **_step_args(item)), period))
     step_results, offset = [], 0

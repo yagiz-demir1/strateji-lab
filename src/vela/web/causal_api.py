@@ -15,6 +15,7 @@ arama ve Gemini önerisinde hiç yoktur.
   varsayılan kapalı (`paid_fallback`), hisse sadece `stocks=true` ile. `GET /api/causal/loop`: bugünkü tur sayacı.
 - `POST /api/causal/explain`: bir zincir sonucunu Gemini sade dille anlatır; sayı denetiminden geçmeyen metin
   gösterilmez (G-154). Zincir ve öneri sonuçları ayrıca `summary` (motorun sayılarından kısa özet) taşır.
+- `POST /api/causal/confound`: ortak neden kontrolü (G-173).
 - `GET  /api/causal/trials`: bütün denemelerin güncel FDR tablosu; `GET /api/causal/forward`: ileri kayıt durumu.
 - `POST /api/causal/sharp`: bir serinin sert hareketleri ve açıklamaları (isteğe bağlı Gemini haber etiketi).
 - `POST /api/causal/relation`: zincir bir tarihten önce / sonra değişti mi.
@@ -30,7 +31,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import explain, forward, loop, propose, question, search, sharp, trials, workspace
+from vela.causal import confound, explain, forward, loop, propose, question, search, sharp, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -88,6 +89,13 @@ class RelationBody(BaseModel):
 class ContraryBody(BaseModel):
     spec: dict
     label: bool = False
+
+
+class ConfoundBody(BaseModel):
+    spec: dict
+    mechanism: str | None = Field(None, max_length=500)
+    gemini: bool = False
+    strong: bool = False
 
 
 def _headlines_path() -> Path:
@@ -326,6 +334,9 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
 
+    _confound_routes(app, table=table, checked_spec=checked_spec, make_ask=make_ask, symbols=work.symbols,
+                     check_own_page=check_own_page)
+
     @app.post("/api/causal/contrary")
     def causal_contrary(body: ContraryBody, request: Request) -> dict:
         """G-156: ilişkiye rağmen ters giden vakalar ve olası sebepleri (hakem motor; model sadece başlık seçer)."""
@@ -336,6 +347,38 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             return sharp.contrary(panel, checked_spec(body.spec, panel), headlines=news.load(_headlines_path()), ask=ask)
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
+
+
+def _confound_routes(app, *, table, checked_spec, make_ask, symbols, check_own_page) -> None:
+    @app.post("/api/causal/confound")
+    def causal_confound(body: ConfoundBody, request: Request) -> dict:
+        """G-173: ortak neden kontrolü. Adaylar: varsayılanlar (+ istenirse Gemini'nin önerdikleri; model sonuç görmez).
+        Bulma ve doğrulama dönemi ayrı ölçülür; deneme değildir (kayda girmez)."""
+        check_own_page(request)
+        panel = table()
+        spec = checked_spec(body.spec, panel)
+        columns = confound.default_confounders(panel, spec)
+        reasons = {c: "varsayılan aday" for c in columns}
+        proposed, rejected = [], []
+        if body.gemini:
+            guide = propose.allowed_columns(panel, symbols, allow_stocks=False)
+            try:
+                proposed, rejected = confound.propose_confounders(spec, body.mechanism or "", guide,
+                                                                  make_ask(body.strong))
+            except HTTPException:
+                raise
+            except Exception as error:  # model hatası (kota, ağ) ekranda okunur
+                raise HTTPException(502, f"Gemini: {error}") from None
+            for item in proposed:
+                if item["column"] not in reasons:
+                    columns.append(item["column"])
+                reasons[item["column"]] = f"Gemini: {item['reason']}"
+        try:
+            periods = {name: confound.check(panel, spec, columns, period=period, reasons=reasons)
+                       for name, period in (("discovery", trials.DISCOVERY), ("confirmation", trials.CONFIRMATION))}
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+        return trials._clean({**periods, "proposed": proposed, "rejected": rejected, "note": confound.NOTE})
 
 
 def default_workspace(*, read_daily, prefetch) -> workspace.Workspace:

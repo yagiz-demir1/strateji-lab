@@ -3,7 +3,7 @@
 
 import {
   askCausalQuestion, buildCausalTable, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalForward,
-  fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
+  checkCausalConfounders, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
@@ -575,6 +575,41 @@ async function loadRecords() {
   }
 }
 
+// --- ortak neden kontrolü (G-173) ---------------------------------------------------------------------------------
+
+const CONFOUND = { 'ilişki sürüyor': ['İlişki sürüyor', 'tamam'], 'ortak neden olabilir': ['Ortak neden olabilir', 'uyari'],
+  yetersiz: ['Yetersiz olay', 'bilgi'], 'zincir anlamlı değil': ['Zincir bu dönemde anlamlı değil', 'bilgi'],
+  'aday yok': ['Aday yok', 'bilgi'] };
+
+function confoundPart(title, part) {
+  const [text, kind] = CONFOUND[part.verdict] ?? [part.verdict, 'bilgi'];
+  const o = part.original;
+  const nodes = [element('span', 'kucuk-baslik', title), badge(text, kind),
+    element('p', 'soluk-not', `Bütün olaylar: ${o.n} olay, yol ${pct(o.p_chain)}, taban ${pct(o.base_rate)}, p ${num(o.p_analytic)}. `
+      + `Her aday için eşik p < ${num(part.alpha_each)} (Bonferroni).`)];
+  const row = (name, reason, r) => [name, reason ?? '', pct(r.share, 0), String(r.n), pct(r.p_chain), pct(r.base_rate),
+    num(r.p_analytic), badge((CONFOUND[r.verdict] ?? [r.verdict])[0], (CONFOUND[r.verdict] ?? [0, 'bilgi'])[1])];
+  const rows = part.confounders.map((r) => row(labelOf(r.column), r.reason, r));
+  if (part.all_removed) rows.push(row('Hepsi birlikte', '', part.all_removed));
+  if (rows.length) nodes.push(table(['Aday', 'Gerekçe', 'Çıkarılan olay', 'Kalan olay', 'Yol', 'Taban', 'p', 'Hüküm'], rows));
+  return nodes;
+}
+
+async function checkConfounders() {
+  await run($('nd-ortak'), 'Ortak neden adayları çıkarılıp zincir yeniden ölçülüyor…', async () => {
+    const result = await checkCausalConfounders({ spec: currentSpec(), mechanism: $('nd-etiket').value || null,
+      gemini: $('nd-ortak-gemini').checked, strong: strong() });
+    const box = element('div', 'nd-kart');
+    box.dataset.durum = result.discovery.verdict;
+    box.append(...confoundPart('2000–2017 (bulma)', result.discovery), ...confoundPart('2018– (doğrulama)', result.confirmation));
+    if (result.rejected?.length) {
+      box.append(element('p', 'soluk-not', `Gemini'nin reddedilen önerileri: ${result.rejected.map((r) => r.reason).join('; ')}`));
+    }
+    box.append(element('p', 'soluk-not', result.note));
+    $('nd-ortak-sonuc').replaceChildren(box);
+  });
+}
+
 // --- tablo durumu --------------------------------------------------------------------------------------------------
 
 function describe(status) {
@@ -607,7 +642,7 @@ async function refreshStatus() {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
   }
-  for (const id of ['nd-test', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
+  for (const id of ['nd-test', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {
     poll = setInterval(async () => {
       const next = await refreshStatus();
@@ -645,6 +680,7 @@ export function setupCausalPage() {
   $('nd-test').addEventListener('click', testChain);
   $('nd-degisim').addEventListener('click', compareRelation);
   $('nd-ters').addEventListener('click', findContrary);
+  $('nd-ortak').addEventListener('click', checkConfounders);
   $('nd-ara').addEventListener('click', runSearch);
   $('nd-oner').addEventListener('click', runPropose);
   $('nd-sor').addEventListener('click', askQuestion);

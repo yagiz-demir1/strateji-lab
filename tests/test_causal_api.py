@@ -322,3 +322,32 @@ def test_refresh_news_uses_archive_and_shows_note(tmp_path, monkeypatch):
     assert any("B1 Özel Durum" in h["title"] for h in move["headlines"])
     quiet = client.post("/api/causal/sharp", json={"column": "close:B1.IS"}).json()
     assert len(calls) == 1 and quiet["news_info"] is None
+
+
+def test_confound_endpoint_defaults_gemini_candidates_and_no_trial(tmp_path, monkeypatch):
+    """G-173: ortak neden kontrolü iki dönemde ölçülür, deneme kaydına girmez; Gemini adayı listeden olmalı."""
+    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
+    work = workspace.Workspace(symbols=SYMBOLS, read_daily=read_daily, prefetch=lambda s: None, root=tmp_path)
+    prompts = []
+
+    def ask_factory(**_):
+        def ask(prompt, schema=None):
+            prompts.append(prompt)
+            return json.dumps([{"column": "close:XU100.IS", "reason": "piyasa geneli"},
+                               {"column": "close:YOK", "reason": "uydurma"}])
+        return ask
+
+    app = FastAPI()
+    register_causal_routes(app, work=work, check_own_page=check_own_page, ask_factory=ask_factory)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    work.build()
+    plain = client.post("/api/causal/confound", json={"spec": SPEC}).json()
+    assert plain["discovery"]["verdict"] == "aday yok" and prompts == []  # tabloda varsayılan aday yok
+    body = client.post("/api/causal/confound", json={"spec": SPEC, "mechanism": "petrol", "gemini": True}).json()
+    assert [p["column"] for p in body["proposed"]] == ["close:XU100.IS"] and len(body["rejected"]) == 1
+    part = body["discovery"]
+    assert set(body) >= {"discovery", "confirmation"}
+    assert part["verdict"] in ("zincir anlamlı değil", "ilişki sürüyor", "ortak neden olabilir", "yetersiz")
+    assert all(row["reason"].startswith("Gemini:") for row in part["confounders"])
+    assert "petrol" in prompts[0]
+    assert client.get("/api/causal/trials").json()["family"] == 0  # deneme değil
