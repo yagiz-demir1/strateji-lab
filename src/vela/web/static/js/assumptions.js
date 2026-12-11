@@ -10,10 +10,13 @@ const KEY = 'vela.varsayimlar';
 // Boştaki nakit faiz kazanır ve Sharpe faize göre ölçülür (G-122): faiz yüksekken (TRY) faizsiz hesap yanıltır.
 // Piyasaya göre maliyet ve açığa satış kısıtı (07.12, güvenilirlik denetimi): komisyon + kayma sembolün piyasasından,
 // BIST hisselerinde kısa pozisyon yok. "Sabit" seçilince kutudaki bps her sembolde kullanılır.
-const DEFAULTS = { execution: 'close', borrow_bps: 0, currency: 'local', cash: 'rate', costs: 'market', shorts: 'market' };
+// Tavan/taban (G-169, 11.12): BIST hissesinde kilitli günde alım/satım ertesi güne kalır.
+const DEFAULTS = { execution: 'close', borrow_bps: 0, currency: 'local', cash: 'rate', costs: 'market', shorts: 'market',
+  limits: 'market' };
 const CASH = ['rate', 'none'];
 const COSTS = ['market', 'fixed'];
 const SHORTS = ['market', 'allow'];
+const LIMITS = ['market', 'none'];
 const EXECUTIONS = { next_open: 'ertesi gün açılışı', close: 'aynı gün kapanışı' };
 const SHORT_EXECUTIONS = { next_open: 'açılış', close: 'kapanış' };
 const MAX_BORROW = 5000;
@@ -27,6 +30,7 @@ function valid(value) {
     && (value.cash === undefined || CASH.includes(value.cash)) // eski kayıtta yok: varsayılan
     && (value.costs === undefined || COSTS.includes(value.costs))
     && (value.shorts === undefined || SHORTS.includes(value.shorts))
+    && (value.limits === undefined || LIMITS.includes(value.limits))
     && Number.isFinite(value.borrow_bps) && value.borrow_bps >= 0 && value.borrow_bps <= MAX_BORROW;
 }
 
@@ -43,6 +47,7 @@ export function assumptionsLabel(value = current) {
   if (value.cash === 'rate') parts.push('nakit faizli'); // eski kayıtlarda alan yok: faizsiz hesaplanmıştı
   if (value.costs === 'market') parts.push('piyasa maliyeti'); // eski kayıtlarda alan yok: sabit maliyet
   if (value.shorts === 'market') parts.push('BIST açığa satış yok');
+  if (value.limits === 'market') parts.push('tavan/taban'); // eski kayıtlarda alan yok: sınır yok sayılmıştı
   return parts.join(' · ');
 }
 
@@ -52,6 +57,7 @@ function renderButton() {
   if (current.cash === 'none') parts.push('faizsiz'); // varsayılan (faizli) yazılmaz: araç çubuğu dar
   if (current.costs === 'fixed') parts.push('sabit maliyet'); // varsayılan (piyasaya göre) yazılmaz
   if (current.shorts === 'allow') parts.push('açığa satış serbest');
+  if (current.limits === 'none') parts.push('tavan/taban yok');
   $('varsayimlar').textContent = `⚙ ${parts.join(' · ')}`; // kısa: araç çubuğu dar; tam ad düğmenin ipucunda
   // Piyasaya göre maliyette bps kutuları kullanılmaz: kapalı görünür (sabit maliyet seçilince açılır).
   for (const id of ['strateji-maliyet', 'arastirma-maliyet']) {
@@ -77,6 +83,7 @@ function fillForm() {
   $('varsayim-nakit').value = current.cash;
   $('varsayim-maliyet').value = current.costs;
   $('varsayim-aciga').value = current.shorts;
+  $('varsayim-tavan').value = current.limits;
   $('varsayim-hata').textContent = '';
 }
 
@@ -87,7 +94,8 @@ function apply() {
     return;
   }
   current = { execution: $('varsayim-islem').value, borrow_bps: borrow, currency: $('varsayim-para').value,
-    cash: $('varsayim-nakit').value, costs: $('varsayim-maliyet').value, shorts: $('varsayim-aciga').value };
+    cash: $('varsayim-nakit').value, costs: $('varsayim-maliyet').value, shorts: $('varsayim-aciga').value,
+    limits: $('varsayim-tavan').value };
   try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* saklama kapalı: seçim bu oturumda geçerli */ }
   renderButton();
   $('varsayim-penceresi').close();
@@ -98,7 +106,8 @@ export function setupAssumptions() {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (valid(saved)) {
       current = { execution: saved.execution, borrow_bps: saved.borrow_bps, currency: saved.currency,
-        cash: saved.cash ?? DEFAULTS.cash, costs: saved.costs ?? DEFAULTS.costs, shorts: saved.shorts ?? DEFAULTS.shorts };
+        cash: saved.cash ?? DEFAULTS.cash, costs: saved.costs ?? DEFAULTS.costs, shorts: saved.shorts ?? DEFAULTS.shorts,
+        limits: saved.limits ?? DEFAULTS.limits };
     }
   } catch { /* bozuk kayıt: varsayılanlar */ }
   renderButton();
