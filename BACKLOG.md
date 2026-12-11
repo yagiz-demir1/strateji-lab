@@ -285,6 +285,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-172: Nedensellik YZ karnesi (Yağız 11.12)
+
+**Hedef:** Kayıt bölümünde kaynağa göre (Gemini, tarama, senin zincirin) kaç denemenin şans düzeltmesinden geçtiği, doğrulamada ve ileri testte tuttuğu görünsün; "Gemini taramadan iyi mi" sorusu sayıyla cevaplansın.
+
+**Bitme şartı (test):** (`tests/test_causal_scorecard.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`)
+- Her kaynak için: ölçülen zincir, ölçülemeyen (n < 30), taramanın taradığı tek adımlı aday sayısı (ayrı), düzeltmeden geçen ve oranı, bugün "destekleniyor" olan, ileri test durum sayıları
+- Gemini ile tarama karşılaştırması tek yönlü Fisher testiyle; iki kaynakta da en az 20 ölçülen deneme yoksa karşılaştırma yapılmaz ve nedeni yazılır
+- Kaynak bilinmeyen satır "diğer" sayılır; boş kayıtta bütün sayılar 0
+- `GET /api/causal/scorecard` karneyi döndürür (tablo yoksa `forward_available: false`); Kayıt bölümünde karne tablosu görünür, ileri test ikinci kez ölçülmez
+
+**Dokunulacak dosyalar:** `src/vela/causal/scorecard.py` (yeni), `src/vela/web/causal_api.py`, `src/vela/web/static/{index.html,js/api.js,js/causal.js}`, testler
+
+**Kapsam dışı:** Doğrulama/ileri test sonucunu modele göstermek; ortak neden kontrolü (G-173); deneme kaydının biçimi.
+
 ## [x] G-180: Kullanılmayan kodu silmek ve ad kopyalarını birleştirmek (Yağız 11.12)
 
 **Hedef:** Uygulamanın, iş akışlarının ve betiklerin hiç kullanmadığı, sadece kendi testlerinin çağırdığı kod silinsin; aynı işi yapan kopyalar tek fonksiyonda toplansın. Ekranda hiçbir şey değişmez.
@@ -297,6 +311,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/{validation/sweep.py (silinir),validation/walkforward.py,ui/workshop.py,ui/watchlists.py,forward/paper.py,indicators/formula.py,strategies/rules.py,strategies/builtin.py,engine/portfolio.py,data/macro.py,data/symbols.py,web/batch_api.py,web/status_api.py,web/forward_api.py}`, silinen kodun testleri, `tests/test_olu_kod.py` (yeni)
 
 **Kapsam dışı:** Nedensellik (`causal/*`), veri hattı, gece hazırlığı, arşivler, iş akışları; `ui/compare.py` (gerçek veri iş akışı kullanıyor).
+
 ## [x] G-168: Gemini nedensellik önerisinde geri bildirim ve zorunlu JSON (Yağız 11.12)
 
 **Hedef:** Gemini önceki turlarda neden reddedildiğini, hangi önerinin örneği yetersiz kaldığını ve hangi konuların zaten denendiğini görsün; cevabı JSON şemasıyla istensin. Boşa giden çağrı ve bozuk cevap azalsın.
