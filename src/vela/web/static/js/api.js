@@ -267,7 +267,8 @@ export const fetchCausalLoop = () => getJson('/api/causal/loop');
 export const askCausalQuestion = (question, strong = false) => sendJson('POST', '/api/causal/question', { question, strong });
 export const fetchCausalTrials = () => getJson('/api/causal/trials');
 export const fetchCausalScorecard = () => getJson('/api/causal/scorecard?forward_counts=false');
-export const fetchCausalForward = () => getJson('/api/causal/forward');
+export const fetchCausalChainCard = () => getJson('/api/causal/chain-card'); // G-205
+export const addCausalForward = (trialId) => sendJson('POST', '/api/causal/forward', { trial_id: trialId }); // G-205
 export const explainSharpMoves = (body) => sendJson('POST', '/api/causal/sharp', body);
 export const compareCausalRelation = (spec, split) => sendJson('POST', '/api/causal/relation', { spec, split });
 export const findContraryMoves = (spec, label) => sendJson('POST', '/api/causal/contrary', { spec, label });

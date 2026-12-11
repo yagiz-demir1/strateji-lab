@@ -1172,3 +1172,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Benzer = sembol listesinde aynı pazar (grup; NASDAQ+NYSE tek "ABD") ve aynı sektör. Neden: farklı ülkelerde muhasebe, para birimi ve piyasa çarpanları farklı; sektör listedeki tek ortak sınıflama. 227 pazar-sektör grubunun 83'ünde tek şirket var: bu yüzden elle sembol ekleme var.
 - Tablo kendiliğinden değil "Karşılaştır" ile indirilir: 10'a yakın şirketin tablosu ilk seferde yavaş (önbellek 7 gün). Aynı şirkette dönem değişince yenilenir; başka şirkete geçince sıfırlanır.
 - Ortanca seçili şirket hariç. Para birimleri karışıksa piyasa değeri ortancası yazılmaz (oranlar birimsiz, karşılaştırılabilir).
+
+## 2026-12-11 · Zincir karnesinde ileri sonuç düzeltilir (G-205)
+
+- `forward.check` her zinciri tek başına p < 0,05 ile "tutuyor" sayar; karne bütün hükümlü ileri kayıtları birlikte Benjamini-Hochberg ile düzeltir (q < 0,05). Tek başına anlamlı ama düzeltmeden geçemeyen "zayif". Neden: 40 zincir izlenince ilişki yokken ~1'i şansla "tutuyor" görünür. `forward.check` değişmedi (İleri test karnesi ve YZ karnesi aynı sayıları kullanmaya devam eder).
+- Özet testi tek başına tutma sayısını şansla beklenen α/2 oranıyla karşılaştırır (tek yönlü binom). Zincirler aynı günleri paylaşır, bağımsız değildir: p yaklaşık; ekranda yazılı.
+- Kullanıcının ve taramanın zincirleri ileri teste kendiliğinden girmez, düğmeyle eklenir (aynı zincir bir kez). Neden: tarama çok aday üretir; hepsini izlemek ailenin düzeltmesini gereksiz ağırlaştırır.
