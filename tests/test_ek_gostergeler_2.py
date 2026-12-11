@@ -64,19 +64,43 @@ def test_vwap_on_hourly_bars_restarts_each_day():
 
 
 def test_pivot_uses_the_previous_completed_week():
-    idx = pd.DatetimeIndex(["2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08"])
-    high = pd.Series([12.0, 14.0, 30.0, 31.0], idx)
-    low = pd.Series([8.0, 9.0, 25.0, 26.0], idx)
-    close = pd.Series([10.0, 13.0, 28.0, 29.0], idx)
+    # 1. hafta yarım (Per, Cum): ondan pivot yok. 2. hafta tam; 3. hafta 2. haftayı kullanır.
+    idx = pd.DatetimeIndex(["2026-12-03", "2026-12-04", "2026-12-07", "2026-12-11", "2026-12-14", "2026-12-15"])
+    high = pd.Series([12.0, 14.0, 30.0, 31.0, 40.0, 41.0], idx)
+    low = pd.Series([8.0, 9.0, 25.0, 26.0, 35.0, 36.0], idx)
+    close = pd.Series([10.0, 13.0, 28.0, 29.0, 38.0, 39.0], idx)
     result = pivot(high, low, close, period=1)
-    assert result.iloc[:2].isna().all().all()  # ilk hafta: önceki hafta yok
-    p = (14 + 8 + 13) / 3
-    assert result.iloc[2]["p"] == pytest.approx(p)
-    assert result.iloc[2]["r1"] == pytest.approx(2 * p - 8)
-    assert result.iloc[2]["s1"] == pytest.approx(2 * p - 14)
-    assert result.iloc[2]["r2"] == pytest.approx(p + (14 - 8))
-    assert result.iloc[2]["s2"] == pytest.approx(p - (14 - 8))
-    assert result.iloc[3].equals(result.iloc[2])  # hafta içinde değişmez
+    assert result.iloc[:4].isna().all().all()
+    p = (31 + 25 + 29) / 3
+    assert result.iloc[4]["p"] == pytest.approx(p)
+    assert result.iloc[4]["r1"] == pytest.approx(2 * p - 25)
+    assert result.iloc[4]["s1"] == pytest.approx(2 * p - 31)
+    assert result.iloc[4]["r2"] == pytest.approx(p + (31 - 25))
+    assert result.iloc[4]["s2"] == pytest.approx(p - (31 - 25))
+    assert result.iloc[5].equals(result.iloc[4])  # hafta içinde değişmez
+
+
+def test_pivot_is_empty_after_a_week_without_bars():
+    idx = pd.DatetimeIndex(["2026-11-30", "2026-12-07", "2026-12-21"])  # 14 Aralık haftası yok
+    one = pd.Series([1.0, 2.0, 3.0], idx)
+    result = pivot(one, one, one, period=1)
+    assert result["p"].isna().all()  # 2. hafta: önceki yarım sayılır; 4. hafta: önceki hafta boş
+
+
+def test_fractional_period_and_reversed_kama_are_rejected():
+    prices = _prices(30)
+    with pytest.raises(ValueError):
+        registry.compute("vwap", prices, period=1.5)
+    with pytest.raises(ValueError):
+        kama(prices["close"], 10, 30, 2)
+
+
+def test_historical_volatility_annualises_by_bar_size():
+    returns = np.array([0.01, -0.01] * 15)
+    close = pd.Series(100 * np.exp(np.cumsum(np.r_[0.0, returns])), index=pd.date_range("2024-01-05", periods=31,
+                                                                                         freq="W-FRI"))
+    expected = np.std(returns[-20:], ddof=1) * math.sqrt(52) * 100
+    assert hist_vol(close, 20).iloc[-1] == pytest.approx(expected)
 
 
 def test_period_must_be_between_zero_and_three():

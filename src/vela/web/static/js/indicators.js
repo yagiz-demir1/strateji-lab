@@ -130,12 +130,24 @@ const OUTPUT_LABELS = {
   mid: 'Orta', middle: 'Orta', upper: 'Üst', lower: 'Alt', signal: 'Sinyal', hist: 'Histogram', histogram: 'Histogram',
   k: '%K', d: '%D', williams_r: 'Williams %R', plus_di: '+DI', minus_di: '−DI',
   tenkan: 'Tenkan', kijun: 'Kijun', senkou_a: 'Senkou A', senkou_b: 'Senkou B',
-  p: 'Pivot', r1: 'R1', r2: 'R2', s1: 'S1', s2: 'S2', long: 'Uzun stop', short: 'Kısa stop', b: '%B',
-  genislik: 'Genişlik', sikisma: 'Sıkışma (1/0)', zscore: 'Z-skor', hv: 'Oynaklık %', ad: 'A/D',
+};
+// 11.12 (G-171): kısa çıktı adları sadece kendi göstergesinde Türkçeleşir (kendi göstergelerindeki `p` aynen kalır).
+const OUTPUT_LABELS_BY_INDICATOR = {
+  pivot: { p: 'Pivot', r1: 'R1', r2: 'R2', s1: 'S1', s2: 'S2' },
+  chandelier: { long: 'Uzun stop', short: 'Kısa stop' },
+  bollinger_b: { b: '%B' },
+  bollinger_width: { genislik: 'Genişlik' },
+  squeeze: { sikisma: 'Sıkışma (1/0)' },
+  zscore: { zscore: 'Z-skor' },
+  hv: { hv: 'Oynaklık %' },
+  ad: { ad: 'A/D' },
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */
-export function outputLabel(output) {
-  return OUTPUT_LABELS[output] ?? output.toUpperCase();
+export function outputLabel(output, indicatorName = '') {
+  return OUTPUT_LABELS_BY_INDICATOR[indicatorName]?.[output] ?? OUTPUT_LABELS[output] ?? output.toUpperCase();
 }
+
+/** 11.12 (G-171): dönem içinde sabit kalan göstergeler basamaklı çizilir. */
+export const STEP_INDICATORS = new Set(['pivot']);
 

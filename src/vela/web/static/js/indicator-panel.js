@@ -7,7 +7,7 @@ import { formatPrice } from './format.js';
 import { fetchIndicators, fetchIndicatorData } from './api.js';
 import {
   alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, outputStyle, paramLabel, outputLabel,
-  sourceSuffix, LINE_WIDTHS,
+  sourceSuffix, LINE_WIDTHS, STEP_INDICATORS,
 } from './indicators.js';
 import { SOURCE_TIMEFRAMES, isHigherTimeframe } from './timeframes.js';
 import { state } from './state.js';
@@ -144,7 +144,8 @@ export async function updateIndicators() {
         const options = {
           ...outputStyle(ind.def, ind.style, col, i), // renk ve kalınlık: ayar penceresinden ya da varsayılan (G-104)
           // Haftalık/aylık değer dönem boyunca sabit: basamaklı çizgi (08.12).
-          ...(isHigherTimeframe(ind.source, state.timeframe) && !isHist ? { lineType: LineType.WithSteps } : {}),
+          ...((isHigherTimeframe(ind.source, state.timeframe) || STEP_INDICATORS.has(ind.name)) && !isHist
+            ? { lineType: LineType.WithSteps } : {}),
           priceFormat: { type: 'custom', formatter: (p) => formatPrice(p, state.decimals) },
         };
         const s = chart.addSeries(type, options, paneIndex);
@@ -380,14 +381,14 @@ function fillIndicatorSettings(def, params, style, source = '') {
     color.type = 'color';
     color.dataset.renk = col;
     color.value = current.color;
-    color.setAttribute('aria-label', `${outputLabel(col)} rengi`);
-    if (col === 'hist' || col === 'histogram') return settingsRow(outputLabel(col), color);
+    color.setAttribute('aria-label', `${outputLabel(col, def.name)} rengi`);
+    if (col === 'hist' || col === 'histogram') return settingsRow(outputLabel(col, def.name), color);
     const width = document.createElement('select');
     width.dataset.kalinlik = col;
-    width.setAttribute('aria-label', `${outputLabel(col)} kalınlığı`);
+    width.setAttribute('aria-label', `${outputLabel(col, def.name)} kalınlığı`);
     width.append(...LINE_WIDTHS.map((w) => new Option(`${String(w).replace('.', ',')} px`, String(w))));
     width.value = String(current.lineWidth);
-    return settingsRow(outputLabel(col), color, width);
+    return settingsRow(outputLabel(col, def.name), color, width);
   }));
   $('gosterge-ayar-hata').textContent = '';
 }

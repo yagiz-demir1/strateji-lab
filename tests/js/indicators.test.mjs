@@ -100,9 +100,11 @@ test('11.12 (G-171): ikinci paketin etiketleri', () => {
   assert.strictEqual(paramLabel('period'), 'Dönem (0 gün, 1 hafta, 2 ay, 3 yıl)');
   assert.strictEqual(paramLabel('k', 'squeeze'), 'Bollinger çarpanı');
   assert.strictEqual(paramLabel('mult', 'squeeze'), 'Keltner çarpanı');
-  assert.strictEqual(outputLabel('r1'), 'R1');
-  assert.strictEqual(outputLabel('sikisma'), 'Sıkışma (1/0)');
-  assert.strictEqual(outputLabel('long'), 'Uzun stop');
+  assert.strictEqual(outputLabel('r1', 'pivot'), 'R1');
+  assert.strictEqual(outputLabel('sikisma', 'squeeze'), 'Sıkışma (1/0)');
+  assert.strictEqual(outputLabel('long', 'chandelier'), 'Uzun stop');
+  assert.strictEqual(outputLabel('p', 'ozel:benim'), 'P'); // kendi göstergesinin adı değişmez
+  assert.strictEqual(outputLabel('upper', 'pivot'), 'Üst');
 });
 
 

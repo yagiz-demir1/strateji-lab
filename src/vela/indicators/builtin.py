@@ -299,14 +299,14 @@ register(IndicatorDef(
 register(IndicatorDef(
     name="bollinger_b",
     func=lambda prices, window=20, k=2.0: pd.DataFrame({"b": extra.bollinger_b(prices["close"], window, k)}),
-    param_specs={"window": _WINDOW(20, 1, 500), "k": _FLOAT(2.0)}, outputs=["b"], display="panel",
+    param_specs={"window": _WINDOW(20, 2, 500), "k": _FLOAT(2.0)}, outputs=["b"], display="panel",
     levels=(0, 1), title="Bollinger %B"))
 
 register(IndicatorDef(
     name="bollinger_width",
     func=lambda prices, window=20, k=2.0: pd.DataFrame(
         {"genislik": extra.bollinger_width(prices["close"], window, k)}),
-    param_specs={"window": _WINDOW(20, 1, 500), "k": _FLOAT(2.0)}, outputs=["genislik"], display="panel",
+    param_specs={"window": _WINDOW(20, 2, 500), "k": _FLOAT(2.0)}, outputs=["genislik"], display="panel",
     title="Bollinger bant genişliği"))
 
 register(IndicatorDef(
@@ -325,8 +325,8 @@ register(IndicatorDef(
 
 register(IndicatorDef(
     name="hv",
-    func=lambda prices, window=20, annual=252: pd.DataFrame({"hv": extra.hist_vol(prices["close"], window, annual)}),
-    param_specs={"window": _WINDOW(20, 2, 500), "annual": _WINDOW(252, 1, 10000)}, outputs=["hv"], display="panel",
+    func=lambda prices, window=20, annual=0: pd.DataFrame({"hv": extra.hist_vol(prices["close"], window, annual)}),
+    param_specs={"window": _WINDOW(20, 2, 500), "annual": _WINDOW(0, 0, 10000)}, outputs=["hv"], display="panel",
     title="Tarihsel oynaklık (yıllık %)"))
 
 register(IndicatorDef(
