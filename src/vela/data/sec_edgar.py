@@ -55,6 +55,9 @@ Fetch = Callable[[str], bytes | str]
 
 def user_agent() -> str:
     value = os.environ.get(ENV_AGENT, "").strip()
+    if not value:  # uygulamada anahtarlar.env'de de durabilir (Gemini anahtarlarıyla aynı dosya; G-286)
+        from vela.research.keys import _read_file, key_file
+        value = _read_file(key_file()).get(ENV_AGENT, "").strip()
     if "@" not in value:
         raise RuntimeError(f"SEC iletişim bilgisi yok: {ENV_AGENT} ortam değişkenine 'Ad e-posta' yazılmalı "
                            "(SEC, iletişim adresi olmayan otomatik istekleri engelliyor)")

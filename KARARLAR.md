@@ -1340,3 +1340,18 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Piotroski: 9 ölçüt, bir yıl önceki döneme (TTM ve 4 çeyrek önceki bilanço) göre. Uzun vadeli borç yerine toplam finansal borç / varlık (İş Yatırım ve Yahoo'da ortak kalem). Kalemlerden biri eksikse boş (eksik ölçütü 0 saymak skoru düşük gösterirdi).
 - Altman Z: 1968 orijinali (halka açık sanayi). Banka/sigortada dönen varlık yok → boş. Esas faaliyet kârı FVÖK yerine kullanıldı.
 - Eşikler sadece çizgi (Piotroski 2/8, Altman 1,81/2,99); al-sat önerisi değil.
+## 2026-12-11 · ABD finansal geçmişi SEC'ten, ilk başvurulan rakamla (G-286)
+
+- **Karar:** NYSE/NASDAQ hisselerinde nokta-zamanlı kayıt SEC XBRL companyfacts'ten (`data/sec_financials.py`). Aynı dönemin rakamı sonraki raporlarda karşılaştırma ya da düzeltme olarak yeniden geçer: ilk başvurulan kullanılır. Dönem, kullandığı rakamların ilk başvuru günlerinin en geçinden bir gün sonra görünür (başvuru kapanıştan sonra olabilir).
+- Çeyrek: 3 aylık rakam, yoksa aynı başlangıçlı birikimlilerin farkı (Ç4 = yıl − 9 ay). FAVÖK = esas faaliyet kârı + amortisman; borç = uzun vadeli (kısa ve uzun kısmı) + kısa vadeli borçlanma + ticari senet. Pay sayısı bilançodan, yoksa kapak sayfasındaki ilk sayımdan. Şirket etiket değiştirince (Revenues → RevenueFromContract…) sıradaki etiket.
+- 52/53 haftalık mali yıl: çeyrek numarası bitiş gününden bir hafta geri sayılır (Apple'ın 1 Temmuz'da biten çeyreği Haziran çeyreği).
+- **İletişim bilgisi şart:** SEC iletişim adresi olmayan isteği reddediyor (11.12 ölçüm: e-postasız User-Agent ile 403). `VELA_SEC_KULLANICI` ortamda ya da `anahtarlar.env`'de yoksa SEC'e gidilmez, Yahoo kullanılır.
+
+## 2026-12-11 · SEC gerçek veri kontrolü sonrası (G-286)
+
+- 5 hisse, Actions'ta gerçek SEC verisiyle denendi: veri 2009'dan beri. Yahoo'nun son yılıyla net kâr, özkaynak, toplam varlık, dönen kalemler, yükümlülük ve birikmiş kâr aynı çıktı.
+- Fark kalanlar:
+  - Borç: SEC rakamına kiralama yükümlülüğü katılmıyor (MSFT %−29); KO'da fark %0,1.
+  - Esas faaliyet kârı: KO'da %−7,7; şirketin beyanı esas alındı.
+- Borç kalemi iki yılda da yoksa Piotroski'de borç 0 sayılır: borçsuz şirketlerin (ör. AAPL 2012) skoru boş kalmasın.
+- Bilinen boşluk: bazı çeyreklerde işletme nakit akışı türetilemiyor (AAPL, MSFT 2018). O günlerde Piotroski boş kalıyor.
