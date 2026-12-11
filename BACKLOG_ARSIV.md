@@ -4361,3 +4361,20 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_fundamentals_pit.py`, `tests/test_fundamentals.py`.
 
 **Kapsam dışı:** Piotroski F ve Altman Z skorları (G-372); SEC kaynağına yeni etiketler (#337 birleşince).
+
+## [x] G-373: BIST mali tablolarını gece indir (Yağız 11.12: "Gece indirme (vela-veri)")
+
+**Yapan:** Claude.
+
+**Hedef:** İş Yatırım yavaş ve dalgalı (11.12 ölçüm: istek 4–44 sn, bir turda yarısı 60 sn'de cevapsız). BIST mali tabloları gece gizli vela-veri'de 2007'den beri sabırla indirilsin, nokta-zamanlı kayıt olarak `bist-finansallar.json`'a yazılsın.
+
+**Bitme şartı (test):** (`tests/test_finansal_gece.py`)
+- İstek zaman aşımında bekleyip tekrar dener, son denemede hatayı verir
+- İlk indirme uzun geçmiş, sonra son yıllar; güncel sembol atlanır
+- Okunamayan sembolün eski kaydı kalır, diğerleri sürer; hiçbiri gelmezse çıkış kodu 1
+- Süre sınırı dolunca durur; kaydı olmayan semboller önce
+- Listeden çıkan sembol dosyadan çıkar; sadece BIST hisseleri
+
+**Dokunulacak dosyalar:** `src/vela/data/finansal_gece.py`, `tests/test_finansal_gece.py`, `tests/test_olu_kod.py` (iş akışı vela-veri'de).
+
+**Kapsam dışı:** Programın dosyayı okuması (G-374); vela-veri iş akışı (ayrı öneri, o depoda).

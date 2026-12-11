@@ -1,0 +1,178 @@
+"""Gece veri hazırlama: BIST mali tabloları, nokta-zamanlı kayıtlar olarak (G-373, Yağız 11.12: "gece indirme").
+
+İş Yatırım'ın mali tablo servisi yavaş ve dalgalı (11.12 ölçüm, GitHub'dan: istek başı 4–44 sn; bir turda isteklerin
+yaklaşık yarısı 60 sn'de cevapsız). Program açıkken beklemek yerine tablolar gece gizli `vela-veri` deposunda sabırla
+indirilir; program hazır dosyayı okur (G-374).
+
+- Kaynak sadece İş Yatırım (Yahoo'ya düşülmez: Yahoo'nun 4–5 yılı uzun geçmişin yerini tutmaz). Her istek
+  `TIMEOUT` sn bekler, `TRIES` kez denenir.
+- İlk indirmede `LONG_YEARS` yıl (veri 2008'den beri; öncesi boş gelir), sonra son `fundamentals_pit.REFRESH_YEARS`
+  yıl. Kayıtlar `fundamentals_pit.load` ile birikir: önceden görülen dönemin rakamı değişmez, açıklanma günü yasal
+  son günden (geç tarafta).
+- Her gece en eski güncellenen semboller önce; `REFRESH_DAYS` günden yeni olanlar atlanır. Süre sınırı
+  (`--dakika`) dolunca durulur, kalanı sonraki gece yapılır. Okunamayan sembolün eski kaydı kalır.
+
+Çıktı: `bist-finansallar.json` = {"updated", "symbols": {sembol: fundamentals_pit.load sonucu}}.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from vela.data import fundamentals, fundamentals_pit
+from vela.data.atomic import atomic_write_text
+from vela.data.filenames import safe_stem
+
+FILE = "bist-finansallar.json"
+TIMEOUT = 90  # sn; gündüz programda 20 sn (fundamentals.ISYATIRIM_TIMEOUT)
+TRIES = 3
+LONG_YEARS = 20  # 4'ün katı (İş Yatırım her istekte 4 dönem ister); 2007'den bugüne
+REFRESH_DAYS = 7
+MINUTES = 45
+
+Source = Callable[[str, bool], tuple[dict[str, Any], list]]
+
+
+def patient_fetch(params: dict[str, Any], *, tries: int = TRIES, timeout: float = TIMEOUT,
+                  wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
+    """İş Yatırım isteği: uzun bekleme ve tekrar deneme (hata sonuncusundan)."""
+    url = fundamentals.ISYATIRIM_URL + "?" + urllib.parse.urlencode(params)
+    for attempt in range(1, tries + 1):
+        try:
+            request = urllib.request.Request(url, headers=fundamentals.ISYATIRIM_HEADERS)
+            with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 (sabit https adres)
+                return json.loads(response.read().decode("utf-8-sig"))
+        except (OSError, ValueError):
+            if attempt == tries:
+                raise
+            wait(5 * attempt)
+    raise AssertionError("ulaşılmaz")
+
+
+def isyatirim_source(fetch: Callable[[dict[str, Any]], dict[str, Any]] = patient_fetch) -> Source:
+    def source(symbol: str, first: bool) -> tuple[dict[str, Any], list]:
+        years = LONG_YEARS if first else fundamentals_pit.REFRESH_YEARS
+        return fundamentals.isyatirim_tables(symbol.removesuffix(".IS"), fetch=fetch, annual_years=years,
+                                             quarter_years=years), []
+    return source
+
+
+def bist_stocks(table) -> list[str]:
+    """Sembol listesindeki BIST hisseleri (endeks ve emtia hariç)."""
+    rows = table[(table["asset_class"] == "hisse") & table["symbol"].str.upper().str.endswith(".IS")]
+    return rows["symbol"].tolist()
+
+
+def read(path: str | Path) -> dict[str, Any]:
+    path = Path(path)
+    if not path.is_file():
+        return {"updated": None, "symbols": {}}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {"updated": None, "symbols": {}}
+    return data if isinstance(data.get("symbols"), dict) else {"updated": None, "symbols": {}}
+
+
+def _order(symbols: list[str], stored: dict[str, Any], now: datetime) -> list[str]:
+    """Güncellenecekler: kaydı olmayan ya da uzun geçmişi gelmemiş olanlar önce, sonra en eski güncellenen."""
+    def key(symbol: str):
+        item = stored.get(symbol) or {}
+        return (bool(item.get("full")) and item.get("rows") == fundamentals_pit.ROWS_VERSION,
+                item.get("updated") or "")
+    due = []
+    for symbol in symbols:
+        item = stored.get(symbol) or {}
+        fresh = item.get("updated") and now - datetime.fromisoformat(item["updated"]) < timedelta(days=REFRESH_DAYS)
+        if not (fresh and item.get("full") and item.get("rows") == fundamentals_pit.ROWS_VERSION):
+            due.append(symbol)
+    return sorted(due, key=key)
+
+
+def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = None, minutes: float = MINUTES,
+        now: datetime | None = None, clock: Callable[[], float] = time.monotonic) -> dict[str, Any]:
+    """Dosyayı günceller; özet döndürür: {"done", "failed", "skipped", "left", "total"}."""
+    now = now or datetime.now()
+    source = source or isyatirim_source()
+    symbols = list(dict.fromkeys(symbols))
+    data = read(path)
+    stored = {s: v for s, v in data["symbols"].items() if s in symbols}  # listeden çıkan sembol dosyadan da çıkar
+    due = _order(symbols, stored, now)
+    stop_at = clock() + minutes * 60
+    done, failed = [], []
+    with tempfile.TemporaryDirectory() as work:
+        for i, symbol in enumerate(due):
+            if clock() >= stop_at:
+                break
+            if symbol in stored:
+                (Path(work) / f"{safe_stem(symbol)}_pit.json").write_text(json.dumps(stored[symbol]), encoding="utf-8")
+            errors: list[Exception] = []
+
+            def watched(name: str, first: bool) -> tuple[dict[str, Any], list]:
+                try:
+                    return source(name, first)
+                except Exception as exc:  # load önbellekteki eski kaydı döndürür; hata yine sayılır
+                    errors.append(exc)
+                    raise
+            try:
+                result = fundamentals_pit.load(symbol, cache_dir=work, source=watched, max_age_days=0)
+            except Exception as exc:  # noqa: BLE001 (kaynak hatası, eski kayıt yok)
+                errors.append(exc)
+            if errors:  # eski kayıt (varsa) olduğu gibi kalır
+                failed.append((symbol, f"{type(errors[0]).__name__}: {str(errors[0])[:80]}"))
+                continue
+            if result.get("source") != "İş Yatırım" or not result.get("records"):
+                failed.append((symbol, "kayıt gelmedi"))
+                continue
+            stored[symbol] = result
+            done.append(symbol)
+    left = [s for s in due if s not in done and s not in {f for f, _ in failed}]
+    data = {"updated": now.isoformat(timespec="seconds"), "symbols": dict(sorted(stored.items()))}
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_text(Path(path), json.dumps(data, ensure_ascii=False))
+    return {"done": done, "failed": failed, "left": left, "skipped": len(symbols) - len(due), "total": len(symbols),
+            "stored": len(stored)}
+
+
+def report(summary: dict[str, Any], data: dict[str, Any]) -> str:
+    lines = [f"BIST hisse: {summary['total']} · güncellendi: {len(summary['done'])} · hata: {len(summary['failed'])}"
+             f" · güncel olduğu için atlandı: {summary['skipped']} · süre dolduğu için kaldı: {len(summary['left'])}"
+             f" · dosyada: {summary['stored']}"]
+    for symbol, reason in summary["failed"]:
+        lines.append(f"  hata {symbol}: {reason}")
+    for symbol in summary["done"]:
+        cover = fundamentals_pit.coverage(data["symbols"][symbol]["records"])
+        lines.append(f"  {symbol}: {cover['years']} yıllık, {cover['quarters']} çeyrek; ilk açıklanma {cover['first']}")
+    return "\n".join(lines)
+
+
+def exit_code(summary: dict[str, Any]) -> int:
+    """Denenen sembollerin hiçbiri gelmediyse kırmızı (servis tamamen kapalı olabilir)."""
+    return 1 if summary["failed"] and not summary["done"] else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="BIST mali tablolarını İş Yatırım'dan indirir (gece, nokta-zamanlı).")
+    parser.add_argument("--dir", default="gece", help=f"{FILE} klasörü")
+    parser.add_argument("--dakika", type=float, default=MINUTES, help="süre sınırı (kalan semboller sonraki gece)")
+    args = parser.parse_args(argv)
+    from vela.data.symbols import load_symbols
+
+    path = Path(args.dir) / FILE
+    summary = run(path, bist_stocks(load_symbols()), minutes=args.dakika)
+    print(report(summary, read(path)))
+    return exit_code(summary)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
