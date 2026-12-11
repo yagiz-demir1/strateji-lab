@@ -7,7 +7,7 @@ lisanslıdır. Topluluğa açılınca ayrıca ticari lisans gerekir (`KARARLAR.m
   hiç yok: `None` döner, bunlar Yahoo'dan gelir.
 - `from_eodhd`: EODHD'nin OHLC'si ham (düzeltilmemiş), `adjusted_close` bölünme ve temettü düzeltilmiş. Düzeltilmiş
   OHLC = OHLC × (adjusted_close / close); Yahoo tarafındaki `loader.from_yahoo` ile aynı hesap. `raw_close` = close.
-- `Fallback`: önce EODHD, hata ya da boş dönerse Yahoo; her sembolün hangi kaynaktan geldiğini `sources`'ta tutar.
+- Gece veride hangi sembolün hangi kaynaktan geleceği `nightly.update_with_sources`'ta (geçmiş tek kaynaktan kalır).
 - `compare`: iki kaynağın aynı günlerdeki ham kapanış ve günlük getiri farkları (sembol eşleşmesi kontrolü).
 
 Anahtar sadece `EODHD_API_KEY` ortam değişkeninden okunur; koda ve dosyaya yazılmaz, hata mesajlarında gösterilmez.
@@ -111,33 +111,11 @@ def fetch(symbol: str, start: str, end: str, *, token: str | None = None, get: G
     return from_eodhd(rows)
 
 
-class Fallback:
-    """Önce `primary` (EODHD), hata verir ya da boş dönerse `fallback` (Yahoo). `sources[sembol]` = son veriyi veren
-    kaynağın adı; `notes[sembol]` = ana kaynağın neden kullanılamadığı. Her sembol tek iş parçacığında işlenir."""
-
-    def __init__(self, primary: Fetch, fallback: Fetch, names: tuple[str, str] = ("eodhd", "yahoo")):
-        self.primary, self.fallback, self.names = primary, fallback, names
-        self.sources: dict[str, str] = {}
-        self.notes: dict[str, str] = {}
-
-    def __call__(self, symbol: str, start: str, end: str) -> pd.DataFrame:
-        try:
-            df = self.primary(symbol, start, end)
-            if df is not None and not df.empty:
-                self.sources[symbol] = self.names[0]
-                self.notes.pop(symbol, None)
-                return df
-            self.notes[symbol] = f"{self.names[0]} boş döndü"
-        except Exception as error:  # ana kaynak hatası yedeğe düşer
-            self.notes[symbol] = f"{self.names[0]}: {error}"
-        df = self.fallback(symbol, start, end)
-        self.sources[symbol] = self.names[1]
-        return df
-
-
 def compare(a: pd.DataFrame, b: pd.DataFrame) -> dict:
     """İki kaynağın aynı sembol için farkları. Ham kapanış (sembol ve para birimi doğru mu) ve düzeltilmiş kapanışın
     günlük getirisi (temettü düzeltme yöntemi farklı olsa da aynı olmalı) ortak günlerde karşılaştırılır."""
+    a = a[~pd.DatetimeIndex(a.index).duplicated(keep="last")].sort_index()  # yfinance bazen son günü tekrarlar
+    b = b[~pd.DatetimeIndex(b.index).duplicated(keep="last")].sort_index()
     a_days, b_days = pd.DatetimeIndex(a.index), pd.DatetimeIndex(b.index)
     common = a_days.intersection(b_days).sort_values()
     result = {"common": int(len(common)), "only_a": int(len(a_days.difference(b_days))),
@@ -176,6 +154,10 @@ def compare_sources(symbols: Iterable[str], start: str, end: str, eodhd: Fetch, 
     rows = []
     for symbol in symbols:
         row = {"symbol": symbol, "eodhd": to_eodhd(symbol)}
+        if row["eodhd"] is None:  # endeks, vadeli: gece veride de Yahoo'dan gelir
+            row.update({"eodhd": "", "verdict": "eşleşme yok", "note": "EODHD karşılığı yok; Yahoo'da kalır"})
+            rows.append(row)
+            continue
         try:
             left = eodhd(symbol, start, end)
             right = yahoo(symbol, start, end)
@@ -195,8 +177,8 @@ def report(rows: list[dict]) -> str:
              "| İlk gün EODHD / Yahoo |",
              "|---|---|---|---|---|---|---|---|---|"]
     for row in rows:
-        if row["verdict"] == "hata":
-            lines.append(f"| {row['symbol']} | {row['eodhd']} | hata: {row['note']} | | | | | | |")
+        if row["verdict"] in ("hata", "eşleşme yok"):
+            lines.append(f"| {row['symbol']} | {row['eodhd']} | {row['verdict']}: {row['note']} | | | | | | |")
             continue
         price = "" if row["price_max"] is None else f"%{row['price_max'] * 100:.2f}"
         lines.append(f"| {row['symbol']} | {row['eodhd']} | {row['verdict']} | {row['common']} | {row['only_a']} | "
@@ -224,7 +206,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         with open(args.json, "w", encoding="utf-8") as handle:
             json.dump(rows, handle, ensure_ascii=False, indent=1)
-    return 0 if rows and all(row["verdict"] == "uyumlu" for row in rows) else 1
+    checked = [row for row in rows if row["verdict"] != "eşleşme yok"]
+    return 0 if checked and all(row["verdict"] == "uyumlu" for row in checked) else 1
 
 
 if __name__ == "__main__":

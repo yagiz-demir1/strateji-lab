@@ -20,9 +20,13 @@ Kurallar:
   `OVERLAP_DAYS` gün de indirilir; ortak günlerin kapanışı değişmişse sembolün bütün geçmişi yeniden indirilir.
   Saklanan son gün karşılaştırılmaz (vadeli işlemler gece de işlem görür; o gün kaynakta bitmemiş olabilir).
 - Listeden çıkan sembol dosyadan da çıkar (endeksten çıkan hisseler listede kaldığı için bu sadece silinen satırdır).
-- Kaynak (G-202): `--kaynak eodhd` ile önce EODHD (lisanslı), alınamazsa Yahoo (`vela.data.eodhd.Fallback`);
-  varsayılan `yahoo`. Özette her sembolün `source`'u yazar. Kaynak değişince düzeltilmiş geçmiş farklı çıkabilir:
-  bu durumda yukarıdaki kural sembolü baştan indirir (karışık kaynaklı geçmiş kalmaz).
+- Kaynak (G-202, `update_with_sources`): `--kaynak eodhd` ile EODHD (lisanslı) ana kaynak, Yahoo yedek; varsayılan
+  `yahoo`. Bir sembolün bütün geçmişi tek kaynaktandır (kaynaklar temettüyü farklı düzeltir; karışık geçmiş getirileri
+  bozar). Kaynak `fiyatlar.parquet`'in `source` sütununda saklanır ve özete yazılır:
+  - `eodhd` sembolde EODHD alınamazsa sembol Yahoo'dan baştan iner (yedek); sonraki gece EODHD'ye geri geçilir.
+  - `yahoo` sembol her gece EODHD'den baştan indirilmeye çalışılır (geçiş); EODHD geçmişi saklanandan bir yıldan fazla
+    kısaysa sembol `yahoo-kisa` olur ve bir daha denenmez (Yahoo'nun uzun geçmişi kaybolmasın).
+  - EODHD karşılığı olmayan semboller (endeks, vadeli) hep Yahoo'dan gelir.
 """
 
 from __future__ import annotations
@@ -130,6 +134,50 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
     return combined, "guncel", ""
 
 
+YAHOO, EODHD, YAHOO_SHORT = "yahoo", "eodhd", "yahoo-kisa"
+
+
+def _full_is_short(fresh: pd.DataFrame, old: pd.DataFrame) -> bool:
+    return not old.empty and fresh.index.min() > old.index.min() + pd.Timedelta(days=SHORT_HISTORY_DAYS)
+
+
+def update_with_sources(symbol: str, old: pd.DataFrame, old_source: str, primary: Fetch, fallback: Fetch,
+                        today: pd.Timestamp) -> tuple[pd.DataFrame, str, str, str]:
+    """(yeni tablo, durum, not, kaynak): `update_symbol`'ü sembolün geçmişi tek kaynaktan kalacak şekilde çalıştırır
+    (kurallar modül açıklamasında). `primary` EODHD, `fallback` Yahoo."""
+    if old_source == EODHD:
+        df, status, note = update_symbol(symbol, old, primary, today)
+        if status != "hata":
+            return df, status, note, EODHD
+        df, status, backup_note = update_symbol(symbol, empty_prices(), fallback, today)
+        if status == "hata":
+            return old, "hata", f"{note}; Yahoo: {backup_note}", EODHD
+        return df, "yeniden", f"EODHD alınamadı ({note}); Yahoo'dan baştan indirildi", YAHOO
+    if old_source == YAHOO_SHORT:
+        return (*update_symbol(symbol, old, fallback, today), YAHOO_SHORT)
+    df, status, note = update_symbol(symbol, empty_prices(), primary, today)  # geçiş denemesi: tam EODHD geçmişi
+    if status != "hata" and not _full_is_short(df, old):
+        return df, ("yeni" if old.empty else "yeniden"), ("" if old.empty else "kaynak EODHD oldu"), EODHD
+    reason = (f"EODHD geçmişi kısa ({df.index.min():%Y-%m-%d} başlıyor); Yahoo'da kalır" if status != "hata"
+              else f"EODHD alınamadı ({note})")
+    df, status, yahoo_note = update_symbol(symbol, old, fallback, today)
+    source = YAHOO_SHORT if reason.startswith("EODHD geçmişi kısa") else YAHOO
+    return df, status, "; ".join(n for n in (yahoo_note, reason) if n), source
+
+
+def read_sources(path: str | Path) -> dict[str, str]:
+    """`fiyatlar.parquet`'teki sembol → kaynak (sütun yoksa ya da dosya yoksa boş)."""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    import pyarrow.parquet as pq
+
+    if "source" not in pq.read_schema(path).names:
+        return {}
+    table = pd.read_parquet(path, columns=["symbol", "source"]).drop_duplicates("symbol", keep="last")
+    return {str(k): str(v) for k, v in zip(table["symbol"], table["source"]) if isinstance(v, str) and v}
+
+
 def read_prices(path: str | Path) -> dict[str, pd.DataFrame]:
     """`fiyatlar.parquet` → {sembol: OHLCV tablosu}; dosya yoksa boş sözlük."""
     path = Path(path)
@@ -145,8 +193,8 @@ def read_prices(path: str | Path) -> dict[str, pd.DataFrame]:
     return result
 
 
-def write_prices(path: str | Path, prices: dict[str, pd.DataFrame]) -> None:
-    """Sözlüğü uzun tablo olarak atomik yazar (yarım dosya kalmaz)."""
+def write_prices(path: str | Path, prices: dict[str, pd.DataFrame], sources: dict[str, str] | None = None) -> None:
+    """Sözlüğü uzun tablo olarak atomik yazar (yarım dosya kalmaz); `sources` verilirse `source` sütunu da yazılır."""
     parts = []
     for symbol in sorted(prices):
         df = prices[symbol]
@@ -155,10 +203,13 @@ def write_prices(path: str | Path, prices: dict[str, pd.DataFrame]) -> None:
         part = df[COLUMNS].copy()
         part.insert(0, "date", part.index)
         part.insert(0, "symbol", symbol)
+        if sources is not None:
+            part["source"] = sources.get(symbol, "")
         parts.append(part.reset_index(drop=True))
     long = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(
         {"symbol": pd.Series(dtype="object"), "date": pd.Series(dtype="datetime64[ns]"),
-         **{col: pd.Series(dtype="float64") for col in COLUMNS}})
+         **{col: pd.Series(dtype="float64") for col in COLUMNS},
+         **({"source": pd.Series(dtype="object")} if sources is not None else {})})
     atomic_write_with(path, lambda temp: long.to_parquet(temp, index=False, compression="zstd"))
 
 
@@ -177,8 +228,10 @@ def _symbol_summary(df: pd.DataFrame, status: str, note: str, today: pd.Timestam
 
 
 def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
-        today: pd.Timestamp | None = None, workers: int = WORKERS) -> dict:
-    """Klasördeki fiyat dosyasını günceller, özeti yazar ve döndürür."""
+        today: pd.Timestamp | None = None, workers: int = WORKERS, primary: Fetch | None = None,
+        supports: Callable[[str], bool] = lambda symbol: True) -> dict:
+    """Klasördeki fiyat dosyasını günceller, özeti yazar ve döndürür. `primary` verilirse (EODHD) `fetch` yedektir
+    (`update_with_sources`); `supports(sembol)` yanlışsa sembol sadece `fetch`'ten gelir."""
     out_dir = Path(out_dir)
     fetch = fetch or _default_fetch
     today = pd.Timestamp(today if today is not None else pd.Timestamp.now(tz="UTC").tz_localize(None)).normalize()
@@ -186,23 +239,22 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
     if not symbols:  # sembol listesi okunamadı: saklanan dosyalara dokunulmaz
         return {"date": today.strftime("%Y-%m-%d"), "counts": {}, "failed": [], "stale": [], "symbols": {}}
     stored = read_prices(out_dir / PRICES_FILE)
+    stored_sources = read_sources(out_dir / PRICES_FILE)
 
     def one(symbol: str):
-        return symbol, *update_symbol(symbol, stored.get(symbol, empty_prices()), fetch, today)
+        old = stored.get(symbol, empty_prices())
+        if primary is not None and supports(symbol):
+            return symbol, *update_with_sources(symbol, old, stored_sources.get(symbol, ""), primary, fetch, today)
+        return symbol, *update_symbol(symbol, old, fetch, today), YAHOO
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         results = list(pool.map(one, symbols))
 
-    prices = {symbol: df for symbol, df, _, _ in results}
-    write_prices(out_dir / PRICES_FILE, prices)
-    per_symbol = {symbol: _symbol_summary(df, status, note, today) for symbol, df, status, note in results}
-    sources = getattr(fetch, "sources", None)
-    if sources is not None:  # birden çok kaynak (G-202): sembolün son verisi nereden geldi, ana kaynak neden olmadı
-        notes = getattr(fetch, "notes", {})
-        for symbol, info in per_symbol.items():
-            info["source"] = sources.get(symbol, "")
-            if notes.get(symbol):
-                info["source_note"] = notes[symbol]
+    prices = {symbol: df for symbol, df, _, _, _ in results}
+    sources = {symbol: source for symbol, _, _, _, source in results}
+    write_prices(out_dir / PRICES_FILE, prices, sources)
+    per_symbol = {symbol: {**_symbol_summary(df, status, note, today), "source": source}
+                  for symbol, df, status, note, source in results}
     summary = {
         "date": today.strftime("%Y-%m-%d"),
         "counts": dict(Counter(info["status"] for info in per_symbol.values())),
@@ -231,7 +283,7 @@ def report(summary: dict) -> str:
     rows = sum(info["rows"] for info in summary["symbols"].values())
     lines.append(f"Toplam satır: {rows}")
     used = Counter(info["source"] for info in summary["symbols"].values() if info.get("source"))
-    if used:
+    if set(used) - {YAHOO}:
         lines.append("Kaynak: " + ", ".join(f"{k}: {v}" for k, v in sorted(used.items())))
     for title, key in (("İndirilemeyen", "failed"), ("Eski (son günü bir haftadan eski)", "stale")):
         names = summary[key]
@@ -251,20 +303,20 @@ def report(summary: dict) -> str:
     return "\n".join(lines)
 
 
-def source_fetch(name: str) -> Fetch:
-    """`yahoo` → Yahoo; `eodhd` → önce EODHD, yedek Yahoo (`EODHD_API_KEY` yoksa hepsi Yahoo'ya düşer)."""
-    if name == "yahoo":
-        return _default_fetch
-    if name == "eodhd":
+def source_options(name: str) -> dict:
+    """`--kaynak` → `run`'ın kaynak ayarları: `yahoo` → {}; `eodhd` → EODHD ana, Yahoo yedek."""
+    if name == YAHOO:
+        return {}
+    if name == EODHD:
         from vela.data import eodhd
 
-        return eodhd.Fallback(eodhd.fetch, _default_fetch)
+        return {"primary": eodhd.fetch, "supports": lambda symbol: eodhd.to_eodhd(symbol) is not None}
     raise ValueError(f"bilinmeyen kaynak: {name}")
 
 
 def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None = None,
             today: pd.Timestamp | None = None, calendar_path: str | Path | None = None,
-            rates_dir=None, macro_dir=None) -> dict:
+            rates_dir=None, macro_dir=None, sources: dict | None = None) -> dict:
     """Bütün gece: fiyatları günceller (`run`), sonra hizalanmış tabloyu (`panel.PANEL_FILE`) yazar.
 
     Tablo kurulamazsa fiyat dosyası yine de yazılmış olur, eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın);
@@ -273,7 +325,7 @@ def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None 
     """
     from vela.data import calendar, external, panel
 
-    summary = run(out_dir, symbols, fetch=fetch, today=today)
+    summary = run(out_dir, symbols, fetch=fetch, today=today, **(sources or {}))
     if not summary["symbols"]:
         return summary
     target = Path(out_dir) / panel.PANEL_FILE
@@ -316,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     from vela.data.symbols import load_symbols
 
-    summary = prepare(args.dir, load_symbols()["symbol"].tolist(), fetch=source_fetch(args.kaynak),
+    summary = prepare(args.dir, load_symbols()["symbol"].tolist(), sources=source_options(args.kaynak),
                       calendar_path=args.takvim,
                       rates_dir=args.faiz, macro_dir=args.makro)
     print(report(summary))

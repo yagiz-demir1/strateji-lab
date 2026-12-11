@@ -73,69 +73,87 @@ def bars(start, end, close=100.0):
                          "volume": [1.0] * len(index), "raw_close": closes}, index=index)
 
 
-def test_fallback_uses_yahoo_when_eodhd_fails_or_is_empty_and_records_source():
-    data = bars("2026-12-01", "2026-12-08")
+class Source:
+    """[start, end) aralığını döner; `fail` sembollerinde hata verir; çağrıları kaydeder."""
 
-    def primary(symbol, start, end):
-        if symbol == "BOZUK":
-            raise RuntimeError("HTTP 404")
-        return pd.DataFrame() if symbol == "BOS" else data
+    def __init__(self, data, fail=()):
+        self.data, self.fail, self.calls = data, set(fail), []
 
-    yahoo_calls = []
-
-    def yahoo(symbol, start, end):
-        yahoo_calls.append(symbol)
-        return data
-
-    fetch = eodhd.Fallback(primary, yahoo)
-    for symbol in ("IYI", "BOZUK", "BOS"):
-        assert len(fetch(symbol, "2026-12-01", "2026-12-09")) == len(data)
-    assert yahoo_calls == ["BOZUK", "BOS"]
-    assert fetch.sources == {"IYI": "eodhd", "BOZUK": "yahoo", "BOS": "yahoo"}
-    assert "404" in fetch.notes["BOZUK"] and "IYI" not in fetch.notes
+    def __call__(self, symbol, start, end):
+        self.calls.append((symbol, start))
+        if symbol in self.fail:
+            raise RuntimeError("HTTP 429")
+        return self.data[(self.data.index >= start) & (self.data.index < end)]
 
 
-def test_nightly_run_writes_source_per_symbol(tmp_path):
+TODAY = pd.Timestamp("2026-12-08")
+YAHOO_FULL = bars("2000-01-03", "2026-12-08")
+EODHD_FULL = YAHOO_FULL.copy()
+EODHD_FULL[["open", "high", "low", "close"]] *= 0.99  # farklı temettü düzeltmesi
+
+
+def stored(df, last="2026-12-01"):
+    return df[df.index <= last][nightly.COLUMNS]
+
+
+def test_yahoo_symbol_moves_to_eodhd_with_full_history_from_eodhd():
+    primary, yahoo = Source(EODHD_FULL), Source(YAHOO_FULL)
+    df, status, note, source = nightly.update_with_sources("AAA", stored(YAHOO_FULL), "yahoo", primary, yahoo, TODAY)
+    assert (status, source) == ("yeniden", "eodhd") and "EODHD" in note
+    assert primary.calls == [("AAA", nightly.START)] and yahoo.calls == []
+    assert df["close"].iloc[0] == pytest.approx(99.0) and df.index.max() == TODAY
+
+
+def test_eodhd_symbol_updates_only_from_eodhd():
+    primary, yahoo = Source(EODHD_FULL), Source(YAHOO_FULL)
+    df, status, _, source = nightly.update_with_sources("AAA", stored(EODHD_FULL), "eodhd", primary, yahoo, TODAY)
+    assert (status, source) == ("guncel", "eodhd") and yahoo.calls == []
+    assert len(primary.calls) == 1 and primary.calls[0][1] != nightly.START
+
+
+def test_eodhd_failure_rebuilds_symbol_from_yahoo_without_mixing():
+    primary, yahoo = Source(EODHD_FULL, fail={"AAA"}), Source(YAHOO_FULL)
+    df, status, note, source = nightly.update_with_sources("AAA", stored(EODHD_FULL), "eodhd", primary, yahoo, TODAY)
+    assert (status, source) == ("yeniden", "yahoo") and "429" in note
+    assert yahoo.calls == [("AAA", nightly.START)]
+    pd.testing.assert_frame_equal(df, YAHOO_FULL[nightly.COLUMNS], check_freq=False)
+
+
+def test_short_eodhd_history_keeps_yahoo_and_is_not_retried():
+    short = EODHD_FULL[EODHD_FULL.index >= "2015-01-01"]
+    primary, yahoo = Source(short), Source(YAHOO_FULL)
+    df, status, note, source = nightly.update_with_sources("AAA", stored(YAHOO_FULL), "yahoo", primary, yahoo, TODAY)
+    assert (status, source) == ("guncel", "yahoo-kisa") and "kısa" in note
+    assert df.index.min() == YAHOO_FULL.index.min() and df.index.max() == TODAY
+    primary.calls.clear()
+    _, status, _, source = nightly.update_with_sources("AAA", df, "yahoo-kisa", primary, yahoo, TODAY)
+    assert source == "yahoo-kisa" and primary.calls == []
+
+
+def test_nightly_run_stores_source_and_skips_eodhd_for_unmapped_symbols(tmp_path):
     data = bars("2026-01-01", "2026-12-08")
-
-    def primary(symbol, start, end):
-        if symbol == "YAH":
-            raise LookupError("YAH: EODHD karşılığı yok")
-        return data[(data.index >= start) & (data.index < end)]
-
-    def yahoo(symbol, start, end):
-        return data[(data.index >= start) & (data.index < end)]
-
-    summary = nightly.run(tmp_path, ["EOD", "YAH"], fetch=eodhd.Fallback(primary, yahoo),
-                          today=pd.Timestamp("2026-12-08"), workers=1)
-    assert summary["symbols"]["EOD"]["source"] == "eodhd"
-    assert summary["symbols"]["YAH"]["source"] == "yahoo"
-    assert "karşılığı yok" in summary["symbols"]["YAH"]["source_note"]
+    primary, yahoo = Source(data), Source(data)
+    summary = nightly.run(tmp_path, ["AAPL", "^GSPC"], fetch=yahoo, today=TODAY, workers=1, primary=primary,
+                          supports=lambda s: eodhd.to_eodhd(s) is not None)
+    assert summary["symbols"]["AAPL"]["source"] == "eodhd"
+    assert summary["symbols"]["^GSPC"]["source"] == "yahoo"
+    assert [c[0] for c in primary.calls] == ["AAPL"]
     assert "Kaynak: eodhd: 1, yahoo: 1" in nightly.report(summary)
-    saved = json.loads((tmp_path / nightly.SUMMARY_FILE).read_text(encoding="utf-8"))
-    assert saved["symbols"]["EOD"]["source"] == "eodhd"
+    assert nightly.read_sources(tmp_path / nightly.PRICES_FILE) == {"AAPL": "eodhd", "^GSPC": "yahoo"}
+    assert set(nightly.read_prices(tmp_path / nightly.PRICES_FILE)) == {"AAPL", "^GSPC"}
+    # İkinci gece: AAPL saklanan kaynağından (EODHD) sadece son günleri ister
+    primary.calls.clear()
+    nightly.run(tmp_path, ["AAPL", "^GSPC"], fetch=yahoo, today=TODAY, workers=1, primary=primary,
+                supports=lambda s: eodhd.to_eodhd(s) is not None)
+    assert primary.calls and primary.calls[0][1] != nightly.START
 
 
-def test_switching_source_rebuilds_history_from_the_new_source():
-    """Saklanan geçmiş Yahoo'dan, EODHD temettüyü farklı düzeltmiş: karışık geçmiş kalmaz, baştan EODHD'den iner."""
-    yahoo_data = bars("2026-01-01", "2026-12-01")
-    eodhd_data = bars("2026-01-01", "2026-12-08")
-    eodhd_data[["open", "high", "low", "close"]] *= 0.99
-
-    def primary(symbol, start, end):
-        return eodhd_data[(eodhd_data.index >= start) & (eodhd_data.index < end)]
-
-    fetch = eodhd.Fallback(primary, lambda *a: pytest.fail("Yahoo'ya gerek yok"))
-    df, status, _ = nightly.update_symbol("AAA", yahoo_data[nightly.COLUMNS], fetch, pd.Timestamp("2026-12-08"))
-    assert status == "yeniden"
-    assert df.index.min() == eodhd_data.index.min() and df["close"].iloc[0] == pytest.approx(99.0)
-
-
-def test_source_fetch_names():
-    assert nightly.source_fetch("yahoo") is nightly._default_fetch
-    assert isinstance(nightly.source_fetch("eodhd"), eodhd.Fallback)
+def test_source_options():
+    assert nightly.source_options("yahoo") == {}
+    options = nightly.source_options("eodhd")
+    assert options["primary"] is eodhd.fetch and not options["supports"]("^GSPC") and options["supports"]("AAPL")
     with pytest.raises(ValueError):
-        nightly.source_fetch("stooq")
+        nightly.source_options("stooq")
 
 
 def test_compare_flags_wrong_symbol_and_accepts_different_dividend_adjustment():
@@ -161,9 +179,17 @@ def test_compare_sources_report_lists_every_symbol_with_errors():
     def broken(symbol, start, end):
         raise RuntimeError("HTTP 404")
 
-    rows = eodhd.compare_sources(["AAPL", "THYAO.IS"], "2026-11-01", "2026-12-09",
+    rows = eodhd.compare_sources(["AAPL", "THYAO.IS", "^GSPC"], "2026-11-01", "2026-12-09",
                                  lambda s, *r: a if s == "AAPL" else broken(s, *r), lambda *_: a)
     text = eodhd.report(rows)
     assert "| AAPL | AAPL.US | uyumlu |" in text
     assert "| THYAO.IS | THYAO.IS | hata: HTTP 404 |" in text
-    assert "Özet: hata: 1, uyumlu: 1" in text
+    assert "| ^GSPC |  | eşleşme yok:" in text
+    assert "Özet: eşleşme yok: 1, hata: 1, uyumlu: 1" in text
+
+
+def test_compare_ignores_duplicate_days():
+    a = bars("2026-11-02", "2026-12-08")
+    b = pd.concat([a, a.iloc[[-1]]])
+    row = eodhd.compare(a, b)
+    assert row["common"] == len(a) and eodhd.verdict(row) == "uyumlu"

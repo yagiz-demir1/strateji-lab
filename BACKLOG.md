@@ -307,9 +307,9 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Bitme şartı (test):** (`tests/test_eodhd.py`)
 - Yahoo sembolü EODHD'ye çevrilir (`.IS`, `.T`→`.TSE`, `.L`→`.LSE`, `.DE`→`.XETRA`, ABD→`.US`, `=X`→`.FOREX`); endeks/vadeli/`.NYB` → yok
 - Düzeltilmiş OHLC = OHLC × adjusted_close/close; ham kapanış korunur; bitiş günü dahil istenir; hata mesajında anahtar yok
-- EODHD hata verir ya da boş dönerse Yahoo kullanılır; `ozet.json`'da her sembolün `source`'u yazar
-- Kaynak değişince sembol baştan yeni kaynaktan iner (karışık geçmiş kalmaz)
-- Karşılaştırma: farklı temettü düzeltmesi "uyumlu", yanlış sembol/para birimi "farkli", ortak gün yoksa "veri yok"
+- Sembolün geçmişi tek kaynaktan: Yahoo sembolü EODHD'ye baştan iner; EODHD alınamazsa Yahoo'dan baştan iner; EODHD geçmişi bir yıldan fazla kısaysa `yahoo-kisa` olur ve bir daha denenmez
+- Kaynak `fiyatlar.parquet` `source` sütununda ve `ozet.json`'da; endeks/vadeli EODHD'ye hiç sorulmaz
+- Karşılaştırma: farklı temettü düzeltmesi "uyumlu", yanlış sembol/para birimi "farkli", ortak gün yoksa "veri yok", karşılığı yoksa "eşleşme yok"; tekrarlanan gün sayılmaz
 
 **Dokunulacak dosyalar:** `src/vela/data/eodhd.py`, `src/vela/data/nightly.py`, `tests/test_eodhd.py`, `tests/test_olu_kod.py` (IZINLI satırı); gizli `vela-veri`: `gece-veri.yml`, `eodhd-karsilastir.yml`
 
