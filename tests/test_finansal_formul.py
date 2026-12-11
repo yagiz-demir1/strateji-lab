@@ -26,7 +26,8 @@ MA_CODE = '@strateji(ad="Ortalama")\ndef o(f, g, p):\n    return f.close > g.sma
 
 def prices_frame(ticker="GARAN.IS"):
     close = pd.Series(10.0, index=INDEX)
-    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1000.0})
+    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1000.0,
+                         "raw_close": close})
 
 
 def quarter_tables():
@@ -83,6 +84,18 @@ def test_weekly_and_monthly_keep_last_value():
     assert "fin_fk" in higher_prices(frame, "1w").columns
     code = '@strateji(ad="H")\ndef h(f, g, p):\n    return g.haftalik.fk() < 12, g.haftalik.fk() > 14\n'
     assert compile_strategy(code).positions(frame).iloc[-1] == 1
+    monthly = resample_prices(frame, "1mo")
+    assert monthly["fin_fk"].iloc[-1] == frame["fin_fk"].iloc[-1]
+    assert higher_prices(frame, "1mo")["fin_fk"].dropna().iloc[-1] == pytest.approx(10.0)
+    code = '@strateji(ad="A")\ndef a(f, g, p):\n    return g.aylik.fk() < 12, g.aylik.fk() > 14\n'
+    assert compile_strategy(code).positions(frame).iloc[-1] == 1
+
+
+def test_period_last_value_keeps_empty_day():
+    """Oran haftanın son günü boşaldıysa (ör. zarar açıklandı) haftalık değer de boş; eski değer taşınmaz."""
+    frame = with_ratios(prices_frame())
+    frame.loc[frame.index[-1], "fin_fk"] = np.nan
+    assert np.isnan(resample_prices(frame, "1w")["fin_fk"].iloc[-1])
 
 
 def test_want_detects_names_only_as_words():
@@ -92,6 +105,16 @@ def test_want_detects_names_only_as_words():
         return pit.want("fk() < 10"), pit.want("return g.pddd() < 1, f.close > 0"), pit.wanted()
 
     assert contextvars.Context().run(check) == (True, True, True)
+
+
+def test_run_with_keeps_flag_inside():
+    import contextvars
+
+    def check():
+        inside = pit.run_with(True, pit.wanted)
+        return inside, pit.wanted()
+
+    assert contextvars.Context().run(check) == (True, False)
 
 
 def test_want_ignores_other_names():

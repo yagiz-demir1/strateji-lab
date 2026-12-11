@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import contextvars
 from contextvars import ContextVar
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -75,8 +76,10 @@ BIST_EXTENSIONS = {
 BIST_UNCERTAIN = (date(2019, 12, 31), date(2020, 6, 30), 60)
 EARNINGS_WINDOW_DAYS = 120  # dönem sonundan sonra bu süre içindeki ilk açıklama o döneme aittir
 GUESS_DAYS = {"Q": 90, "A": 120}
-PIT_YEARS = 15  # İş Yatırım'dan ilk indirmede istenen geçmiş (yıl)
-REFRESH_YEARS = 2  # sonraki yenilemelerde sadece son yıllar
+# İş Yatırım her istekte tam 4 dönem ister (azı boş döner): yıl sayıları 4'ün katı (son 4 yıl + 4'lü gruplar).
+PIT_YEARS = 16  # ilk (uzun) indirmede istenen geçmiş (yıl)
+REFRESH_YEARS = 4  # sonraki yenilemelerde sadece son yıllar
+PENCE = {"GBp", "GBX", "GBx"}  # Londra fiyatları peni: tablolar sterlin
 MAX_AGE_DAYS = 3
 
 
@@ -167,7 +170,7 @@ def _earnings_dates(symbol: str) -> list[date]:
 
 
 def _default_source(symbol: str, first: bool) -> tuple[dict[str, Any], list[date]]:
-    """BIST: İş Yatırım (ilk seferde uzun geçmiş), okunamazsa Yahoo. Diğerleri: Yahoo + açıklama günleri."""
+    """BIST: İş Yatırım (`first`: uzun geçmiş henüz alınmadı), okunamazsa Yahoo. Diğerleri: Yahoo + açıklama günleri."""
     if symbol.upper().endswith(".IS"):
         years = PIT_YEARS if first else REFRESH_YEARS
         try:
@@ -199,15 +202,24 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
             return cached
     if not refresh:
         return {"symbol": symbol, "records": [], "source": None, "updated": None}
+    long_done = bool(cached and cached.get("full"))
     try:
-        raw, earnings = (source or _default_source)(symbol, cached is None)
+        raw, earnings = (source or _default_source)(symbol, not long_done)
     except Exception:
         if cached is not None:
             return cached
         raise
-    records = merge_records(cached["records"] if cached else [], records_from_tables(symbol, raw, earnings))
+    is_bist = symbol.upper().endswith(".IS")
+    full = raw.get("source") == "İş Yatırım" if is_bist else True
+    new = records_from_tables(symbol, raw, earnings)
+    old = cached["records"] if cached else []
+    # Uzun geçmiş ilk kez geldiyse (önceki kayıt Yahoo'ya düşmüştü) tutarlılık için yeni kaynak öne geçer; BIST'te
+    # açıklanma günü yasal süreden geldiği için bu geçmişi değiştirmez.
+    records = merge_records(new, old) if full and not long_done and old else merge_records(old, new)
+    info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
     result = {"symbol": symbol, "records": records, "source": raw.get("source", "Yahoo"),
-              "updated": datetime.now().isoformat(timespec="seconds")}
+              "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done,
+              "currency": {"price": info.get("currency"), "financial": info.get("financialCurrency")}}
     cache_dir.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
     return result
@@ -253,11 +265,14 @@ def state_at(records: list[dict], day: date) -> dict[str, Any] | None:
         flow_end = annuals[-1]["end"]
         previous = [a for a in annuals[:-1] if _quarter_number(a["end"]) == _quarter_number(flow_end) - 4]
         growth_base = {key: previous[-1]["values"].get(key) for key in FLOWS} if previous else None
-    latest = max(known, key=lambda r: (r["end"], r["kind"] == "Q"))  # bilanço: en yeni dönem
-    balance = {key: latest["values"].get(key) for key in BALANCES}
+    # Bilanço: her kalem, onu taşıyan en yeni dönemden (ör. gelir tablosu bilançodan bir çeyrek yeni olabilir).
+    newest_first = sorted(known, key=lambda r: (r["end"], r["kind"] == "Q"), reverse=True)
+    balance = {key: next((r["values"][key] for r in newest_first if r["values"].get(key) is not None), None)
+               for key in BALANCES}
+    shares_record = next((r for r in newest_first if r["values"].get("shares") is not None), newest_first[0])
     return {
         "flows": flows or {key: None for key in FLOWS}, "flow_end": flow_end,
-        "balance": balance, "balance_end": latest["end"],
+        "balance": balance, "balance_end": shares_record["end"],
         "growth": {key: _growth((flows or {}).get(key), (growth_base or {}).get(key)) for key in ("revenue", "net_income")},
     }
 
@@ -266,11 +281,13 @@ def _positive(a, b):
     return a / b if a is not None and b is not None and b > 0 else math.nan
 
 
-def on_bars(records: list[dict], prices: pd.DataFrame) -> pd.DataFrame:
+def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None = 1.0) -> pd.DataFrame:
     """Her muma o gün bilinen dönemlerden oranlar (`fin_fk`, `fin_pddd`, …). Bilinmeyen günde NaN.
 
-    Mumun günü (UTC tarih) açıklanma gününe eşit ya da sonraysa dönem görünür. Piyasa değeri, bilanço döneminin
-    sonundaki (ya da önceki son) mumun ham kapanışı × pay sayısı × o mumdan bugüne düzeltilmiş getiri.
+    Mumun günü (UTC tarih) açıklanma gününe eşit ya da sonraysa dönem görünür. Piyasa değeri, pay sayısının geldiği
+    dönemin sonundaki (ya da önceki son) mumun ham kapanışı × pay sayısı × o mumdan bugüne düzeltilmiş getiri.
+    `price_scale`: fiyat birimini tablo para birimine çevirir (Londra peni → sterlin 0,01); None (para birimi
+    farklı) ya da ham kapanış sütunu yoksa (bölünme sonrası pay sayısı yanlış olur) piyasa değerli oranlar boş.
     """
     out = pd.DataFrame(np.nan, index=prices.index, columns=COLUMNS)
     if prices.empty or not records:
@@ -278,7 +295,8 @@ def on_bars(records: list[dict], prices: pd.DataFrame) -> pd.DataFrame:
     index = pd.DatetimeIndex(prices.index)
     days = (index.tz_convert("UTC") if index.tz is not None else index).normalize()
     close = prices["close"].astype(float).to_numpy()
-    raw = prices["raw_close"].astype(float).to_numpy() if "raw_close" in prices.columns else close
+    has_raw = "raw_close" in prices.columns and price_scale is not None
+    raw = prices["raw_close"].astype(float).to_numpy() * price_scale if has_raw else close
     change_days = sorted({date.fromisoformat(r["available"]) for r in records})
     bar_dates = np.array([d.date() for d in days])
     for i, start in enumerate(change_days):
@@ -293,7 +311,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame) -> pd.DataFrame:
         anchor_day = date.fromisoformat(state["balance_end"])
         anchor = np.flatnonzero(bar_dates <= anchor_day)
         shares = balance.get("shares")
-        if len(anchor) and shares and not math.isnan(raw[anchor[-1]]) and close[anchor[-1]] > 0:
+        if has_raw and len(anchor) and shares and not math.isnan(raw[anchor[-1]]) and close[anchor[-1]] > 0:
             a = anchor[-1]
             mcap = raw[a] * shares * close[rows] / close[a]
         else:
@@ -333,6 +351,7 @@ def coverage(records: list[dict]) -> dict[str, Any]:
 # önbellekteki kayıt eklenir (ağ isteği yok). Bayrak isteğin kendi bağlamında durur (ContextVar).
 _WANTED: ContextVar[bool] = ContextVar("vela_finansal_istendi", default=False)
 _NAME = re.compile(r"\b(?:" + "|".join(RATIOS) + r")\b")
+CURRENCY_TEXT = "fiyat ve tablo para birimi farklı: F/K, PD/DD, FD/FAVÖK hesaplanmadı"
 BASIS_TEXT = {
     "yasal_sure": "dönemler yasal son başvuru gününden sonra kullanıldı (geç tarafta)",
     "aciklama": "dönemler açıklama gününden bir gün sonra kullanıldı",
@@ -342,7 +361,7 @@ BASIS_TEXT = {
 
 def want(*texts: str | None) -> bool:
     """Metinlerden biri finansal oran adı içeriyorsa (ör. `fk() < 10`, `g.pddd()`) bu istek için indirme açılır."""
-    if any(text and _NAME.search(text) for text in texts):
+    if mentions(*texts):
         _WANTED.set(True)
         return True
     return False
@@ -352,8 +371,35 @@ def wanted() -> bool:
     return _WANTED.get()
 
 
+def run_with(need: bool, func: Callable, *args, **kwargs):
+    """`func`'ı ayrı bağlamda çalıştırır; `need` ise bu bağlamda finansal veri istenmiş sayılır. Bir istekte birden çok
+    iş (alarm, kağıt takip) varken bayrak birinden ötekine geçmesin diye."""
+    def inner():
+        if need:
+            _WANTED.set(True)
+        return func(*args, **kwargs)
+    return contextvars.copy_context().run(inner)
+
+
+def price_scale(symbol: str, currency: dict | None, catalog_currency: str | None) -> float | None:
+    """Fiyat → tablo para birimi çarpanı: aynıysa 1, Londra peni/sterlin 0,01, farklıysa None (oran hesaplanmaz)."""
+    currency = currency or {}
+    price = currency.get("price") or ("GBp" if symbol.upper().endswith(".L") else catalog_currency)
+    financial = currency.get("financial") or catalog_currency
+    if price in PENCE and financial == "GBP":
+        return 0.01
+    if price and financial and price.upper() == financial.upper() and price not in PENCE:
+        return 1.0
+    return None
+
+
+def mentions(*texts: str | None) -> bool:
+    """Metinlerden biri finansal oran adı içeriyor mu (bayrağı değiştirmez)."""
+    return any(text and _NAME.search(text) for text in texts)
+
+
 def attach(symbol: str, daily: pd.DataFrame, is_stock: bool, cache_dir: str | Path | None = None,
-           source: Callable | None = None) -> tuple[pd.DataFrame, str | None]:
+           source: Callable | None = None, currency: str | None = None) -> tuple[pd.DataFrame, str | None]:
     """Günlük tabloya `fin_*` sütunları ve (istenmişse) kapsam notu. Hisse değilse ya da kayıt yoksa sütun eklenmez."""
     ask = wanted()
     if not is_stock:
@@ -365,9 +411,10 @@ def attach(symbol: str, daily: pd.DataFrame, is_stock: bool, cache_dir: str | Pa
         error = str(exc)
         data = load(symbol, cache_dir=cache_dir, refresh=False)
     records = data.get("records") or []
+    scale = price_scale(symbol, data.get("currency"), currency)
     if records and not daily.empty:
         daily = daily.copy()
-        ratios = on_bars(records, daily)
+        ratios = on_bars(records, daily, scale)
         for column in COLUMNS:
             daily[column] = ratios[column].to_numpy()
     if not ask:
@@ -379,7 +426,8 @@ def attach(symbol: str, daily: pd.DataFrame, is_stock: bool, cache_dir: str | Pa
     if first is None:
         first = min(daily[c].first_valid_index() for c in COLUMNS if daily[c].first_valid_index() is not None)
     summary = coverage(records)
-    basis = "; ".join(BASIS_TEXT[b] for b in summary["basis"] if b in BASIS_TEXT)
+    basis = "; ".join([BASIS_TEXT[b] for b in summary["basis"] if b in BASIS_TEXT]
+                      + ([CURRENCY_TEXT] if scale is None else []))
     return daily, (f"Finansal veri ({data.get('source') or 'Yahoo'}): {pd.Timestamp(first).date().isoformat()} "
                    f"gününden itibaren, {summary['quarters']} çeyrek ve {summary['years']} yıllık dönem; {basis}. "
                    "Öncesinde finansal oranlar boş, koşul sağlanmaz.")

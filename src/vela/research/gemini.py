@@ -14,6 +14,7 @@ import urllib.request
 from contextvars import ContextVar
 
 import vela.indicators.builtin  # noqa: F401  (göstergeler kayıt sistemine eklenir)
+from vela.data.fundamentals_pit import RATIOS
 from vela.indicators import registry
 from vela.strategies.sandbox import ALLOWED_IMPORTS, FORBIDDEN_NAMES
 
@@ -61,6 +62,8 @@ def indicator_guide() -> str:
     """Kayıtlı göstergelerin kısa tarifi: çağrı biçimi, varsayılanlar ve çıktılar."""
     lines = []
     for name in registry.names():
+        if name in RATIOS:  # finansal oranlar (G-285) araştırmada henüz indirilmiyor: model önermesin
+            continue
         definition = registry.get(name)
         params = ", ".join(f"{key}={spec.get('default')}" for key, spec in definition.param_specs.items())
         outputs = definition.outputs
@@ -82,8 +85,6 @@ def kurallar(f, g, p):
 
 - f: fiyatlar (f.open, f.high, f.low, f.close, f.volume; günlük pandas serileri). f.close temettü ve bölünmeye göre düzeltilmiştir; o gün işlem gören fiyat seviyesi gerekirse (ör. "fiyat 100'ün üstünde") f.raw_close.
 - g: göstergeler (aşağıdaki liste; fiyat tablosundan hesaplanır, parametreler sırayla ya da adıyla verilir).
-  Hisselerde finansal oranlar da göstergedir: g.fk(), g.pddd(), g.fd_favok(), g.net_marj(), g.favok_marj(), g.roe(),
-  g.borc_ozk(), g.satis_buyume(), g.kar_buyume() (her güne o gün açıklanmış dönemden; veri olmayan gün NaN).
 - p: parametreler (`parametreler` sözlüğündeki adlarla, ör. p.pencere).
 - Fonksiyon (giriş, çıkış) döndürür: ikisi de fiyatla aynı uzunlukta True/False (bool) pandas serisi.
   Giriş günü pozisyon açılır, çıkış günü kapanır; ikisi aynı gün True ise giriş geçerlidir.

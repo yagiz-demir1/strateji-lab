@@ -75,27 +75,24 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
     def alarm_check(request: Request) -> dict:  # async değil: veri okuma sunucuyu bekletmesin
         check_own_page(request)
         active = [a for a in alarms.list_alarms() if a.get("active")]
-        frames: dict[str, pd.DataFrame] = {}
+        frames: dict[tuple[str, bool], pd.DataFrame] = {}
         errors: dict[str, str] = {}
         new_events = 0
         prefetch([a["symbol"] for a in active])  # eskimiş semboller aynı anda indirilir (08.12)
-        for alarm in active:  # G-285: koşulda ya da stratejide fk() gibi oran varsa finansal veri indirilir
-            try:
-                fundamentals_pit.want(alarm.get("formula"), saved_strategies.load_strategy(alarm["strategy"])["code"]
-                                      if alarm.get("kind") == "strateji" else None)
-            except (KeyError, OSError, ValueError):
-                pass
         for alarm in active:
             symbol = alarm["symbol"]
             try:
-                if symbol not in frames:
-                    frames[symbol] = read_daily(symbol)
-                prices = frames[symbol]
+                code = saved_strategies.load_strategy(alarm["strategy"])["code"] if alarm["kind"] == "strateji" else None
+                # G-285: koşulda ya da stratejide fk() gibi oran varsa bu alarmın sembolü için finansal veri iner
+                # (bayrak sadece bu okumanın bağlamında; fiyat alarmları indirme yapmaz).
+                need = fundamentals_pit.mentions(alarm.get("formula"), code)
+                if (symbol, need) not in frames:
+                    frames[(symbol, need)] = fundamentals_pit.run_with(need, read_daily, symbol)
+                prices = frames[(symbol, need)]
                 if prices.empty:
                     raise ValueError("veri yok")
                 positions = None
-                if alarm["kind"] == "strateji":
-                    code = saved_strategies.load_strategy(alarm["strategy"])["code"]
+                if code is not None:
                     positions = run_strategy_code(code, prices)["positions"]
                 triggers = alarms.trigger_dates(alarm, prices, positions)
             except Exception as exc:  # bir sembolün hatası ötekileri durdurmaz

@@ -174,7 +174,8 @@ def test_loss_gives_empty_pe():
 def test_intraday_bars_use_utc_date():
     index = pd.date_range("2024-09-02 10:00", "2025-02-14 22:00", freq="6h", tz="UTC")
     close = pd.Series(10.0, index=index)
-    prices = pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1.0})
+    prices = pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1.0,
+                           "raw_close": close})
     out = pit.on_bars(EIGHT, prices)
     # 13.02'de son dönem 2024-09-30 (TTM 70), 14.02'de 2024-12-31 (TTM 80)
     assert out.loc[pd.Timestamp("2025-02-13 22:00", tz="UTC"), "fin_fk"] == pytest.approx(1000 / 70)
@@ -204,3 +205,70 @@ def test_load_caches_and_offline_read(tmp_path):
 def test_coverage_summary():
     summary = pit.coverage(EIGHT)
     assert summary["first"] == "2023-05-15" and summary["quarters"] == 8 and summary["years"] == 0
+
+
+# ---------- İnceleme düzeltmeleri ----------
+
+def test_year_counts_make_full_groups_of_four():
+    """İş Yatırım 4'ten az dönemli isteğe boş döner: ilk ve yenileme istekleri hep tam 4 dönem."""
+    from vela.data import fundamentals
+
+    sizes = []
+
+    def fetch(params):
+        sizes.append(sum(1 for key in params if key.startswith("year")))
+        return {"ok": True, "value": [{"itemCode": "1BL", "value1": "1", "value2": "1", "value3": "1", "value4": "1"}]}
+
+    for years in (pit.PIT_YEARS, pit.REFRESH_YEARS):
+        sizes.clear()
+        fundamentals.isyatirim_tables("THYAO", fetch=fetch, today=date(2026, 12, 8), annual_years=years,
+                                      quarter_years=years)
+        assert sizes and set(sizes) == {4}
+
+
+def test_long_history_is_retried_until_it_arrives(tmp_path):
+    asked = []
+    column = pd.Timestamp("2025-03-31")
+    income = pd.DataFrame({column: [10.0]}, index=["Net Income"])
+
+    def source(symbol, first):
+        asked.append(first)
+        return {"income_quarterly": income, "source": "Yahoo" if len(asked) == 1 else "İş Yatırım"}, []
+
+    pit.load("THYAO.IS", cache_dir=tmp_path, source=source)  # İş Yatırım okunamadı: Yahoo'ya düştü
+    pit.load("THYAO.IS", cache_dir=tmp_path, source=source, max_age_days=0)  # uzun geçmiş yeniden istenir
+    third = pit.load("THYAO.IS", cache_dir=tmp_path, source=source, max_age_days=0)
+    assert asked == [True, True, False] and third["full"]
+
+
+def test_price_scale_by_currency():
+    assert pit.price_scale("BP.L", {"price": "GBp", "financial": "GBP"}, "GBP") == 0.01
+    assert pit.price_scale("BP.L", None, "GBP") == 0.01  # bilgi yoksa Londra fiyatı peni sayılır
+    assert pit.price_scale("AAPL", {"price": "USD", "financial": "USD"}, "USD") == 1.0
+    assert pit.price_scale("TSM", {"price": "USD", "financial": "TWD"}, "USD") is None
+
+
+def test_different_currency_leaves_market_ratios_empty_but_margins_work():
+    out = pit.on_bars(EIGHT, daily_prices(), price_scale=None)
+    row = out.loc[pd.Timestamp("2025-03-03")]
+    assert np.isnan(row["fin_fk"]) and np.isnan(row["fin_pddd"]) and np.isnan(row["fin_fd_favok"])
+    assert row["fin_net_marj"] == pytest.approx(80 / 480 * 100)
+
+
+def test_pence_prices_are_scaled_to_pounds():
+    out = pit.on_bars(EIGHT, daily_prices(price=1000.0), price_scale=0.01)  # 1000 peni = 10 sterlin
+    assert out.loc[pd.Timestamp("2025-03-03"), "fin_fk"] == pytest.approx(12.5)
+
+
+def test_without_raw_close_market_ratios_are_empty():
+    prices = daily_prices().drop(columns="raw_close")
+    out = pit.on_bars(EIGHT, prices)
+    assert out["fin_fk"].isna().all() and out["fin_roe"].notna().any()
+
+
+def test_balance_items_come_from_newest_record_that_has_them():
+    records = [dict(r, values=dict(r["values"])) for r in EIGHT]
+    records[-1]["values"].update(equity=None, shares=None, total_debt=None, cash=None)  # bilanço bir çeyrek geride
+    out = pit.on_bars(records, daily_prices())
+    row = out.loc[pd.Timestamp("2025-03-03")]
+    assert row["fin_fk"] == pytest.approx(12.5) and row["fin_pddd"] == pytest.approx(1.0)

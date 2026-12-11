@@ -18,6 +18,11 @@ def _get_root(root: str | Path | None = None) -> Path:
     return Path(os.environ.get("VELA_DEPO_DIR", ".cache/depo"))
 
 
+def last_row(values: pd.Series) -> float:
+    """Dönemin son satırı, boş (NaN) olsa da: "last" boşları atlar, son günde boşalan oran eski değeri gösterirdi."""
+    return values.iloc[-1] if len(values) else float("nan")
+
+
 def store_path(symbol: str, timeframe: str = "1d", root: str | Path | None = None) -> Path:
     """Sembolün depodaki dosyasının yolu (dosya olmayabilir). Web arka ucu verinin yaşına buradan bakar."""
     return _get_root(root) / timeframe / f"{safe_stem(urllib.parse.quote(symbol, safe=''))}.parquet"
@@ -101,9 +106,9 @@ def resample_prices(df: pd.DataFrame, timeframe: str) -> pd.DataFrame:
     }
     if "raw_close" in df.columns:  # düzeltilmemiş kapanış (11.12): dönemin son günü
         agg_rules["raw_close"] = "last"
-    for column in df.columns:  # nokta-zamanlı finansal oranlar (G-284): dönemin son günündeki değer
+    for column in df.columns:  # nokta-zamanlı finansal oranlar (G-284): dönemin son günündeki değer (boşsa boş)
         if str(column).startswith("fin_"):
-            agg_rules[column] = "last"
+            agg_rules[column] = last_row
     
     resampled = df.resample(rule).agg(agg_rules)
     # Tarihi verideki son güne çek

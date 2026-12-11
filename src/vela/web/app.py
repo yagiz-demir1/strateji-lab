@@ -337,8 +337,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         with locks_guard:
             return locks.setdefault(symbol, threading.Lock())
 
-    # Nokta-zamanlı finansal kayıtlar fiyat deposunun yanında (G-285; varsayılan `.cache/finansallar`).
-    fundamentals_cache = store_path("X", "1d", root=store_root).parents[2] / "finansallar"
+    # Nokta-zamanlı finansal kayıtlar Finansallar sekmesinin önbelleğiyle aynı yerde (G-285).
+    fundamentals_cache = Path(store_root) / "finansallar" if store_root is not None else None
 
     def is_fresh(symbol: str) -> bool:
         path = store_path(symbol, "1d", root=store_root)
@@ -482,11 +482,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         """Hisselerde nokta-zamanlı finansal oranlar (G-285, `fin_*` sütunları). İstekte fk() gibi bir ad geçtiyse
         (`fundamentals_pit.want`) veri indirilir ve kapsam notu döner; geçmediyse sadece önbellek eklenir."""
         try:
-            is_stock = get_symbol(symbol).get("asset_class") == "hisse"
+            info = get_symbol(symbol)
         except KeyError:
-            is_stock = False
-        return fundamentals_pit.attach(symbol, daily, is_stock, cache_dir=fundamentals_cache,
-                                       source=fundamentals_pit_source)
+            info = {}
+        return fundamentals_pit.attach(symbol, daily, info.get("asset_class") == "hisse", cache_dir=fundamentals_cache,
+                                       source=fundamentals_pit_source, currency=info.get("currency"))
 
     def checked_daily(symbol: str, timeframe: str, warning: str | None) -> tuple[pd.DataFrame, str | None]:
         """Günlük veri temizlenir (`data.quality`); haftalık ve aylık mumlar temizlenmiş günlükten üretilir.
