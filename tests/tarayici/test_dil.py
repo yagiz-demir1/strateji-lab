@@ -297,3 +297,51 @@ def test_english_first_run_guide(fresh_app):
         assert not any(c in TURKISH_LETTERS for c in app.page.inner_text("#rehber"))
     assert app.page.inner_text("#rehber-ileri") == "Finish"
     assert app.problems == []
+
+
+# --- G-160e: nedensellik -------------------------------------------------------------------------------------------------
+
+
+def test_english_causal_page_shows_no_turkish_text(app):
+    from test_nedensellik import BANKA, ENERJI, _write_panel
+
+    _write_panel()
+    open_in(app, "en")
+    app.open_workshop("nedensellik")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
+    assert turkish_leftovers(app) == []
+    steps = app.page.locator("#nd-adimlar .nd-adim")
+    steps.nth(0).locator(".nd-sutun").select_option(ENERJI)
+    steps.nth(0).locator(".nd-yon").select_option("down")
+    steps.nth(1).locator(".nd-sutun").select_option(BANKA)
+    app.page.click("#nd-test")
+    app.page.wait_for_selector("#nd-sonuc .nd-kart")
+    card = app.page.inner_text("#nd-sonuc .nd-kart")
+    assert "2000–2017 (discovery)" in card and "Chance correction" in card and "BIST/Energy" in card
+    assert app.page.inner_text("#nd-sonuc .nd-ozet").startswith("In 2000–2017")
+    for button, result in (("#nd-degisim", "#nd-degisim-sonuc"), ("#nd-ters", "#nd-ters-sonuc"),
+                           ("#nd-ortak", "#nd-ortak-sonuc")):
+        app.page.click(button)
+        app.page.wait_for_selector(f"{result} .nd-kart")
+        assert turkish_leftovers(app) == [], button
+    app.page.click("#nedensellik .alt-sekme[data-bolum='gemini']")
+    app.page.fill("#nd-soru", "Petrol sektörleri nasıl etkiler?")
+    app.page.click("#nd-oner")
+    app.page.wait_for_selector("#nd-oneri-sonuc .nd-kart")
+    assert turkish_leftovers(app) == []  # Gemini'nin yazdığı mekanizma veridir (çevrilmez, sayılmaz)
+    app.page.click("#nedensellik .alt-sekme[data-bolum='sert']")
+    app.page.select_option("#nd-sert-sutun", "close:XU100.IS")
+    app.page.fill("#nd-sert-bas", "2020-01-01")
+    app.page.check("#nd-sert-haber")
+    app.page.click("#nd-sert")
+    app.page.wait_for_selector("#nd-sert-sonuc table tbody tr")
+    sharp = app.page.inner_text("#nd-sert-sonuc")
+    assert "Headlines: 3 new headlines (3 in total) · 2 from the private archive · KAP and NSM were read." in sharp
+    assert "sharp days" in sharp
+    assert turkish_leftovers(app) == []
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-karne table tbody tr")
+    assert "Your chains" in app.page.inner_text("#nd-karne")
+    assert turkish_leftovers(app) == []
+    assert app.problems == []
