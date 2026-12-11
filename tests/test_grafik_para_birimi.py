@@ -134,3 +134,4 @@ def test_drawings_are_kept_per_currency(tmp_path):
     assert client.get("/api/drawings?symbol=THYAO.IS&currency=USD").json()["drawings"] == [TREND]
     assert client.get("/api/drawings?symbol=THYAO.IS").json()["drawings"] == []  # TL çizimleri ayrı
     assert client.get("/api/drawings?symbol=THYAO.IS&currency=XYZ").status_code == 400
+    assert client.get("/api/drawings?symbol=THYAO.IS&currency=TRY").json()["drawings"] == []  # kendi parası = TL

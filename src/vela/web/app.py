@@ -777,7 +777,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     def drawing_key(symbol: str, currency: str | None) -> str:
         """G-340: başka para biriminde gösterilen grafiğin çizimleri ayrı saklanır (fiyat seviyeleri farklı)."""
         known_symbol(symbol)
-        if not currency:
+        if not currency or currency == get_symbol(symbol)["currency"]:  # kendi parası: aynı çizimler
             return symbol
         if currency not in chart_currency.CHART_CURRENCIES:
             raise HTTPException(400, f"Bilinmeyen para birimi: {currency!r}")
