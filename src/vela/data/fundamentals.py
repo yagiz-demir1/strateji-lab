@@ -12,6 +12,7 @@ import json
 import math
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -77,6 +78,26 @@ ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
 _isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
+# G-375 (11.12 inceleme): site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor. Bütün program için aynı anda en çok
+# `ISYATIRIM_SLOTS` istek (karşılaştırma ve arka plan yenilemeleri dahil); arka planda aynı anda en çok
+# `REFRESH_SLOTS` şirket yenilenir.
+ISYATIRIM_SLOTS = 6
+_isyatirim_slots = threading.BoundedSemaphore(ISYATIRIM_SLOTS)
+REFRESH_SLOTS = 2
+_refresh_slots = threading.BoundedSemaphore(REFRESH_SLOTS)
+
+
+def isyatirim_paused() -> bool:
+    """İş Yatırım son bağlantı hatasından beri `ISYATIRIM_PAUSE` içinde mi (denenmez)."""
+    return time.monotonic() < _isyatirim_down_until
+
+
+def isyatirim_failed(exc: BaseException) -> None:
+    """Bağlantı/zaman aşımı hatasında İş Yatırım'ı `ISYATIRIM_PAUSE` boyunca atla. HTTP hata kodu (404, 429, 500…)
+    sitenin cevap verdiğini gösterir: sadece o istek düşer, diğer şirketler denenmeye devam eder."""
+    global _isyatirim_down_until
+    if isinstance(exc, OSError) and not isinstance(exc, urllib.error.HTTPError):
+        _isyatirim_down_until = time.monotonic() + ISYATIRIM_PAUSE
 
 # Kalem → İş Yatırım kalem kodlarının toplamı. Kod listesi yerine fonksiyon: başka kalemlerden hesaplanır.
 # Sanayi (XI_29): kodlar ve İngilizce adları 08.12.2026'da THYAO tablosundan.
@@ -144,7 +165,7 @@ def _isyatirim_number(text: Any) -> float | None:
 def _isyatirim_fetch(params: dict[str, Any]) -> dict[str, Any]:
     url = ISYATIRIM_URL + "?" + urllib.parse.urlencode(params)
     request = urllib.request.Request(url, headers=ISYATIRIM_HEADERS)
-    with urllib.request.urlopen(request, timeout=ISYATIRIM_TIMEOUT) as response:  # noqa: S310 (sabit https adres)
+    with _isyatirim_slots, urllib.request.urlopen(request, timeout=ISYATIRIM_TIMEOUT) as response:  # noqa: S310
         return json.loads(response.read().decode("utf-8-sig"))
 
 
@@ -300,21 +321,21 @@ def _bist_source(symbol: str) -> dict[str, Any]:
     """BIST hissesi: tablolar İş Yatırım'dan, piyasa oranları (piyasa değeri, F/K, PD/DD) Yahoo'dan (aynı anda).
     İş Yatırım okunamazsa bütün veri Yahoo'dan gelir. Bağlantı/zaman aşımı hatasında `ISYATIRIM_PAUSE` boyunca
     İş Yatırım hiç denenmez (G-360: her şirkette 20 sn beklenmesin)."""
-    global _isyatirim_down_until
-    if time.monotonic() < _isyatirim_down_until:
+    if isyatirim_paused():
         return {**_yfinance_source(symbol), "source": "Yahoo"}
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        info = pool.submit(_yahoo_info, symbol)
-        try:
-            raw = isyatirim_tables(symbol.removesuffix(".IS"))
-        except (ValueError, LookupError):
-            return {**_yfinance_source(symbol), "source": "Yahoo"}
-        except OSError:  # zaman aşımı (TimeoutError) dahil
-            _isyatirim_down_until = time.monotonic() + ISYATIRIM_PAUSE
-            return {**_yfinance_source(symbol), "source": "Yahoo"}
+    pool = ThreadPoolExecutor(max_workers=1)
+    info = pool.submit(_yahoo_info, symbol)
+    try:
+        raw = isyatirim_tables(symbol.removesuffix(".IS"))
         raw["info"] = {**info.result(), "financialCurrency": "TRY"}
-    return raw
+        return raw
+    except (ValueError, LookupError, OSError) as exc:  # zaman aşımı (TimeoutError) ve HTTP hataları dahil
+        isyatirim_failed(exc)
+        info.cancel()  # Yahoo tablosu şirket bilgisini kendisi alır; yarım kalan istek beklenmez
+    finally:
+        pool.shutdown(wait=False)
+    return {**_yfinance_source(symbol), "source": "Yahoo"}
 
 
 # ---------- Özet oranlar (G-203) ----------
@@ -412,7 +433,7 @@ def _format_col(ts: Any, period: str) -> str:
 
 _fetch_locks: dict[str, threading.Lock] = {}
 _fetch_locks_guard = threading.Lock()
-_refreshing: set[str] = set()  # arka planda yenilenen önbellek dosyaları
+_refreshing: set[str] = set()  # arka planda yenilenen şirketler (iki dönem tek indirmede yazılır)
 
 
 def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | None, bool]:
@@ -468,14 +489,19 @@ def get_financials(
     if fresh:
         return cached
     if cached is not None and stale_ok:
-        key = str(cache_path.resolve())
+        key = str(cache_dir.resolve() / safe_stem(symbol))
+        queued = cache_path.stat().st_mtime
         with _fetch_locks_guard:
             start = key not in _refreshing
             _refreshing.add(key)
         if start:
             def refresh() -> None:
                 try:
-                    _download(symbol, info_dict, source, cache_dir, period, 0)
+                    with _refresh_slots:
+                        # Sırada beklerken başka istek (ör. öbür dönem, ön plan) yenilediyse tekrar indirilmez.
+                        if cache_path.is_file() and cache_path.stat().st_mtime != queued:
+                            return
+                        _download(symbol, info_dict, source, cache_dir, period, 0)
                 except Exception:  # eski kayıt gösterilmeye devam eder; sonraki açılışta yeniden denenir
                     pass
                 finally:

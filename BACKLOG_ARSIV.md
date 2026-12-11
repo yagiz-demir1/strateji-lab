@@ -4345,3 +4345,18 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/metrics/regime.py`, `src/vela/web/regime_api.py`, `src/vela/web/static/{index.html,css/app.css,js/strategy.js,i18n/en.json}`, `tests/test_regime.py`, `tests/test_regime_api.py`, `tests/tarayici/test_rejim_bolgeleri.py`
 
 **Kapsam dışı:** Toplu test, portföy ve karşılaştırma sayfalarına rejim sütunu; rejim kuralının eşiklerini değiştirmek.
+
+## [x] G-375: İş Yatırım isteklerinde sınır ve hata ayrımı (11.12 inceleme bulguları, G-360'tan sonra)
+
+**Yapan:** Claude.
+
+**Hedef:** Site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor; tek HTTP hatası bütün BIST'i 10 dk durduruyordu; arka plan yenilemesi aynı şirketi iki kez indirebiliyordu.
+
+**Bitme şartı (test):** (`tests/test_fundamentals.py`)
+- HTTP hata kodu İş Yatırım'ı durdurmaz; bağlantı/zaman aşımı durdurur
+- Yahoo'ya düşünce paralel şirket bilgisi isteği beklenmez
+- Programın tamamında aynı anda en çok 6 İş Yatırım isteği
+- Yıllık ve çeyreklik birlikte eskimişse şirket arka planda bir kez indirilir
+- Nokta-zamanlı yükleme duraklamaya uyar ve hatayı hatırlar
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/data/fundamentals_pit.py`, `tests/test_fundamentals.py`.
