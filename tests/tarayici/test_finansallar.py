@@ -82,22 +82,33 @@ def test_financial_summary_cards_and_period_buttons(app):
 
     app.page.wait_for_selector("#finansal-ozet .kart")
     kartlar = app.page.locator("#finansal-ozet .kart")
-    assert kartlar.count() == 7
-
+    # G-203: 4 grupta 15 kart. FAVÖK sahte veride yok: FAVÖK'e dayanan oranlar "–".
+    beklenen_gruplar = ["Değerleme", "Kârlılık", "Büyüme", "Borçluluk"]
+    assert app.page.locator("#finansal-ozet .oran-grubu h3").all_inner_texts() == beklenen_gruplar
     beklenen_kartlar = [
         ("Piyasa değeri", "404 mr ₺"),
         ("F/K", "4,1"),
         ("PD/DD", "0,82"),
+        ("FD/FAVÖK", "–"),
+        ("Serbest nakit verimi", "%19,8"),  # 80 / 404
         ("Temettü verimi", "–"),
+        ("Brüt kâr marjı", "%26,1"),  # 180 / 690
+        ("FAVÖK marjı", "–"),
+        ("Esas faaliyet marjı", "%15,9"),  # 110 / 690
         ("Net kâr marjı", "%32,9"),
         ("Özsermaye kârlılığı", "%46,3"),
+        ("Hasılat büyümesi", "%45,6"),  # 690 / 474 − 1
+        ("Net kâr büyümesi", "%41,9"),  # 227 / 160 − 1
         ("Borç/özsermaye", "0,67"),
+        ("Net borç/FAVÖK", "–"),
     ]
+    assert kartlar.count() == len(beklenen_kartlar)
 
     for i, (beklenen_etiket, beklenen_deger) in enumerate(beklenen_kartlar):
         kart = kartlar.nth(i)
         assert kart.locator(".etiket").inner_text() == beklenen_etiket
         assert kart.locator(".deger").inner_text() == beklenen_deger
+    assert "2024 yılı" in app.page.locator("#finansal-dayanak").inner_text()
 
     annual_btn = app.page.locator("button[data-donem='annual']")
     quarterly_btn = app.page.locator("button[data-donem='quarterly']")
@@ -114,6 +125,9 @@ def test_financial_summary_cards_and_period_buttons(app):
         "const km = kartlar.find(k => k.querySelector('.etiket')?.textContent.includes('Net kâr')); "
         "return km?.querySelector('.deger')?.textContent === '–'; }"
     )
+    # Sahte veride 2 çeyrek var: son 4 çeyrek toplanamaz, neden yazılır; piyasa oranları yine görünür.
+    assert "art arda 4 çeyrek" in app.page.locator("#finansal-dayanak").inner_text()
+    assert kartlar.nth(1).locator(".deger").inner_text() == "4,1"
 
     assert app.problems == []
 
@@ -143,6 +157,11 @@ def test_financial_tables_and_switching(app):
     assert "690" in hasilat.inner_text() # 690e9 -> 690
 
     # FAVÖK (sahte veride yok)
+    # G-203: hasılat ve net kârın altında yıllık değişim satırı (ilk yılın öncesi yok).
+    degisim = app.page.locator("#finansal-tablo tr[data-kalem='revenue_growth'] td")
+    assert degisim.all_inner_texts() == ["Yıllık değişim", "–", "%82,3", "%45,6"]
+    assert app.page.locator("#finansal-tablo tr[data-kalem='net_income_growth'] td").nth(3).inner_text() == "%41,9"
+
     ebitda = app.page.locator("#finansal-tablo tr[data-kalem='ebitda']")
     assert "–" in ebitda.inner_text()
 
