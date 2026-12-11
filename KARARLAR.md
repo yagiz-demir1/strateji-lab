@@ -1279,3 +1279,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Yeterlilik:** rejimde 63 getiri gününden azsa (≈3 ay, ileri test karnesindeki "erken" eşiğiyle aynı) yıllık getiri ve şans testi gösterilmez, toplam getiri soluk yazılır. 22 günü yıllığa çevirmek uç sayılar üretir.
 - **Şans testi:** rejim günlerindeki günlük fark getirisinin (strateji − al-tut) ortalaması sıfırdan farklı mı; dairesel blok önyükleme (blok ≈ n^(1/3), 1000 çekiliş, sabit tohum), iki yönlü. Bir eksende birden çok rejim sınandığı için Bonferroni (p × testli rejim sayısı < 0,05). Sharpe farkı yerine ortalama fark: rejim günleri parça parça ve kısa, Sharpe tahmini oynak.
 - **Oynaklık ekseni:** 20 günlük günlük log getiri oynaklığı, kendi geçmiş 252 günlük ortancasının üstündeyse yüksek, değilse düşük; 5 gün onay (trend rejimiyle aynı). Ortanca sadece geçmişten; eşik veriye göre ayarlanmadı. Alternatifler: sabit oynaklık eşiği (varlıklar arasında taşınmaz), VIX (her piyasada yok).
+
+## 2026-12-11 · Ek finansal oranların tanımı (G-371)
+
+- PEG = F/K / yıllık net kâr büyümesi (%); büyüme sıfır ya da eksiyse boş (eksi PEG yanıltır).
+- FCF verimi = TTM serbest nakit akışı / piyasa değeri × 100; eksi olabilir (nakit yakan şirket).
+- Cari oran ve ROA bilançodaki en yeni değerden; bankalar ve sigortada dönen varlık ayrımı olmadığı için cari oran boş.
+- Önbellekte kalem sürümü (`rows`); sürüm eskiyse kayıt günü dolmadan uzun geçmişle yeniden indirilir, yoksa eski dönemlerde yeni oranlar hep boş kalırdı.

@@ -486,3 +486,13 @@ def test_isyatirim_longer_history_and_shares_row():
     assert raw["balance_annual"].loc[fundamentals.SHARES_ROW].tolist() == [4.0, 4.0]
     default = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": periods}), today=TODAY)
     assert [ts.year for ts in default["income_annual"].columns] == [2025]  # varsayılan 8 yıl: 2014 yok
+
+
+def test_isyatirim_current_items_hidden_rows_for_point_in_time():
+    """G-371: dönen varlık (1A) ve kısa vadeli yükümlülük (2A) bilançoya gizli satır olarak gelir; ekran kalemleri aynı."""
+    period = dict(industrial(1), **{"1A": 180.0})
+    raw = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": {(2025, 12): period}}), today=TODAY)
+    balance = raw["balance_annual"]
+    assert balance.loc["Current Assets"].tolist() == [180.0]
+    assert balance.loc["Current Liabilities"].tolist() == [100.0]
+    assert "current_assets" not in fundamentals.YAHOO_NAMES  # Finansallar sekmesinde satır yok
