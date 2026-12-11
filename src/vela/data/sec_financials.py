@@ -38,11 +38,21 @@ FLOW_TAGS = {
     "operating_income": ["OperatingIncomeLoss"],
     "dna": ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization",
             "DepreciationAmortizationAndAccretionNet"],
+    # G-371/G-372 kalemleri (brüt marj, serbest nakit akışı, Piotroski)
+    "gross_profit": ["GrossProfit"],
+    "cost_of_revenue": ["CostOfRevenue", "CostOfGoodsAndServicesSold"],
+    "operating_cash_flow": ["NetCashProvidedByUsedInOperatingActivities"],
+    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment"],
 }
 INSTANT_TAGS = {
     "equity": ["StockholdersEquity"],
     "cash": ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
     "shares": ["CommonStockSharesOutstanding"],
+    "total_assets": ["Assets"],
+    "current_assets": ["AssetsCurrent"],
+    "current_liabilities": ["LiabilitiesCurrent"],
+    "total_liabilities": ["Liabilities"],
+    "retained_earnings": ["RetainedEarningsAccumulatedDeficit"],
 }
 DEBT_TAGS = ["LongTermDebtNoncurrent", "LongTermDebtCurrent", "ShortTermBorrowings", "CommercialPaper"]
 QUARTER_DAYS = (80, 100)
@@ -155,8 +165,17 @@ def records(company: dict) -> list[dict]:
             values: dict[str, Any] = {key: take(series[key]) for key in ("revenue", "net_income")}
             operating, dna = take(series["operating_income"]), take(series["dna"])
             values["ebitda"] = operating + dna if operating is not None and dna is not None else None
-            for key in ("equity", "cash"):
+            for key in ("equity", "cash", "total_assets", "current_assets", "current_liabilities",
+                        "total_liabilities", "retained_earnings"):
                 values[key] = take(instants[key])
+            values["operating_income"] = operating
+            gross, cost = take(series["gross_profit"]), take(series["cost_of_revenue"])
+            if gross is None and cost is not None and values["revenue"] is not None:
+                gross = values["revenue"] - cost
+            values["gross_profit"] = gross
+            ocf, capex = take(series["operating_cash_flow"]), take(series["capex"])
+            values["operating_cash_flow"] = ocf
+            values["free_cash_flow"] = ocf - capex if ocf is not None and capex is not None else None
             parts = [take(debt_parts[tag]) for tag in DEBT_TAGS]
             values["total_debt"] = sum(p for p in parts if p is not None) if any(p is not None for p in parts) else None
             values["shares"] = take(instants["shares"])

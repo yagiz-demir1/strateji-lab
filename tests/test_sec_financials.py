@@ -137,3 +137,26 @@ def test_load_uses_sec_records_and_marks_full(tmp_path, monkeypatch):
 
     data = pit.load("AAPL", cache_dir=tmp_path, source=source)
     assert data["full"] and data["source"] == "SEC" and len(data["records"]) >= 5
+
+
+def test_items_for_extra_ratios_and_scores():
+    """G-371/G-372 kalemleri: brüt kâr (yoksa satış − satış maliyeti), işletme nakdi, serbest nakit, bilanço."""
+    data = company()
+    gaap = data["facts"]["us-gaap"]
+    usd = lambda rows: {"units": {"USD": rows}}  # noqa: E731
+    gaap["CostOfRevenue"] = usd([fact("2023-01-01", "2023-03-31", 60, "2023-05-01")])
+    gaap["GrossProfit"] = usd([fact("2023-04-01", "2023-06-30", 50, "2023-08-01")])
+    gaap["NetCashProvidedByUsedInOperatingActivities"] = usd([
+        fact("2023-01-01", "2023-03-31", 12, "2023-05-01"), fact("2023-01-01", "2023-06-30", 30, "2023-08-01")])
+    gaap["PaymentsToAcquirePropertyPlantAndEquipment"] = usd([
+        fact("2023-01-01", "2023-03-31", 4, "2023-05-01"), fact("2023-01-01", "2023-06-30", 9, "2023-08-01")])
+    for tag, value in (("Assets", 900), ("AssetsCurrent", 300), ("LiabilitiesCurrent", 150), ("Liabilities", 500),
+                       ("RetainedEarningsAccumulatedDeficit", 200)):
+        gaap[tag] = usd([fact(None, "2023-03-31", value, "2023-05-01")])
+    quarters = by_end(sec.records(data))
+    q1, q2 = quarters["2023-03-31"]["values"], quarters["2023-06-30"]["values"]
+    assert q1["gross_profit"] == 40 and q2["gross_profit"] == 50  # 100 − 60; doğrudan
+    assert (q1["operating_cash_flow"], q1["free_cash_flow"]) == (12, 8)
+    assert (q2["operating_cash_flow"], q2["free_cash_flow"]) == (18, 13)  # birikimliden: 30−12, (30−9)−(12−4)
+    assert (q1["total_assets"], q1["current_assets"], q1["current_liabilities"], q1["total_liabilities"],
+            q1["retained_earnings"], q1["operating_income"]) == (900, 300, 150, 500, 200, 15)
