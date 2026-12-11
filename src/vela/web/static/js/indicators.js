@@ -79,7 +79,7 @@ const PARAM_LABELS = {
 const PARAM_LABELS_BY_INDICATOR = {
   stochastic: { k: 'K uzunluğu' },
   squeeze: { k: 'Bollinger çarpanı', mult: 'Keltner çarpanı' },
-  coppock: { slow: 'Uzun ROC', fast: 'Kısa ROC', window: 'WMA uzunluğu' }, // 11.12 (G-230)
+  coppock: { long: 'Uzun ROC', short: 'Kısa ROC', window: 'WMA uzunluğu' }, // 11.12 (G-230)
   crsi: { window: 'RSI uzunluğu', streak: 'Seri RSI uzunluğu', rank: 'Sıra penceresi' },
 };
 

@@ -324,6 +324,7 @@ def test_third_indicator_pack_is_in_the_menu_and_draws(app):
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Connors')")
     assert app.problems == []
 
+
 def test_rate_series_opens_as_sub_panel(app):
     """11.12: faiz/enflasyon/reel faiz menüde kendi grubunda; seçilince alt panelde çizilir."""
     import os

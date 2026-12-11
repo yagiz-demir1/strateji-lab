@@ -410,9 +410,9 @@ register(IndicatorDef(
 
 register(IndicatorDef(
     name="coppock",
-    func=lambda prices, slow=14, fast=11, window=10: pd.DataFrame({"coppock": extra.coppock(
-        prices["close"], slow, fast, window)}),
-    param_specs={"slow": _WINDOW(14, 2, 200), "fast": _WINDOW(11, 1, 200), "window": _WINDOW(10, 1, 200)},
+    func=lambda prices, long=14, short=11, window=10: pd.DataFrame({"coppock": extra.coppock(
+        prices["close"], long, short, window)}),
+    param_specs={"long": _WINDOW(14, 1, 200), "short": _WINDOW(11, 1, 200), "window": _WINDOW(10, 1, 200)},
     outputs=["coppock"], display="panel", levels=(0,), title="Coppock eğrisi"))
 
 register(IndicatorDef(

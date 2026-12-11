@@ -452,6 +452,8 @@ def ultimate(high: pd.Series, low: pd.Series, close: pd.Series, short: int = 7, 
     """Ultimate osilatör (0–100): alım baskısının gerçek aralığa oranı; 3 pencerenin 4:2:1 ağırlıklı ortalaması."""
     for window in (short, mid, long):
         _check_window(window)
+    if not short < mid < long:
+        raise ValueError("Ultimate osilatörde kısa < orta < uzun olmalıdır.")
     previous = close.shift(1)
     pressure = close - np.minimum(low, previous)
     span = _true_range(high, low, close)
@@ -506,10 +508,14 @@ def ulcer(close: pd.Series, window: int = 14) -> pd.Series:
     return np.sqrt((drawdown ** 2).rolling(window).mean())
 
 
-def coppock(close: pd.Series, slow: int = 14, fast: int = 11, window: int = 10) -> pd.Series:
-    """Coppock eğrisi: iki değişim oranının (uzun ve kısa ROC) toplamının ağırlıklı hareketli ortalaması."""
-    _check_fast_slow(fast, slow)
-    return wma(roc(close, slow) + roc(close, fast), window)
+def coppock(close: pd.Series, long: int = 14, short: int = 11, window: int = 10) -> pd.Series:
+    """Coppock eğrisi: iki değişim oranının (uzun ve kısa ROC) toplamının ağırlıklı hareketli ortalaması.
+
+    İki ROC toplandığı için sıraları sonucu değiştirmez; sıra şartı yok.
+    """
+    _check_window(long)
+    _check_window(short)
+    return wma(roc(close, long) + roc(close, short), window)
 
 
 def fisher(high: pd.Series, low: pd.Series, window: int = 9) -> pd.DataFrame:
@@ -526,6 +532,7 @@ def fisher(high: pd.Series, low: pd.Series, window: int = 9) -> pd.DataFrame:
     level = fish = 0.0
     for i in range(len(values)):
         if np.isnan(highest[i]) or np.isnan(values[i]):
+            level = fish = 0.0  # boşluktan sonra baştan başlar
             continue
         spread = highest[i] - lowest[i]
         position = (values[i] - lowest[i]) / spread if spread > 0 else 0.5
@@ -600,9 +607,11 @@ def mcginley(close: pd.Series, window: int = 14) -> pd.Series:
     out = np.full(len(values), np.nan)
     previous = np.nan
     for i in range(len(values)):
+        if np.isnan(values[i]):
+            continue  # kapanışı olmayan mumda değer yok; son değer sonraki muma taşınır
         if np.isnan(previous):
             previous = start[i]
-        elif not np.isnan(values[i]) and previous != 0:
+        elif values[i] > 0 and previous > 0:
             previous = previous + (values[i] - previous) / (window * (values[i] / previous) ** 4)
         out[i] = previous
     return pd.Series(out, index=close.index)

@@ -194,6 +194,29 @@ def test_invalid_parameters_are_rejected():
         ppo(close, 26, 12, 9)  # hızlı yavaştan uzun olamaz
     with pytest.raises(ValueError):
         alma(close, 9, 1.5, 6)  # offset 0–1
+    with pytest.raises(ValueError):
+        ultimate(close + 1, close - 1, close, 28, 14, 7)  # kısa < orta < uzun
+
+
+def test_coppock_accepts_rocs_in_any_order():
+    close = _prices()["close"]
+    assert coppock(close, 11, 14, 10).iloc[-1] == pytest.approx(coppock(close, 14, 11, 10).iloc[-1])
+
+
+def test_mcginley_skips_missing_and_zero_closes():
+    result = mcginley(pd.Series([10.0, 10, 10, 10, np.nan, 12, 0.0, 12]), 4)
+    assert np.isnan(result.iloc[4])
+    assert result.iloc[5] == pytest.approx(10 + 2 / (4 * (12 / 10) ** 4))
+    assert np.isfinite(result.iloc[6:]).all()
+
+
+def test_fisher_restarts_after_a_gap():
+    rising = pd.Series(np.arange(1.0, 40.0))
+    gap = rising.copy()
+    gap.iloc[10] = np.nan
+    after = fisher(gap + 0.5, gap - 0.5, 5)["fisher"]
+    fresh = fisher(rising.iloc[11:] + 0.5, rising.iloc[11:] - 0.5, 5)["fisher"]
+    assert after.iloc[11:].to_numpy() == pytest.approx(fresh.to_numpy(), nan_ok=True)
 
 
 def test_new_indicators_work_in_formulas():

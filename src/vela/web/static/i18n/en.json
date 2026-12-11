@@ -1597,7 +1597,11 @@
     "Sıra penceresi": "Rank window",
     "Tetik": "Trigger",
     "Boğa gücü": "Bull power",
-    "Ayı gücü": "Bear power"
+    "Ayı gücü": "Bear power",
+    "fast, slow'dan küçük olmalıdır.": "fast must be smaller than slow.",
+    "Ultimate osilatörde kısa < orta < uzun olmalıdır.": "In the Ultimate oscillator short < middle < long is required.",
+    "offset 0 ile 1 arasında olmalıdır.": "offset must be between 0 and 1.",
+    "sigma 0'dan büyük olmalıdır.": "sigma must be greater than 0."
   },
   "scoped": {
     "#ayarlar-tema": {

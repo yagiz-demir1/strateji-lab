@@ -447,7 +447,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Bitme şartı (test):** (`tests/test_ek_gostergeler_3.py`, `tests/tarayici/test_gostergeler.py`, `tests/js/indicators.test.mjs`)
 - 15 kayıt başlıklı, parametreleri sayı; varsayılan parametreyle son mumda sonlu değer verir; başlıkların İngilizcesi sözlükte
-- Elle hesaplanan örnekler: PPO = yüzde MACD; TRIX düz seride 0; Ultimate kapanış tepede 100, dipte 0; Vortex düzenli yükselişte 1,5/0,5; Chaikin = A/D'nin EMA farkı; Force; Choppiness düz aralıkta 100, trendde 38,2 altı; Ulcer; Coppock; Fisher yükselişte pozitif, tetik bir mum geride; Elder Ray; Connors RSI üç parçası; ALMA ağırlıkları; ZLEMA doğruda gecikmesiz; McGinley ilk değer SMA
+- Elle hesaplanan örnekler: PPO = yüzde MACD; TRIX düz seride 0; Ultimate kapanış tepede 100, dipte 0; Vortex düzenli yükselişte 1,5/0,5; Chaikin = A/D'nin EMA farkı; Force; Choppiness düz aralıkta 100, trendde 38,2 altı; Ulcer; Coppock (ROC sırası serbest); Fisher yükselişte pozitif, tetik bir mum geride, boşluktan sonra baştan; Elder Ray; Connors RSI üç parçası; ALMA ağırlıkları; ZLEMA doğruda gecikmesiz; McGinley ilk değer SMA, boş/0 kapanışta bozulmaz; Ultimate'te kısa < orta < uzun
 - Formülde `crsi(3, 2, 100)`, `zlema(20)`, `vortex(column='vi_plus')` çalışır
 - Geleceğe bakmama testi (`test_no_lookahead.py`) hepsini kendiliğinden kapsar
 - Menüde gruplu; ALMA fiyat üstünde, Connors RSI ayrı panelde çizilir
