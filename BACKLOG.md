@@ -36,7 +36,9 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
-## [ ] G-286: ABD hisseleri için SEC'ten uzun finansal geçmiş
+## [x] G-286: ABD hisseleri için SEC'ten uzun finansal geçmiş
+
+**Yapan:** Claude. **Testler:** `tests/test_sec_financials.py`, `tests/test_fundamentals_pit.py`.
 
 **Hedef:** NYSE/NASDAQ hisselerinde finansal oranlar 2009'dan itibaren, SEC'in gerçek başvuru (filed) tarihiyle hesaplansın.
 

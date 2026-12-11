@@ -1267,3 +1267,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Genel eşitleme: `js/kalici.js` `Storage.prototype.setItem/removeItem`'ı sarar; `vela.` ile başlayan her anahtar tam liste olarak `PUT /api/arayuz-ayarlari`'ye gider. Açılışta eşzamanlı GET (yerel sunucu, ms) eksik anahtarları doldurur; tema ve dil ilk çizimden önce hazır olur.
 - Çakışmada tarayıcıdaki değer kazanır (en yeni odur); dosya sadece eksikleri doldurur. `localStorage.clear()` dosyaya yansımaz (exe'nin silmesiyle aynı görünür).
 - Yeni ayar ekleyen: anahtarı `vela.` ile başlat, değeri metin yap; başka bir şey gerekmez.
+
+## 2026-12-11 · ABD finansal geçmişi SEC'ten, ilk başvurulan rakamla (G-286)
+
+- **Karar:** NYSE/NASDAQ hisselerinde nokta-zamanlı kayıt SEC XBRL companyfacts'ten (`data/sec_financials.py`). Aynı dönemin rakamı sonraki raporlarda karşılaştırma ya da düzeltme olarak yeniden geçer: ilk başvurulan kullanılır. Dönem, kullandığı rakamların ilk başvuru günlerinin en geçinden bir gün sonra görünür (başvuru kapanıştan sonra olabilir).
+- Çeyrek: 3 aylık rakam, yoksa aynı başlangıçlı birikimlilerin farkı (Ç4 = yıl − 9 ay). FAVÖK = esas faaliyet kârı + amortisman; borç = uzun vadeli (kısa ve uzun kısmı) + kısa vadeli borçlanma + ticari senet. Pay sayısı bilançodan, yoksa kapak sayfasındaki ilk sayımdan. Şirket etiket değiştirince (Revenues → RevenueFromContract…) sıradaki etiket.
+- 52/53 haftalık mali yıl: çeyrek numarası bitiş gününden bir hafta geri sayılır (Apple'ın 1 Temmuz'da biten çeyreği Haziran çeyreği).
+- **İletişim bilgisi şart:** SEC iletişim adresi olmayan isteği reddediyor (11.12 ölçüm: e-postasız User-Agent ile 403). `VELA_SEC_KULLANICI` ortamda ya da `anahtarlar.env`'de yoksa SEC'e gidilmez, Yahoo kullanılır.
