@@ -269,6 +269,21 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 
 **Kapsam dışı:** Endeks/sektör/şirket tarayıcısı (ayrı thread), nokta-zamanlı veri (`fundamentals_pit.py`) kendi akışı.
 
+## [x] G-380: Sektör gezgini: ülke → endeks/sektör → şirket (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Piyasa bakışı altında bir ülke seçilip endeksleri (alt endeksleriyle) ve sektörleri görülsün; sektör seçilince şirketler listelensin, satırdan grafik açılsın.
+
+**Bitme şartı (test):** (`tests/test_gezgin.py`, `tests/tarayici/test_sektor_gezgini.py`)
+- Beş ülke (Türkiye, ABD, Almanya, İngiltere, Japonya); ABD = NASDAQ + NYSE; her hisse tek ülkede
+- Endeks üye sayısı ve alt endeks bağı (BIST 30 → BIST 100); üye listesi olmayan ülke endeksi (S&P 500, Dow, Russell) sadece grafik; sektör endeksi (XBANK) sektörün yanında; bilinmeyen yeni endeks etiketi de görünür
+- Endeks seçilince sektörler o endeksin şirketleriyle sayılır; sektör seçilince şirketler; arama; seçim saklanır; satır ve "Grafik" düğmesi grafiği açar
+
+**Dokunulacak dosyalar:** `src/vela/data/explorer.py`, `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{explorer.js,api.js,app.js,pages.js}`, testler.
+
+**Kapsam dışı:** Sektör getirileri / ısı haritası, yeni sembol ya da endeks eklemek.
+
 ## [x] G-370: Nedensellik derin arama altyapısı: geniş aday havuzu, büyük hareket, ayrı şans düzeltmesi (Yağız 11.12)
 
 **Yapan:** Claude. Üç parçalı işin ilki (G-371 sade zincir, G-372 derin arama ekranı).
