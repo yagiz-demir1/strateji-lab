@@ -9,7 +9,10 @@ from typing import Callable
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from vela.engine.risk import RiskRules, apply_trade_rules, halt_on_drawdown, stop_distance
+import numpy as np
+
+from vela.engine.risk import (RiskRules, apply_trade_rules, apply_vol_target, combine_sizes, halt_on_drawdown,
+                             stop_distance, vol_scale)
 
 
 class RiskSettings(BaseModel):
@@ -20,6 +23,8 @@ class RiskSettings(BaseModel):
     stop_pct: float | None = Field(default=None, gt=0, le=99)  # zarar kes: girişten yüzde mesafe
     stop_atr: float | None = Field(default=None, gt=0, le=50)  # zarar kes: ATR (14) katı
     max_drawdown_pct: float | None = Field(default=None, gt=0, le=99)  # bu düşüşte işlem durur
+    vol_target_pct: float | None = Field(default=None, gt=0, le=200)  # oynaklık hedefi (yıllık %), G-333
+    vol_window: int | None = Field(default=None, ge=2, le=250)  # oynaklık penceresi; boşsa 20 mum
 
     @model_validator(mode="after")
     def _check(self):
@@ -28,7 +33,8 @@ class RiskSettings(BaseModel):
 
     def rules(self) -> RiskRules:
         return RiskRules(risk_pct=self.risk_pct, stop_pct=self.stop_pct, stop_atr=self.stop_atr,
-                         max_drawdown_pct=self.max_drawdown_pct)
+                         max_drawdown_pct=self.max_drawdown_pct, vol_target_pct=self.vol_target_pct,
+                         vol_window=self.vol_window or 20)
 
     @property
     def active(self) -> bool:
@@ -36,13 +42,27 @@ class RiskSettings(BaseModel):
 
 
 def sized_positions(frame: pd.DataFrame, positions: pd.Series, settings: RiskSettings) -> tuple[pd.Series, dict]:
-    """Zarar kes ve boyutu uygular. `frame`: stratejinin gördüğü yerel mumlar (ATR ısınması için daha uzun olabilir)."""
+    """Zarar kes ve boyutu uygular. `frame`: stratejinin gördüğü yerel mumlar (ATR ve oynaklık ısınması için daha
+    uzun olabilir). Oynaklık hedefi seçiliyse `avg_size` pozisyondaki günlerin ortalama boyut çarpanıdır."""
     rules = settings.rules()
     distance = stop_distance(frame, rules)
     if distance is None:
-        return positions, {"trades": None, "stops": 0, "avg_size": None}
-    close = frame["close"].astype(float).reindex(positions.index)
-    return apply_trade_rules(close, positions, distance.reindex(positions.index), rules.risk_pct)
+        sized, info = positions, {"trades": None, "stops": 0, "avg_size": None}
+    else:
+        close = frame["close"].astype(float).reindex(positions.index)
+        sized, info = apply_trade_rules(close, positions, distance.reindex(positions.index), rules.risk_pct)
+    if rules.vol_target_pct is None:
+        return sized, info
+    scale = vol_scale(frame["close"], rules.vol_target_pct, rules.vol_window)
+    vol_positions, vol_info = apply_vol_target(positions, scale.reindex(positions.index))
+    sized = vol_positions if distance is None else combine_sizes(sized, vol_positions)
+    raw_v, out_v = positions.to_numpy(dtype=float), sized.to_numpy(dtype=float)
+    held = out_v != 0
+    info = {**info, "rebalances": vol_info["rebalances"],
+            "avg_size": float(np.mean(np.abs(out_v[held] / raw_v[held]))) if held.any() else None}
+    if distance is None:
+        info["trades"] = vol_info["trades"]
+    return sized, info
 
 
 def limit_drawdown(positions, run: Callable, settings: RiskSettings):
@@ -65,6 +85,7 @@ def risk_summary(settings: RiskSettings, info: dict | None, halted: pd.Timestamp
         "trades": info.get("trades"),
         "stops": info.get("stops", 0),
         "avg_size": info.get("avg_size"),
+        "rebalances": info.get("rebalances"),
         "halted": halted.date().isoformat() if halted is not None else None,
         "without": without,
     }
@@ -75,6 +96,10 @@ def risk_notes(settings: RiskSettings, info: dict | None, halted: pd.Timestamp |
     notes = []
     if settings.stop_pct is not None or settings.stop_atr is not None:
         notes.append("Zarar kes günlük kapanışla kontrol edilir; boşluklu düşüşte kayıp seçilen mesafeden büyük olabilir.")
+    if settings.vol_target_pct is not None:
+        notes.append(f"Oynaklık hedefi %{settings.vol_target_pct:g}: boyut = hedef / son {settings.vol_window or 20} "
+                     "mumun yıllık oynaklığı (en çok tam pozisyon). Oynaklık geçmiş fiyatlardan hesaplanır; "
+                     "gelecekteki oynaklık farklı olabilir. Boyut 10 puandan az değişirse güncellenmez.")
     if halted is not None:
         notes.append(f"Azami düşüş sınırı (%{settings.max_drawdown_pct:g}) {halted.date().isoformat()} tarihinde "
                      "aşıldı; o günden sonra işlem yapılmadı.")

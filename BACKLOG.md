@@ -285,6 +285,25 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-333: Oynaklığa göre pozisyon büyüklüğü (oynaklık hedefi) (Yağız 11.12)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Risk penceresinde yıllık oynaklık hedefi seçilir; pozisyon, son 20 mumun oynaklığına göre küçülür. Tek test, toplu test, karşılaştırma ve strateji karmasında çalışır. Sabit risk yüzdesi (işlem başına risk) zaten vardı.
+
+**Bitme şartı (test):**
+- `vol_scale` = min(1, hedef / `hist_vol`), ısınmada NaN; gelecekteki fiyat geçmiş boyutu değiştirmez.
+- `apply_vol_target`: boyut girişte alınır, işlem içinde 10 puan ve üstü farkta güncellenir; ısınmada girilmez.
+- İşlem başına riskle birlikte küçük boyut kullanılır; boş ayar eski sonucu verir.
+- `/api/strategy/test`, `/api/strategy/batch`, `/api/strategy/portfolio` `risk.vol_target_pct`'yi uygular; 0 ve 200 üstü 422.
+- Risk penceresinde alan; sonuçta "Ort. boyut", "Boyut güncelleme" ve not; seçim saklanır.
+
+**Dokunulacak dosyalar:** `src/vela/engine/risk.py`, `src/vela/web/risk_settings.py`, `src/vela/web/static/js/risk.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_oynaklik_hedefi*.py`, `tests/tarayici/test_oynaklik_hedefi_paneli.py`
+
+**Kapsam dışı:** Hesap (portföy) düzeyinde oynaklık hedefi; kaldıraç (boyut 1'i geçmez).
+
+**Örnek girdi → çıktı:** hedef %15, son 20 günün yıllık oynaklığı %30 → pozisyonun 0,5'i.
+
 ## [x] G-206: İleri test karnesinde zincir sayımı zincir karnesiyle aynı (Yağız 11.12)
 
 **Yapan:** Claude. Ajan bu görevi almaz. Önce G-205 bitmeli.

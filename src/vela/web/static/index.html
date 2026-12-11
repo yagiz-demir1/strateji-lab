@@ -206,7 +206,7 @@
               <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
             </label>
             <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi, nakit faizi">Varsayımlar</button>
-            <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, işlem başına risk (pozisyon boyutu), azami düşüş sınırı">🛡 Risk</button>
+            <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, pozisyon boyutu (işlem başına risk, oynaklık hedefi), azami düşüş sınırı">🛡 Risk</button>
           </div>
         </div>
         <button type="button" id="strateji-kaydet" class="dugme" title="Kodu stratejinin adıyla kaydet">Kaydet</button>
@@ -953,11 +953,14 @@
       <label class="ayar-satiri genis">İşlem başına risk (sermayenin %'si)
         <input id="risk-yuzde" type="number" min="0" max="100" step="0.25" placeholder="boş: tam pozisyon">
       </label>
+      <label class="ayar-satiri genis">Oynaklık hedefi (yıllık %)
+        <input id="risk-oynaklik" type="number" min="0" max="200" step="1" placeholder="boş: kapalı">
+      </label>
       <label class="ayar-satiri genis">Azami düşüş sınırı (%)
         <input id="risk-dusus" type="number" min="0" max="99" step="1" placeholder="boş: sınır yok">
       </label>
     </fieldset>
-    <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
+    <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Oynaklık hedefi: pozisyon, son 20 günün yıllık oynaklığına göre küçültülür (ör. hedef %15, hisse %30 → pozisyonun %50'si); boyut 10 puandan fazla değişince güncellenir. İkisi birlikte seçilirse küçük boyut kullanılır. Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte ve strateji karmasında zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
     <p id="risk-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <button type="button" id="risk-temizle" class="dugme">Kuralları kaldır</button>

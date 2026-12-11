@@ -1201,3 +1201,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Mum boyu her mumda o ana kadarki en kısa aralıktan bulunur (sadece geçmiş; hafta sonu/tatil etkilemez). Gün içi grafikte günlük mum sayısı, verinin ilk (çoğu zaman yarım) günü hariç biten günlerin medyanıdır. Neden: bütün serinin medyanı yarım kalan son günle geçmiş değerleri değiştiriyordu (geleceğe bakma).
 - Bilinen sınır: veri cuma akşamı tek saatlik mumla başlarsa ilk mumlar günlük sanılır; VWAP verinin ilk pazartesisinde bir kez gün ortasında sıfırlanabilir. Sonrası etkilenmez.
 - Pivot: istenen dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte haftalık pivot = önceki ayın pivotu). VWAP: dönem mumdan uzun olmalı, değilse bir üst dönem (günlük grafikte "gün" seçilirse hafta, aylıkta yıl). Neden: aksi halde pivot hiç çizilmiyor, VWAP tipik fiyata eşit kalıyordu; kullanıcı hata görmüyordu.
+
+## 2026-12-11 · Oynaklık hedefi: boyut, bant, kaldıraç yok (G-333)
+
+- Boyut = min(1, hedef / tarihsel oynaklık(20)). Oynaklık `hist_vol` ile, sadece o güne kadarki kapanışlardan; pozisyon o günün kapanışında alınır (geleceğe bakmaz). Neden 1 üst sınır: kaldıraç motorda yok (pozisyon −1…1), düşük oynaklıkta boyut büyütülmez.
+- Boyut girişte alınır; işlem sürerken yeni boyut 10 puan ve üstü farklıysa güncellenir. Neden: her gün yeniden boyutlamak küçük farklarda bile maliyet doğurur; işlem başına risk de girişte sabitti.
+- İşlem başına riskle birlikte seçilirse küçük boyut. Neden: çarpım iki kuralın hiçbirine karşılık gelmez.
+- Isınmada (ilk 20 getiri) girilmez: ATR'li zarar kesle aynı davranış.
