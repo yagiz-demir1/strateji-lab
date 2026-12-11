@@ -8,7 +8,7 @@ SETTINGS = {"donem": "label:has(#strateji-donem)", "maliyet": "label:has(#strate
 EXPECTED = {
     "kod": {"donem", "maliyet", "varsayim"}, "sonuc": {"donem", "maliyet", "varsayim"},
     "toplu": {"maliyet", "varsayim"}, "param": {"maliyet", "varsayim"},  # hep geliştirme dönemi
-    "portfoy": {"maliyet", "varsayim"},
+    "portfoy": {"maliyet", "varsayim"}, "faktor": {"maliyet", "varsayim"},
     "kayitli": set(), "bugun": set(), "alarm": set(),  # test yapmaz
 }
 

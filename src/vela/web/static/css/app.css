@@ -752,6 +752,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #portfoy-tablosu tr.portfoy-toplam td { font-weight: 600; border-top: 1px solid var(--kenar); }
 .portfoy-renk { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
 #portfoy-korelasyon { width: auto; align-self: flex-start; }
+.faktor-formu { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; } /* G-390 */
+#faktor-tablosu td.sol, #faktor-tablosu th:first-child { text-align: left; }
+#faktor-tablosu th, #faktor-tablosu td { padding: 5px 8px; }
 #portfoy-korelasyon td.portfoy-korelasyon-hucre { text-align: center; min-width: 48px; }
 .portfoy-grafigi { flex: 0 0 220px; min-height: 220px; border: 1px solid var(--kenar); }
 .portfoy-grafigi[hidden] { display: none; }
@@ -815,6 +818,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .nd-tablo td a { color: var(--vurgu); }
 .nd-reddedilen { margin: 4px 0 8px 18px; padding: 0; }
 .nd-sor { flex: 1 1 320px; min-width: 200px; }
+.nd-gelismis { margin: 8px 0; padding: 4px 0; border-top: 1px solid var(--kenar); }
+.nd-gelismis > summary { cursor: pointer; color: var(--soluk); font-size: 12px; padding: 4px 0; }
+.nd-oneriler { margin: 4px 0 8px 18px; padding: 0; }
 .nd-dongu { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--kenar); }
 .nd-tur { display: block; margin: 12px 0 2px; }
 .nd-ozet-kutu { margin: 8px 0 4px; padding: 6px 10px; border-left: 2px solid var(--kenar); }
