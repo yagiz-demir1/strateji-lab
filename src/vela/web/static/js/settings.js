@@ -170,7 +170,10 @@ async function refreshBackups(select = null) {
     if (request !== backupRequest) return;
     const list = $('ayarlar-yedek-liste');
     list.replaceChildren(...answer.yedekler.map((item) => new Option(backupLabel(item), item.ad)));
-    if (select) list.value = select;
+    if (select) {
+      list.value = select;
+      confirmRestore(false); // açık onay başka yedeğe geçmesin
+    }
     $('ayarlar-yedek-geri').disabled = !answer.yedekler.length;
     $('ayarlar-deger-yedek').textContent = answer.yedekler.length ? `Son: ${moment(answer.yedekler[0].zaman)}` : 'Yedek yok';
     if (!$('ayarlar-yedek-durum').textContent) $('ayarlar-yedek-durum').textContent = `Klasör: ${answer.klasor}`;

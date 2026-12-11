@@ -242,3 +242,39 @@ def test_app_registers_backup_routes():
 
     client = TestClient(create_app(source=lambda *a: None), base_url=BASE)
     assert client.get("/api/yedek").status_code == 200
+
+
+def test_corrupt_current_database_does_not_block_backup_or_restore(user_data):
+    good = backup.create_backup(SETTINGS, results_db=user_data)
+    user_data.write_bytes(b"bozuk veritabani" * 100)  # disk hatası: dosya artık SQLite değil
+    broken = backup.create_backup({}, results_db=user_data)
+    with zipfile.ZipFile(broken) as archive:
+        assert archive.read("veri/sonuclar.sqlite") == user_data.read_bytes()  # olduğu gibi saklandı
+        assert json.loads(archive.read("manifest.json"))["uyarilar"]
+    backup.restore_backup(good.name, results_db=user_data, current_settings={})
+    assert database_rows(user_data) == 3
+
+
+def test_backup_with_broken_database_is_refused_before_anything_changes(user_data):
+    name = bad_zip("bozuk-db.zip", {"veri/stratejiler/x.py": "# x", "veri/sonuclar.sqlite": "sqlite degil"},
+                   {"uygulama": "Vela", "bicim": 1, "icerik": {"stratejiler": 1, "sonuclar.sqlite": 1}})
+    with pytest.raises(backup.BackupError, match="bozuk"):
+        backup.restore_backup(name, results_db=user_data, current_settings={})
+    assert sorted(p.name for p in env_path("VELA_STRATEJI_DIR").iterdir()) == ["kart.json", "ortalama.py"]
+
+
+def test_half_finished_restore_names_the_saved_previous_state(user_data, monkeypatch):
+    path = backup.create_backup(SETTINGS, results_db=user_data)
+
+    def locked(*args):
+        raise PermissionError("dosya başka programda açık")
+    monkeypatch.setattr(backup, "_replace_folder", locked)
+    with pytest.raises(backup.BackupError, match="geri-yukleme-oncesi") as error:
+        backup.restore_backup(path.name, results_db=user_data, current_settings={})
+    assert "yarım kaldı" in str(error.value)
+
+
+def test_too_big_upload_is_refused_by_its_declared_size(user_data, monkeypatch):
+    monkeypatch.setattr(backup, "MAX_UPLOAD_BYTES", 10)
+    client = TestClient(small_app(user_data), base_url=BASE)
+    assert client.post("/api/yedek/yukle?ad=b.zip", content=b"x" * 100, headers=OWN).status_code == 400

@@ -24,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import sqlite3
 import tempfile
 import threading
@@ -74,11 +75,25 @@ class BackupError(ValueError):
     """Yedek dosyası kullanılamıyor (mesaj kullanıcıya gösterilir)."""
 
 
+def _documents() -> Path:
+    """Belgeler klasörü. Windows'ta kabuğa sorulur: OneDrive klasör yedeklemesi Belgeler'i başka yere taşır."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            buffer = ctypes.create_unicode_buffer(260)
+            if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buffer) == 0 and buffer.value:  # CSIDL_PERSONAL
+                return Path(buffer.value)
+        except Exception:
+            pass
+    return Path.home() / "Documents"
+
+
 def backup_dir() -> Path:
     configured = os.environ.get("VELA_YEDEK_DIR")
     if configured:
         return Path(configured)
-    documents = Path.home() / "Documents"
+    documents = _documents()
     return documents / "Vela yedekleri" if documents.is_dir() else Path("veri") / "yedekler"
 
 
@@ -131,6 +146,7 @@ def _create(settings, *, results_db: Path, suffix: str, now: datetime | None) ->
         path = folder / f"vela-yedek-{moment:%Y-%m-%d-%H%M%S}{suffix}-{number}.zip"
         number += 1
     counts: dict[str, int] = {}
+    warnings: list[str] = []
 
     def write(temporary: str) -> None:
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -148,12 +164,16 @@ def _create(settings, *, results_db: Path, suffix: str, now: datetime | None) ->
             if results_db.is_file():
                 with tempfile.TemporaryDirectory() as scratch:
                     copy = Path(scratch) / DATABASE
-                    _copy_database(results_db, copy)
+                    try:
+                        _copy_database(results_db, copy)
+                    except sqlite3.Error as exc:  # bozuk veritabanı: dosya olduğu gibi saklanır, yedek yine alınır
+                        warnings.append(f"Deneme veritabanı okunamadı ({exc}); dosya olduğu gibi yedeklendi.")
+                        copy = results_db
                     archive.write(copy, f"veri/{DATABASE}")
                 counts[DATABASE] = 1
             archive.writestr(SETTINGS_FILE, json.dumps(_settings(settings), ensure_ascii=False, indent=1))
             manifest = {"uygulama": APP, "bicim": FORMAT, "olusturma": moment.isoformat(timespec="seconds"),
-                        "icerik": counts, "ayar_sayisi": len(_settings(settings))}
+                        "icerik": counts, "ayar_sayisi": len(_settings(settings)), "uyarilar": warnings}
             archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=1))
 
     atomic_write_with(path, write)
@@ -232,7 +252,26 @@ def inspect(path: Path) -> tuple[dict, dict[str, list[tuple[str, str]]]]:
         if name not in parts:
             raise BackupError(f"Yedekteki dosya içerik listesinde yok: {info.filename}")
         parts[name].append((info.filename, relative))
+    if parts.get(DATABASE):
+        _check_database(path, parts[DATABASE][0][0])
     return manifest, parts
+
+
+def _check_database(path: Path, entry: str) -> None:
+    """Yedekteki deneme veritabanı sağlam bir SQLite dosyası olmalı (yoksa yarıda kalan geri yükleme olurdu)."""
+    with tempfile.TemporaryDirectory() as scratch, zipfile.ZipFile(path) as archive:
+        copy = Path(scratch) / DATABASE
+        copy.write_bytes(archive.read(entry))
+        try:
+            connection = sqlite3.connect(copy)
+            try:
+                ok = connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            finally:
+                connection.close()
+        except sqlite3.Error:
+            ok = False
+    if not ok:
+        raise BackupError("Yedekteki deneme veritabanı bozuk; bu yedek geri yüklenemez.")
 
 
 def _replace_folder(archive: zipfile.ZipFile, entries: list[tuple[str, str]], folder: Path) -> None:
@@ -257,6 +296,30 @@ def _replace_folder(archive: zipfile.ZipFile, entries: list[tuple[str, str]], fo
             shutil.rmtree(fresh, ignore_errors=True)
 
 
+def _restore_item(archive: zipfile.ZipFile, item: str, entries: list[tuple[str, str]], results_db: Path) -> None:
+    if item == DATABASE:
+        if not entries:
+            return
+        with tempfile.TemporaryDirectory() as scratch:
+            copy = Path(scratch) / DATABASE
+            copy.write_bytes(archive.read(entries[0][0]))
+            results_db.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                _copy_database(copy, results_db)
+            except sqlite3.DatabaseError:  # şimdiki dosya bozuk: SQLite yazamaz, dosya yerine konur
+                data = copy.read_bytes()
+                atomic_write_with(results_db, lambda temporary: Path(temporary).write_bytes(data))
+    elif ITEMS[item][0] == "klasor":
+        _replace_folder(archive, entries, item_path(item))
+    else:
+        target = item_path(item)
+        if entries:
+            data = archive.read(entries[0][0])
+            atomic_write_with(target, lambda temporary: Path(temporary).write_bytes(data))
+        else:
+            target.unlink(missing_ok=True)  # yedek alınırken bu dosya yoktu
+
+
 def restore_backup(name: str, *, results_db, current_settings) -> dict:
     """Yedeği geri yükler. Döner: yedekteki ayarlar, parça sayıları ve önceki durumun yedeğinin adı."""
     with _lock:
@@ -268,25 +331,14 @@ def restore_backup(name: str, *, results_db, current_settings) -> dict:
                 settings = _settings(json.loads(archive.read(SETTINGS_FILE)))
             except (KeyError, ValueError):
                 settings = {}
-            for item, entries in parts.items():
-                if item == DATABASE:
-                    if not entries:
-                        continue
-                    with tempfile.TemporaryDirectory() as scratch:
-                        copy = Path(scratch) / DATABASE
-                        copy.write_bytes(archive.read(entries[0][0]))
-                        target = Path(results_db)
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        _copy_database(copy, target)
-                elif ITEMS[item][0] == "klasor":
-                    _replace_folder(archive, entries, item_path(item))
-                else:
-                    target = item_path(item)
-                    if entries:
-                        data = archive.read(entries[0][0])
-                        atomic_write_with(target, lambda temporary, data=data: Path(temporary).write_bytes(data))
-                    else:
-                        target.unlink(missing_ok=True)  # yedek alınırken bu dosya yoktu
+            # Veritabanı önce (en çok onda hata çıkar); yarıda kalırsa kullanıcıya önceki durumun yedeği söylenir.
+            order = sorted(parts.items(), key=lambda pair: pair[0] != DATABASE)
+            try:
+                for item, entries in order:
+                    _restore_item(archive, item, entries, Path(results_db))
+            except Exception as exc:
+                raise BackupError(f"Geri yükleme yarım kaldı ({exc}). Önceki durum {before.name} olarak saklandı; "
+                                  "onu seçip geri yükleyebilirsin.") from exc
     counts = {item: len(entries) for item, entries in parts.items()}
     return {"ayarlar": settings, "icerik": counts, "onceki": before.name, "olusturma": manifest.get("olusturma")}
 
@@ -347,6 +399,12 @@ def register_backup_routes(app: FastAPI, *, check_own_page: Callable[[Request], 
     @app.post("/api/yedek/yukle")
     async def upload(request: Request, ad: str = Query("")):
         check_own_page(request)
+        try:
+            declared = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            declared = 0
+        if declared > MAX_UPLOAD_BYTES:
+            raise HTTPException(400, "Dosya çok büyük.")
         data = await request.body()
         try:
             path = save_upload(data, ad)
