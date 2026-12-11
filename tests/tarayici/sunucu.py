@@ -217,6 +217,20 @@ def fake_news_refresh(path):
             "company": {"status": "okundu"}}
 
 
+def fake_pit_source(ticker: str, first: bool) -> tuple[dict, list]:
+    """Nokta-zamanlı finansal kaynak (G-285, `fundamentals_pit.load` biçiminde): sahte tablolar, açıklama günü yok.
+
+    Faktör testinde (G-370) hisseler sıralanabilsin diye net kâr sembole göre 0,5–1,5 katıyla çarpılır.
+    """
+    tables = fake_financials_source(ticker)
+    scale = 0.5 + (zlib.crc32(ticker.encode("utf-8")) % 1000) / 1000
+    for key in ("income_annual", "income_quarterly"):
+        if key in tables and "Net Income" in tables[key].index:
+            tables[key] = tables[key].copy()
+            tables[key].loc["Net Income"] *= scale
+    return tables, []
+
+
 # Kağıt işlem kaydının "şimdi"si (07.12): testler değiştirir (takip anı ve kayıt anı); sahte veri 27.11'de biter.
 PAPER_CLOCK = {"now": datetime(2026, 11, 2, 12, 0, tzinfo=UTC)}
 
@@ -232,7 +246,7 @@ class RunningServer:
                          research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
                          paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=fake_causal_factory,
-                         news_refresh=fake_news_refresh)
+                         news_refresh=fake_news_refresh, fundamentals_pit_source=fake_pit_source)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 

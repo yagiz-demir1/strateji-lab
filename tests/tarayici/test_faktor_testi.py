@@ -1,0 +1,56 @@
+"""Faktör testi sekmesi (G-370): listenin hisseleri finansal orana göre sıralanır, en iyi / en kötü N hisse test edilir."""
+
+from test_dil import open_in, turkish_leftovers
+
+
+def open_tab(app):
+    app.open()
+    app.strategy_tab("faktor")
+    app.page.wait_for_function("() => document.querySelectorAll('#faktor-oran option').length >= 9")
+
+
+def run(app, expect="tamam"):
+    app.page.click("#faktor-test-et")
+    app._wait("(state) => document.getElementById('faktor-durum').dataset.durum === state", expect, 120_000,
+              f"Faktör testi '{expect}' durumuna gelmedi")
+
+
+def test_factor_test_ranks_a_list_and_shows_best_worst_list_and_index(app):
+    open_tab(app)
+    bodies = []
+    app.page.on("request", lambda request: bodies.append(request.post_data_json)
+                if request.method == "POST" and request.url.endswith("/api/strategy/factor") else None)
+    assert "Emtia" not in app.page.inner_text("#faktor-liste")  # hisse olmayan liste sunulmaz
+    app.page.select_option("#faktor-liste", "BIST30")
+    app.page.select_option("#faktor-oran", "fk")
+    assert app.page.input_value("#faktor-yon") == "dusuk"  # F/K: düşük olan iyi
+    app.page.select_option("#faktor-oran", "roe")
+    assert app.page.input_value("#faktor-yon") == "yuksek"
+    app.page.fill("#faktor-n", "5")
+    run(app)
+
+    body = bodies[-1]
+    assert body["universe"] == "BIST30" and body["factor"] == "roe" and body["n"] == 5 and body["every"] == "ay"
+    rows = app.page.locator("#faktor-tablosu tbody tr")
+    assert rows.count() == 4  # en iyi, en kötü, eşit ağırlıklı liste, endeks
+    assert "En iyi 5" in rows.nth(0).inner_text() and "XU100.IS" in rows.nth(3).inner_text()
+    summary = app.page.inner_text("#faktor-ozet")
+    assert "En iyi N kazandı" in summary and "Şans olasılığı" in summary
+    assert "Son dengeleme" in app.page.inner_text("#faktor-secilenler")
+    assert app.page.locator("#faktor-notlar .uyari-kutusu").count() >= 1  # üyelik geçmişi uyarısı
+    assert app.page.is_visible("#faktor-grafigi")
+    assert "Geliştirme dönemi" in app.page.inner_text("#faktor-baslik")
+    assert app.problems == []
+
+
+def test_english_factor_tab_shows_no_turkish_text(app):
+    open_in(app, "en")
+    app.strategy_tab("faktor")
+    app.page.wait_for_function("() => document.querySelectorAll('#faktor-oran option').length >= 9")
+    app.page.select_option("#faktor-liste", "BIST30")
+    app.page.select_option("#faktor-oran", "roe")  # sahte fiyatlarda ham kapanış yok: F/K, PD/DD boş
+    app.page.fill("#faktor-n", "5")
+    app.page.click("#faktor-test-et")
+    app.page.wait_for_selector("#faktor-ozet .kart", timeout=120_000)
+    assert turkish_leftovers(app) == []
+    assert app.problems == []

@@ -14,6 +14,7 @@ import { setupStrategyBuilder } from './strategy-builder.js';
 import { setupStatusTab, showStatusTab } from './strategy-status.js';
 import { setupStrategyCompare } from './strategy-compare.js';
 import { setupPortfolioTab, showPortfolioTab } from './strategy-portfolio.js';
+import { setupFactorTab, showFactorTab } from './strategy-factor.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
@@ -106,6 +107,7 @@ const TABS = {
   kod: 'alt-kod', sonuc: 'alt-sonuc', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param',
   bugun: 'alt-bugun', // G-130: bugünkü durum
   portfoy: 'alt-portfoy', // 07.12: portföy testi ve korelasyon
+  faktor: 'alt-faktor', // G-370: finansal orana göre sıralanan hisse portföyü
   alarm: 'alt-alarm', // 10.12 (Yağız): alarmlar ayrı sayfa değil, bu panelde (açılış işi alarms.js'te)
 };
 
@@ -114,7 +116,7 @@ const TABS = {
 const TAB_SETTINGS = {
   kod: ['donem', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'maliyet', 'varsayim', 'karsilastir'],
   toplu: ['maliyet', 'varsayim'], param: ['maliyet', 'varsayim'],
-  kayitli: [], bugun: [], alarm: [], portfoy: ['maliyet', 'varsayim'],
+  kayitli: [], bugun: [], alarm: [], portfoy: ['maliyet', 'varsayim'], faktor: ['maliyet', 'varsayim'],
 };
 
 function showTabSettings(name) {
@@ -128,7 +130,7 @@ function showTabSettings(name) {
 
 // --- Açılır menüler (10.12, Yağız: çubuk sadeleştirildi) ----------------------------
 // "Diğer ▾": seyrek kullanılan sekmeler (Toplu test, Tarama, Strateji karması) ve Karşılaştır; "⚙ Test ayarları ▾": dönem, maliyet, varsayımlar, risk.
-const MENU_TABS = ['toplu', 'param', 'portfoy']; // Alarm ve Durum görünür kalır (G-165: Alarm, Durum'un solunda)
+const MENU_TABS = ['toplu', 'param', 'portfoy', 'faktor']; // Alarm ve Durum görünür kalır (G-165: Alarm, Durum'un solunda)
 const MENUS = [['diger-sekmeler', 'diger-menusu'], ['test-ayarlari', 'test-ayar-menusu']];
 
 function closeMenus(except = null) {
@@ -187,6 +189,7 @@ function showTab(name) {
   if (name === 'param') showSweepTab();
   if (name === 'bugun') showStatusTab();
   if (name === 'portfoy') showPortfolioTab();
+  if (name === 'faktor') showFactorTab();
 }
 
 function setupTabs() {
@@ -715,4 +718,5 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
     getPeriod: () => $('strateji-donem').value, showComparison,
   });
   setupPortfolioTab({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol }); // 07.12
+  setupFactorTab({ getCost: costBps }); // G-370
 }
