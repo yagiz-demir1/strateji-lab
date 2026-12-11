@@ -731,3 +731,9 @@ def test_point_in_time_load_honours_pause(tmp_path, monkeypatch):
     pit._default_source("THYAO.IS", True)
     pit._default_source("GARAN.IS", True)
     assert tries == ["THYAO"] and fundamentals.isyatirim_paused()
+
+def test_isyatirim_retained_earnings_hidden_row():
+    """G-372: birikmiş kâr = geçmiş yıllar kârı (2OCE) + dönem kârı (2OCF), gizli bilanço satırı."""
+    period = dict(industrial(1), **{"2OCE": 30.0, "2OCF": 12.0})
+    raw = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": {(2025, 12): period}}), today=TODAY)
+    assert raw["balance_annual"].loc["Retained Earnings"].tolist() == [42.0]
