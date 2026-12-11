@@ -355,6 +355,20 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Mum ve gösterge renkleri (iki temada da aynı), çizim renkleri.
 
+## [x] G-169: BIST tavan/taban kuralı (Yağız 11.12, altyapı taraması)
+
+**Hedef:** Testte BIST hissesinin günlük ±%10 sınırı hesaba girsin: kapanışı tavanda kilitli günde alım, tabanda kilitli günde satım yapılamasın, işlem ertesi güne kalsın. Gerçek veride (BIST 100, 2000–2026) 20 günlük kırılımda yıllık getiri ortalama −0,7 puan, sert yükseliş takibinde −1,9 puan değişiyor.
+
+**Bitme şartı (test):** (`tests/test_price_limits.py`)
+- Kilitli gün: %9,5 ve üstü değişim + kapanış günün en yükseğinde (tavan) / en düşüğünde (taban); "next_open"da ertesi günün açılışı
+- Engellenen işlem ertesi güne kalır; yön eşleşmiyorsa (tavanda satış) işlem olur
+- Sadece BIST hissesi; endeks, ABD, emtia etkilenmez; sunucu varsayılanı eski davranış
+- Tek test, toplu test, parametre taraması ve portföy özeti kuralı uygular ve not yazar
+
+**Dokunulacak dosyalar:** `src/vela/engine/market_rules.py`, `src/vela/web/{assumptions.py,app.py,batch_api.py,sweep_api.py,portfolio_api.py,portfolio_measure.py}`, `src/vela/web/static/{index.html,js/assumptions.js}`, testler
+
+**Kapsam dışı:** Kağıt işlem (ileri test) ve alarmlar; düzeltilmemiş fiyatla kesin sınır hesabı.
+
 ## [x] G-163: Ayarlar → Saat dilimi ve saat biçimi (Yağız 10.12)
 
 **Hedef:** Takvim ve kayıt zamanlarındaki saatler seçilen saat diliminde (varsayılan: bilgisayarın saati) ve 24/12 saat biçiminde görünsün; seçim saklansın.
