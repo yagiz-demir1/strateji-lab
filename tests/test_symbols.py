@@ -88,7 +88,7 @@ def test_get_symbol():
 
 
 def test_display_name_falls_back_to_symbol():
-    """Ekran adı (G-168, dört kopyanın yerine tek fonksiyon): listedeki ad; listede yoksa sembolün kendisi."""
+    """Ekran adı (G-180, dört kopyanın yerine tek fonksiyon): listedeki ad; listede yoksa sembolün kendisi."""
     assert display_name("THYAO.IS") == "Türk Hava Yolları"
     assert display_name("GEÇERSİZ_TICKER") == "GEÇERSİZ_TICKER"
 

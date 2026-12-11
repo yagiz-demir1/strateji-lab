@@ -129,6 +129,9 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
     def forward_log() -> forward.ForwardLog:
         return forward.ForwardLog(workspace.folder() / forward.FILE)
 
+    def reject_log() -> propose.RejectLog:  # G-168: reddedilen öneriler sonraki istemde gösterilir
+        return propose.RejectLog(workspace.folder() / propose.REJECT_FILE)
+
     def checked_spec(spec: dict, panel: pd.DataFrame) -> dict:
         """Kullanıcının zinciri: bütün sütunlar tabloda olmalı (hisse serbest: açık soru)."""
         allowed = {c for c in panel.columns}
@@ -193,7 +196,7 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         ask = make_ask(body.strong)
         try:
             result = propose.propose(panel, body.request, ask, register(), forward_log(), count=body.count,
-                                     symbols=work.symbols)
+                                     symbols=work.symbols, reject_log=reject_log())
         except HTTPException:
             raise
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur
@@ -241,7 +244,7 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         ask = make_ask(body.strong, body.paid_fallback)
         try:
             result = loop.run_round(panel, body.request, ask, register(), forward_log(), rounds, count=body.count,
-                                    symbols=work.symbols, allow_stocks=body.stocks)
+                                    symbols=work.symbols, allow_stocks=body.stocks, reject_log=reject_log())
         except loop.LimitReached as error:
             raise HTTPException(429, str(error)) from None
         except HTTPException:

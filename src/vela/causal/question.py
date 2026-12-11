@@ -89,7 +89,7 @@ Görev: tek bir zincir ver (listede tek eleman).
 """
 
 
-def translate(panel: pd.DataFrame, question: str, ask: Callable[[str], str], *,
+def translate(panel: pd.DataFrame, question: str, ask: Callable[..., str], *,
               symbols: pd.DataFrame | None = None) -> dict:
     """Soruyu tek zincire çevirir. Döner: {"spec", "mechanism", "stocks", "rejected", "note"}.
 
@@ -100,7 +100,8 @@ def translate(panel: pd.DataFrame, question: str, ask: Callable[[str], str], *,
     guide, stocks = guide_for(panel, question, symbols)
     allowed_stocks = set(stocks)
     others = propose.stock_columns(symbols) - allowed_stocks if symbols is not None else None
-    chains, rejected = propose.parse_chains(ask(build_prompt(question, guide)), guide, stock_columns=others)
+    text = propose.ask_chains(ask, build_prompt(question, guide))
+    chains, rejected = propose.parse_chains(text, guide, stock_columns=others)
     if not chains:
         reasons = "; ".join(str(item["reason"]) for item in rejected) or "cevap boş"
         raise ValueError(f"Soru zincire çevrilemedi: {reasons}")

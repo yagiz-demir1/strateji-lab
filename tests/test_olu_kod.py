@@ -1,4 +1,4 @@
-"""Ölü kod bekçisi (G-168): programın hiçbir yerinden kullanılmayan modül ve fonksiyon kalmasın.
+"""Ölü kod bekçisi (G-180): programın hiçbir yerinden kullanılmayan modül ve fonksiyon kalmasın.
 
 "Kullanılıyor" = adı `src/`, `araclar/`, `.github/` (iş akışları, ajan betikleri), `README.md` ya da `*.bat` içinde
 geçiyor. Sadece testlerin çağırdığı kod ölü sayılır: uygulamaya bir şey katmaz, bakım yükü ve yanlış ipucu olur.
