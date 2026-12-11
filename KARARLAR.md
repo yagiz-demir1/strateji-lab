@@ -1180,6 +1180,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Kullanıcının ve taramanın zincirleri ileri teste kendiliğinden girmez, düğmeyle eklenir (aynı zincir bir kez). Neden: tarama çok aday üretir; hepsini izlemek ailenin düzeltmesini gereksiz ağırlaştırır.
 
 
+## 2026-12-11 · Hız turu: blok özetleriyle hesap; düz örneklem sayılmaz; (G-240, G-242, G-244)
+
+- **Tek test (G-240):** Sharpe farkı testi ve Monte Carlo günleri tek tek kopyalamak yerine blok toplamları/özetleriyle hesaplanır; yöntem, örneklem sayısı ve tohum aynıdır, sonuçlar eski hesapla yuvarlama farkı dışında aynıdır. Neden: "Test et" süresinin 3/4'ü bu yan hesaplardı (600 → ~110 ms) ve Sharpe testi her testte geçici ~260 MB bellek ayırıyordu.
+- **Davranış düzeltmesi:** Sharpe farkı testinde tamamen düz örneklem (bütün günleri aynı getiri, ör. hep nakit) artık kesin olarak sayılmaz. Eski kod bunu `std > 0` ile amaçlıyordu ama yuvarlama gürültüsü (1e-19) yüzünden sayıyor, Sharpe 4e16 çıkıyor ve güven aralığının üst ucu bozuluyordu. Sadece çok az işlem yapan stratejilerde ve kısa dönemlerde p değeri değişebilir.
+- **Tarama (G-244):** Kayan pencere Sharpe'ları toplu; getirisi tanımsız (sermayesi sıfıra inen) aday için eski tek tek hesap kullanılır ki seçim aynı kalsın.
+
 ## 2026-12-11 · Üçüncü gösterge paketi: tanım seçimleri (G-230)
 
 - Connors RSI'ın yüzdelik sırası önceki `rank` getiriden **küçük** olanların yüzdesidir (Connors'un tanımı; TradingView "küçük ya da eşit" sayar, fark sadece eşit getirilerde).
@@ -1193,10 +1199,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - İki olasılık: al-tut'u en az bu kadar pencerede şansla yenme (her pencere yazı-tura, tek yönlü binom; pencereler az olduğu için kaba) ve test günlerinde Sharpe farkı için eşleştirilmiş blok önyükleme p değeri (G-061'in testi, 1000 örnek).
 - Ayrı sekme açılmadı: walk-forward tarama ızgarasının üstünde çalışır; aynı denemeler tekrar sayılmaz.
 
-## 2026-12-11 · Hız turu: blok özetleriyle hesap; düz örneklem sayılmaz; biten görevler arşive (G-240, G-242 … G-244)
 
-- **Tek test (G-240):** Sharpe farkı testi ve Monte Carlo günleri tek tek kopyalamak yerine blok toplamları/özetleriyle hesaplanır; yöntem, örneklem sayısı ve tohum aynıdır, sonuçlar eski hesapla yuvarlama farkı dışında aynıdır. Neden: "Test et" süresinin 3/4'ü bu yan hesaplardı (600 → ~110 ms) ve Sharpe testi her testte geçici ~260 MB bellek ayırıyordu.
-- **Davranış düzeltmesi:** Sharpe farkı testinde tamamen düz örneklem (bütün günleri aynı getiri, ör. hep nakit) artık kesin olarak sayılmaz. Eski kod bunu `std > 0` ile amaçlıyordu ama yuvarlama gürültüsü (1e-19) yüzünden sayıyor, Sharpe 4e16 çıkıyor ve güven aralığının üst ucu bozuluyordu. Sadece çok az işlem yapan stratejilerde ve kısa dönemlerde p değeri değişebilir.
-- **Tarama (G-244):** Kayan pencere Sharpe'ları toplu; getirisi tanımsız (sermayesi sıfıra inen) aday için eski tek tek hesap kullanılır ki seçim aynı kalsın.
-- **Arşiv (G-243):** `BACKLOG.md` kısa tutulur: biten görevler `BACKLOG_ARSIV.md`'nin sonuna taşınır. Neden: her çalışma başında baştan okunan dosya 104 KB olmuştu. Yağız 11.12'de `kur.bat` kurulum yolunun ve bekleyen Gemini ajanı dosyalarının şimdilik kalmasını seçti.
 
+
+## 2026-12-11 · Dönemli göstergelerde mum boyu ve oynaklık yıllıklaştırması (G-232)
+
+- Mum boyu her mumda o ana kadarki en kısa aralıktan bulunur (sadece geçmiş; hafta sonu/tatil etkilemez). Gün içi grafikte günlük mum sayısı, verinin ilk (çoğu zaman yarım) günü hariç biten günlerin medyanıdır. Neden: bütün serinin medyanı yarım kalan son günle geçmiş değerleri değiştiriyordu (geleceğe bakma).
+- Bilinen sınır: veri cuma akşamı tek saatlik mumla başlarsa ilk mumlar günlük sanılır; VWAP verinin ilk pazartesisinde bir kez gün ortasında sıfırlanabilir. Sonrası etkilenmez.
+- Pivot: istenen dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte haftalık pivot = önceki ayın pivotu). VWAP: dönem mumdan uzun olmalı, değilse bir üst dönem (günlük grafikte "gün" seçilirse hafta, aylıkta yıl). Neden: aksi halde pivot hiç çizilmiyor, VWAP tipik fiyata eşit kalıyordu; kullanıcı hata görmüyordu.
