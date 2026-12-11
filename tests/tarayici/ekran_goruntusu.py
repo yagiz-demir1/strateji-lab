@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))  # paket kurulu değilse de çalışsın
 
-from sayfa import PAGE_SIZE, AppPage, launch_browser  # noqa: E402
+from sayfa import GUIDE_SEEN_SCRIPT, PAGE_SIZE, AppPage, launch_browser  # noqa: E402
 from sunucu import RunningServer  # noqa: E402
 
 # Dosya adı → sayfa adresi (# sonrası). Yeni bir ekran eklenince buraya da eklenir.
@@ -39,6 +39,7 @@ def capture(out_dir: Path) -> tuple[list[Path], list[str]]:
         browser = launch_browser(playwright)
         try:
             context = browser.new_context(viewport=PAGE_SIZE, locale="tr-TR", device_scale_factor=1)
+            context.add_init_script(GUIDE_SEEN_SCRIPT)  # G-181: rehber ekranın önünde durmasın
             for name, address in SCREENS.items():
                 # Her ekran yeni sayfada: aynı sayfada sadece # kısmı değişince uygulama yeniden yüklenmez
                 # (01.12: finansallar.png grafiği gösteriyordu).

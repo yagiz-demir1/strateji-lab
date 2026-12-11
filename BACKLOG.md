@@ -285,6 +285,22 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-181: İlk açılış rehberi (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Yeni kullanıcı ilk açılışta 4 adımda Vela'nın ne olduğunu, veriyi, ilk stratejiyi ve ilk testi görsün.
+
+**Bitme şartı (test):** (`tests/tarayici/test_ilk_acilis_rehberi.py`)
+- İlk açılışta rehber görünür ("1 / 4"); ilk adımda "İşlem yapmaz" ve "yatırım tavsiyesi değildir" yazar
+- Adım 2–4 sırayla sembol listesini, "Hazır stratejiler"i ve "Test et"i vurgular; Geri/İleri çalışır; son adımda "Bitir"
+- Bitir, Geç ya da Escape kapatır, vurgu kalmaz; yenilemede rehber tekrar açılmaz
+- Ayarlar → Rehber pencereyi kapatıp rehberi ilk adımdan açar
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/app.js,js/guide.js}`, `tests/tarayici/{conftest.py,sayfa.py,ekran_goruntusu.py,test_ayarlar.py,test_ilk_acilis_rehberi.py}`
+
+**Kapsam dışı:** Örnek veriyle otomatik test çalıştırma; İngilizce metin (G-160 çevirisiyle gelir).
+
 ## [x] G-168: Gemini nedensellik önerisinde geri bildirim ve zorunlu JSON (Yağız 11.12)
 
 **Hedef:** Gemini önceki turlarda neden reddedildiğini, hangi önerinin örneği yetersiz kaldığını ve hangi konuların zaten denendiğini görsün; cevabı JSON şemasıyla istensin. Boşa giden çağrı ve bozuk cevap azalsın.
