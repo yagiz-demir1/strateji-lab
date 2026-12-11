@@ -57,6 +57,35 @@ def to_eodhd(symbol: str) -> str | None:
     return f"{symbol}.US"
 
 
+def _call(path: str, params: dict, token: str | None, get: Get | None):
+    token = token or os.environ.get(KEY_ENV, "")
+    if not token:
+        raise LookupError(f"{KEY_ENV} tanımlı değil")
+    query = urllib.parse.urlencode({"api_token": token, "fmt": "json", **params})
+    try:
+        body = (get or _http_get)(f"https://eodhd.com/api/{path}?{query}")
+    except urllib.error.HTTPError as error:  # mesajda adres (ve anahtar) olmasın
+        raise RuntimeError(f"EODHD {path}: HTTP {error.code}") from None
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"EODHD {path}: bağlantı hatası ({error.reason})") from None
+    return json.loads(body or b"[]")
+
+
+def exchanges_report(codes: Iterable[str], *, token: str | None = None, get: Get | None = None) -> str:
+    """EODHD'nin borsa listesinde aranan kodlar var mı, varsa kaç sembol var (1 + kod başına 1 istek)."""
+    listed = {str(row.get("Code")): row for row in _call("exchanges-list/", {}, token, get)}
+    lines = [f"EODHD borsa sayısı: {len(listed)}"]
+    for code in codes:
+        if code not in listed:
+            lines.append(f"- {code}: listede yok")
+            continue
+        symbols = _call(f"exchange-symbol-list/{urllib.parse.quote(code)}", {}, token, get)
+        stocks = [row for row in symbols if str(row.get("Type", "")).lower() == "common stock"]
+        sample = ", ".join(str(row.get("Code")) for row in stocks[:8])
+        lines.append(f"- {code} ({listed[code].get('Name')}): {len(symbols)} sembol, {len(stocks)} hisse; örnek: {sample}")
+    return "\n".join(lines)
+
+
 def from_eodhd(rows: list[dict]) -> pd.DataFrame:
     """EODHD JSON satırları → düzeltilmiş OHLCV + `raw_close` (tarih sıralı)."""
     columns = ["open", "high", "low", "close", "volume", "raw_close"]
@@ -191,11 +220,16 @@ def report(rows: list[dict]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="EODHD ile Yahoo fiyatlarını aynı günlerde karşılaştırır.")
-    parser.add_argument("semboller", nargs="+", help="Yahoo sembolleri (ör. THYAO.IS AAPL 7203.T)")
+    parser.add_argument("semboller", nargs="*", help="Yahoo sembolleri (ör. THYAO.IS AAPL 7203.T)")
     parser.add_argument("--gun", type=int, default=120,
                         help="kaç takvim günü geriye (ücretsiz plan 1 yıl verir; ilk günü görmek için büyük ver)")
     parser.add_argument("--json", default=None, help="sonuç satırlarının yazılacağı dosya")
+    parser.add_argument("--borsa", nargs="*", default=None,
+                        help="sadece borsa kontrolü: kodlar EODHD listesinde var mı (ör. IS TSE XTKS LSE)")
     args = parser.parse_args(argv)
+    if args.borsa is not None:
+        print(exchanges_report(args.borsa))
+        return 0
     from vela.data.loader import _fetch_yfinance
 
     today = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()

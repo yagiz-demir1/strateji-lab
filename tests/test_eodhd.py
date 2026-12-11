@@ -193,3 +193,17 @@ def test_compare_ignores_duplicate_days():
     b = pd.concat([a, a.iloc[[-1]]])
     row = eodhd.compare(a, b)
     assert row["common"] == len(a) and eodhd.verdict(row) == "uyumlu"
+
+
+def test_exchanges_report_lists_found_and_missing_codes():
+    def get(url):
+        path = urlparse(url).path
+        if path.endswith("exchanges-list/"):
+            return json.dumps([{"Code": "IS", "Name": "Istanbul"}, {"Code": "US", "Name": "USA"}]).encode()
+        assert path.endswith("exchange-symbol-list/IS")
+        return json.dumps([{"Code": "THYAO", "Type": "Common Stock"}, {"Code": "XU100", "Type": "INDEX"}]).encode()
+
+    text = eodhd.exchanges_report(["IS", "TSE"], token="x", get=get)
+    assert "EODHD borsa sayısı: 2" in text
+    assert "- IS (Istanbul): 2 sembol, 1 hisse; örnek: THYAO" in text
+    assert "- TSE: listede yok" in text
