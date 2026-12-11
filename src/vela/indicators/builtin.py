@@ -8,6 +8,7 @@ from vela.indicators.channels import donchian as donchian_fn, keltner as keltner
 from vela.indicators.macd import macd as macd_fn
 from vela.indicators.moving_averages import ema as ema_fn, sma as sma_fn
 from vela.indicators.oscillators import cci as cci_fn, stochastic as stochastic_fn, williams_r as williams_r_fn
+from vela.indicators import relative
 from vela.indicators.registry import IndicatorDef, register
 from vela.indicators.rsi import rsi as rsi_fn
 from vela.indicators.trend import adx as adx_fn, ichimoku as ichimoku_fn
@@ -453,3 +454,14 @@ register(IndicatorDef(
     name="mcginley",
     func=lambda prices, window=14: pd.DataFrame({"mcginley": extra.mcginley(prices["close"], window)}),
     param_specs={"window": _WINDOW(14, 1, 500)}, outputs=["mcginley"], display="fiyat", title="McGinley Dinamik"))
+
+
+# --- 11.12 (Yağız, G-231): endekse göre göreli güç (endeks mumları grafik isteğinde okunur) ---------------
+
+register(IndicatorDef(
+    name="goreli_guc",
+    func=lambda prices, endeks=0, window=50: pd.DataFrame(
+        {"goreli_guc": relative.relative_strength(prices, endeks, window)}),
+    param_specs={"endeks": {"type": "int", "min": 0, "max": max(relative.INDEXES), "step": 1, "default": 0},
+                 "window": _WINDOW(50, 0, 500)},
+    outputs=["goreli_guc"], display="panel", levels=(0,), title="Endekse göre göreli güç (Mansfield)"))
