@@ -93,6 +93,7 @@ from vela.web.custom_indicators_api import (
 )
 from vela.web.batch_api import register_batch_routes
 from vela.web.portfolio_api import register_portfolio_routes
+from vela.web.factor_api import register_factor_routes
 from vela.web.risk_settings import (RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions,
                                    stored_assumptions)
 from vela.web.builder_api import register_builder_routes
@@ -1013,6 +1014,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_sweep_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page)
     register_portfolio_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                               runner=research_runner, prefetch=prefetch_daily)  # 07.12: portföy testi ve korelasyon
+    register_factor_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
+                           prefetch=prefetch_daily)  # G-390: finansal orana göre sıralanan hisse portföyü
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
