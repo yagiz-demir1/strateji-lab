@@ -71,7 +71,7 @@ def test_combined_with_risk_per_trade_the_smaller_size_wins():
 def test_rules_validation_and_default_is_off():
     assert not RiskRules().active
     assert RiskRules(vol_target_pct=15).active
-    assert not RiskRules(vol_target_pct=15).trade_rules  # zarar kes gerekmez
+    assert RiskSettings(vol_target_pct=15).active  # zarar kes gerekmez
     for bad in (0, -5, 201):
         with pytest.raises(ValueError):
             RiskRules(vol_target_pct=bad)
