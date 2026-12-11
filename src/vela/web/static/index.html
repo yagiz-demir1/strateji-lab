@@ -202,13 +202,28 @@
         <div class="kod-kolonu">
           <div class="kod-araclari">
             <div class="menulu-dugme">
-              <button type="button" id="hazir-stratejiler" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Klasik bir stratejiyi editöre yaz">Hazır stratejiler ▾</button>
+              <button type="button" id="hazir-stratejiler" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Klasik bir stratejiyi seç; sayılarını kod yazmadan değiştir">Hazır stratejiler ▾</button>
               <div id="hazir-menusu" class="menu" role="menu"></div>
             </div>
             <button type="button" id="kural-kurucu" class="dugme kucuk-dugme" title="Kod yazmadan, göstergelerden giriş ve çıkış kuralı kur">Kural kurucu…</button>
             <span class="bosluk"></span>
             <span class="soluk-not kod-ipucu">Editöre yazılan kod Ctrl+Z ile geri alınır.</span>
           </div>
+          <form id="sablon-formu" class="sablon-formu" novalidate hidden aria-labelledby="sablon-basligi">
+            <div class="sablon-ust">
+              <strong id="sablon-basligi"></strong>
+              <span class="bosluk"></span>
+              <button type="button" id="sablon-kapat" class="dugme kucuk-dugme" aria-label="Parametre formunu kapat" title="Formu kapat (kod editörde kalır)">×</button>
+            </div>
+            <p id="sablon-aciklama" class="sablon-not"></p>
+            <p id="sablon-zayif" class="sablon-not soluk-not"></p>
+            <div class="sablon-satir">
+              <span id="sablon-parametreleri" class="sablon-parametreleri"></span>
+              <button type="submit" id="sablon-uygula" class="dugme kucuk-dugme" title="Sayıları editördeki koda yaz">Uygula</button>
+              <button type="button" id="sablon-test-et" class="dugme kucuk-dugme birincil" title="Sayıları koda yaz ve test et">▶ Uygula ve test et</button>
+            </div>
+            <p id="sablon-hata" class="pencere-hata" role="alert"></p>
+          </form>
           <textarea id="strateji-kodu" class="kod-alani" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Python stratejisi"></textarea>
         </div>
         <div class="ozet-kolonu">

@@ -199,3 +199,19 @@ def test_english_workshop_pages_show_no_turkish_text(app):
         assert turkish_leftovers(app) == [], name
     assert app.page.inner_text("#sayfa-gecmis") == "Result history"
     assert app.problems == []
+
+
+def test_english_template_menu_and_form(app):
+    """G-200: hazır strateji menüsü ve parametre formu İngilizce."""
+    open_in(app, "en")
+    app.page.click("#hazir-stratejiler")
+    app.page.wait_for_selector('#hazir-menusu [data-hazir="donchian-kirilimi"]')
+    groups = app.page.locator("#hazir-menusu .menu-grup-basligi").all_text_contents()
+    assert groups == ["Trend following", "Mean reversion", "Momentum", "Breakout"]
+    app.page.click('#hazir-menusu [data-hazir="donchian-kirilimi"]')
+    app.page.wait_for_function("() => document.getElementById('sablon-basligi').textContent === 'Donchian breakout (20/10)'")
+    assert app.page.inner_text("#sablon-test-et") == "▶ Apply and test"
+    assert app.page.inner_text("#sablon-zayif").startswith("Weak spot:")
+    leftovers = [t for t in app.page.locator("#sablon-formu label").all_inner_texts() if any(c in TURKISH_LETTERS for c in t)]
+    assert leftovers == []
+    assert app.problems == []
