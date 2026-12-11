@@ -1,4 +1,4 @@
-"""Faktör portföy testi API'si (G-373): endeks üyelerini finansal orana göre sıralayıp en iyi / en kötü N hisse.
+"""Faktör portföy testi API'si (G-390): endeks üyelerini finansal orana göre sıralayıp en iyi / en kötü N hisse.
 
 Fiyatlar ve finansal tablolar sahte (ağa çıkılmaz). Dört banka: ROE'si yüksek olanın fiyatı da hızlı yükselir; böylece
 "en yüksek ROE" portföyü, eşit ağırlıklı listeyi ve "en düşük ROE" portföyünü geçmeli.

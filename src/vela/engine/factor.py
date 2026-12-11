@@ -1,4 +1,4 @@
-"""Faktör portföyü (G-373): endeks üyelerini bir finansal orana göre sırala, en iyi / en kötü N hisseyi eşit ağırlıkla
+"""Faktör portföyü (G-390): endeks üyelerini bir finansal orana göre sırala, en iyi / en kötü N hisseyi eşit ağırlıkla
 tut, dönem başında yeniden dengele.
 
 - Sıralama günü her dönemin (ay, çeyrek, yıl) ilk işlem günüdür. O günün kapanışında bilinen oran kullanılır (oranlar

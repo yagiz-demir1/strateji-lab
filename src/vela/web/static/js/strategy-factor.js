@@ -1,4 +1,4 @@
-// Faktör testi sekmesi (G-373, Yağız 11.12): bir listenin hisseleri finansal orana göre (F/K, PD/DD, ROE …) sıralanır;
+// Faktör testi sekmesi (G-390, Yağız 11.12): bir listenin hisseleri finansal orana göre (F/K, PD/DD, ROE …) sıralanır;
 // en iyi ve en kötü N hisse eşit ağırlıkla tutulur, dönem başında yeniden dengelenir (POST /api/strategy/factor).
 // Sonuç: en iyi N, en kötü N, listenin eşit ağırlıklısı ve piyasa endeksi; dönemlerin kaçında en iyi N kazandı,
 // son dengelemede seçilenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.

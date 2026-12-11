@@ -305,6 +305,8 @@ export async function loadFinancials() {
   const period = state.financialPeriod;
   showFinancialContent(false);
   if ($('finansal-karsilastirma')) $('finansal-karsilastirma').hidden = true;
+  // Başka şirkete geçildiyse eski şirketin karşılaştırma satırları hemen silinir (cevabı beklemeden).
+  if (peers.symbol !== symbol && $('karsilastirma-tablo')) $('karsilastirma-tablo').replaceChildren();
   $('finansal-kaynak').textContent = '';
   updatePeriodButtons();
   // G-360: BIST tabloları İş Yatırım'dan gelir; site yavaş (istek başı ~10 sn). İlk açılışta beklemenin nedeni yazılır.

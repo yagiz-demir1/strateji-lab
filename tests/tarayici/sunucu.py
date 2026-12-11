@@ -220,7 +220,7 @@ def fake_news_refresh(path):
 def fake_pit_source(ticker: str, first: bool) -> tuple[dict, list]:
     """Nokta-zamanlı finansal kaynak (G-285, `fundamentals_pit.load` biçiminde): sahte tablolar, açıklama günü yok.
 
-    Faktör testinde (G-373) hisseler sıralanabilsin diye net kâr sembole göre 0,5–1,5 katıyla çarpılır.
+    Faktör testinde (G-390) hisseler sıralanabilsin diye net kâr sembole göre 0,5–1,5 katıyla çarpılır.
     """
     tables = fake_financials_source(ticker)
     scale = 0.5 + (zlib.crc32(ticker.encode("utf-8")) % 1000) / 1000

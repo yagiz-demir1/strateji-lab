@@ -1305,7 +1305,7 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Bilinen sınır (ölçüldü):** 18 yıllık bulma döneminde %10'luk neden ~130–350 olay verir; her adım olayı kabaca yarılar, 4–5 adımda 30'un altına iner. %2'lik neden (~35 olay) tek adım bile taşımaz. Büyük hareketler oynaklık kümelenmesi yüzünden her sarsıntıdan sonra iki yönde de artar; bu yön bilgisi değildir, G-372'de sonuçta ayrı etiketlenecek.
 - **Gece verisinde makro yok:** vela-veri'deki `hizali.parquet`'te işsizlik/büyüme/güven sütunları henüz yok (uygulamanın yerelde kurduğu tabloda var); havuz tabloda olanı alır.
 
-## 2026-12-11 · Faktör testi: dönem başı sıralama, arada tutma, şans testi (G-373)
+## 2026-12-11 · Faktör testi: dönem başı sıralama, arada tutma, şans testi (G-390)
 
 - **Karar:** Sıralama dönemin (ay, çeyrek, yıl) ilk işlem günü, o günün kapanışında bilinen oranla; işlem aynı kapanışta ("ertesi gün" varsayımında bir gün sonra). Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür (`engine/factor.py`, `run_portfolio` değil): `run_portfolio` ağırlığı her gün sabit tutar, bu bedava günlük dengeleme olurdu. Maliyet sadece dengeleme günündeki alım-satımdan.
 - **Karşılaştırma:** en iyi N, en kötü N, listenin (o gün üye olan) eşit ağırlıklısı ve piyasa endeksi. "Faktör işe yarıyor mu" için en iyi − en kötü farkı ve en iyinin eşit ağırlıklıyı kaç dönemde geçtiği; olasılık yazı-tura (binom, iki yönlü). 24 dönemden azsa not: Yahoo finansalları çoğu hissede 4–5 yıl.

@@ -332,7 +332,7 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 
 **Kapsam dışı:** Hisse düzeyinde derin arama; birden çok nedeni sırayla tarayan toplu iş.
 
-## [x] G-373: Faktör testi: listeyi finansal orana göre sırala, en iyi / en kötü N hisse (Yağız 11.12)
+## [x] G-390: Faktör testi: listeyi finansal orana göre sırala, en iyi / en kötü N hisse (Yağız 11.12)
 
 **Yapan:** Claude. Önce G-284, G-285 bitmeli.
 

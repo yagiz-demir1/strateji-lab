@@ -169,7 +169,7 @@ export const postStrategyCompare = (payload) => sendJson('POST', '/api/strategy/
 // 07.12: portföy testi (birden çok strateji aynı hesapta) ve stratejilerin korelasyonu.
 export const postStrategyPortfolio = (payload) => sendJson('POST', '/api/strategy/portfolio', payload);
 
-// G-373: faktör testi (listeyi finansal orana göre sırala; en iyi / en kötü N hisse).
+// G-390: faktör testi (listeyi finansal orana göre sırala; en iyi / en kötü N hisse).
 export const fetchFactorRatios = () => getJson('/api/factor/ratios');
 export const postStrategyFactor = (payload) => sendJson('POST', '/api/strategy/factor', payload);
 

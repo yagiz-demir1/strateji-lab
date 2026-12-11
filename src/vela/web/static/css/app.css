@@ -752,7 +752,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #portfoy-tablosu tr.portfoy-toplam td { font-weight: 600; border-top: 1px solid var(--kenar); }
 .portfoy-renk { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
 #portfoy-korelasyon { width: auto; align-self: flex-start; }
-.faktor-formu { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; } /* G-373 */
+.faktor-formu { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; } /* G-390 */
 #faktor-tablosu td.sol, #faktor-tablosu th:first-child { text-align: left; }
 #faktor-tablosu th, #faktor-tablosu td { padding: 5px 8px; }
 #portfoy-korelasyon td.portfoy-korelasyon-hucre { text-align: center; min-width: 48px; }
