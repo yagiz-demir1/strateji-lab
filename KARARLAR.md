@@ -1286,6 +1286,14 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Neden S&P 500:** ücretsiz ve günlük geçmiş üyelik sadece burada var. BIST, FTSE, Nikkei, NASDAQ-100, S&P 100 için bulunamadı; Borsa İstanbul sitesi GitHub sunucusundan bağlantıyı kesiyor.
 - **Sınır:** Yahoo batmış ve satın alınmış şirketlerin çoğunun fiyatını tutmuyor; tam düzeltme ücretli veri ister.
 
+## 2026-12-11 · S&P 500 ve DAX geçmiş üyeliği (G-361, G-362)
+
+- **Karar:** Yağız (11.12, kart) "uyarı + S&P 500 ve DAX geçmişi"ni seçti. S&P 500 hazır liste oldu; geçmişi fja05680/sp500'den (1996+), DAX'ınki Wikipedia (de) değişiklik tablosundan (2000+, ad → Yahoo kodu elle eşlendi) `endeks_degisiklikleri.csv`'ye yazıldı (`araclar/gecmis_uyelik.py`, GitHub'ın sunucusunda çalıştırıldı). `membership.HISTORY_START` bu iki listede kaydın başladığı günü söyler; test o günden sonra başlıyorsa genel uyarı yerine fiyatı bulunamayan eski üyelerin sayısı not edilir.
+- **Eski üyeler:** Yahoo'da üye olduğu dönemle çakışan ≥20 günlük fiyatı olanlar (130) katalogda etiketsiz satır. Kodu bugün başka şirkete ait olanlar (GENZ, CCU, EP … 9 tane) elle çıkarıldı: fiyatları yanlış şirketin olurdu. ~600 eski üyenin fiyatı yok (çoğu satın alınan ya da batan); sonuç hâlâ biraz iyimser (ölçümde geçmiş üyelerle %11,6, gerçek fon %9,7).
+- **Kod değişikliği:** geçmiş dosyası FB → META'yı "FB çıktı, META girdi" diye gösterir. Wikipedia'nın "Date added" günü yeni kodun girişinden ≥7 gün önceyse şirket o günden beri yeni koduyla üye sayılır, eski kodun kaydı silinir (28 şirket). Aynı gün birden çok çıkış varsa eski kod bilinemez; kaydı kalır.
+- **Sınır:** fja05680'in son listesi 18.08.2026; sonraki girişler Wikipedia'daki günle, çıkışlar o aralıktaki ilk giriş günüyle (21.09.2026) yazıldı. DAX'ta Yahoo kodu bilinmeyen eski üyeler (Mannesmann, Metro, Schering …) `KOD-YOK:<ad>` koduyla kayıtta: fiyatı bulunamayan eski üye olarak sayılırlar, liste her gün 30/40 şirket. Sembol sayısı arttığı için toplu test ve karma sınırı 230 → 900.
+- **Lisans:** fja05680 MIT; 1996–2019 kısmı A. Clenow'un kitabından (Norgate verisi). Topluluğa açılışta ayrıca bakılmalı.
+
 
 ## 2026-12-11 · Nedensellik derin arama: ayrı aile, koşullu tarama, adım adım doğrulama (G-370)
 
