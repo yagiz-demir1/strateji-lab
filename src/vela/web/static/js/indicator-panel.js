@@ -129,13 +129,16 @@ export async function updateIndicators() {
     const paneIndex = layout.get(ind.id) || 0;
 
     try {
-      if (!ind.data || ind.symbol !== state.symbol || ind.timeframe !== state.timeframe) {
-        const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params, ind.source);
+      if (!ind.data || ind.symbol !== state.symbol || ind.timeframe !== state.timeframe
+          || ind.currency !== state.currency) {
+        const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params, ind.source,
+          state.currency);
         // Kendi göstergelerinde (06.12) çıktı adları ancak kod çalışınca bilinir: cevaptan alınır.
         if (Array.isArray(result.outputs)) ind.def.outputs = result.outputs;
         ind.data = alignToBars(result.series, state.bars.map((bar) => bar.time));
         ind.symbol = state.symbol;
         ind.timeframe = state.timeframe;
+        ind.currency = state.currency;
       }
 
       ind.def.outputs.forEach((col, i) => {
@@ -218,6 +221,10 @@ const GROUPS = [
   // 11.12: dış seriler (o gün bilinen değer; enflasyon yayın gününden itibaren)
   ['Faiz ve enflasyon', ['faiz_try', 'faiz_usd', 'faiz_eur', 'enflasyon_tr', 'enflasyon_us', 'enflasyon_de',
     'enflasyon_uk', 'reel_try', 'reel_usd', 'reel_eur']],
+  // G-352: makro seriler (yayın gününden itibaren; büyüme çeyreklik GSYH'nin yıllık değişimi, güven 100 = ortalama)
+  ['Makro', ['issizlik_tr', 'issizlik_us', 'issizlik_de', 'issizlik_uk', 'buyume_tr', 'buyume_us', 'buyume_de',
+    'buyume_uk', 'is_guveni_tr', 'is_guveni_us', 'is_guveni_de', 'is_guveni_uk', 'tuketici_guveni_tr',
+    'tuketici_guveni_us', 'tuketici_guveni_de', 'tuketici_guveni_uk']],
 ];
 // Arama: harf büyüklüğü ve Türkçe harfler fark etmez ("süper" → supertrend, "Hareketli" → hareketli).
 const FOLD = { ç: 'c', ğ: 'g', ı: 'i', i̇: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
