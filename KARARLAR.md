@@ -1295,7 +1295,17 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Lisans:** fja05680 MIT; 1996–2019 kısmı A. Clenow'un kitabından (Norgate verisi). Topluluğa açılışta ayrıca bakılmalı.
 
 
-## 2026-12-11 · Faktör testi: dönem başı sıralama, arada tutma, şans testi (G-370)
+## 2026-12-11 · Nedensellik derin arama: ayrı aile, koşullu tarama, adım adım doğrulama (G-370)
+
+- **Ayrı aile:** Geniş arama neden başına 13–28 bin aday tarar. Bunlar ana aileye girseydi elle yazılan her zincir düzeltmeden geçemez olurdu. Kayıt satırındaki `family` aileyi ayırır; düzeltme her ailede ayrı. Kayda p ≤ 0,2 olan tarama değerleri tek tek, gerisi sayı olarak yazılır (satır ~80 KB; p > 0,05 zaten geçemez).
+- **Doğrulama da düzeltilir:** 2018 sonrası dönem aramanın bütün finalistleri arasında paylaşılıyor; adlı ailede doğrulama p'leri bütün finalistlerle birlikte Benjamini-Hochberg'den geçer. Her yeni derin arama eski "destekleniyor" hükmünü düşürebilir (`verdict_now`).
+- **Adım adım doğrulama:** Bütün yolun p'si tek güçlü adım sayesinde küçülür; test verisinde araya şansla giren halka bütün yol p'si 10⁻²⁰ iken "destekleniyor" çıkıyordu. Aramayla bulunan zincirde doğrulama p'si = max(bütün yol, her adımın yolda kalanlar arasındaki koşullu p'si). Doğrulama dönemi seçimde kullanılmadığı için adım testleri yansız.
+- **Koşullu tarama:** Eski sektör aramasında 2. adımın olayı önceki düğümün koşulsuz hareketi. Gerçek veride geniş havuzla bu, her nedenin arkasına aynı genel bağı (VIX düştü → Nikkei çıktı) ekledi. Derin aramada sıradaki olay yolun kendisi (neden oldu, adımlar tuttu); adım ancak p < 0,05 ve fark > 0 ise alınır; ışın sırası bütün yolun p'si; son adım 30'dan az olayla ölçülecekse yol orada biter. Eski sektör araması (`conditional=False`) aynen duruyor.
+- **Tam binom:** Büyük hareketlerden oluşan yolun tabanı binde birkaçtır; normal yaklaşımı tek isabeti "imkânsız" gösteriyordu (gerçek veride q = 0,02 ile geçen sahte zincir). Beklenen isabet 5'ten azsa `step.binomial_p`.
+- **Bilinen sınır (ölçüldü):** 18 yıllık bulma döneminde %10'luk neden ~130–350 olay verir; her adım olayı kabaca yarılar, 4–5 adımda 30'un altına iner. %2'lik neden (~35 olay) tek adım bile taşımaz. Büyük hareketler oynaklık kümelenmesi yüzünden her sarsıntıdan sonra iki yönde de artar; bu yön bilgisi değildir, G-372'de sonuçta ayrı etiketlenecek.
+- **Gece verisinde makro yok:** vela-veri'deki `hizali.parquet`'te işsizlik/büyüme/güven sütunları henüz yok (uygulamanın yerelde kurduğu tabloda var); havuz tabloda olanı alır.
+
+## 2026-12-11 · Faktör testi: dönem başı sıralama, arada tutma, şans testi (G-373)
 
 - **Karar:** Sıralama dönemin (ay, çeyrek, yıl) ilk işlem günü, o günün kapanışında bilinen oranla; işlem aynı kapanışta ("ertesi gün" varsayımında bir gün sonra). Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür (`engine/factor.py`, `run_portfolio` değil): `run_portfolio` ağırlığı her gün sabit tutar, bu bedava günlük dengeleme olurdu. Maliyet sadece dengeleme günündeki alım-satımdan.
 - **Karşılaştırma:** en iyi N, en kötü N, listenin (o gün üye olan) eşit ağırlıklısı ve piyasa endeksi. "Faktör işe yarıyor mu" için en iyi − en kötü farkı ve en iyinin eşit ağırlıklıyı kaç dönemde geçtiği; olasılık yazı-tura (binom, iki yönlü). 24 dönemden azsa not: Yahoo finansalları çoğu hissede 4–5 yıl.

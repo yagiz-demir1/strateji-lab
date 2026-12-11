@@ -169,7 +169,7 @@ export const postStrategyCompare = (payload) => sendJson('POST', '/api/strategy/
 // 07.12: portföy testi (birden çok strateji aynı hesapta) ve stratejilerin korelasyonu.
 export const postStrategyPortfolio = (payload) => sendJson('POST', '/api/strategy/portfolio', payload);
 
-// G-370: faktör testi (listeyi finansal orana göre sırala; en iyi / en kötü N hisse).
+// G-373: faktör testi (listeyi finansal orana göre sırala; en iyi / en kötü N hisse).
 export const fetchFactorRatios = () => getJson('/api/factor/ratios');
 export const postStrategyFactor = (payload) => sendJson('POST', '/api/strategy/factor', payload);
 
@@ -254,6 +254,7 @@ export const deleteCustomIndicator = (file) => sendJson('DELETE', `/api/custom-i
 export const tryCustomIndicator = (code, symbol, timeframe) => sendJson('POST', '/api/custom-indicators/try', { code, symbol, timeframe });
 
 // 06.12: piyasa özeti (G-134 hesapları).
+export const fetchExplorer = () => getJson('/api/explorer'); // G-380: sektör gezgini
 export const fetchMarketGroup = (group) => getJson(`/api/market-summary?${new URLSearchParams({ group })}`);
 export const fetchMarketRates = () => getJson('/api/market-summary/rates');
 // G-136: veri sağlığı (refresh: önce eskimiş verileri indir).

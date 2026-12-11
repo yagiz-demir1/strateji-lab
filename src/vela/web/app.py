@@ -8,6 +8,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/indicator`: hesaplanmış gösterge değerleri.
 - `GET /api/financials`: şirketin finansal tabloları ve temel oranları.
 - `GET /api/financials/peers`: aynı pazar ve sektördeki şirketlerle oran karşılaştırması (G-204).
+- `GET /api/explorer`: sektör gezgini; ülkeler, endeksler, sektörler ve şirketler (G-380).
 - `GET /api/events`: grafikteki işaretler için temettü, bölünme ve bilanço tarihleri (07.12).
 - `GET /api/watchlists`: hazır ve kullanıcı izleme listeleri.
 - `PUT /api/watchlists/{ad}`: kullanıcı listesi kaydeder.
@@ -55,6 +56,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import vela.data.chart_currency as chart_currency
+from vela.data.explorer import explorer_tree
 from vela.data.fundamentals import compare_financials, get_financials
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.corporate_actions import get_corporate_actions
@@ -557,6 +559,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         records = load_symbols().to_dict("records")
         return [{field: row[field] for field in SYMBOL_FIELDS} for row in records]
 
+    @app.get("/api/explorer")
+    def explorer() -> dict:
+        """Sektör gezgini (G-380): ülke → endeks/sektör → şirket, sembol listesinden."""
+        return explorer_tree()
+
     @app.get("/api/candles")
     def candles(symbol: str = Query(...), timeframe: str = Query("1d"), currency: str | None = Query(None)) -> dict:
         try:
@@ -995,7 +1002,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_portfolio_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                               runner=research_runner, prefetch=prefetch_daily)  # 07.12: portföy testi ve korelasyon
     register_factor_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
-                           prefetch=prefetch_daily)  # G-370: finansal orana göre sıralanan hisse portföyü
+                           prefetch=prefetch_daily)  # G-373: finansal orana göre sıralanan hisse portföyü
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti

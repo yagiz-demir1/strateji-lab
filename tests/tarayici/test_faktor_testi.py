@@ -1,4 +1,4 @@
-"""Faktör testi sekmesi (G-370): listenin hisseleri finansal orana göre sıralanır, en iyi / en kötü N hisse test edilir."""
+"""Faktör testi sekmesi (G-373): listenin hisseleri finansal orana göre sıralanır, en iyi / en kötü N hisse test edilir."""
 
 from test_dil import open_in, turkish_leftovers
 

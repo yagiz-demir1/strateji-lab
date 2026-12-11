@@ -28,7 +28,7 @@
     <button type="button" id="gostergeler" class="dugme">ƒx Göstergeler</button>
     <div id="gosterge-menusu" class="menu"></div>
   </div>
-  <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler) ve tarayıcı">Piyasa bakışı</button>
+  <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı">Piyasa bakışı</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, yapay zeka araştırması, nedensellik">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
@@ -39,6 +39,7 @@
 <nav id="piyasa-sekmeleri" class="alt-baslik" aria-label="Piyasa bakışı" hidden>
   <span class="kucuk-baslik">Piyasa bakışı</span>
   <button type="button" id="sayfa-piyasa" class="dugme" aria-pressed="false" title="Endeksler, döviz, emtia ve faizler tek ekranda">Genel bakış</button>
+  <button type="button" id="sayfa-gezgin" class="dugme" aria-pressed="false" title="Ülke seç, endeksleri ve sektörleri gör, sektördeki şirketleri listele">Sektör gezgini</button>
   <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false" title="Formül koşuluyla bir listedeki bütün sembolleri tara">Tarayıcı</button>
   <button type="button" id="sayfa-veri-sagligi" class="dugme" aria-pressed="false" title="Bir listedeki sembollerin verisinde eksik gün, eski veri, sıfır fiyat gibi sessiz hataları göster">Veri sağlığı</button>
 </nav>
@@ -608,6 +609,41 @@
     <div id="piyasa-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div id="piyasa-gruplari" class="aday-kolonu"></div>
+</section>
+
+<section id="gezgin" class="arastirma" aria-label="Sektör gezgini" hidden>
+  <div class="arastirma-ust">
+    <div class="arastirma-baslik-satiri">
+      <button type="button" id="gezgin-geri" class="dugme">← Grafik</button>
+      <span class="kucuk-baslik">Sektör gezgini</span>
+      <span id="gezgin-ozet" class="durum-satiri" role="status"></span>
+    </div>
+    <p class="soluk-not">Ülke seç; endeks seçersen sektörler o endeksin şirketleriyle sayılır. Sektör seçince şirketler listelenir; satıra tıklayınca grafiği açılır.</p>
+  </div>
+  <div class="gezgin-govde">
+    <div class="gezgin-kolon">
+      <div class="kucuk-baslik">Ülke</div>
+      <div id="gezgin-ulkeler" class="gezgin-liste" role="listbox" aria-label="Ülke"></div>
+    </div>
+    <div class="gezgin-kolon">
+      <div class="kucuk-baslik">Endeksler</div>
+      <div id="gezgin-endeksler" class="gezgin-liste" role="listbox" aria-label="Endeksler"></div>
+      <div class="kucuk-baslik">Sektörler</div>
+      <div id="gezgin-sektorler" class="gezgin-liste" role="listbox" aria-label="Sektörler"></div>
+    </div>
+    <div class="gezgin-kolon gezgin-sirketler">
+      <div class="gezgin-tablo-ust">
+        <span class="kucuk-baslik">Şirketler</span>
+        <input type="search" id="gezgin-ara" class="kucuk-kontrol" placeholder="Şirket ara" aria-label="Şirket ara">
+      </div>
+      <div class="tablo-cercevesi">
+        <table id="gezgin-tablosu" class="veri-tablosu aday-tablosu gezgin-tablosu">
+          <thead><tr><th>Sembol</th><th>Ad</th><th>Sektör</th><th>Endeksler</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section id="veri-sagligi" class="arastirma" aria-label="Veri sağlığı" hidden>

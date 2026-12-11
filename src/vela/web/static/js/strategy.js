@@ -107,7 +107,7 @@ const TABS = {
   kod: 'alt-kod', sonuc: 'alt-sonuc', kayitli: 'alt-kayitli', toplu: 'alt-toplu', param: 'alt-param',
   bugun: 'alt-bugun', // G-130: bugünkü durum
   portfoy: 'alt-portfoy', // 07.12: portföy testi ve korelasyon
-  faktor: 'alt-faktor', // G-370: finansal orana göre sıralanan hisse portföyü
+  faktor: 'alt-faktor', // G-373: finansal orana göre sıralanan hisse portföyü
   alarm: 'alt-alarm', // 10.12 (Yağız): alarmlar ayrı sayfa değil, bu panelde (açılış işi alarms.js'te)
 };
 
@@ -718,5 +718,5 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
     getPeriod: () => $('strateji-donem').value, showComparison,
   });
   setupPortfolioTab({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol }); // 07.12
-  setupFactorTab({ getCost: costBps }); // G-370
+  setupFactorTab({ getCost: costBps }); // G-373
 }

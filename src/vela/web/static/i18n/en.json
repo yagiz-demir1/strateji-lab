@@ -1827,7 +1827,20 @@
     "İşlemler sıralama gününden bir gün sonraki kapanışta varsayıldı.": "Trades were assumed at the close one day after the ranking day.",
     "Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür; borsadan çıkan hisse son fiyatında bekler ve sonraki dengelemede satılır. Açığa satış ve tavan/taban kuralı yok.": "Between rebalances positions grow with their own prices; a delisted stock waits at its last price and is sold at the next rebalance. No short selling and no price-limit rule.",
     "tavan/taban": "price limits",
-    "tavan/taban yok": "no price limits"
+    "tavan/taban yok": "no price limits",
+    "Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı": "Market view: overview (indices, currencies, commodities, rates), sector explorer and screener",
+    "Sektör gezgini": "Sector explorer",
+    "Ülke seç, endeksleri ve sektörleri gör, sektördeki şirketleri listele": "Pick a country, see its indices and sectors, list the companies in a sector",
+    "Ülke seç; endeks seçersen sektörler o endeksin şirketleriyle sayılır. Sektör seçince şirketler listelenir; satıra tıklayınca grafiği açılır.": "Pick a country; if you pick an index, sectors are counted with that index's companies. Pick a sector to list its companies; click a row to open its chart.",
+    "Sektörler": "Sectors",
+    "Şirketler": "Companies",
+    "Şirket ara": "Search company",
+    "Sektör": "Sector",
+    "Almanya": "Germany",
+    "İngiltere": "UK",
+    "Bu seçimde şirket yok.": "No companies in this selection.",
+    "Dow Jones Sanayi": "Dow Jones Industrial",
+    "Russell 2000 (ABD küçük şirketler)": "Russell 2000 (US small caps)"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2430,6 +2443,8 @@
     "Endeks ({}) karşılaştırması yapılamadı: {}": "Index ({1}) comparison failed: {2}",
     "Endeks ({}) verisi test başlangıcını kapsamıyor; karşılaştırılmadı.": "Index ({1}) data does not cover the test start; not compared.",
     "{} bir endeks listesi değil: üyelik geçmişi yok, bütün dönemde bugünkü liste kullanıldı. Sonradan eklenen başarılı şirketler baştan beri listede olduğu için sonuç yukarı sapabilir (hayatta kalma yanılgısı).": "{1} is not an index list: there is no membership history, today's list was used for the whole period. Successful companies added later are in the list from the start, so the result may be biased upward (survivorship bias).",
-    "{} dönemde en iyi {} ile listenin eşit ağırlıklısı aynı sonucu verdi (aynı hisseler); kazanma sayısına katılmadı.": "In {1} periods the best {2} and the equal-weight list had the same result (same stocks); they were not counted as wins or losses."
+    "{} dönemde en iyi {} ile listenin eşit ağırlıklısı aynı sonucu verdi (aynı hisseler); kazanma sayısına katılmadı.": "In {1} periods the best {2} and the equal-weight list had the same result (same stocks); they were not counted as wins or losses.",
+    "{} şirket": "{1} companies",
+    "Gezgin yüklenemedi: {}": "Explorer could not be loaded: {1}"
   }
 }

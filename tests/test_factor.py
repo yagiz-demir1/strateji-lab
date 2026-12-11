@@ -1,4 +1,4 @@
-"""Faktör portföyü motoru (G-370): sıralama, dönem başı yeniden dengeleme, tutup bekleme, maliyet. Ağ yok."""
+"""Faktör portföyü motoru (G-373): sıralama, dönem başı yeniden dengeleme, tutup bekleme, maliyet. Ağ yok."""
 
 import numpy as np
 import pandas as pd

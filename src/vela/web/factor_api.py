@@ -1,4 +1,4 @@
-"""Faktör portföy testi API'si (G-370, Yağız 11.12): bir listenin hisselerini finansal orana göre sırala, en iyi ve en
+"""Faktör portföy testi API'si (G-373, Yağız 11.12): bir listenin hisselerini finansal orana göre sırala, en iyi ve en
 kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; listenin eşit ağırlıklısı ve piyasa endeksiyle karşılaştır.
 
 `GET /api/factor/ratios`: sıralanabilecek oranlar (`fundamentals_pit.RATIOS`; yeni oran eklenince burada da görünür).
