@@ -621,3 +621,12 @@ def test_bist_yahoo_fallback_is_kept_only_one_day(tmp_path, monkeypatch):
     monkeypatch.setattr(fundamentals, "_isyatirim_down_until", 0.0)
     fundamentals.get_financials("THYAO.IS", cache_dir=tmp_path)
     assert yahoo.calls == 2
+
+def test_isyatirim_current_items_hidden_rows_for_point_in_time():
+    """G-371: dönen varlık (1A) ve kısa vadeli yükümlülük (2A) bilançoya gizli satır olarak gelir; ekran kalemleri aynı."""
+    period = dict(industrial(1), **{"1A": 180.0})
+    raw = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": {(2025, 12): period}}), today=TODAY)
+    balance = raw["balance_annual"]
+    assert balance.loc["Current Assets"].tolist() == [180.0]
+    assert balance.loc["Current Liabilities"].tolist() == [100.0]
+    assert "current_assets" not in fundamentals.YAHOO_NAMES  # Finansallar sekmesinde satır yok

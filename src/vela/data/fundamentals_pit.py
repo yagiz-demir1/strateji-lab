@@ -38,15 +38,22 @@ from vela.data.filenames import safe_stem
 # Dönem kalemleri → kaynak tablo satırları (Yahoo adları; İş Yatırım tabloları da bu adlarla gelir).
 ROWS = {
     "revenue": ("income", ["Total Revenue"]),
+    "gross_profit": ("income", ["Gross Profit"]),
     "net_income": ("income", ["Net Income", "Net Income Common Stockholders"]),
     "ebitda": ("income", ["EBITDA", "Normalized EBITDA"]),
     "equity": ("balance", ["Stockholders Equity", "Common Stock Equity"]),
     "total_debt": ("balance", ["Total Debt"]),
     "cash": ("balance", ["Cash And Cash Equivalents"]),
+    "total_assets": ("balance", ["Total Assets"]),
+    "current_assets": ("balance", ["Current Assets"]),
+    "current_liabilities": ("balance", ["Current Liabilities"]),
+    "free_cash_flow": ("cashflow", ["Free Cash Flow"]),
     "shares": ("balance", [fundamentals.SHARES_ROW, "Share Issued"]),
 }
-FLOWS = ("revenue", "net_income", "ebitda")
-BALANCES = ("equity", "total_debt", "cash", "shares")
+FLOWS = ("revenue", "net_income", "ebitda", "gross_profit", "free_cash_flow")
+BALANCES = ("equity", "total_debt", "cash", "shares", "total_assets", "current_assets", "current_liabilities")
+# Kalem listesi değişince sürüm artar: eski önbellek yeni kalemler için baştan (uzun geçmişle) indirilir.
+ROWS_VERSION = 2
 
 # Formülde kullanılan oranlar: ad → (Türkçe başlık, birim). Sütun adı `fin_<ad>`.
 RATIOS = {
@@ -59,6 +66,12 @@ RATIOS = {
     "borc_ozk": ("Borç / özkaynak", "kat"),
     "satis_buyume": ("Satış büyümesi (yıllık)", "%"),
     "kar_buyume": ("Net kâr büyümesi (yıllık)", "%"),
+    # G-371
+    "roa": ("Aktif kârlılığı (ROA)", "%"),
+    "brut_marj": ("Brüt kâr marjı", "%"),
+    "fcf_verim": ("Serbest nakit akışı verimi", "%"),
+    "peg": ("PEG (F/K / kâr büyümesi)", "kat"),
+    "cari_oran": ("Cari oran (dönen varlık / kısa vadeli borç)", "kat"),
 }
 COLUMN_PREFIX = "fin_"
 COLUMNS = [COLUMN_PREFIX + name for name in RATIOS]
@@ -126,7 +139,7 @@ def records_from_tables(symbol: str, raw: dict[str, Any], earnings: list[date] |
     out = []
     for kind, suffix in (("Q", "quarterly"), ("A", "annual")):
         frames = {}
-        for table in ("income", "balance"):
+        for table in ("income", "balance", "cashflow"):
             frame = raw.get(f"{table}_{suffix}")
             if isinstance(frame, pd.DataFrame) and not frame.empty:
                 frame = frame.copy()
@@ -196,13 +209,14 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
             cached = json.loads(path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             cached = None
+    old_rows = cached is not None and cached.get("rows", 1) != ROWS_VERSION  # yeni kalemler eksik
     if cached is not None:
         age = datetime.now() - datetime.fromtimestamp(path.stat().st_mtime)
-        if not refresh or age < timedelta(days=max_age_days):
+        if not refresh or (age < timedelta(days=max_age_days) and not old_rows):
             return cached
     if not refresh:
         return {"symbol": symbol, "records": [], "source": None, "updated": None}
-    long_done = bool(cached and cached.get("full"))
+    long_done = bool(cached and cached.get("full")) and not old_rows
     try:
         raw, earnings = (source or _default_source)(symbol, not long_done)
     except Exception:
@@ -218,7 +232,7 @@ def load(symbol: str, cache_dir: str | Path | None = None, source: Callable | No
     records = merge_records(new, old) if full and not long_done and old else merge_records(old, new)
     info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
     result = {"symbol": symbol, "records": records, "source": raw.get("source", "Yahoo"),
-              "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done,
+              "updated": datetime.now().isoformat(timespec="seconds"), "full": full or long_done, "rows": ROWS_VERSION,
               "currency": {"price": info.get("currency"), "financial": info.get("financialCurrency")}}
     cache_dir.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
@@ -317,6 +331,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
         else:
             mcap = np.full(len(rows), np.nan)
         ni, revenue, ebitda = flows.get("net_income"), flows.get("revenue"), flows.get("ebitda")
+        gross, fcf, growth = flows.get("gross_profit"), flows.get("free_cash_flow"), state["growth"]["net_income"]
         equity, debt, cash = balance.get("equity"), balance.get("total_debt"), balance.get("cash")
         net_debt = (debt or 0.0) - (cash or 0.0) if debt is not None else math.nan
         values = {
@@ -329,6 +344,13 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: float | None
             "borc_ozk": _positive(debt, equity) if debt is not None else np.nan,
             "satis_buyume": state["growth"]["revenue"] if state["growth"]["revenue"] is not None else np.nan,
             "kar_buyume": state["growth"]["net_income"] if state["growth"]["net_income"] is not None else np.nan,
+            "roa": _positive(ni, balance.get("total_assets")) * 100 if ni is not None else np.nan,
+            "brut_marj": _positive(gross, revenue) * 100 if gross is not None else np.nan,
+            "fcf_verim": fcf / mcap * 100 if fcf is not None else np.nan,
+            "peg": (mcap / ni / growth if ni and ni > 0 and growth is not None and growth > 0
+                    else np.nan),
+            "cari_oran": _positive(balance.get("current_assets"), balance.get("current_liabilities"))
+            if balance.get("current_assets") is not None else np.nan,
         }
         for name, value in values.items():
             out.iloc[rows, out.columns.get_loc(COLUMN_PREFIX + name)] = value
