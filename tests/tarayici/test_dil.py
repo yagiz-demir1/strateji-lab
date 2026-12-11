@@ -316,6 +316,10 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")
     app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
     assert turkish_leftovers(app) == []
+    app.page.click("#nd-oto")  # G-371: sade zincir sonucu da çevrilir
+    app.page.wait_for_function("() => document.querySelector('#nd-oto-sonuc').textContent.includes('candidates screened')")
+    assert turkish_leftovers(app) == []
+    app.page.click("#nd-gelismis > summary")
     steps = app.page.locator("#nd-adimlar .nd-adim")
     steps.nth(0).locator(".nd-sutun").select_option(ENERJI)
     steps.nth(0).locator(".nd-yon").select_option("down")

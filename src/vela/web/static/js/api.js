@@ -269,6 +269,7 @@ export const buildCausalTable = () => sendJson('POST', '/api/causal/build');
 export const fetchCausalColumns = (stocks = false) => getJson(`/api/causal/columns?stocks=${stocks}`);
 export const testCausalChain = (spec, label) => sendJson('POST', '/api/causal/chain', { spec, label });
 export const searchCausal = (body) => sendJson('POST', '/api/causal/search', body);
+export const autoCausalChain = (body) => sendJson('POST', '/api/causal/auto', body); // G-371: sade zincir
 export const proposeCausal = (request, count, strong = false) => sendJson('POST', '/api/causal/propose', { request, count, strong });
 export const explainCausalResult = (result, strong = false) => sendJson('POST', '/api/causal/explain', { result, strong });
 export const runCausalLoopRound = (body) => sendJson('POST', '/api/causal/loop', body);
