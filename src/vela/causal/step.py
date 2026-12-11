@@ -58,8 +58,13 @@ def event(panel: pd.DataFrame, column: str, *, direction: str = "down", quantile
 
 
 def outcome(panel: pd.DataFrame, symbol: str, *, lag: tuple[int, int] = (1, 1), direction: str = "up",
-            threshold: float = 0.0, market: str | None = None) -> pd.Series:
+            threshold: float = 0.0, market: str | None = None, tail: float | None = None,
+            window: int = 252) -> pd.Series:
     """D günü için: D+a−1 kapanışından D+b kapanışına getiri `direction` yönde `threshold`'u geçti mi.
+
+    `tail` (G-370, büyük hareket): verilirse sabit eşik yerine serinin kendi geçmişi ölçüdür: aynı uzunluktaki
+    pencere hareketi, D gününe kadar **bitmiş** son `window` hareketin en uç `tail` diliminde mi (ör. 0,1: en büyük
+    %10). Eşik D'den sonraki veriyi okumaz. Hareket ayrıca gerçekten o yönde olmalı (seyrek değişen seride eşik 0 olur).
 
     `symbol` bir sembol ("THYAO.IS" → `close:THYAO.IS`) ya da tam sütun adı olabilir. Kapanışta getiri (oran),
     dış seride (`faiz:`, `enflasyon:`, `reel:`) aynı penceredeki fark ölçülür (G-141: zincir düğümü dış seri olabilir).
@@ -89,7 +94,16 @@ def outcome(panel: pd.DataFrame, symbol: str, *, lag: tuple[int, int] = (1, 1), 
             raise ValueError("Endeksten arındırma sadece kapanış sütunlarında (oran ile fark toplanamaz)")
         ret = ret - window_change(market)
     hit = ret > threshold if direction == "up" else ret < -threshold
-    result = hit.astype("float64").where(ret.notna())
+    known = ret.notna()
+    if tail is not None:
+        if not 0 < tail <= 0.5:
+            raise ValueError("tail 0 ile 0,5 arasında olmalı")
+        finished = ret.shift(end).dropna()  # D'de biten pencerenin hareketi: D günü bilinir
+        q = 1 - tail if direction == "up" else tail
+        edge = finished.rolling(window, min_periods=window).quantile(q).reindex(ret.index)
+        hit &= ret >= edge if direction == "up" else ret <= edge
+        known &= edge.notna()
+    result = hit.astype("float64").where(known)
     result.attrs["span"] = end
     return result.rename(symbol)
 
@@ -101,6 +115,23 @@ def wilson(hits: int, n: int, z: float = 1.959964) -> tuple[float, float]:
     centre = (p + z * z / (2 * n)) / (1 + z * z / n)
     half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
     return (max(0.0, centre - half), min(1.0, centre + half))
+
+
+SMALL_EXPECTED = 5  # beklenen isabet (ya da ıska) bundan azsa normal yaklaşımı yerine tam binom
+
+
+def binomial_p(hits: int, n: int, base: float) -> float:
+    """Çift yönlü tam binom p-değeri: 2 × min(P(X ≥ hits), P(X ≤ hits)), en çok 1 (G-370).
+
+    Nadir sonuçta (büyük hareketlerden oluşan yol: taban binde bir) normal yaklaşımı tek isabeti bile "imkânsız"
+    gösterir; beklenen isabet küçükken bu kullanılır."""
+    if n <= 0 or not 0 < base < 1:
+        return 1.0
+    k = np.arange(n + 1)
+    log_fact = np.concatenate([[0.0], np.cumsum(np.log(np.arange(1, n + 1)))])
+    pmf = np.exp(log_fact[n] - log_fact[k] - log_fact[n - k] + k * math.log(base) + (n - k) * math.log1p(-base))
+    hits = min(max(int(hits), 0), n)
+    return float(min(1.0, 2 * min(pmf[hits:].sum(), pmf[:hits + 1].sum())))
 
 
 def _spaced(positions: np.ndarray, spacing: int) -> np.ndarray:
@@ -187,7 +218,7 @@ def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutat
 
     `p_value`: dairesel kaydırma testi (kümelenmeyi hesaba katar; en küçük 1/(permutations+1)). `p_analytic`: normal
     yaklaşımı, varyansı kümelenme katsayısıyla (`design_effect`, G-147) büyütülmüş (hızlı, çözünürlüğü sınırsız; FDR bunu
-    kullanır). `permutations=0`: p_value = p_analytic (tarama).
+    kullanır); beklenen isabet 5'ten azsa tam binom (`binomial_p`, G-370). `permutations=0`: p_value = p_analytic (tarama).
     """
     spacing = int(spacing or out.attrs.get("span", 1))
     frame = pd.concat([ev.rename("e"), out.rename("o")], axis=1).dropna()
@@ -205,7 +236,10 @@ def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutat
         # küçük p veremez; ikisi birlikte raporlanır.
         # G-147: varyans kümelenme katsayısıyla büyütülür (kalıcı sonuç + kümelenen olay sahte bağ üretmesin)
         spread = math.sqrt(base * (1 - base) * inflation / n) if 0 < base < 1 else 0.0
-        if spread:
+        if spread and min(base, 1 - base) * n / inflation < SMALL_EXPECTED:
+            # G-370: beklenen isabet az; tam binom, kümelenme için etkin örnekle (n / D, isabet / D)
+            p_analytic = binomial_p(round(hits / inflation), max(1, math.ceil(n / inflation)), base)
+        elif spread:
             p_analytic = math.erfc(abs(p_cond - base) / spread / math.sqrt(2))
         else:
             p_analytic = 1.0  # sonuç hep aynı (taban 0 ya da 1): fark yok, kanıt da yok

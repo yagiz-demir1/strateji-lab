@@ -137,3 +137,83 @@ def test_user_list_has_no_membership_rule(client, tmp_path, monkeypatch):
     assert result["rows"][0]["total_return"] == pytest.approx(close.iloc[-1] / close.iloc[0] - 1, rel=1e-9)
     assert not any("hayatta kalma" in note for note in result["notes"])
     assert result.get("survivorship") is None
+
+
+# --- G-361/G-362: S&P 500 ve DAX geçmiş üyeliği --------------------------------------------------------------
+
+
+def test_lists_with_loaded_history_need_no_bias_note_after_history_start(tmp_path):
+    path = write_events(tmp_path / "e.csv", [])
+    assert "SP500" in membership.INDEX_TAGS
+    assert membership.survivorship_note("SP500", pd.Timestamp("2005-01-03"), path=path) is None
+    assert membership.survivorship_note("DAX40", pd.Timestamp("2005-01-03"), path=path) is None
+    note = membership.survivorship_note("DAX40", pd.Timestamp("1995-01-02"), path=path)
+    assert "2000-01-01" in note and "hayatta kalma" in note  # geçmişten önce başlayan test yine uyarılır
+    assert "2026-12-07" in membership.survivorship_note("BIST30", pd.Timestamp("2005-01-03"), path=path)
+
+
+def test_former_members_since_and_missing_note(tmp_path):
+    path = write_events(tmp_path / "e.csv", [
+        "1998-03-02,SP500,GONE1,cikis",
+        "2012-05-01,SP500,GONE2,cikis",
+        "2012-05-01,SP500,NEW,giris",
+    ])
+    assert membership.former_members("SP500", path=path) == ["GONE1", "GONE2"]
+    assert membership.former_members("SP500", path=path, since=pd.Timestamp("2010-01-04", tz="America/New_York")) == ["GONE2"]
+    note = membership.missing_former_note("SP500", ["GONE2"])
+    assert "1 eski üyenin fiyatı bulunamadı (GONE2)" in note and "iyimser" in note
+    assert membership.missing_former_note("SP500", []) is None
+    assert membership.missing_former_note("BIST30", ["X.IS"]) is None  # geçmişi yüklenmemiş liste: ilk not yeter
+
+
+def _count(index: str, day: str, events, catalog) -> int:
+    current = {row.symbol for row in catalog.itertuples() if index in list(row.indices)}
+    symbols = set(events[events["index"] == index]["symbol"]) | current
+    dates = pd.DatetimeIndex([day])
+    return sum(bool(membership.member_mask(index, s, dates, current=s in current, events=events).iloc[0])
+               for s in symbols)
+
+
+def test_repository_history_rebuilds_plausible_member_counts():
+    """Geçmiş kayıtlarla her tarihte endeks büyüklüğü makul (S&P 500 ~500; DAX 2021-09-20'den önce 30, sonra 40).
+    DAX'ta Yahoo kodu bilinmeyen eski üyeler (ör. Mannesmann) "KOD-YOK:<ad>" koduyla sayılır."""
+    from vela.data.symbols import load_symbols
+
+    events, catalog = membership.load_events(), load_symbols()
+    for day in ("1996-06-03", "2008-06-02", "2020-06-01", "2026-12-10"):
+        assert 480 <= _count("SP500", day, events, catalog) <= 510, day
+    for day, low, high in (("2000-01-03", 30, 30), ("2005-06-01", 30, 30), ("2015-06-01", 30, 30),
+                           ("2021-06-01", 30, 30), ("2022-06-01", 40, 40), ("2026-12-10", 40, 40)):
+        assert low <= _count("DAX40", day, events, catalog) <= high, day
+
+
+def test_batch_on_list_with_loaded_history_notes_only_missing_former_members(tmp_path, monkeypatch):
+    """G-362: DAX geçmişi 2000'den beri yüklü; 2016'da başlayan testte genel uyarı yok, fiyatı olmayan eski üye
+    sayıyla not edilir; katalogdaki eski üye (DWNI.DE) üye olduğu günlerle teste girer."""
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
+    events = write_events(tmp_path / "e.csv", [
+        "2017-01-02,DAX40,DWNI.DE,cikis",
+        "2019-06-03,DAX40,YOKAG.DE,cikis",   # fiyatı (katalog satırı) yok
+        "2005-06-01,DAX40,ESKI.DE,cikis",    # testten önce çıkmış: sayılmaz
+    ])
+    monkeypatch.setenv("VELA_UYELIK_DOSYASI", str(events))
+    app = create_app(source=lambda ticker, start, end: frame(ticker), store_root=tmp_path / "depo",
+                     results_db=tmp_path / "sonuc.sqlite")
+    client = TestClient(app, base_url=BASE)
+    result = client.post("/api/strategy/batch", json={"code": ALWAYS, "universe": "DAX40", "cost_bps": 0},
+                         headers=OWN).json()
+    rows = {row["symbol"]: row for row in result["rows"]}
+    assert "DWNI.DE" in rows
+    close = frame("DWNI.DE")["close"].loc[:"2017-01-02"]
+    assert rows["DWNI.DE"]["total_return"] == pytest.approx(close.iloc[-1] / close.iloc[0] - 1, rel=1e-9)
+    assert not any("üyelik geçmişi" in note for note in result["notes"])
+    assert "1 eski üyenin fiyatı bulunamadı (YOKAG.DE)" in result["survivorship"]
+
+
+
+def test_renamed_company_is_a_member_under_its_new_code():
+    """G-362: FB → META (2022) kod değişikliği; META 2013'ten beri üye sayılır, FB eski üye sayılmaz."""
+    events = membership.load_events()
+    dates = pd.DatetimeIndex(["2015-01-02", "2023-01-03"])
+    assert membership.member_mask("SP500", "META", dates, current=True, events=events).tolist() == [True, True]
+    assert "FB" not in membership.former_members("SP500", events=events)
