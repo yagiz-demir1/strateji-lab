@@ -630,3 +630,10 @@ def test_isyatirim_current_items_hidden_rows_for_point_in_time():
     assert balance.loc["Current Assets"].tolist() == [180.0]
     assert balance.loc["Current Liabilities"].tolist() == [100.0]
     assert "current_assets" not in fundamentals.YAHOO_NAMES  # Finansallar sekmesinde satır yok
+
+
+def test_isyatirim_retained_earnings_hidden_row():
+    """G-372: birikmiş kâr = geçmiş yıllar kârı (2OCE) + dönem kârı (2OCF), gizli bilanço satırı."""
+    period = dict(industrial(1), **{"2OCE": 30.0, "2OCF": 12.0})
+    raw = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": {(2025, 12): period}}), today=TODAY)
+    assert raw["balance_annual"].loc["Retained Earnings"].tolist() == [42.0]

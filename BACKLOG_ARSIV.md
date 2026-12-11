@@ -4389,3 +4389,16 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 - Dosya en çok 12 saatte bir indirilir; anahtar yoksa istek yok; hata sonrası 1 saat denenmez
 - Dosyadaki sembolde İş Yatırım ve Yahoo'ya hiç gidilmez
 - Önbellek Yahoo'dan (kısa) geldiyse gece kaydı öne geçer
+
+## [x] G-372: Piotroski F ve Altman Z skorları formülde ve taramada (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** `piotroski() >= 7`, `altman_z() < 1.81` gibi kurallar; her gün o gün açıklanmış dönemlerden (geleceğe bakmadan).
+
+**Bitme şartı (test):** (`tests/test_fundamentals_pit.py`, `tests/test_fundamentals.py`)
+- Elle hesaplanmış 9 puan; kötüleşen yılda 1 puan; önceki yıl yoksa ya da kalem eksikse (banka) boş
+- Elle hesaplanmış Altman Z; açıklanmadan önce boş
+- Esas faaliyet kârı, işletme nakit akışı, toplam yükümlülük, birikmiş kâr tablolardan okunur (İş Yatırım: 2OCE + 2OCF)
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/fundamentals.py`, `src/vela/indicators/fundamental_ratios.py`, `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, testler.

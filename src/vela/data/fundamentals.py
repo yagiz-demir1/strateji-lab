@@ -99,6 +99,7 @@ ISYATIRIM_ITEMS: dict[str, dict[str, Any]] = {
         "shares": ["2OA"],  # ödenmiş sermaye (TL); BIST'te pay başına nominal 1 TL → pay sayısı
         "current_assets": ["1A"],  # dönen varlıklar (G-371, ekranda yok; cari oran için)
         "current_liabilities": ["2A"],  # kısa vadeli yükümlülükler
+        "retained_earnings": ["2OCE", "2OCF"],  # geçmiş yıllar + dönem kârı (G-372, Altman Z)
     },
     "banka": {  # UFRS banka biçimi (GARAN, ISCTR)
         "revenue": ["3CE"],  # toplam faaliyet gelirleri
@@ -131,7 +132,7 @@ TABLE_OF = {key: table for table, items in ITEMS.items() for key, _, _ in items}
 SHARES_ROW = "Ordinary Shares Number"  # Yahoo bilançosundaki pay sayısı satırı
 # Ekranda gösterilmeyen, sadece nokta-zamanlı oranlar için yazılan bilanço satırları (İş Yatırım anahtarı → Yahoo adı)
 HIDDEN_BALANCE = {"shares": SHARES_ROW, "current_assets": "Current Assets",  # G-371
-                  "current_liabilities": "Current Liabilities"}
+                  "current_liabilities": "Current Liabilities", "retained_earnings": "Retained Earnings"}
 
 
 def _diff(a: float | None, b: float | None) -> float | None:

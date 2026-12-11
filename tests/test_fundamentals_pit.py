@@ -328,3 +328,55 @@ def test_old_cache_without_new_items_is_downloaded_again_with_long_history(tmp_p
     assert fresh["records"][0]["values"]["gross_profit"] == 4.0 and fresh["rows"] == pit.ROWS_VERSION
     pit.load("THYAO.IS", cache_dir=tmp_path, source=source)
     assert calls == [True]  # sonra önbellekten
+
+
+# ---------- G-372: Piotroski F ve Altman Z ----------
+
+def annual(end, available, **values):
+    return record(end, "A", available, **values)
+
+
+GOOD_YEAR = dict(net_income=10.0, operating_cash_flow=15.0, revenue=100.0, gross_profit=40.0, total_assets=200.0,
+                 total_debt=40.0, current_assets=80.0, current_liabilities=40.0, shares=100.0, equity=120.0,
+                 operating_income=14.0, total_liabilities=80.0, retained_earnings=50.0, cash=10.0, ebitda=20.0)
+
+
+def test_piotroski_all_nine_points_by_hand():
+    weak = dict(GOOD_YEAR, net_income=5.0, revenue=90.0, gross_profit=30.0, total_debt=50.0, current_assets=60.0,
+                shares=100.0)
+    records = [annual("2023-12-31", "2024-04-30", **weak), annual("2024-12-31", "2025-04-30", **GOOD_YEAR)]
+    out = pit.on_bars(records, daily_prices())
+    assert out.loc[pd.Timestamp("2025-05-02"), "fin_piotroski"] == 9.0
+    # ilk yıl: karşılaştıracak önceki yıl yok → boş
+    assert np.isnan(out.loc[pd.Timestamp("2024-05-02"), "fin_piotroski"])
+
+
+def test_piotroski_counts_failures_and_needs_every_item():
+    worse = dict(GOOD_YEAR, net_income=-5.0, operating_cash_flow=-1.0, shares=120.0)
+    records = [annual("2023-12-31", "2024-04-30", **GOOD_YEAR), annual("2024-12-31", "2025-04-30", **worse)]
+    row = pit.on_bars(records, daily_prices()).loc[pd.Timestamp("2025-05-02")]
+    # sadece OCF > net kâr (−1 > −5) puan alır; borç, cari, marj ve devir aynı kaldığı için iyileşme sayılmaz → 1
+    assert row["fin_piotroski"] == 1.0
+    bank = [annual("2023-12-31", "2024-04-30", **dict(GOOD_YEAR, current_assets=None)),
+            annual("2024-12-31", "2025-04-30", **dict(GOOD_YEAR, current_assets=None))]
+    assert np.isnan(pit.on_bars(bank, daily_prices()).loc[pd.Timestamp("2025-05-02"), "fin_piotroski"])
+
+
+def test_altman_z_by_hand_and_no_lookahead():
+    records = [annual("2024-12-31", "2025-04-30", **GOOD_YEAR)]
+    out = pit.on_bars(records, daily_prices())
+    # piyasa değeri 10 × 100 = 1000
+    expected = 1.2 * 40 / 200 + 1.4 * 50 / 200 + 3.3 * 14 / 200 + 0.6 * 1000 / 80 + 1.0 * 100 / 200
+    assert out.loc[pd.Timestamp("2025-05-02"), "fin_altman_z"] == pytest.approx(expected)
+    assert np.isnan(out.loc[pd.Timestamp("2025-04-29"), "fin_altman_z"])  # açıklanmadan önce boş
+
+
+def test_score_items_are_read_from_tables():
+    column = pd.Timestamp("2025-12-31")
+    raw = {"income_annual": pd.DataFrame({column: [12.0]}, index=["Operating Income"]),
+           "balance_annual": pd.DataFrame({column: [70.0, 30.0]},
+                                          index=["Total Liabilities Net Minority Interest", "Retained Earnings"]),
+           "cashflow_annual": pd.DataFrame({column: [9.0]}, index=["Operating Cash Flow"])}
+    values = pit.records_from_tables("AAPL", raw)[0]["values"]
+    assert (values["operating_income"], values["total_liabilities"], values["retained_earnings"],
+            values["operating_cash_flow"]) == (12.0, 70.0, 30.0, 9.0)

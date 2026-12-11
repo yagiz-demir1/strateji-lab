@@ -21,6 +21,9 @@ def _make(name: str):
     return compute
 
 
+# Skorların bilinen eşikleri (G-372): Piotroski ≤2 zayıf, ≥8 güçlü; Altman Z <1,81 sıkıntı, >2,99 güvenli bölge.
+SCORE_LEVELS = {"piotroski": (2, 8), "altman_z": (1.81, 2.99)}
+
 for _name, (_title, _unit) in RATIOS.items():
     register(IndicatorDef(name=_name, func=_make(_name), param_specs={}, outputs=[_name], display="panel",
-                          levels=(0,) if _unit == "%" else (), title=_title))
+                          levels=SCORE_LEVELS.get(_name, (0,) if _unit == "%" else ()), title=_title))
