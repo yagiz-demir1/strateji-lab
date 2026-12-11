@@ -223,7 +223,7 @@ def usd_window(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     if trimmed.empty:
         raise ValueError(f"{symbol}: kur verisi ({fx_symbol}) {first.date().isoformat()} tarihinde başlıyor; "
                          f"bu tarihten sonra fiyat yok, {target}'ye çevrilemez.")
-    trimmed.attrs = dict(prices.attrs)
+    trimmed.attrs = {**prices.attrs, "kur_sembolu": fx_symbol}  # dönemi kısaltan kur (toplu test notu)
     note = (f"{target} ölçümü {first.date().isoformat()} tarihinde başladı: kur verisi ({fx_symbol}) o gün başlıyor, "
             f"önceki {len(prices) - len(trimmed)} gün çevrilemez.")
     return trimmed, note

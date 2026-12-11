@@ -26,8 +26,8 @@ from vela.research.evaluate import evaluate_candidate, portfolio_weights
 from vela.results.db import count_trials, log_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.web.assumptions import (FX_SYMBOLS, Assumptions, allowed_positions, cost_note, effective_cost,
-                                  limited_positions, measure_currency, measured, portfolio_cost, symbol_currency, usd_window)
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
+                                  limited_positions, measure_currency, measured, portfolio_cost, usd_window)
 from vela.web.history_api import remember
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
 from vela.web.real_returns import inflation_between, real_return
@@ -213,9 +213,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             if limit_note:
                 locked.append(symbol)
             if window_note:
-                local = symbol_currency(symbol)
-                late_fx.append((FX_SYMBOLS[local if local in FX_SYMBOLS else body.assumptions.currency][0],
-                                window.index[0]))
+                late_fx.append((window.attrs["kur_sembolu"], window.index[0]))
                 development[symbol], positions[symbol] = window, summary_series.loc[window.index]
             measured_frames[symbol] = development[symbol].assign(close=close)
             notes += [f"{symbol}: {text}" for text in symbol_notes if "açılış fiyatı yoktu" in text]
