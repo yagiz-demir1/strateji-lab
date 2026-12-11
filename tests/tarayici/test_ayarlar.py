@@ -41,7 +41,7 @@ def test_settings_button_opens_and_closes_empty_window(app):
     assert app.page.inner_text("#ayarlar-baslik") == "Ayarlar"
     # Satır satır liste (Yağız 10.12); Çıkış tarayıcıda yok
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Tema", "Dil", "Saat", "Veri", "Hakkında"]
+    assert rows == ["Tema", "Dil", "Saat", "Veri", "Hata kaydı", "Hakkında"]  # G-185: Hata kaydı satırı
     open_section(app, "veri")
     assert app.page.inner_text("#ayarlar-baslik") == "Veri"
     assert app.page.is_hidden("#ayarlar-liste")
@@ -185,3 +185,27 @@ def test_theme_light_dark_and_system_apply_to_page_and_chart(app):
     assert app.page.evaluate("() => document.documentElement.dataset.tema") == "acik"  # saklanır
     app.page.evaluate("() => localStorage.removeItem('vela.tema')")
     assert app.problems == []
+
+
+def test_page_error_is_recorded_and_shown_in_error_log(app):
+    """G-185: sayfadaki yakalanmamış hata bu bilgisayardaki hata kayda yazılır; Ayarlar → Hata kaydı'nda görünür."""
+    app.open()
+    app.page.click("#ayarlar")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-deger-hatalar').innerText === 'Kayıt yok'")
+    app.page.click("#ayarlar-kapat")
+    with app.page.expect_response(lambda r: r.url.endswith("/api/hatalar") and r.request.method == "POST") as sent:
+        app.page.evaluate("() => { setTimeout(() => { throw new Error('deneme hatası 185'); }); }")
+    assert sent.value.status == 200
+    app.page.click("#ayarlar")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-deger-hatalar').innerText === '1 kayıt'")
+    open_section(app, "hatalar")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-hata-metin').innerText.includes('deneme hatası 185')")
+    text = app.page.inner_text("#ayarlar-hata-metin")
+    assert "[arayüz]" in text and "Error: deneme hatası 185" in text
+    assert "1 kayıt" in app.page.inner_text("#ayarlar-hata-durum")
+    app.page.click("#ayarlar-hata-temizle")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-hata-durum').innerText.includes('boş')")
+    assert app.page.is_hidden("#ayarlar-hata-metin")
+    assert app.page.is_disabled("#ayarlar-hata-kopyala")
+    # Beklenen tek sorun bizim attığımız hata
+    assert [p for p in app.problems if "deneme hatası 185" not in p] == []
