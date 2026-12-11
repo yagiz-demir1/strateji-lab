@@ -42,7 +42,7 @@ def test_patient_fetch_retries_then_answers(monkeypatch):
         if len(tries) == 1:
             raise TimeoutError("yavaş")
         if len(tries) == 2:
-            raise http.client.IncompleteRead(b"yarım", 10)
+            raise http.client.IncompleteRead(b"half", 10)
         return Answer()
 
     monkeypatch.setattr(gece.urllib.request, "urlopen", urlopen)
