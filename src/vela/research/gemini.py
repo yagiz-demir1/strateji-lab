@@ -22,6 +22,9 @@ DEFAULT_PAID_MODEL = "gemini-3.8-flash"
 # Güçlü model (G-153, Yağız 10.12): sadece ücretli anahtarla; `VELA_GUCLU_MODEL` ile değişir. Ücretsiz kotası yok.
 DEFAULT_STRONG_MODEL = "gemini-3.1-pro-preview"
 BILLING_WORDS = ("billing", "prepay", "credit")
+# 400 cevabında bunlar geçerse hata JSON modundandır (G-168); geçersiz anahtar gibi öteki 400'ler hemen hata verir.
+JSON_WORDS = ("responsejsonschema", "responsemimetype", "response_json_schema", "response_mime_type",
+              "response_schema", "responseschema")
 MAX_ATTEMPTS = 8
 RETRY_WAIT = 5.0
 REQUEST_TIMEOUT = 180
@@ -170,6 +173,7 @@ class GeminiProposer:
             if keys.get("paid") and paid_fallback:  # G-155: döngüde varsayılan kapalı
                 self._routes.append((paid_model or DEFAULT_PAID_MODEL, keys["paid"], True))
         self._route = 0
+        self._no_json: set[str] = set()  # G-168: JSON şemasını reddeden modeller (düz istemle çalışır)
         self._opener = opener
         self._sleep = sleep
         self.usage = {"paid_requests": 0}
@@ -191,16 +195,20 @@ class GeminiProposer:
             raise QuotaExhausted("Gemini'nin günlük ücretsiz kotası doldu ve ücretli anahtar yok; araştırma "
                                  "yarın devam edebilir.")
 
-    def _generate(self, prompt: str) -> str:
-        payload = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                              "generationConfig": {"temperature": 0.9,
-                                                   # Pro sınıfı modelde düşünme de bu sınıra sayılır (G-153)
-                                                   "maxOutputTokens": 32768 if self._strong else 8192}}
-                             ).encode("utf-8")
+    def _payload(self, prompt: str, schema: dict | None, model: str) -> bytes:
+        # Gemini 3 için önerilen sıcaklık varsayılan 1,0'dır (G-168): `temperature` gönderilmez.
+        config = {"maxOutputTokens": 32768 if self._strong else 8192}  # Pro'da düşünme de bu sınıra sayılır (G-153)
+        if schema is not None and model not in self._no_json:
+            config.update({"responseMimeType": "application/json", "responseJsonSchema": schema})
+        return json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                           "generationConfig": config}).encode("utf-8")
+
+    def _generate(self, prompt: str, schema: dict | None = None) -> str:
         for _ in range(MAX_ATTEMPTS):
             if self._route >= len(self._routes):
                 raise QuotaExhausted("Kullanılabilir Gemini modeli kalmadı.")
             model, key, paid = self._routes[self._route]
+            payload = self._payload(prompt, schema, model)
             request = urllib.request.Request(API_URL.format(model=model), data=payload,
                                              headers={"Content-Type": "application/json", "x-goog-api-key": key})
             label = f"{model} (ücretli)" if paid else model
@@ -224,6 +232,10 @@ class GeminiProposer:
                     continue
                 if error.code in (400, 402, 403) and any(word in detail.lower() for word in BILLING_WORDS):
                     raise QuotaExhausted("Ücretli Gemini kredisi bitti; araştırma durdu.") from None
+                if (error.code == 400 and schema is not None and model not in self._no_json
+                        and any(word in detail.lower() for word in JSON_WORDS)):
+                    self._no_json.add(model)  # model ya da API JSON şemasını kabul etmedi: düz istemle tekrar
+                    continue
                 if error.code >= 500:
                     self._sleep(RETRY_WAIT)
                     continue
@@ -233,9 +245,11 @@ class GeminiProposer:
                 continue
         raise ModelError("Gemini birkaç denemede cevap vermedi; bağlantıyı kontrol et.")
 
-    def ask(self, prompt: str) -> str:
-        """İstemi gönderir, cevap metnini döndürür (nedensellik önerisi, G-144); kota ve yeniden deneme aynı."""
-        return self._generate(prompt)
+    def ask(self, prompt: str, schema: dict | None = None) -> str:
+        """İstemi gönderir, cevap metnini döndürür (nedensellik önerisi, G-144); kota ve yeniden deneme aynı.
+
+        `schema` verilirse cevap JSON modunda o şemaya göre istenir (G-168); model reddederse düz istem."""
+        return self._generate(prompt, schema)
 
     def propose(self, request: str, history: list[dict], count: int) -> list[str]:
         return extract_codes(self._generate(build_prompt(request, history, count, self.conditions)))

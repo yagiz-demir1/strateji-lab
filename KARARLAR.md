@@ -1100,3 +1100,20 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Yağız (kart) salt okunur GitHub anahtarını seçti: `VELA_VERI_ANAHTARI` (`anahtarlar.env` ya da ortam), sadece `vela-veri` içeriğini okuma izni. Anahtar yoksa uygulama KAP/NSM'yi kendisi okur.
 - **Neden:** arşiv saatlik ve boşluksuz; doğrudan okuma sadece düğmeye basılan anları (KAP son 2 gün) kapsar. Veri gizli kalır (Yağız, 08.12).
 - **Kural:** arşiv satırı kendi `first_seen_utc`'siyle eklenir, ileri tarihli satır atılır (ileriye bakma yok); arşiv önce eklenir ki bu bilgisayarda henüz olmayan başlıkta arşivin erken zamanı kalsın (var olan satır değişmez). KAP/NSM en fazla 30 dakikada bir sorgulanır (KAP sık sorguyu engelliyor).
+
+## 2026-12-11 · Gemini: JSON şeması, sıcaklık varsayılan (G-168)
+
+- Zincir önerisi ve soru çevirisi `responseMimeType: application/json` + `responseJsonSchema` ile istenir; model ya da API 400 verirse o istemci için JSON modu kapanır ve düz istemle tekrar denenir. Neden: bozuk cevap ve ret azalır; yeni model adlarında kırılmaz.
+- `temperature` gönderilmez (önceden 0,9). Neden: Google, Gemini 3 modellerinde varsayılan 1,0'ı öneriyor; düşük değer döngüye girme ve kalite kaybı yapabiliyor (ai.google.dev, Gemini 3 belgesi).
+- Model doğrulama/ileri test sonucunu yine görmez; yeni gördükleri sadece ret nedenleri, n < 30 işareti ve konu sayıları.
+
+## 2026-12-11 · BIST tavan/taban: kilitli günde işlem ertesi güne kalır (G-169)
+
+- **Karar:** BIST hisselerinde kapanış %9,5 ve üstü yükselmiş ve günün en yükseğindeyse alım, %9,5 ve üstü düşmüş ve günün en düşüğündeyse satım o gün yapılmaz; pozisyon önceki hâlinde kalır, ertesi gün hedefe yeniden gidilir. "next_open"da aynı kural işlemin yapılacağı açılışa uygulanır. Risk kurallarından sonra uygulanır (zarar kes satışı da tabanda dolmaz). Ekranın varsayılanı açık, sunucunun varsayılanı eski davranış.
+- **Neden:** Gerçek veride (BIST 100, 2000–2026) günlük değişimler %9,5–10'da yığılıyor (sınır); tavan kapanışı günlerin %0,55'i, 2020–2023'te %1–2,3'ü. Motor bunu bilmeyince sert yükselişi kovalayan stratejiler gerçekte dolmayan alımlarla iyi görünüyordu: yıllık getiri 20 günlük kırılımda ortalama −0,7 puan, sert yükseliş takibinde −1,9 puan (en kötü sembolde −25) değişti; 50/200 ortalama kesişiminde etki yok.
+- **Sınır:** Fiyatlar düzeltilmiş olduğu için sınır tam %10 değil, %9,5 eşiği kullanılır; temettü günlerinde sapabilir. Tavanda kısmi dolum ve seans içi sınır dokunuşları modellenmez. Portföy hesabı "ertesi gün açılışı"nda ertesi kapanıştan dolduğu için kilidi ertesi kapanışa bakar. Tek testte düşüş durdurmasının satışı da kurala uyar; toplu/karma portföy düşüş durdurmasında uygulanmaz. Kağıt işlem ve alarmlar kapsam dışı.
+
+## 2026-12-11 · Toplu Yahoo indirmesi yapılmadı; zamanlanmış işler dış saatle başlar
+
+- **Bulgu:** yfinance 1.8 `download([çok sembol])` her sembol için ayrı istek atıyor (iş parçacığıyla); istek sayısı azalmaz, program zaten 6 işçiyle aynı anda indiriyor. İstek sayısını gerçekten azaltan yol vela-veri'nin hazır dosyası (uygulamaya token gerekir; sunucu adımına bırakıldı).
+- **Bulgu:** GitHub zamanlayıcısı vela'daki 10 dakikalık tetikleyiciyi de atlıyor (10.12'de ~23 saatte 1 çalışma). Yağız'a dış zamanlayıcı (cron-job.org → `veri-tetik.yml` `workflow_dispatch`, sadece vela'da Actions izinli ayrı token) kurulumu verildi; kod değişmedi.
