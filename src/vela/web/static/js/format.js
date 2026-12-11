@@ -1,10 +1,11 @@
 // Sayı ve fiyat biçimleri (G-075). Arayüzde sayılar Türkçe yazılır: 1.234,50 ve %0,41.
+import { locale } from './i18n.js';
 
 const formatters = new Map();
 
 function numberFormat(decimals) {
   if (!formatters.has(decimals)) {
-    formatters.set(decimals, new Intl.NumberFormat('tr-TR', {
+    formatters.set(decimals, new Intl.NumberFormat(locale(), {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
     }));
@@ -32,13 +33,18 @@ export function formatChange(prevClose, close, decimals = 2) {
   const diff = close - prevClose;
   const sign = diff < 0 ? '-' : '+';
   const pct = Math.abs(diff / prevClose) * 100;
-  return `${sign}${formatPrice(Math.abs(diff), decimals)} (${sign}%${formatPrice(pct, 2)})`;
+  return `${sign}${formatPrice(Math.abs(diff), decimals)} (${sign}${withPercent(formatPrice(pct, 2))})`;
+}
+
+/** Yüzde işareti dilin yerinde: "12,3" → "%12,3" (Türkçe), "12.3" → "12.3%" (İngilizce). */
+export function withPercent(text) {
+  return locale() === 'tr-TR' ? `%${text}` : `${text}%`;
 }
 
 /** Hacim kısa yazılır: 12.400 → "12,4 B", 12.400.000 → "12,4 Mn", 3,2 milyar → "3,2 Mr". */
 export function formatVolume(value) {
   if (!isNumber(value)) return '–';
-  const units = [[1e9, 'Mr'], [1e6, 'Mn'], [1e3, 'B']];
+  const units = locale() === 'tr-TR' ? [[1e9, 'Mr'], [1e6, 'Mn'], [1e3, 'B']] : [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
   for (const [size, unit] of units) {
     if (Math.abs(value) >= size) return `${numberFormat(1).format(value / size)} ${unit}`;
   }
@@ -64,9 +70,9 @@ export function legendParts(bar, prevClose, decimals = 2) {
 
 // --- Sayfa modüllerinin ortak biçimleri (G-110): strateji testi ve toplu test aynı fonksiyonları kullanır ---
 
-const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const decimalFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const dayFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+const percentFormat = new Intl.NumberFormat(locale(), { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const decimalFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dayFormat = new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
 /** Değer yok mu: null, undefined ya da NaN (0 eksik değildir). */
 export function isMissing(value) {

@@ -22,7 +22,7 @@ import {
   fibExtensionLevels, fibChannelLines, fibTimeZones, fibFanPrices, volumeProfile,
 } from './drawing-geometry.js';
 import { fetchDrawings, saveDrawings } from './api.js';
-import { t } from './i18n.js';
+import { t, locale } from './i18n.js';
 
 const TOLERANCE = 6;
 const DRAG_THRESHOLD = 3;
@@ -79,9 +79,9 @@ export function dashPattern(style, width) {
   return [];
 }
 
-const ratioFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 });
-const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const volumeFormat = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 });
+const ratioFormat = new Intl.NumberFormat(locale(), { maximumFractionDigits: 3 });
+const percentFormat = new Intl.NumberFormat(locale(), { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const volumeFormat = new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 });
 const measureContext = document.createElement('canvas').getContext('2d');
 
 function readSettings() {

@@ -6,7 +6,8 @@ import {
   checkCausalConfounders, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
-import { t } from './i18n.js';
+import { t, locale } from './i18n.js';
+import { withPercent } from './format.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const VERDICTS = {
@@ -26,10 +27,11 @@ let reportedError = null;
 let looping = false; // otomatik araştırma döngüsü (G-155) sürüyor mu
 let stopLoop = false;
 
+const decimalText = (value, digits) => value.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
 const pct = (value, digits = 1) => (value === null || value === undefined || Number.isNaN(value)
-  ? '–' : `${value < 0 ? '−' : ''}%${Math.abs(value * 100).toFixed(digits).replace('.', ',')}`);
+  ? '–' : `${value < 0 ? '−' : ''}${withPercent(decimalText(Math.abs(value * 100), digits))}`);
 const num = (value, digits = 3) => (value === null || value === undefined ? '–'
-  : value < 0.001 && value > 0 ? '<0,001' : value.toFixed(digits).replace('.', ','));
+  : value < 0.001 && value > 0 ? `<${decimalText(0.001, 3)}` : decimalText(value, digits));
 
 function labelOf(column) {
   for (const group of [...groups, ...sectorGroups]) {

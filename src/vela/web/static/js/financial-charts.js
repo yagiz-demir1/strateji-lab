@@ -1,7 +1,7 @@
 // Finansallar sekmesinin çubuk grafikleri (G-102): saf SVG üretimi (kütüphane yok), Node ile test edilir.
 // Değerler tablonun birimine bölünür (ör. milyar ₺); eksik değerde çubuk çizilmez, "–" yazılır.
 
-import { t } from './i18n.js';
+import { t, locale } from './i18n.js';
 
 const WIDTH = 360;
 const HEIGHT = 190;
@@ -14,7 +14,7 @@ const missing = (value) => value === null || value === undefined || Number.isNaN
 const round = (value) => Math.round(value * 100) / 100;
 
 function formatValue(value, divisor) {
-  return (value / divisor).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+  return (value / divisor).toLocaleString(locale(), { minimumFractionDigits: 0, maximumFractionDigits: 1 });
 }
 
 /**
@@ -35,7 +35,7 @@ export function axisTicks(low, high, target = 4) {
   return ticks;
 }
 
-const formatTick = (value) => value.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+const formatTick = (value) => value.toLocaleString(locale(), { maximumFractionDigits: 2 });
 
 /**
  * Gruplu çubuk grafik (SVG metni). Sağda 0'dan tepeye ölçek; eksi değer varsa ölçek eksiye iner ve sıfır çizgisi

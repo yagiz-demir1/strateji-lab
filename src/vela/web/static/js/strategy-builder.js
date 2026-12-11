@@ -166,7 +166,7 @@ async function loadSeries() {
       const many = indicator.outputs.length > 1;
       series.push({
         value: `${indicator.name}:${output}`,
-        label: many ? `${indicator.title} · ${outputLabel(output)}` : indicator.title,
+        label: many ? `${indicator.title} · ${outputLabel(output, indicator.name)}` : indicator.title,
         name: indicator.name,
         column: many ? output : null,
         params: indicator.params ?? {},
