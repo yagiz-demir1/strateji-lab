@@ -316,7 +316,7 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 
 **Kapsam dışı:** Arka plan işi ve ilerleme göstergesi (G-372).
 
-## [ ] G-372: Derin arama: 5 adıma kadar, büyük hareketler, arka planda (Yağız 11.12)
+## [x] G-372: Derin arama: 5 adıma kadar, büyük hareketler, arka planda (Yağız 11.12)
 
 **Yapan:** Claude. Önce G-371 bitmeli.
 

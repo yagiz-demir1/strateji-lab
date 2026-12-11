@@ -1322,3 +1322,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 ## 2026-12-11 · Mevduata karşı Sharpe testi fazla getiriyle (G-341 düzeltmesi)
 - Mevduat serisi neredeyse hiç oynamaz: ham Sharpe'ı 15–30 çıkar ve "Sharpe farkı" anlamsız biçimde anlamlı görünür. Karşılaştırma mevduatsa onun Sharpe'ı 0 sayılır (kendi faizine göre) ve test stratejinin faizin üstündeki günlük getirisinin Sharpe'ının 0'dan farkıdır (`sharpe_excess_test`).
 - Geçmişe karşılaştırmanın adı varsayımların içinde `benchmark_label` olarak yazılır, sadece al-tut dışındaysa: eski kayıtlar ve al-tut kayıtları aynı kalır.
+
+## 2026-12-11 · Derin arama: üç geçiş, bellekte tek iş, oynaklık etiketi (G-372)
+
+- **Üç geçiş** (Yağız'ın seçimi "ikisi birden"): her hareket, büyük hareket, nadir neden (%5). Tek havuzda birlikte taranınca büyük hareket adayları (tabanı düşük, p'si küçük) ışını dolduruyor, yön ilişkileri hiç çıkmıyordu; ayrı geçişte her birinden en çok 5 finalist. %2'lik neden yok: 18 yılda ~35 olay, tek adım taşımıyor (G-370'te ölçüldü).
+- **Arka plan işi bellekte, aynı anda tek iş:** bir arama gerçek veride ~2 dakika. Durum dosyaya yazılmaz; program kapanırsa ilerleme gider ama bulunan zincirler deneme kaydında kalır.
+- **Oynaklık etiketi hükmü değiştirmez:** büyük hareket adımında yolda kalan olaylarda karşı yöndeki büyük hareket de sayılır; yazılan yön işaret testinde (p < 0,05) daha sık değilse "Oynaklık". Kuyruk riski bilgisi olarak geçerli (büyük hareket olasılığı gerçekten arttı), yön bilgisi değil; bu yüzden eleme yerine etiket.
+- **Sıralama:** desteklenenler başta, sonra doğrulama dönemindeki olasılığın tabana oranı ("Tabanın katı"): en uç olasılıklar üstte.

@@ -743,6 +743,7 @@
     <div id="nd-durum" class="durum-satiri" role="status" data-durum="bos"></div>
     <nav class="alt-sekmeler" aria-label="Nedensellik bölümleri">
       <button type="button" class="alt-sekme secili" data-bolum="zincir">Zincir</button>
+      <button type="button" class="alt-sekme" data-bolum="derin">Derin arama</button>
       <button type="button" class="alt-sekme" data-bolum="arama">Sektör araması</button>
       <button type="button" class="alt-sekme" data-bolum="gemini">Gemini önerisi</button>
       <button type="button" class="alt-sekme" data-bolum="sert">Sert hareketler</button>
@@ -800,6 +801,19 @@
         <button type="button" id="nd-ortak" class="dugme">Ortak nedeni kontrol et</button>
       </div>
       <div id="nd-ortak-sonuc"></div>
+    </div>
+    <!-- G-372: derin arama (5 adıma kadar, üç geçiş, arka planda) -->
+    <div class="nd-bolum" data-bolum="derin" hidden>
+      <div class="nd-satir">
+        <span class="etiket">Neden</span>
+        <select id="nd-derin-neden" class="kucuk-kontrol nd-sutun" aria-label="Derin aramanın nedeni"></select>
+        <select id="nd-derin-yon" class="kucuk-kontrol" aria-label="Yön"><option value="down">sert düşüş</option><option value="up">sert yükseliş</option></select>
+        <span class="bosluk"></span>
+        <button type="button" id="nd-derin" class="dugme birincil">Derin aramayı başlat</button>
+      </div>
+      <p class="soluk-not">5 adıma kadar, üç geçişte arar: her hareket, büyük hareket (serinin kendi en uç %10'u), nadir neden (en uç %5). Arka planda çalışır, birkaç dakika sürebilir; bu sırada başka sekmeye geçebilirsin. On binlerce aday taranır: çoğu sonuç şanstır ve düzeltmelerden geçemez. Desteklenen zincir de adaydır; ileri teste ekleyip gerçek zamanlı izle.</p>
+      <div id="nd-derin-ilerleme" class="soluk-not" role="status"></div>
+      <div id="nd-derin-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="arama" hidden>
       <div class="nd-satir">
