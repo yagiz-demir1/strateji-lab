@@ -1,49 +1,34 @@
-"""Geçici ölçüm: İş Yatırım MaliTablo ve KAP erişimi (birleştirilmeyecek)."""
+"""Geçici ölçüm 2: İş Yatırım kalem kodları ve geçmiş derinliği (birleştirilmeyecek)."""
 import json, time, urllib.parse, urllib.request
-from concurrent.futures import ThreadPoolExecutor
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; vela/1.0)", "Accept": "application/json"}
 MALI = "https://www.isyatirim.com.tr/_layouts/15/IsYatirim.Website/Common/Data.aspx/MaliTablo"
 
 
-def get(url, timeout=60, headers=UA):
-    t = time.time()
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
-            body = r.read()
-            return r.status, round(time.time() - t, 1), body
-    except Exception as e:  # noqa: BLE001
-        return type(e).__name__ + ":" + str(e)[:80], round(time.time() - t, 1), b""
-
-
-def mali(code, group, years):
+def mali(code, group, periods):
     p = {"companyCode": code, "exchange": "TRY", "financialGroup": group}
-    for i, y in enumerate(years, 1):
-        p[f"year{i}"], p[f"period{i}"] = y, 12
-    s, dt, body = get(MALI + "?" + urllib.parse.urlencode(p))
-    n = 0
-    if body:
+    for i, (y, m) in enumerate(periods, 1):
+        p[f"year{i}"], p[f"period{i}"] = y, m
+    t = time.time()
+    for attempt in range(3):
         try:
-            n = len(json.loads(body.decode("utf-8-sig")).get("value") or [])
-        except Exception:  # noqa: BLE001
-            n = -1
-    return f"{code} {group} {years[0]}: status={s} {dt}s rows={n}"
+            with urllib.request.urlopen(urllib.request.Request(MALI + "?" + urllib.parse.urlencode(p), headers=UA),
+                                        timeout=60) as r:
+                return json.loads(r.read().decode("utf-8-sig")).get("value") or [], round(time.time() - t, 1)
+        except Exception as e:  # noqa: BLE001
+            print("hata", code, periods[0], type(e).__name__)
+    return [], round(time.time() - t, 1)
 
 
-print("ana sayfa", get("https://www.isyatirim.com.tr/tr-tr/Sayfalar/default.aspx", headers={"User-Agent": "Mozilla/5.0"})[:2])
-print("hisse fiyat", get("https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.aspx/HisseTekil?hisse=THYAO&startdate=01-12-2026&enddate=10-12-2026")[:2])
-# sıralı
-for code, group in [("THYAO", "XI_29"), ("AKBNK", "UFRS_K"), ("ASELS", "XI_29")]:
-    print("sıralı", mali(code, group, [2024, 2023, 2022, 2021]))
-# eski yıllar (derinlik)
-for years in ([2016, 2015, 2014, 2013], [2012, 2011, 2010, 2009], [2008, 2007, 2006, 2005]):
-    print("derinlik", mali("THYAO", "XI_29", years))
-# paralel 8
-codes = ["BIMAS", "KCHOL", "SISE", "EREGL", "TUPRS", "FROTO", "TCELL", "PGSUS"]
-with ThreadPoolExecutor(8) as pool:
-    for line in pool.map(lambda c: mali(c, "XI_29", [2024, 2023, 2022, 2021]), codes):
-        print("paralel", line)
-# KAP
-for url in ["https://www.kap.org.tr/tr/", "https://www.kap.org.tr/tr/api/company/generic/excel/IGS/A",
-            "https://www.kap.org.tr/tr/bist-sirketler"]:
-    print("kap", url, get(url, headers={"User-Agent": "Mozilla/5.0"})[:2])
+rows, dt = mali("THYAO", "XI_29", [(2024, 12), (2023, 12), (2022, 12), (2021, 12)])
+for r in rows:
+    c = str(r.get("itemCode"))
+    if c in ("1A", "1AA", "1B", "1BL", "2A", "2B", "2O", "2OA", "4C", "4CB", "4CAI", "3D", "3DF", "3C") or c.startswith("2OC") or c.startswith("2OB"):
+        print("kod", c, "|", r.get("itemDescTr"), "|", r.get("itemDescEng"), "|", r.get("value1"))
+for code in ("THYAO", "ASELS", "BIMAS"):
+    for start in (2020, 2016, 2012, 2008, 2004):
+        rows, dt = mali(code, "XI_29", [(start - i, 12) for i in range(4)])
+        filled = [sum(1 for r in rows if r.get(f"value{i}") not in (None, "", "NaN")) for i in range(1, 5)]
+        print("derinlik", code, start, "dolu kalem/yıl", filled, f"{dt}s")
+    rows, dt = mali(code, "XI_29", [(2010, 3), (2010, 6), (2010, 9), (2010, 12)])
+    print("ceyrek2010", code, [sum(1 for r in rows if r.get(f"value{i}") not in (None, "", "NaN")) for i in range(1, 5)])
