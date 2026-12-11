@@ -296,9 +296,11 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             try:  # G-167: gizli arşiv (anahtar varsa) + resmi akışlar + KAP/NSM (30 dakikada bir)
                 summary = (news_refresh or partial(news_sync.refresh, fetch=news_fetch))(path)
                 news_info = news_sync.note(summary)
-                if summary["failed"]:
+                failed = {code: reason for code, reason in summary["failed"].items()
+                          if code not in news_sync.COMPANY_SOURCES}  # KAP/NSM hatası notta yazar
+                if failed:
                     warning = "Okunamayan başlık kaynakları: " + "; ".join(
-                        f"{code} ({reason})" for code, reason in summary["failed"].items())
+                        f"{code} ({reason})" for code, reason in failed.items())
             except OSError as error:
                 warning = f"Başlıklar güncellenemedi: {error}"
         ask = make_ask() if body.label else None

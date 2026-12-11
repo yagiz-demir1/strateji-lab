@@ -137,3 +137,12 @@ def test_failed_company_read_is_not_reported_as_read(offline, tmp_path, monkeypa
     summary = news_sync.refresh(tmp_path / "h.csv", fetch=rss, get=None, secret=None, now=NOW)
     assert summary["company"] == {"status": "hata", "failed": ["kap"]}
     assert "okunamadı: KAP" in news_sync.note(summary) and "KAP ve NSM okundu" not in news_sync.note(summary)
+
+
+def test_odd_state_file_and_clock_moved_back(offline, tmp_path):
+    path = tmp_path / "h.csv"
+    (tmp_path / news_sync.STATE_FILE).write_text("[]", encoding="utf-8")
+    assert news_sync.refresh(path, fetch=rss, get=None, secret=None, now=NOW)["company"]["status"] == "okundu"
+    (tmp_path / news_sync.STATE_FILE).write_text('{"company_read_utc": "2026-12-12T03:00:00Z"}', encoding="utf-8")
+    assert news_sync.refresh(path, fetch=rss, get=None, secret=None, now=NOW)["company"]["status"] == "okundu"
+    assert offline["kap"] == 2

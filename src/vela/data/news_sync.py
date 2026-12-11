@@ -9,7 +9,8 @@ Sıra:
    (KAP sık sorguyu engelliyor). SEC EDGAR okunmaz: iletişim bilgili ad ister, sadece arşivden gelir.
 
 Kurallar:
-- Arşiv önce eklenir: aynı başlık hem arşivde hem akışta varsa arşivdeki daha erken "ilk görülme" kalır.
+- Arşiv önce eklenir: bu bilgisayarda henüz olmayan bir başlık hem arşivde hem akışta varsa arşivdeki daha erken
+  "ilk görülme" kalır (bu bilgisayarda zaten olan satır değişmez).
 - Arşivden gelen satır kendi `first_seen_utc`'sini korur ("o gün ne biliniyordu"); şimdiden ileri tarihli, kimliği,
   kaynağı, bağlantısı ya da zamanı bozuk satır atlanır. Başlık yine temizlenir ve kısaltılır.
 - Arşiv bu bilgisayarda sadece büyür: var olan satır değişmez (`news.merge` ile aynı kural).
@@ -23,6 +24,7 @@ import io
 import json
 import os
 import re
+import threading
 import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -42,6 +44,7 @@ ID = re.compile(r"^[0-9a-f]{16}$")
 MOMENT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 Get = Callable[[str, str], bytes | str]
+_LOCK = threading.Lock()
 SAVED = object()  # `refresh(secret=...)` verilmezse kayıtlı anahtar okunur
 
 
@@ -105,15 +108,21 @@ def import_rows(old: list[dict], remote: list[dict]) -> tuple[list[dict], int]:
 
 def _state(path: Path) -> dict:
     try:
-        return json.loads((path.parent / STATE_FILE).read_text(encoding="utf-8"))
+        state = json.loads((path.parent / STATE_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    return state if isinstance(state, dict) else {}
 
 
 def refresh(path: str | Path, *, fetch: news.Fetch | None = None, get: Get | None = None,
             secret: object = SAVED, now: str | None = None) -> dict:
-    """Arşivi indirir (anahtar varsa), kaynakları okur. `news.run` özetine `archive` ve `company` eklenir."""
-    path = Path(path)
+    """Arşivi indirir (anahtar varsa), kaynakları okur. `news.run` özetine `archive` ve `company` eklenir.
+    Aynı anda iki basış arşivi birbirinin üstüne yazmasın diye tek seferde biri çalışır."""
+    with _LOCK:
+        return _refresh(Path(path), fetch=fetch, get=get, secret=secret, now=now)
+
+
+def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
     now = now or datetime.now(UTC).strftime(STAMP)
     secret = token() if secret is SAVED else secret
     archive: dict = {"status": "anahtar yok", "new": 0}
@@ -129,7 +138,8 @@ def refresh(path: str | Path, *, fetch: news.Fetch | None = None, get: Get | Non
 
     state = _state(path)
     last = _moment(str(state.get("company_read_utc") or ""))
-    due = last is None or _moment(now) - last >= timedelta(minutes=COOLDOWN_MINUTES)
+    clock = _moment(now)  # saat geri alındıysa (kayıt gelecekte) beklenmez
+    due = last is None or clock is None or last > clock or clock - last >= timedelta(minutes=COOLDOWN_MINUTES)
     codes = news.default_sources() + (list(COMPANY_SOURCES) if due else [])
     summary = news.run(path, fetch=fetch, now=now, sources=codes)
     if due:
