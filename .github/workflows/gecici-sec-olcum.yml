@@ -1,0 +1,16 @@
+name: Geçici SEC gerçek veri kontrolü
+on:
+  push:
+    branches: ["claude/finansal-sec-olcum-*"]
+permissions:
+  contents: read
+jobs:
+  olc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VELA_SEC_KULLANICI: ${{ secrets.VELA_SEC_KULLANICI }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - run: python -u .github/olcum/sec_gercek.py
