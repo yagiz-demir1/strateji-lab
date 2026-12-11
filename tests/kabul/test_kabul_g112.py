@@ -82,12 +82,16 @@ def test_walk_forward_chooses_on_train_and_measures_on_the_next_year():
     """
     close = rising()
     walk = code_sweep.sweep_report(results_for(close), close, cost_bps=0)["walk_forward"]
-    assert set(walk) == {"windows", "count", "beat", "oos_total_return", "oos_bench_return", "distinct_params"}
+    assert set(walk) == {"windows", "count", "beat", "oos_total_return", "oos_bench_return", "distinct_params",
+                         # G-241: ayarlar, birleşik eğri, verim oranı ve olasılıklar
+                         "beat_p", "train_years", "test_years", "anchored", "oos_annual", "oos_bench_annual",
+                         "oos_sharpe", "oos_bench_sharpe", "oos_max_drawdown", "oos_bench_max_drawdown",
+                         "efficiency", "sharpe_p", "sharpe_diff", "equity", "bench_equity"}
     assert [w["test_start"][:4] for w in walk["windows"]] == ["2018", "2019", "2020"]
     assert walk["count"] == 3 and walk["distinct_params"] == 1
     for window in walk["windows"]:
         assert set(window) == {"train_start", "train_end", "test_start", "test_end", "params", "test_return",
-                               "bench_return", "beat"}
+                               "bench_return", "beat", "train_sharpe", "train_annual", "test_sharpe", "test_annual"}
         assert window["params"] == {"n": 1}
         assert window["train_end"] < window["test_start"]
         year = close.loc[window["test_start"]:window["test_end"]]
@@ -202,7 +206,7 @@ def test_walk_forward_picks_parameters_on_train_and_scores_the_next_year(make):
         assert window["train_end"] < window["test_start"]  # eğitim testten önce biter
         assert set(window["params"]) == {"hizli", "yavas"}
         assert set(window) == {"train_start", "train_end", "test_start", "test_end", "params", "test_return",
-                               "bench_return", "beat"}
+                               "bench_return", "beat", "train_sharpe", "train_annual", "test_sharpe", "test_annual"}
         assert window["beat"] == (window["test_return"] > window["bench_return"])
     chained = np.prod([1 + w["test_return"] for w in windows]) - 1
     assert walk["oos_total_return"] == pytest.approx(chained)
