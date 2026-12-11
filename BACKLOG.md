@@ -446,15 +446,55 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Metinlerin çevirisi (G-160), başka ayarlar (tema, veri güncelleme, saat, hakkında: G-161…G-164).
 
-## [ ] G-160: Arayüzü İngilizceye çevirme (taslak, Yağız 10.12: diller Türkçe + İngilizce; ajan almaz, parçalara bölünecek)
+## [ ] G-160: Arayüzü İngilizceye çevirme (Yağız 10.12: diller Türkçe + İngilizce; 11.12 "ayarlardan İngilizce yapalım")
 
-**Hedef:** Ayarlar → Dil'den English seçilince arayüz metinleri İngilizce görünsün; seçim saklansın.
+**Hedef:** Ayarlar → Dil'den English seçilince arayüz metinleri İngilizce görünsün; seçim saklansın. Dört parça (G-160a…d); yöntem `KARARLAR.md` (11.12).
 
-**Bitme şartı (test):** Parçalara bölünürken yazılacak. Kabaca: `index.html` (~900 satır), JS metinleri (~560), sunucu mesajları (~340); 4–6 öneri.
+**Kapsam dışı:** Üçüncü bir dil; veri kaynaklarından gelen başlıklar (haber, bildirim), şirket adları ve kullanıcının yazdığı kod çevrilmez.
 
-**Dokunulacak dosyalar:** Bölünürken belirlenecek.
+## [x] G-160a: Çeviri altyapısı, dil seçimi, ana ekran ve Ayarlar
 
-**Kapsam dışı:** Üçüncü bir dil; veri kaynaklarından gelen başlıklar (haber, bildirim) çevrilmez.
+**Hedef:** `js/i18n.js` + `static/i18n/en.json`; English seçilebilir ve saklanır; index.html'nin bütün metinleri ve ana ekranın JS metinleri (grafik bilgisi, zaman dilimleri, listeler, göstergeler, çizimler, olay ve rejim işaretleri, varsayım özeti, Ayarlar) çevrili.
+
+**Bitme şartı (test):** (`tests/test_ceviri.py`, `tests/tarayici/test_dil.py`)
+- index.html'deki her görünen metin ve ipucu sözlükte; sözlükte tekrar eden anahtar ve Türkçe harfli çeviri yok; kalıp yer tutucuları tutarlı
+- Türkçe varsayılan; English seçilince sayfa yeniden yüklenir, İngilizce açılır, yeniden açılışta da İngilizce, Türkçeye dönülür
+- İngilizce ana ekranda (şirket adları hariç) Türkçe harfli yazı yok; mum bilgisi O H L C
+- Sonradan yazılan ve değişkenli metin çevrilir; sözlükte olmayan olduğu gibi kalır; "Açık" temada Light
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{index.html,i18n/en.json,js/i18n.js,js/app.js,js/settings.js,js/drawings.js,js/dom.js}`, testler
+
+**Kapsam dışı:** Strateji paneli sonuçları ve atölye sayfaları (G-160b), piyasa/takvim/finansallar/nedensellik (G-160c), sunucu mesajları ve sayı/tarih biçimi (G-160d).
+
+## [ ] G-160b: Strateji paneli ve atölye sayfalarının çevirisi
+
+**Hedef:** Strateji paneli (sonuç, toplu test, tarama, karma, karşılaştırma, durum, kayıtlılar, alarm, kural kurucu, kendi göstergen) ve atölye (sonuç geçmişi, ileri test, kağıt işlem, yapay zeka araştırması) İngilizcede Türkçe yazı göstermesin; grafik seri adları (Al-tut, Strateji) çevrilsin.
+
+**Bitme şartı (test):** `tests/tarayici/test_dil.py`: her sekme/sayfa İngilizcede açılıp örnek bir test çalıştırıldıktan sonra Türkçe harfli yazı kalmaz (şirket adları hariç).
+
+**Dokunulacak dosyalar:** `static/i18n/en.json`, gerekirse ilgili `js/strategy*.js`, `history.js`, `forward.js`, `paper.js`, `research.js` (sadece tuvale yazılan metinlerde `t()`), testler
+
+**Kapsam dışı:** G-160c, G-160d.
+
+## [ ] G-160c: Piyasa bakışı, takvim, finansallar, veri sağlığı ve nedensellik çevirisi
+
+**Hedef:** Bu sayfalar İngilizcede Türkçe yazı göstermesin (veriden gelen başlıklar ve şirket adları hariç).
+
+**Bitme şartı (test):** `tests/tarayici/test_dil.py`: her sayfa İngilizcede açılınca Türkçe harfli yazı kalmaz.
+
+**Dokunulacak dosyalar:** `static/i18n/en.json`, gerekirse ilgili `js/*.js` (tuval metinleri), testler
+
+**Kapsam dışı:** G-160d.
+
+## [ ] G-160d: Sunucu mesajları ve İngilizce sayı/tarih biçimi
+
+**Hedef:** Sunucudan gelen hata ve uyarı mesajları çevrilsin; İngilizcede sayılar 1,234.50 ve %4.8 → 4.8%, tarihler ve grafik ekseni İngilizce ay adlarıyla.
+
+**Bitme şartı (test):** `tests/test_ceviri.py`: sunucudaki kullanıcıya dönen mesajların sözlükte karşılığı; `tests/tarayici/test_dil.py`: İngilizcede fiyat ve yüzde biçimi, eksende İngilizce ay adı; Türkçede biçim değişmez.
+
+**Dokunulacak dosyalar:** `static/i18n/en.json`, `js/format.js`, `Intl` kullanan `js/*.js`, testler
+
+**Kapsam dışı:** Varsayılan strateji örneklerinin Python kod yorumları.
 
 ## [x] G-158: İngiltere şirket bildirimleri (FCA NSM) başlık kaynağı (`data/nsm.py`, Yağız 10.12)
 
