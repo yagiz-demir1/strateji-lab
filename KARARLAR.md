@@ -1185,11 +1185,18 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Connors RSI'ın yüzdelik sırası önceki `rank` getiriden **küçük** olanların yüzdesidir (Connors'un tanımı; TradingView "küçük ya da eşit" sayar, fark sadece eşit getirilerde).
 - McGinley Dinamik TradingView gibi k sabiti olmadan (`window · (K/önceki)^4`), ilk değer basit ortalama. Fisher dönüşümü Ehlers'in 0,33/0,67 yumuşatmasıyla, ±0,999'da kırpılır.
 - Endekse göre göreli güç bu pakete alınmadı: ikinci sembolün fiyatını göstergeye taşımak gösterge API'sini değiştirir; ayrı öneri (G-231).
+## 2026-12-11 · Walk-forward: adım = test süresi, verim oranı yıllık getiriyle (G-241)
 
-## 2026-12-11 · Hız turu: blok özetleriyle hesap; düz örneklem sayılmaz; biten görevler arşive (G-240 … G-243)
+- Pencere test süresi kadar kayar; test dilimleri çakışmaz, böylece art arda eklenince her gün bir kez sayılır (birleşik eğri). Eski 1 yıllık adım 1 yıllık testte aynı sonucu verir.
+- Seçim ölçütü eskisi gibi eğitimdeki Sharpe (taramanın sıralamasıyla aynı).
+- Verim oranı (Pardo'nun walk-forward efficiency'si): testteki yıllık getiri / eğitimde seçilenlerin yıllık getirilerinin ortalaması; 0,5 ve üstü kabul. Eğitim ortalaması yıllık %1'in altındaysa oran anlamsız (sıfıra yakın bölen dev sayı, negatif bölen ters işaret verir): gösterilmez. Eğitimi %75'ten, testi yarıdan kısa dilim atlanır (kısa dilimi yıllıklaştırmak abartır).
+- İki olasılık: al-tut'u en az bu kadar pencerede şansla yenme (her pencere yazı-tura, tek yönlü binom; pencereler az olduğu için kaba) ve test günlerinde Sharpe farkı için eşleştirilmiş blok önyükleme p değeri (G-061'in testi, 1000 örnek).
+- Ayrı sekme açılmadı: walk-forward tarama ızgarasının üstünde çalışır; aynı denemeler tekrar sayılmaz.
+
+## 2026-12-11 · Hız turu: blok özetleriyle hesap; düz örneklem sayılmaz; biten görevler arşive (G-240, G-242 … G-244)
 
 - **Tek test (G-240):** Sharpe farkı testi ve Monte Carlo günleri tek tek kopyalamak yerine blok toplamları/özetleriyle hesaplanır; yöntem, örneklem sayısı ve tohum aynıdır, sonuçlar eski hesapla yuvarlama farkı dışında aynıdır. Neden: "Test et" süresinin 3/4'ü bu yan hesaplardı (600 → ~110 ms) ve Sharpe testi her testte geçici ~260 MB bellek ayırıyordu.
 - **Davranış düzeltmesi:** Sharpe farkı testinde tamamen düz örneklem (bütün günleri aynı getiri, ör. hep nakit) artık kesin olarak sayılmaz. Eski kod bunu `std > 0` ile amaçlıyordu ama yuvarlama gürültüsü (1e-19) yüzünden sayıyor, Sharpe 4e16 çıkıyor ve güven aralığının üst ucu bozuluyordu. Sadece çok az işlem yapan stratejilerde ve kısa dönemlerde p değeri değişebilir.
-- **Tarama (G-241):** Kayan pencere Sharpe'ları toplu; getirisi tanımsız (sermayesi sıfıra inen) aday için eski tek tek hesap kullanılır ki seçim aynı kalsın.
+- **Tarama (G-244):** Kayan pencere Sharpe'ları toplu; getirisi tanımsız (sermayesi sıfıra inen) aday için eski tek tek hesap kullanılır ki seçim aynı kalsın.
 - **Arşiv (G-243):** `BACKLOG.md` kısa tutulur: biten görevler `BACKLOG_ARSIV.md`'nin sonuna taşınır. Neden: her çalışma başında baştan okunan dosya 104 KB olmuştu. Yağız 11.12'de `kur.bat` kurulum yolunun ve bekleyen Gemini ajanı dosyalarının şimdilik kalmasını seçti.
 

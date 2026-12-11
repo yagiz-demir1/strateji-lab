@@ -4061,15 +4061,15 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Endekse göre göreli güç (ikinci sembolün fiyatı gerekir, G-231).
 
-## [x] G-241: Parametre taramasını hızlandırmak: kayan pencere Sharpe'ları toplu (Yağız 11.12)
+## [x] G-244: Parametre taramasını hızlandırmak: kayan pencere Sharpe'ları toplu (Yağız 11.12)
 
 **Hedef:** Taramada her pencere × her kombinasyon için ayrı pandas Sharpe hesabı yapılıyordu (36 kombinasyon × 17 pencere = 612 çağrı, sürenin ~2/3'ü). Kombinasyonların getirileri tek tabloda tutulsun, pencere başına bir kez hesaplansın; seçilen parametreler ve getiriler aynı kalsın.
 
 **Bitme şartı (test):** (`tests/test_tarama_hizi.py`)
-- Kayan pencerede seçilen parametreler, test ve al-tut getirileri eski yöntemle aynı (nakit faizli, açığa satışlı ve sermayesi sıfıra inen adaylı durumlar dahil)
-- 26 kombinasyon × 13 pencerede `sharpe()` en fazla 26 kez çağrılır (eski: 338)
+- Kayan pencerede seçilen parametreler ve eğitim Sharpe'ları eski yöntemle aynı (nakit faizli, açığa satışlı ve sermayesi sıfıra inen adaylı durumlar dahil)
+- 26 kombinasyon × 13 pencerede `sharpe()` pencere başına en fazla bir kez çağrılır (eski: 338 + 13)
 
-**Dokunulacak dosyalar:** `src/vela/validation/code_sweep.py`, `tests/test_tarama_hizi.py`
+**Dokunulacak dosyalar:** `src/vela/validation/walkforward.py` (G-241 walk-forward raporu birleşince hesap oraya taşındı), `tests/test_tarama_hizi.py`
 
 **Kapsam dışı:** Kombinasyon başına backtest ve metrikler, deflated Sharpe, sağlamlık haritası, arayüz.
 

@@ -297,6 +297,13 @@
             <button type="button" id="param-komsu" class="dugme" title="Koddaki değerlerin ±%20 ve ±%40 komşularını yaz (sağlamlık haritası)">Komşular</button>
             <button type="button" id="param-tara" class="dugme birincil">▶ Tara</button>
           </div>
+          <div class="toplu-kontroller wf-ayarlar" title="Walk-forward: parametre eğitim diliminde seçilir, hemen sonraki test diliminde ölçülür; pencere kayarak tekrarlanır">
+            <label for="param-egitim">Eğitim</label>
+            <select id="param-egitim" class="kucuk-kontrol"><option value="1">1 yıl</option><option value="2">2 yıl</option><option value="3" selected>3 yıl</option><option value="4">4 yıl</option><option value="5">5 yıl</option><option value="6">6 yıl</option><option value="7">7 yıl</option><option value="8">8 yıl</option><option value="9">9 yıl</option><option value="10">10 yıl</option></select>
+            <label for="param-test">Test</label>
+            <select id="param-test" class="kucuk-kontrol"><option value="1">1 yıl</option><option value="2">2 yıl</option><option value="3">3 yıl</option></select>
+            <select id="param-pencere" class="kucuk-kontrol" aria-label="Pencere türü"><option value="kayan">Kayan pencere</option><option value="genisleyen">Genişleyen pencere</option></select>
+          </div>
           <p id="param-aciklama" class="soluk-not">Parametreleri ";" ile ayır. Liste: <code>hizli=10,20,30</code>. Aralık: <code>yavas=50:200:50</code> (başlangıç:bitiş:adım). Grafikteki sembolde, sadece geliştirme döneminde denenir; her kombinasyon bir deneme sayılır.</p>
           <div id="param-durum" class="strateji-durum" role="status" data-durum="bos"></div>
           <div id="param-baslik" class="toplu-baslik"></div>
@@ -305,6 +312,14 @@
         </div>
         <div class="tablo-kaydirma">
           <div id="param-harita" class="param-harita" hidden></div>
+          <div id="param-wf" class="param-wf" hidden>
+            <div class="harita-baslik">Walk-forward: test dilimleri art arda (görülmemiş veri)</div>
+            <div id="param-wf-grafigi" class="sermaye-grafigi param-wf-grafigi" aria-label="Walk-forward sermaye eğrileri"></div>
+            <table id="param-wf-tablosu" class="veri-tablosu">
+              <thead><tr><th>Test dilimi</th><th>Seçilen parametre</th><th title="Seçilen parametrenin eğitim dilimindeki Sharpe'ı">Eğitim Sharpe</th><th title="Aynı parametrenin test dilimindeki Sharpe'ı">Test Sharpe</th><th>Test getirisi</th><th>Al-tut</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
           <table id="param-tablosu" class="veri-tablosu">
             <thead></thead>
             <tbody><tr><td class="soluk-not">Henüz tarama yapılmadı.</td></tr></tbody>
