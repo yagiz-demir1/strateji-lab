@@ -1,7 +1,8 @@
 """Endekse göre göreli güç (11.12, Yağız, G-231).
 
 Mansfield göreli gücü: 100 · (oran / oranın `window` mumluk ortalaması − 1), oran = hisse kapanışı / endeks kapanışı.
-0'ın üstü: hisse son dönemde endeksten iyi gidiyor. Endeks sayı koduyla seçilir (parametreler sadece sayı).
+0'ın üstü: hisse son dönemde endeksten iyi gidiyor. `window` 0 ise ortalama alınmaz: ham oran × 100 çizilir.
+Endeks sayı koduyla seçilir (parametreler sadece sayı).
 
 Göstergeye sadece mumlar gelir; endeksin mumları `use_loader` ile verilen okuyucudan alınır (grafik isteği verir).
 Okuyucu yoksa ya da endeks okunamazsa değerler boştur. Sembol ve zaman dilimi mumların `attrs`'ından okunur.
@@ -71,10 +72,13 @@ def _empty(prices: pd.DataFrame) -> pd.Series:
     return pd.Series(np.nan, index=prices.index, dtype=float)
 
 
+FILL_LIMIT = 5  # endekste olmayan en çok 5 mum önceki değerle doldurulur (tatil); daha eski endeks verisi kullanılmaz
+
+
 def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> pd.Series:
-    """Mansfield göreli gücü (%); endeks okunamazsa boş seri."""
-    if window < 1:
-        raise ValueError("window değeri 1'den küçük olamaz.")
+    """Mansfield göreli gücü (%); `window` 0 ise ham oran × 100. Endeks okunamazsa boş seri."""
+    if window < 0:
+        raise ValueError("window değeri 0'dan küçük olamaz.")
     symbol = prices.attrs.get("symbol")
     ticker = index_for(symbol, code)
     loader = _LOADER.get()
@@ -87,6 +91,7 @@ def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> 
     if bench is None or bench.empty or "close" not in bench:
         return _empty(prices)
     bench_close = bench["close"].astype(float).dropna().sort_index()
+    bench_close = bench_close[~bench_close.index.duplicated(keep="last")]
     zone = _info(symbol).get("timezone") if symbol else None
     same_zone = zone is not None and zone == _info(ticker).get("timezone")
     if not same_zone:
@@ -95,7 +100,16 @@ def relative_strength(prices: pd.DataFrame, code: int = 0, window: int = 50) -> 
     if (stock_index.tz is None) != (bench_index.tz is None):  # biri saat dilimli, biri değil: ikisini de yerel tarih yap
         stock_index = stock_index.tz_localize(None) if stock_index.tz is not None else stock_index
         bench_index = bench_index.tz_localize(None) if bench_index.tz is not None else bench_index
-    aligned = pd.Series(bench_close.to_numpy(), index=bench_index).reindex(stock_index, method="ffill")
+    known = pd.Series(bench_close.to_numpy(), index=bench_index)
+    known = known[~known.index.duplicated(keep="last")]
+    # Her mumda en son bilinen endeks değeri; endeks verisi FILL_LIMIT mumdan eskiyse boş (indirme yarım kalmışsa).
+    together = known.reindex(known.index.union(stock_index))
+    last_seen = pd.Series(np.where(together.notna(), np.arange(len(together)), np.nan), index=together.index).ffill()
+    position = pd.Series(np.arange(len(together)), index=together.index)
+    filled = together.ffill().where(position - last_seen <= FILL_LIMIT)
+    aligned = filled.reindex(stock_index)
     ratio = prices["close"].to_numpy(dtype=float) / aligned.where(aligned > 0).to_numpy()
     ratio = pd.Series(ratio, index=prices.index)
+    if window == 0:
+        return 100 * ratio
     return 100 * (ratio / ratio.rolling(window).mean() - 1)

@@ -1669,7 +1669,8 @@
     "Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)": "Index (0 own market, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)",
     "Ortalama uzunluğu": "Average length",
     "Göreli güç %": "Relative strength %",
-    "endeks 0 ile 6 arasında bir tam sayı olmalıdır.": "endeks must be a whole number between 0 and 6."
+    "endeks 0 ile 6 arasında bir tam sayı olmalıdır.": "endeks must be a whole number between 0 and 6.",
+    "Göreli güçte başka zaman dilimi henüz seçilemiyor.": "Another timeframe cannot be chosen yet for relative strength."
   },
   "scoped": {
     "#ayarlar-tema": {

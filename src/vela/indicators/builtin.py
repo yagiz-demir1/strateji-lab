@@ -463,5 +463,5 @@ register(IndicatorDef(
     func=lambda prices, endeks=0, window=50: pd.DataFrame(
         {"goreli_guc": relative.relative_strength(prices, endeks, window)}),
     param_specs={"endeks": {"type": "int", "min": 0, "max": max(relative.INDEXES), "step": 1, "default": 0},
-                 "window": _WINDOW(50, 1, 500)},
+                 "window": _WINDOW(50, 0, 500)},
     outputs=["goreli_guc"], display="panel", levels=(0,), title="Endekse göre göreli güç (Mansfield)"))

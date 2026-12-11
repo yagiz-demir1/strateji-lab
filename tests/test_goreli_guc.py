@@ -140,3 +140,40 @@ def test_title_has_english_translation():
 
     exact = json.loads((STATIC_DIR / "i18n" / "en.json").read_text(encoding="utf-8"))["exact"]
     assert registry.get("goreli_guc").title in exact
+
+
+def test_window_zero_draws_the_plain_ratio():
+    stock, bench = _stock(), _bench()
+    with relative.use_loader(Loader({"XU100.IS": bench})):
+        result = registry.compute("goreli_guc", stock, endeks=1, window=0)["goreli_guc"]
+    pd.testing.assert_series_equal(result, 100 * stock["close"] / bench["close"], check_names=False)
+
+
+def test_stale_index_data_is_not_carried_forward():
+    stock, bench = _stock(), _bench()
+    with relative.use_loader(Loader({"XU100.IS": bench.iloc[:50]})):  # endeks verisi 30 gün önce bitmiş
+        result = registry.compute("goreli_guc", stock, endeks=1, window=0)["goreli_guc"]
+    assert result.iloc[:55].notna().all()  # 5 mumluk boşluk (tatil) doldurulur
+    assert result.iloc[56:].isna().all()
+
+
+def test_duplicate_index_rows_do_not_break_it():
+    stock, bench = _stock(), _bench()
+    doubled = pd.concat([bench, bench.iloc[[10]]]).sort_index()
+    with relative.use_loader(Loader({"XU100.IS": doubled})):
+        result = registry.compute("goreli_guc", stock, endeks=1, window=0)["goreli_guc"]
+    assert result.notna().all()
+
+
+def test_api_refuses_another_source_timeframe(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from vela.web.app import create_app
+
+    stock = _stock(60)
+    app = create_app(source=lambda ticker, start, end: stock.copy(), store_root=tmp_path / "depo",
+                     results_db=tmp_path / "sonuc.sqlite")
+    client = TestClient(app, base_url="http://127.0.0.1:8000")
+    body = client.get("/api/indicator", params={"symbol": "THYAO.IS", "timeframe": "1d", "name": "goreli_guc",
+                                                "source_timeframe": "1w"})
+    assert body.status_code == 400

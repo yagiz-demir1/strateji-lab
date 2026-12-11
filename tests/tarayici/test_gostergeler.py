@@ -304,7 +304,7 @@ def test_second_indicator_pack_is_in_the_menu_and_draws(app):
 
 
 THIRD_PACK = ("ppo", "trix", "ultimate", "vortex", "chaikin_osc", "force", "chop", "ulcer", "coppock", "fisher",
-              "elder", "crsi", "alma", "zlema", "mcginley", "goreli_guc")  # goreli_guc: G-231
+              "elder", "crsi", "alma", "zlema", "mcginley")
 
 
 def test_third_indicator_pack_is_in_the_menu_and_draws(app):
@@ -324,6 +324,18 @@ def test_third_indicator_pack_is_in_the_menu_and_draws(app):
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Connors')")
     assert app.problems == []
 
+
+def test_relative_strength_opens_as_sub_panel(app):
+    """11.12 (G-231): endekse göre göreli güç menüde (Momentum) ve alt panelde çizilir."""
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    app.page.fill("#gosterge-ara", "endekse")
+    assert menu_names(app) == ["goreli_guc"]
+    app.page.click('button[data-gosterge="goreli_guc"]')
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('göreli güç')")
+    assert app.problems == []
 
 def test_rate_series_opens_as_sub_panel(app):
     """11.12: faiz/enflasyon/reel faiz menüde kendi grubunda; seçilince alt panelde çizilir."""

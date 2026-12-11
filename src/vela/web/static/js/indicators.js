@@ -170,3 +170,5 @@ export function outputLabel(output, indicatorName = '') {
 /** 11.12 (G-200): dönem içinde sabit kalan göstergeler basamaklı çizilir. */
 export const STEP_INDICATORS = new Set(['pivot']);
 
+/** 11.12 (G-231): sadece grafikte hesaplanan göstergeler (endeks mumları strateji testine henüz gitmiyor, G-233). */
+export const CHART_ONLY_INDICATORS = new Set(['goreli_guc']);
