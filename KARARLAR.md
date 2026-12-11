@@ -1162,6 +1162,6 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 
 - Pencere test süresi kadar kayar; test dilimleri çakışmaz, böylece art arda eklenince her gün bir kez sayılır (birleşik eğri). Eski 1 yıllık adım 1 yıllık testte aynı sonucu verir.
 - Seçim ölçütü eskisi gibi eğitimdeki Sharpe (taramanın sıralamasıyla aynı).
-- Verim oranı (Pardo'nun walk-forward efficiency'si): testteki yıllık getiri / eğitimde seçilenlerin yıllık getirilerinin ortalaması; 0,5 ve üstü kabul. Eğitim ortalaması 0 ya da altındaysa oran anlamsız (bölen negatif işareti ters çevirir): gösterilmez.
+- Verim oranı (Pardo'nun walk-forward efficiency'si): testteki yıllık getiri / eğitimde seçilenlerin yıllık getirilerinin ortalaması; 0,5 ve üstü kabul. Eğitim ortalaması yıllık %1'in altındaysa oran anlamsız (sıfıra yakın bölen dev sayı, negatif bölen ters işaret verir): gösterilmez. Eğitimi %75'ten, testi yarıdan kısa dilim atlanır (kısa dilimi yıllıklaştırmak abartır).
 - İki olasılık: al-tut'u en az bu kadar pencerede şansla yenme (her pencere yazı-tura, tek yönlü binom; pencereler az olduğu için kaba) ve test günlerinde Sharpe farkı için eşleştirilmiş blok önyükleme p değeri (G-061'in testi, 1000 örnek).
 - Ayrı sekme açılmadı: walk-forward tarama ızgarasının üstünde çalışır; aynı denemeler tekrar sayılmaz.

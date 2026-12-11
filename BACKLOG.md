@@ -1126,7 +1126,7 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 - Başı/sonu yarım yıl olan dilim atlanır (eğitim %75, test %50 altı); sermaye 0'a inince rapor bozulmaz
 - Seçim sadece eğitim verisine bakar: son test yılının fiyatları değişince seçilen parametreler aynı kalır
 - Birleşik test eğrisi ilk eğitimin son gününde 1'den başlar, sadece test günlerini içerir, sonu pencere getirilerinin çarpımı
-- Verim oranı = testteki yıllık getiri / eğitimdeki yıllık getirilerin ortalaması (eğitim ortalaması ≤ 0 ise yok)
+- Verim oranı = testteki yıllık getiri / eğitimdeki yıllık getirilerin ortalaması (eğitim ortalaması yıllık %1'in altındaysa yok)
 - Al-tut'u yenme olasılığı tek yönlü binom (5/5 → 1/32); Sharpe farkı p değeri 0–1 arası; hep içeride olan aday al-tut ile aynı
 - Tarama yolu `train_years` (1–10), `test_years` (1–3), `anchored` alır; sınır dışı 422; veri kısaysa not süreleri yazar
 - Ekranda Eğitim/Test/pencere türü seçilir, istekte gider, saklanır; sonuçta pencere tablosu, grafik, "Verim oranı" kartı ve olasılık notları
