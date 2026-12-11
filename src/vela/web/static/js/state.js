@@ -22,6 +22,7 @@ export const state = {
   indexByTime: new Map(),
   decimals: 2,
   logScale: false,
+  currency: '', // G-340: grafiğin gösterildiği para birimi ('' = sembolün kendi parası)
   warning: null,
   request: 0,
   indicatorDefs: new Map(),
