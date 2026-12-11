@@ -87,3 +87,37 @@ def test_cash_benchmark_without_rate_data_stays_buy_and_hold(make):
     body = compare(make(), "cash").json()  # testlerde faiz klasörü boş
     assert body["benchmark_label"] == "Al-tut"
     assert any("faiz verisi bu dönemi kapsamıyor" in note for note in body["notes"])
+
+
+# İnceleme düzeltmeleri (11.12): mevduat Sharpe'ı, geçmişteki karşılaştırma adı, kur çiftinin üçüncü parada ölçümü.
+
+def test_cash_benchmark_sharpe_is_zero_and_the_test_is_against_the_deposit(make):
+    """Mevduat neredeyse oynamaz: ham Sharpe'ı 15–20 çıkar ve fark testi anlamsız olur. Kendi faizine göre Sharpe 0."""
+    (Path(os.environ["VELA_FAIZ_DIR"]) / "TRY.csv").write_text("date,annual_pct\n2010-01-01,20\n", encoding="utf-8")
+    client = make()
+    body = compare(client, "cash").json()
+    assert body["benchmark"]["sharpe"] == pytest.approx(0.0, abs=1e-9)
+    test = body["sharpe_test"]
+    assert test is not None and abs(test["diff"]) < 5  # ham seriyle ~-15 çıkıyordu
+    rf = cash_series(frame("GARAN.IS").index, "TRY", "TRY")["risk_free"]
+    returns = (lambda points: __import__("pandas").Series([p["value"] for p in points]).pct_change().dropna())(
+        body["equity"])
+    excess = returns.to_numpy() - rf.to_numpy()[-len(returns):]
+    want = excess.mean() / excess.std(ddof=1) * 252 ** 0.5  # stratejinin mevduata göre Sharpe'ı
+    assert test["diff"] == pytest.approx(want, rel=1e-6)
+
+
+def test_history_records_which_benchmark_was_used(make):
+    client = make()
+    compare(client, "index")
+    run(client)
+    rows = client.get("/api/history", params={"kind": "tek"}).json()
+    labels = [row["assumptions"].get("benchmark_label") for row in rows]  # en yeni önce
+    assert labels == [None, "BIST 100 endeksi"]  # al-tut eski kayıtlar gibi yazılmaz
+
+
+def test_fx_pair_measured_in_a_third_currency_is_not_constant(make):
+    response = run(make(), symbol="USDTRY=X", currency="EUR")  # TL/USD → EUR: EUR/USD kuru gibi oynar, sabit değil
+    assert response.status_code == 200, response.text
+    usd = run(make(), symbol="EURUSD=X", currency="EUR")  # USD parası EUR'ya: EURUSD × 1/EURUSD = 1 → hata kalır
+    assert usd.status_code == 400 and "sabit 1" in usd.json()["detail"]

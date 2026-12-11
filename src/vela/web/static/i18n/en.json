@@ -2449,6 +2449,7 @@
     "{} bir endeks listesi değil: üyelik geçmişi yok, bütün dönemde bugünkü liste kullanıldı. Sonradan eklenen başarılı şirketler baştan beri listede olduğu için sonuç yukarı sapabilir (hayatta kalma yanılgısı).": "{1} is not an index list: there is no membership history, today's list was used for the whole period. Successful companies added later are in the list from the start, so the result may be biased upward (survivorship bias).",
     "{} dönemde en iyi {} ile listenin eşit ağırlıklısı aynı sonucu verdi (aynı hisseler); kazanma sayısına katılmadı.": "In {1} periods the best {2} and the equal-weight list had the same result (same stocks); they were not counted as wins or losses.",
     "{} şirket": "{1} companies",
-    "Gezgin yüklenemedi: {}": "Explorer could not be loaded: {1}"
+    "Gezgin yüklenemedi: {}": "Explorer could not be loaded: {1}",
+    "karşılaştırma: {}": "comparison: {1}"
   }
 }

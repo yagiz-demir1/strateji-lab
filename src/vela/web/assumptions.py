@@ -270,7 +270,9 @@ def usd_window(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     if target == local or prices.empty:
         return prices, None
     needed = [FX_SYMBOLS[c][0] for c in (local, target) if c != "USD" and c in FX_SYMBOLS]
-    if symbol in needed:
+    # Sabit 1 olan tek durum: kur çifti tam yerel para ile ölçüm parası arasında (ör. USDTRY=X USD'de, EURUSD=X EUR'da).
+    # Üçüncü parada (USDTRY=X EUR'da) çevrilen seri öbür kur gibi oynar; anlamlıdır (inceleme 11.12).
+    if "USD" in (local, target) and symbol in needed:
         raise ValueError(f"{symbol} kurunun kendisi; {target} bazında ölçülünce sabit 1 olur (anlamsız). "
                          "Para birimi olarak 'yerel'i seçin.")
     starts = []
