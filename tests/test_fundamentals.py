@@ -472,3 +472,17 @@ def test_compare_financials_fails_when_the_company_itself_fails(tmp_path):
     with pytest.raises(LookupError, match="AAA"):
         fundamentals.compare_financials("AAA", source=scaled_source({"BBB": 1.0}), cache_dir=tmp_path,
                                         symbols_path=path)
+
+
+# ---------- G-284: nokta-zamanlı geçmiş için uzun dönem ve pay sayısı ----------
+
+def test_isyatirim_longer_history_and_shares_row():
+    """İstenen yıl sayısı kadar geriye gidilir; ödenmiş sermaye bilançoda pay sayısı satırı olarak gelir."""
+    periods = {(2014, 12): industrial(1), (2025, 12): industrial(2)}
+    raw = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": periods}), today=TODAY,
+                                        annual_years=15, quarter_years=1)
+    years = [ts.year for ts in raw["income_annual"].columns]
+    assert years == [2014, 2025]
+    assert raw["balance_annual"].loc[fundamentals.SHARES_ROW].tolist() == [4.0, 4.0]
+    default = fundamentals.isyatirim_tables("THYAO", fetch=isyatirim_fake({"XI_29": periods}), today=TODAY)
+    assert [ts.year for ts in default["income_annual"].columns] == [2025]  # varsayılan 8 yıl: 2014 yok

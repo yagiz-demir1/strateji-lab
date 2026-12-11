@@ -36,6 +36,19 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
+## [ ] G-286: ABD hisseleri için SEC'ten uzun finansal geçmiş
+
+**Hedef:** NYSE/NASDAQ hisselerinde finansal oranlar 2009'dan itibaren, SEC'in gerçek başvuru (filed) tarihiyle hesaplansın.
+
+**Bitme şartı (test):**
+- SEC companyfacts → G-284 dönem kayıtları; açıklanma günü = filed + 1; ilk başvurulan rakam kullanılır (sonraki düzeltmeler değil)
+- Çeyrek akımları 10-Q üç aylık değerlerden; Ç4 = yıl − 9 ay
+- Testler SEC'e gitmez (sahte cevap)
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py`, `src/vela/data/sec_edgar.py`, testler
+
+**Kapsam dışı:** Diğer piyasalar.
+
 ## [ ] G-233: Endekse göre göreli güç, 2. parça: strateji testi, formül ve kural kurucu (Yağız 11.12)
 
 **Hedef:** `goreli_guc` strateji testinde (kod, formül, kural kurucu) da değer versin. Şimdi endeks mumları sadece grafik isteğinde okunuyor; strateji kodu ayrı süreçte çalıştığı için değer boş kalıyor, kural kurucuda gizli.

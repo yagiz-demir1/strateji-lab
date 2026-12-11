@@ -33,6 +33,7 @@ from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfo
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
+import vela.data.fundamentals_pit as fundamentals_pit
 
 MAX_SYMBOLS = 230  # en büyük hazır liste: Nikkei 225 (07.12)
 SUMMARY_KEYS = ("total_return", "sharpe", "max_drawdown")
@@ -88,6 +89,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
         try:
             check_code(body.code)  # izin verilmeyen kod veri indirilmeden reddedilir
+            fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         lists = watchlists.load_watchlists()

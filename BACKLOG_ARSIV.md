@@ -4289,3 +4289,41 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Kapsam dışı:** Hesap (portföy) düzeyinde oynaklık hedefi; kaldıraç (boyut 1'i geçmez).
 
 **Örnek girdi → çıktı:** hedef %15, son 20 günün yıllık oynaklığı %30 → pozisyonun 0,5'i.
+
+## [x] G-284: Nokta-zamanlı finansal veri katmanı (Yağız 11.12: "finansalları stratejide kullanmak çok önemli")
+
+**Yapan:** Claude.
+
+**Hedef:** Her finansal dönem sadece açıklandığı günden sonra görünsün; her güne o gün bilinen dönemlerden F/K, PD/DD, FD/FAVÖK, marjlar, ROE, borç/özkaynak ve yıllık büyüme yazılabilsin (stratejide kullanmanın ön şartı).
+
+**Bitme şartı (test):** (`tests/test_fundamentals_pit.py`, `tests/test_fundamentals.py`)
+- BIST açıklanma günü = yasal son gün (çeyrek 40, 6 ay 50, yıl 70 gün) + 10 gün tatil payı + 1; bilinen ek süre (2024 Ç1, Ç2) kullanılır
+- Diğer piyasalar: dönem sonundan sonraki 120 gün içindeki ilk açıklama + 1 gün; açıklama yoksa çeyrek 90, yıl 120 gün
+- Dönem açıklanma gününden bir gün önce görünmez, o gün görünür
+- TTM = art arda 4 çeyrek; eksik çeyrekte boş; daha yeni yıllık tablo varsa o kullanılır; büyüme bir yıl öncesine göre
+- Elle hesaplanmış F/K, PD/DD, FD/FAVÖK, marj, ROE, borç/özkaynak, büyüme
+- Gelecekte açıklanacak dönemin rakamı değişince geçmiş günlerin değeri değişmez; fiyat kesilince ilk günler aynı
+- Dönem sonundan sonra bölünme olunca F/K sıçramaz; zararda F/K boş
+- Önbellek: ilk görülen rakam korunur, yeni dönem eklenir; ağsız okuma
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals_pit.py` (yeni), `src/vela/data/fundamentals.py`, testler
+
+**Kapsam dışı:** Formül/strateji/grafik bağlantısı (G-285), ABD için SEC'ten uzun geçmiş (G-286).
+
+## [x] G-285: Finansal oranları formülde, stratejide ve grafikte kullanmak
+
+**Yapan:** Claude (G-284 ile aynı öneride: ölü kod bekçisi kullanılmayan modülü tek başına kabul etmiyor).
+
+**Hedef:** `fk() < 10`, `g.pddd()`, kural kurucu ve grafikte alt panel olarak G-284'ün günlük oranları kullanılabilsin; veri kapsamı test sonucunda açıkça yazılsın.
+
+**Bitme şartı (test):**
+- 9 gösterge (fk, pddd, fd_favok, net_marj, favok_marj, roe, borc_ozk, satis_buyume, kar_buyume) kayıtta; formülde ve strateji kodunda çalışır
+- Kod/formül bu adları kullanıyorsa sembolün finansal verisi indirilir ve fiyat tablosuna eklenir; kullanmıyorsa ağ isteği yapılmaz
+- Veri olmayan günde koşul sağlanmaz (NaN); sonuçta "finansal veri şu tarihten itibaren" uyarısı
+- Haftalık/aylık mumda son değer; geleceğe bakmama testi geçer; İngilizce sözlük
+
+**Bitme şartı testleri:** `tests/test_finansal_formul.py`
+
+**Dokunulacak dosyalar:** `src/vela/indicators/`, `src/vela/web/app.py` ve test çalıştıran API'ler, `src/vela/scan/screener.py`, `src/vela/data/store.py`, `src/vela/web/static/`, `src/vela/research/gemini.py`, testler
+
+**Kapsam dışı:** SEC kaynağı (G-286).

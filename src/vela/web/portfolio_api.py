@@ -38,6 +38,7 @@ from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfo
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions
+import vela.data.fundamentals_pit as fundamentals_pit
 
 MAX_SLEEVES = 8
 MAX_SYMBOLS = 230  # bütün kollardaki farklı sembol sayısı (toplu testle aynı sınır)
@@ -95,6 +96,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         for number, sleeve in enumerate(body.sleeves, start=1):
             try:
                 check_code(sleeve.code)
+                fundamentals_pit.want(sleeve.code)  # G-285
             except ValueError as exc:
                 raise HTTPException(400, f"{number}. strateji: {exc}") from None
         try:

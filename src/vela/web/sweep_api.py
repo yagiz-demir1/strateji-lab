@@ -31,6 +31,7 @@ from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, eff
 from vela.web.history_api import remember
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
+import vela.data.fundamentals_pit as fundamentals_pit
 
 MAX_PARAMS = 4
 MAX_VALUES = 20
@@ -83,6 +84,7 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             raise HTTPException(404, f"Bilinmeyen sembol: {body.symbol}") from None
         try:
             check_code(body.code)  # izin verilmeyen kod veri indirilmeden reddedilir
+            fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)
             combos = grid_combos(body.grid)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
