@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from vela.causal import chain, sectors, step, trials
+from vela.causal import chain, propose, sectors, step, trials
 
 DEFAULT_LAGS = [(1, 1), (1, 3)]
 DIRECTIONS = ("up", "down")
@@ -36,10 +36,54 @@ def _candidates(panel: pd.DataFrame, lags, market_by_exchange: dict[str, str] | 
     return items
 
 
+def pool(panel: pd.DataFrame, symbols: pd.DataFrame | None = None, *, lags=None, tails=(None,),
+         market_by_exchange: dict[str, str] | None = None) -> list[dict]:
+    """Geniş aday havuzu (G-370): sektörler + endeks, emtia, döviz, tahvil + dış seriler (faiz, enflasyon, makro).
+
+    Hisse ve takvim olayı girmez. Her seri × yön × gecikme × `tails` (None: her hareket; 0,1: sadece büyük hareket).
+    Sektör kendi endeksinden `market_by_exchange` ile arındırılır (diğerlerinde yok)."""
+    if symbols is not None and not sectors.sector_columns(panel):
+        panel = sectors.add_sector_series(panel, symbols)
+    lags = [tuple(l) for l in (lags or DEFAULT_LAGS)]
+    items = []
+    for title, columns in propose.allowed_columns(panel, symbols).items():
+        for column, _ in columns:
+            if column.startswith("olay:"):
+                continue
+            market = None
+            if column.startswith(sectors.PREFIX):
+                market = (market_by_exchange or {}).get(column[len(sectors.PREFIX):].split("/", 1)[0])
+            for direction in DIRECTIONS:
+                for lag in lags:
+                    for tail in tails:
+                        item = {"column": column, "direction": direction, "lag": list(lag), "market": market}
+                        items.append(item if tail is None else {**item, "tail": float(tail)})
+    return items
+
+
+def _id(item: dict) -> tuple:
+    return (item["column"], item["direction"], tuple(item["lag"]), item["market"], item.get("tail"))
+
+
 def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None, *, register: trials.Register | None,
            depth: int = 2, beam: int = 3, lags=None, market_by_exchange: dict[str, str] | None = None,
-           period=trials.DISCOVERY, label: str | None = None) -> dict:
-    """Nedenden başlayan en iyi sektör zincirlerini arar. `symbols` verilirse sektör sütunları tabloya eklenir."""
+           period=trials.DISCOVERY, label: str | None = None, candidates: list[dict] | None = None,
+           keep: int | None = None, family: str | None = None, source: str = "arama",
+           conditional: bool = False) -> dict:
+    """Nedenden başlayan en iyi sektör zincirlerini arar. `symbols` verilirse sektör sütunları tabloya eklenir.
+
+    G-370 (derin arama altyapısı): `candidates` kendi aday listesi (`pool`; yoksa sadece sektörler). `keep`: her
+    seviyeden sonra tarama p'si en küçük `keep` yol kalır (yoksa `beam^depth` zincir); iş `1 + keep × (depth − 1)`
+    genişletmeyle sınırlanır ve doğrulamaya en çok `keep` finalist çıkar. `family` / `source`: kayıttaki aile ve kaynak
+    (`trials`: adlı aile ana aileyi bozmaz, doğrulama finalistler arasında düzeltilir).
+
+    `conditional=True`: bir sonraki adımın olayı önceki düğümün koşulsuz hareketi değil, **yolun kendisi**dir (neden
+    oldu ve o ana kadarki bütün adımlar tuttu; son adımın penceresi bittiği güne yazılır). Koşulsuz taramada 2. adımdan
+    sonrası nedenden bağımsızdır: gerçek veride her nedenin arkasına aynı genel bağ (VIX düştü → endeks çıktı) eklendi.
+    Adım yola ancak tarama p'si < 0,05 ise alınır; yolun puanı (ışında kalma sırası) bütün yolun nedenden sonraki
+    sıklığının p'sidir (doğrudan okuma), son adımınki değil.
+    Koşullu taramada yolda kalan olay 30'un altına inince yol orada biter: zincirler 2…`depth` adım, veri ne kadar
+    taşıyorsa. Adlı ailede kayda sadece p ≤ 0,2 olan tarama değerleri yazılır, gerisi sayı olarak (`screened_more`)."""
     if not chain.MIN_STEPS <= depth <= chain.MAX_STEPS:
         raise ValueError(f"depth {chain.MIN_STEPS}–{chain.MAX_STEPS} olmalı")
     if not period:
@@ -47,12 +91,14 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
     if symbols is not None and not sectors.sector_columns(panel):
         panel = sectors.add_sector_series(panel, symbols)
     lags = [tuple(l) for l in (lags or DEFAULT_LAGS)]
-    candidates = _candidates(panel, lags, market_by_exchange)
+    if candidates is None:
+        candidates = _candidates(panel, lags, market_by_exchange)
     if not candidates:
         raise ValueError("Tabloda sektör serisi yok (sectors.add_sector_series)")
-    outcomes = {(c["column"], c["direction"], tuple(c["lag"]), c["market"]):
-                step.outcome(panel, c["column"], lag=tuple(c["lag"]), direction=c["direction"], market=c["market"])
-                for c in candidates}
+    if keep is not None and keep < 1:
+        raise ValueError("keep en az 1 olmalı")
+    outcomes = {_id(c): step.outcome(panel, c["column"], lag=tuple(c["lag"]), direction=c["direction"],
+                                     market=c["market"], tail=c.get("tail")) for c in candidates}
     screened_p: list[float] = []
 
     def expand(event: pd.Series, path: list[dict], used: set[str]) -> list[dict]:
@@ -60,7 +106,7 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
         for c in candidates:
             if c["column"] in used:
                 continue
-            out = outcomes[(c["column"], c["direction"], tuple(c["lag"]), c["market"])]
+            out = outcomes[_id(c)]
             result = step.stats(event, out, permutations=0)
             if result["n"] < step.MIN_SAMPLE:
                 screened_p.append(None)  # sayılır ama p'si yok (yetersiz örnek; küçük n'de p yanıltıcı)
@@ -68,28 +114,75 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
             screened_p.append(result["p_value"])
             scored.append((result["p_value"], -abs(result["lift"]), c, result))
         scored.sort(key=lambda item: (item[0], item[1]))
+        if conditional:
+            # Şans sınırının içindeki ya da beklenenden **az** gerçekleşen (çift yönlü p küçük ama fark < 0) adım yola alınmaz: zayıf bir ilk adımın arkasına nedenle ilgisiz güçlü bir genel
+            # bağ eklenip yol "güçlü" görünmesin. Yön ve gecikme farklı da olsa aynı seri bir kez: ışın tek seriyle dolmasın.
+            seen, unique = set(), []
+            for entry in scored:
+                if entry[0] < trials.ALPHA and entry[3]["lift"] > 0 and entry[2]["column"] not in seen:
+                    seen.add(entry[2]["column"])
+                    unique.append(entry)
+            scored = unique
         return [{"step": c, "screen": r} for _, _, c, r in scored[:beam]]
 
     root = chain.within(step.event(panel, cause["column"], direction=cause.get("direction", "down"),
                                    quantile=float(cause.get("quantile", 0.1)), window=int(cause.get("window", 252)),
                                    kind=cause.get("kind", "return")), period)
-    paths = [([], root, {cause["column"]})]
+    # Yol: (puan, adımlar, sıradaki adımın olayı, kullanılan seriler, bütün yolun D'ye hizalı sonucu, yolun süresi)
+    paths = [(0.0, [], root, {cause["column"]}, None, 0)]
+    ended: list[tuple] = []  # koşullu taramada devam edemeyen (yolda < 30 olay kalan ya da anlamlı adımı olmayan) yollar
     for _ in range(depth):
         grown = []
-        for path, event, used in paths:
-            for pick in expand(event, path, used):
-                item = pick["step"]
-                next_event = chain.within(chain.move_event(panel, item["column"], direction=item["direction"],
-                                                           lag=tuple(item["lag"]), market=item["market"]), period)
-                grown.append((path + [item], next_event, used | {item["column"]}))
-        paths = grown
-    specs = [{"cause": cause, "steps": path} for path, _, _ in paths if len(path) >= chain.MIN_STEPS]
+        for score, path, event, used, whole, offset in paths:
+            picks = expand(event, path, used)
+            before = len(grown)
+            for pick in picks:
+                item, new_score, new_whole = pick["step"], pick["screen"]["p_value"], None
+                if conditional:
+                    # Son adım yeterli olayla mı ölçülüyor: `run_chain`'in hunisiyle aynı sayım (olaylar bütün yolun
+                    # süresiyle seyreltilir; taramadaki n bundan büyüktür). Yetmiyorsa bu uzatma alınmaz.
+                    steps = path + [item]
+                    frame, chosen, _ = chain._path_frame(root, [outcomes[_id(i)] for i in steps], steps)
+                    before_last = frame.iloc[:, 1:-1].to_numpy()[chosen] > 0.5
+                    if int(before_last.all(axis=1).sum()) < step.MIN_SAMPLE:
+                        continue
+                    # Puan: bütün yol nedenden sonra, nedensiz günlere göre daha mı sık (doğrudan okuma). Son adımın
+                    # kendi p'si değil: şansla geçmiş zayıf bir ilk adımın arkasındaki güçlü genel bağ puanı yükseltmesin.
+                    aligned = outcomes[_id(item)].shift(-offset)
+                    new_whole = aligned if whole is None else whole * aligned
+                    path_stats = step.stats(root, new_whole, spacing=offset + item["lag"][1], permutations=0)
+                    new_score = path_stats["p_value"] if path_stats["lift"] > 0 else 1.0
+                grown.append((new_score, path + [item], used | {item["column"]}, new_whole, offset + item["lag"][1]))
+            if conditional and len(grown) == before:
+                ended.append((score, path))
+        if keep is not None:
+            grown = sorted(grown, key=lambda g: g[0])[:keep]  # sıralama kararlı: eşitlikte tarama sırası
+        paths = []
+        for score, path, used, whole, offset in grown:
+            item = path[-1]
+            if conditional:  # sıradaki olay yolun kendisi: neden oldu ve bütün adımlar tuttu, yolun bittiği güne taşınmış
+                following = (root * whole).shift(offset)
+            else:
+                following = chain.within(chain.move_event(panel, item["column"], direction=item["direction"],
+                                                          lag=tuple(item["lag"]), market=item["market"],
+                                                          tail=item.get("tail")), period)
+            paths.append((score, path, following, used, whole, offset))
+    finished = ended + [(item[0], item[1]) for item in paths]
+    if keep is not None:
+        finished = sorted(finished, key=lambda g: g[0])
+    finished = [path for _, path in finished if len(path) >= chain.MIN_STEPS][:keep]
+    specs = [{"cause": cause, "steps": path} for path in finished]
 
     # Kayıt verilmediyse geçici bir kayıt: aile yine tarananlar + bu aramanın zincirleri (sonuç aynı çıkar).
     target = register if register is not None else trials.Register(_scratch_path())
-    target.add({"source": "arama", "label": label, "cause": cause, "screened_p": screened_p,
-                "depth": depth, "beam": beam, "chains": len(specs)})
-    results = [trials.evaluate(panel, spec, target, source="arama", label=label) for spec in specs]
+    row = {"source": source, "label": label, "cause": cause, "screened_p": screened_p,
+           "depth": depth, "beam": beam, "chains": len(specs)}
+    if family:  # geniş arama: satır küçük kalsın; p > 0,2 düzeltmeden zaten geçemez, sadece sayılır
+        small = [p for p in screened_p if p is not None and p <= trials.KEPT_P]
+        row.update({"family": family, "screened_p": small,
+                    "screened_more": sum(p is not None for p in screened_p) - len(small)})
+    target.add(row)
+    results = [trials.evaluate(panel, spec, target, source=source, label=label, family=family) for spec in specs]
     results.sort(key=lambda r: (r["discovery"]["direct"]["p_value"] if r["discovery"]["direct"]["p_value"] is not None else 1.0))
     return {"cause": cause, "chains": results, "screened": len(screened_p), "period": list(period),
             "depth": depth, "beam": beam, "note": "Taranan her aday bir denemedir ve şans düzeltmesine girer."}
