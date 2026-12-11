@@ -18,8 +18,9 @@ export function fetchSymbols() {
   return getJson('/api/symbols');
 }
 
-export function fetchCandles(symbol, timeframe) {
+export function fetchCandles(symbol, timeframe, currency = '') {
   const query = new URLSearchParams({ symbol, timeframe });
+  if (currency) query.set('currency', currency); // G-340: TL / USD / EUR (boş: sembolün kendi parası)
   return getJson(`/api/candles?${query}`);
 }
 
@@ -27,11 +28,12 @@ export function fetchIndicators() {
   return getJson('/api/indicators');
 }
 
-export function fetchIndicatorData(name, symbol, timeframe, params = {}, sourceTimeframe = '') {
+export function fetchIndicatorData(name, symbol, timeframe, params = {}, sourceTimeframe = '', currency = '') {
   // API her parametreyi ayrı sorgu alanı olarak bekler (G-078): ?name=rsi&window=14
   const query = new URLSearchParams({ symbol, timeframe, name });
   // 08.12: göstergeyi haftalık/aylık mumlarda hesaplat (en son biten haftanın değeri her güne yazılır).
   if (sourceTimeframe) query.set('source_timeframe', sourceTimeframe);
+  if (currency) query.set('currency', currency); // G-340
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null) query.set(key, String(value));
   }
@@ -83,14 +85,20 @@ export async function postStrategyTest(payload) {
   return body;
 }
 
-export function fetchDrawings(symbol) {
-  // G-096: sembolün grafikteki çizimleri.
-  return getJson(`/api/drawings?${new URLSearchParams({ symbol })}`);
+// G-340: çizim anahtarı "SEMBOL" ya da "SEMBOL@USD" (başka para biriminde gösterilen grafiğin çizimleri ayrı).
+function drawingQuery(key) {
+  const [symbol, currency] = key.split('@');
+  return new URLSearchParams(currency ? { symbol, currency } : { symbol });
 }
 
-export async function saveDrawings(symbol, drawings) {
+export function fetchDrawings(key) {
+  // G-096: sembolün grafikteki çizimleri.
+  return getJson(`/api/drawings?${drawingQuery(key)}`);
+}
+
+export async function saveDrawings(key, drawings) {
   // G-096: sembolün bütün çizimleri yazılır (sunucu biçimi denetler).
-  const response = await fetch(`/api/drawings?${new URLSearchParams({ symbol })}`, {
+  const response = await fetch(`/api/drawings?${drawingQuery(key)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ drawings }),
