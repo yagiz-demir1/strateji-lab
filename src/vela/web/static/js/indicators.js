@@ -72,9 +72,13 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const PARAM_LABELS = {
   window: 'Uzunluk', fast: 'Hızlı', slow: 'Yavaş', signal: 'Sinyal', k: 'Çarpan',
   d: 'D uzunluğu', atr_window: 'ATR uzunluğu', mult: 'Çarpan',
+  period: 'Dönem (0 gün, 1 hafta, 2 ay, 3 yıl)', annual: 'Yıldaki mum sayısı', // 11.12 (G-171)
 };
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
-const PARAM_LABELS_BY_INDICATOR = { stochastic: { k: 'K uzunluğu' } };
+const PARAM_LABELS_BY_INDICATOR = {
+  stochastic: { k: 'K uzunluğu' },
+  squeeze: { k: 'Bollinger çarpanı', mult: 'Keltner çarpanı' },
+};
 
 /** Parametre anahtarının Türkçe adı; bilinmeyen anahtar aynen döner. */
 export function paramLabel(key, indicatorName = '') {
@@ -126,6 +130,8 @@ const OUTPUT_LABELS = {
   mid: 'Orta', middle: 'Orta', upper: 'Üst', lower: 'Alt', signal: 'Sinyal', hist: 'Histogram', histogram: 'Histogram',
   k: '%K', d: '%D', williams_r: 'Williams %R', plus_di: '+DI', minus_di: '−DI',
   tenkan: 'Tenkan', kijun: 'Kijun', senkou_a: 'Senkou A', senkou_b: 'Senkou B',
+  p: 'Pivot', r1: 'R1', r2: 'R2', s1: 'S1', s2: 'S2', long: 'Uzun stop', short: 'Kısa stop', b: '%B',
+  genislik: 'Genişlik', sikisma: 'Sıkışma (1/0)', zscore: 'Z-skor', hv: 'Oynaklık %', ad: 'A/D',
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */

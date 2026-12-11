@@ -204,12 +204,15 @@ export function setCustomEditorOpener(open) {
 }
 
 // 08.12 (Yağız): menü gruplu; "Kendin yap" en üstte, altında arama kutusu. Yeni gösterge buraya da eklenir.
+// 11.12 (G-171): ikinci paket gruplara dağıtıldı; pivot için "Destek ve direnç" grubu.
 const GROUPS = [
-  ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma']],
-  ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku']],
-  ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome']],
-  ['Hacim', ['obv', 'mfi', 'cmf']],
-  ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev']],
+  ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma', 'kama']],
+  ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg']],
+  ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome', 'zscore']],
+  ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'ad']],
+  ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev', 'bollinger_b', 'bollinger_width',
+    'squeeze', 'hv']],
+  ['Destek ve direnç', ['pivot']],
 ];
 // Arama: harf büyüklüğü ve Türkçe harfler fark etmez ("süper" → supertrend, "Hareketli" → hareketli).
 const FOLD = { ç: 'c', ğ: 'g', ı: 'i', i̇: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };

@@ -275,3 +275,81 @@ register(IndicatorDef(
     func=lambda prices, window=20: pd.DataFrame({"stddev": extra.stddev(prices["close"], window)}),
     param_specs={"window": _WINDOW(20, 2, 500)}, outputs=["stddev"], display="panel",
     title="Standart Sapma"))
+
+
+# --- 11.12 (Yağız, G-171): ikinci paket -----------------------------------------------------------------
+
+_PERIOD = {"type": "int", "min": 0, "max": 3, "step": 1, "default": 1}  # 0 gün, 1 hafta, 2 ay, 3 yıl
+_FLOAT = lambda default, least=0.1, most=10.0: {  # noqa: E731
+    "type": "float", "min": least, "max": most, "step": 0.1, "default": default}
+
+register(IndicatorDef(
+    name="vwap",
+    func=lambda prices, period=1: pd.DataFrame({"vwap": extra.vwap(
+        prices["high"], prices["low"], prices["close"], prices["volume"], period)}),
+    param_specs={"period": _PERIOD}, outputs=["vwap"], display="fiyat",
+    title="VWAP (dönem başından)"))
+
+register(IndicatorDef(
+    name="pivot",
+    func=lambda prices, period=1: extra.pivot(prices["high"], prices["low"], prices["close"], period),
+    param_specs={"period": _PERIOD}, outputs=["p", "r1", "s1", "r2", "s2"], display="fiyat",
+    title="Pivot noktaları"))
+
+register(IndicatorDef(
+    name="bollinger_b",
+    func=lambda prices, window=20, k=2.0: pd.DataFrame({"b": extra.bollinger_b(prices["close"], window, k)}),
+    param_specs={"window": _WINDOW(20, 1, 500), "k": _FLOAT(2.0)}, outputs=["b"], display="panel",
+    levels=(0, 1), title="Bollinger %B"))
+
+register(IndicatorDef(
+    name="bollinger_width",
+    func=lambda prices, window=20, k=2.0: pd.DataFrame(
+        {"genislik": extra.bollinger_width(prices["close"], window, k)}),
+    param_specs={"window": _WINDOW(20, 1, 500), "k": _FLOAT(2.0)}, outputs=["genislik"], display="panel",
+    title="Bollinger bant genişliği"))
+
+register(IndicatorDef(
+    name="chandelier",
+    func=lambda prices, window=22, mult=3.0: extra.chandelier(
+        prices["high"], prices["low"], prices["close"], window, mult),
+    param_specs={"window": _WINDOW(22, 1, 200), "mult": _FLOAT(3.0)}, outputs=["long", "short"], display="fiyat",
+    title="Chandelier çıkışı"))
+
+register(IndicatorDef(
+    name="squeeze",
+    func=lambda prices, window=20, k=2.0, mult=1.5: extra.squeeze(
+        prices["high"], prices["low"], prices["close"], window, k, mult),
+    param_specs={"window": _WINDOW(20, 2, 200), "k": _FLOAT(2.0), "mult": _FLOAT(1.5)},
+    outputs=["hist", "sikisma"], display="panel", levels=(0,), title="Sıkışma (Bollinger–Keltner)"))
+
+register(IndicatorDef(
+    name="hv",
+    func=lambda prices, window=20, annual=252: pd.DataFrame({"hv": extra.hist_vol(prices["close"], window, annual)}),
+    param_specs={"window": _WINDOW(20, 2, 500), "annual": _WINDOW(252, 1, 10000)}, outputs=["hv"], display="panel",
+    title="Tarihsel oynaklık (yıllık %)"))
+
+register(IndicatorDef(
+    name="kama",
+    func=lambda prices, window=10, fast=2, slow=30: pd.DataFrame(
+        {"kama": extra.kama(prices["close"], window, fast, slow)}),
+    param_specs={"window": _WINDOW(10, 1, 200), "fast": _WINDOW(2, 1, 100), "slow": _WINDOW(30, 1, 500)},
+    outputs=["kama"], display="fiyat", title="Kaufman Uyarlanabilir Ortalama (KAMA)"))
+
+register(IndicatorDef(
+    name="zscore",
+    func=lambda prices, window=20: pd.DataFrame({"zscore": extra.zscore(prices["close"], window)}),
+    param_specs={"window": _WINDOW(20, 2, 500)}, outputs=["zscore"], display="panel", levels=(-2, 0, 2),
+    title="Z-skor"))
+
+register(IndicatorDef(
+    name="linreg",
+    func=lambda prices, window=50, mult=2.0: extra.linreg(prices["close"], window, mult),
+    param_specs={"window": _WINDOW(50, 2, 500), "mult": _FLOAT(2.0)}, outputs=["mid", "upper", "lower"],
+    display="fiyat", title="Doğrusal regresyon kanalı"))
+
+register(IndicatorDef(
+    name="ad",
+    func=lambda prices: pd.DataFrame({"ad": extra.ad_line(prices["high"], prices["low"], prices["close"],
+                                                          prices["volume"])}),
+    param_specs={}, outputs=["ad"], display="panel", title="Birikim/Dağıtım (A/D) çizgisi"))

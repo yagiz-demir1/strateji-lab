@@ -203,7 +203,7 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     app.page.fill("#gosterge-ara", "süper")  # Türkçe harf, büyük-küçük fark etmez
     assert menu_names(app) == ["supertrend"]
     app.page.fill("#gosterge-ara", "hacim")  # grup adı da aranır
-    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma"}
+    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad"}  # 11.12: VWAP, A/D (G-171)
     app.page.fill("#gosterge-ara", "ortalama")
     filtered = menu_names(app)
     assert "sma" in filtered and "ema" in filtered and "rsi" not in filtered
@@ -276,3 +276,28 @@ def test_native_controls_follow_the_dark_theme(app):
     app.page.wait_for_selector(DIALOG, state="visible")
     for selector in (f'{DIALOG} input[data-param="window"]', "#gosterge-ayar-kaynak"):
         assert app.page.eval_on_selector(selector, "(el) => getComputedStyle(el).colorScheme") == "dark"
+
+
+SECOND_PACK = ("vwap", "pivot", "bollinger_b", "bollinger_width", "chandelier", "squeeze", "hv", "kama", "zscore",
+               "linreg", "ad")
+
+
+def test_second_indicator_pack_is_in_the_menu_and_draws(app):
+    """11.12 (G-171): ikinci paket menüde; fiyat üstü (pivot) ve panel (sıkışma) göstergesi çizilir."""
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    names = menu_names(app)
+    for name in SECOND_PACK:
+        assert name in names
+    app.page.fill("#gosterge-ara", "destek")
+    assert menu_names(app) == ["pivot"]
+    app.page.fill("#gosterge-ara", "")
+    app.page.click('button[data-gosterge="pivot"]')
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Pivot')")
+    assert app.page.get_attribute("#grafik", "data-bolme-sayisi") == "1"
+    app.page.click("#gostergeler")
+    app.page.click('button[data-gosterge="squeeze"]')
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Sıkışma')")
+    assert app.problems == []

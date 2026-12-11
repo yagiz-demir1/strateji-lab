@@ -285,6 +285,23 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-171: İkinci gösterge paketi: 10 gösterge (Yağız 11.12, "önerilen 10")
+
+**Yapan:** Claude.
+
+**Hedef:** Grafik menüsünde ve strateji formülü/kodunda VWAP, Pivot noktaları, Bollinger %B ve bant genişliği, Chandelier çıkışı, Sıkışma, Tarihsel oynaklık, KAMA, Z-skor, Doğrusal regresyon kanalı ve A/D çizgisi kullanılabilsin.
+
+**Bitme şartı (test):** (`tests/test_ek_gostergeler_2.py`, `tests/tarayici/test_gostergeler.py`, `tests/js/indicators.test.mjs`)
+- 11 kayıt (`vwap`, `pivot`, `bollinger_b`, `bollinger_width`, `chandelier`, `squeeze`, `hv`, `kama`, `zscore`, `linreg`, `ad`) başlıklı; varsayılan parametreyle son mumda değer verir
+- Elle hesaplanan örnekler: VWAP haftalık/günlük sıfırlanır; pivot önceki **biten** haftadan; %B, genişlik, Z-skor, oynaklık, A/D formülleri; KAMA trendde yakın, gürültüde yavaş; regresyon kanalı doğruda kapanır
+- Dönem kodu 0–3 dışında hata; formülde `vwap(1)`, `zscore(20)`, `squeeze(column='sikisma')` çalışır
+- Geleceğe bakmama testi (`test_no_lookahead.py`) hepsini kendiliğinden kapsar
+- Menüde gruplu (pivot "Destek ve direnç"); pivot fiyat üstünde, sıkışma ayrı panelde çizilir
+
+**Dokunulacak dosyalar:** `src/vela/indicators/{extra.py,builtin.py}`, `src/vela/web/static/js/{indicator-panel.js,indicators.js}`, testler
+
+**Kapsam dışı:** Ek paket (PPO, TRIX …), ZigZag ve ortalanmış DPO (geleceğe bakar), endekse göre göreli güç, seçenek listeli parametre (dönem şimdilik sayı kodu).
+
 ## [x] G-168: Gemini nedensellik önerisinde geri bildirim ve zorunlu JSON (Yağız 11.12)
 
 **Hedef:** Gemini önceki turlarda neden reddedildiğini, hangi önerinin örneği yetersiz kaldığını ve hangi konuların zaten denendiğini görsün; cevabı JSON şemasıyla istensin. Boşa giden çağrı ve bozuk cevap azalsın.

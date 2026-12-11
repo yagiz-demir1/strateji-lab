@@ -196,3 +196,173 @@ def supertrend(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 
                 rising = True
         result[i] = lower if rising else upper
     return pd.Series(result, index=close.index)
+
+
+# --- 11.12 (Yağız, G-171): ikinci paket ------------------------------------------------------------------
+# VWAP, Pivot, Bollinger %B ve bant genişliği, Chandelier çıkışı, Sıkışma, Tarihsel oynaklık, KAMA, Z-skor,
+# Doğrusal regresyon kanalı, A/D çizgisi. Hepsi sadece geçmiş mumlara bakar.
+
+# Dönem kodu (VWAP ve Pivot): 0 gün, 1 hafta, 2 ay, 3 yıl. Ayar penceresi sayı aldığı için kod sayıdır.
+PERIOD_NAMES = {0: "gün", 1: "hafta", 2: "ay", 3: "yıl"}
+
+
+def _period_keys(index, period: int) -> np.ndarray:
+    """Her mumun ait olduğu dönemin anahtarı (aynı gün/hafta/ay/yıl → aynı sayı)."""
+    if period not in PERIOD_NAMES:
+        raise ValueError("period 0 (gün), 1 (hafta), 2 (ay) ya da 3 (yıl) olmalıdır.")
+    if not isinstance(index, pd.DatetimeIndex):
+        raise ValueError("Dönemli göstergeler tarih sıralı mum ister.")
+    if index.tz is not None:
+        index = index.tz_localize(None)
+    days = index.normalize()
+    if period == 0:
+        return days.asi8
+    if period == 1:
+        return (days - pd.to_timedelta(index.weekday, unit="D")).asi8
+    if period == 2:
+        return np.asarray(index.year * 12 + index.month)
+    return np.asarray(index.year)
+
+
+def vwap(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series, period: int = 1) -> pd.Series:
+    """Hacim ağırlıklı ortalama fiyat; her dönemin (gün/hafta/ay/yıl) ilk mumunda sıfırlanır. Tipik fiyat kullanılır."""
+    keys = _period_keys(close.index, int(period))
+    typical = (high + low + close) / 3
+    weighted = (typical * volume).groupby(keys).cumsum()
+    total = volume.groupby(keys).cumsum()
+    result = weighted / total.where(total != 0)
+    result.index = close.index
+    return result
+
+
+def pivot(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 1) -> pd.DataFrame:
+    """Klasik pivot noktaları: önceki **biten** dönemin en yüksek, en düşük ve son kapanışından.
+
+    P = (Y + D + K) / 3, R1 = 2P − D, S1 = 2P − Y, R2 = P + (Y − D), S2 = P − (Y − D).
+    """
+    keys = pd.Series(_period_keys(close.index, int(period)), index=close.index)
+    frame = pd.DataFrame({"high": high, "low": low, "close": close, "key": keys})
+    stats = frame.groupby("key", sort=False).agg(high=("high", "max"), low=("low", "min"), close=("close", "last"))
+    previous = stats.shift(1)  # her dönem bir öncekinin değerlerini kullanır
+    rows = previous.loc[keys.to_numpy()]
+    h, lo, c = rows["high"].to_numpy(), rows["low"].to_numpy(), rows["close"].to_numpy()
+    p = (h + lo + c) / 3
+    return pd.DataFrame({"p": p, "r1": 2 * p - lo, "s1": 2 * p - h, "r2": p + (h - lo), "s2": p - (h - lo)},
+                        index=close.index)
+
+
+def _bands(close: pd.Series, window: int, k: float) -> tuple[pd.Series, pd.Series, pd.Series]:
+    _check_window(window)
+    mid = close.rolling(window).mean()
+    std = close.rolling(window).std(ddof=0)
+    return mid, mid + k * std, mid - k * std
+
+
+def bollinger_b(close: pd.Series, window: int = 20, k: float = 2.0) -> pd.Series:
+    """Bollinger %B: fiyat alt bantta 0, üst bantta 1."""
+    _mid, upper, lower = _bands(close, window, k)
+    width = upper - lower
+    return (close - lower) / width.where(width != 0)
+
+
+def bollinger_width(close: pd.Series, window: int = 20, k: float = 2.0) -> pd.Series:
+    """Bollinger bant genişliği: (üst − alt) / orta, yüzde."""
+    mid, upper, lower = _bands(close, window, k)
+    return 100 * (upper - lower) / mid.where(mid != 0)
+
+
+def chandelier(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 22, mult: float = 3.0) -> pd.DataFrame:
+    """Chandelier çıkışı: uzun için en yüksek − mult·ATR, kısa için en düşük + mult·ATR."""
+    _check_window(window)
+    band = mult * atr(high, low, close, window=window)
+    return pd.DataFrame({"long": high.rolling(window).max() - band, "short": low.rolling(window).min() + band},
+                        index=close.index)
+
+
+def _linreg_end(series: pd.Series, window: int) -> tuple[pd.Series, pd.Series]:
+    """Son window mumdan geçen en küçük kareler doğrusunun son mumdaki değeri ve artıkların standart sapması."""
+    x = np.arange(window, dtype=float)
+    x_mean = x.mean()
+    x_var = ((x - x_mean) ** 2).sum()
+
+    def end(values):
+        slope = np.dot(x - x_mean, values - values.mean()) / x_var
+        return values.mean() + slope * (x[-1] - x_mean)
+
+    def resid_std(values):
+        slope = np.dot(x - x_mean, values - values.mean()) / x_var
+        fitted = values.mean() + slope * (x - x_mean)
+        return float(np.sqrt(np.mean((values - fitted) ** 2)))
+
+    rolling = series.rolling(window)
+    return rolling.apply(end, raw=True), rolling.apply(resid_std, raw=True)
+
+
+def linreg(close: pd.Series, window: int = 50, mult: float = 2.0) -> pd.DataFrame:
+    """Doğrusal regresyon kanalı: son window mumun doğrusu (son noktası) ± mult · artıkların standart sapması."""
+    _check_window(window, 2)
+    mid, spread = _linreg_end(close, window)
+    return pd.DataFrame({"mid": mid, "upper": mid + mult * spread, "lower": mid - mult * spread}, index=close.index)
+
+
+def squeeze(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 20, k: float = 2.0,
+            mult: float = 1.5) -> pd.DataFrame:
+    """Sıkışma: Bollinger bandı (k) Keltner kanalının (SMA ± mult·ATR) içindeyse `sikisma` 1, değilse 0.
+
+    `hist`: kapanışın (Donchian ortası + SMA) / 2'den farkının doğrusal regresyon değeri; yön için.
+    """
+    _check_window(window, 2)
+    mid, upper, lower = _bands(close, window, k)
+    band = mult * atr(high, low, close, window=window)
+    inside = (upper < mid + band) & (lower > mid - band)
+    on = inside.astype(float).where(mid.notna() & band.notna())
+    base = ((high.rolling(window).max() + low.rolling(window).min()) / 2 + mid) / 2
+    hist, _ = _linreg_end(close - base, window)
+    return pd.DataFrame({"hist": hist, "sikisma": on}, index=close.index)
+
+
+def hist_vol(close: pd.Series, window: int = 20, annual: int = 252) -> pd.Series:
+    """Tarihsel oynaklık: log getirilerin standart sapması (ddof=1) × √annual, yüzde."""
+    _check_window(window, 2)
+    returns = np.log(close / close.shift(1))
+    return returns.rolling(window).std(ddof=1) * math.sqrt(annual) * 100
+
+
+def kama(close: pd.Series, window: int = 10, fast: int = 2, slow: int = 30) -> pd.Series:
+    """Kaufman uyarlanabilir ortalaması: trendde hızlı (fast), gürültüde yavaş (slow) EMA gibi davranır."""
+    _check_window(window)
+    _check_window(fast)
+    _check_window(slow)
+    values = close.to_numpy(dtype=float)
+    change = np.abs(close - close.shift(window)).to_numpy()
+    noise = close.diff().abs().rolling(window).sum().to_numpy()
+    fast_sc, slow_sc = 2 / (fast + 1), 2 / (slow + 1)
+    out = np.full(len(values), np.nan)
+    previous = np.nan
+    for i in range(len(values)):
+        if i < window - 1 or np.isnan(values[i]):
+            continue
+        if np.isnan(previous):
+            previous = values[i]  # ilk değer: kapanış
+        else:
+            er = change[i] / noise[i] if noise[i] > 0 else 0.0
+            if np.isnan(er):
+                er = 0.0
+            sc = (er * (fast_sc - slow_sc) + slow_sc) ** 2
+            previous = previous + sc * (values[i] - previous)
+        out[i] = previous
+    return pd.Series(out, index=close.index)
+
+
+def zscore(close: pd.Series, window: int = 20) -> pd.Series:
+    """Z-skor: kapanışın ortalamadan kaç standart sapma (ddof=0) uzakta olduğu."""
+    _check_window(window, 2)
+    std = close.rolling(window).std(ddof=0)
+    return (close - close.rolling(window).mean()) / std.where(std != 0)
+
+
+def ad_line(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series) -> pd.Series:
+    """Birikim/Dağıtım (A/D) çizgisi: ((K − D) − (Y − K)) / (Y − D) · hacim toplamı. Aralık 0 ise katkı 0."""
+    span = high - low
+    flow = ((close - low) - (high - close)) / span.where(span != 0)
+    return (flow.fillna(0.0) * volume).cumsum()
