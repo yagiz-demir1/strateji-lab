@@ -45,7 +45,7 @@ def market(n, seed):
 
 # --- Eski hesapların kopyası (11.12 ana dal) -----------------------------------------------------------------
 
-def eski_sharpe_diff(ret_a, ret_b, n_boot=2000, block=None, seed=0):
+def eski_sharpe_diff(ret_a, ret_b, n_boot=2000, block=None, seed=0, skip_flat=False):
     n = len(ret_a)
     used_block = block if block is not None else max(1, round(n ** (1 / 3)))
     std_a, std_b = float(ret_a.std(ddof=1)), float(ret_b.std(ddof=1))
@@ -60,6 +60,9 @@ def eski_sharpe_diff(ret_a, ret_b, n_boot=2000, block=None, seed=0):
     with np.errstate(divide="ignore", invalid="ignore"):
         sharpes_a = root * vals_a.mean(axis=1) / vals_a.std(axis=1, ddof=1)
         sharpes_b = root * vals_b.mean(axis=1) / vals_b.std(axis=1, ddof=1)
+    if skip_flat:  # tamamen düz örneklem sayılmaz (eski kodun `std > 0` ile amaçladığı)
+        sharpes_a[(vals_a == vals_a[:, :1]).all(axis=1)] = np.nan
+        sharpes_b[(vals_b == vals_b[:, :1]).all(axis=1)] = np.nan
     diffs = sharpes_a - sharpes_b
     diffs = diffs[~np.isnan(diffs)]
     return {"diff": diff, "p_value": float(np.mean(np.abs(diffs - diff) >= np.abs(diff))),
@@ -122,6 +125,25 @@ def test_sharpe_diff_matches_the_old_calculation(n, block, seed):
     assert new["p_value"] == pytest.approx(old["p_value"], abs=1e-12)
     assert new["ci_low"] == pytest.approx(old["ci_low"], rel=1e-8, abs=1e-10)
     assert new["ci_high"] == pytest.approx(old["ci_high"], rel=1e-8, abs=1e-10)
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_sharpe_diff_skips_flat_samples(seed):
+    """Az işlem yapan stratejide örneklem tamamen düz (hep nakit, her gün aynı faiz) çıkabilir: Sharpe'ı tanımsızdır
+    ve sayılmaz. Eski kod bunu `std > 0` ile amaçlıyordu ama düz örneklemin oynaklığı yuvarlama gürültüsüyle
+    1e-19 çıkıyor, Sharpe'ı 4e16 sayılıyor ve güven aralığının üst ucu bozuluyordu. Yeni hesap düzlüğü tam denetler."""
+    index = pd.bdate_range("2020-01-01", periods=60)
+    rng = np.random.default_rng(seed)
+    a = pd.Series(0.0003, index=index)  # nakit faizi: her gün aynı
+    a.iloc[rng.integers(0, 60, size=2)] = [0.031, -0.017]
+    b = pd.Series(rng.normal(0.0005, 0.02, 60), index=index)
+    new = sharpe_diff_test(a, b, n_boot=400, block=20, seed=seed)
+    expected = eski_sharpe_diff(a, b, n_boot=400, block=20, seed=seed, skip_flat=True)
+    assert eski_sharpe_diff(a, b, n_boot=400, block=20, seed=seed)["ci_high"] > 1e12  # eski hata
+    assert abs(new["ci_high"]) < 100
+    assert new["p_value"] == pytest.approx(expected["p_value"], abs=1e-12)
+    assert new["ci_low"] == pytest.approx(expected["ci_low"], rel=1e-8, abs=1e-10)
+    assert new["ci_high"] == pytest.approx(expected["ci_high"], rel=1e-8, abs=1e-10)
 
 
 def test_sharpe_diff_memory_does_not_grow_with_days():

@@ -81,7 +81,13 @@ def sharpe_diff_test(
         total = (sums[ends] - sums[starts]).sum(axis=1)
         total_sq = (squares[ends] - squares[starts]).sum(axis=1)
         variance = np.maximum(total_sq - total * total / n, 0.0) / (n - 1)
-        return center + total / n, np.sqrt(variance)
+        # Tamamen düz örneklem (ör. hep nakitte): oynaklık tam 0'dır ve Sharpe tanımsız sayılır. Birikimli toplamın
+        # yuvarlama gürültüsü bunu gizlemesin diye düzlük ayrıca, tam olarak denetlenir: blokların içinde değer
+        # değişmiyor ve bütün bloklar aynı değerle başlıyor.
+        changes = np.concatenate([[0], np.cumsum(doubled[1:] != doubled[:-1])])  # changes[i]: i. güne kadarki değişim
+        firsts = doubled[starts]
+        flat = ((changes[ends - 1] - changes[starts]).sum(axis=1) == 0) & (firsts == firsts[:, :1]).all(axis=1)
+        return center + total / n, np.where(flat, 0.0, np.sqrt(variance))
 
     boot_means_a, boot_stds_a = boot_stats(ret_a, mean_a)
     boot_means_b, boot_stds_b = boot_stats(ret_b, mean_b)

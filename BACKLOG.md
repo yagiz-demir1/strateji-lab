@@ -307,6 +307,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Sharpe farkı testi 20 yıllık seride 40 MB'tan az bellek ayırır (eski: ~260 MB)
 - Monte Carlo aynı girdide eski hesaptan en az 5 kat hızlı
 - İşlem listesi 20 yıllık seride gün başına okuma yapmaz (100'den az seri okuması; eski: ~11 bin)
+- Sharpe farkı testinde tamamen düz örneklem (hep nakit) sayılmaz: eski kodda yuvarlama gürültüsü yüzünden sayılıyor, güven aralığının üst ucu 4e16 çıkabiliyordu
 
 **Dokunulacak dosyalar:** `src/vela/validation/sharpe_test.py`, `src/vela/validation/monte_carlo.py`, `src/vela/ui/workshop.py`, `tests/test_tek_test_hizi.py`
 
