@@ -1,5 +1,6 @@
 """Gece BIST mali tabloları (G-373): sabırlı istek, sıra, süre sınırı, eski kaydın korunması."""
 
+import http.client
 import json
 from datetime import datetime
 
@@ -38,12 +39,14 @@ def test_patient_fetch_retries_then_answers(monkeypatch):
 
     def urlopen(request, timeout):
         tries.append(timeout)
-        if len(tries) < 3:
+        if len(tries) == 1:
             raise TimeoutError("yavaş")
+        if len(tries) == 2:
+            raise http.client.IncompleteRead(b"yarım", 10)
         return Answer()
 
     monkeypatch.setattr(gece.urllib.request, "urlopen", urlopen)
-    assert gece.patient_fetch({"companyCode": "THYAO"}, wait=waits.append) == {"ok": True, "value": []}
+    assert gece.patient_fetch({"companyCode": "THYAO"}, tries=3, wait=waits.append) == {"ok": True, "value": []}
     assert tries == [gece.TIMEOUT] * 3 and waits == [5, 10]
     tries.clear()
     with pytest.raises(TimeoutError):

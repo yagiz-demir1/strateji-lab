@@ -4369,7 +4369,7 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Hedef:** İş Yatırım yavaş ve dalgalı (11.12 ölçüm: istek 4–44 sn, bir turda yarısı 60 sn'de cevapsız). BIST mali tabloları gece gizli vela-veri'de 2007'den beri sabırla indirilsin, nokta-zamanlı kayıt olarak `bist-finansallar.json`'a yazılsın.
 
 **Bitme şartı (test):** (`tests/test_finansal_gece.py`)
-- İstek zaman aşımında bekleyip tekrar dener, son denemede hatayı verir
+- İstek zaman aşımında ve yarım cevapta bekleyip tekrar dener, son denemede hatayı verir
 - İlk indirme uzun geçmiş, sonra son yıllar; güncel sembol atlanır
 - Okunamayan sembolün eski kaydı kalır, diğerleri sürer; hiçbiri gelmezse çıkış kodu 1
 - Süre sınırı dolunca durur; kaydı olmayan semboller önce

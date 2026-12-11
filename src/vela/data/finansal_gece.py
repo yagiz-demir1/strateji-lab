@@ -24,6 +24,7 @@ okunamazsa Yahoo).
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import sys
 import tempfile
@@ -42,7 +43,7 @@ from vela.data.filenames import safe_stem
 
 FILE = "bist-finansallar.json"
 TIMEOUT = 90  # sn; gündüz programda 20 sn (fundamentals.ISYATIRIM_TIMEOUT)
-TRIES = 3
+TRIES = 4  # 11.12 deneme: zaman aşımı ve yarım cevap (IncompleteRead) sık
 LONG_YEARS = 20  # 4'ün katı (İş Yatırım her istekte 4 dönem ister); 2007'den bugüne
 REFRESH_DAYS = 7
 MINUTES = 45
@@ -65,7 +66,7 @@ def patient_fetch(params: dict[str, Any], *, tries: int = TRIES, timeout: float 
             request = urllib.request.Request(url, headers=fundamentals.ISYATIRIM_HEADERS)
             with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 (sabit https adres)
                 return json.loads(response.read().decode("utf-8-sig"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, http.client.HTTPException):  # yarım cevap (IncompleteRead) dahil
             if attempt == tries:
                 raise
             wait(5 * attempt)
