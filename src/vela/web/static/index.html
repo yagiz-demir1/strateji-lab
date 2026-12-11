@@ -793,6 +793,7 @@
       <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil" translate="no"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" id="ayarlar-cikis" class="ayar-oge cikis" hidden><span class="ayar-ad">Çıkış</span></button>
@@ -826,6 +827,25 @@
         <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
         <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>
       </div>
+    </section>
+    <!-- G-186 (11.12): kullanıcı verisi tek dosyaya yedeklenir ve geri yüklenir. -->
+    <section class="ayar-icerik" data-bolum="yedek" data-baslik="Yedekleme" hidden>
+      <p class="soluk-not">Stratejiler, kendi göstergelerin, kağıt işlemler, alarmlar, çizimler, listeler, ileri test ve nedensellik kayıtları, deneme geçmişi ve bu ayarlar tek dosyaya yazılır. API anahtarları ve fiyat verisi yedeğe girmez.</p>
+      <div class="ayar-dugmeler">
+        <button type="button" id="ayarlar-yedek-al" class="dugme">Yedek al</button>
+        <button type="button" id="ayarlar-yedek-klasor" class="dugme" title="Yedeklerin bulunduğu klasörü açar">Klasörü aç</button>
+      </div>
+      <p id="ayarlar-yedek-durum" class="soluk-not" role="status"></p>
+      <label class="ayar-satiri genis">Geri yüklenecek yedek
+        <select id="ayarlar-yedek-liste"></select>
+      </label>
+      <div class="ayar-dugmeler">
+        <button type="button" id="ayarlar-yedek-geri" class="dugme">Geri yükle</button>
+        <button type="button" id="ayarlar-yedek-onay" class="dugme tehlikeli" hidden>Evet, şimdiki verinin yerine koy</button>
+        <button type="button" id="ayarlar-yedek-dosya" class="dugme" title="Başka bir klasördeki ya da bilgisayardaki yedeği listeye ekler">Dosyadan ekle…</button>
+        <input type="file" id="ayarlar-yedek-dosya-girdi" accept=".zip,application/zip" hidden>
+      </div>
+      <p id="ayarlar-yedek-uyari" class="soluk-not" hidden>Seçili yedekteki veri şimdikinin yerine geçer. Önce şimdiki durum kendiliğinden yedeklenir.</p>
     </section>
     <!-- G-185 (11.12): beklenmeyen hatalar bu bilgisayarda kaydedilir; dışarı gönderilmez. -->
     <section class="ayar-icerik" data-bolum="hatalar" data-baslik="Hata kaydı" hidden>

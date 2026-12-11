@@ -102,6 +102,7 @@ from vela.web.version import installed_version
 from vela.web import version as version_module
 from vela.web.data_refresh_api import register_data_refresh_routes
 from vela.web import error_log
+from vela.web.backup import register_backup_routes
 from vela.validation.sharpe_test import sharpe_diff_test
 import vela.ui.drawings as drawings
 import vela.ui.watchlists as watchlists
@@ -915,6 +916,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     register_data_refresh_routes(app, store_root=store_root, refresh_one=force_download,
                                  check_own_page=check_own_page)
+    register_backup_routes(app, check_own_page=check_own_page, results_db=results_db)  # G-186: Ayarlar → Yedekleme
     # G-146: Strateji atölyesi → Nedensellik (tablo bu bilgisayarda kurulur)
     causal_work = default_workspace(read_daily=read_daily, prefetch=prefetch_daily)
     register_causal_routes(app, work=causal_work,
