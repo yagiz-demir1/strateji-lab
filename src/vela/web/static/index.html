@@ -749,6 +749,7 @@
       <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil">Türkçe</span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" id="ayarlar-cikis" class="ayar-oge cikis" hidden><span class="ayar-ad">Çıkış</span></button>
     </div>
@@ -783,6 +784,17 @@
         <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
         <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>
       </div>
+    </section>
+    <!-- G-185 (11.12): beklenmeyen hatalar bu bilgisayarda kaydedilir; dışarı gönderilmez. -->
+    <section class="ayar-icerik" data-bolum="hatalar" data-baslik="Hata kaydı" hidden>
+      <p id="ayarlar-hata-durum" class="soluk-not" role="status"></p>
+      <pre id="ayarlar-hata-metin" class="hata-kaydi" tabindex="0" hidden></pre>
+      <div class="ayar-dugmeler">
+        <button type="button" id="ayarlar-hata-kopyala" class="dugme" title="Kaydı panoya kopyalar; destek için paylaşabilirsin">Panoya kopyala</button>
+        <button type="button" id="ayarlar-hata-klasor" class="dugme" title="Kayıt dosyasının bulunduğu klasörü açar">Klasörü aç</button>
+        <button type="button" id="ayarlar-hata-temizle" class="dugme">Temizle</button>
+      </div>
+      <p class="soluk-not">Kayıt sadece bu bilgisayarda tutulur, hiçbir yere gönderilmez. Anahtar ve şifreye benzeyen değerler "***" olarak yazılır.</p>
     </section>
     <section class="ayar-icerik" data-bolum="hakkinda" data-baslik="Hakkında" hidden>
       <p id="ayarlar-surum" class="soluk-not"></p>

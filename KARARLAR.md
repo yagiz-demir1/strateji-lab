@@ -1106,3 +1106,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Zincir önerisi ve soru çevirisi `responseMimeType: application/json` + `responseJsonSchema` ile istenir; model ya da API 400 verirse o istemci için JSON modu kapanır ve düz istemle tekrar denenir. Neden: bozuk cevap ve ret azalır; yeni model adlarında kırılmaz.
 - `temperature` gönderilmez (önceden 0,9). Neden: Google, Gemini 3 modellerinde varsayılan 1,0'ı öneriyor; düşük değer döngüye girme ve kalite kaybı yapabiliyor (ai.google.dev, Gemini 3 belgesi).
 - Model doğrulama/ileri test sonucunu yine görmez; yeni gördükleri sadece ret nedenleri, n < 30 işareti ve konu sayıları.
+
+## 2026-12-11 · Hata kaydı yerel kalır (G-185)
+
+- **Karar:** Hatalar sadece kullanıcının bilgisayarındaki `hatalar.jsonl`'e yazılır; dış hata toplama servisi (Sentry vb.) ve otomatik gönderim yok. Kullanıcı kaydı Ayarlar'dan kopyalayıp kendisi paylaşır.
+- **Neden:** Yağız veriyi gizli tutmak istiyor (08.12); dış servis hem gizlilik metni hem hesap gerektirir. Beta kullanıcısı az olduğu sürece elle paylaşım yeterli. Dış servis Yağız onaylarsa ayrı görev.
+- **Kural:** kayda yazmadan önce anahtar/token/şifreye benzeyen değerler `***` olur; arayüzden gelen kayıt sadece kendi sayfamızdan ve dakikada 30 taneyle sınırlı.
