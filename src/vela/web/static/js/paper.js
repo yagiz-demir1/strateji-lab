@@ -11,7 +11,14 @@ import { state } from './state.js';
 import { formatMoment } from './clock.js';
 
 const CHECK_EVERY_MS = 60 * 60 * 1000; // saatte bir; bir gün piyasa kapanınca bir kez yazılır
-const view = { selected: null, openSymbol: () => {} };
+const view = { selected: null, openSymbol: () => {}, onChange: () => {} };
+
+/** Takip eklendi, değişti ya da yeni gün yazıldı: liste ve (G-171) karne yenilenir. */
+async function changed() {
+  const data = await loadPaper();
+  view.onChange();
+  return data;
+}
 
 function setStatus(text, kind = 'bos') {
   const status = $('kagit-durum');
@@ -70,7 +77,7 @@ function renderTrackings(items) {
     toggle.dataset.islem = 'ac-kapa';
     toggle.setAttribute('aria-label', `${item.name} takibi açık`);
     toggle.addEventListener('change', () => {
-      setPaperActive(item.id, toggle.checked).then(loadPaper).catch((error) => setStatus(error.message, 'hata'));
+      setPaperActive(item.id, toggle.checked).then(changed).catch((error) => setStatus(error.message, 'hata'));
     });
     const remove = element('button', 'dugme', 'Sil');
     remove.type = 'button';
@@ -79,7 +86,7 @@ function renderTrackings(items) {
     remove.addEventListener('click', () => {
       if (!confirmFirst(remove, 'Emin misin?')) return;
       if (view.selected === item.id) closeDetail();
-      deletePaper(item.id).then(loadPaper).catch((error) => setStatus(error.message, 'hata'));
+      deletePaper(item.id).then(changed).catch((error) => setStatus(error.message, 'hata'));
     });
     const name = element('td', '', item.name);
     if (item.code_note) {
@@ -248,14 +255,15 @@ async function runCheck(manual = false) {
       if (failed.length) parts.push(`Hata: ${failed.slice(0, 5).map(([s, text]) => `${s} (${text})`).join(', ')}`);
       setStatus(parts.join(' '), failed.length ? 'hata' : 'tamam');
     }
-    if (manual || (result.recorded && !$('ileri').hidden)) await loadPaper();
+    if (manual || (result.recorded && !$('ileri').hidden)) await changed();
   } catch (error) {
     if (manual) setStatus(error.message, 'hata');
   }
 }
 
-export function setupPaper({ onOpenSymbol } = {}) {
+export function setupPaper({ onOpenSymbol, onChange } = {}) {
   view.openSymbol = onOpenSymbol ?? (() => {});
+  view.onChange = onChange ?? (() => {});
   showFields();
   $('kagit-tur').addEventListener('change', showFields);
   $('kagit-kontrol').addEventListener('click', () => runCheck(true));
@@ -275,7 +283,7 @@ export function setupPaper({ onOpenSymbol } = {}) {
     try {
       const tracking = await addPaper(spec);
       setStatus(`Takibe alındı: ${tracking.name} · ${tracking.source}. İlk kayıt piyasa kapandıktan sonra.`, 'tamam');
-      await loadPaper();
+      await changed();
     } catch (error) {
       setStatus(error.message, 'hata');
     }
