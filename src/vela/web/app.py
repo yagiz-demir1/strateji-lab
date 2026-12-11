@@ -77,6 +77,7 @@ from vela.web.calendar_api import register_calendar_routes
 from vela.web.compare_api import register_compare_routes
 from vela.web.forward_api import register_forward_routes
 from vela.web.paper_api import register_paper_routes
+from vela.web.scorecard_api import register_scorecard_routes, workspace_chain_rows
 from vela.web.market_api import register_market_routes
 from vela.web.custom_indicators_api import (
     custom_definitions, custom_indicator_response, register_custom_indicator_routes,
@@ -910,9 +911,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_data_refresh_routes(app, store_root=store_root, refresh_one=force_download,
                                  check_own_page=check_own_page)
     # G-146: Strateji atölyesi → Nedensellik (tablo bu bilgisayarda kurulur)
-    register_causal_routes(app, work=default_workspace(read_daily=read_daily, prefetch=prefetch_daily),
+    causal_work = default_workspace(read_daily=read_daily, prefetch=prefetch_daily)
+    register_causal_routes(app, work=causal_work,
                            check_own_page=check_own_page, ask_factory=causal_ask, news_fetch=news_fetch,
                            news_refresh=news_refresh)
+    register_scorecard_routes(app, chain_rows=workspace_chain_rows(causal_work))  # G-171: ileri test karnesi
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
