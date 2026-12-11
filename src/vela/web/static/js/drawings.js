@@ -67,9 +67,6 @@ const DOWN_COLOR = '#ef5350';
 const HORIZONTAL = new Set(['yatay', 'yatay-isin']);
 const NO_HANDLES = new Set(['yatay', 'dikey']); // bütün genişlikte/yükseklikte: uç noktası gösterilmez
 export const PALETTE = ['#2962ff', '#26a69a', '#ef5350', '#f5d27a', '#ff9800', '#9c27b0', '#d6d6d6', '#ffffff'];
-export const WIDTHS = [1, 2, 3, 4];
-export const STYLES = ['duz', 'kesik', 'noktali'];
-export const OPACITIES = [1, 0.75, 0.5, 0.25];
 const defaultStyle = (type) => (type === 'dikdortgen' ? 'kesik' : 'duz');
 
 /** Çizgi türünün kesik deseni (kalınlıkla büyür); düz çizgide boş. */

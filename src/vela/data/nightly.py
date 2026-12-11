@@ -47,7 +47,6 @@ MAX_FAIL_SHARE = 0.10  # indirilemeyen sembol payı bunu aşarsa iş akışı k�
 WORKERS = 6  # programdaki toplu indirme ile aynı (`web/app.py` PREFETCH_WORKERS)
 PRICES_FILE = "fiyatlar.parquet"
 SUMMARY_FILE = "ozet.json"
-RELEASE_TAG = "gece-veri"
 
 Fetch = Callable[[str, str, str], pd.DataFrame]
 
