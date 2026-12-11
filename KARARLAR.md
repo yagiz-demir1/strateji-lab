@@ -1209,6 +1209,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Bilinen sınır: veri cuma akşamı tek saatlik mumla başlarsa ilk mumlar günlük sanılır; VWAP verinin ilk pazartesisinde bir kez gün ortasında sıfırlanabilir. Sonrası etkilenmez.
 - Pivot: istenen dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte haftalık pivot = önceki ayın pivotu). VWAP: dönem mumdan uzun olmalı, değilse bir üst dönem (günlük grafikte "gün" seçilirse hafta, aylıkta yıl). Neden: aksi halde pivot hiç çizilmiyor, VWAP tipik fiyata eşit kalıyordu; kullanıcı hata görmüyordu.
 
+## 2026-12-11 · Grafikte para birimi çevrimi (G-340)
+
+- **Karar:** Mumlar sunucuda çevrilir: günlük mum o günün kur kapanışıyla (OHLC aynı kurla, mumun şekli korunur), haftalık/aylık mum çevrilmiş günlüklerden, saatlik mum bir önceki günün kur kapanışıyla. Kur zinciri USD üzerinden. Kur yoksa son bilinen kur (sadece geçmiş); kur başlamadan önceki mumlar gösterilmez.
+- **Neden:** Göstergeler ve çizimler grafiğin gördüğü fiyatı kullanmalı; saatlikte günün kapanış kuru o saatte bilinmez (geleceğe bakma). Açılışı da kapanış kuruyla çevirmek günlük mumda küçük bir yaklaşıklıktır; grafik içindir, strateji testi bu yolu kullanmaz.
+- **Ana seri:** Her grafik türü için bir seri bir kez kurulur, seçili olmayan boş kalır: seriyi kaldırmak fare grafiğin üstündeyken Lightweight Charts'ta "Assertion failed" veriyordu.
 
 ## 2026-12-11 · Rehberin "görüldü" bilgisi dosyada (G-275)
 

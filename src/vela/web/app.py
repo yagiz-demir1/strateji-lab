@@ -2,7 +2,7 @@
 
 Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olarak alır:
 - `GET /api/symbols`: sembol listesi (`veri/semboller.csv`).
-- `GET /api/candles?symbol=…&timeframe=…`: depodaki mumlar. Sembol depoda yoksa önce indirilir; depodaki
+- `GET /api/candles?symbol=…&timeframe=…[&currency=TRY|USD|EUR]`: depodaki mumlar (G-340: istenen para biriminde). Sembol depoda yoksa önce indirilir; depodaki
   veri eskiyse yenilenir (günlük 6 saat, saatlik 1 saat eskiyse; yenileme başarısız olursa eski veri uyarıyla verilir).
 - `GET /api/indicators`: kayıtlı teknik göstergelerin listesi ve tanımları.
 - `GET /api/indicator`: hesaplanmış gösterge değerleri.
@@ -54,6 +54,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import vela.data.chart_currency as chart_currency
 from vela.data.fundamentals import compare_financials, get_financials
 from vela.data.corporate_actions import get_corporate_actions
 import vela.data.intraday as intraday
@@ -422,6 +423,37 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         df, warning = read_or_download(symbol, timeframe)
         return (clean_candles(df) if not df.empty else df), warning
 
+    def read_in_currency(symbol: str, timeframe: str, currency: str | None) -> tuple[pd.DataFrame, str | None]:
+        """Mumlar istenen para biriminde (G-340); `currency` boşsa sembolün kendi parası (eski davranış).
+
+        Haftalık/aylık mumlar çevrilmiş günlüklerden kurulur; saatlikte bir önceki günün kuru (geleceğe bakmaz).
+        Çevrilemeyen istekte 400.
+        """
+        if not currency:
+            return read_or_download(symbol, timeframe)
+        info = get_symbol(symbol)
+        try:
+            chart_currency.check_target(info, currency)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+
+        def read_fx(fx_symbol: str) -> pd.DataFrame:
+            return clean_candles(read_or_download(fx_symbol, "1d")[0])
+
+        try:
+            if timeframe in DAILY_TIMEFRAMES and timeframe != "1d":
+                daily, warning = read_or_download(symbol, "1d")
+                converted, note = chart_currency.convert(clean_candles(daily) if not daily.empty else daily,
+                                                         info, currency, read_fx)
+                df = resample_prices(converted, timeframe) if not converted.empty else converted
+            else:
+                df, warning = read_or_download(symbol, timeframe)
+                df, note = chart_currency.convert(clean_candles(df) if not df.empty else df, info, currency,
+                                                  read_fx, intraday=timeframe in HOURLY_TIMEFRAMES)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return df, " · ".join(filter(None, [warning, note])) or None
+
     def _read_or_download_locked(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str | None]:
         """Kilit alınmışken: depodaki mumlar ve varsa uyarı."""
         warning = None
@@ -502,18 +534,19 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         return [{field: row[field] for field in SYMBOL_FIELDS} for row in records]
 
     @app.get("/api/candles")
-    def candles(symbol: str = Query(...), timeframe: str = Query("1d")) -> dict:
+    def candles(symbol: str = Query(...), timeframe: str = Query("1d"), currency: str | None = Query(None)) -> dict:
         try:
             info = get_symbol(symbol)
         except KeyError:
             raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
         if timeframe not in VALID_TIMEFRAMES:
             raise HTTPException(400, f"Bilinmeyen zaman dilimi: {timeframe!r}. Geçerli: {', '.join(VALID_TIMEFRAMES)}")
-        df, warning = read_or_download(symbol, timeframe)
+        df, warning = read_in_currency(symbol, timeframe, currency)  # G-340: TL / USD / EUR
         return {
             "symbol": symbol,
             "name": info["name"],
             "currency": info["currency"],
+            "display_currency": currency or info["currency"],
             "timeframe": timeframe,
             "candles": candles_to_json(df),
             "warning": warning,
@@ -554,6 +587,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         # 08.12 çoklu zaman dilimi: göstergeyi haftalık/aylık mumlarda hesaplayıp bu grafiğin mumlarına yaz.
         # Grafikten büyük olmayan kaynak yok sayılır (ör. haftalık grafikte "haftalık").
         source_timeframe = request.query_params.get("source_timeframe") or None
+        currency = request.query_params.get("currency") or None  # G-340: gösterge çevrilmiş mumlardan
+
+        def read_candles(sym: str, tf: str) -> tuple[pd.DataFrame, str | None]:
+            df, warning = read_in_currency(sym, tf, currency)
+            return (clean_candles(df) if not df.empty else df), warning
         if source_timeframe is not None and source_timeframe not in TIMEFRAME_NAMES:
             raise HTTPException(400, f"Bilinmeyen kaynak zaman dilimi: {source_timeframe!r}. Geçerli: 1w, 1mo")
         if source_timeframe is not None and not is_higher(source_timeframe, timeframe):
@@ -564,8 +602,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 raise HTTPException(400, "Kendi göstergelerinde başka zaman dilimi henüz seçilemiyor.")
             check_own_page(request)
             query = {k: v for k, v in request.query_params.items()
-                     if k not in ("symbol", "timeframe", "name", "source_timeframe")}
-            return custom_indicator_response(name, symbol, timeframe, query, read_candles=read_clean_candles,
+                     if k not in ("symbol", "timeframe", "name", "source_timeframe", "currency")}
+            return custom_indicator_response(name, symbol, timeframe, query, read_candles=read_candles,
                                              unix_seconds=unix_seconds)
 
         try:
@@ -576,7 +614,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         # Parametrelerin query string'den ayıklanması ve tür dönüşümü
         params = {}
         query_dict = dict(request.query_params)
-        fixed_params = {"symbol", "timeframe", "name", "source_timeframe"}
+        fixed_params = {"symbol", "timeframe", "name", "source_timeframe", "currency"}
 
         for key, val in query_dict.items():
             if key in fixed_params:
@@ -599,13 +637,12 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             raise HTTPException(400, "Göreli güçte başka zaman dilimi henüz seçilemiyor.")
 
         # Verinin yüklenmesi ve hesaplama
-        df, warning = read_or_download(symbol, timeframe)
-        df = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlarla aynı (G-078)
+        df, warning = read_candles(symbol, timeframe)  # grafiğin gördüğü mumlarla aynı (G-078, G-340)
         try:
             if source_timeframe and timeframe == "1w":
                 # Haftalık grafikte aylık değer günlük veriden kurulur (haftalık mumlar ay sınırını aşar),
                 # sonra her haftanın son işlem gününe okunur.
-                daily_df = clean_candles(read_or_download(symbol, "1d")[0])
+                daily_df = read_candles(symbol, "1d")[0]
                 result_df = higher_indicator(daily_df, source_timeframe, name, **params).reindex(df.index)
             elif source_timeframe:
                 result_df = higher_indicator(df, source_timeframe, name, **params)
@@ -745,19 +782,28 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         except KeyError:
             raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
 
-    @app.get("/api/drawings")
-    def get_drawings(symbol: str = Query(...)) -> dict:
-        """Sembolün grafikteki çizimleri (G-096)."""
+    def drawing_key(symbol: str, currency: str | None) -> str:
+        """G-340: başka para biriminde gösterilen grafiğin çizimleri ayrı saklanır (fiyat seviyeleri farklı)."""
         known_symbol(symbol)
-        return {"symbol": symbol, "drawings": drawings.load_drawings(symbol)}
+        if not currency or currency == get_symbol(symbol)["currency"]:  # kendi parası: aynı çizimler
+            return symbol
+        if currency not in chart_currency.CHART_CURRENCIES:
+            raise HTTPException(400, f"Bilinmeyen para birimi: {currency!r}")
+        return f"{symbol}@{currency}"
+
+    @app.get("/api/drawings")
+    def get_drawings(symbol: str = Query(...), currency: str | None = Query(None)) -> dict:
+        """Sembolün grafikteki çizimleri (G-096)."""
+        return {"symbol": symbol, "drawings": drawings.load_drawings(drawing_key(symbol, currency))}
 
     @app.put("/api/drawings")
-    def put_drawings(request: Request, body: DrawingsUpdate, symbol: str = Query(...)) -> dict:
+    def put_drawings(request: Request, body: DrawingsUpdate, symbol: str = Query(...),
+                     currency: str | None = Query(None)) -> dict:
         """Sembolün bütün çizimlerini kaydeder (G-096). Dosyaya yazan istek sadece kendi sayfamızdan."""
         check_own_page(request)
-        known_symbol(symbol)
+        key = drawing_key(symbol, currency)
         try:
-            saved = drawings.save_drawings(symbol, body.drawings)
+            saved = drawings.save_drawings(key, body.drawings)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         return {"symbol": symbol, "drawings": saved}

@@ -59,6 +59,36 @@
 
 <div class="govde">
   <nav id="cizim-araclari" class="araclar" aria-label="Çizim araçları">
+    <div class="arac-grup">
+      <button type="button" class="arac" id="grafik-ayarlari-dugmesi" aria-haspopup="dialog" aria-expanded="false" aria-controls="grafik-ayarlari" aria-label="Grafik ayarları" title="Grafik ayarları: para birimi (TL, USD, EUR), grafik türü ve renkler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></svg></button>
+      <div id="grafik-ayarlari" class="arac-menusu grafik-ayarlari" role="dialog" aria-label="Grafik ayarları" hidden>
+        <div class="ga-baslik">Para birimi</div>
+        <div class="ga-satir dugme-grubu" role="group" aria-label="Para birimi">
+          <button type="button" class="dugme" data-para="" aria-pressed="true" title="Sembolün kendi para birimi">Kendi parası</button>
+          <button type="button" class="dugme" data-para="TRY" aria-pressed="false">TL</button>
+          <button type="button" class="dugme" data-para="USD" aria-pressed="false">USD</button>
+          <button type="button" class="dugme" data-para="EUR" aria-pressed="false">EUR</button>
+        </div>
+        <p class="ga-not">Her mum kendi gününün kuruyla çevrilir (bütün geçmiş; saatlik mumda bir önceki günün kuru). Kur olmayan günde son bilinen kur kullanılır. Göstergeler çevrilmiş fiyattan hesaplanır; çizimler her para biriminde ayrı saklanır.</p>
+        <label class="ga-baslik" for="grafik-turu">Grafik türü</label>
+        <select id="grafik-turu" class="ga-secim">
+          <option value="mum">Mum</option>
+          <option value="bos-mum">İçi boş mum</option>
+          <option value="cubuk">Çubuk (OHLC)</option>
+          <option value="cizgi">Çizgi</option>
+          <option value="alan">Alan</option>
+          <option value="heikin">Heikin-Ashi</option>
+        </select>
+        <p id="grafik-heikin-notu" class="ga-not" hidden>Heikin-Ashi mumları gerçek fiyat değildir: her mum kendi fiyatından ve bir önceki Heikin-Ashi mumundan hesaplanır (geleceğe bakmaz). Mum bilgisi ve göstergeler gerçek fiyatları kullanır.</p>
+        <div class="ga-baslik">Renkler</div>
+        <label class="ga-renk"><input type="color" id="grafik-renk-yukselen" value="#26a69a"><span>Yükselen</span></label>
+        <label class="ga-renk"><input type="color" id="grafik-renk-dusen" value="#ef5350"><span>Düşen</span></label>
+        <div class="ga-renk"><input type="color" id="grafik-renk-zemin" value="#000000" aria-label="Arka plan"><span>Arka plan</span><button type="button" id="grafik-zemin-tema" class="ga-kucuk" hidden>Temadan</button></div>
+        <div class="ga-renk"><input type="color" id="grafik-renk-izgara" value="#000000" aria-label="Izgara"><span>Izgara</span><button type="button" id="grafik-izgara-tema" class="ga-kucuk" hidden>Temadan</button></div>
+        <label class="ga-renk"><input type="checkbox" id="grafik-izgara-goster" checked><span>Izgarayı göster</span></label>
+        <button type="button" id="grafik-ayar-sifirla" class="dugme ga-sifirla">Varsayılana dön</button>
+      </div>
+    </div>
     <button type="button" class="arac secili" data-arac="imlec" aria-pressed="true" aria-label="İmleç" title="İmleç (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" /></svg></button>
     <div class="arac-grup">
       <button type="button" class="arac" id="cizgi-menusu-dugmesi" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" aria-label="Çizgiler" title="Çizgiler: türünü seç"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5L17.5 6.5M3 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0" /></svg><span class="arac-ok" aria-hidden="true"></span></button>
