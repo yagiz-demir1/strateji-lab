@@ -301,3 +301,28 @@ def test_second_indicator_pack_is_in_the_menu_and_draws(app):
     app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Sıkışma')")
     assert app.problems == []
+
+
+def test_rate_series_opens_as_sub_panel(app):
+    """11.12: faiz/enflasyon/reel faiz menüde kendi grubunda; seçilince alt panelde çizilir."""
+    import os
+    from pathlib import Path
+
+    rates = Path(os.environ["VELA_FAIZ_DIR"]) / "TRY.csv"
+    rates.write_text("date,annual_pct\n2010-01-01,40.0\n", encoding="utf-8")
+    try:
+        app.open()
+        app.page.click("#gostergeler")
+        group = app.page.locator("#gosterge-menusu .menu-grup", has_text="Faiz ve enflasyon")
+        assert group.locator("button[data-gosterge]").count() == 10
+        app.page.fill("#gosterge-ara", "reel")
+        assert app.page.locator('button[data-gosterge="reel_usd"]').is_visible()
+        assert not app.page.locator('button[data-gosterge="rsi"]').is_visible()
+        app.page.fill("#gosterge-ara", "")
+        app.page.click('button[data-gosterge="faiz_try"]')
+        app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+        app.page.wait_for_function(
+            "() => document.getElementById('gosterge-listesi').innerText.includes('Politika faizi')")
+        assert app.problems == []
+    finally:
+        rates.unlink(missing_ok=True)

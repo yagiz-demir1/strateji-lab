@@ -1,11 +1,10 @@
-"""Parquet + DuckDB tabanlı veri deposu ve zaman dilimi dönüşümleri (G-063)."""
+"""Parquet tabanlı veri deposu ve zaman dilimi dönüşümleri (G-063; DuckDB sorgusu G-181 ile çıktı)."""
 
 import os
 import tempfile
 import urllib.parse
 from pathlib import Path
 
-import duckdb
 import pandas as pd
 
 from vela.data.loader import load_prices
@@ -40,8 +39,8 @@ def write_prices(symbol: str, df: pd.DataFrame, timeframe: str = "1d", root: str
     out_df = df.copy()
     if "symbol" not in out_df.columns:
         out_df["symbol"] = symbol
-    # İndeks adı her zaman "date": adı boş olan indeks Parquet'e "__index_level_0__" diye yazılır ve
-    # DuckDB görünümündeki date sütunu bulunamaz (Claude, G-063 incelemesi).
+    # İndeks adı her zaman "date": adı boş olan indeks Parquet'e "__index_level_0__" diye yazılır
+    # (Claude, G-063 incelemesi).
     out_df.index.name = "date"
 
     # Atomik yazma işlemi
@@ -100,6 +99,8 @@ def resample_prices(df: pd.DataFrame, timeframe: str) -> pd.DataFrame:
         "close": "last",
         "volume": "sum"
     }
+    if "raw_close" in df.columns:  # düzeltilmemiş kapanış (11.12): dönemin son günü
+        agg_rules["raw_close"] = "last"
     
     resampled = df.resample(rule).agg(agg_rules)
     # Tarihi verideki son güne çek
@@ -129,28 +130,3 @@ def update_store(symbols: list[str], start: str, end: str, source=None, cache_di
     return {"yazilan": written, "hatalar": errors}
 
 
-def query(sql: str, root: str | Path | None = None) -> pd.DataFrame:
-    """DuckDB üzerinden tüm depoyu taranabilir kılar.
-
-    'fiyatlar' adlı görünüm (symbol, timeframe, date, open, high, low, close, volume) üzerinden sorgu yapar.
-    """
-    base = _get_root(root)
-    pattern = str(base / "*" / "*.parquet").replace("\\", "/")
-    
-    con = duckdb.connect(":memory:")
-    
-    # Dosya yoksa boş tablo dönmesi için kontrol
-    if not any(base.glob("*/*.parquet")):
-        return pd.DataFrame(columns=["symbol", "timeframe", "date", "open", "high", "low", "close", "volume"])
-
-    # Path yapısından timeframe sütununu çıkar (klasör adı)
-    view_sql = f"""
-    CREATE VIEW fiyatlar AS
-    SELECT
-        symbol,
-        regexp_extract(filename, '([^\\/]+)[\\/][^\\/]+\\.parquet$', 1) as timeframe,
-        date, open, high, low, close, volume
-    FROM read_parquet('{pattern}', filename=True)
-    """
-    con.execute(view_sql)
-    return con.execute(sql).df()

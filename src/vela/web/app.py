@@ -73,10 +73,12 @@ from vela.validation.monte_carlo import monte_carlo
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, limited_positions,
                                   measure_currency, measured, usd_window)
 from vela.web.alarms_api import register_alarm_routes
+from vela.web.news_api import register_news_routes
 from vela.web.calendar_api import register_calendar_routes
 from vela.web.compare_api import register_compare_routes
 from vela.web.forward_api import register_forward_routes
 from vela.web.paper_api import register_paper_routes
+from vela.web.scorecard_api import register_scorecard_routes, workspace_chain_rows
 from vela.web.market_api import register_market_routes
 from vela.web.custom_indicators_api import (
     custom_definitions, custom_indicator_response, register_custom_indicator_routes,
@@ -100,6 +102,8 @@ from vela.web.sweep_api import register_sweep_routes
 from vela.web.version import installed_version
 from vela.web import version as version_module
 from vela.web.data_refresh_api import register_data_refresh_routes
+from vela.web import error_log
+from vela.web.backup import register_backup_routes
 from vela.validation.sharpe_test import sharpe_diff_test
 import vela.ui.drawings as drawings
 import vela.ui.watchlists as watchlists
@@ -206,13 +210,14 @@ def single_deflated_sharpe(results_db, history_id: int | None) -> dict:
 
 
 def clean_candles(df: pd.DataFrame) -> pd.DataFrame:
-    """Grafiğin gördüğü mumlar: UTC zaman indeksi, sıralı, tekrarsız, OHLC'si dolu, boş hacim 0.
+    """Grafiğin gördüğü mumlar: UTC zaman indeksi, sıralı, tekrarsız, OHLC'si dolu, boş hacim 0 (varsa `raw_close`).
 
     `/api/candles` ve göstergeler (`/api/indicator`) aynı mumları kullanır; böylece göstergenin her noktası bir
     mumun zamanına denk gelir (G-078).
     """
     prices = ["open", "high", "low", "close"]
-    data = df[prices + ["volume"]].astype(float)
+    extra = ["raw_close"] if "raw_close" in df.columns else []  # düzeltilmemiş kapanış (11.12): f.raw_close
+    data = df[prices + ["volume"] + extra].astype(float)
     index = pd.DatetimeIndex(data.index)
     index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
     data.index = index
@@ -314,6 +319,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     """
     results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)
+    # G-185: beklenmeyen sunucu ve arayüz hataları bu bilgisayardaki hata kaydına (Ayarlar → Hata kaydı)
+    error_log.install_hooks()
+    error_log.register_error_log_routes(app, check_own_page=check_own_page)
 
     # Aynı sembol için aynı anda gelen istekler (ör. iki tıklama) birlikte indirmesin: sembol başına kilit.
     locks: dict[str, threading.Lock] = {}
@@ -909,10 +917,15 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     register_data_refresh_routes(app, store_root=store_root, refresh_one=force_download,
                                  check_own_page=check_own_page)
+    register_backup_routes(app, check_own_page=check_own_page, results_db=results_db)  # G-186: Ayarlar → Yedekleme
     # G-146: Strateji atölyesi → Nedensellik (tablo bu bilgisayarda kurulur)
-    register_causal_routes(app, work=default_workspace(read_daily=read_daily, prefetch=prefetch_daily),
+    causal_work = default_workspace(read_daily=read_daily, prefetch=prefetch_daily)
+    register_causal_routes(app, work=causal_work,
                            check_own_page=check_own_page, ask_factory=causal_ask, news_fetch=news_fetch,
                            news_refresh=news_refresh)
+    register_scorecard_routes(app, chain_rows=workspace_chain_rows(causal_work))  # G-171: ileri test karnesi
+    # 11.12: Haberler → Başlıklar ve grafikte şirket bildirimi işaretleri (aynı başlık arşivi)
+    register_news_routes(app, check_own_page=check_own_page, news_fetch=news_fetch, news_refresh=news_refresh)
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

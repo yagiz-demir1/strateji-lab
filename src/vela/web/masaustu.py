@@ -192,11 +192,32 @@ def self_test(url: str, live_symbol: str | None = None) -> bool:
         print(f"TEST: istek başarısız: {error}")
         return False
     has_chart = 'id="grafik"' in page
-    print(f"TEST: sayfa {'var' if has_chart else 'YOK'}, js+css var, {len(symbols)} sembol, {len(rates)} faiz serisi")
+    parquet = parquet_works()
+    print(f"TEST: sayfa {'var' if has_chart else 'YOK'}, js+css var, {len(symbols)} sembol, {len(rates)} faiz serisi, "
+          f"Parquet {'var' if parquet else 'YOK'}")
     if live_symbol:
         print(f"TEST: {live_symbol} için {candles} günlük mum")
     # Faiz serileri pakette olmalı (06.12): yoksa nakit faizi ve piyasa özeti boş kalır.
-    return has_chart and len(symbols) >= 100 and len(rates) >= 3 and (not live_symbol or candles >= 100)
+    # Parquet (11.12, G-181): exe'ye pyarrow'un sadece bir kısmı girer; eksik parça burada yakalanır.
+    return (has_chart and parquet and len(symbols) >= 100 and len(rates) >= 3
+            and (not live_symbol or candles >= 100))
+
+
+def parquet_works() -> bool:
+    """Geçici klasöre küçük bir Parquet tablosu yazıp geri okur (nedensellik tablosu bu biçimde)."""
+    import tempfile
+
+    import pandas as pd
+
+    try:
+        frame = pd.DataFrame({"close": [1.0, 2.0]}, index=pd.date_range("2024-01-01", periods=2, name="date"))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "deneme.parquet"
+            frame.to_parquet(path, compression="zstd")
+            return pd.read_parquet(path).equals(frame)
+    except Exception as error:  # eksik DLL ya da modül
+        print(f"TEST: Parquet çalışmıyor: {error}")
+        return False
 
 
 def app_window_command(url: str, platform: str = sys.platform, env: MutableMapping[str, str] | None = None,
@@ -343,6 +364,8 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
             return 0
 
     import webview  # sadece pencere modunda (requirements-exe.txt)
+
+    webview.settings["ALLOW_DOWNLOADS"] = True  # 11.12: "Raporu indir" (pywebview indirmeyi varsayılan olarak kapatır)
 
     window = webview.create_window("Vela", html=mg.loading_html(), width=1440, height=900, min_size=(960, 600),
                                    background_color="#0B0B0B", text_select=True, zoomable=True)

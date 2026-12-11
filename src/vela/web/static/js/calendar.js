@@ -6,6 +6,7 @@ import { fetchCalendar } from './api.js';
 import { $, element } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { formatMoment } from './clock.js';
+import { locale } from './i18n.js';
 
 const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const FLAGS = { TR: 'TR', US: 'ABD', EA: 'EUR', GB: 'GBR', JP: 'JPN' };
@@ -65,7 +66,7 @@ const TIME = { hour: '2-digit', minute: '2-digit' }; // 10.12: saat dilimi ve bi
 
 /** Gün ve saat metni bilgisayarın saat diliminde; saat bilinmiyorsa gün kaynaktaki gibi kalır. */
 function whenText(row) {
-  if (!row.time_utc) return [new Intl.DateTimeFormat('tr-TR', DAY).format(new Date(`${row.date}T12:00:00Z`)), '–'];
+  if (!row.time_utc) return [new Intl.DateTimeFormat(locale(), DAY).format(new Date(`${row.date}T12:00:00Z`)), '–'];
   const moment = eventMoment(row);
   return [formatMoment(moment, DAY), formatMoment(moment, TIME)];
 }
@@ -104,8 +105,13 @@ function eventRow(row, { past, next }) {
   if (past && !actualText) actualText = 'bekleniyor';
   const actual = element('td', `deger ${direction(row.actual, row.previous)}`, actualText);
   if (!row.actual) actual.classList.add('soluk-not');
+  // Gün ve saat seçili dilin biçiminde yazılır; sözlükten geçmez ("Sat" = cumartesi, "Sat" = sat değil).
+  const dayCell = element('td', 'gun', day);
+  const clockCell = element('td', 'saat', clock);
+  dayCell.translate = false;
+  clockCell.translate = false;
   tr.append(
-    element('td', 'gun', day), element('td', 'saat', clock), country, title,
+    dayCell, clockCell, country, title,
     element('td', 'donem', periodText(row.period)), actual,
     element('td', 'deger', valueText(row.previous, row.unit)),
     element('td', 'deger soluk-not', valueText(row.forecast, row.unit) || '–'),

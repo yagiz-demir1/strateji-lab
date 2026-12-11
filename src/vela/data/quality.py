@@ -48,7 +48,8 @@ def _fix_unit_breaks(df: pd.DataFrame, notes: list[str]) -> pd.DataFrame:
         stamp, power = found
         factor = 10.0 ** power
         before = df.index < stamp
-        df.loc[before, PRICES] = df.loc[before, PRICES] * factor
+        scaled = PRICES + (["raw_close"] if "raw_close" in df.columns else [])  # ham kapanış da aynı birime
+        df.loc[before, scaled] = df.loc[before, scaled] * factor
         df.loc[before, "volume"] = df.loc[before, "volume"] / factor
         shown = f"×{factor:g}" if factor >= 1 else f"÷{1 / factor:g}"
         notes.append(f"{_day(stamp)}: fiyat birimi değişmiş ({shown}); önceki fiyatlar yeni birime çevrildi.")

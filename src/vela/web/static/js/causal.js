@@ -3,7 +3,7 @@
 
 import {
   askCausalQuestion, buildCausalTable, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalForward,
-  fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
+  checkCausalConfounders, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
@@ -553,26 +553,99 @@ async function runSharp() {
   });
 }
 
+const SCORE_SOURCES = new Set(['gemini', 'arama', 'hipotez']);
+
+// G-172: ileri test sayıları zaten çekilen ileri test listesinden sayılır (sunucuda ikinci kez ölçülmez).
+function scorecardTable(card, forwardRows) {
+  const counts = {};
+  for (const row of forwardRows ?? []) {
+    const source = SCORE_SOURCES.has(row.source) ? row.source : 'diger';
+    counts[source] ??= { tutuyor: 0, tutmuyor: 0, bekliyor: 0, hata: 0 };
+    if (row.status in counts[source]) counts[source][row.status] += 1;
+  }
+  const forwardText = (source) => {
+    if (!forwardRows) return '–';
+    const c = counts[source] ?? { tutuyor: 0, tutmuyor: 0, bekliyor: 0, hata: 0 };
+    return `${c.tutuyor} / ${c.tutmuyor} / ${c.bekliyor}` + (c.hata ? ` · hata ${c.hata}` : '');
+  };
+  const rows = card.rows.map((row) => [row.name, String(row.trials), String(row.unmeasured),
+    row.pass_rate === null ? String(row.passed) : `${row.passed} (${pct(row.pass_rate)})`, String(row.supported),
+    forwardText(row.source)]);
+  const screened = card.rows.find((row) => row.source === 'arama')?.screened ?? 0;
+  const notes = [card.comparison.text];
+  if (screened) notes.push(`Tarama ayrıca ${screened} tek adımlı aday taradı: şans düzeltmesine girer ama zincir değildir, karşılaştırmada sayılmaz.`);
+  if (!forwardRows) notes.push('İleri test sayıları okunamadı (veri tablosu yok).');
+  notes.push(card.note);
+  return [table(['Kaynak', 'Zincir', 'Ölçülemeyen', 'Düzeltmeden geçen', 'Destekleniyor', 'İleri test: tutuyor / tutmuyor / bekliyor'], rows),
+    ...notes.map((text) => element('p', 'soluk-not', text))];
+}
+
 async function loadRecords() {
-  try {
-    const trials = await fetchCausalTrials();
+  const [card, trials, forward] = await Promise.allSettled([fetchCausalScorecard(), fetchCausalTrials(), fetchCausalForward()]);
+  if (trials.status === 'fulfilled') {
     $('nd-denemeler').replaceChildren(
-      element('p', 'soluk-not', `Ailede ${trials.family} deneme (taranan adaylar dahil). Yeni deneme eklendikçe eski sonuçların eşiği de yükselir.`),
-      table(['#', 'Kaynak', 'Not', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)'], trials.rows.map((row) => [
+      element('p', 'soluk-not', `Ailede ${trials.value.family} deneme (taranan adaylar dahil). Yeni deneme eklendikçe eski sonuçların eşiği de yükselir.`),
+      table(['#', 'Kaynak', 'Not', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)'], trials.value.rows.map((row) => [
         String(row.id), row.source, row.label ?? '', num(row.p_discovery), num(row.q_value),
         badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now))])));
-  } catch (error) {
-    $('nd-denemeler').replaceChildren(element('p', 'soluk-not', error.message));
+  } else {
+    $('nd-denemeler').replaceChildren(element('p', 'soluk-not', trials.reason.message));
   }
-  try {
-    const forward = await fetchCausalForward();
+  if (forward.status === 'fulfilled') {
     $('nd-ileri').replaceChildren(table(['#', 'Not', 'Başlangıç', 'Olay', 'Yol olasılığı', 'Taban', 'Durum'],
-      forward.rows.map((row) => [String(row.id), row.label ?? '', row.start, String(row.n ?? '–'), pct(row.p_chain),
+      forward.value.rows.map((row) => [String(row.id), row.label ?? '', row.start, String(row.n ?? '–'), pct(row.p_chain),
         pct(row.base_rate), badge(FORWARD[row.status] ?? row.status, row.status === 'tutuyor' ? 'tamam'
           : row.status === 'tutmuyor' || row.status === 'hata' ? 'uyari' : 'bilgi')])));
-  } catch (error) {
-    $('nd-ileri').replaceChildren(element('p', 'soluk-not', error.message));
+  } else {
+    $('nd-ileri').replaceChildren(element('p', 'soluk-not', forward.reason.message));
   }
+  if (card.status === 'fulfilled') {
+    const rows = forward.status === 'fulfilled' ? forward.value.rows : null;
+    $('nd-karne').replaceChildren(...scorecardTable(card.value, rows));
+  } else {
+    $('nd-karne').replaceChildren(element('p', 'soluk-not', card.reason.message));
+  }
+}
+
+// --- ortak neden kontrolü (G-173) ---------------------------------------------------------------------------------
+
+const CONFOUND = { 'ilişki sürüyor': ['İlişki sürüyor', 'tamam'], 'ortak neden olabilir': ['Ortak neden olabilir', 'uyari'],
+  yetersiz: ['Yetersiz olay', 'bilgi'], 'zincir anlamlı değil': ['Zincir bu dönemde anlamlı değil', 'bilgi'],
+  'aday yok': ['Aday yok', 'bilgi'], belirsiz: ['Belirsiz', 'bilgi'] };
+
+function confoundPart(title, part) {
+  const [text, kind] = CONFOUND[part.verdict] ?? [part.verdict, 'bilgi'];
+  const o = part.original;
+  const nodes = [element('span', 'kucuk-baslik', title), badge(text, kind),
+    element('p', 'soluk-not', `Bütün olaylar: ${o.n} olay, yol ${pct(o.p_chain)}, taban ${pct(o.base_rate)}, p ${num(o.p_analytic)}. `
+      + `Fark temiz olaylarda en az yarı kalırsa ilişki sürüyor; yarıdan çok düşer ve adaylı olaylarda yol anlamlı sıksa `
+      + `(Fisher, eşik ${num(part.alpha_each)}, Bonferroni) ortak neden olabilir.`)];
+  const row = (name, reason, r) => [name, reason ?? '', pct(r.share, 0), String(r.n), pct(r.p_chain),
+    `${pct(r.tainted_p_chain)} (${r.tainted_n})`, pct(r.base_rate), r.kept === null ? '–' : pct(r.kept, 0), num(r.p_fisher),
+    badge((CONFOUND[r.verdict] ?? [r.verdict])[0], (CONFOUND[r.verdict] ?? [0, 'bilgi'])[1])];
+  const rows = part.confounders.map((r) => row(labelOf(r.column), r.reason, r));
+  if (part.all_removed) rows.push(row('Hepsi birlikte (ayrıca)', '', part.all_removed));
+  if (rows.length) {
+    nodes.push(table(['Aday', 'Gerekçe', 'Adaylı olay', 'Temiz olay', 'Yol (temiz)', 'Yol (adaylı)', 'Taban',
+      'Kalan fark', 'Fisher p', 'Hüküm'], rows));
+  }
+  if (part.skipped?.length) nodes.push(element('p', 'soluk-not', `Ölçülmeyen fazla aday: ${part.skipped.map(labelOf).join(', ')}`));
+  return nodes;
+}
+
+async function checkConfounders() {
+  await run($('nd-ortak'), 'Ortak neden adayları çıkarılıp zincir yeniden ölçülüyor…', async () => {
+    const result = await checkCausalConfounders({ spec: currentSpec(), mechanism: $('nd-etiket').value || null,
+      gemini: $('nd-ortak-gemini').checked, strong: strong() });
+    const box = element('div', 'nd-kart');
+    box.dataset.durum = result.discovery.verdict;
+    box.append(...confoundPart('2000–2017 (bulma)', result.discovery), ...confoundPart('2018– (doğrulama)', result.confirmation));
+    if (result.rejected?.length) {
+      box.append(element('p', 'soluk-not', `Gemini'nin reddedilen önerileri: ${result.rejected.map((r) => r.reason).join('; ')}`));
+    }
+    box.append(element('p', 'soluk-not', result.note));
+    $('nd-ortak-sonuc').replaceChildren(box);
+  });
 }
 
 // --- tablo durumu --------------------------------------------------------------------------------------------------
@@ -607,7 +680,7 @@ async function refreshStatus() {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
   }
-  for (const id of ['nd-test', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
+  for (const id of ['nd-test', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {
     poll = setInterval(async () => {
       const next = await refreshStatus();
@@ -645,6 +718,7 @@ export function setupCausalPage() {
   $('nd-test').addEventListener('click', testChain);
   $('nd-degisim').addEventListener('click', compareRelation);
   $('nd-ters').addEventListener('click', findContrary);
+  $('nd-ortak').addEventListener('click', checkConfounders);
   $('nd-ara').addEventListener('click', runSearch);
   $('nd-oner').addEventListener('click', runPropose);
   $('nd-sor').addEventListener('click', askQuestion);

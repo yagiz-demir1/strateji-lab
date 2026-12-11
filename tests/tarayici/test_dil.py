@@ -75,7 +75,7 @@ def test_choosing_english_translates_the_page_and_is_remembered(app):
     app.page.click("#ayarlar")
     assert app.page.inner_text("#ayarlar-baslik") == "Settings"
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Theme", "Language", "Time", "Data", "About"]
+    assert rows == ["Theme", "Language", "Time", "Data", "Backup", "Error log", "About", "Guide"]  # G-185, G-186, G-201
     assert app.page.inner_text("#ayarlar-deger-dil") == "English"
     assert app.page.inner_text("#ayarlar-deger-tema") == "Dark"
     # Yeniden açılınca da İngilizce
@@ -127,4 +127,173 @@ def test_theme_light_is_translated_by_context(app):
     app.page.click("#ayarlar-liste .ayar-oge[data-bolum='tema']")
     options = app.page.eval_on_selector_all("#ayarlar-tema option", "os => os.map(o => o.text)")
     assert options == ["Dark", "Light", "Same as system"]
+    assert app.problems == []
+
+
+# --- G-160b: strateji paneli ve atölye ---------------------------------------------------------------------------------
+
+
+def user_names(app) -> list[str]:
+    """Kullanıcının verdiği adlar (sonuç geçmişindeki strateji adları): veridir, çevrilmez."""
+    return app.page.evaluate("() => fetch('/api/history').then((r) => r.json()).then((rows) => rows.map((r) => r.strategy))")
+
+
+def turkish_leftovers(app) -> list[str]:
+    """Görünen Türkçe harfli yazılar; şirket adları ve kullanıcının verdiği adlar çıkarılır (özel addır, çevrilmez)."""
+    leftovers = app.page.evaluate(LEFTOVER_SCRIPT, TURKISH_LETTERS)
+    for name in sorted(set(company_names(app)) | set(user_names(app)), key=len, reverse=True):
+        leftovers = [text.replace(name, "") for text in leftovers]
+    return [text for text in leftovers if any(c in TURKISH_LETTERS for c in text)]
+
+
+def run_strategy_test(app) -> None:
+    app.page.click("#strateji-test-et")
+    app.page.wait_for_selector("#strateji-ozet .kart", timeout=60_000)
+
+
+def test_english_strategy_result_shows_no_turkish_text(app):
+    open_in(app, "en")
+    run_strategy_test(app)
+    assert turkish_leftovers(app) == []
+    labels = app.page.eval_on_selector_all("#strateji-ozet .kart .etiket", "es => es.map(e => e.innerText)")
+    assert labels[:2] == ["Total return", "Buy & hold"]
+    app.strategy_tab("sonuc")
+    assert turkish_leftovers(app) == []
+    assert app.problems == []
+
+
+def test_english_sweep_and_mix_show_no_turkish_text(app):
+    open_in(app, "en")
+    app.strategy_tab("param")
+    app.page.fill("#param-izgara", "hizli=10,20; yavas=50,60")
+    app.page.click("#param-tara")
+    app.page.wait_for_selector("#param-ozet .kart", timeout=90_000)
+    assert turkish_leftovers(app) == []
+    app.strategy_tab("portfoy")
+    app.page.click("#portfoy-test-et")
+    app.page.wait_for_selector("#portfoy-ozet .kart", timeout=90_000)
+    assert turkish_leftovers(app) == []
+    for name in ("kayitli", "alarm", "bugun", "toplu"):
+        app.strategy_tab(name)
+        assert turkish_leftovers(app) == [], name
+    assert app.problems == []
+
+
+def test_english_indicator_menu_and_ready_strategies_are_translated(app):
+    open_in(app, "en")
+    app.page.click("#gostergeler")
+    assert turkish_leftovers(app) == []
+    assert app.page.locator("#gosterge-menusu", has_text="Simple Moving Average").count() == 1
+    app.page.keyboard.press("Escape")
+    app.page.click("#hazir-stratejiler")
+    assert turkish_leftovers(app) == []
+    assert app.problems == []
+
+
+def test_english_workshop_pages_show_no_turkish_text(app):
+    open_in(app, "en")
+    run_strategy_test(app)
+    for name in ("gecmis", "ileri", "arastirma"):
+        app.open_workshop(name)
+        app.page.wait_for_timeout(500)
+        assert turkish_leftovers(app) == [], name
+    assert app.page.inner_text("#sayfa-gecmis") == "Result history"
+    assert app.problems == []
+
+
+def test_english_template_menu_and_form(app):
+    """G-200: hazır strateji menüsü ve parametre formu İngilizce."""
+    open_in(app, "en")
+    app.page.click("#hazir-stratejiler")
+    app.page.wait_for_selector('#hazir-menusu [data-hazir="donchian-kirilimi"]')
+    groups = app.page.locator("#hazir-menusu .menu-grup-basligi").all_text_contents()
+    assert groups == ["Trend following", "Mean reversion", "Momentum", "Breakout"]
+    app.page.click('#hazir-menusu [data-hazir="donchian-kirilimi"]')
+    app.page.wait_for_function("() => document.getElementById('sablon-basligi').textContent === 'Donchian breakout (20/10)'")
+    assert app.page.inner_text("#sablon-test-et") == "▶ Apply and test"
+    assert app.page.inner_text("#sablon-zayif").startswith("Weak spot:")
+    leftovers = [t for t in app.page.locator("#sablon-formu label").all_inner_texts() if any(c in TURKISH_LETTERS for c in t)]
+    assert leftovers == []
+    assert app.problems == []
+
+
+# --- G-160c: piyasa bakışı, veri sağlığı, takvim, finansallar -------------------------------------------------------------
+
+
+def test_english_market_overview_and_scanner(app):
+    open_in(app, "en")
+    app.open_market("piyasa")
+    app.page.wait_for_selector("#piyasa-gruplari .piyasa-tablosu tbody tr")
+    app.page.wait_for_selector(".faiz-karti .ayrinti")
+    assert turkish_leftovers(app) == []
+    heads = app.page.eval_on_selector_all(".piyasa-tablosu[data-grup]:first-of-type th", "es => es.map(e => e.innerText)")
+    assert heads[0] in ("Indices", "Currencies", "Commodities", "Bond yields")
+    assert heads[1:9] == ["Name", "Last", "1D", "1W", "1M", "3M", "YTD", "1Y"]
+    assert app.page.locator(".faiz-karti .ad", has_text="Policy rate · Turkey (CBRT)").count() == 1
+    app.open_market("tarayici")
+    app.page.click('#tarama-ornekleri button:has-text("Above the 200-day average")')
+    app.page.select_option("#tarama-evren", "Emtia")
+    app.page.click("#tarama-baslat")
+    app.page.wait_for_function("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", timeout=60_000)
+    assert "symbols meet the condition on the last bar" in app.page.inner_text("#tarama-durum")
+    assert turkish_leftovers(app) == []
+    assert app.problems == []
+
+
+def test_english_data_health_page(app):
+    response = app.page.request.put(f"{app.base_url}api/watchlists/Dil", data={"symbols": ["THYAO.IS", "ASELS.IS"]})
+    assert response.ok
+    open_in(app, "en")
+    app.open_market("veri-sagligi")
+    app.page.wait_for_function("() => [...document.querySelectorAll('#saglik-liste option')].some(o => o.value === 'Dil')")
+    app.page.select_option("#saglik-liste", "Dil")
+    app.page.click("#saglik-denetle")
+    app.page.wait_for_selector("#saglik-tablosu tbody tr[data-sembol='THYAO.IS']")
+    assert turkish_leftovers(app) == []
+    assert app.page.inner_text("tr[data-sembol='THYAO.IS'] .saglik-seviye") == "Warning"
+    assert "business days ago" in app.page.inner_text("tr[data-sembol='THYAO.IS'] .saglik-sorunlar")
+    assert app.problems == []
+
+
+def test_english_economic_calendar(app):
+    open_in(app, "en")
+    app.page.click("#sayfa-haberler")
+    app.page.wait_for_selector("#takvim-yaklasan tbody tr td.gun")
+    assert turkish_leftovers(app) == []
+    days = app.page.eval_on_selector_all("#takvim-yaklasan td.gun, #takvim-gecmis td.gun", "es => es.map(e => e.innerText)")
+    assert days and all(day[:3] in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") for day in days)
+    periods = app.page.eval_on_selector_all("#takvim-gecmis td.donem", "es => es.map(e => e.innerText)")
+    assert any(period.startswith(("Oct ", "Nov ")) for period in periods)
+    assert app.page.locator("#takvim td.olay", has_text="Fed rate decision").count() >= 1
+    assert app.problems == []
+
+
+def test_english_financials_tab(app):
+    open_in(app, "en")
+    app.page.goto(app.base_url + "#THYAO.IS/finansallar")
+    app.page.wait_for_selector("#finansal-ozet .kart")
+    assert turkish_leftovers(app) == []
+    assert app.page.locator("#finansal-ozet .kart", has_text="Market cap").count() == 1
+    assert app.page.inner_text("#finansal-birim") == "billion ₺"
+    app.page.click('#finansal-kontroller button[data-donem="quarterly"]')
+    app.page.wait_for_function("() => /\\d{4} Q[1-4]/.test(document.getElementById('finansal-tablo').innerText)")
+    assert turkish_leftovers(app) == []
+    app.page.goto(app.base_url + "#XU100.IS/finansallar")
+    app.page.wait_for_function("() => document.getElementById('finansal-mesaj').innerText === 'No financial statements for an index.'")
+
+
+def test_english_first_run_guide(fresh_app):
+    """G-201: ilk açılış rehberi İngilizce."""
+    app = fresh_app
+    app.page.add_init_script(f"localStorage.setItem('{LANGUAGE_KEY}', 'en')")
+    app.open()
+    app.page.wait_for_selector("#rehber", state="visible")
+    app.page.wait_for_function("() => document.getElementById('rehber-baslik').textContent === 'Welcome to Vela'")
+    assert "not investment advice" in app.page.inner_text("#rehber-metin")
+    assert app.page.inner_text("#rehber-gec") == "Skip"
+    for title in ("Data: pick a symbol", "First strategy", "First test"):
+        app.page.click("#rehber-ileri")
+        app.page.wait_for_function(f"() => document.getElementById('rehber-baslik').textContent === '{title}'")
+        assert not any(c in TURKISH_LETTERS for c in app.page.inner_text("#rehber"))
+    assert app.page.inner_text("#rehber-ileri") == "Finish"
     assert app.problems == []

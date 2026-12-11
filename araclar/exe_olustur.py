@@ -57,6 +57,8 @@ def pyinstaller_args() -> list[str]:
         "--add-data", f"{ROOT / 'veri' / 'faiz'}{sep}veri/faiz",  # politika faizleri (nakit faizi, piyasa özeti)
         "--add-data", f"{ROOT / 'veri' / 'makro'}{sep}veri/makro",  # enflasyon serileri (reel getiri)
         "--add-data", f"{VERSION_FILE}{sep}.",
+        # pyarrow'un sadece Parquet için gereken parçaları (G-181): Flight, S3, ORC, başlık dosyaları vb. girmez.
+        "--additional-hooks-dir", str(ROOT / "araclar" / "pyinstaller_hooks"),
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build"),
     ]
     # Kayıt sistemleri ve eklentiler içe aktarmayla dolduğu için bu paketlerin bütün modülleri alınır.
@@ -68,7 +70,8 @@ def pyinstaller_args() -> list[str]:
             args += ["--collect-all", package]
     # vela.ui dışarıda bırakılmaz: web uygulaması oradaki ortak modülleri (izleme listeleri, atölye) kullanır.
     # Streamlit ve plotly artık kullanılmıyor (G-107); eski bir kurulumda yüklü kalmışlarsa da programa alınmaz.
-    for module in ("streamlit", "plotly", "matplotlib", "tkinter", "pytest", "IPython"):
+    # duckdb (G-181) artık kullanılmıyor; eski kurulumda yüklü kalmışsa programa 45 MB eklemesin.
+    for module in ("streamlit", "plotly", "matplotlib", "tkinter", "pytest", "IPython", "duckdb"):
         args += ["--exclude-module", module]
     return args
 

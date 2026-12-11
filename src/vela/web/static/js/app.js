@@ -38,8 +38,11 @@ import { setupHealthPage } from './health.js';
 import { setupForwardPage } from './forward.js';
 import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
+import { setupNewsPage } from './news.js';
 import { setupCustomIndicatorEditor } from './custom-indicators.js';
 import { setupSettings, versionText } from './settings.js';
+import { setupGuide } from './guide.js';
+import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
 import { chartTheme, themedChart } from './theme.js';
 
@@ -86,7 +89,8 @@ const drawings = setupDrawings({
 });
 
 // 07.12: temettü, bölünme ve bilanço işaretleri (events.js).
-const corporateEvents = setupEvents({ chart, host: document.querySelector('.grafik-alani'), toggle: $('olay-isaretleri') });
+const corporateEvents = setupEvents({ chart, host: document.querySelector('.grafik-alani'), toggle: $('olay-isaretleri'),
+  newsToggle: $('haber-isaretleri') }); // 11.12: şirket bildirimi işaretleri (varsayılan kapalı)
 // 07.12: piyasa rejimi bölgeleri (regime.js): yükseliş, düşüş, yatay.
 const regimes = setupRegimes({ chart, host: document.querySelector('.grafik-alani'), toggle: $('rejim-bolgeleri') });
 
@@ -343,6 +347,7 @@ function setupTabs() {
 // --- Başlangıç ----------------------------------------------------------------
 
 async function start() {
+  setupErrorReporting(); // G-185: yakalanmamış hatalar bu bilgisayardaki hata kaydına
   renderTimeframes();
   setupLogScale();
   setupTabs();
@@ -360,6 +365,7 @@ async function start() {
   setupForwardPage({ onOpenSymbol: selectSymbol }); // 06.12: ileri test günlüğü
   setupCausalPage(); // G-146: Strateji atölyesi → Nedensellik
   setupCalendarPage(); // 07.12: ekonomik takvim
+  setupNewsPage({ getSymbol: () => state.symbol }); // 11.12: Haberler → Başlıklar
   onPageChange((now) => {
     if (applyingHistory) return; // G-106: geri/ileride sekmeyi geçmiş kaydı belirler; yeni kayıt da açılmaz
     if (now === null && state.tab !== 'grafik') { // grafiğe dönüşte grafik sekmesi (strateji paneli görünür)
@@ -379,6 +385,7 @@ async function start() {
     await setupIndicatorPanel(chart);
     setupCustomIndicatorEditor(); // 06.12: kendi göstergesi
     setupSettings(); // 10.12: Ayarlar düğmesi
+    setupGuide(); // G-201: ilk açılış rehberi
   } catch (error) {
     console.error('Start error', error);
     setStatus('Başlatma hatası: ' + error.message, true);

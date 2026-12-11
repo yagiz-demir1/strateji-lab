@@ -247,17 +247,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-11-29 — Sharpe'ta nakit getirisi: payda getirinin standart sapması
 
-
-
 - **Karar:** `sharpe(..., cash_returns=...)` fazla getirinin ortalamasını getirinin (fazla getirinin değil) standart sapmasına böler.
 
 - **Neden:** Hep nakitte duran stratejide fazla getiri sadece yuvarlama gürültüsüdür; onun standart sapmasına bölmek rastgele büyük Sharpe değerleri verir. Günlük veride iki tanımın farkı ihmal edilebilir.
 
-
-
 ## 2026-11-29 — Bozuk faiz dosyası hata verir
-
-
 
 - **Karar:** `load_rates` dosya yoksa boş seri döner, dosya bozuksa `ValueError` verir.
 
@@ -265,19 +259,13 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-11-29 — Önbellekte ölçek kontrolü (düzeltilmiş fiyatlar)
 
-
-
 - **Karar:** Önbelleğe eksik kısım eklenirken önbellekteki son (baş kısımda ilk) geçerli gün de yeniden indirilir. O günün kapanışı göreli 1e-6'dan fazla değişmişse eski önbellek atılır ve bütün aralık tek seferde indirilir.
 
 - **Neden:** yfinance `auto_adjust=True` geçmiş fiyatları her yeni temettü ve bölünmede yeniden ölçekler. Eski ölçekteki parça yeni ölçekteki parçayla birleşince birleşme gününde sahte bir getiri oluşuyordu: 2'ye 1 bölünmede −%50, temettüde temettü kadar. BIST'te bedelsiz sermaye artırımları sık olduğu için bu, TL varlıklarda önbellek her güncellendiğinde sonuçları bozabiliyordu.
 
 - **Bedel:** Her artımlı indirme 1 gün fazla veri ister; ölçek değişince bütün aralık yeniden indirilir (temettü başına bir kez).
 
-
-
 ## 2026-11-29 — Geleceğe bakma testi
-
-
 
 - **Karar:** `tests/test_no_lookahead.py` kayıt sistemindeki her stratejiyi (eklentiler dahil), kural kurucudaki her göstergeyi ve bütün gösterge fonksiyonlarını kesilmiş veriyle dener: t gününde kesilen verinin sonucu, bütün verinin ilk t günüyle bit bit aynı olmalı.
 
@@ -285,15 +273,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-11-29 — İleri günlük ayrı veri dalında
 
-
-
 - **Karar:** G-053 günlüğü ana dalda değil `kayit/ileri` veri dalında tutulur; her iş günü `ileri-gunluk.yml` sona ekler ve yedek iş akışı bu dalı da gizli yedeğe kopyalar.
 
 - **Neden:** Ana dala her değişiklik öneriyle gelir; günlük her gün değişen veri olduğu için her gün öneri açmak gürültü olurdu. Günlük geriye dönük yeniden üretilemez; bu yüzden ayrı dalda, sadece sona eklenerek (var olan satır değişirse iş hata verir) ve yedekli tutulur.
 
 ## 2026-11-29 — Strateji atölyesi mimarisi
-
-
 
 - **Karar (kullanıcı onayı):** Çok sembol ve grafik için dört katman: (1) sembol listesi + Parquet/DuckDB veri deposu, (2) gösterge kayıt sistemi + güvenli formül dili, (3) tarayıcı, (4) arayüz (şimdilik Streamlit + Lightweight Charts). Çekirdek arayüzden bağımsız tutulur.
 
@@ -311,8 +295,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Neden:** Parquet büyük veri taramalarında CSV'ye göre çok daha hızlıdır ve veri tiplerini korur. DuckDB ile tüm depoya tek bir SQL görünümü üzerinden erişim sağlanarak analitik sorgu kapasitesi artırıldı.
 
 ## 2026-11-29 — OpenRouter üçüncü yedek (kapalı başlar)
-
-
 
 - **Karar:** Ajan zinciri Gemini → Cursor → OpenRouter. OpenRouter elle `model=openrouter` seçilince kullanılır; kendiliğinden yedek olması `AJAN_OPENROUTER_YEDEK=evet` ile açılır.
 
@@ -838,7 +820,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karşılaştırma ayrı API değil (G-131):** her strateji var olan toplu test yoluyla çalışır; deneme sayımı, geçmiş kaydı ve varsayımlar toplu testle aynı kalır. Strateji başına deflated Sharpe gösterilmez (toplu kayıtta günlük istatistik yok).
 - **Web ekranında karşılığı olmayanlar listesi (2026-12-06 · G-107) kapandı:** karşılaştırma G-131, hazır stratejiler ve kural kurucu G-129, işlem seçenekleri G-111/G-122.
 
-
 ## 2026-12-06 · Tek kurma, tek kaldırma (Yağız'ın isteği)
 
 - **İstek:** "1 tane kurma, 1 tane de silme olsun." Depo kökünde iki başlatıcı (`baslat.bat`, `baslat_web.bat`) ve bir `setup.sh` vardı; kurulum dosyası gibi görünüp karışıyordu.
@@ -1107,6 +1088,18 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - `temperature` gönderilmez (önceden 0,9). Neden: Google, Gemini 3 modellerinde varsayılan 1,0'ı öneriyor; düşük değer döngüye girme ve kalite kaybı yapabiliyor (ai.google.dev, Gemini 3 belgesi).
 - Model doğrulama/ileri test sonucunu yine görmez; yeni gördükleri sadece ret nedenleri, n < 30 işareti ve konu sayıları.
 
+## 2026-12-11 · Hata kaydı yerel kalır (G-185)
+
+- **Karar:** Hatalar sadece kullanıcının bilgisayarındaki `hatalar.jsonl`'e yazılır; dış hata toplama servisi (Sentry vb.) ve otomatik gönderim yok. Kullanıcı kaydı Ayarlar'dan kopyalayıp kendisi paylaşır.
+- **Neden:** Yağız veriyi gizli tutmak istiyor (08.12); dış servis hem gizlilik metni hem hesap gerektirir. Beta kullanıcısı az olduğu sürece elle paylaşım yeterli. Dış servis Yağız onaylarsa ayrı görev.
+- **Kural:** kayda yazmadan önce anahtar/token/şifreye benzeyen değerler `***` olur; arayüzden gelen kayıt sadece kendi sayfamızdan ve dakikada 30 taneyle sınırlı.
+
+## 2026-12-11 · Yedek sunucuda yazılır, tarayıcıdan inmez (G-186)
+
+- **Karar:** "Yedek al" dosyayı Belgeler\Vela yedekleri'ne (`VELA_YEDEK_DIR`) yazar; "Klasörü aç" Gezgin'i açar. Başka yerdeki yedek "Dosyadan ekle…" ile seçilir.
+- **Neden:** Vela.exe penceresi (pywebview, WebView2) dosya indirmeyi varsayılan olarak engelliyor (`ALLOW_DOWNLOADS` kapalı); açmak masaüstü başlatıcısını değiştirmeyi gerektirirdi. Belgeler klasörü Vela kaldırılsa da kalır.
+- **Kural:** API anahtarları (`anahtarlar.env`) ve fiyat verisi yedeğe girmez. Geri yükleme önce şimdiki durumu yedekler; yedekte olan parça yedekteki hâliyle değişir, olmayan parçaya dokunulmaz. Biçim `manifest.json` `bicim` ile sürümlenir; daha yeni biçim reddedilir.
+
 ## 2026-12-11 · BIST tavan/taban: kilitli günde işlem ertesi güne kalır (G-169)
 
 - **Karar:** BIST hisselerinde kapanış %9,5 ve üstü yükselmiş ve günün en yükseğindeyse alım, %9,5 ve üstü düşmüş ve günün en düşüğündeyse satım o gün yapılmaz; pozisyon önceki hâlinde kalır, ertesi gün hedefe yeniden gidilir. "next_open"da aynı kural işlemin yapılacağı açılışa uygulanır. Risk kurallarından sonra uygulanır (zarar kes satışı da tabanda dolmaz). Ekranın varsayılanı açık, sunucunun varsayılanı eski davranış.
@@ -1127,6 +1120,35 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Metinler kodda Türkçe kalır. English seçilince `js/i18n.js` sayfadaki metin düğümlerini ve ipuçlarını `static/i18n/en.json` sözlüğüyle değiştirir; sonradan yazılanları (sunucu mesajları dahil) MutationObserver yakalar. Değişkenli metinler `{}` kalıbıyla (`"Son kapanış: {}"` → `"Last close: {1}"`); aynı kelime yerine göre farklıysa `scoped` (CSS seçici). Dil değişince sayfa yeniden yüklenir.
 - **Neden:** ~1.800 metin 40 JS dosyasına ve sunucuya dağılmış; her birini `t('anahtar')`'a çevirmek her dosyayı değiştirir ve paralel işlerle sürekli çakışır. Bu yolla sayfa modülleri değişmeden kalır, Türkçede hiçbir şey değişmez (çeviri sadece English'te çalışır).
 - **Kural:** `translate="no"` olan öğeler (şirket adları, haber başlıkları gibi veriler) ve kod kutuları çevrilmez. Tuvale (canvas) yazılan metin sayfa çevirisine girmez: orada `t()` çağrılır. Ekrandaki metni Türkçe bir sabitle karşılaştıran kod yazılmaz (İngilizcede metin değişmiştir). index.html'ye eklenen her metin sözlüğe de eklenir (`tests/test_ceviri.py` denetler).
+## 2026-12-11 · DuckDB çıktı; exe'ye pyarrow'un sadece Parquet parçaları girer (G-181)
+
+- **Karar:** Yağız (kart) "kırpma" işini seçti. DuckDB kaldırıldı; `araclar/pyinstaller_hooks/hook-pyarrow.py` hazır kancanın yerine geçer.
+- **Neden:** Vela.exe v2026.12.11 açılınca 237 MB; DuckDB 45 MB'tı ve tek kullanıcısı (`store.query`) uygulamada çağrılmıyordu. pyarrow'un Flight, S3, ORC, başlık ve `.lib` dosyaları ~35 MB ve hiç kullanılmıyor (Parquet sadece yerel diskte, pandas ile).
+- **Kural:** Çok sembollü SQL sorgusu gerekirse DuckDB geri eklenir (exe'de `--exclude-module duckdb` satırı da çıkar). pyarrow'dan yeni bir parça (ör. S3) kullanılırsa kancadaki `LEFT_OUT`'tan çıkarılır. `Vela.exe --test` Parquet'i dener; Windows derlemesi eksik parçayı yakalar.
+
+
+
+
+## 2026-12-11 · İleri test karnesi: 3 aydan önce hüküm yok, çoklu satır düzeltmesi (G-171)
+
+- **Karar:** Strateji satırı 63 iş gününden (≈3 ay) önce hüküm almaz ("erken"; yıllık fark gösterilmez). Hüküm günlük farkın (strateji − al-tut) ortalamasının aralığından; aralık hüküm alan satır sayısına göre Bonferroni ile genişler. Zincirlerde "tutuyor" oranı şansla beklenen α/2 = %2,5'in yanında yazılır.
+- **Neden:** HEDEF.md Faz 6 "en az 3–6 ay" diyor; kısa kayıtta yıllığa çevrilmiş fark yüzlerce puan oynar. Çok strateji aynı anda izlenince biri şansla "iyi" çıkar; düzeltme olmadan karne yanıltır (topluluğa gösterilecek kanıt olacak).
+- **Sınır:** Günler bağımsız sayılır (otokorelasyon yok varsayımı); çok sembollü takipte günlük fark sembollerin eşit ağırlıklı ortalaması, toplam getiri ise sembol getirilerinin ortalaması (kağıt tablosuyla aynı).
+
+
+
+
+## 2026-12-11 · Düzeltilmemiş kapanış aynı istekten; strateji f.raw_close ile görür (G-170)
+
+- **Karar:** Fiyat Yahoo'dan `auto_adjust=False, actions=True` ile alınır. Düzeltilmiş OHLC = OHLC × (Adj Close / Close) (yfinance'in `auto_adjust` hesabı; getiriler değişmez). `raw_close` = Close × o günden sonraki bölünme oranlarının çarpımı. Strateji `f.raw_close` ile görür; `f.close` düzeltilmiş kalır. Sadece kapanış tutulur (seviye kuralları için yeterli; OHLC'nin ham hâli gerekirse aynı oranla türetilir).
+- **Neden:** Düzeltilmiş fiyatta geçmiş seviyeler değişir (bölünme ve BIST bedelsizlerinde katlarca); "100 TL'yi geçerse" kuralı eski yıllarda yanlış günlerde tetiklenirdi. Ayrı indirme gerekmez: aynı istek iki fiyatı da verir.
+- **Sınır:** Yeni bölünme olunca önbellek zaten baştan iner (ölçek kontrolü), ham değerler o zaman yeniden hesaplanır. İlk güncellemede eski önbellekteki her sembol bir kez baştan iner (715 sembolde birkaç dakika). Endeks ve dövizde ham = düzeltilmiş. Gece veri tablosu ve saatlik veri henüz ham kapanış taşımaz.
+## 2026-12-11 · Zaman damgalı kur/faiz/emtia arşivi silindi (G-054 kaldırıldı)
+
+- **Karar (Yağız, karar kartı):** `vela/archive`, `tests/test_archive.py` ve hafta içi çalışan `arsiv.yml` silindi. `kayit/arsiv` dalındaki toplanmış dosyalar silinmedi.
+- **Neden:** Arşiv hiçbir ekranda ya da hesapta kullanılmıyordu. 7 seri (USDTRY, EURUSD, EURTRY, Brent, altın, ABD 10 yıl, VIX) gece veri hazırlığında zaten var. Piyasa fiyatları sonradan pek değişmez; değişen kısım çoğunlukla temettü/bölünme düzeltmesi, bunu da veri sağlığı ekranı yakalıyor.
+- **Yan etki:** `model-olcum.yml`'den G-054 seçeneği kaldırıldı (kabul testi silindi).
+
 
 
 ## 2026-12-11 · İkinci gösterge paketi: dönem sayı kodu, geleceğe bakanlar yok (G-200)
