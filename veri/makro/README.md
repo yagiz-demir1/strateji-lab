@@ -25,8 +25,8 @@ G-310 (11.12.2026) makro seriler, hepsi OECD; ülke kodu TUR / USA / DEU / GBR (
 |---|---|---|---|
 | `issizlik_<ülke>` | İşsizlik oranı, %, aylık, mevsimsellikten arındırılmış | `DSD_LFS@DF_IALFS_UNE_M` (OECD.SDD.TPS, 1.0) | TR 70, ABD 40, DE 65, UK 105 |
 | `gsyh_<ülke>` | Reel GSYH seviyesi, çeyreklik (grafikte yıllık % büyüme olarak) | `DSD_NAMAIN1@DF_QNA` (OECD.SDD.NAD, 1.1) | TR 155, ABD 125, DE 125, UK 140 |
-| `is_guveni_<ülke>` | İş dünyası güveni (BCI), aylık, 100 = uzun dönem ortalaması | `DSD_STES@DF_CLI` (OECD.SDD.STES, 4.1) | 45 |
-| `tuketici_guveni_<ülke>` | Tüketici güveni (CCI), aylık, 100 = uzun dönem ortalaması | `DSD_STES@DF_CLI` (OECD.SDD.STES, 4.1) | 45 |
+| `is_guveni_<ülke>` | İş dünyası güveni (BCI), aylık, 100 = uzun dönem ortalaması | `DSD_STES@DF_CLI` (OECD.SDD.STES, 4.1) | 40 |
+| `tuketici_guveni_<ülke>` | Tüketici güveni (CCI), aylık, 100 = uzun dönem ortalaması | `DSD_STES@DF_CLI` (OECD.SDD.STES, 4.1) | 40 |
 
 - Gecikmeler 11.12.2026'da kaynakta görünen son döneme göre seçildi: o gün bilinen son dönem + gecikme ≤ 11.12 ve
   bir sonraki dönem + gecikme > 11.12 (ör. UK işsizliği: Ağustos var, Eylül yok → 105 gün). Dönem ayın/çeyreğin ilk günü.
