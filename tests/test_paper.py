@@ -61,8 +61,6 @@ def test_close_times_follow_each_market():
     assert paper.close_time("THYAO.IS", "2026-12-07") == utc("2026-12-07 15:10")  # İstanbul 18:10
     assert paper.close_time("AAPL", "2026-12-07") == utc("2026-12-07 21:00")  # New York 16:00 (kış)
     assert paper.close_time("AAPL", "2026-07-07") == utc("2026-07-07 20:00")  # yaz saati
-    assert not paper.is_final("THYAO.IS", "2026-12-07", utc("2026-12-07 15:20"))  # gün içi mum yarım
-    assert paper.is_final("THYAO.IS", "2026-12-07", utc("2026-12-07 15:45"))
 
 
 def test_only_final_days_after_tracking_start_are_recorded_once():

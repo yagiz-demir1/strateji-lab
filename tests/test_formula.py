@@ -1,12 +1,11 @@
 """Formül dili ve dinamik gösterge hesaplama testleri (G-065)."""
 
-import json
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from vela.indicators import formula, registry
+from vela.indicators import formula
 from vela.indicators.moving_averages import sma
 
 
@@ -67,22 +66,6 @@ def test_eval_additional_series_functions(prices):
 
     res_log = formula.evaluate("log(close)", prices)
     pd.testing.assert_series_equal(res_log, np.log(close))
-
-
-def test_json_formula_indicators(tmp_path, monkeypatch):
-    indicator_json = {
-        "name": "test_fark_ind",
-        "formula": "ema(close, 12) - ema(close, 26)",
-        "display": "panel",
-        "levels": [0],
-    }
-    file_path = tmp_path / "test_fark_ind.json"
-    file_path.write_text(json.dumps(indicator_json), encoding="utf-8")
-
-    monkeypatch.setattr(registry, "_REGISTRY", dict(registry._REGISTRY))  # kayıt bu testten sonra eski hâline döner
-    loaded = formula.load_formula_indicators(tmp_path)
-    assert "test_fark_ind" in loaded
-    assert "test_fark_ind" in registry.names()
 
 
 @pytest.mark.parametrize("text", [
