@@ -6,6 +6,8 @@ strateji kodu bu serileri buradan alır. Geleceğe bakılmaz:
 - enflasyon: o gün **yayımlanmış** son dönemin yıllık değişimi (`veri/makro/<seri>.csv`, `published` sütunu).
   Dönemin kendisi değil yayın günü esas alınır: Şubat enflasyonu Mart'ta açıklandıysa Şubat'ta bilinmiyordu.
 - reel: `((1 + faiz) / (1 + enflasyon) − 1)`, yüzde.
+- makro (G-352): işsizlik oranı, yıllık reel büyüme (çeyreklik GSYH seviyesinden, 4 çeyrek önceye göre), iş dünyası
+  ve tüketici güveni (OECD, 100 = uzun dönem ortalaması); enflasyon gibi yayın gününe göre (`veri/makro/<seri>.csv`).
 Dosya yoksa seri boştur (NaN), hata değildir; bozuk dosya ise `rates`/`macro` modüllerinin hatasını verir.
 """
 
@@ -22,6 +24,14 @@ from vela.data.rates import load_rates
 RATE_TITLES = {"TRY": "Türkiye", "EUR": "Euro bölgesi", "USD": "ABD"}
 INFLATION_TITLES = {"tufe_tr": "Türkiye", "cpi_us": "ABD", "cpi_de": "Almanya", "cpi_uk": "Birleşik Krallık"}
 REAL_INFLATION = {"TRY": "tufe_tr", "EUR": "cpi_de", "USD": "cpi_us"}  # reel faizde kullanılan enflasyon
+# G-352: makro seriler. tür → (başlık, birim, dosya öneki, yıllık değişim mi). Dış seri adı `<tür>:<ülke>`.
+COUNTRY_TITLES = {"tr": "Türkiye", "us": "ABD", "de": "Almanya", "uk": "Birleşik Krallık"}
+MACRO_KINDS = {
+    "issizlik": ("İşsizlik oranı", "%", "issizlik", False),
+    "buyume": ("Yıllık reel büyüme", "%", "gsyh", True),
+    "is_guveni": ("İş dünyası güveni", "endeks", "is_guveni", False),
+    "tuketici_guveni": ("Tüketici güveni", "endeks", "tuketici_guveni", False),
+}
 
 
 def available() -> list[dict]:
@@ -30,6 +40,8 @@ def available() -> list[dict]:
     items += [{"name": f"enflasyon:{s}", "title": f"Yıllık enflasyon – {t}", "unit": "%"}
               for s, t in INFLATION_TITLES.items()]
     items += [{"name": f"reel:{c}", "title": f"Reel faiz – {t}", "unit": "%"} for c, t in RATE_TITLES.items()]
+    items += [{"name": f"{kind}:{c}", "title": f"{title} – {t}", "unit": unit}
+              for kind, (title, unit, _, _) in MACRO_KINDS.items() for c, t in COUNTRY_TITLES.items()]
     return items
 
 
@@ -52,7 +64,8 @@ def _rate(currency: str, index: pd.DatetimeIndex, rates_dir) -> np.ndarray:
     return result
 
 
-def _inflation(series: str, index: pd.DatetimeIndex, macro_dir) -> np.ndarray:
+def _published(series: str, index: pd.DatetimeIndex, macro_dir, year_over_year: bool) -> np.ndarray:
+    """Her gün o gün yayımlanmış en geç dönemin değeri; `year_over_year` ise aynı dönemin bir yıl öncesine göre % değişimi."""
     result = np.full(len(index), np.nan)
     if len(index) == 0:
         return result
@@ -63,9 +76,11 @@ def _inflation(series: str, index: pd.DatetimeIndex, macro_dir) -> np.ndarray:
     if frame.empty:
         return result
     periods = pd.to_datetime(frame["period"]).dt.normalize()
-    values = pd.Series(frame["value"].to_numpy(dtype=float), index=pd.DatetimeIndex(periods))
-    year_ago = values.reindex(pd.DatetimeIndex(periods) - pd.DateOffset(months=12)).to_numpy()
-    yoy = (frame["value"].to_numpy(dtype=float) / year_ago - 1) * 100
+    raw = frame["value"].to_numpy(dtype=float)
+    if year_over_year:  # aylık ve çeyreklik dönemde de 12 ay öncesi aynı dönemdir
+        values = pd.Series(raw, index=pd.DatetimeIndex(periods))
+        year_ago = values.reindex(pd.DatetimeIndex(periods) - pd.DateOffset(months=12)).to_numpy()
+        raw = (raw / year_ago - 1) * 100
 
     # Yayın gününe göre sırala; her yayın anında bilinen en geç dönemin satırı (yeniden yayın eski dönemi geri almaz).
     published = pd.to_datetime(frame["published"]).dt.normalize().to_numpy(dtype="datetime64[ns]")
@@ -76,8 +91,12 @@ def _inflation(series: str, index: pd.DatetimeIndex, macro_dir) -> np.ndarray:
         best[k] = k if k == 0 or period_ns[k] >= period_ns[best[k - 1]] else best[k - 1]
     pos = np.searchsorted(published[order], _days(index), side="right") - 1
     known = pos >= 0
-    result[known] = yoy[order][best[pos[known]]]
+    result[known] = raw[order][best[pos[known]]]
     return result
+
+
+def _inflation(series: str, index: pd.DatetimeIndex, macro_dir) -> np.ndarray:
+    return _published(series, index, macro_dir, year_over_year=True)
 
 
 def on_bars(name: str, index, rates_dir: str | os.PathLike | None = None,
@@ -93,6 +112,9 @@ def on_bars(name: str, index, rates_dir: str | os.PathLike | None = None,
         rate = _rate(key, index, rates_dir)
         inflation = _inflation(REAL_INFLATION[key], index, macro_dir)
         values = ((1 + rate / 100) / (1 + inflation / 100) - 1) * 100
+    elif kind in MACRO_KINDS and key in COUNTRY_TITLES:
+        _, _, prefix, yoy = MACRO_KINDS[kind]
+        values = _published(f"{prefix}_{key}", index, macro_dir, year_over_year=yoy)
     else:
         raise ValueError(f"Bilinmeyen dış seri: {name}")
     return pd.Series(np.asarray(values, dtype="float64"), index=index, name=name)
