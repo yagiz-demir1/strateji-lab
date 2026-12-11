@@ -20,6 +20,9 @@ Kurallar:
   `OVERLAP_DAYS` gün de indirilir; ortak günlerin kapanışı değişmişse sembolün bütün geçmişi yeniden indirilir.
   Saklanan son gün karşılaştırılmaz (vadeli işlemler gece de işlem görür; o gün kaynakta bitmemiş olabilir).
 - Listeden çıkan sembol dosyadan da çıkar (endeksten çıkan hisseler listede kaldığı için bu sadece silinen satırdır).
+- Kaynak (G-202): `--kaynak eodhd` ile önce EODHD (lisanslı), alınamazsa Yahoo (`vela.data.eodhd.Fallback`);
+  varsayılan `yahoo`. Özette her sembolün `source`'u yazar. Kaynak değişince düzeltilmiş geçmiş farklı çıkabilir:
+  bu durumda yukarıdaki kural sembolü baştan indirir (karışık kaynaklı geçmiş kalmaz).
 """
 
 from __future__ import annotations
@@ -193,6 +196,13 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
     prices = {symbol: df for symbol, df, _, _ in results}
     write_prices(out_dir / PRICES_FILE, prices)
     per_symbol = {symbol: _symbol_summary(df, status, note, today) for symbol, df, status, note in results}
+    sources = getattr(fetch, "sources", None)
+    if sources is not None:  # birden çok kaynak (G-202): sembolün son verisi nereden geldi, ana kaynak neden olmadı
+        notes = getattr(fetch, "notes", {})
+        for symbol, info in per_symbol.items():
+            info["source"] = sources.get(symbol, "")
+            if notes.get(symbol):
+                info["source_note"] = notes[symbol]
     summary = {
         "date": today.strftime("%Y-%m-%d"),
         "counts": dict(Counter(info["status"] for info in per_symbol.values())),
@@ -220,6 +230,9 @@ def report(summary: dict) -> str:
              + ", ".join(f"{k}: {v}" for k, v in sorted(summary["counts"].items()))]
     rows = sum(info["rows"] for info in summary["symbols"].values())
     lines.append(f"Toplam satır: {rows}")
+    used = Counter(info["source"] for info in summary["symbols"].values() if info.get("source"))
+    if used:
+        lines.append("Kaynak: " + ", ".join(f"{k}: {v}" for k, v in sorted(used.items())))
     for title, key in (("İndirilemeyen", "failed"), ("Eski (son günü bir haftadan eski)", "stale")):
         names = summary[key]
         lines.append(f"{title} ({len(names)}): " + (", ".join(names[:40]) + (" …" if len(names) > 40 else "")
@@ -236,6 +249,17 @@ def report(summary: dict) -> str:
         if info.get("warning"):
             lines.append(f"Hizalanmış tablo uyarısı: {info['warning']}")
     return "\n".join(lines)
+
+
+def source_fetch(name: str) -> Fetch:
+    """`yahoo` → Yahoo; `eodhd` → önce EODHD, yedek Yahoo (`EODHD_API_KEY` yoksa hepsi Yahoo'ya düşer)."""
+    if name == "yahoo":
+        return _default_fetch
+    if name == "eodhd":
+        from vela.data import eodhd
+
+        return eodhd.Fallback(eodhd.fetch, _default_fetch)
+    raise ValueError(f"bilinmeyen kaynak: {name}")
 
 
 def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None = None,
@@ -287,10 +311,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--takvim", default=None, help="ekonomik takvim (takvim.csv); yoksa tabloda olay sütunu olmaz")
     parser.add_argument("--faiz", default=None, help="politika faizi klasörü (varsayılan: depodaki veri/faiz)")
     parser.add_argument("--makro", default=None, help="enflasyon serileri klasörü (varsayılan: depodaki veri/makro)")
+    parser.add_argument("--kaynak", choices=["yahoo", "eodhd"], default="yahoo",
+                        help="fiyat kaynağı: eodhd = önce EODHD (EODHD_API_KEY), alınamazsa Yahoo")
     args = parser.parse_args(argv)
     from vela.data.symbols import load_symbols
 
-    summary = prepare(args.dir, load_symbols()["symbol"].tolist(), calendar_path=args.takvim,
+    summary = prepare(args.dir, load_symbols()["symbol"].tolist(), fetch=source_fetch(args.kaynak),
+                      calendar_path=args.takvim,
                       rates_dir=args.faiz, macro_dir=args.makro)
     print(report(summary))
     return exit_code(summary)

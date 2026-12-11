@@ -1148,3 +1148,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar (Yağız, karar kartı):** `vela/archive`, `tests/test_archive.py` ve hafta içi çalışan `arsiv.yml` silindi. `kayit/arsiv` dalındaki toplanmış dosyalar silinmedi.
 - **Neden:** Arşiv hiçbir ekranda ya da hesapta kullanılmıyordu. 7 seri (USDTRY, EURUSD, EURTRY, Brent, altın, ABD 10 yıl, VIX) gece veri hazırlığında zaten var. Piyasa fiyatları sonradan pek değişmez; değişen kısım çoğunlukla temettü/bölünme düzeltmesi, bunu da veri sağlığı ekranı yakalıyor.
 - **Yan etki:** `model-olcum.yml`'den G-054 seçeneği kaldırıldı (kabul testi silindi).
+
+## 2026-12-11 · EODHD lisanslı fiyat kaynağı, Yahoo yedek; açma anahtarı depo değişkeni (G-202)
+
+- **Karar (Yağız):** Gece veride fiyat EODHD'den gelebilir, alınamazsa Yahoo. Açma: gizli `vela-veri` deposunda `FIYAT_KAYNAGI=eodhd` değişkeni + `EODHD_API_KEY` gizli değişkeni. Önce ücretsiz anahtarla karşılaştırma (Yağız kartta seçti).
+- **Neden:** Yahoo'nun resmi API'si ve lisansı yok. EODHD'nin kişisel Historian planı (11.12: ayda 19,99 $) bütün dünya günlük fiyatı ve 30+ yıl veriyor; BIST `.IS` ile var.
+- **Sınır:** Kişisel planlar sadece kişisel kullanım. Ticari "Internal" plan (ayda 499 $) bile veriyi şirket dışına göstermeye izin vermiyor; topluluğa açılırken gösterme izni teklif usulü (Enterprise/Custom) alınmalı. Ücretsiz plan günde 20 istek ve 1 yıl verir: sadece karşılaştırma için. Endeks (`^`), vadeli (`=F`) ve `DX-Y.NYB` Yahoo'da kalır. EODHD bir sembolde geçmişi Yahoo'dan kısa verirse gece işi o sembolde "kısa döndü" hatası verir ve eskisini korur: açmadan önce karşılaştırmadaki "ilk gün" sütununa bakılır.

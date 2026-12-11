@@ -298,6 +298,22 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/strategies/sandbox.py`, `tests/test_sandbox.py`
 
 **Kapsam dışı:** Kod denetimi (`check_code`), bellek/zaman sınırlarının değerleri, uygulama açılışı.
+## [x] G-202: EODHD fiyat kaynağı: gece veride önce EODHD, yedek Yahoo; iki kaynağı karşılaştırma (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Gece veri hazırlama, lisanslı EODHD'den fiyat alabilsin (açılınca); alınamayan sembol Yahoo'dan gelsin; iki kaynak aynı günlerde karşılaştırılabilsin.
+
+**Bitme şartı (test):** (`tests/test_eodhd.py`)
+- Yahoo sembolü EODHD'ye çevrilir (`.IS`, `.T`→`.TSE`, `.L`→`.LSE`, `.DE`→`.XETRA`, ABD→`.US`, `=X`→`.FOREX`); endeks/vadeli/`.NYB` → yok
+- Düzeltilmiş OHLC = OHLC × adjusted_close/close; ham kapanış korunur; bitiş günü dahil istenir; hata mesajında anahtar yok
+- EODHD hata verir ya da boş dönerse Yahoo kullanılır; `ozet.json`'da her sembolün `source`'u yazar
+- Kaynak değişince sembol baştan yeni kaynaktan iner (karışık geçmiş kalmaz)
+- Karşılaştırma: farklı temettü düzeltmesi "uyumlu", yanlış sembol/para birimi "farkli", ortak gün yoksa "veri yok"
+
+**Dokunulacak dosyalar:** `src/vela/data/eodhd.py`, `src/vela/data/nightly.py`, `tests/test_eodhd.py`, `tests/test_olu_kod.py` (IZINLI satırı); gizli `vela-veri`: `gece-veri.yml`, `eodhd-karsilastir.yml`
+
+**Kapsam dışı:** Uygulamanın kendi indirmesi (`loader`, hâlâ Yahoo); endeks ve vadeli sembollerin EODHD karşılığı; ücretli plan ve ticari lisans.
 ## [x] G-201: İlk açılış rehberi (Yağız 11.12)
 
 **Yapan:** Claude.
