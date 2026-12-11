@@ -198,3 +198,20 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/data/chart_currency.py`, `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/{chart-settings.js,app.js,api.js,drawings.js,indicator-panel.js,state.js}`, testler.
 
 **Kapsam dışı:** Strateji testinin para birimi (Test ayarlarındaki "yerel / USD" aynen), benchmark ve reel getiri (ayrı PR), fiyat alarmlarının çevrilmesi.
+
+## [x] G-341: Strateji testinde TL / EUR ölçümü ve karşılaştırma seçimi (al-tut, endeks, mevduat faizi) (Yağız 11.12)
+
+**Yapan:** Claude. Önce G-340 bitmeli.
+
+**Hedef:** Test sonucu TL ve EUR olarak da ölçülsün (her gün o günün kuruyla); tek testte strateji al-tut yerine piyasanın endeksine ya da politika faizine karşı karşılaştırılabilsin. Reel getiri seçilen paranın enflasyonuyla.
+
+**Bitme şartı (test):** (`tests/test_karsilastirma_olcutu.py`, `tests/tarayici/test_karsilastirma_secimi.py`)
+- EUR ölçümü USD üzerinden (fiyat / USDTRY / EURUSD); USD hisse TL'de fiyat × USDTRY; TL hisse TL'de yerel ile aynı
+- Karşılaştırma varsayılanı al-tut, varsayımlar sözlüğü değişmez (geçmiş kayıtları aynı); bilinmeyen değer 422
+- "index": BIST 100 al-tut aynı maliyetle, ölçüm parasına çevrilmiş; strateji metrikleri değişmez; endeksin kendisinde al-tut kalır ve not
+- "cash": politika faizinin bileşik getirisi; faiz verisi yoksa al-tut ve not
+- Ekranda Test varsayımlarında para birimi TL/EUR ve Karşılaştırma; kartlar endeksin adıyla; seçim saklanır
+
+**Dokunulacak dosyalar:** `src/vela/web/{assumptions.py,benchmarks.py,app.py,batch_api.py,portfolio_api.py,portfolio_measure.py}`, `src/vela/data/cash.py`, `src/vela/web/static/{index.html,i18n/en.json}`, `src/vela/web/static/js/{assumptions.js,strategy.js}`, testler.
+
+**Kapsam dışı:** Toplu test, tarama ve karmada endeks/faiz karşılaştırması (al-tut kalır); kur riskinden korunma; mevduat stopajı.

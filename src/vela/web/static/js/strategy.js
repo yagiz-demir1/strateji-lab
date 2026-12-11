@@ -18,7 +18,7 @@ import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst } from './dom.js';
 import { t, locale } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
-import { setupAssumptions, getAssumptions, assumptionsLabel } from './assumptions.js';
+import { setupAssumptions, getAssumptions, getBenchmark, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
 import { formatMoment } from './clock.js';
 import { chartTheme, themedChart } from './theme.js';
@@ -210,12 +210,14 @@ function renderSummary(result, request) {
 
   const { metrics, benchmark } = result;
   const diff = result.sharpe_test?.diff;
+  // G-341: karşılaştırma al-tut, piyasanın endeksi ya da mevduat faizi olabilir (etiket sunucudan).
+  const other = result.benchmark_label && result.benchmark_label !== 'Al-tut';
   const cards = element('div', 'kartlar');
   cards.append(
     card('Toplam getiri', percent(metrics.total_return, true), tone(metrics.total_return)),
-    card('Al-tut', percent(benchmark.total_return, true), tone(benchmark.total_return)),
+    card(other ? result.benchmark_label : 'Al-tut', percent(benchmark.total_return, true), tone(benchmark.total_return)),
     card(result.assumptions?.cash === 'rate' ? 'Sharpe (faize göre)' : 'Sharpe', decimal(metrics.sharpe)),
-    card('Sharpe farkı (al-tut\'a göre)', decimal(diff, true), tone(diff)),
+    card(other ? 'Sharpe farkı (karşılaştırmaya göre)' : 'Sharpe farkı (al-tut\'a göre)', decimal(diff, true), tone(diff)),
     card('En büyük düşüş', percent(metrics.max_drawdown), metrics.max_drawdown < 0 ? 'asagi' : ''),
     card('İşlem', whole(metrics.trades)),
   );
@@ -223,7 +225,7 @@ function renderSummary(result, request) {
     const { real } = result;
     cards.append(statRow([
       ['Reel getiri', percent(real.total_return, true), tone(real.total_return)],
-      ['Reel al-tut', percent(real.benchmark_total_return, true), tone(real.benchmark_total_return)],
+      [other ? 'Reel karşılaştırma' : 'Reel al-tut', percent(real.benchmark_total_return, true), tone(real.benchmark_total_return)],
       ['Enflasyon (dönem)', percent(real.inflation, true)],
     ]));
   }
@@ -256,7 +258,8 @@ function renderNotes(result) {
     const meaning = test.p_value < 0.05
       ? 'fark istatistiksel olarak anlamlı (p < 0,05).'
       : 'fark şanstan ayırt edilemiyor.';
-    notes.append(note(`Al-tut'a göre Sharpe farkı ${decimal(test.diff, true)} (p = ${decimal(test.p_value)}): ${meaning}`));
+    const against = result.benchmark_label && result.benchmark_label !== 'Al-tut' ? 'Karşılaştırmaya' : 'Al-tut\'a';
+    notes.append(note(`${against} göre Sharpe farkı ${decimal(test.diff, true)} (p = ${decimal(test.p_value)}): ${meaning}`));
   } else {
     notes.append(note('Sharpe farkı testi yapılmadı: dönemde 30 günden az veri var.'));
   }
@@ -456,6 +459,7 @@ function renderEquityChart() {
   } else {
     panel.equitySeries.setData(panel.result.equity);
   }
+  panel.benchmarkSeries.applyOptions({ title: t(panel.result.benchmark_label || 'Al-tut') }); // G-341
   panel.benchmarkSeries.setData(panel.result.benchmark_equity);
   panel.equityChart.timeScale().fitContent();
 }
@@ -504,6 +508,7 @@ async function runTest() {
     period: $('strateji-donem').value,
     cost_bps: costBps(),
     assumptions: getAssumptions(),
+    benchmark: getBenchmark(), // G-341
     risk: getRisk(),
   };
   button.disabled = true;

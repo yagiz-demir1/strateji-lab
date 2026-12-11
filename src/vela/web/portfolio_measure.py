@@ -15,7 +15,7 @@ from vela.data.cash import cash_series
 from vela.engine.portfolio import align_closes
 from vela.research.evaluate import evaluate_candidate
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measure_currency,
-                                  measured, portfolio_cost, symbol_currency, usd_per_unit, usd_window)
+                                  measure_per_unit, measured, portfolio_cost, symbol_currency, usd_window)
 from vela.web.real_returns import inflation_between, real_return
 
 ALT_KEYS = ("metrics", "benchmark", "stats", "windows", "cost")  # karşılaştırma hesabından saklananlar (eğriler hariç)
@@ -49,7 +49,7 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
     majority, currency, sample = portfolio_currencies(measured_frames, assumptions)
     cash_returns = risk_free = None
     try:
-        rate = usd_per_unit(sample, aligned, read_daily) if currency != majority else None
+        rate = measure_per_unit(sample, aligned, currency, read_daily) if currency != majority else None
         cash = cash_series(aligned, majority, currency, usd_per_unit=rate)
         cash_returns, risk_free = cash["idle"], cash["risk_free"]
         notes += cash["notes"]
@@ -106,11 +106,12 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     if (text := cost_note(measured_frames, assumptions, cost_bps if isinstance(cost_bps, dict) else None)):
         notes.append(text)
     if late:
-        notes.append(f"USD ölçümü {late} sembolde kurun başladığı günden başladı; önceki günler USD'ye çevrilemez.")
+        notes.append(f"{assumptions.currency} ölçümü {late} sembolde kurun başladığı günden başladı; önceki günler "
+                     "çevrilemez.")
     portfolio_positions, lag_notes = lag_for_execution(kept, assumptions)
     notes += lag_notes
-    if assumptions.currency == "USD":
-        notes.append("Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.")
+    if assumptions.currency != "local":
+        notes.append(f"Sonuçlar {assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
     if assumptions.borrow_bps:
         notes.append("Portföy özeti ödünç maliyetini içermez.")
 

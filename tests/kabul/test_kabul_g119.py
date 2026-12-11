@@ -65,8 +65,9 @@ def test_invalid_inputs(rates_dir):
         cash.cash_series(INDEX, "TRY", "USD", usd_per_unit=fx.where(fx.index != INDEX[3]), rates_dir=rates_dir)  # NaN
     with pytest.raises(ValueError, match="usd_per_unit"):
         cash.cash_series(INDEX, "TRY", "USD", usd_per_unit=fx * 0, rates_dir=rates_dir)  # pozitif değil
-    with pytest.raises(ValueError, match="USD"):
-        cash.cash_series(INDEX, "TRY", "EUR", usd_per_unit=fx, rates_dir=rates_dir)      # sadece yerel ya da USD ölçüm
+    # G-341 (Yağız 11.12): TRY ve EUR ölçümü de var; kur verilmeden çevrilmez.
+    with pytest.raises(ValueError, match="EUR"):
+        cash.cash_series(INDEX, "TRY", "EUR", rates_dir=rates_dir)
 
 
 def test_notes_for_missing_or_late_rate_data(rates_dir):

@@ -46,7 +46,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -66,7 +66,7 @@ from vela.data.symbols import get_symbol, load_symbols
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
 from vela.indicators import registry, relative
 from vela.indicators.timeframe import TIMEFRAME_NAMES, higher_indicator, is_higher
-from vela.engine.backtest import run_backtest, run_buy_and_hold
+from vela.engine.backtest import run_backtest
 from vela.results import history as results_history
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, trade_count
 from vela.results.db import count_trials, log_trial
@@ -99,6 +99,7 @@ from vela.web.health_api import register_health_routes
 from vela.web.causal_api import default_workspace, register_causal_routes
 from vela.web.history_api import register_history_routes, remember
 from vela.web.quotes_api import register_quote_routes
+from vela.web.benchmarks import benchmark_equity
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import register_regime_routes, strategy_regimes
 from vela.web.research_api import register_research_routes
@@ -172,6 +173,9 @@ class StrategyTest(BaseModel):
     period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
     assumptions: Assumptions = Assumptions()  # test varsayımları (G-111); verilmezse kapanış, 0, yerel
     risk: RiskSettings = RiskSettings()  # zarar kes, işlem başına risk, azami düşüş; verilmezse kapalı
+    # G-341: karşılaştırma "hold" (al-tut; eski davranış), "index" (piyasanın endeksi) ya da "cash" (politika faizi).
+    # Varsayımların dışında: sadece tek testte (toplu test, tarama, karma al-tut ile karşılaştırır).
+    benchmark: Literal["hold", "index", "cash"] = "hold"
 
 
 # Strateji testinin dönemleri (G-095): geliştirme (varsayılan) ve final (ayrılmış dönem, G-045).
@@ -903,7 +907,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             if not relimited.equals(positions):
                 positions, equity = relimited, backtest_equity(relimited)
         notes += risk_notes(body.risk, risk_info, halted)
-        benchmark = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
+        # G-341: karşılaştırma al-tut, piyasanın endeksi ya da mevduat faizi (seçime göre).
+        benchmark, benchmark_label, benchmark_note = benchmark_equity(close, body.symbol, body.assumptions, body.benchmark,
+                                                                      cost_bps, options, read_daily)
+        if benchmark_note:
+            notes.append(benchmark_note)
         metrics = {**equity_metrics(equity, risk_free), "trades": trade_count(positions),
                    "hit_rate": hit_rate(close, positions)}
         bench = equity_metrics(benchmark, risk_free)
@@ -939,6 +947,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "warning": warning,
             "metrics": clean_metrics,
             "benchmark": clean_benchmark,
+            "benchmark_label": benchmark_label,  # G-341: "Al-tut", endeksin adı ya da "Mevduat (politika faizi)"
             "equity": series_to_points(equity),
             "benchmark_equity": series_to_points(benchmark),
             "trades": [trade_to_json(row) for row in trades.to_dict("records")],

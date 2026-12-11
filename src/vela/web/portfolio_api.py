@@ -298,8 +298,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                          "kısa pozisyon nakitte beklendi.")
         if (text := cost_note(list(measured_frames), body.assumptions, costs if isinstance(costs, dict) else None)):
             notes.append(text)
-        if body.assumptions.currency == "USD":
-            notes.append("Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.")
+        if body.assumptions.currency != "local":
+            notes.append(f"Sonuçlar {body.assumptions.currency} bazında; sinyaller yerel fiyattan hesaplandı.")
         if body.assumptions.borrow_bps:
             notes.append("Karma testi ödünç maliyetini içermez.")
         if body.risk.active:
