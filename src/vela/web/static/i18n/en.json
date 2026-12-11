@@ -1089,7 +1089,18 @@
     "Alt eşik üst eşikten küçük olmalı.": "The lower threshold must be smaller than the upper threshold.",
     "Atlanan günler geriye bakıştan az olmalı.": "Skipped days must be fewer than the lookback.",
     "Hızlı ortalama yavaş ortalamadan kısa olmalı.": "The fast average must be shorter than the slow average.",
-    "Hızlanma adımı en büyük hızlanmadan küçük olmalı.": "The acceleration step must be smaller than the maximum acceleration."
+    "Hızlanma adımı en büyük hızlanmadan küçük olmalı.": "The acceleration step must be smaller than the maximum acceleration.",
+    "Hata kaydı": "Error log",
+    "Kaydı panoya kopyalar; destek için paylaşabilirsin": "Copies the log to the clipboard so you can share it for support",
+    "Panoya kopyala": "Copy to clipboard",
+    "Kayıt dosyasının bulunduğu klasörü açar": "Opens the folder that contains the log file",
+    "Klasörü aç": "Open folder",
+    "Temizle": "Clear",
+    "Kayıt sadece bu bilgisayarda tutulur, hiçbir yere gönderilmez. Anahtar ve şifreye benzeyen değerler \"***\" olarak yazılır.": "The log is kept only on this computer and is never sent anywhere. Values that look like keys or passwords are written as \"***\".",
+    "Kayıt yok": "No entries",
+    "Hata kaydı boş: beklenmeyen bir hata olmadı.": "The error log is empty: no unexpected errors.",
+    "Kayıt panoya kopyalandı.": "Log copied to the clipboard.",
+    "Panoya yazılamadı; metin seçildi, Ctrl+C ile kopyala.": "Could not write to the clipboard; the text is selected, copy it with Ctrl+C."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -1398,6 +1409,11 @@
     "\"{}\" yeni sayılarla editöre yazıldı.": "\"{1}\" was written to the editor with the new numbers.",
     "\"{}\" sayı olmalı.": "\"{1}\" must be a number.",
     "\"{}\" en az {} olmalı.": "\"{1}\" must be at least {2}.",
-    "\"{}\" en çok {} olmalı.": "\"{1}\" must be at most {2}."
+    "\"{}\" en çok {} olmalı.": "\"{1}\" must be at most {2}.",
+    "{} kayıt · en yeni üstte. Dosya: {}": "{1} entries · newest first. File: {2}",
+    "{} kayıt": "{1} entries",
+    "Hata kaydı okunamadı: {}": "Could not read the error log: {1}",
+    "Klasör açıldı: {}": "Folder opened: {1}",
+    "Temizlenemedi: {}": "Could not clear: {1}"
   }
 }

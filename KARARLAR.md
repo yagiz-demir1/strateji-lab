@@ -247,17 +247,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-11-29 — Sharpe'ta nakit getirisi: payda getirinin standart sapması
 
-
-
 - **Karar:** `sharpe(..., cash_returns=...)` fazla getirinin ortalamasını getirinin (fazla getirinin değil) standart sapmasına böler.
 
 - **Neden:** Hep nakitte duran stratejide fazla getiri sadece yuvarlama gürültüsüdür; onun standart sapmasına bölmek rastgele büyük Sharpe değerleri verir. Günlük veride iki tanımın farkı ihmal edilebilir.
 
-
-
 ## 2026-11-29 — Bozuk faiz dosyası hata verir
-
-
 
 - **Karar:** `load_rates` dosya yoksa boş seri döner, dosya bozuksa `ValueError` verir.
 
@@ -265,19 +259,13 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-11-29 — Önbellekte ölçek kontrolü (düzeltilmiş fiyatlar)
 
-
-
 - **Karar:** Önbelleğe eksik kısım eklenirken önbellekteki son (baş kısımda ilk) geçerli gün de yeniden indirilir. O günün kapanışı göreli 1e-6'dan fazla değişmişse eski önbellek atılır ve bütün aralık tek seferde indirilir.
 
 - **Neden:** yfinance `auto_adjust=True` geçmiş fiyatları her yeni temettü ve bölünmede yeniden ölçekler. Eski ölçekteki parça yeni ölçekteki parçayla birleşince birleşme gününde sahte bir getiri oluşuyordu: 2'ye 1 bölünmede −%50, temettüde temettü kadar. BIST'te bedelsiz sermaye artırımları sık olduğu için bu, TL varlıklarda önbellek her güncellendiğinde sonuçları bozabiliyordu.
 
 - **Bedel:** Her artımlı indirme 1 gün fazla veri ister; ölçek değişince bütün aralık yeniden indirilir (temettü başına bir kez).
 
-
-
 ## 2026-11-29 — Geleceğe bakma testi
-
-
 
 - **Karar:** `tests/test_no_lookahead.py` kayıt sistemindeki her stratejiyi (eklentiler dahil), kural kurucudaki her göstergeyi ve bütün gösterge fonksiyonlarını kesilmiş veriyle dener: t gününde kesilen verinin sonucu, bütün verinin ilk t günüyle bit bit aynı olmalı.
 
@@ -285,15 +273,11 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 
 ## 2026-11-29 — İleri günlük ayrı veri dalında
 
-
-
 - **Karar:** G-053 günlüğü ana dalda değil `kayit/ileri` veri dalında tutulur; her iş günü `ileri-gunluk.yml` sona ekler ve yedek iş akışı bu dalı da gizli yedeğe kopyalar.
 
 - **Neden:** Ana dala her değişiklik öneriyle gelir; günlük her gün değişen veri olduğu için her gün öneri açmak gürültü olurdu. Günlük geriye dönük yeniden üretilemez; bu yüzden ayrı dalda, sadece sona eklenerek (var olan satır değişirse iş hata verir) ve yedekli tutulur.
 
 ## 2026-11-29 — Strateji atölyesi mimarisi
-
-
 
 - **Karar (kullanıcı onayı):** Çok sembol ve grafik için dört katman: (1) sembol listesi + Parquet/DuckDB veri deposu, (2) gösterge kayıt sistemi + güvenli formül dili, (3) tarayıcı, (4) arayüz (şimdilik Streamlit + Lightweight Charts). Çekirdek arayüzden bağımsız tutulur.
 
@@ -311,8 +295,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Neden:** Parquet büyük veri taramalarında CSV'ye göre çok daha hızlıdır ve veri tiplerini korur. DuckDB ile tüm depoya tek bir SQL görünümü üzerinden erişim sağlanarak analitik sorgu kapasitesi artırıldı.
 
 ## 2026-11-29 — OpenRouter üçüncü yedek (kapalı başlar)
-
-
 
 - **Karar:** Ajan zinciri Gemini → Cursor → OpenRouter. OpenRouter elle `model=openrouter` seçilince kullanılır; kendiliğinden yedek olması `AJAN_OPENROUTER_YEDEK=evet` ile açılır.
 
@@ -838,7 +820,6 @@ Her karar için: tarih, karar, neden, değerlendirilen alternatifler.
 - **Karşılaştırma ayrı API değil (G-131):** her strateji var olan toplu test yoluyla çalışır; deneme sayımı, geçmiş kaydı ve varsayımlar toplu testle aynı kalır. Strateji başına deflated Sharpe gösterilmez (toplu kayıtta günlük istatistik yok).
 - **Web ekranında karşılığı olmayanlar listesi (2026-12-06 · G-107) kapandı:** karşılaştırma G-131, hazır stratejiler ve kural kurucu G-129, işlem seçenekleri G-111/G-122.
 
-
 ## 2026-12-06 · Tek kurma, tek kaldırma (Yağız'ın isteği)
 
 - **İstek:** "1 tane kurma, 1 tane de silme olsun." Depo kökünde iki başlatıcı (`baslat.bat`, `baslat_web.bat`) ve bir `setup.sh` vardı; kurulum dosyası gibi görünüp karışıyordu.
@@ -1106,6 +1087,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Zincir önerisi ve soru çevirisi `responseMimeType: application/json` + `responseJsonSchema` ile istenir; model ya da API 400 verirse o istemci için JSON modu kapanır ve düz istemle tekrar denenir. Neden: bozuk cevap ve ret azalır; yeni model adlarında kırılmaz.
 - `temperature` gönderilmez (önceden 0,9). Neden: Google, Gemini 3 modellerinde varsayılan 1,0'ı öneriyor; düşük değer döngüye girme ve kalite kaybı yapabiliyor (ai.google.dev, Gemini 3 belgesi).
 - Model doğrulama/ileri test sonucunu yine görmez; yeni gördükleri sadece ret nedenleri, n < 30 işareti ve konu sayıları.
+
+## 2026-12-11 · Hata kaydı yerel kalır (G-185)
+
+- **Karar:** Hatalar sadece kullanıcının bilgisayarındaki `hatalar.jsonl`'e yazılır; dış hata toplama servisi (Sentry vb.) ve otomatik gönderim yok. Kullanıcı kaydı Ayarlar'dan kopyalayıp kendisi paylaşır.
+- **Neden:** Yağız veriyi gizli tutmak istiyor (08.12); dış servis hem gizlilik metni hem hesap gerektirir. Beta kullanıcısı az olduğu sürece elle paylaşım yeterli. Dış servis Yağız onaylarsa ayrı görev.
+- **Kural:** kayda yazmadan önce anahtar/token/şifreye benzeyen değerler `***` olur; arayüzden gelen kayıt sadece kendi sayfamızdan ve dakikada 30 taneyle sınırlı.
 
 ## 2026-12-11 · BIST tavan/taban: kilitli günde işlem ertesi güne kalır (G-169)
 
