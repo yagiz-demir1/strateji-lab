@@ -1863,7 +1863,27 @@
     "Hedef bir hisse: tek hissede sonuç sektöre göre daha oynaktır.": "The target is a stock: results for a single stock are noisier than for a sector.",
     "Yönü, gecikmeyi ve ara adımları motor 2000–2017 verisinde seçti; taranan her aday deneme sayıldı ve sonuç 2018 sonrasında, bütün arama finalistleriyle birlikte düzeltilerek doğrulandı.": "The engine picked direction, lag and intermediate steps on 2000–2017 data; every screened candidate counted as a trial and the result was confirmed after 2018, corrected together with all search finalists.",
     "Öngörü gücü nedensellik değildir.": "Predictive power is not causation.",
-    "doğrulama döneminde finalistler arası düzeltmeden geçemedi (geniş arama)": "did not pass the correction across finalists in the confirmation period (wide search)"
+    "doğrulama döneminde finalistler arası düzeltmeden geçemedi (geniş arama)": "did not pass the correction across finalists in the confirmation period (wide search)",
+    "Derin arama": "Deep search",
+    "Derin aramanın nedeni": "Cause for the deep search",
+    "Derin aramayı başlat": "Start deep search",
+    "5 adıma kadar, üç geçişte arar: her hareket, büyük hareket (serinin kendi en uç %10'u), nadir neden (en uç %5). Arka planda çalışır, birkaç dakika sürebilir; bu sırada başka sekmeye geçebilirsin. On binlerce aday taranır: çoğu sonuç şanstır ve düzeltmelerden geçemez. Desteklenen zincir de adaydır; ileri teste ekleyip gerçek zamanlı izle.": "Searches up to 5 steps in three passes: any move, big move (the series' own most extreme 10%), rare cause (most extreme 5%). Runs in the background and can take a few minutes; you can switch tabs meanwhile. Tens of thousands of candidates are screened: most results are chance and do not pass the corrections. A supported chain is still a candidate; add it to the forward test and track it in real time.",
+    "Derin arama zaten sürüyor; bitmesini bekle.": "A deep search is already running; wait for it to finish.",
+    "Derin arama başlıyor…": "Deep search is starting…",
+    "büyük": "big",
+    "her hareket": "any move",
+    "büyük hareket": "big move",
+    "nadir neden": "rare cause",
+    "Yönlü": "Directional",
+    "Oynaklık (iki yön de arttı)": "Volatility (both directions rose)",
+    "Geçiş": "Pass",
+    "2000–2017: olasılık / taban": "2000–2017: probability / base",
+    "2018–: olasılık / taban": "2018–: probability / base",
+    "Tabanın katı": "Times the base",
+    "Büyük hareket": "Big move",
+    "Doğrulamaya çıkan zincir yok: bu nedenden sonra tutarlı bir yol bulunamadı.": "No chain reached confirmation: no consistent path was found after this cause.",
+    "Geniş arama şansla anlamlı görünen çok sayıda zincir üretir; bu yüzden sonuç iki düzeltmeden geçti (2000–2017'de bütün adaylar, 2018 sonrasında bütün finalistler ve her adım tek tek).": "A wide search produces many chains that look significant by chance; so the result went through two corrections (all candidates in 2000–2017, all finalists and every single step after 2018).",
+    "Desteklenen zincir de adaydır: ileri teste ekleyip gerçek zamanlı izlemeden karar için kullanma.": "A supported chain is still a candidate: do not use it for decisions before adding it to the forward test and tracking it in real time."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2475,6 +2495,10 @@
     "Gemini {} seri önerdi; sadece onlar tarandı (model hiçbir ölçüm görmedi).": "Gemini suggested {1} series; only those were screened (the model saw no measurements).",
     "Gemini aday öneremedi ({}); bütün havuz tarandı.": "Gemini could not suggest candidates ({1}); the whole pool was screened.",
     "doğrulama döneminde {}. adım tek başına tutmadı (araya şansla girmiş olabilir)": "step {1} did not hold on its own in the confirmation period (it may have entered by chance)",
-    "Doğrulama düzeltmesi: {n} finalist, düzeltilmiş değer {} (eşik {}).": "Confirmation correction: {1} finalists, adjusted value {2} (threshold {3})."
+    "Doğrulama düzeltmesi: {n} finalist, düzeltilmiş değer {} (eşik {}).": "Confirmation correction: {1} finalists, adjusted value {2} (threshold {3}).",
+    "{n} aday tarandı, {} zincir doğrulamaya çıktı, {} tanesi destekleniyor.": "{1} candidates screened, {2} chains reached confirmation, {3} of them supported.",
+    "{n} geçiş, {} saniye. Hükümler: {}": "{1} passes, {2} seconds. Verdicts: {3}",
+    "Geçiş {} ({}): {} aday tarandı…": "Pass {1} ({2}): {3} candidates screened…",
+    "Derin arama tamamlanamadı: {}": "Deep search could not finish: {1}"
   }
 }

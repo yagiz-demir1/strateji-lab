@@ -422,3 +422,47 @@ def test_auto_endpoint_picks_the_chain_and_gemini_only_narrows_candidates(tmp_pa
     assert client.post("/api/causal/auto", json={"cause": cause, "target": "close:BZ=F"}).status_code == 400
     assert client.post("/api/causal/auto", json={"cause": cause, "target": "olay:yok"}).status_code == 400
 
+
+def test_deep_search_runs_in_the_background_one_at_a_time(setup, monkeypatch):
+    """G-372: POST işi başlatır, GET ilerlemeyi ve sonucu verir; iş sürerken ikinci istek 409."""
+    import threading
+    import time
+
+    from vela.causal import deep
+
+    client, work, _, _ = setup
+    cause = {"column": "close:BZ=F", "direction": "down"}
+    assert client.post("/api/causal/deep", json={"cause": cause}).status_code == 409  # tablo yok
+    work.build()
+    assert client.get("/api/causal/deep").json()["running"] is False
+    assert client.post("/api/causal/deep", json={"cause": {"column": "close:YOK"}}).status_code == 400
+
+    gate, real = threading.Event(), deep.run
+
+    def slow(*args, progress=None, **kwargs):
+        progress({"pass": 1, "passes": 3, "name": "her hareket", "screened": 7})
+        gate.wait(10)
+        return real(*args, progress=progress, lags=[(1, 1)], **kwargs)
+
+    monkeypatch.setattr(deep, "run", slow)
+    assert client.post("/api/causal/deep", json={"cause": cause}).json() == {"started": True}
+    busy = client.get("/api/causal/deep").json()
+    assert busy["running"] is True and busy["result"] is None
+    second = client.post("/api/causal/deep", json={"cause": cause})
+    assert second.status_code == 409 and "zaten sürüyor" in second.json()["detail"]
+    gate.set()
+    for _ in range(300):
+        state = client.get("/api/causal/deep").json()
+        if not state["running"]:
+            break
+        time.sleep(0.1)
+    assert state["error"] is None and state["progress"]["pass"] == 3
+    result = state["result"]
+    assert len(result["passes"]) == 3 and result["screened"] > 0 and state["tracked"] == []
+    assert sum(result["counts"].values()) == len(result["chains"])
+    assert client.get("/api/causal/status").json()["trials"] == 0  # ana aile değişmedi
+    if result["chains"]:  # bulunan zincir kayıttan ileri teste eklenebilir
+        added = client.post("/api/causal/forward", json={"trial_id": result["chains"][0]["id"]})
+        assert added.status_code == 200
+        assert client.get("/api/causal/deep").json()["tracked"] == [result["chains"][0]["id"]]
+

@@ -239,3 +239,28 @@ def test_simple_chain_needs_only_the_cause_and_fills_the_hidden_builder(app):
         assert "Banka" in chains.nth(index).inner_text().split("→")[-1]  # her zincir hedefte biter
     assert app.problems == []
 
+
+def test_deep_search_shows_progress_then_candidates_and_adds_to_forward_test(app):
+    """G-372: derin arama arka planda çalışır; sonuç hüküm sayıları ve tabloyla gelir, zincir ileri teste eklenir."""
+    _write_panel(second_link=True)
+    app.open()
+    app.open_workshop("nedensellik")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='derin']")
+    assert app.page.input_value("#nd-derin-neden") == "close:BZ=F"
+    app.page.click("#nd-derin")
+    app.page.wait_for_selector("#nd-derin-sonuc table tbody tr", timeout=60000)
+    text = app.page.inner_text("#nd-derin-sonuc")
+    assert "aday tarandı" in text and "3 geçiş" in text and "Hükümler" in text and "Destekleniyor" in text
+    first = app.page.locator("#nd-derin-sonuc table tbody tr").first
+    assert "Enerji" in first.inner_text() and "Banka" in first.inner_text() and "×" in first.inner_text()
+    assert app.page.inner_text("#nd-derin-ilerleme") == ""
+    first.locator("button", has_text="İleri teste ekle").click()
+    app.page.wait_for_function("() => document.querySelector('#nd-derin-sonuc table tbody tr').textContent.includes('İzleniyor')")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-ileri table tbody tr")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='derin']")  # sekmeye dönünce son sonuç yerinde
+    app.page.wait_for_selector("#nd-derin-sonuc table tbody tr")
+    assert "İzleniyor" in app.page.locator("#nd-derin-sonuc table tbody tr").first.inner_text()
+    assert app.problems == []
+

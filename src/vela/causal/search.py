@@ -69,7 +69,7 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
            depth: int = 2, beam: int = 3, lags=None, market_by_exchange: dict[str, str] | None = None,
            period=trials.DISCOVERY, label: str | None = None, candidates: list[dict] | None = None,
            keep: int | None = None, family: str | None = None, source: str = "arama",
-           conditional: bool = False, target: str | None = None) -> dict:
+           conditional: bool = False, target: str | None = None, progress=None) -> dict:
     """Nedenden başlayan en iyi sektör zincirlerini arar. `symbols` verilirse sektör sütunları tabloya eklenir.
 
     G-370 (derin arama altyapısı): `candidates` kendi aday listesi (`pool`; yoksa sadece sektörler). `keep`: her
@@ -84,6 +84,8 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
     sıklığının p'sidir (doğrudan okuma), son adımınki değil.
     Koşullu taramada yolda kalan olay 30'un altına inince yol orada biter: zincirler 2…`depth` adım, veri ne kadar
     taşıyorsa.
+
+    `progress(taranan)` (G-372): her genişletmeden sonra o ana kadar taranan aday sayısıyla çağrılır.
 
     `target` (G-371, sadece koşullu taramada): zincir bu seride biter. Hedef ilk adım olamaz (zincir en az 2 adım),
     ara adım da olamaz; yönünü ve gecikmesini tarama seçer. Her genişletmede ışına ek olarak hedefin en iyi adayı da
@@ -129,6 +131,8 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
             screened_p.append(result["p_value"])
             scored.append((result["p_value"], -abs(result["lift"]), c, result))
         scored.sort(key=lambda item: (item[0], item[1]))
+        if progress is not None:
+            progress(len(screened_p))
         if conditional:
             # Şans sınırının içindeki ya da beklenenden **az** gerçekleşen (çift yönlü p küçük ama fark < 0) adım yola alınmaz: zayıf bir ilk adımın arkasına nedenle ilgisiz güçlü bir genel
             # bağ eklenip yol "güçlü" görünmesin. Yön ve gecikme farklı da olsa aynı seri bir kez: ışın tek seriyle dolmasın.

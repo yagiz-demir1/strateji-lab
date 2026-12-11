@@ -319,6 +319,11 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.click("#nd-oto")  # G-371: sade zincir sonucu da çevrilir
     app.page.wait_for_function("() => document.querySelector('#nd-oto-sonuc').textContent.includes('candidates screened')")
     assert turkish_leftovers(app) == []
+    app.page.click("#nedensellik .alt-sekme[data-bolum='derin']")  # G-372: derin arama sonucu da çevrilir
+    app.page.click("#nd-derin")
+    app.page.wait_for_function("() => document.querySelector('#nd-derin-sonuc').textContent.includes('Verdicts')", timeout=60000)
+    assert turkish_leftovers(app) == []
+    app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
     app.page.click("#nd-gelismis > summary")
     steps = app.page.locator("#nd-adimlar .nd-adim")
     steps.nth(0).locator(".nd-sutun").select_option(ENERJI)
