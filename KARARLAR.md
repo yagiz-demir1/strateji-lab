@@ -1234,3 +1234,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Uyarı "yılda ~5–7 puan" yazar (alt sınır ölçülen 4,9; üst sınır fona göre 6,8). "Al-tut'a göre fark daha güvenilir" cümlesi kaldırıldı: fark da ~2 puan saptı.
 - **Neden S&P 500:** ücretsiz ve günlük geçmiş üyelik sadece burada var. BIST, FTSE, Nikkei, NASDAQ-100, S&P 100 için bulunamadı; Borsa İstanbul sitesi GitHub sunucusundan bağlantıyı kesiyor.
 - **Sınır:** Yahoo batmış ve satın alınmış şirketlerin çoğunun fiyatını tutmuyor; tam düzeltme ücretli veri ister.
+
+## 2026-12-11 · S&P 500 ve DAX geçmiş üyeliği (G-361, G-362)
+
+- **Karar:** Yağız (11.12, kart) "uyarı + S&P 500 ve DAX geçmişi"ni seçti. S&P 500 hazır liste oldu; geçmişi fja05680/sp500'den (1996+), DAX'ınki Wikipedia (de) değişiklik tablosundan (2000+, ad → Yahoo kodu elle eşlendi) `endeks_degisiklikleri.csv`'ye yazıldı (`araclar/gecmis_uyelik.py`, GitHub'ın sunucusunda çalıştırıldı). `membership.HISTORY_START` bu iki listede kaydın başladığı günü söyler; test o günden sonra başlıyorsa genel uyarı yerine fiyatı bulunamayan eski üyelerin sayısı not edilir.
+- **Eski üyeler:** Yahoo'da üye olduğu dönemle çakışan ≥20 günlük fiyatı olanlar (130) katalogda etiketsiz satır. Kodu bugün başka şirkete ait olanlar (GENZ, CCU, EP … 9 tane) elle çıkarıldı: fiyatları yanlış şirketin olurdu. ~600 eski üyenin fiyatı yok (çoğu satın alınan ya da batan); sonuç hâlâ biraz iyimser (ölçümde geçmiş üyelerle %11,6, gerçek fon %9,7).
+- **Sınır:** fja05680'in son listesi 18.08.2026; o tarihten bugüne 9 giriş/9 çıkış 11.12 tarihiyle yazıldı. DAX'ta Yahoo kodu bilinmeyen eski üyeler (Mannesmann, Metro, Schering …) kayda girmedi: 2000–2021 arası bazı günlerde liste 30 yerine 20–29 şirket. Sembol sayısı arttığı için toplu test ve karma sınırı 230 → 900.
+- **Lisans:** fja05680 MIT; 1996–2019 kısmı A. Clenow'un kitabından (Norgate verisi). Topluluğa açılışta ayrıca bakılmalı.

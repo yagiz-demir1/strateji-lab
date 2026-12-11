@@ -8,6 +8,7 @@ export const LISTS = [
   { key: 'MDAX', label: 'MDAX', match: (s) => s.indices.includes('MDAX') },
   { key: 'NASDAQ100', label: 'NASDAQ 100', match: (s) => s.indices.includes('NASDAQ100') },
   { key: 'SP100', label: 'S&P 100', match: (s) => s.indices.includes('SP100') },
+  { key: 'SP500', label: 'S&P 500', match: (s) => s.indices.includes('SP500') }, // G-361 (11.12)
   { key: 'FTSE100', label: 'FTSE 100', match: (s) => s.indices.includes('FTSE100') },
   { key: 'N225', label: 'Nikkei 225', match: (s) => s.indices.includes('N225') },
   { key: 'emtia', label: 'Emtia', match: (s) => s.asset_class === 'emtia' },

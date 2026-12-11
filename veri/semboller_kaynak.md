@@ -52,6 +52,20 @@ GitHub'ın sunucusundan okundu. Adlar ve sektörler sonra elle düzeltildi.
   getirisi 0 sayılır ve sonuçta not olarak yazılır.
 - Coca-Cola Europacific Partners iki satırdır: `CCEP` (NASDAQ, USD) ve `CCEP.L` (Londra, peni).
 
+## S&P 500 ve geçmiş üyelik (11.12.2026, G-361, G-362)
+
+- S&P 500 = 503 menkul kıymet; `araclar/gecmis_uyelik.py` ile GitHub'ın sunucusunda dolduruldu (günlük endeks
+  kontrolünün kodu). 152'si zaten listedeydi (S&P 100, NASDAQ-100): tek satır, birden çok etiket. 351 yeni satır
+  NYSE sayılır (`group` = `nyse`); sektör Nasdaq şirket özetinden.
+- Geçmiş üyelik (`veri/endeks_degisiklikleri.csv`): S&P 500 1996'dan beri (github.com/fja05680/sp500, MIT;
+  ardışık tam listelerin farkı), DAX 2000'den beri (Wikipedia (de) değişiklik tablosu, CC BY-SA 4.0). fja05680'in
+  son listesi 18.08.2026; sonraki 9 giriş ve 9 çıkış 11.12.2026 tarihiyle yazıldı (gerçek günleri o aralıkta).
+- Eski üyeler: Yahoo'da üye olduğu dönemle çakışan fiyatı olan 130 şirket (S&P 500 124, DAX 6) katalogda
+  etiketsiz satırdır; hiçbir listede görünmez, toplu testte sadece üye olduğu günlerde pozisyon alır. Sektörü
+  Yahoo'dan. Kodu bugün başka şirkete ait 9 eski üye (ör. GENZ, CCU, EP; `REUSED_CODES`) elle çıkarıldı. Fiyatı
+  bulunamayan ~600 eski üyenin kaydı dosyada kalır; toplu test sayısını not eder.
+- Hayatta kalma yanılgısının ölçümü: `KARARLAR.md` (2026-12-11).
+
 ## Endeksler, emtialar, dövizler
 
 Yahoo Finance kodları:
@@ -77,12 +91,13 @@ varsa `altyapi/endeks-…` dalında öneri açar (kendiliğinden birleştirilmez
 | BIST 100 | KAP, Endeksler | Mynet Finans | BIST 30 ile aynı |
 | MDAX | onvista, MDAX bileşenleri | yok (Wikipedia'daki tabloda sembol yok) | Wikipedia (de), "Branche"; şirket adına göre eşlenir |
 | S&P 100 | Wikipedia (en), S&P 100 | yok | Nasdaq şirket özeti; alınamazsa Wikipedia'daki GICS sektörü |
+| S&P 500 | Wikipedia (en), List of S&P 500 companies | yok | S&P 100 ile aynı |
 | FTSE 100 | Wikipedia (en), FTSE 100 Index | Hargreaves Lansdown (hl.co.uk) | Wikipedia'daki ICB sektörü |
 | Nikkei 225 | Nikkei, bileşen sayfası (indexes.nikkei.co.jp) | Nikkei ağırlık dosyası (ay sonu) | Nikkei'nin sanayi sınıfı |
 
 - STOXX'un (DAX'ın resmî sağlayıcısı) sayfası otomatik isteklere kapalı (403); bu yüzden DAX'ta birinci kaynak onvista.
 - Akıl kontrolü: BIST 30 = 30, BIST 100 = 100, DAX 40 = 40, MDAX = 50, NASDAQ-100 = 100–110, S&P 100 = 100–103,
-  FTSE 100 = 100–101, Nikkei 225 = 225 kıymet; bir seferde kurulu listenin üçte birinden fazlası
+  S&P 500 = 500–510, FTSE 100 = 100–101, Nikkei 225 = 225 kıymet; bir seferde kurulu listenin üçte birinden fazlası
   değişmez. Tutmazsa dosyalar değişmez, iş akışı kırmızı olur.
 - Sektör eşleme tablosunda olmayan sektör "Diğer" yazılır; öneride belirtilir, incelemede düzeltilir. Eşleme kaba
   olabilir (29.11 denemesi: BIST 29/30, DAX 35/40, NASDAQ 56/101 elle yazılanla aynı); incelemede bakılır.
@@ -93,9 +108,10 @@ varsa `altyapi/endeks-…` dalında öneri açar (kendiliğinden birleştirilmez
 Aşağıdaki bölümü betik yazar; elle değiştirilmez.
 
 <!-- endeks-guncelle:başla -->
-Güncel sayılar: BIST 30 = 30 pay, BIST 100 = 100 pay, DAX 40 = 40 pay, MDAX = 50 pay, NASDAQ-100 = 101 menkul kıymet, S&P 100 = 101 menkul kıymet, FTSE 100 = 100 pay, Nikkei 225 = 225 pay.
+Güncel sayılar: BIST 30 = 30 pay, BIST 100 = 100 pay, DAX 40 = 40 pay, MDAX = 50 pay, NASDAQ-100 = 101 menkul kıymet, S&P 100 = 101 menkul kıymet, S&P 500 = 503 menkul kıymet, FTSE 100 = 100 pay, Nikkei 225 = 225 pay.
 
 Otomatik değişiklikler (en yenisi üstte):
+- 2026-12-11 · S&P 500: ilk doldurma: 351 yeni satır, 152 satıra etiket (kaynak: Wikipedia (en))
 - 2026-12-07 · BIST 100: ilk doldurma: 70 yeni pay (30 pay zaten listedeydi) (kaynak: KAP)
 - 2026-12-07 · MDAX: ilk doldurma: 50 pay (kaynak: onvista)
 - 2026-12-07 · S&P 100: ilk doldurma: 66 yeni satır, 35 NASDAQ-100 satırına etiket (kaynak: Wikipedia (en))

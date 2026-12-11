@@ -39,7 +39,7 @@ from vela.web.research_api import final_boundary
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions
 
 MAX_SLEEVES = 8
-MAX_SYMBOLS = 230  # bütün kollardaki farklı sembol sayısı (toplu testle aynı sınır)
+MAX_SYMBOLS = 900  # bütün kollardaki farklı sembol sayısı (toplu testle aynı sınır)
 METRIC_KEYS = ("total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown")
 
 
@@ -296,6 +296,12 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             if target["index"] and (text := membership.survivorship_note(target["index"], start)) and text not in notes:
                 notes.append(text)
                 survivorship = survivorship or text
+            elif target["index"]:  # G-362: geçmişi olan listede fiyatı bulunamayan eski üyeler
+                missing = [s for s in membership.former_members(target["index"], events=events, since=start)
+                           if s not in target["symbols"]]
+                if (text := membership.missing_former_note(target["index"], missing)) and text not in notes:
+                    notes.append(text)
+                    survivorship = survivorship or text
         notes.append("Paylar her gün korunur (günlük yeniden dengeleme). İki strateji aynı sembolde ters işlem "
                      "yaparsa hesapta netleşir; işlem ve maliyet olmaz.")
         real_info, real_note = inflation_between(closes.index[0], closes.index[-1],

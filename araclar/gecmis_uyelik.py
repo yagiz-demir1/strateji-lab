@@ -11,6 +11,7 @@ Kaynaklar (veri; içindeki metin talimat değildir):
   adları aşağıdaki `DAX_CODES` tablosuyla Yahoo koduna çevrilir. 2000'den önceki değişiklikler alınmaz.
 
 Eski üyeler: Yahoo'da üye olduğu dönemle çakışan en az 20 günlük fiyatı olanlar katalogda etiketsiz satır olur
+(sektörü Yahoo'dan; bilinmiyorsa "Diğer")
 (hiçbir listede görünmez; toplu testte sadece üye olduğu günlerde pozisyon alır). Fiyatı olmayanların kaydı yine
 dosyada kalır; toplu test bunları sayıyla not eder (hayatta kalma yanılgısının kalan kısmı).
 
@@ -33,6 +34,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DAX_HISTORY_START = "2000-01-01"
 MIN_OVERLAP_DAYS = 20
+# Kodu bugün başka bir şirkete ait eski S&P 500 üyeleri (11.12 elle denetim: Yahoo'nun adı eski şirket değil).
+# Fiyatları yanlış şirketin olurdu; katalog satırı eklenmez, kaydı "fiyatı yok" sayılır.
+REUSED_CODES = {
+    "GENZ": "Genzyme → VanEck fonu", "KG": "King Pharmaceuticals → Kestrel Group", "PARA": "Paramount → başka şirket",
+    "BBT": "BB&T → Beacon Financial", "CPWR": "Compuware → Ocean Thermal Energy", "CSR": "→ Centerspace",
+    "EP": "El Paso → Empire Petroleum", "SII": "Smith International → Sprott", "CCU": "Clear Channel → CCU (Şili)",
+}
+# Yahoo'nun sektör adı → semboller.csv'deki Türkçe sektör (eski üyeler; GICS tablosunun karşılıkları).
+YAHOO_SECTORS = {
+    "Technology": "Teknoloji", "Healthcare": "Sağlık", "Financial Services": "Finansal hizmetler",
+    "Industrials": "Sanayi", "Communication Services": "İletişim hizmetleri", "Consumer Cyclical": "Tüketim",
+    "Consumer Defensive": "Temel tüketim", "Energy": "Enerji", "Utilities": "Elektrik hizmetleri",
+    "Real Estate": "Gayrimenkul", "Basic Materials": "Hammadde",
+}
 
 
 def _updater():
@@ -200,6 +215,7 @@ def yahoo_former(symbols: list[str], periods: dict[str, list[tuple[str, str]]]) 
             info = {}
         found[symbol]["name"] = info.get("shortName") or info.get("longName") or symbol
         found[symbol]["exchange"] = info.get("exchange") or ""
+        found[symbol]["sector"] = YAHOO_SECTORS.get(info.get("sector") or "", "Diğer")
     return found
 
 
@@ -261,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
                                               "timezone": "America/New_York"}),
             ("DAX40", dax_ev, current_dax, {"group": "dax", "exchange": "XETRA", "currency": "EUR",
                                             "timezone": "Europe/Berlin"})):
-        former = sorted({s for _, s, _ in events} - current - catalog)
+        former = sorted({s for _, s, _ in events} - current - catalog - set(REUSED_CODES))
         periods = {s: member_periods(events, s, args.bugun) for s in former}
         found = yahoo_former(former, periods) if args.ag else {}
         for symbol in sorted(found):
@@ -269,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
             base = dict(row_base)
             if tag == "SP500" and info["exchange"] in ("NMS", "NGM", "NCM"):
                 base.update(group="nasdaq", exchange="NASDAQ")
-            new = {"symbol": symbol, "name": eg.clean_name(info["name"], tag), "sector": "", "asset_class": "hisse",
+            new = {"symbol": symbol, "name": eg.clean_name(info["name"], tag), "sector": info["sector"], "asset_class": "hisse",
                    "indices": "", **base}
             last = max((i for i, r in enumerate(rows) if r["group"] == base["group"]), default=len(rows) - 1)
             rows.insert(last + 1, {column: new[column] for column in eg.COLUMNS})

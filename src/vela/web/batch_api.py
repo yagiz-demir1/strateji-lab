@@ -34,7 +34,7 @@ from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions, stored_assumptions
 
-MAX_SYMBOLS = 230  # en büyük hazır liste: Nikkei 225 (07.12)
+MAX_SYMBOLS = 900  # en büyük hazır liste: S&P 500 ve fiyatı olan eski üyeleri (G-361, 11.12)
 SUMMARY_KEYS = ("total_return", "sharpe", "max_drawdown")
 
 
@@ -235,6 +235,12 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             if (text := membership.survivorship_note(body.universe, first_day)):
                 notes.append(text)
                 survivorship = text
+            else:  # G-362: geçmişi olan listede fiyatı bulunamayan eski üyeler
+                missing = [s for s in membership.former_members(body.universe, events=events, since=first_day)
+                           if s not in former and s not in current_members]
+                if (text := membership.missing_former_note(body.universe, missing)):
+                    notes.append(text)
+                    survivorship = text
         if blocked:
             notes.append(f"BIST hisselerinde açığa satış bireysel yatırımcıya kapalı sayıldı: {len(blocked)} sembolde "
                          "kısa pozisyon nakitte beklendi.")
