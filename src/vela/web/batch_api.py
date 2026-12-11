@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
 from vela.data import membership
-from vela.data.symbols import get_symbol
+from vela.data.symbols import display_name, get_symbol
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, trade_count
 from vela.engine.portfolio import align_closes, run_portfolio
@@ -48,12 +48,6 @@ class StrategyBatch(BaseModel):
     risk: RiskSettings = RiskSettings()  # zarar kes ve boyut her sembolde; azami düşüş portföy özetinde
 
 
-def _display_name(symbol: str) -> str:
-    try:
-        return str(get_symbol(symbol)["name"])
-    except KeyError:
-        return symbol
-
 
 def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: float, options: dict | None = None,
                risk_free: pd.Series | None = None, inflation: float | None = None) -> dict:
@@ -70,7 +64,7 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
     total, bench_total = finite_or_none(strategy["total_return"]), finite_or_none(benchmark["total_return"])
     return {
         "symbol": symbol,
-        "name": _display_name(symbol),
+        "name": display_name(symbol),
         "total_return": total,
         "real_total_return": real_return(total, inflation),
         "bench_real_total_return": real_return(bench_total, inflation),

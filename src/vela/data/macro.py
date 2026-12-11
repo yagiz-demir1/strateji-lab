@@ -247,19 +247,3 @@ def parse_fred_csv(text: str, lag_days: int) -> pd.DataFrame:
     return res
 
 
-def real_equity(equity: pd.Series, price_index: pd.Series) -> pd.Series:
-    """Sermaye eğrisini fiyat/enflasyon endeksine bölerek reel sermaye eğrisini hesaplar."""
-    if not equity.index.equals(price_index.index):
-        raise ValueError("equity ve price_index tarih indeksleri aynı olmalıdır")
-
-    if price_index.isna().any():
-        raise ValueError("price_index serisinde eksik enflasyon verisi var")
-
-    base = float(price_index.iloc[0])
-    if base <= 0:
-        raise ValueError("Fiyat endeksi başlangıç değeri pozitif olmalıdır")
-
-    deflator = price_index / base
-    real = equity / deflator
-    real.name = equity.name
-    return real

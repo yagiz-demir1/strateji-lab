@@ -3,7 +3,7 @@
 from pathlib import Path
 import pytest
 
-from vela.data.symbols import load_symbols, get_symbol, select_symbols
+from vela.data.symbols import display_name, load_symbols, get_symbol, select_symbols
 from vela.data.universe import all_tickers, group_of
 from vela.data.rates import currency_of
 
@@ -85,6 +85,12 @@ def test_get_symbol():
 
     with pytest.raises(KeyError):
         get_symbol("GEÇERSİZ_TICKER")
+
+
+def test_display_name_falls_back_to_symbol():
+    """Ekran adı (G-180, dört kopyanın yerine tek fonksiyon): listedeki ad; listede yoksa sembolün kendisi."""
+    assert display_name("THYAO.IS") == "Türk Hava Yolları"
+    assert display_name("GEÇERSİZ_TICKER") == "GEÇERSİZ_TICKER"
 
 
 def test_env_variable_path(tmp_path, monkeypatch):
