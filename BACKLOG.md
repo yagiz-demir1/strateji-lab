@@ -506,6 +506,22 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 
 
+## [x] G-232: Tarihsel oynaklık geleceğe bakmasın; pivot/VWAP iri mumda çalışsın (11.12, G-200 incelemesi)
+
+**Yapan:** Claude.
+
+**Hedef:** (1) Tarihsel oynaklık gün içi grafikte yıllıklaştırmayı bütün seriden değil, o muma kadarki veriden bulsun. (2) Pivot aylık grafikte varsayılan (haftalık) dönemle boş kalmasın; VWAP haftalık grafikte haftalık dönemle her mumda sıfırlanmasın.
+
+**Bitme şartı (test):** (`tests/test_gosterge_duzeltme.py`)
+- Saatlik veride (ilk gün yarım) oynaklık, pivot: kesilmiş veri = bütün verinin başı (yarım günde kesilse de)
+- Saatlik oynaklık biten günlerin mum sayısıyla yıllıklaşır (8 × 252); günlük değişmez (252)
+- Aylık mumda haftalık pivot = önceki ayın pivotu; haftalık mumda haftalık VWAP ay içinde birikir
+- Pivot ve VWAP aylık veride geleceğe bakmaz
+
+**Dokunulacak dosyalar:** `src/vela/indicators/extra.py`, testler
+
+**Kapsam dışı:** Sıkışma panelinde 0/1 çizgisinin ölçeği, dönemi seçenek listesiyle seçme.
+
 ## [x] G-230: Üçüncü gösterge paketi: 15 gösterge (Yağız 11.12, "ek paket")
 
 **Yapan:** Claude.
