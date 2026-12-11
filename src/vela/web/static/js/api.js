@@ -43,6 +43,12 @@ export function fetchFinancials(symbol, period = 'annual') {
   return getJson(`/api/financials?${query}`);
 }
 
+export function fetchFinancialPeers(symbol, period = 'annual', extra = []) {
+  // G-204: aynı pazar ve sektördeki şirketlerle oran karşılaştırması.
+  const query = new URLSearchParams({ symbol, period, extra: extra.join(',') });
+  return getJson(`/api/financials/peers?${query}`);
+}
+
 export function fetchEvents(symbol) {
   // 07.12: temettü, bölünme ve bilanço tarihleri (grafikteki işaretler).
   return getJson(`/api/events?${new URLSearchParams({ symbol })}`);
