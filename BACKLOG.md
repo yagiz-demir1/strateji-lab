@@ -365,6 +365,22 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/web/static/{index.html,css/app.css,js/financials-view.js,i18n/en.json}`, `tests/test_fundamentals.py`, `tests/tarayici/test_finansallar.py`, `tests/js/financials-view.test.mjs`
 
 **Kapsam dışı:** Benzer şirket karşılaştırması (sonraki görev); finansal verinin strateji formülünde kullanılması; marj trendi grafiği.
+## [x] G-275: Rehber kullanımı anlatır; atölye ve tarama adımları; bir kez görünür (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Rehber uygulamanın nasıl kullanılacağını numaralı adımlarla anlatsın; parametre taraması, tarayıcı ve Strateji atölyesi (sonuç geçmişi, ileri test, yapay zeka araştırması, nedensellik) de girsin. Vela.exe'de her açılışta yeniden çıkmasın.
+
+**Bitme şartı (test):** (`tests/tarayici/test_ilk_acilis_rehberi.py`, `tests/tarayici/test_dil.py`, `tests/test_rehber_api.py`)
+- Rehber 9 adım; her adım bir öğeyi vurgular, öğe görünürdür; tarayıcı ve atölye adımlarında ilgili sayfa açılır, tarama adımında Tarama sekmesi
+- Geri gelince grafik açılır; Bitir ya da Geç grafiğe döndürür
+- localStorage silinse de (exe'nin gizli modu) rehber yeniden açılmaz: "görüldü" bilgisi `veri/rehber.json`'da (`GET /api/rehber`, `POST /api/rehber/goruldu`, sadece kendi sayfamızdan)
+- English seçiliyken 9 adımda Türkçe harf yok
+
+**Dokunulacak dosyalar:** `src/vela/web/{guide_api.py,app.py}`, `src/vela/web/static/{index.html,css/app.css,js/guide.js,i18n/en.json}`, `tests/{helpers.py,test_rehber_api.py}`, `tests/tarayici/{test_ilk_acilis_rehberi.py,test_dil.py}`, `.gitignore`
+
+**Kapsam dışı:** Diğer `vela.*` ayarlarının (tema, dil…) exe'de kalıcı olması (ayrı görev); örnek veriyle otomatik test.
+
 ## [x] G-201: İlk açılış rehberi (Yağız 11.12)
 
 **Yapan:** Claude.

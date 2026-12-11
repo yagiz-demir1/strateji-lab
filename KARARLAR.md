@@ -1185,3 +1185,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Connors RSI'ın yüzdelik sırası önceki `rank` getiriden **küçük** olanların yüzdesidir (Connors'un tanımı; TradingView "küçük ya da eşit" sayar, fark sadece eşit getirilerde).
 - McGinley Dinamik TradingView gibi k sabiti olmadan (`window · (K/önceki)^4`), ilk değer basit ortalama. Fisher dönüşümü Ehlers'in 0,33/0,67 yumuşatmasıyla, ±0,999'da kırpılır.
 - Endekse göre göreli güç bu pakete alınmadı: ikinci sembolün fiyatını göstergeye taşımak gösterge API'sini değiştirir; ayrı öneri (G-231).
+
+
+## 2026-12-11 · Rehberin "görüldü" bilgisi dosyada (G-275)
+
+- Vela.exe'nin penceresi pywebview ile açılır; pywebview varsayılan olarak gizli modda çalışır (`private_mode=True`): localStorage her kapanışta silinir. Rehber bu yüzden her açılışta çıkıyordu.
+- Rehber bilgisi `veri/rehber.json`'a yazılır (masaüstünde `%LOCALAPPDATA%\Vela\veri`). pywebview belgeleri de önemli ayarlar için Python tarafında dosyayı önerir; `private_mode=False` port değişince (8000–8010) yine kaybeder.
+- Aynı sorun diğer `vela.*` ayarlarını (tema, dil, saat…) da etkiler; ayrı görev olarak önerildi.

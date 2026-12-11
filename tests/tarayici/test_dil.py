@@ -293,7 +293,10 @@ def test_english_first_run_guide(fresh_app):
     app.page.wait_for_function("() => document.getElementById('rehber-baslik').textContent === 'Welcome to Vela'")
     assert "not investment advice" in app.page.inner_text("#rehber-metin")
     assert app.page.inner_text("#rehber-gec") == "Skip"
-    for title in ("Data: pick a symbol", "First strategy", "First test"):
+    titles = ("Data: pick a symbol", "First strategy: pick a rule", "First test", "Parameter sweep", "Screener",
+              "Strategy workshop: result history", "Strategy workshop: forward test",
+              "Strategy workshop: AI research and causality")
+    for title in titles:
         app.page.click("#rehber-ileri")
         app.page.wait_for_function(f"() => document.getElementById('rehber-baslik').textContent === '{title}'")
         assert not any(c in TURKISH_LETTERS for c in app.page.inner_text("#rehber"))
