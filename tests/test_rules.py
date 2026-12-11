@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from vela.strategies.rsi_reversion import rsi_reversion_positions
-from vela.strategies.rules import IndicatorSpec, Rule, rule_positions, rule_signal, spec_from_period
+from vela.strategies.rules import IndicatorSpec, Rule, rule_positions, rule_signal
 from tests.helpers import load_fixture
 
 
@@ -59,13 +59,13 @@ def test_unknown_indicator_and_operator_raise():
 
 
 def test_every_indicator_can_be_used_in_a_rule():
-    """Listedeki her gösterge spec_from_period ile kurulup kuralda kullanılabilir (hata yok, uzunluk doğru)."""
+    """Listedeki her gösterge varsayılan ayarıyla kurulup kuralda kullanılabilir (hata yok, uzunluk doğru)."""
     from vela.strategies.rules import INDICATOR_NAMES
 
     close = pd.Series(100 + 10 * np.sin(np.arange(120) / 6.0), index=pd.bdate_range("2024-01-01", periods=120))
     prices = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000})
     for name in INDICATOR_NAMES:
-        signal = rule_signal(prices, Rule(spec_from_period(name, 10), ">", 0))
+        signal = rule_signal(prices, Rule(IndicatorSpec(name), ">", 0))
         assert len(signal) == 120
 
 

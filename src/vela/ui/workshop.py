@@ -1,18 +1,9 @@
-"""Atölye (Workshop) fonksiyonları: işlem listesi ve strateji kartları (G-070).
+"""Atölye (Workshop) fonksiyonları: işlem listesi (G-070)."""
 
-Bu modül, bir stratejinin işlemlerini analiz etmek ve formülle tanımlanan
-stratejileri dosya sistemine kaydedip yüklemek için yardımcı fonksiyonlar içerir.
-"""
-
-import json
-import os
-from pathlib import Path
-from typing import List, Dict, Optional, Union
 
 import pandas as pd
 import numpy as np
 
-from vela.indicators.formula import parse_formula
 
 def trade_list(prices: pd.DataFrame, positions: pd.Series) -> pd.DataFrame:
     """Pozisyon serisinden işlem listesi üretir.
@@ -92,67 +83,3 @@ def trade_list(prices: pd.DataFrame, positions: pd.Series) -> pd.DataFrame:
         return pd.DataFrame(columns=["giris_tarihi", "giris_fiyati", "cikis_tarihi", "cikis_fiyati", "yon", "getiri", "gun"])
         
     return df[["giris_tarihi", "giris_fiyati", "cikis_tarihi", "cikis_fiyati", "yon", "getiri", "gun"]]
-
-def _get_storage_dir(directory: Optional[Union[str, Path]] = None) -> Path:
-    if directory:
-        return Path(directory)
-    env_dir = os.environ.get("VELA_STRATEJI_DIR")
-    if env_dir:
-        return Path(env_dir)
-    return Path("veri/stratejiler")
-
-def save_card(name: str, giris: str, cikis: str, yon: str, hypothesis: str, directory: Optional[Union[str, Path]] = None) -> Path:
-    """Strateji kartını JSON olarak kaydeder.
-
-    Ad boşsa veya geçersiz karakter içeriyorsa, yön geçersizse ya da aynı isimde
-    kart varsa ValueError fırlatır. Kayıt öncesi formülleri doğrular.
-    """
-    # Windows'un dosya adında kabul etmediği karakterler de yasak (Vela.exe; Claude incelemesi).
-    if not name.strip() or any(c in name for c in '/\\:*?"<>|') or ".." in name:
-        raise ValueError("Geçersiz kart adı.")
-    if yon not in ("uzun", "kisa"):
-        raise ValueError("Geçersiz yön: 'uzun' veya 'kisa' olmalı.")
-
-    dir_path = _get_storage_dir(directory)
-    file_path = dir_path / f"{name}.json"
-
-    if file_path.exists():
-        raise ValueError(f"Bu isimle bir kart zaten var: {name}")
-
-    # Formül doğrulaması
-    try:
-        parse_formula(giris)
-        parse_formula(cikis)
-    except Exception as e:
-        raise ValueError(f"Geçersiz formül: {e}")
-
-    dir_path.mkdir(parents=True, exist_ok=True)
-
-    card_data = {
-        "name": name,
-        "giris": giris,
-        "cikis": cikis,
-        "yon": yon,
-        "hypothesis": hypothesis
-    }
-
-    file_path.write_text(json.dumps(card_data, ensure_ascii=False, indent=2), encoding="utf-8")
-    return file_path
-
-def load_cards(directory: Optional[Union[str, Path]] = None) -> List[Dict]:
-    """Dosya sistemindeki bütün strateji kartlarını yükler.
-    """
-    dir_path = _get_storage_dir(directory)
-    if not dir_path.is_dir():
-        return []
-
-    cards = []
-    for f in sorted(dir_path.glob("*.json")):
-        try:
-            data = json.loads(f.read_text(encoding="utf-8"))
-            required = {"name", "giris", "cikis", "yon", "hypothesis"}
-            if all(k in data for k in required):
-                cards.append(data)
-        except (json.JSONDecodeError, OSError):
-            continue
-    return cards
