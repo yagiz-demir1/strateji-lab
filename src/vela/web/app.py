@@ -62,7 +62,7 @@ from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
 from vela.data.symbols import get_symbol, load_symbols
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sistemine eklenir)
-from vela.indicators import registry
+from vela.indicators import registry, relative
 from vela.indicators.timeframe import TIMEFRAME_NAMES, higher_indicator, is_higher
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.results import history as results_history
@@ -74,6 +74,7 @@ from vela.validation.monte_carlo import monte_carlo
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, limited_positions,
                                   measure_currency, measured, usd_window)
 from vela.web.alarms_api import register_alarm_routes
+from vela.web.guide_api import register_guide_routes
 from vela.web.answer_language import AnswerLanguage
 from vela.web.news_api import register_news_routes
 from vela.web.calendar_api import register_calendar_routes
@@ -593,6 +594,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             except ValueError:
                 raise HTTPException(400, f"{key} parametresi geçersiz bir sayı.")
 
+        if source_timeframe and name == "goreli_guc":  # 11.12 (G-231): endeks mumları sadece grafiğin diliminde
+            raise HTTPException(400, "Göreli güçte başka zaman dilimi henüz seçilemiyor.")
+
         # Verinin yüklenmesi ve hesaplama
         df, warning = read_or_download(symbol, timeframe)
         df = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlarla aynı (G-078)
@@ -605,7 +609,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             elif source_timeframe:
                 result_df = higher_indicator(df, source_timeframe, name, **params)
             else:
-                result_df = registry.compute(name, df, **params)
+                # 11.12 (G-231): endekse göre göreli güç endeksin mumlarını aynı yoldan okur.
+                df.attrs.update(symbol=symbol, timeframe=timeframe)
+                with relative.use_loader(lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0])):
+                    result_df = registry.compute(name, df, **params)
         except ValueError as e:
             raise HTTPException(400, str(e))
 
@@ -911,6 +918,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_calendar_routes(app, fetch=calendar_fetch)  # 07.12: Haberler → ekonomik takvim
     register_regime_routes(app, read_daily=read_daily)  # 07.12: piyasa rejimi bölgeleri
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
+    register_guide_routes(app, check_own_page=check_own_page)  # G-275: rehber görüldü bilgisi dosyada
     register_alarm_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 06.12: alarmlar
                           prefetch=prefetch_daily)
     register_custom_indicator_routes(app, check_own_page=check_own_page, read_candles=read_clean_candles,

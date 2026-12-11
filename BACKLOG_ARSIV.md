@@ -3382,6 +3382,22 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 
 **Kapsam dışı:** Benzer şirket karşılaştırması (sonraki görev); finansal verinin strateji formülünde kullanılması; marj trendi grafiği.
 
+## [x] G-275: Rehber kullanımı anlatır; atölye ve tarama adımları; bir kez görünür (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Rehber uygulamanın nasıl kullanılacağını numaralı adımlarla anlatsın; parametre taraması, tarayıcı ve Strateji atölyesi (sonuç geçmişi, ileri test, yapay zeka araştırması, nedensellik) de girsin. Vela.exe'de her açılışta yeniden çıkmasın.
+
+**Bitme şartı (test):** (`tests/tarayici/test_ilk_acilis_rehberi.py`, `tests/tarayici/test_dil.py`, `tests/test_rehber_api.py`)
+- Rehber 9 adım; her adım bir öğeyi vurgular, öğe görünürdür; tarayıcı ve atölye adımlarında ilgili sayfa açılır, tarama adımında Tarama sekmesi
+- Geri gelince grafik açılır; Bitir ya da Geç grafiğe döndürür
+- localStorage silinse de (exe'nin gizli modu) rehber yeniden açılmaz: "görüldü" bilgisi `veri/rehber.json`'da (`GET /api/rehber`, `POST /api/rehber/goruldu`, sadece kendi sayfamızdan)
+- English seçiliyken 9 adımda Türkçe harf yok
+
+**Dokunulacak dosyalar:** `src/vela/web/{guide_api.py,app.py}`, `src/vela/web/static/{index.html,css/app.css,js/guide.js,i18n/en.json}`, `tests/{helpers.py,test_rehber_api.py}`, `tests/tarayici/{test_ilk_acilis_rehberi.py,test_dil.py}`, `.gitignore`
+
+**Kapsam dışı:** Diğer `vela.*` ayarlarının (tema, dil…) exe'de kalıcı olması (ayrı görev); örnek veriyle otomatik test.
+
 ## [x] G-201: İlk açılış rehberi (Yağız 11.12)
 
 **Yapan:** Claude.
@@ -4174,6 +4190,22 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Bitme şartı:** Belge taşıma; program kodu değişmez (otomatik test yok). Taşınan metin birebir aynıdır.
 
 **Dokunulacak dosyalar:** `BACKLOG.md`, `BACKLOG_ARSIV.md`
+
+## [x] G-231: Endekse göre göreli güç göstergesi, 1. parça: grafik (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Hissenin endekse (ör. XU100, S&P 500) göre göreli gücü grafikte alt panel olarak ve formülde kullanılabilsin.
+
+**Bitme şartı (test):**
+- Göreli güç = hisse kapanışı / endeks kapanışı (aynı günler; endekste olmayan gün önceki endeks değeriyle), isteğe bağlı oran ortalaması
+- Endeks sayı koduyla seçilir (parametreler sadece sayı); 0 = sembolün kendi piyasasının endeksi
+- Testler gerçek Yahoo'ya gitmez; endeks fiyatı sahte kaynakla verilir; geleceğe bakmama testi geçer
+- Endeks verisi yoksa değer boş, hata yok
+
+**Dokunulacak dosyalar:** `src/vela/indicators/`, `src/vela/web/app.py` (gösterge API'si), `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/i18n/en.json`, testler
+
+**Kapsam dışı:** Birden çok endeksle aynı anda karşılaştırma.
 
 ## [x] G-330: Rejime göre sonuç: yıllık getiri, en büyük düşüş, şans testi, "yetersiz" etiketi ve oynaklık ekseni (Yağız 11.12)
 
