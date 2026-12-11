@@ -1,8 +1,9 @@
 """Atölye (Workshop) fonksiyonları: işlem listesi (G-070)."""
 
-
-import pandas as pd
 import numpy as np
+import pandas as pd
+
+COLUMNS = ["giris_tarihi", "giris_fiyati", "cikis_tarihi", "cikis_fiyati", "yon", "getiri", "gun"]
 
 
 def trade_list(prices: pd.DataFrame, positions: pd.Series) -> pd.DataFrame:
@@ -12,74 +13,38 @@ def trade_list(prices: pd.DataFrame, positions: pd.Series) -> pd.DataFrame:
     cikis_fiyati, yon (uzun/kisa), getiri, gun.
 
     İşlem, pozisyonun 0'dan çıktığı günün kapanışında açılır; 0'a döndüğü
-    ya da yön değiştirdiği günün kapanışında kapanır.
+    ya da yön değiştirdiği günün kapanışında kapanır. Sonda açık kalan işlemin
+    çıkışı boştur; getiri ve gün sayısı son kapanışa göredir.
     """
     if positions.empty:
-        return pd.DataFrame(columns=["giris_tarihi", "giris_fiyati", "cikis_tarihi", "cikis_fiyati", "yon", "getiri", "gun"])
+        return pd.DataFrame(columns=COLUMNS)
 
-    close = prices["close"]
-    trades = []
-    active_trade = None
-    
-    # Pozisyon değerleri: NaN -> 0.0
-    pos = positions.fillna(0.0).astype(float)
-    
-    for i in range(len(pos)):
-        current_pos = pos.iloc[i]
-        prev_pos = pos.iloc[i-1] if i > 0 else 0.0
-        
-        # İşlem kapama veya yön değişimi (1 -> -1 gibi)
-        if active_trade is not None:
-            # Kapama koşulu: pozisyonun 0 olması veya yönün (işaretin) değişmesi
-            if current_pos == 0 or np.sign(current_pos) != np.sign(prev_pos):
-                active_trade["cikis_tarihi"] = pos.index[i]
-                active_trade["cikis_fiyati"] = float(close.iloc[i])
-                
-                entry_px = active_trade["giris_fiyati"]
-                exit_px = active_trade["cikis_fiyati"]
-                
-                if active_trade["yon"] == "uzun":
-                    active_trade["getiri"] = exit_px / entry_px - 1.0
-                else:
-                    active_trade["getiri"] = 1.0 - exit_px / entry_px
-                
-                # İşlem günü sayısı (indeksler arasındaki fark)
-                entry_idx = pos.index.get_loc(active_trade["giris_tarihi"])
-                active_trade["gun"] = i - entry_idx
-                
-                trades.append(active_trade)
-                active_trade = None
+    # Gün gün döngü yok (G-240): yön (işaret) değişen günler işlemin açıldığı ve kapandığı günlerdir.
+    sign = np.sign(positions.fillna(0.0).to_numpy(dtype=float))
+    previous = np.concatenate([[0.0], sign[:-1]])
+    changed = sign != previous
+    entries = np.flatnonzero(changed & (sign != 0))
+    exits = np.flatnonzero(changed & (previous != 0))
+    if not len(entries):
+        return pd.DataFrame(columns=COLUMNS)
 
-        # İşlem açma (0'dan çıkış veya yön değişimi)
-        if current_pos != 0 and active_trade is None:
-            active_trade = {
-                "giris_tarihi": pos.index[i],
-                "giris_fiyati": float(close.iloc[i]),
-                "cikis_tarihi": pd.NaT,
-                "cikis_fiyati": np.nan,
-                "yon": "uzun" if current_pos > 0 else "kisa",
-                "getiri": 0.0,
-                "gun": 0
-            }
-
-    # Açık kalan işlem varsa ekle
-    if active_trade is not None:
-        # Bitme şartı: "getiri ve gun son kapanışla"
-        entry_idx = pos.index.get_loc(active_trade["giris_tarihi"])
-        last_idx = len(pos) - 1
-        active_trade["gun"] = last_idx - entry_idx
-        
-        entry_px = active_trade["giris_fiyati"]
-        last_px = float(close.iloc[last_idx])
-        if active_trade["yon"] == "uzun":
-            active_trade["getiri"] = last_px / entry_px - 1.0
-        else:
-            active_trade["getiri"] = 1.0 - last_px / entry_px
-            
-        trades.append(active_trade)
-
-    df = pd.DataFrame(trades)
-    if df.empty:
-        return pd.DataFrame(columns=["giris_tarihi", "giris_fiyati", "cikis_tarihi", "cikis_fiyati", "yon", "getiri", "gun"])
-        
-    return df[["giris_tarihi", "giris_fiyati", "cikis_tarihi", "cikis_fiyati", "yon", "getiri", "gun"]]
+    close = prices["close"].to_numpy(dtype=float)
+    last = len(sign) - 1
+    closed = len(exits)  # açık kalan en fazla bir işlem vardır ve sondadır
+    ends = np.concatenate([exits, np.full(len(entries) - closed, last)])
+    entry_price = close[entries]
+    ratio = close[ends] / entry_price
+    long = sign[entries] > 0
+    exit_dates = positions.index[ends].to_series(index=range(len(ends)))
+    exit_price = close[ends].copy()
+    exit_dates.iloc[closed:] = pd.NaT
+    exit_price[closed:] = np.nan
+    return pd.DataFrame({
+        "giris_tarihi": positions.index[entries],
+        "giris_fiyati": entry_price,
+        "cikis_tarihi": exit_dates.to_numpy(),
+        "cikis_fiyati": exit_price,
+        "yon": np.where(long, "uzun", "kisa"),
+        "getiri": np.where(long, ratio - 1.0, 1.0 - ratio),
+        "gun": ends - entries,
+    }, columns=COLUMNS)

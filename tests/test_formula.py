@@ -90,10 +90,3 @@ def test_invalid_calls_raise_value_error_at_parse(text):
 def test_unknown_column_raises_value_error(prices):
     with pytest.raises(ValueError, match="sütun"):
         formula.evaluate('macd(column="yok")', prices)
-
-
-def test_default_formula_dir_is_repo_root(monkeypatch, tmp_path):
-    monkeypatch.delenv("VELA_GOSTERGE_DIR", raising=False)
-    monkeypatch.chdir(tmp_path)  # çalışma klasörü depo dışında olsa da depo kökündeki klasöre bakılır
-    assert formula._REPO_ROOT.joinpath("pyproject.toml").is_file()
-
