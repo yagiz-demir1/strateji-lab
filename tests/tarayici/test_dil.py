@@ -381,3 +381,19 @@ def test_english_numbers_inside_server_text_are_converted(app):
     app.page.evaluate("() => { document.getElementById('durum').textContent = 'Mumların %12,5\\'i düz (açılış = yüksek = düşük = kapanış): veri seyrek ya da bayat olabilir.'; }")
     app.page.wait_for_function("() => document.getElementById('durum').textContent.startsWith('12.5% of bars are flat')")
     assert app.problems == []
+
+
+def test_page_tells_the_server_its_language_for_gemini(app):
+    """G-215: English seçiliyse her sunucu isteği `X-Vela-Dil: en` taşır (Gemini İngilizce cevaplar); Türkçede yok."""
+    seen = []
+    app.page.on("request", lambda r: seen.append((r.url, r.headers.get("x-vela-dil"))) if "/api/" in r.url else None)
+    for language, expected in (("en", {"en"}), ("tr", {None})):
+        app.page.goto(app.base_url)
+        app.page.wait_for_load_state("networkidle")  # önceki dildeki sayfanın istekleri bitsin
+        app.page.evaluate("([key, value]) => localStorage.setItem(key, value)", [LANGUAGE_KEY, language])
+        seen.clear()
+        app.page.goto(app.base_url)
+        wait_for_chart(app, "Volume" if language == "en" else "Hacim")
+        assert any("/api/candles" in url for url, _ in seen)
+        assert {header for _, header in seen} == expected, seen
+    assert app.problems == []

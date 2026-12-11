@@ -11,6 +11,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from contextvars import ContextVar
 
 import vela.indicators.builtin  # noqa: F401  (göstergeler kayıt sistemine eklenir)
 from vela.indicators import registry
@@ -29,6 +30,18 @@ MAX_ATTEMPTS = 8
 RETRY_WAIT = 5.0
 REQUEST_TIMEOUT = 180
 CODE_BLOCK = re.compile(r"```(?:python|py)?[ \t]*\n(.*?)```", re.S)
+
+# Cevap dili (G-215, Yağız 11.12): arayüz English seçiliyse Gemini'nin yazdığı metinler de İngilizce gelir. Sayfa dili
+# her istekte `X-Vela-Dil` başlığıyla gönderir; `vela.web.answer_language` onu isteğin süresince buraya yazar.
+# `GeminiProposer` kurulurken dili alır (arka plandaki araştırma iş parçacığı da kurulduğu isteğin dilinde sürer).
+# Türkçede istek hiç değişmez: istemler zaten Türkçe cevap ister.
+ANSWER_LANGUAGE: ContextVar[str] = ContextVar("vela_answer_language", default="tr")
+LANGUAGES = ("tr", "en")
+ENGLISH_RULE = ("The user reads the app in English. Write every human-readable text in your answer (reasons, "
+                "mechanisms, explanations, summaries, code comments) in English, even where the prompt asks for "
+                "Turkish. Keep JSON keys, column names, symbols, ids and code exactly as given. Write numbers in "
+                "English style (decimal point, percent sign after the number, e.g. 15.9%) and without thousands "
+                "separators.")
 
 
 class QuotaExhausted(RuntimeError):
@@ -157,7 +170,7 @@ class GeminiProposer:
 
     def __init__(self, keys: dict, models: list[str] | None = None, paid_model: str | None = None,
                  opener=urllib.request.urlopen, sleep=time.sleep, *, strong: bool = False,
-                 strong_model: str | None = None, paid_fallback: bool = True):
+                 strong_model: str | None = None, paid_fallback: bool = True, language: str | None = None):
         if not keys.get("free"):
             raise QuotaExhausted("Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.")
         self._strong = strong
@@ -178,6 +191,8 @@ class GeminiProposer:
         self._sleep = sleep
         self.usage = {"paid_requests": 0}
         self.conditions = ""  # test koşulları; araştırma başlarken oturumun varsayımlarından yazılır
+        language = language or ANSWER_LANGUAGE.get()
+        self.language = language if language in LANGUAGES else "tr"  # G-215: cevap dili
 
     @property
     def model(self) -> str:
@@ -200,8 +215,11 @@ class GeminiProposer:
         config = {"maxOutputTokens": 32768 if self._strong else 8192}  # Pro'da düşünme de bu sınıra sayılır (G-153)
         if schema is not None and model not in self._no_json:
             config.update({"responseMimeType": "application/json", "responseJsonSchema": schema})
-        return json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                           "generationConfig": config}).encode("utf-8")
+        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": config}
+        if self.language == "en":  # G-215: istemlerdeki "Türkçe gerekçe" gibi talimatlar İngilizceyle çelişmesin
+            body["contents"][0]["parts"][0]["text"] = prompt.replace("Türkçe", "İngilizce (English)")
+            body["systemInstruction"] = {"parts": [{"text": ENGLISH_RULE}]}
+        return json.dumps(body).encode("utf-8")
 
     def _generate(self, prompt: str, schema: dict | None = None) -> str:
         for _ in range(MAX_ATTEMPTS):
