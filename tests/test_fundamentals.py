@@ -385,3 +385,90 @@ def test_cache_without_new_fields_is_refreshed(tmp_path):
                                                encoding="utf-8")
     result = fundamentals.get_financials("AAPL", source=full_source(), cache_dir=tmp_path)
     assert "growth" in result
+
+
+# ---------- G-204: benzer şirketlerle karşılaştırma ----------
+
+def symbols_csv(tmp_path, rows):
+    path = tmp_path / "semboller.csv"
+    lines = ["symbol,name,group,exchange,currency,asset_class,sector,indices,timezone"]
+    lines += [f"{s},{n},{g},X,{c},{a},{sec},,UTC" for s, n, g, c, a, sec in rows]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+PEER_ROWS = [
+    ("AAA", "A Şirketi", "nasdaq", "USD", "hisse", "Yazılım"),
+    ("BBB", "B Şirketi", "nyse", "USD", "hisse", "Yazılım"),  # ABD: NASDAQ ve NYSE tek pazar
+    ("CCC", "C Şirketi", "nasdaq", "USD", "hisse", "Banka"),  # başka sektör
+    ("DDD.IS", "D", "bist", "TRY", "hisse", "Yazılım"),  # başka pazar
+    ("EEE", "E Şirketi", "nasdaq", "USD", "hisse", "Yazılım"),
+    ("FFF", "F Endeksi", "nasdaq", "USD", "endeks", "Yazılım"),  # hisse değil
+    ("MSFT", "Microsoft", "nasdaq", "USD", "hisse", "Bulut"),  # elle eklenecek
+]
+
+
+def test_peer_symbols_are_same_market_and_sector(tmp_path):
+    path = symbols_csv(tmp_path, PEER_ROWS)
+    assert fundamentals.peer_symbols("AAA", symbols_path=path) == ["BBB", "EEE"]
+    assert fundamentals.peer_symbols("DDD.IS", symbols_path=path) == []
+    assert fundamentals.peer_symbols("AAA", limit=1, symbols_path=path) == ["BBB"]
+
+
+def scaled_source(scales):
+    """Her şirkette `full_source` değerleri `scales[sembol]` ile çarpılır; listede yoksa hata."""
+    def source(symbol):
+        if symbol not in scales:
+            raise ConnectionError(f"{symbol}: kaynak hatası")
+        data = full_source()(symbol)
+        k = scales[symbol]
+        out = {key: (value * k if isinstance(value, pd.DataFrame) else value) for key, value in data.items()}
+        out["info"] = {"marketCap": 500.0 * k, "financialCurrency": "USD"}
+        return out
+    return source
+
+
+def test_compare_financials_rows_median_and_failures(tmp_path):
+    path = symbols_csv(tmp_path, PEER_ROWS)
+    source = scaled_source({"AAA": 1.0, "BBB": 2.0, "MSFT": 3.0})  # EEE okunamıyor
+    result = fundamentals.compare_financials("AAA", extra=["MSFT", "AAA", "CCC"], source=source,
+                                             cache_dir=tmp_path / "c", symbols_path=path)
+    assert result["sector"] == "Yazılım"
+    # Önce şirketin kendisi, sonra sektör benzerleri, sonra eklenenler; tekrar yok.
+    assert [row["symbol"] for row in result["rows"]] == ["AAA", "BBB", "MSFT"]
+    assert result["rows"][0]["selected"] is True and result["rows"][1]["selected"] is False
+    assert result["rows"][1]["name"] == "B Şirketi"
+    assert [f["symbol"] for f in result["failed"]] == ["EEE", "CCC"]
+    # Ölçek oranları değiştirmez; piyasa değeri değişir. Ortanca şirketin kendisi hariç benzerlerden.
+    assert result["rows"][1]["stats"]["net_margin"] == pytest.approx(30 / 200)
+    assert result["median"]["market_cap"] == pytest.approx((1000 + 1500) / 2)
+    assert result["median"]["net_margin"] == pytest.approx(30 / 200)
+
+
+def test_compare_financials_skips_non_stocks_and_unknown_symbols(tmp_path):
+    path = symbols_csv(tmp_path, PEER_ROWS)
+    source = scaled_source({"AAA": 1.0, "BBB": 1.0, "EEE": 1.0})
+    result = fundamentals.compare_financials("AAA", extra=["FFF", "YOKBU"], source=source,
+                                             cache_dir=tmp_path / "c", symbols_path=path)
+    assert [row["symbol"] for row in result["rows"]] == ["AAA", "BBB", "EEE"]
+    assert {f["symbol"] for f in result["failed"]} == {"FFF", "YOKBU"}
+
+
+def test_compare_financials_for_non_stock_is_unavailable(tmp_path):
+    path = symbols_csv(tmp_path, PEER_ROWS)
+    result = fundamentals.compare_financials("FFF", source=scaled_source({}), cache_dir=tmp_path,
+                                             symbols_path=path)
+    assert result["available"] is False
+
+
+def test_median_ignores_missing_values():
+    rows = [{"stats": {"pe": 10.0}}, {"stats": {"pe": None}}, {"stats": {"pe": 20.0}}, {"stats": {"pe": 40.0}}]
+    assert fundamentals.median_stats(rows)["pe"] == 20.0
+    assert fundamentals.median_stats([])["pe"] is None
+
+
+def test_compare_financials_fails_when_the_company_itself_fails(tmp_path):
+    path = symbols_csv(tmp_path, PEER_ROWS)
+    with pytest.raises(LookupError, match="AAA"):
+        fundamentals.compare_financials("AAA", source=scaled_source({"BBB": 1.0}), cache_dir=tmp_path,
+                                        symbols_path=path)

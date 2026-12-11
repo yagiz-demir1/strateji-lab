@@ -7,6 +7,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/indicators`: kayıtlı teknik göstergelerin listesi ve tanımları.
 - `GET /api/indicator`: hesaplanmış gösterge değerleri.
 - `GET /api/financials`: şirketin finansal tabloları ve temel oranları.
+- `GET /api/financials/peers`: aynı pazar ve sektördeki şirketlerle oran karşılaştırması (G-204).
 - `GET /api/events`: grafikteki işaretler için temettü, bölünme ve bilanço tarihleri (07.12).
 - `GET /api/watchlists`: hazır ve kullanıcı izleme listeleri.
 - `PUT /api/watchlists/{ad}`: kullanıcı listesi kaydeder.
@@ -53,7 +54,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from vela.data.fundamentals import get_financials
+from vela.data.fundamentals import compare_financials, get_financials
 from vela.data.corporate_actions import get_corporate_actions
 import vela.data.intraday as intraday
 from vela.data.loader import forget_latest_day
@@ -659,6 +660,27 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                 source=financials_source,
                 cache_dir=cache_dir,
             )
+        except Exception as exc:
+            raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
+
+    @app.get("/api/financials/peers")
+    def financial_peers(  # async değil: şirketler sırayla indirilebilir
+        symbol: str = Query(...),
+        period: str = Query("annual"),
+        extra: str = Query("", description="Virgülle ayrılmış, karşılaştırmaya elle eklenen semboller (en çok 5)"),
+    ) -> dict:
+        """Şirketi aynı pazar ve sektördeki hisselerle aynı oranlarda karşılaştırır (G-204)."""
+        try:
+            get_symbol(symbol)
+        except KeyError:
+            raise HTTPException(404, f"Bilinmeyen sembol: {symbol}") from None
+        if period not in ("annual", "quarterly"):
+            raise HTTPException(400, f"Geçersiz dönem: {period}. 'annual' veya 'quarterly' olmalıdır.")
+        cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
+        extras = [item.strip().upper() for item in extra.split(",") if item.strip()]
+        try:
+            return compare_financials(symbol, period=period, extra=extras, source=financials_source,
+                                      cache_dir=cache_dir)
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
 

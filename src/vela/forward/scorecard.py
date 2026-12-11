@@ -3,7 +3,8 @@
 Kaynaklar (hepsi sonradan değiştirilemeyen ileri kayıtlardır; geçmişe bakarak ayar yapılamaz):
 - **Kağıt işlem takipleri** (`forward/paper.py`): kullanıcının kendi stratejileri, maliyet düşülmüş.
 - **Sabit stratejiler** (`forward/journal.py`, G-053): GitHub'ın her gün kaydettiği beş klasik strateji, maliyetsiz.
-- **Nedensellik zincirleri** (`causal/forward.py`): kayıttan sonraki olaylarla tutuyor/tutmuyor/bekliyor.
+- **Nedensellik zincirleri** (`causal/forward.py`): kayıttan sonraki olaylarla; sonuç Nedensellik → Zincir karnesiyle
+  aynı (`causal/chain_card.py`, izlenen bütün zincirlerle şans düzeltmeli): tutuyor/zayıf/tutmuyor/bekliyor (G-206).
 
 Strateji satırının hesabı:
 - Günlük fark = strateji getirisi − al-tut getirisi; aynı gün birden çok sembol varsa ortalaması (eşit ağırlık).
@@ -28,6 +29,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from vela.causal import chain_card
 from vela.causal.step import wilson
 from vela.engine.market_rules import trade_cost_bps
 from vela.forward import paper
@@ -37,7 +39,9 @@ MIN_DAYS = 63  # ≈ 3 ay iş günü: HEDEF.md Faz 6 "en az 3–6 ay"
 GOAL_DAYS = 126  # ≈ 6 ay
 ALPHA = 0.05
 YEAR = 252
-CHAIN_STATUSES = ("tutuyor", "tutmuyor", "bekliyor", "hata")
+CHAIN_STATUSES = ("tutuyor", "zayif", "tutmuyor", "bekliyor", "hata")
+# Zincir karnesinin sonucu → karnedeki sütun ("erken": kayıttan sonra 30 olay birikmedi)
+CHAIN_COLUMN = {"tutuyor": "tutuyor", "zayif": "zayif", "tutmuyor": "tutmuyor", "erken": "bekliyor", "hata": "hata"}
 
 NOTES = [
     f"Hüküm için en az {MIN_DAYS} iş günü (≈3 ay) gerekir; daha kısa kayıtta getiriler şanstan ayırt edilemez.",
@@ -193,19 +197,20 @@ def scorecard(trackings: list[dict[str, Any]], paper_journal: pd.DataFrame, jour
 def chain_summary(rows: list[dict[str, Any]], alpha: float = ALPHA) -> dict[str, Any]:
     """Zincir ileri kaydının kaynağa göre sayımı. `rows`: `causal.forward.check_all` çıktısı.
 
-    "tutuyor" yazıldığı yönde ve p < alpha (çift yönlü test) ister; ilişki yoksa şansla beklenen oran alpha/2.
-    Oran sadece hükmü verilmiş (tutuyor + tutmuyor) kayıtlardan.
+    G-206: sonuç Nedensellik → Zincir karnesiyle aynı hesaptan (`chain_card.card`): "tutuyor" yazıldığı yönde ve izlenen
+    bütün zincirlerle Benjamini-Hochberg düzeltmesinden geçen; tek başına anlamlı ama geçemeyen "zayif". Oran sadece
+    hükmü verilmiş (tutuyor + zayıf + tutmuyor) kayıtlardan. `text`: karnenin şansla karşılaştırma özeti.
     """
+    card = chain_card.card([], rows, alpha=alpha)
     sources: dict[str, dict[str, Any]] = {}
-    for row in rows:
+    for row in card["rows"]:
         source = str(row.get("source") or "bilinmiyor")
         item = sources.setdefault(source, {"source": source, "total": 0, **{status: 0 for status in CHAIN_STATUSES}})
         item["total"] += 1
-        status = row.get("status")
-        item[status if status in CHAIN_STATUSES else "hata"] += 1
+        item[CHAIN_COLUMN.get(row["result"], "hata")] += 1
     out = []
     for item in sources.values():
-        decided = item["tutuyor"] + item["tutmuyor"]
+        decided = item["tutuyor"] + item["zayif"] + item["tutmuyor"]
         item["decided"] = decided
         if decided:
             item["rate"] = item["tutuyor"] / decided
@@ -214,4 +219,4 @@ def chain_summary(rows: list[dict[str, Any]], alpha: float = ALPHA) -> dict[str,
             item["rate"] = item["low"] = item["high"] = None
         out.append(item)
     out.sort(key=lambda item: -item["total"])
-    return {"sources": out, "total": len(rows), "chance_rate": alpha / 2}
+    return {"sources": out, "total": len(rows), "chance_rate": alpha / 2, "text": card["summary"]["text"]}

@@ -18,7 +18,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
-from vela.data.symbols import get_symbol
+from vela.data.symbols import get_symbol, load_symbols
 from vela.data.filenames import safe_stem
 
 # Sabit kalem tanımları (kod -> (Türkçe başlık, Yahoo satır adı))
@@ -363,7 +363,8 @@ def get_financials(
     period: str = "annual",
     source: Callable[[str], dict[str, Any]] | None = None,
     cache_dir: str | Path | None = None,
-    max_age_days: int = 7
+    max_age_days: int = 7,
+    symbols_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Hissenin finansal tablolarını ve özet oranlarını döndürür.
 
@@ -373,7 +374,7 @@ def get_financials(
     if period not in ("annual", "quarterly"):
         raise ValueError(f"Geçersiz dönem: {period}")
 
-    info_dict = get_symbol(symbol)
+    info_dict = get_symbol(symbol, symbols_path)
     if info_dict["asset_class"] != "hisse":
         class_name = info_dict["asset_class"].capitalize()
         msg = f"{class_name} için finansal tablo yok."
@@ -509,3 +510,94 @@ def get_financials(
     cache_path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
 
     return result
+
+
+# ---------- Benzer şirketlerle karşılaştırma (G-204) ----------
+
+# Karşılaştırma tablosundaki oranlar (sırası ekrandaki sütun sırası).
+COMPARE_KEYS = ("market_cap", "pe", "pb", "ev_to_ebitda", "net_margin", "roe", "revenue_growth", "debt_to_equity")
+PEER_LIMIT = 10  # sektör benzeri en çok; elle eklenenlerle birlikte en çok 15 şirket
+EXTRA_LIMIT = 5
+COMPARE_WORKERS = 4
+# Pazar: sembol listesindeki grup; ABD'nin iki borsası tek pazar.
+MARKET_OF_GROUP = {"nasdaq": "abd", "nyse": "abd"}
+
+
+def peer_symbols(symbol: str, limit: int = PEER_LIMIT, symbols_path: str | Path | None = None) -> list[str]:
+    """Aynı pazar ve sektördeki diğer hisseler (sembol listesindeki sırayla, en çok `limit`)."""
+    table = load_symbols(symbols_path)
+    row = get_symbol(symbol, symbols_path)
+    if not row.get("sector"):
+        return []
+    market = MARKET_OF_GROUP.get(row["group"], row["group"])
+    markets = table["group"].map(lambda g: MARKET_OF_GROUP.get(g, g))
+    same = table[(markets == market) & (table["sector"] == row["sector"]) & (table["asset_class"] == "hisse")
+                 & (table["symbol"] != symbol)]
+    return same["symbol"].head(limit).tolist()
+
+
+def median_stats(rows: list[dict]) -> dict[str, float | None]:
+    """Her oranın ortancası; eksik değerler sayılmaz."""
+    result = {}
+    for key in COMPARE_KEYS:
+        values = sorted(v for row in rows if (v := row["stats"].get(key)) is not None)
+        if not values:
+            result[key] = None
+            continue
+        middle = len(values) // 2
+        result[key] = values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2
+    return result
+
+
+def compare_financials(
+    symbol: str,
+    period: str = "annual",
+    extra: list[str] | None = None,
+    source: Callable[[str], dict[str, Any]] | None = None,
+    cache_dir: str | Path | None = None,
+    symbols_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Şirketi aynı pazar ve sektördeki hisselerle (ve elle eklenenlerle) aynı oranlarda karşılaştırır.
+
+    Satırlar: önce şirketin kendisi, sonra sektör benzerleri, sonra eklenenler. Okunamayan şirketler `failed`'da;
+    ortanca şirketin kendisi hariç benzerlerden. Oranlar `get_financials`'ınkiyle aynı (aynı önbellek).
+    """
+    info = get_symbol(symbol, symbols_path)
+    if info["asset_class"] != "hisse":
+        return {"symbol": symbol, "available": False, "message": "Karşılaştırma sadece hisselerde var."}
+    order = [symbol] + peer_symbols(symbol, symbols_path=symbols_path)
+    for item in (extra or [])[:EXTRA_LIMIT]:
+        if item not in order:
+            order.append(item)
+
+    def one(item: str) -> dict[str, Any]:
+        try:
+            row = get_symbol(item, symbols_path)
+        except KeyError:
+            return {"symbol": item, "error": "Bilinmeyen sembol"}
+        if row["asset_class"] != "hisse":
+            return {"symbol": item, "error": "Hisse değil"}
+        try:
+            data = get_financials(item, period=period, source=source, cache_dir=cache_dir, symbols_path=symbols_path)
+        except Exception as exc:  # bir şirket okunamazsa diğerleri yine gösterilir
+            return {"symbol": item, "error": str(exc) or type(exc).__name__}
+        return {"symbol": item, "name": row["name"], "currency": data.get("currency"), "selected": item == symbol,
+                "stats": {key: data["stats"].get(key) for key in COMPARE_KEYS},
+                "stats_basis": data.get("stats_basis")}
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=COMPARE_WORKERS) as pool:
+        results = list(pool.map(one, order))
+    rows = [r for r in results if "error" not in r]
+    failed = [{"symbol": r["symbol"], "message": r["error"]} for r in results if "error" in r]
+    if "error" in results[0]:  # şirketin kendisi okunamadıysa hata: karşılaştırmanın anlamı yok
+        raise LookupError(f"{symbol}: {results[0]['error']}")
+    return {
+        "symbol": symbol,
+        "available": True,
+        "sector": info.get("sector") or None,
+        "period": period,
+        "rows": rows,
+        "failed": failed,
+        "median": median_stats([r for r in rows if not r["selected"]]),
+    }

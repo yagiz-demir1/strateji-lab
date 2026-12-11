@@ -46,3 +46,22 @@ def test_other_stocks_get_data_and_index_gets_a_message(tmp_path):
 def test_failing_symbol_gives_502(tmp_path):
     symbol = next(iter(FAILING_SYMBOLS))
     assert client(tmp_path).get("/api/financials", params={"symbol": symbol}).status_code == 502
+
+
+# G-204: benzer şirketlerle karşılaştırma
+def test_peers_of_the_fake_source(tmp_path):
+    data = client(tmp_path).get("/api/financials/peers",
+                                params={"symbol": "THYAO.IS", "extra": "AAPL,SNDK"}).json()
+    assert data["sector"] == "Ulaştırma"
+    assert [row["symbol"] for row in data["rows"]] == ["THYAO.IS", "PGSUS.IS", "TAVHL.IS", "GRSEL.IS", "AAPL"]
+    assert data["rows"][0]["selected"] is True
+    assert [f["symbol"] for f in data["failed"]] == ["SNDK"]
+    assert data["median"]["pe"] == 4.1
+
+
+def test_peers_errors(tmp_path):
+    api = client(tmp_path)
+    assert api.get("/api/financials/peers", params={"symbol": "YOKBU"}).status_code == 404
+    assert api.get("/api/financials/peers", params={"symbol": "AAPL", "period": "aylik"}).status_code == 400
+    assert api.get("/api/financials/peers", params={"symbol": "SNDK"}).status_code == 502
+    assert api.get("/api/financials/peers", params={"symbol": "XU100.IS"}).json()["available"] is False

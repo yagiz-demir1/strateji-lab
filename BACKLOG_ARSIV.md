@@ -4093,3 +4093,35 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Bitme şartı:** Belge taşıma; program kodu değişmez (otomatik test yok). Taşınan metin birebir aynıdır.
 
 **Dokunulacak dosyalar:** `BACKLOG.md`, `BACKLOG_ARSIV.md`
+
+## [x] G-206: İleri test karnesinde zincir sayımı zincir karnesiyle aynı (Yağız 11.12)
+
+**Yapan:** Claude. Ajan bu görevi almaz. Önce G-205 bitmeli.
+
+**Hedef:** İleri test karnesi ile Nedensellik → Zincir karnesi aynı zincir için aynı sonucu gösterir.
+
+**Bitme şartı (test):**
+- `forward.scorecard.chain_summary` sonucu `chain_card.card` ile hesaplar: tek başına p < 0,05 ama düzeltmeden geçemeyen zincir "zayif" sayılır, "tutuyor" değil; tutma oranı düzeltmeden geçenlerden.
+- `/api/karne/zincirler` karnenin şansla karşılaştırma özetini (`text`) verir; sayfa tabloda "Zayıf" sütununu ve özeti gösterir.
+
+**Dokunulacak dosyalar:** `src/vela/forward/scorecard.py`, `src/vela/web/static/js/scorecard.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_scorecard.py`
+
+**Kapsam dışı:** Strateji satırlarının hükmü, `causal/forward.check`.
+
+**Örnek girdi → çıktı:** 41 hükümlü zincirden biri p = 0,03 → Tutuyor 0, Zayıf 1.
+
+## [x] G-204: Finansallar: benzer şirketlerle karşılaştırma (Yağız 11.12)
+
+**Yapan:** Claude. Önce G-203 bitmeli (oranları kullanır).
+
+**Hedef:** Şirketin oranları aynı pazar ve sektördeki şirketlerle tek tabloda görülsün; kullanıcı başka hisse de ekleyebilsin.
+
+**Bitme şartı (test):** (`tests/test_fundamentals.py`, `tests/tarayici/test_sahte_finansal.py`, `tests/tarayici/test_finansallar.py`)
+- Benzerler: aynı pazar (NASDAQ ve NYSE tek pazar) ve sektördeki hisseler, en çok 10; elle en çok 5 sembol eklenir
+- Satır sırası: şirketin kendisi, sektör benzerleri, eklenenler; okunamayanlar ayrı listede, şirketin kendisi okunamazsa 502
+- Ortanca şirketin kendisi hariç, eksik değerler sayılmaz; para birimi karışıksa piyasa değeri ortancası yazılmaz
+- Tablo "Karşılaştır" düğmesiyle indirilir; şirket adı o şirketin finansallarını açar; eklenen satır çıkarılabilir; hisse olmayan sembolde bölüm yok
+
+**Dokunulacak dosyalar:** `src/vela/data/fundamentals.py`, `src/vela/web/app.py`, `src/vela/web/static/{index.html,css/app.css,js/api.js,js/financials-view.js,i18n/en.json}`, testler
+
+**Kapsam dışı:** Eklenen sembollerin saklanması; sıralama/süzme; finansal verinin strateji formülünde kullanılması.
