@@ -1,0 +1,13 @@
+name: Geçici BIST ölçümü
+on:
+  push:
+    branches: ["claude/bist-olcum-*"]
+permissions:
+  contents: read
+jobs:
+  olc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -u .github/olcum/bist_olcum.py
