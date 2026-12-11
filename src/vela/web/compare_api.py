@@ -16,6 +16,7 @@ from typing import Any, Callable
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from vela.strategies import sandbox
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import Assumptions
 from vela.web.risk_settings import RiskSettings
@@ -82,17 +83,22 @@ def register_compare_routes(app: FastAPI, *, run_single: Callable[[Request, dict
         common = {"symbol": body.symbol, "timeframe": "1d", "period": body.period, "cost_bps": body.cost_bps,
                   "assumptions": body.assumptions, "risk": body.risk}
         results, rows, errors = [], [], []
-        for item in body.strategies:
-            try:
-                result = run_single(request, {**common, "code": item.code, "params": item.params})
-            except HTTPException as exc:
-                if exc.status_code != 400:  # sembol yok, veri yok: bütün stratejiler için aynı, karşılaştırma durur
-                    raise
-                errors.append(str(exc.detail))
-                rows.append({"name": f"Strateji {len(rows) + 1}", "params": item.params, "error": str(exc.detail),
-                             "verdict": "hata"})
-                continue
-            results.append(result)
+        try:
+            for done, item in enumerate(body.strategies):
+                # Her strateji ayrı (tek kullanımlık) süreçte çalışır; kalanların süreçleri şimdiden açılır (G-246).
+                sandbox.prewarm(len(body.strategies) - done)
+                try:
+                    result = run_single(request, {**common, "code": item.code, "params": item.params})
+                except HTTPException as exc:
+                    if exc.status_code != 400:  # sembol yok, veri yok: bütün stratejiler için aynı, karşılaştırma durur
+                        raise
+                    errors.append(str(exc.detail))
+                    rows.append({"name": f"Strateji {len(rows) + 1}", "params": item.params,
+                                 "error": str(exc.detail), "verdict": "hata"})
+                    continue
+                results.append(result)
+        finally:
+            sandbox.release_extra()
         if not results:
             raise HTTPException(400, errors[0] if len(set(errors)) == 1 else "Hiçbir strateji test edilemedi: "
                                 + " · ".join(errors))
