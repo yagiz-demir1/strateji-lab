@@ -1261,3 +1261,20 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/validation/{walkforward.py,code_sweep.py}`, `src/vela/web/sweep_api.py`, `src/vela/web/static/{index.html,css/app.css,js/strategy-sweep.js,i18n/en.json}`, `tests/test_walk_forward_report.py`, `tests/tarayici/test_strateji_paneli.py`, `tests/kabul/test_kabul_g112.py` (anahtar listesine yeni alanlar)
 
 **Kapsam dışı:** Ayrı bir walk-forward sekmesi; araştırma ajanının (`research/evaluate.py`) pencereleri; tek testteki (Sonuç) metrikler.
+
+## [x] G-310: Hacme göre kayma: az işlem gören hissede işlem maliyeti yüksek (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Maliyet piyasa başına sabitti (BIST hissesi 20 bps); küçük hissede gerçek makas çok daha geniş olduğu için sık işlem yapan stratejiler olduğundan iyi görünüyordu. Varsayımlara üçüncü seçenek gelsin; eski seçenekler ve varsayılan değişmesin.
+
+**Bitme şartı (test):** (`tests/test_liquidity_cost.py`)
+- Yarım makas tahmini Kyle-Obizhaeva kıyas hissesinde (σ %2, 40 milyon $/gün) 8,21 bps; 8 kat az hacim → 2 kat
+- Kayma = max(piyasanın sabit kayması, tahmin), en çok 300 bps; büyük hissede eski değer; geçmiş 20 günden azsa sabit değer
+- Geleceğe bakmaz: t gününden sonraki hacim değişince t ve öncesi aynı; hacim kur ile dolara çevrilir (Londra peni)
+- `run_backtest` (kapanış ve açılış) ve `run_portfolio` günlük maliyet serisi alır; sabit seri eski sonucu bit bit verir
+- `costs="liquidity"`: tek test, tarama, toplu test, portföy ve araştırmada çalışır; küçük hissede getiri düşer, büyük hissede "market" ile aynı; notta ortalama/en az/en çok bps; sonuçtaki `cost_bps` dönem ortalaması (sayı)
+
+**Dokunulacak dosyalar:** `src/vela/engine/{market_rules.py,backtest.py,portfolio.py}`, `src/vela/web/{assumptions.py,app.py,sweep_api.py,batch_api.py,portfolio_api.py,portfolio_measure.py}`, `src/vela/research/evaluate.py`, `src/vela/web/static/{index.html,js/assumptions.js,js/strategy-batch.js,js/strategy-sweep.js,js/strategy-portfolio.js,i18n/en.json}`, `tests/test_liquidity_cost.py`
+
+**Kapsam dışı:** Kendi emrinin fiyatı oynatması (emir büyüklüğü / hacim; Vela'da hesap büyüklüğü yok); varsayılanı değiştirmek; kağıt işlem ve ileri test.

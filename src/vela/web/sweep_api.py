@@ -26,7 +26,7 @@ from vela.strategies.sandbox import check_code, run_strategy_code_grid
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.code_sweep import sweep_report
 from vela.validation.robustness import robustness_map
-from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, limited_positions,
+from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost, limited_positions, shown_cost,
                                   measure_currency, measured, usd_window)
 from vela.web.history_api import remember
 from vela.web.real_returns import inflation_between, real_return
@@ -109,7 +109,7 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             raise HTTPException(400, str(exc)) from None
         # G-122: nakit faizi seçiliyse boştaki para faiz kazanır (options) ve Sharpe'lar faize göre ölçülür.
         # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
-        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions)
+        cost_bps = effective_cost(body.symbol, body.cost_bps, body.assumptions, development, read_daily)  # G-310
         short_notes = []
         locked = 0  # tavan/taban yüzünden işlemi ertesi güne kalan kombinasyonlar (G-169)
         for combo in result["results"]:
@@ -121,7 +121,7 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                                                                    body.assumptions)  # G-169: tavan/taban
                 if limit_note:
                     locked += 1
-        notes += [text for text in (cost_note([body.symbol], body.assumptions), *short_notes) if text]
+        notes += [text for text in (cost_note([body.symbol], body.assumptions, {body.symbol: cost_bps}), *short_notes) if text]
         if locked:
             notes.append(f"Tavan/taban kuralı: {locked} kombinasyonda kilitli günde alım ya da satım yapılamadı; "
                          "işlem ertesi güne kaldı.")
@@ -147,7 +147,7 @@ def register_sweep_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                          f"gerekir ({body.train_years} yıl eğitim + {body.test_years} yıl test).")
         history_id = remember(  # G-117: taramanın en iyi kombinasyonu geçmişe yazılır
             results_db, kind="tarama", strategy=result["name"], target=body.symbol, period="gelistirme",
-            cost_bps=cost_bps, assumptions=body.assumptions.model_dump(), params=report["best"]["params"],
+            cost_bps=shown_cost(cost_bps), assumptions=body.assumptions.model_dump(), params=report["best"]["params"],
             metrics={**report["best"], "real_total_return": real["best_total_return"] if real else None},
             benchmark={**report["benchmark"], "real_total_return": real["benchmark_total_return"] if real else None},
             start=start, end=end, code=body.code)

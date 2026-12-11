@@ -14,7 +14,7 @@ const KEY = 'vela.varsayimlar';
 const DEFAULTS = { execution: 'close', borrow_bps: 0, currency: 'local', cash: 'rate', costs: 'market', shorts: 'market',
   limits: 'market' };
 const CASH = ['rate', 'none'];
-const COSTS = ['market', 'fixed'];
+const COSTS = ['market', 'liquidity', 'fixed']; // liquidity (G-310): hissede kayma hacme göre
 const SHORTS = ['market', 'allow'];
 const LIMITS = ['market', 'none'];
 const EXECUTIONS = { next_open: 'ertesi gün açılışı', close: 'aynı gün kapanışı' };
@@ -46,6 +46,7 @@ export function assumptionsLabel(value = current) {
   if (value.borrow_bps > 0) parts.push(`ödünç ${value.borrow_bps} bps`);
   if (value.cash === 'rate') parts.push('nakit faizli'); // eski kayıtlarda alan yok: faizsiz hesaplanmıştı
   if (value.costs === 'market') parts.push('piyasa maliyeti'); // eski kayıtlarda alan yok: sabit maliyet
+  if (value.costs === 'liquidity') parts.push('piyasa + hacim maliyeti');
   if (value.shorts === 'market') parts.push('BIST açığa satış yok');
   if (value.limits === 'market') parts.push('tavan/taban'); // eski kayıtlarda alan yok: sınır yok sayılmıştı
   return parts.join(' · ');
@@ -56,6 +57,7 @@ function renderButton() {
   if (current.borrow_bps > 0) parts.push(`ödünç ${current.borrow_bps}`);
   if (current.cash === 'none') parts.push('faizsiz'); // varsayılan (faizli) yazılmaz: araç çubuğu dar
   if (current.costs === 'fixed') parts.push('sabit maliyet'); // varsayılan (piyasaya göre) yazılmaz
+  if (current.costs === 'liquidity') parts.push('hacme göre kayma');
   if (current.shorts === 'allow') parts.push('açığa satış serbest');
   if (current.limits === 'none') parts.push('tavan/taban yok');
   $('varsayimlar').textContent = `⚙ ${parts.join(' · ')}`; // kısa: araç çubuğu dar; tam ad düğmenin ipucunda
@@ -63,7 +65,7 @@ function renderButton() {
   for (const id of ['strateji-maliyet', 'arastirma-maliyet']) {
     const input = document.getElementById(id);
     if (!input) continue;
-    input.disabled = current.costs === 'market';
+    input.disabled = current.costs !== 'fixed';
     input.title = input.disabled ? 'Maliyet piyasaya göre (Varsayımlar): BIST 20, ABD 5, Almanya/Japonya 10, Londra 35 bps'
       : 'Her alım ve satımda işlem tutarının baz puanı';
   }

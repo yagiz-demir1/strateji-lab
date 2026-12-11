@@ -1,0 +1,202 @@
+"""G-310: hacme göre kayma (`costs="liquidity"`). Ağa çıkılmaz.
+
+Kayma = max(piyasanın sabit kayması, işlem görme tahmini); tahmin Kyle-Obizhaeva (2016) değişmezlik modelinin
+yarım makas terimi: 8,21 bps · (σ / %2) · (W / W*)^(-1/3), W = σ · günlük dolar hacmi, W* = 0,02 · 40 milyon $.
+σ ve hacim önceki günlerden (geleceğe bakmaz).
+"""
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from vela.engine.backtest import run_backtest
+from vela.engine.market_rules import (MAX_SLIPPAGE_BPS, liquidity_slippage, spread_estimate_bps)
+from vela.engine.portfolio import run_portfolio
+from vela.metrics import equity_metrics
+from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.web.app import create_app
+from vela.web.assumptions import Assumptions, cost_note, effective_cost, portfolio_cost
+
+BASE = "http://127.0.0.1:8000"
+OWN = {"Origin": BASE}
+INDEX = pd.bdate_range("2016-01-01", "2020-12-31", name="date")
+LONG = '@strateji(ad="Ortalama üstü", parametreler={"n": 20})\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'
+LIQUID_VOLUME = 5e7  # ~100 $ × 5e7 = 5 milyar $/gün: sabit kayma geçerli
+THIN_VOLUME = 2000.0  # ~2 bin lot: binlerce dolar/gün, kayma tavana yakın
+
+
+def frame(ticker: str, volume: float | None = None) -> pd.DataFrame:
+    rng = np.random.default_rng(sum(map(ord, ticker)))
+    close = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.02, len(INDEX))))
+    if ticker == "USDTRY=X":
+        close = np.full(len(INDEX), 10.0)  # 1 $ = 10 TL
+    open_ = close * (1 + rng.normal(0, 0.006, len(INDEX)))
+    if volume is None:
+        volume = THIN_VOLUME if ticker in ("ASELS.IS", "AMZN") else LIQUID_VOLUME
+    return pd.DataFrame({"open": open_, "high": np.maximum(open_, close) * 1.004, "low": np.minimum(open_, close) * 0.996,
+                         "close": close, "volume": volume}, index=INDEX)
+
+
+# --- Model -----------------------------------------------------------------------------------------------------
+
+def test_spread_estimate_matches_benchmark_stock():
+    # Kyle-Obizhaeva kıyas hissesi: σ = %2, 40 milyon $/gün → yarım makas 8,21 bps
+    assert spread_estimate_bps(0.02, 40e6) == pytest.approx(8.21)
+    # 8 kat az hacim → 2 kat makas (küp kök); 2 kat oynaklık → 2^(2/3) kat
+    assert spread_estimate_bps(0.02, 5e6) == pytest.approx(16.42)
+    assert spread_estimate_bps(0.04, 40e6) == pytest.approx(8.21 * 2 ** (2 / 3))
+
+
+def test_thin_stock_pays_more_and_liquid_stock_keeps_market_slippage():
+    thin = liquidity_slippage(frame("X", THIN_VOLUME)["close"], frame("X", THIN_VOLUME)["volume"], None, base_bps=10)
+    liquid = liquidity_slippage(frame("X")["close"], frame("X")["volume"], None, base_bps=10)
+    assert (liquid == 10.0).all()  # büyük hissede eski değer
+    later = thin.iloc[60:]
+    assert (later > 30).all() and (later <= MAX_SLIPPAGE_BPS).all()  # ~200 bin $/gün: ~48 bps
+    assert (thin.iloc[:20] == 10.0).all()  # yeterli geçmiş yokken piyasanın sabit kayması
+
+
+def test_no_lookahead():
+    data = frame("X", 2e5)
+    before = liquidity_slippage(data["close"], data["volume"], None, base_bps=0)
+    changed = data.copy()
+    changed.loc[INDEX[500]:, "volume"] = 1.0  # 500. günden sonra hacim çöker
+    after = liquidity_slippage(changed["close"], changed["volume"], None, base_bps=0)
+    pd.testing.assert_series_equal(before.iloc[:501], after.iloc[:501])  # o gün ve öncesi değişmez
+    assert after.iloc[540] > before.iloc[540]  # medyan: hacim çöküşü yarım pencereden sonra görünür
+
+
+def test_usd_conversion_is_used_for_volume():
+    data = frame("X", 2e5)
+    in_usd = liquidity_slippage(data["close"], data["volume"], None, base_bps=0)
+    in_try = liquidity_slippage(data["close"], data["volume"], pd.Series(0.1, index=INDEX), base_bps=0)
+    # 10 kat az dolar hacmi → makas 10^(1/3) kat
+    assert in_try.iloc[100] == pytest.approx(min(in_usd.iloc[100] * 10 ** (1 / 3), MAX_SLIPPAGE_BPS))
+
+
+# --- Motor -----------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("execution", ["close", "next_open"])
+def test_backtest_accepts_cost_per_day(execution):
+    data = frame("X")
+    positions = (data["close"] > data["close"].rolling(20).mean()).astype(float)
+    options = {"execution": execution, "open_prices": data["open"]}
+    flat = run_backtest(data["close"], positions, cost_bps=20.0, **options)["equity"]
+    same = run_backtest(data["close"], positions, cost_bps=pd.Series(20.0, index=INDEX), **options)["equity"]
+    pd.testing.assert_series_equal(flat, same, rtol=1e-12)
+    dearer = pd.Series(20.0, index=INDEX)
+    dearer.iloc[600:] = 80.0
+    worse = run_backtest(data["close"], positions, cost_bps=dearer, **options)["equity"]
+    assert worse.iloc[599] == pytest.approx(flat.iloc[599])
+    assert worse.iloc[-1] < flat.iloc[-1]
+    window = slice(100, 700)  # tarama pencereleri gibi kesit: maliyet tarihe göre eşlenir
+    part = run_backtest(data["close"].iloc[window], positions.iloc[window], cost_bps=dearer,
+                        open_prices=data["open"].iloc[window], execution=execution)["equity"]
+    assert len(part) == 600
+
+
+def test_portfolio_accepts_cost_series():
+    index = pd.bdate_range("2020-01-01", periods=6)
+    closes = pd.DataFrame({"A": [10, 11, 12, 11, 12, 13.0], "B": [5, 5, 6, 6, 7, 7.0]}, index=index)
+    weights = pd.DataFrame({"A": [0.5, 0.5, 0, 0, 0.5, 0.5], "B": [0, 0.5, 0.5, 0, 0, 0.5]}, index=index)
+    flat = run_portfolio(closes, weights, cost_bps={"A": 10.0, "B": 10.0})["equity"]
+    series = run_portfolio(closes, weights, cost_bps={"A": pd.Series(10.0, index=index), "B": 10.0})["equity"]
+    pd.testing.assert_series_equal(flat, series, rtol=1e-12)
+    dear = run_portfolio(closes, weights, cost_bps={"A": pd.Series([10, 10, 10, 10, 90, 90.0], index=index),
+                                                     "B": 10.0})["equity"]
+    assert dear.iloc[3] == pytest.approx(flat.iloc[3]) and dear.iloc[-1] < flat.iloc[-1]
+
+
+# --- Varsayımlar ------------------------------------------------------------------------------------------------
+
+def read_daily(symbol):
+    return frame(symbol)
+
+
+def test_effective_cost_liquidity_mode():
+    liquidity = Assumptions(costs="liquidity")
+    liquid = effective_cost("GARAN.IS", 10, liquidity, frame("GARAN.IS"), read_daily)
+    assert (liquid == 20.0).all()  # komisyon 10 + kayma 10: eski piyasa değeri
+    thin = effective_cost("ASELS.IS", 10, liquidity, frame("ASELS.IS"), read_daily)
+    assert thin.iloc[100:].min() > 60
+    # hisse olmayanlarda (endeks) hacim anlamsız: piyasa değeri
+    assert effective_cost("XU100.IS", 10, liquidity, frame("XU100.IS"), read_daily) == 10.0
+    assert effective_cost("GARAN.IS", 10, Assumptions(costs="market")) == 20.0  # eski modlar aynı
+    note = cost_note(["ASELS.IS"], liquidity, {"ASELS.IS": thin})
+    assert "hacme göre" in note and "ortalama" in note
+    costs = portfolio_cost({"ASELS.IS": frame("ASELS.IS"), "GARAN.IS": frame("GARAN.IS")}, 10, liquidity, read_daily)
+    assert isinstance(costs["ASELS.IS"], pd.Series) and (costs["GARAN.IS"] == 20.0).all()
+
+
+# --- Web -------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
+
+    def runner(code, frames, params=None, **kwargs):
+        strategy = compile_strategy(code)
+        return {"name": strategy.name, "params": strategy.params, "direction": strategy.direction,
+                "positions": {s: strategy.positions(df) for s, df in frames.items()}, "errors": {},
+                "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(frames)[:1]}}
+
+    app = create_app(source=lambda ticker, start, end: frame(ticker), store_root=tmp_path / "depo",
+                     results_db=tmp_path / "sonuc.sqlite", research_runner=runner)
+    return TestClient(app, base_url=BASE)
+
+
+def single(client, symbol, **assumptions):
+    body = {"symbol": symbol, "timeframe": "1d", "code": LONG, "cost_bps": 10, "period": "gelistirme",
+            "assumptions": assumptions}
+    response = client.post("/api/strategy/test", json=body, headers=OWN)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_single_test_liquidity(client):
+    market = single(client, "ASELS.IS", costs="market")
+    thin = single(client, "ASELS.IS", costs="liquidity")
+    assert thin["metrics"]["total_return"] < market["metrics"]["total_return"]
+    assert isinstance(thin["cost_bps"], float) and thin["cost_bps"] > 60  # dönem ortalaması
+    assert any("hacme göre" in note for note in thin["notes"])
+    liquid = single(client, "GARAN.IS", costs="liquidity")
+    assert liquid["metrics"]["sharpe"] == pytest.approx(single(client, "GARAN.IS", costs="market")["metrics"]["sharpe"])
+
+
+def test_sweep_batch_and_portfolio_accept_liquidity(client):
+    body = {"code": LONG, "symbol": "ASELS.IS", "grid": {"n": [20, 50]}, "cost_bps": 10,
+            "assumptions": {"costs": "liquidity"}}
+    response = client.post("/api/strategy/sweep", json=body, headers=OWN)
+    assert response.status_code == 200, response.text
+    market = client.post("/api/strategy/sweep", json={**body, "assumptions": {"costs": "market"}}, headers=OWN).json()
+    assert response.json()["best"]["sharpe"] < market["best"]["sharpe"]
+
+    body = {"code": LONG, "universe": "BIST30", "cost_bps": 10, "assumptions": {"costs": "liquidity"}}
+    response = client.post("/api/strategy/batch", json=body, headers=OWN)
+    assert response.status_code == 200, response.text
+    rows = {row["symbol"]: row for row in response.json()["rows"]}
+    market = client.post("/api/strategy/batch", json={**body, "assumptions": {"costs": "market"}}, headers=OWN).json()
+    market_rows = {row["symbol"]: row for row in market["rows"]}
+    assert rows["ASELS.IS"]["total_return"] < market_rows["ASELS.IS"]["total_return"]
+    assert rows["GARAN.IS"]["total_return"] == pytest.approx(market_rows["GARAN.IS"]["total_return"])
+    assert response.json()["summary"]["portfolio"]["total_return"] < market["summary"]["portfolio"]["total_return"]
+
+    body = {"sleeves": [{"code": LONG, "symbol": "ASELS.IS"}, {"code": LONG, "symbol": "GARAN.IS"}], "cost_bps": 10,
+            "assumptions": {"costs": "liquidity"}}
+    response = client.post("/api/strategy/portfolio", json=body, headers=OWN)
+    assert response.status_code == 200, response.text
+    market = client.post("/api/strategy/portfolio", json={**body, "assumptions": {"costs": "market"}},
+                         headers=OWN).json()
+    assert response.json()["portfolio"]["total_return"] < market["portfolio"]["total_return"]
+    assert any("hacme göre" in note for note in response.json()["notes"])
+
+
+def test_london_prices_are_in_pence():
+    def gbp(symbol):
+        return frame(symbol) if symbol != "GBPUSD=X" else frame("X").assign(close=1.0)
+    data = frame("X", 2e5)
+    london = effective_cost("III.L", 10, Assumptions(costs="liquidity"), data, gbp)
+    # fiyat peni: dolar hacmi 100 kat küçük → makas 100^(1/3) kat (komisyon 5 + vergi 25 hariç)
+    usd = liquidity_slippage(data["close"], data["volume"], None, base_bps=0)
+    assert london.iloc[200] - 30 == pytest.approx(max(min(usd.iloc[200] * 100 ** (1 / 3), 300.0), 5.0))
