@@ -1100,3 +1100,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Yağız (kart) salt okunur GitHub anahtarını seçti: `VELA_VERI_ANAHTARI` (`anahtarlar.env` ya da ortam), sadece `vela-veri` içeriğini okuma izni. Anahtar yoksa uygulama KAP/NSM'yi kendisi okur.
 - **Neden:** arşiv saatlik ve boşluksuz; doğrudan okuma sadece düğmeye basılan anları (KAP son 2 gün) kapsar. Veri gizli kalır (Yağız, 08.12).
 - **Kural:** arşiv satırı kendi `first_seen_utc`'siyle eklenir, ileri tarihli satır atılır (ileriye bakma yok); arşiv önce eklenir ki bu bilgisayarda henüz olmayan başlıkta arşivin erken zamanı kalsın (var olan satır değişmez). KAP/NSM en fazla 30 dakikada bir sorgulanır (KAP sık sorguyu engelliyor).
+
+## 2026-12-11 · Sadece testlerin kullandığı kod tutulmaz (G-168)
+
+- **Karar:** Yağız (kart) "kırpma" işini seçti. Uygulamanın, iş akışlarının ve `.github` betiklerinin çağırmadığı fonksiyon ve modüller silindi; `tests/test_olu_kod.py` yenilerini yakalar.
+- **Neden:** böyle kod ekranda hiçbir şey yapmaz ama bakım ister, testleri uzatır ve ajanlara yanlış ipucu verir (ör. eski `validation/sweep.py` dururken yeni tarama `code_sweep.py`'de yazılmıştı).
+- **Kural:** yeni bir fonksiyon bir giriş noktasına bağlanmadan birleşmez. Bilerek bekletilen kod (geliştirilen nedensellik parçaları, `vela-veri`'deki iş akışının çalıştırdığı `data/nightly.py`) testteki `IZINLI` listesine nedeniyle yazılır; kullanılmaya başlayınca oradan çıkar (liste eskiyince test uyarır).

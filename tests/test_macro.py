@@ -162,24 +162,3 @@ def test_parse_fred_csv_success_and_errors():
         macro.parse_fred_csv("invalid,header\n1,2\n", lag_days=0)
 
 
-def test_real_equity_computation_and_validation():
-    idx = pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-03"])
-    eq = pd.Series([100.0, 105.0, 110.0], index=idx, name="sermaye")
-    price_index = pd.Series([200.0, 200.0, 220.0], index=idx)
-
-    # 1. gün: 100 / (200/200) = 100
-    # 2. gün: 105 / (200/200) = 105
-    # 3. gün: 110 / (220/200) = 100
-    real = macro.real_equity(eq, price_index)
-    assert real.tolist() == pytest.approx([100.0, 105.0, 100.0])
-    assert real.name == "sermaye"
-
-    # Farklı indeks -> hata
-    diff_idx = pd.to_datetime(["2024-01-01", "2024-01-02"])
-    with pytest.raises(ValueError, match="tarih"):
-        macro.real_equity(eq, price_index.iloc[:2])
-
-    # NaN içeren enflasyon -> hata
-    nan_prices = pd.Series([200.0, np.nan, 220.0], index=idx)
-    with pytest.raises(ValueError, match="enflasyon verisi"):
-        macro.real_equity(eq, nan_prices)
