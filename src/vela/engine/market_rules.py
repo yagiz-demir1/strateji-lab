@@ -6,6 +6,9 @@ Maliyet, işlem tutarının baz puanı olarak her alım ve satımda düşülür 
 - vergi: Londra'da alışta %0,5 damga vergisi; motor alım ve satıma aynı oranı uyguladığı için işlem başına 25.
 Değerler bireysel yatırımcı için ortalamadır, kesin değildir; "sabit maliyet" seçilince kullanıcının değeri geçer.
 
+Hacme göre kayma (G-310, 11.12): az işlem gören hissede makas geniştir; sabit kayma sonucu olduğundan iyi gösterir.
+`liquidity_slippage` her gün için kaymayı önceki günlerin oynaklığı ve dolar hacminden tahmin eder (aşağıda).
+
 Açığa satış: BIST hisselerinde bireysel yatırımcı için fiilen kapalı sayılır (kredili hesap ve ödünç gerekir; SPK
 2020, 2023 ve 2025'te uzun süreli yasaklar koydu). Bu piyasada kısa pozisyonlar 0'a çekilir. Endeksler (vadeli),
 emtia ve dövizde kısa pozisyon mümkündür.
@@ -13,6 +16,7 @@ emtia ve dövizde kısa pozisyon mümkündür.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from vela.data.symbols import get_symbol
@@ -72,6 +76,60 @@ def describe_cost(symbol: str) -> str:
     if profile.get("tax"):
         parts += f" + vergi {profile['tax']:g}"
     return f"{profile['label']} {trade_cost_bps(symbol):g} bps ({parts})"
+
+
+# --- Hacme göre kayma (G-310) --------------------------------------------------------------------------------------
+# Yarım makas tahmini, Kyle-Obizhaeva (2016, Econometrica) "değişmezlik" modelinin makas terimi:
+#   8,21 bps · (σ / 0,02) · (W / W*)^(-1/3),  W = σ · günlük dolar hacmi,  W* = 0,02 · 40 milyon $ (kıyas hissesi:
+#   40 $ fiyat, 1 milyon lot/gün, günlük %2 oynaklık). Hacim 8 kat azalınca makas 2 kat artar.
+# Günlük veriden makas tahmin eden OHLC yöntemleri (Abdi-Ranaldo) gerçek veride (715 sembol, 2016–2026) büyük
+# hisselerde de ~30 bps verdi (oynaklık gürültüsü); bu yüzden hacim ve oynaklığa dayalı model seçildi.
+# Kayma = max(piyasanın sabit kayması, tahmin), en çok MAX_SLIPPAGE_BPS: büyük hissede eski değer korunur.
+# σ ve hacim önceki LIQ_WINDOW günden (o günün verisi kullanılmaz: geleceğe bakmaz); hacim medyanı (tek günlük
+# patlama etkilemesin). Geçmiş LIQ_MIN_DAYS günden azsa ya da kur yoksa piyasanın sabit kayması.
+# Kendi emrinin fiyatı oynatması (emir büyüklüğü / hacim) hesaba girmez: Vela'da hesap büyüklüğü yok.
+
+SPREAD_BENCH_BPS = 8.21
+BENCH_SIGMA = 0.02
+BENCH_ACTIVITY = 0.02 * 40e6
+LIQ_WINDOW = 60
+LIQ_MIN_DAYS = 20
+MAX_SLIPPAGE_BPS = 300.0
+
+
+def spread_estimate_bps(sigma, dollar_volume):
+    """Yarım makas tahmini (bps): günlük oynaklık (oran) ve günlük dolar hacminden; dizi de alır."""
+    activity = sigma * dollar_volume
+    return SPREAD_BENCH_BPS * (sigma / BENCH_SIGMA) * (activity / BENCH_ACTIVITY) ** (-1.0 / 3.0)
+
+
+def liquidity_slippage(close: pd.Series, volume: pd.Series, usd_per_unit: pd.Series | None,
+                       base_bps: float) -> pd.Series:
+    """Her gün için kayma (bps): max(base_bps, makas tahmini), tavanı MAX_SLIPPAGE_BPS.
+
+    `close` ve `volume` aynı günler; `usd_per_unit` 1 birim fiyat parasının o günkü dolar değeri (None: zaten USD).
+    Gün t'nin değeri sadece t'den önceki günlerden hesaplanır.
+    """
+    close = close.astype(float)
+    turnover = close * volume.astype(float)  # eksik hacim (NaN) bilinmiyor sayılır: medyana girmez
+    if usd_per_unit is not None:
+        turnover = turnover * usd_per_unit.reindex(close.index)
+    sigma = np.log(close).diff().rolling(LIQ_WINDOW, min_periods=LIQ_MIN_DAYS).std().shift(1)
+    dollar_volume = turnover.rolling(LIQ_WINDOW, min_periods=LIQ_MIN_DAYS).median().shift(1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        estimate = spread_estimate_bps(sigma, dollar_volume.where(dollar_volume > 0))
+    # hacim 0 (işlem yok) ya da fiyat hiç oynamamış (σ = 0, tahmin tanımsız) → tavan; σ ya da hacim bilinmiyorsa
+    # → sabit kayma
+    known = sigma.notna() & dollar_volume.notna()
+    estimate = estimate.where(~(known & ~np.isfinite(estimate)), MAX_SLIPPAGE_BPS)
+    slip = estimate.clip(lower=base_bps, upper=max(MAX_SLIPPAGE_BPS, base_bps)).fillna(float(base_bps))
+    return slip.astype(float).rename(None)
+
+
+def uses_liquidity(symbol: str) -> bool:
+    """Hacme göre kayma sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil)."""
+    market = _market(symbol)
+    return market is not None and market[1] == "hisse"
 
 
 def allow_shorts(symbol: str) -> bool:

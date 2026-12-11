@@ -1186,6 +1186,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Davranış düzeltmesi:** Sharpe farkı testinde tamamen düz örneklem (bütün günleri aynı getiri, ör. hep nakit) artık kesin olarak sayılmaz. Eski kod bunu `std > 0` ile amaçlıyordu ama yuvarlama gürültüsü (1e-19) yüzünden sayıyor, Sharpe 4e16 çıkıyor ve güven aralığının üst ucu bozuluyordu. Sadece çok az işlem yapan stratejilerde ve kısa dönemlerde p değeri değişebilir.
 - **Tarama (G-244):** Kayan pencere Sharpe'ları toplu; getirisi tanımsız (sermayesi sıfıra inen) aday için eski tek tek hesap kullanılır ki seçim aynı kalsın.
 - **Arşiv (G-243):** `BACKLOG.md` kısa tutulur: biten görevler `BACKLOG_ARSIV.md`'nin sonuna taşınır. Neden: her çalışma başında baştan okunan dosya 104 KB olmuştu. Yağız 11.12'de `kur.bat` kurulum yolunun ve bekleyen Gemini ajanı dosyalarının şimdilik kalmasını seçti.
+- **Ek hazır süreçler (G-246):** Karşılaştırma ve karma testi kalan iş sayısı kadar (en çok 4) süreci önceden açtırır; her iş yine tek kullanımlık süreçte. Stratejileri aynı anda çalıştırmak seçilmedi: deneme sayımı ve Geçmiş sırası değişirdi, kazancın çoğu zaten süreç açılmasındaydı. Sınır 4: süreç başına ~100 MB ve 4 çekirdekte yüklemeler birbirini yavaşlatmasın.
+- **Testlerin hızı (ölçüm, değişiklik yok):** 606 işlemci-saniyesi, 4 çekirdek dolu (~2,5 dk); sabit bekleme ~5 sn. Kalan büyük pay tarayıcı testleri (%55) ve strateji süreçlerinin açılması (%17). Testlerde hazır süreci kapatmak ya da Linux'ta `forkserver` kullanmak süreyi kısaltırdı ama Windows'taki gerçek yolu (spawn + hazır süreç) daha az sınardı; yapılmadı.
 
 ## 2026-12-11 · Üçüncü gösterge paketi: tanım seçimleri (G-230)
 
@@ -1208,6 +1210,14 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Mum boyu her mumda o ana kadarki en kısa aralıktan bulunur (sadece geçmiş; hafta sonu/tatil etkilemez). Gün içi grafikte günlük mum sayısı, verinin ilk (çoğu zaman yarım) günü hariç biten günlerin medyanıdır. Neden: bütün serinin medyanı yarım kalan son günle geçmiş değerleri değiştiriyordu (geleceğe bakma).
 - Bilinen sınır: veri cuma akşamı tek saatlik mumla başlarsa ilk mumlar günlük sanılır; VWAP verinin ilk pazartesisinde bir kez gün ortasında sıfırlanabilir. Sonrası etkilenmez.
 - Pivot: istenen dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte haftalık pivot = önceki ayın pivotu). VWAP: dönem mumdan uzun olmalı, değilse bir üst dönem (günlük grafikte "gün" seçilirse hafta, aylıkta yıl). Neden: aksi halde pivot hiç çizilmiyor, VWAP tipik fiyata eşit kalıyordu; kullanıcı hata görmüyordu.
+
+## 2026-12-11 · Hacme göre kayma: Kyle-Obizhaeva makas terimi, sabit kaymanın altına inmez (G-310)
+
+- Model: yarım makas = 8,21 bps · (σ/%2) · (W/W*)^(−1/3), W = σ · günlük dolar hacmi, W* = 0,02 · 40 milyon $ (Kyle-Obizhaeva 2016, Econometrica; değerler yazarların sunumundan). σ ve hacim (medyan) önceki 60 günden, en az 20 gün; o günün verisi kullanılmaz.
+- Neden bu model: günlük OHLC'den makas tahmini (Abdi-Ranaldo) gerçek veride (715 sembol, 2016–2026, çeyreklik) büyük hisselerde de ~30 bps verdi ve hacimle ilişkisi çıkmadı (oynaklık gürültüsü). Endeks üyesi dışında küçük hisse verisi olmadığı için kendi kalibrasyonumuz mümkün değildi.
+- Kayma en az piyasanın eski sabit değeri: büyük hissede sonuç değişmez, model sadece cezayı artırır (tutucu). Tavan 300 bps. Hacim dolara çevrilir (TL enflasyonu nominal hacmi şişirmesin); Yahoo Londra fiyatı peni olduğu için 100'e bölünür.
+- Sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil). Seçenek ayrı ("liquidity"); varsayılan "market" kaldı: Yağız seçerse varsayılan yapılabilir.
+- Bilinen sınır: düzeltilmiş kapanış × hacim eski yıllarda dolar hacmini temettü oranı kadar düşük gösterir (kayma biraz yüksek çıkar); kendi emrinin fiyat etkisi yok.
 
 ## 2026-12-11 · Grafikte para birimi çevrimi (G-340)
 
@@ -1235,3 +1245,15 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Neden:** Varsayımlar toplu test, tarama, karma, araştırma ve sonuç geçmişinde aynı sözlükle saklanıp karşılaştırılıyor; yeni alan eski kayıtlarla eşleşmeyi bozardı. Karşılaştırma şimdilik sadece tek testte anlamlı.
 - **Endeks eşlemesi:** BIST → BIST 100, NASDAQ/NYSE → S&P 500, XETRA → DAX, LSE → FTSE 100, Tokyo → Nikkei 225. Endeks ölçüm parasına günün kuruyla çevrilir; eksik günde son kapanış.
 - **Faiz:** Ölçüm parasının politika faizi (`veri/faiz`); mevduat stopajı ve banka farkı yok (gerçek mevduat getirisi biraz daha düşük).
+## 2026-12-11 · Oynaklık hedefi: boyut, bant, kaldıraç yok (G-333)
+
+- Boyut = min(1, hedef / tarihsel oynaklık(20)). Oynaklık `hist_vol` ile, sadece o güne kadarki kapanışlardan; pozisyon o günün kapanışında alınır (geleceğe bakmaz). Neden 1 üst sınır: kaldıraç motorda yok (pozisyon −1…1), düşük oynaklıkta boyut büyütülmez.
+- Boyut girişte alınır; işlem sürerken yeni boyut 10 puan ve üstü farklıysa güncellenir. Neden: her gün yeniden boyutlamak küçük farklarda bile maliyet doğurur; işlem başına risk de girişte sabitti.
+- İşlem başına riskle birlikte seçilirse küçük boyut. Neden: çarpım iki kuralın hiçbirine karşılık gelmez.
+- Isınmada (ilk 20 getiri) girilmez: ATR'li zarar kesle aynı davranış.
+## 2026-12-11 · Arayüz ayarları dosyada; pencere gizli modda değil (G-276)
+
+- Kökten çözüm: `webview.start(private_mode=False, storage_path=<veri>/pencere)`. Yetmez: port 8000 doluysa başka porta geçilir ve localStorage o adrese ayrıdır; WebView2 profili silinebilir. Bu yüzden asıl kopya dosyada.
+- Genel eşitleme: `js/kalici.js` `Storage.prototype.setItem/removeItem`'ı sarar; `vela.` ile başlayan her anahtar tam liste olarak `PUT /api/arayuz-ayarlari`'ye gider. Açılışta eşzamanlı GET (yerel sunucu, ms) eksik anahtarları doldurur; tema ve dil ilk çizimden önce hazır olur.
+- Çakışmada tarayıcıdaki değer kazanır (en yeni odur); dosya sadece eksikleri doldurur. `localStorage.clear()` dosyaya yansımaz (exe'nin silmesiyle aynı görünür).
+- Yeni ayar ekleyen: anahtarı `vela.` ile başlat, değeri metin yap; başka bir şey gerekmez.

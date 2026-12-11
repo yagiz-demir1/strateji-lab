@@ -26,7 +26,8 @@ def run_portfolio(
 
     Ağırlıklar t kapanışında belirlenir ve t+1 getirisine uygulanır.
     Maliyetler ağırlık değişimleri üzerinden hesaplanır. cost_bps tek sayı ya da varlık başına sözlük olabilir
-    (piyasaya göre maliyet, 07.12); sözlükte olmayan varlığın maliyeti 0 sayılmaz, hata verir.
+    (piyasaya göre maliyet, 07.12); sözlükte olmayan varlığın maliyeti 0 sayılmaz, hata verir. Sözlük değeri günlük
+    seri de olabilir (hacme göre kayma, G-310): tarihle eşlenir, seri başlamadan önceki günlerde ilk değer kullanılır.
     Pozisyonun kullanılmayan kısmı (1 - Σ|w|) nakit kabul edilir ve varsa cash_returns oranında getiri kazanır (G-121).
     """
     if not closes.index.equals(weights.index) or not closes.columns.equals(weights.columns):
@@ -63,7 +64,18 @@ def run_portfolio(
         missing = [name for name in closes.columns if name not in cost_bps]
         if missing:
             raise ValueError(f"Maliyeti verilmemiş varlık: {', '.join(map(str, missing))}")
-        cost_rate = np.array([float(cost_bps[name]) for name in closes.columns]) / 10000.0
+        if any(isinstance(cost_bps[name], pd.Series) for name in closes.columns):
+            columns = []
+            for name in closes.columns:
+                value = cost_bps[name]
+                if isinstance(value, pd.Series):
+                    value = value.reindex(value.index.union(closes.index)).ffill().bfill().reindex(closes.index)
+                    columns.append(value.to_numpy(dtype=float))
+                else:
+                    columns.append(np.full(n, float(value)))
+            cost_rate = np.column_stack(columns) / 10000.0  # gün × varlık
+        else:
+            cost_rate = np.array([float(cost_bps[name]) for name in closes.columns]) / 10000.0
     else:
         cost_rate = cost_bps / 10000.0
 

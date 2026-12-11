@@ -11,7 +11,8 @@ Gerçek emir gönderilmez; bunlar strateji testinin hesap seçenekleridir (çeki
 - `cash` (G-122): "none" (boştaki para getiri kazanmaz, Sharpe faiz düşülmeden ölçülür; eski davranış) ya da
   "rate" (boştaki para varlığın para biriminin faizini kazanır; Sharpe ölçüm para biriminin faizine göre ölçülür).
 - `costs` (07.12): "fixed" (istekteki `cost_bps` her sembolde; eski davranış) ya da "market" (sembolün piyasasına göre
-  komisyon + kayma [+ vergi], `vela.engine.market_rules`).
+  komisyon + kayma [+ vergi], `vela.engine.market_rules`) ya da "liquidity" (G-310: "market" gibi, ama hisselerde
+  kayma her gün önceki günlerin oynaklığı ve dolar hacminden; az işlem gören hissede yüksek, `liquidity_slippage`).
 - `shorts` (07.12): "allow" (her yerde açığa satış; eski davranış) ya da "market" (BIST hisselerinde kısa pozisyon 0).
 - `limits` (G-169, 11.12): "none" (tavan/taban yok sayılır; eski davranış) ya da "market" (BIST hisselerinde kapanışı
   tavanda olan günde alım, tabanda olan günde satım yapılamaz; işlem ertesi güne kalır, `market_rules`).
@@ -25,7 +26,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from vela.data.cash import cash_series
 from vela.data.rates import currency_of
 from vela.data.symbols import get_symbol
-from vela.engine.market_rules import describe_cost, restrict_price_limits, restrict_shorts, trade_cost_bps
+from vela.engine.market_rules import (cost_profile, describe_cost, liquidity_slippage, restrict_price_limits,
+                                     restrict_shorts, trade_cost_bps, uses_liquidity)
 
 # 1 birim yerel paranın USD değeri: (kur sembolü, ters mi). USD/TRY ters çevrilir (1 TL = 1 / kur dolar).
 FX_SYMBOLS = {"TRY": ("USDTRY=X", True), "EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False),
@@ -40,7 +42,7 @@ class Assumptions(BaseModel):
     borrow_bps: float = Field(default=0.0, ge=0, le=5000)
     currency: Literal["local", "USD", "TRY", "EUR"] = "local"
     cash: Literal["none", "rate"] = "none"
-    costs: Literal["fixed", "market"] = "fixed"
+    costs: Literal["fixed", "market", "liquidity"] = "fixed"
     shorts: Literal["allow", "market"] = "allow"
     limits: Literal["none", "market"] = "none"
 
@@ -77,6 +79,10 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
     if assumptions.costs == "market":
         lines.append("- İşlem maliyeti: sembolün piyasasına göre komisyon ve kayma (ör. BIST hissesi 20, ABD hissesi 5 "
                      "baz puan) her alım ve satımda.")
+    elif assumptions.costs == "liquidity":
+        lines.append("- İşlem maliyeti: sembolün piyasasına göre komisyon ve kayma (ör. BIST hissesi 20, ABD hissesi 5 "
+                     "baz puan); az işlem gören hissede kayma hacme göre artar (ör. günde 1 milyon $ işlem gören "
+                     "hissede ~40, en çok 300 baz puan). Sık alım satım küçük hissede pahalıdır.")
     else:
         lines.append(f"- İşlem maliyeti: her alım ve satımda işlem tutarının {cost_bps:g} baz puanı.")
     if assumptions.shorts == "market":
@@ -91,25 +97,87 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
     return "\n".join(lines)
 
 
-def effective_cost(symbol: str, cost_bps: float, assumptions: Assumptions) -> float:
-    """Sembolde kullanılan işlem maliyeti: "market"te piyasanın profili, yoksa istekteki sabit değer."""
-    return trade_cost_bps(symbol) if assumptions.costs == "market" else float(cost_bps)
+def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
+                   read_daily: Callable[[str], pd.DataFrame] | None) -> "float | pd.Series":
+    """Hacme göre maliyet (G-310): hissede günlük seri (komisyon + hacme göre kayma [+ vergi]), diğerlerinde sabit.
+
+    `prices`: `close` ve `volume` sütunları; kapanış `currency` cinsinden (dolar hacmi için kur çevrilir).
+    Kur okunamazsa ya da hacim yoksa piyasanın sabit değeri (seri değil).
+    """
+    if not uses_liquidity(symbol) or "volume" not in prices or prices.empty:
+        return trade_cost_bps(symbol)
+    profile = cost_profile(symbol)
+    rate = None
+    if currency != "USD":
+        if currency not in FX_SYMBOLS or read_daily is None:
+            return trade_cost_bps(symbol)
+        fx_symbol, inverse = FX_SYMBOLS[currency]
+        try:
+            fx = read_daily(fx_symbol)["close"].astype(float)
+        except Exception:
+            return trade_cost_bps(symbol)
+        if fx.empty:
+            return trade_cost_bps(symbol)
+        fx = 1.0 / fx if inverse else fx
+        rate = fx.reindex(fx.index.union(prices.index)).ffill().reindex(prices.index)  # o güne kadarki son kur
+        if symbol.upper().endswith(".L"):  # Yahoo Londra hisselerini peni (GBp) ile verir: hacim 100 kat büyük çıkmasın
+            rate = rate / 100.0
+    slip = liquidity_slippage(prices["close"], prices["volume"], rate, float(profile["slippage"]))
+    return slip + float(profile["commission"]) + float(profile.get("tax", 0.0))
 
 
-def portfolio_cost(symbols, cost_bps: float, assumptions: Assumptions) -> float | dict[str, float]:
-    """Portföy hesabının maliyeti: "market"te sembol başına sözlük, yoksa tek sayı (eski hesap)."""
-    if assumptions.costs != "market":
+def effective_cost(symbol: str, cost_bps: float, assumptions: Assumptions, prices: pd.DataFrame | None = None,
+                   read_daily: Callable[[str], pd.DataFrame] | None = None) -> "float | pd.Series":
+    """Sembolde kullanılan işlem maliyeti: "market"te piyasanın profili, "liquidity"de (G-310) hisselerde günlük
+    seri (`prices` yerel fiyatlar, hacim dahil), yoksa istekteki sabit değer."""
+    if assumptions.costs == "liquidity" and prices is not None:
+        return liquidity_cost(symbol, prices, symbol_currency(symbol), read_daily)
+    return trade_cost_bps(symbol) if assumptions.costs in ("market", "liquidity") else float(cost_bps)
+
+
+def portfolio_cost(symbols, cost_bps: float, assumptions: Assumptions,
+                   read_daily: Callable[[str], pd.DataFrame] | None = None,
+                   local: dict[str, pd.DataFrame] | None = None) -> float | dict:
+    """Portföy hesabının maliyeti: "market"te sembol başına sözlük, yoksa tek sayı (eski hesap).
+
+    "liquidity"de (G-310) hisselerin değeri günlük seridir; `local` sembolün yerel fiyatlarıdır (bütün geçmiş: ilk
+    günlerin de oynaklık ve hacim geçmişi olsun; USD ölçümünde de σ yerel fiyattan, sadece hacim dolara çevrilir).
+    """
+    if assumptions.costs == "fixed":
         return float(cost_bps)
+    if assumptions.costs == "liquidity" and local is not None:
+        return {symbol: liquidity_cost(symbol, local[symbol], symbol_currency(symbol), read_daily)
+                for symbol in symbols}
     return {symbol: trade_cost_bps(symbol) for symbol in symbols}
 
 
-def cost_note(symbols, assumptions: Assumptions) -> str | None:
-    """Piyasaya göre maliyetin açıklaması (notlar): tek sembolde ayrıntılı, çok sembolde aralık."""
-    if assumptions.costs != "market":
+def shown_cost(cost: "float | pd.Series") -> float:
+    """Sonuçta ve geçmişte görünen tek değer: günlük seride dönemin ortalaması."""
+    return round(float(cost.mean()), 2) if isinstance(cost, pd.Series) else float(cost)
+
+
+def cost_note(symbols, assumptions: Assumptions, costs: dict | None = None) -> str | None:
+    """Piyasaya göre maliyetin açıklaması (notlar): tek sembolde ayrıntılı, çok sembolde aralık.
+
+    "liquidity"de `costs` (sembol → değer) verilirse hacme göre kaymanın dönem ortalaması yazılır.
+    """
+    if assumptions.costs == "fixed":
         return None
     symbols = list(symbols)
-    if len(symbols) == 1:
-        return f"İşlem maliyeti piyasaya göre: {describe_cost(symbols[0])}."
+    if assumptions.costs == "liquidity":
+        values = {symbol: (costs or {}).get(symbol, trade_cost_bps(symbol)) for symbol in symbols}
+        if len(symbols) == 1:
+            symbol = symbols[0]
+            value = values[symbol]
+            if not isinstance(value, pd.Series):
+                return f"İşlem maliyeti piyasaya göre: {describe_cost(symbol)}; hacme göre kayma sadece hisselerde."
+            return (f"İşlem maliyeti piyasaya ve hacme göre: {cost_profile(symbol)['label']}, ortalama "
+                    f"{value.mean():.0f} bps (en az {value.min():.0f}, en çok {value.max():.0f}); az işlem gören "
+                    "günlerde kayma yüksek.")
+        means = sorted(shown_cost(value) for value in values.values())
+        dear = sum(1 for symbol, value in values.items() if shown_cost(value) > trade_cost_bps(symbol) + 0.5)
+        return (f"İşlem maliyeti piyasaya ve hacme göre: sembol başına ortalama {means[0]:.0f}–{means[-1]:.0f} bps; "
+                f"{dear} sembolde düşük hacim yüzünden kayma piyasa değerinin üstünde.")
     costs = sorted({trade_cost_bps(symbol) for symbol in symbols})
     span = f"{costs[0]:g}" if len(costs) == 1 else f"{costs[0]:g}–{costs[-1]:g}"
     return f"İşlem maliyeti piyasaya göre (komisyon + kayma): sembol başına {span} bps."
