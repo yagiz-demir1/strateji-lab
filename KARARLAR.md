@@ -1128,3 +1128,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Strateji satırı 63 iş gününden (≈3 ay) önce hüküm almaz ("erken"; yıllık fark gösterilmez). Hüküm günlük farkın (strateji − al-tut) ortalamasının aralığından; aralık hüküm alan satır sayısına göre Bonferroni ile genişler. Zincirlerde "tutuyor" oranı şansla beklenen α/2 = %2,5'in yanında yazılır.
 - **Neden:** HEDEF.md Faz 6 "en az 3–6 ay" diyor; kısa kayıtta yıllığa çevrilmiş fark yüzlerce puan oynar. Çok strateji aynı anda izlenince biri şansla "iyi" çıkar; düzeltme olmadan karne yanıltır (topluluğa gösterilecek kanıt olacak).
 - **Sınır:** Günler bağımsız sayılır (otokorelasyon yok varsayımı); çok sembollü takipte günlük fark sembollerin eşit ağırlıklı ortalaması, toplam getiri ise sembol getirilerinin ortalaması (kağıt tablosuyla aynı).
+
+
+
+
+## 2026-12-11 · Düzeltilmemiş kapanış aynı istekten; strateji f.raw_close ile görür (G-170)
+
+- **Karar:** Fiyat Yahoo'dan `auto_adjust=False, actions=True` ile alınır. Düzeltilmiş OHLC = OHLC × (Adj Close / Close) (yfinance'in `auto_adjust` hesabı; getiriler değişmez). `raw_close` = Close × o günden sonraki bölünme oranlarının çarpımı. Strateji `f.raw_close` ile görür; `f.close` düzeltilmiş kalır. Sadece kapanış tutulur (seviye kuralları için yeterli; OHLC'nin ham hâli gerekirse aynı oranla türetilir).
+- **Neden:** Düzeltilmiş fiyatta geçmiş seviyeler değişir (bölünme ve BIST bedelsizlerinde katlarca); "100 TL'yi geçerse" kuralı eski yıllarda yanlış günlerde tetiklenirdi. Ayrı indirme gerekmez: aynı istek iki fiyatı da verir.
+- **Sınır:** Yeni bölünme olunca önbellek zaten baştan iner (ölçek kontrolü), ham değerler o zaman yeniden hesaplanır. İlk güncellemede eski önbellekteki her sembol bir kez baştan iner (715 sembolde birkaç dakika). Endeks ve dövizde ham = düzeltilmiş. Gece veri tablosu ve saatlik veri henüz ham kapanış taşımaz.

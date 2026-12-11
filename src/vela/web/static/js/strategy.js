@@ -30,7 +30,7 @@ const BENCHMARK_COLOR = '#8f8f8f';
 const PERIOD_NAMES = { gelistirme: 'Geliştirme', final: 'Final' };
 
 export const EXAMPLE_CODE = `# Örnek: hızlı ortalama yavaş ortalamanın üstüne çıkınca al, altına inince sat.
-# f: fiyatlar (f.close, f.open, f.high, f.low, f.volume)
+# f: fiyatlar (f.close, f.open, f.high, f.low, f.volume; f.raw_close: düzeltilmemiş kapanış, seviye kuralları için)
 # g: göstergeler (g.sma(20), g.ema(50) …)
 # Haftalık/aylık: g.haftalik.sma(20), f.aylik.close … (en son biten haftanın/ayın değeri)
 # p: parametreler (aşağıdaki sözlükten: p.hizli, p.yavas)

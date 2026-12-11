@@ -208,13 +208,14 @@ def single_deflated_sharpe(results_db, history_id: int | None) -> dict:
 
 
 def clean_candles(df: pd.DataFrame) -> pd.DataFrame:
-    """Grafiğin gördüğü mumlar: UTC zaman indeksi, sıralı, tekrarsız, OHLC'si dolu, boş hacim 0.
+    """Grafiğin gördüğü mumlar: UTC zaman indeksi, sıralı, tekrarsız, OHLC'si dolu, boş hacim 0 (varsa `raw_close`).
 
     `/api/candles` ve göstergeler (`/api/indicator`) aynı mumları kullanır; böylece göstergenin her noktası bir
     mumun zamanına denk gelir (G-078).
     """
     prices = ["open", "high", "low", "close"]
-    data = df[prices + ["volume"]].astype(float)
+    extra = ["raw_close"] if "raw_close" in df.columns else []  # düzeltilmemiş kapanış (11.12): f.raw_close
+    data = df[prices + ["volume"] + extra].astype(float)
     index = pd.DatetimeIndex(data.index)
     index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
     data.index = index
