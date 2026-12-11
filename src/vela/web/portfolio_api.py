@@ -304,9 +304,11 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             notes.append("Karma testi ödünç maliyetini içermez.")
         if body.risk.active:
             notes += risk_notes(body.risk, None, halted)
+        survivorship = None  # G-360: sayfada ayrı uyarı kutusunda
         for target in targets:
             if target["index"] and (text := membership.survivorship_note(target["index"], start)) and text not in notes:
                 notes.append(text)
+                survivorship = survivorship or text
         notes.append("Paylar her gün korunur (günlük yeniden dengeleme). İki strateji aynı sembolde ters işlem "
                      "yaparsa hesapta netleşir; işlem ve maliyet olmaz.")
         real_info, real_note = inflation_between(closes.index[0], closes.index[-1],
@@ -339,6 +341,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             "assumptions": body.assumptions.model_dump(),
             "risk": risk_summary(body.risk, None, halted, without),
             "notes": notes,
+            "survivorship": survivorship,
             "errors": errors,
             "failed": failed,
             "lookahead": lookahead,

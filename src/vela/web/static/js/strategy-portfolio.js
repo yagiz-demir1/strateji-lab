@@ -191,7 +191,9 @@ function renderNotes(result) {
   if (errors.length) notes.push(element('p', 'uyari-kutusu', `Hata veren semboller: ${errors.map(([key, text]) => `${key} (${text})`).join('; ')}`));
   const failed = Object.entries(result.failed ?? {});
   if (failed.length) notes.push(element('p', 'not', `Verisi yüklenemeyen: ${failed.map(([symbol]) => symbol).join(', ')}`));
-  notes.push(...result.notes.map((text) => element('p', 'not', text)));
+  // G-360: hayatta kalma uyarısı (bugünkü üyeler geçmişe uygulandı) belirgin kutuda.
+  if (result.survivorship) notes.push(element('p', 'uyari-kutusu hayatta-kalma', result.survivorship));
+  for (const text of result.notes) if (text !== result.survivorship) notes.push(element('p', 'not', text));
   notes.push(element('p', 'not', `Korelasyon nedensellik değildir. Final dönemi (${isoDay(result.cutoff)} ve sonrası) `
     + `kullanılmadı. Ekrandan yapılan geliştirme denemesi: ${result.trials}.`));
   $('portfoy-notlar').replaceChildren(...notes);
