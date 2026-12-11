@@ -4255,3 +4255,22 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/data/{external.py,macro_update.py}`, `src/vela/indicators/external_series.py`, `src/vela/web/static/{index.html,js/indicator-panel.js,i18n/en.json}`, `veri/makro/{seriler.csv,README.md,<16 yeni seri>.csv}`, `tests/test_makro_gostergeleri.py`, `tests/test_macro_update.py`, `tests/tarayici/test_gostergeler.py`
 
 **Kapsam dışı:** Nedensellik aracında bu serileri aday yapmak (`causal/propose.py` önekleri); PMI (ücretsiz resmi kaynak yok, yerine OECD iş güveni); ilk açıklanan (revizyonsuz) değerler.
+
+## [x] G-333: Oynaklığa göre pozisyon büyüklüğü (oynaklık hedefi) (Yağız 11.12)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** Risk penceresinde yıllık oynaklık hedefi seçilir; pozisyon, son 20 mumun oynaklığına göre küçülür. Tek test, toplu test, karşılaştırma ve strateji karmasında çalışır. Sabit risk yüzdesi (işlem başına risk) zaten vardı.
+
+**Bitme şartı (test):**
+- `vol_scale` = min(1, hedef / `hist_vol`), ısınmada NaN; gelecekteki fiyat geçmiş boyutu değiştirmez.
+- `apply_vol_target`: boyut girişte alınır, işlem içinde 10 puan ve üstü farkta güncellenir; ısınmada girilmez.
+- İşlem başına riskle birlikte küçük boyut kullanılır; boş ayar eski sonucu verir.
+- `/api/strategy/test`, `/api/strategy/batch`, `/api/strategy/portfolio` `risk.vol_target_pct`'yi uygular; 0 ve 200 üstü 422.
+- Risk penceresinde alan; sonuçta "Ort. boyut", "Boyut güncelleme" ve not; seçim saklanır.
+
+**Dokunulacak dosyalar:** `src/vela/engine/risk.py`, `src/vela/web/risk_settings.py`, `src/vela/web/static/js/risk.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_oynaklik_hedefi*.py`, `tests/tarayici/test_oynaklik_hedefi_paneli.py`
+
+**Kapsam dışı:** Hesap (portföy) düzeyinde oynaklık hedefi; kaldıraç (boyut 1'i geçmez).
+
+**Örnek girdi → çıktı:** hedef %15, son 20 günün yıllık oynaklığı %30 → pozisyonun 0,5'i.
