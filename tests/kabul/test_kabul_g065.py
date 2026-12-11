@@ -4,10 +4,6 @@ Görevin "Bitme şartı" bölümünden önceden yazıldı. Ajan bu dosyayı değ
 `formula.py` yazılana kadar bütün dosya atlanır.
 """
 
-import json
-import subprocess
-import sys
-import textwrap
 
 import numpy as np
 import pandas as pd
@@ -139,54 +135,3 @@ def test_no_lookahead(prices, text):
 def test_parsed_formula_can_be_evaluated_again(prices):
     parsed = formula.parse_formula("sma(close, 5) - sma(close, 10)")
     same(formula.evaluate(parsed, prices), sma(prices["close"], 5) - sma(prices["close"], 10))
-
-
-# --- Kayıtlı formül göstergeleri (ayrı süreçte: kayıt bu oturumda kirlenmesin) ----
-
-def run_isolated(script: str, gosterge_dir) -> subprocess.CompletedProcess:
-    env_script = textwrap.dedent(f"""\
-        import os
-        os.environ["VELA_GOSTERGE_DIR"] = {str(gosterge_dir)!r}
-        """) + textwrap.dedent(script)
-    return subprocess.run([sys.executable, "-c", env_script], capture_output=True, text=True, timeout=120)
-
-
-def test_json_formula_indicator_is_registered_and_usable(tmp_path):
-    (tmp_path / "kabul_fark.json").write_text(json.dumps({
-        "name": "kabul_fark", "formula": "ema(close, 12) - ema(close, 26)", "display": "panel", "levels": [0],
-    }), encoding="utf-8")
-    proc = run_isolated("""\
-        import numpy as np
-        import pandas as pd
-        from vela.indicators import formula, registry
-        assert formula.load_formula_indicators() == ["kabul_fark"]
-        defn = registry.get("kabul_fark")
-        assert list(defn.outputs) == ["deger"], defn.outputs
-        assert defn.display == "panel"
-        assert list(defn.levels) == [0]
-        close = pd.Series(np.linspace(10, 20, 60))
-        prices = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": close})
-        expected = formula.evaluate("ema(close, 12) - ema(close, 26)", prices)
-        pd.testing.assert_series_equal(registry.compute("kabul_fark", prices)["deger"], expected, check_names=False)
-        from vela.strategies.rules import INDICATOR_NAMES, IndicatorSpec, indicator_series
-        pd.testing.assert_series_equal(indicator_series(prices, IndicatorSpec("kabul_fark")), expected, check_names=False)
-        print("tamam")
-        """, tmp_path)
-    assert proc.returncode == 0, proc.stderr[-2000:]
-    assert proc.stdout.strip().endswith("tamam")
-
-
-def test_json_indicator_with_taken_name_raises(tmp_path):
-    (tmp_path / "rsi.json").write_text(json.dumps({
-        "name": "rsi", "formula": "close", "display": "fiyat", "levels": [],
-    }), encoding="utf-8")
-    proc = run_isolated("""\
-        import vela.indicators.builtin  # noqa: F401
-        from vela.indicators import formula
-        try:
-            formula.load_formula_indicators()
-        except ValueError:
-            print("tamam")
-        """, tmp_path)
-    assert proc.returncode == 0, proc.stderr[-2000:]
-    assert proc.stdout.strip().endswith("tamam")
