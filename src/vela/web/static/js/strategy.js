@@ -643,7 +643,7 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupMenus();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
   setupSweep({ getCode: () => $('strateji-kodu').value, getCost: costBps, getSymbol });
-  setupStrategyBuilder({ writeCode }); // G-129
+  setupStrategyBuilder({ writeCode, runTest }); // G-129, G-200
   setupStatusTab({ getCode: () => $('strateji-kodu').value, onOpenSymbol }); // G-130
   setupStrategyCompare({ // G-131 (toplu) ve 07.12 (seçili sembolde)
     getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol, getSymbol,
