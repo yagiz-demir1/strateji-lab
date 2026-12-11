@@ -1122,6 +1122,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Yağız (kart) "kırpma" işini seçti. Uygulamanın, iş akışlarının ve `.github` betiklerinin çağırmadığı fonksiyon ve modüller silindi; `tests/test_olu_kod.py` yenilerini yakalar.
 - **Neden:** böyle kod ekranda hiçbir şey yapmaz ama bakım ister, testleri uzatır ve ajanlara yanlış ipucu verir (ör. eski `validation/sweep.py` dururken yeni tarama `code_sweep.py`'de yazılmıştı).
 - **Kural:** yeni bir fonksiyon bir giriş noktasına bağlanmadan birleşmez. Bilerek bekletilen kod (geliştirilen nedensellik parçaları, `vela-veri`'deki iş akışının çalıştırdığı `data/nightly.py`) testteki `IZINLI` listesine nedeniyle yazılır; kullanılmaya başlayınca oradan çıkar (liste eskiyince test uyarır).
+## 2026-12-11 · İngilizce çeviri: kod Türkçe kalır, sözlük sayfayı çevirir (G-160)
+
+- **Karar:** Metinler kodda Türkçe kalır. English seçilince `js/i18n.js` sayfadaki metin düğümlerini ve ipuçlarını `static/i18n/en.json` sözlüğüyle değiştirir; sonradan yazılanları (sunucu mesajları dahil) MutationObserver yakalar. Değişkenli metinler `{}` kalıbıyla (`"Son kapanış: {}"` → `"Last close: {1}"`); aynı kelime yerine göre farklıysa `scoped` (CSS seçici). Dil değişince sayfa yeniden yüklenir.
+- **Neden:** ~1.800 metin 40 JS dosyasına ve sunucuya dağılmış; her birini `t('anahtar')`'a çevirmek her dosyayı değiştirir ve paralel işlerle sürekli çakışır. Bu yolla sayfa modülleri değişmeden kalır, Türkçede hiçbir şey değişmez (çeviri sadece English'te çalışır).
+- **Kural:** `translate="no"` olan öğeler (şirket adları, haber başlıkları gibi veriler) ve kod kutuları çevrilmez. Tuvale (canvas) yazılan metin sayfa çevirisine girmez: orada `t()` çağrılır. Ekrandaki metni Türkçe bir sabitle karşılaştıran kod yazılmaz (İngilizcede metin değişmiştir). index.html'ye eklenen her metin sözlüğe de eklenir (`tests/test_ceviri.py` denetler).
+
 
 
 ## 2026-12-11 · İleri test karnesi: 3 aydan önce hüküm yok, çoklu satır düzeltmesi (G-171)
