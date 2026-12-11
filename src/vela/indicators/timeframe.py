@@ -21,7 +21,8 @@ TIMEFRAME_NAMES = {"1w": "haftalık", "1mo": "aylık"}
 # Strateji kodundaki adlar: g.haftalik.sma(20), f.aylik.close
 CODE_NAMES = {"1w": "haftalik", "1mo": "aylik"}
 _ORDER = ["1h", "2h", "4h", "1d", "1w", "1mo"]
-_AGGREGATION = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}
+_AGGREGATION = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum",
+                "raw_close": "last"}  # düzeltilmemiş kapanış (11.12): f.haftalik.raw_close
 
 
 def is_higher(source: str, chart: str) -> bool:

@@ -300,6 +300,24 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/app.js,js/guide.js}`, `tests/tarayici/{conftest.py,sayfa.py,ekran_goruntusu.py,test_ayarlar.py,test_ilk_acilis_rehberi.py}`
 
 **Kapsam dışı:** Örnek veriyle otomatik test çalıştırma; İngilizce metin (G-160 çevirisiyle gelir).
+## [x] G-186: Yedekleme: kullanıcı verisi tek dosyaya yedeklenir ve geri yüklenir (Yağız 11.12, beta hazırlığı)
+
+**Yapan:** Claude. Ajan bu görevi almaz. Önce G-185 bitmeli (Ayarlar düğmeleri ve klasör açma onu kullanır).
+
+**Hedef:** Kullanıcı bilgisayar değiştirince ya da veri bozulunca stratejilerini, kağıt işlemlerini, alarmlarını ve ayarlarını kaybetmesin.
+
+**Bitme şartı (test):** (`tests/test_backup.py`, `tests/tarayici/test_ayarlar.py`)
+- Yedek (.zip) stratejiler, göstergeler, kağıt işlem, nedensellik kaydı, alarmlar, çizimler, izleme listeleri, ileri test günlüğü, deneme veritabanı ve `vela.*` arayüz ayarlarını içerir; anahtarlar ve kilit dosyaları girmez
+- Geri yükleme yedekteki hâli koyar (sonradan eklenen strateji silinir, veritabanı eski satır sayısına döner); yedekte olmayan parça değişmez
+- Geri yüklemeden önce şimdiki durum `…-geri-yukleme-oncesi.zip` olarak yedeklenir
+- Manifest yok, başka uygulama, yeni biçim, `..`/mutlak yol, bilinmeyen dosya, bozuk zip, klasör dışı ad: reddedilir, hiçbir şey değişmez
+- API: liste, yedek al, geri yükle, dosyadan ekle (geçersiz dosya kaydedilmez), klasörü aç; yazanlar sadece kendi sayfadan
+- Ayarlar → Yedekleme: yedek al → strateji sil + ayar değiştir → geri yükle (onaylı) → ikisi de geri gelir
+
+**Dokunulacak dosyalar:** `src/vela/web/backup.py`, `src/vela/web/app.py` (kayıt), `src/vela/web/static/{index.html,css/app.css,js/settings.js,js/api.js}`, `tests/helpers.py`, testler
+
+**Kapsam dışı:** Fiyat verisinin yedeği, API anahtarlarının yedeği, zamanlanmış otomatik yedek, buluta yedek.
+
 ## [x] G-185: Hata kaydı: çökme ve hatalar bu bilgisayarda kaydedilir (Yağız 11.12, beta hazırlığı)
 
 **Yapan:** Claude. Ajan bu görevi almaz.
@@ -475,6 +493,21 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 **Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,js/theme.js,js/settings.js,js/app.js,js/strategy.js,js/strategy-portfolio.js,js/research.js}`, testler
 
 **Kapsam dışı:** Mum ve gösterge renkleri (iki temada da aynı), çizim renkleri.
+
+## [x] G-170: Düzeltilmemiş (ham) kapanış: seviye kuralları geçmişte doğru ölçülsün (Yağız 11.12, altyapı taraması)
+
+**Hedef:** Strateji kodu o gün işlem gören fiyatı görebilsin (`f.raw_close`): "fiyat 100 TL'yi geçerse" gibi kurallar eski yıllarda da ekrandaki fiyata baksın. Getiri ve göstergeler düzeltilmiş fiyatla kalır.
+
+**Bitme şartı (test):** (`tests/test_raw_prices.py`, `.github/kontrol/test_sembol_kontrol.py`)
+- Yahoo `auto_adjust=False` tablosundan düzeltilmiş OHLC eski hesapla aynı; `raw_close` = Close × sonraki bölünmelerin çarpımı
+- `raw_close`'u olmayan eski önbellek bir kez baştan iner; ham fiyat vermeyen kaynakta sütun eklenmez (eski biçim)
+- Depo, haftalık/aylık mumlar ve birim kırılması düzeltmesi `raw_close`'u taşır
+- `f.raw_close` seviye kuralında ham fiyatı kullanır; yoksa düzeltilmiş kapanış; grafik JSON'u değişmez
+- Gerçek veri: AAPL 2020-08-28 ve NVDA 2024-06-07'de ham/düzeltilmiş ≥ bölünme oranı (sembol kontrolü iş akışı)
+
+**Dokunulacak dosyalar:** `src/vela/data/{loader.py,store.py,quality.py}`, `src/vela/strategies/python_strategy.py`, `src/vela/web/app.py` (`clean_candles`), `src/vela/research/gemini.py`, `src/vela/web/static/js/strategy.js`, `.github/kontrol/sembol_kontrol.py`, testler
+
+**Kapsam dışı:** Gece veri tablosu (`nightly.py`), saatlik veri, grafikte ham fiyat gösterimi, tavan/taban kuralının ham fiyatla hesaplanması.
 
 ## [x] G-169: BIST tavan/taban kuralı (Yağız 11.12, altyapı taraması)
 
