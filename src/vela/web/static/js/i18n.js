@@ -71,6 +71,20 @@ export function loadDictionary(dictionary) {
   cache.clear();
 }
 
+// Türkçe yazılmış sayı: "%44,8", "−%4,6", "0,337", "1.234,5". Ondalık virgülü 3 haneli ve tam kısmı 0 değilse
+// ("1,234") İngilizce binlik olabilir: dokunulmaz. Sadece kalıbın değişken parçalarına uygulanır (sözlükten geçen
+// Türkçe metin); arayüzün kendi biçimlediği sayılar zaten seçili dildedir.
+const TURKISH_NUMBER = /(?<![\w.,%])([-+−]?)(%?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(?![\w,%]|\.\d)/gu;
+
+export function englishNumbers(text) {
+  return text.replace(TURKISH_NUMBER, (whole, sign, percent, integer, fraction) => {
+    const english = fraction !== undefined && (fraction.length !== 3 || /^0+$/.test(integer));
+    if (!percent && !english) return whole;
+    const digits = integer.replace(/\./g, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return `${sign}${digits}${fraction !== undefined ? `.${fraction}` : ''}${percent ? '%' : ''}`;
+  });
+}
+
 /**
  * Metni seçili dile çevirir; Türkçede ya da sözlükte yoksa olduğu gibi döner.
  * `maps`: öğeye uyan `scoped` sözlükleri (önce bunlara bakılır, kalıbın değişken parçaları dahil).
@@ -92,7 +106,7 @@ export function t(text, depth = 0, maps = []) {
       if (pattern.needle && !key.includes(pattern.needle)) continue;
       const match = pattern.regex.exec(key);
       if (!match) continue;
-      result = pattern.english.replace(/\{(\d+)\}/g, (_, n) => t(match[Number(n)] ?? '', depth + 1, maps));
+      result = pattern.english.replace(/\{(\d+)\}/g, (_, n) => englishNumbers(t(match[Number(n)] ?? '', depth + 1, maps)));
       break;
     }
   }

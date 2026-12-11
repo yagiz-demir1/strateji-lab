@@ -5,7 +5,10 @@ zaman ve bellek sınırlarıyla ve kısıtlı içe aktarmalarla çalıştırır.
 """
 
 import ast
+import atexit
 import multiprocessing
+import os
+import threading
 from typing import Any, Dict, Optional
 
 import pandas as pd
@@ -135,20 +138,154 @@ def run_strategy_code(
     }
 
 
-def _run_in_subprocess(target, args: tuple, timeout: float) -> dict:
-    """`target(conn, *args)`'ı `spawn` bağlamıyla ayrı süreçte çalıştırır ve gönderdiği mesajı döndürür.
+# --- Hazır bekleyen süreç (11.12, G-182) ------------------------------------------------------------------------
+# Her çalıştırma yeni bir süreçte olur (kullanıcı kodu yalıtılır, bellek sınırı o sürece konur, iş bitince süreç
+# kapanır). Yeni sürecin açılması ve pandas/numpy/göstergelerin yüklenmesi her denemede ~0,4 sn (Linux) – ~0,8 sn
+# (Yağız'ın bilgisayarı) sürüyordu. Artık bir sonraki süreç önceden açılıp bu yüklemeyi yapar ve iş bekler; iş
+# gelince hemen başlar, onun yerine yenisi açılır. Süreç yine tek kullanımlık: bir kullanıcının kodu bir sonrakinin
+# sürecinde çalışmaz.
 
-    Zaman sınırında süreç öldürülür; süreç mesaj göndermeden kapanırsa çıkış koduyla ValueError.
-    """
+STANDBY_ENV = "VELA_HAZIR_SUREC"  # "0": hazır süreç kullanılmaz (her çalıştırma yeni süreç açar)
+_standby_lock = threading.Lock()
+_standby: Optional[tuple] = None  # (süreç, bağlantı, açıldığı andaki ortam: değişkenler, klasör, sys.path)
+last_pid: Optional[int] = None  # son işi çalıştıran sürecin kimliği (hazır süreç kullanıldı mı: tanı ve test)
+
+
+def _context_snapshot() -> tuple:
+    """Alt sürecin aldığı ortam: bunlar değişirse bekleyen süreç eskimiş sayılır."""
+    import sys
+
+    return dict(os.environ), os.getcwd(), list(sys.path)
+
+
+def _preload() -> None:
+    """Her işte gereken modüller: hazır süreç bunları iş gelmeden yükler."""
+    import numpy  # noqa: F401
+    import pandas  # noqa: F401
+    import vela.indicators.builtin  # noqa: F401
+    import vela.indicators.custom  # noqa: F401
+    import vela.strategies.python_strategy  # noqa: F401
+
+
+def _standby_main(conn) -> None:
+    """Hazır süreç: modülleri yükler, tek bir iş (`(fonksiyon adı, argümanlar)`) bekler, onu çalıştırıp kapanır."""
+    import signal
+
+    try:  # konsolda Ctrl+C'yi ana süreç karşılar; bekleyen süreç iz basmasın (ana süreç kapanınca o da kapanır)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+    except (ValueError, OSError):
+        pass
+    try:
+        _preload()
+    except BaseException:
+        pass  # iş fonksiyonu modülleri yine içe aktarır; hata orada kullanıcıya gider
+    try:
+        job = conn.recv()
+    except (EOFError, OSError):
+        return  # ana süreç kapandı ya da hazır süreci bıraktı
+    name, args = job
+    target = _JOBS.get(name)
+    if target is None:
+        conn.send({"ok": False, "error": f"Bilinmeyen iş: {name}", "is_memory": False})
+        conn.close()
+        return
+    target(conn, *args)
+
+
+def _start_standby():
     ctx = multiprocessing.get_context("spawn")
     parent_conn, child_conn = ctx.Pipe()
-    process = ctx.Process(target=target, args=(child_conn, *args))
-
-    msg = None
-    timed_out = False
+    process = ctx.Process(target=_standby_main, args=(child_conn,), daemon=True)
     process.start()
     child_conn.close()
+    return process, parent_conn, _context_snapshot()
 
+
+def _discard(entry) -> None:
+    process, conn, _ = entry
+    if process.is_alive():
+        process.kill()  # önce öldür: bağlantı önce kapanırsa süreç "iş yok" deyip kendisi çıkar
+    try:
+        conn.close()
+    except OSError:
+        pass
+    process.join(timeout=2.0)
+
+
+def _standby_enabled() -> bool:
+    return os.environ.get(STANDBY_ENV, "1") != "0"
+
+
+def _take_standby():
+    """Hazır süreci alır. Hazır süreç yoksa ya da kullanılamıyorsa None (yeni süreç açılır).
+
+    Ortam (değişkenler, çalışma klasörü, sys.path) hazır süreç açıldıktan sonra değiştiyse (ör. testlerde klasör
+    yolları) o süreç bırakılır: çalıştırma her zaman o anki ortamla olur.
+    """
+    global _standby
+    if not _standby_enabled():
+        stop_standby()
+        return None
+    with _standby_lock:
+        entry, _standby = _standby, None
+    if entry is not None and (not entry[0].is_alive() or entry[2] != _context_snapshot()):
+        _discard(entry)
+        entry = None
+    return entry
+
+
+def _refill_standby() -> None:
+    """Bir sonraki iş için hazır süreç açar (iş bittikten sonra: işle aynı anda işlemci için yarışmasın)."""
+    global _standby
+    if not _standby_enabled():
+        return
+    with _standby_lock:
+        if _standby is not None:
+            return
+        try:
+            _standby = _start_standby()
+        except Exception:
+            _standby = None
+
+
+def stop_standby() -> None:
+    """Bekleyen hazır süreci kapatır (program kapanırken)."""
+    global _standby
+    with _standby_lock:
+        entry, _standby = _standby, None
+    if entry is not None:
+        _discard(entry)
+
+
+atexit.register(stop_standby)
+
+
+def _run_in_subprocess(target, args: tuple, timeout: float) -> dict:
+    """`target(conn, *args)`'ı ayrı süreçte çalıştırır ve gönderdiği mesajı döndürür.
+
+    Süreç önceden açılmış hazır süreçtir (yoksa `spawn` ile yeni açılır). Zaman sınırında süreç öldürülür; süreç
+    mesaj göndermeden kapanırsa çıkış koduyla ValueError.
+    """
+    use_standby = target.__name__ in _JOBS
+    entry = _take_standby() if use_standby else None
+    if entry is not None:
+        process, parent_conn, _ = entry
+        try:
+            parent_conn.send((target.__name__, args))
+        except (OSError, ValueError):  # hazır süreç bu arada kapanmış: yeni süreçle devam
+            _discard(entry)
+            entry = None
+    if entry is None:
+        ctx = multiprocessing.get_context("spawn")
+        parent_conn, child_conn = ctx.Pipe()
+        process = ctx.Process(target=target, args=(child_conn, *args))
+        process.start()
+        child_conn.close()
+
+    global last_pid
+    last_pid = process.pid
+    msg = None
+    timed_out = False
     try:
         if parent_conn.poll(timeout):
             try:
@@ -164,6 +301,8 @@ def _run_in_subprocess(target, args: tuple, timeout: float) -> dict:
         if process.is_alive():
             process.kill()
         process.join(timeout=2.0)
+        if use_standby:
+            _refill_standby()
 
     if timed_out:
         raise ValueError(f"Strateji {timeout} saniyede bitmedi (zaman sınırı).")
@@ -391,3 +530,7 @@ def run_indicator_code(
     if not msg.get("ok"):
         raise ValueError(msg.get("error", "Bilinmeyen gösterge hatası"))
     return {key: msg[key] for key in ("name", "panel", "levels", "params", "param_specs", "values", "lookahead")}
+
+
+# Hazır sürecin çalıştırabileceği işler (adla gönderilir; süreç kendi modülünden bulur).
+_JOBS = {job.__name__: job for job in (_worker, _worker_many, _worker_grid, _worker_indicator)}

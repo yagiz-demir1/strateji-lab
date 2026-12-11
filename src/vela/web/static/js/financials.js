@@ -1,6 +1,8 @@
 /**
  * Finansal tablolar için sayı ve birim biçimlendirme yardımcıları (G-089).
  */
+import { locale } from './i18n.js';
+import { withPercent } from './format.js';
 
 const CURRENCY_SYMBOLS = {
   TRY: '₺',
@@ -40,7 +42,7 @@ export function formatAmount(value, currency) {
   if (Math.abs(precision) >= 1000 && divisor < 1e12) {
     return formatAmount(Math.sign(value) * 1000 * divisor, currency);
   }
-  const formatted = precision.toLocaleString('tr-TR');
+  const formatted = precision.toLocaleString(locale());
   
   const symbol = CURRENCY_SYMBOLS[currency] || currency;
   const suffix = magnitude ? ` ${magnitude}` : '';
@@ -56,16 +58,16 @@ export function formatRatio(value, kind) {
   if (kind === 'yuzde') {
     const num = value * 100;
     // Tek ondalık basamak (ör. %14,2)
-    const formatted = num.toLocaleString('tr-TR', {
+    const formatted = num.toLocaleString(locale(), {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1
     });
-    return `%${formatted}`;
+    return withPercent(formatted);
   }
   
   if (kind === 'kat') {
     // En fazla 2 ondalık basamak, sondaki sıfırlar yazılmaz.
-    const formatted = value.toLocaleString('tr-TR', {
+    const formatted = value.toLocaleString(locale(), {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2
     });
@@ -109,7 +111,7 @@ export function formatInUnit(value, divisor) {
   
   const num = value / divisor;
   // Binlik nokta, en fazla 1 ondalık basamak, sondaki sıfırlar yazılmaz.
-  return num.toLocaleString('tr-TR', {
+  return num.toLocaleString(locale(), {
     minimumFractionDigits: 0,
     maximumFractionDigits: 1
   });

@@ -5,6 +5,7 @@ import { fetchUniverses, runScan } from './api.js';
 import { bindPageButton, showPage } from './pages.js';
 import { isMissing, percent, tone } from './format.js';
 import { $, element } from './dom.js';
+import { locale } from './i18n.js';
 
 const EXAMPLES = [
   ['200 günlük ortalamanın üstünde', 'close > sma(close, 200)'],
@@ -15,9 +16,9 @@ const EXAMPLES = [
   ['20 günün zirvesi', 'close >= highest(high, 20)'],
 ];
 
-const priceFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const decimalFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+const priceFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const decimalFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const dateFormat = new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
 
 let openSymbol = () => {};

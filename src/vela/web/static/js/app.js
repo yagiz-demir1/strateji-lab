@@ -45,6 +45,7 @@ import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
 import { chartTheme, themedChart } from './theme.js';
+import { locale } from './i18n.js';
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
@@ -64,7 +65,7 @@ const chart = themedChart(createChart($('grafik'), {
   rightPriceScale: { ...chartTheme().rightPriceScale, scaleMargins: { top: 0.12, bottom: 0.22 } },
   timeScale: { ...chartTheme().timeScale, rightOffset: 6 },
   crosshair: { mode: CrosshairMode.Normal },
-  localization: { locale: 'tr-TR' },
+  localization: { locale: locale() },
 }));
 
 const candleSeries = chart.addSeries(CandlestickSeries, {

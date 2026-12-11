@@ -3,7 +3,7 @@
 // "Toplu test et" aynı seçimi kullanır. Hepsi boşsa stratejinin pozisyonları aynen kullanılır.
 
 import { $, statRow } from './dom.js';
-import { percent, decimal, tone, isoDay } from './format.js';
+import { percent, decimal, tone, isoDay, withPercent } from './format.js';
 
 const KEY = 'vela.risk';
 const LIMITS = { risk_pct: 100, stop_pct: 99, stop_atr: 50, max_drawdown_pct: 99 };
@@ -42,7 +42,7 @@ export function riskLabel(value = current) {
 export function riskRow(risk) {
   const items = [
     ['Zarar kesle çıkış', `${risk.stops}${risk.trades ? ` / ${risk.trades}` : ''}`],
-    ['Ort. boyut', risk.avg_size === null ? '–' : `%${Math.round(risk.avg_size * 100)}`],
+    ['Ort. boyut', risk.avg_size === null ? '–' : withPercent(Math.round(risk.avg_size * 100))],
   ];
   if (risk.halted) items.push(['İşlem durdu', isoDay(risk.halted), 'asagi']);
   if (risk.without) {

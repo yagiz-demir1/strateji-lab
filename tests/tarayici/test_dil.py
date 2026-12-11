@@ -4,6 +4,8 @@ Metinler kodda Türkçe kalır; `js/i18n.js` sayfadaki yazıları `static/i18n/e
 Şirket adları ve kullanıcının yazdığı kod çevrilmez.
 """
 
+import re
+
 LANGUAGE_KEY = "vela.dil"
 TURKISH_LETTERS = "çğıöşüÇĞİÖŞÜ"
 
@@ -344,4 +346,38 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.wait_for_selector("#nd-karne table tbody tr")
     assert "Your chains" in app.page.inner_text("#nd-karne")
     assert turkish_leftovers(app) == []
+    assert app.problems == []
+
+
+# --- G-160d: İngilizce sayı ve tarih biçimi --------------------------------------------------------------------------------
+
+
+def test_english_number_format_in_legend_and_results(app):
+    open_in(app, "en")
+    close = app.page.eval_on_selector_all("#mum-bilgisi span", "es => es.map(e => e.innerText)")
+    values = [text for text in close if re.fullmatch(r"[\d,]+\.\d{2}", text)]
+    assert len(values) == 4  # O H L C: 1,234.50 biçimi
+    change = app.page.inner_text("#mum-bilgisi .degisim")
+    assert re.fullmatch(r"\s*[+-][\d,]+\.\d{2} \([+-][\d,]+\.\d{2}%\)", change)
+    assert re.search(r"Volume [\d.]+ [KMB]$", app.page.inner_text("#mum-bilgisi .ikinci"))
+    run_strategy_test(app)
+    cards = app.page.inner_text("#strateji-ozet")
+    assert re.search(r"[+-]?\d+\.\d%", cards) and not re.search(r"%\d", cards)
+    assert app.problems == []
+
+
+def test_turkish_number_format_is_unchanged(app):
+    app.open()
+    change = app.page.inner_text("#mum-bilgisi .degisim")
+    assert re.fullmatch(r"\s*[+-][\d.]+,\d{2} \([+-]%[\d.]+,\d{2}\)", change)
+    assert re.search(r"Hacim [\d,]+ (Mr|Mn|B)$", app.page.inner_text("#mum-bilgisi .ikinci"))
+    assert app.problems == []
+
+
+def test_english_numbers_inside_server_text_are_converted(app):
+    open_in(app, "en")
+    app.page.evaluate("() => { document.getElementById('durum').textContent = 'Fark testi p = 0,337. İki oran testi, kümelenme düzeltmeli (doğrudan yol olasılığı, önce / sonra; önceki dönem zincir süresi kadar erken biter). Tarih veriye bakılarak seçildiyse p-değeri iyimserdir.'; }")
+    app.page.wait_for_function("() => document.getElementById('durum').textContent.startsWith('Difference test p = 0.337.')")
+    app.page.evaluate("() => { document.getElementById('durum').textContent = 'Mumların %12,5\\'i düz (açılış = yüksek = düşük = kapanış): veri seyrek ya da bayat olabilir.'; }")
+    app.page.wait_for_function("() => document.getElementById('durum').textContent.startsWith('12.5% of bars are flat')")
     assert app.problems == []

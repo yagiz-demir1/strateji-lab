@@ -4,9 +4,12 @@ Arayüz metinleri kodda Türkçe kalır; English seçilince `js/i18n.js` sayfada
 Burada: index.html'deki her görünen metnin ve ipucunun sözlükte karşılığı var mı, sözlük düzgün mü.
 """
 
+import ast
+import itertools
 import json
 import re
 from html.parser import HTMLParser
+from pathlib import Path
 
 from vela.web.app import STATIC_DIR
 
@@ -118,3 +121,48 @@ def test_default_language_is_one_setting_shared_with_index_html():
     assert default == "tr"
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert f"(localStorage.getItem('vela.dil') || '{default}') === 'en'" in html
+
+
+# --- G-160d: sunucunun kullanıcıya dönen hata mesajları -----------------------------------------------------------------
+
+WEB_DIR = Path(STATIC_DIR).parent
+
+
+def _message_key(node) -> str | None:
+    """HTTPException mesajının sözlük biçimi: f-string'in değişken parçaları "{}"."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return "".join(part.value if isinstance(part, ast.Constant) else "{}" for part in node.values)
+    return None
+
+
+def _server_messages() -> list[tuple[str, int, str]]:
+    found = []
+    for path in sorted(WEB_DIR.glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "HTTPException":
+                values = list(node.args[1:]) + [k.value for k in node.keywords if k.arg == "detail"]
+                for value in values:
+                    key = _message_key(value)
+                    if key and re.search(r"[^\W\d_]{3}", key):
+                        found.append((path.name, node.lineno, normalize(key)))
+    return found
+
+
+def _in_dictionary(key: str, dictionary: dict) -> bool:
+    known = set(dictionary["exact"]) | set(dictionary["patterns"])
+    parts = key.split("{}")
+    for slots in itertools.product(["{}", "{n}"], repeat=len(parts) - 1):
+        candidate = parts[0] + "".join(slot + part for slot, part in zip(slots, parts[1:]))
+        if candidate in known:
+            return True
+    return False
+
+
+def test_server_error_messages_have_translations():
+    dictionary = json.loads(DICTIONARY.read_text(encoding="utf-8"))
+    messages = _server_messages()
+    assert len(messages) > 50  # denetim gerçekten mesaj buluyor
+    missing = [f"{name}:{line} {key}" for name, line, key in messages if not _in_dictionary(key, dictionary)]
+    assert missing == []

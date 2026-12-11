@@ -8,6 +8,7 @@ import {
 import { $, confirmFirst } from './dom.js';
 import { state } from './state.js';
 import { addIndicator, reloadIndicatorDefs, setCustomEditorOpener } from './indicator-panel.js';
+import { locale } from './i18n.js';
 
 const TEMPLATE = `@gosterge(ad="Yumuşak RSI", parametreler={"n": 14, "yumusatma": 3}, panel="alt", seviyeler=[30, 70])
 def yumusak_rsi(f, g, p):
@@ -58,7 +59,7 @@ async function openSaved(file) {
 }
 
 function number(value) {
-  return value === null || value === undefined ? '–' : value.toLocaleString('tr-TR', { maximumFractionDigits: 4 });
+  return value === null || value === undefined ? '–' : value.toLocaleString(locale(), { maximumFractionDigits: 4 });
 }
 
 async function tryCode() {
