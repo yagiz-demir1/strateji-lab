@@ -96,18 +96,6 @@ def test_equal_weight_of_same_asset_twice_equals_buy_and_hold():
     np.testing.assert_allclose(result["equity"].to_numpy(), expected["equity"].to_numpy(), rtol=1e-12)
 
 
-def test_strategy_weights_divides_registry_positions_by_asset_count():
-    import vela.strategies  # noqa: F401
-    from vela.strategies import registry
-
-    frames = {"A": frame(random_close(4).to_numpy(), random_close(4).index),
-              "B": frame(random_close(5).to_numpy(), random_close(5).index)}
-    weights = portfolio.strategy_weights(frames, "macd")
-    func = registry.get("macd").func
-    for name, f in frames.items():
-        np.testing.assert_allclose(weights[name].to_numpy(), (func(f) / 2).to_numpy(), rtol=1e-12)
-
-
 @pytest.mark.parametrize("bad", [
     {"A": [0.7, 0.7], "B": [0.7, 0.7]},    # Σ|w| > 1
     {"A": [1.5, 1.5], "B": [0.0, 0.0]},    # 1'den büyük

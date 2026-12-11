@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
-from vela.data.symbols import get_symbol
+from vela.data.symbols import display_name
 from vela.results.status import position_status, summarize
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
@@ -28,12 +28,6 @@ class StrategyStatus(BaseModel):
     universe: str
     params: dict | None = None
 
-
-def _display_name(symbol: str) -> str:
-    try:
-        return str(get_symbol(symbol)["name"])
-    except KeyError:
-        return symbol
 
 
 def register_status_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
@@ -74,7 +68,7 @@ def register_status_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         errors.update(result.get("errors") or {})
         rows = []
         for symbol in symbols:
-            row = {"symbol": symbol, "name": _display_name(symbol), "status": None}
+            row = {"symbol": symbol, "name": display_name(symbol), "status": None}
             positions = result["positions"].get(symbol)
             if positions is None:
                 row["error"] = errors.get(symbol, "Strateji bu sembolde çalışmadı.")
