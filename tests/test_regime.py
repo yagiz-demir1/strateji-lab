@@ -99,3 +99,97 @@ def test_breakdown_lists_all_three_regimes_in_order_even_if_missing():
     rows = regime_breakdown(equity, equity, regimes, pd.Series(1, index=index))
     assert [row["regime"] for row in rows] == [UP, DOWN, FLAT]
     assert rows[1]["days"] == 0 and rows[1]["strategy_return"] is None
+
+
+# G-330 (Yağız 11.12): rejim tablosunda yıllık getiri, en büyük düşüş, "yetersiz" etiketi, şans testi ve
+# oynaklık ekseni.
+
+from vela.metrics.regime import (  # noqa: E402
+    HIGH_VOL, LOW_VOL, MIN_DAYS, VOL_ORDER, excess_p_value, volatility_regime,
+)
+
+
+def _breakdown_case(up_days: int, down_days: int, strategy_daily: float, benchmark_daily: float, seed: int = 1):
+    """Getirisi yükselişe yazılan up_days gün, sonra düşüşe yazılan down_days gün; getiriler gürültülü sabit."""
+    n = up_days + down_days + 1
+    index = pd.bdate_range("2021-01-01", periods=n)
+    rng = np.random.default_rng(seed)
+    noise = rng.normal(0, 0.01, n)
+    strategy = pd.Series(np.cumprod(1 + strategy_daily + noise), index=index)
+    benchmark = pd.Series(np.cumprod(1 + benchmark_daily + noise), index=index)
+    regimes = pd.Series([UP] * up_days + [DOWN] * (down_days + 1), index=index, dtype=object)
+    return strategy, benchmark, regimes, pd.Series(1, index=index)
+
+
+def test_breakdown_annualizes_and_marks_short_regimes_insufficient():
+    equity, benchmark, regimes, positions = _breakdown_case(200, 22, 0.001, 0.0)
+    rows = {row["regime"]: row for row in regime_breakdown(equity, benchmark, regimes, positions)}
+    assert MIN_DAYS == 63
+    up, down = rows[UP], rows[DOWN]
+    assert up["days"] == 200 and up["enough"] is True
+    assert up["annual_strategy"] == pytest.approx((1 + up["strategy_return"]) ** (252 / 200) - 1)
+    assert up["annual_benchmark"] == pytest.approx((1 + up["benchmark_return"]) ** (252 / 200) - 1)
+    assert down["days"] == 22 and down["enough"] is False
+    # Az günlü rejimde yıllık getiri ve şans testi yok (22 günü yıllığa çevirmek yanıltır).
+    assert down["annual_strategy"] is None and down["p_value"] is None and down["significant"] is None
+    assert rows[FLAT]["enough"] is False and rows[FLAT]["max_drawdown"] is None
+
+
+def test_breakdown_max_drawdown_uses_only_regime_days():
+    index = pd.bdate_range("2021-01-01", periods=6)
+    regimes = pd.Series([UP, UP, DOWN, DOWN, UP, UP], index=index, dtype=object)
+    # Yükseliş günlerinin getirileri: +%10, −%50 (gün 2'nin rejimi önceki kapanışta UP), sonra +%20, …
+    equity = pd.Series([1.0, 1.1, 0.55, 0.55, 0.55, 0.66], index=index)
+    rows = {row["regime"]: row for row in regime_breakdown(equity, equity, regimes, pd.Series(1, index=index))}
+    # UP günleri: 1→1.1 (+10%), 1.1→0.55 (−50%), 0.55→0.66 (+20%, gün 5 UP) → zincir 1.1, 0.55, 0.66 → düşüş −50%
+    assert rows[UP]["max_drawdown"] == pytest.approx(-0.5)
+    assert rows[DOWN]["max_drawdown"] == pytest.approx(0.0)
+
+
+def test_excess_p_value_detects_clear_edge_and_not_noise():
+    rng = np.random.default_rng(3)
+    noise = rng.normal(0, 0.01, 500)
+    assert excess_p_value(noise + 0.005) < 0.01  # günde +%0,5 fark, 500 gün: şansla açıklanamaz
+    assert excess_p_value(rng.normal(0, 0.01, 500)) > 0.05
+    assert excess_p_value(np.zeros(100)) == 1.0  # strateji = al-tut
+    assert excess_p_value(np.full(10, 0.01)) is None  # az gün
+    # Sabit tohum: aynı girdi aynı p.
+    assert excess_p_value(noise) == excess_p_value(noise)
+
+
+def test_breakdown_significance_is_bonferroni_corrected():
+    equity, benchmark, regimes, positions = _breakdown_case(300, 300, 0.004, 0.0)
+    rows = {row["regime"]: row for row in regime_breakdown(equity, benchmark, regimes, positions)}
+    assert rows[UP]["p_value"] < 0.01 and rows[UP]["significant"] is True
+    # İki rejimde test var: düzeltilmiş eşik 0,05 / 2.
+    assert rows[DOWN]["p_value"] < 0.025 and rows[DOWN]["significant"] is True
+    flat_equity, flat_bench, flat_regimes, flat_pos = _breakdown_case(300, 300, 0.0, 0.0)
+    flat_rows = regime_breakdown(flat_equity, flat_bench, flat_regimes, flat_pos)
+    assert all(row["significant"] in (False, None) for row in flat_rows)
+
+
+def test_volatility_regime_splits_calm_and_wild_periods_without_lookahead():
+    rng = np.random.default_rng(0)
+    n = 700
+    daily = np.where(np.arange(n) < 450, rng.normal(0, 0.005, n), rng.normal(0, 0.03, n))
+    close = pd.Series(100 * np.exp(np.cumsum(daily)), index=pd.bdate_range("2020-01-01", periods=n))
+    regimes = volatility_regime(close)
+    # 20 günlük oynaklık + 252 günlük ortanca: 271 gün rejimsiz.
+    assert regimes.iloc[:271].isna().all()
+    assert regimes.iloc[300:440].isin([LOW_VOL, HIGH_VOL]).all()
+    assert (regimes.iloc[480:600] == HIGH_VOL).all()
+    assert set(VOL_ORDER) == {HIGH_VOL, LOW_VOL}
+    changed = close.copy()
+    changed.iloc[500:] *= 0.2
+    pd.testing.assert_series_equal(regimes.iloc[:500], volatility_regime(changed).iloc[:500])
+
+
+def test_breakdown_accepts_volatility_axis():
+    rng = np.random.default_rng(0)
+    n = 700
+    close = pd.Series(100 * np.exp(np.cumsum(rng.normal(0, 0.01, n))), index=pd.bdate_range("2020-01-01", periods=n))
+    regimes = volatility_regime(close)
+    rows = regime_breakdown(close, close, regimes, pd.Series(1, index=close.index), order=VOL_ORDER)
+    assert [row["regime"] for row in rows] == list(VOL_ORDER)
+    assert [row["name"] for row in rows] == ["Yüksek", "Düşük"]
+    assert sum(row["days"] for row in rows) == int(regimes.shift(1).iloc[1:].notna().sum())

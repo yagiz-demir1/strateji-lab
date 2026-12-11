@@ -1201,3 +1201,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Mum boyu her mumda o ana kadarki en kısa aralıktan bulunur (sadece geçmiş; hafta sonu/tatil etkilemez). Gün içi grafikte günlük mum sayısı, verinin ilk (çoğu zaman yarım) günü hariç biten günlerin medyanıdır. Neden: bütün serinin medyanı yarım kalan son günle geçmiş değerleri değiştiriyordu (geleceğe bakma).
 - Bilinen sınır: veri cuma akşamı tek saatlik mumla başlarsa ilk mumlar günlük sanılır; VWAP verinin ilk pazartesisinde bir kez gün ortasında sıfırlanabilir. Sonrası etkilenmez.
 - Pivot: istenen dönem mumdan kısaysa mumun kendi dönemi kullanılır (aylık grafikte haftalık pivot = önceki ayın pivotu). VWAP: dönem mumdan uzun olmalı, değilse bir üst dönem (günlük grafikte "gün" seçilirse hafta, aylıkta yıl). Neden: aksi halde pivot hiç çizilmiyor, VWAP tipik fiyata eşit kalıyordu; kullanıcı hata görmüyordu.
+
+## 2026-12-11 · Rejim sonucu: yeterlilik eşiği, şans testi ve oynaklık ekseni (G-330)
+
+- **Yeterlilik:** rejimde 63 getiri gününden azsa (≈3 ay, ileri test karnesindeki "erken" eşiğiyle aynı) yıllık getiri ve şans testi gösterilmez, toplam getiri soluk yazılır. 22 günü yıllığa çevirmek uç sayılar üretir.
+- **Şans testi:** rejim günlerindeki günlük fark getirisinin (strateji − al-tut) ortalaması sıfırdan farklı mı; dairesel blok önyükleme (blok ≈ n^(1/3), 1000 çekiliş, sabit tohum), iki yönlü. Bir eksende birden çok rejim sınandığı için Bonferroni (p × testli rejim sayısı < 0,05). Sharpe farkı yerine ortalama fark: rejim günleri parça parça ve kısa, Sharpe tahmini oynak.
+- **Oynaklık ekseni:** 20 günlük günlük log getiri oynaklığı, kendi geçmiş 252 günlük ortancasının üstündeyse yüksek, değilse düşük; 5 gün onay (trend rejimiyle aynı). Ortanca sadece geçmişten; eşik veriye göre ayarlanmadı. Alternatifler: sabit oynaklık eşiği (varlıklar arasında taşınmaz), VIX (her piyasada yok).

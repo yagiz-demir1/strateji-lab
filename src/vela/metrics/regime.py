@@ -15,6 +15,7 @@ için gereken veri) rejimsizdir. Bir günün getirisi, bir önceki kapanışta b
 "stratejinin hangi rejimde kazandığı" sonucu gerçekte de bilinebilecek bilgiyle bulunur.
 """
 
+import numpy as np
 import pandas as pd
 
 UP = "yukselis"
@@ -28,10 +29,26 @@ SLOPE_DAYS = 20  # eğimin ölçüldüğü gün sayısı
 SLOPE_THRESHOLD = 0.01  # eğim eşiği: 20 günde %1
 CONFIRM_DAYS = 5  # rejim değişimi için art arda gün sayısı
 
+# G-330: oynaklık ekseni. Son 20 günün günlük getiri oynaklığı, kendi geçmiş 252 günlük ortancasının üstündeyse
+# yüksek, değilse düşük oynaklık (ortanca sadece geçmişten; eşik veriye göre ayarlanmadı).
+HIGH_VOL = "yuksek_oynaklik"
+LOW_VOL = "dusuk_oynaklik"
+VOL_ORDER = (HIGH_VOL, LOW_VOL)
+NAMES.update({HIGH_VOL: "Yüksek", LOW_VOL: "Düşük"})  # tablo başlığı "Oynaklığa göre"
+VOL_DAYS = 20
+VOL_LOOKBACK = 252
+
+# G-330: bir rejimde bundan az getiri günü varsa sonuç "yetersiz" (yaklaşık 3 ay; ileri test karnesiyle aynı).
+MIN_DAYS = 63
+BOOT_DRAWS = 1000
+ALPHA = 0.05
+
 # Ekranda ve raporda yöntemin kısa anlatımı.
 METHOD_TEXT = (f"Kapanış {WINDOW} günlük ortalamanın üstünde ve ortalama {SLOPE_DAYS} günde en az "
                f"%{SLOPE_THRESHOLD * 100:g} yükselmişse yükseliş; altında ve en az %{SLOPE_THRESHOLD * 100:g} "
                f"düşmüşse düşüş; diğer günler yatay. Rejim, yenisi {CONFIRM_DAYS} gün sürünce değişir.")
+VOL_METHOD_TEXT = (f"Son {VOL_DAYS} günlük getiri oynaklığı, geçmiş {VOL_LOOKBACK} günün ortancasının üstündeyse "
+                   f"yüksek, değilse düşük oynaklık. Rejim, yenisi {CONFIRM_DAYS} gün sürünce değişir.")
 
 
 def raw_regime(close: pd.Series, window: int = WINDOW, slope_days: int = SLOPE_DAYS,
@@ -76,6 +93,52 @@ def market_regime(close: pd.Series) -> pd.Series:
     return confirmed(raw_regime(close.astype(float)))
 
 
+def volatility_regime(close: pd.Series) -> pd.Series:
+    """Her günün onaylı oynaklık rejimi (HIGH_VOL, LOW_VOL ya da None); sadece o güne kadarki kapanışlarla."""
+    returns = np.log(close.astype(float)).diff()
+    vol = returns.rolling(VOL_DAYS, min_periods=VOL_DAYS).std()
+    reference = vol.rolling(VOL_LOOKBACK, min_periods=VOL_LOOKBACK).median()
+    raw = pd.Series(LOW_VOL, index=close.index, dtype=object)
+    raw[vol > reference] = HIGH_VOL
+    raw[reference.isna()] = None
+    return confirmed(raw)
+
+
+def excess_p_value(excess, draws: int = BOOT_DRAWS, seed: int = 0) -> float | None:
+    """Günlük fark getirisinin (strateji − al-tut) ortalaması sıfırdan farklı mı: iki yönlü p değeri.
+
+    Dairesel blok önyükleme (blok ≈ n^(1/3)): ardışık günlerin bağımlılığı korunur. Sıfıra ortalanmış
+    seriden çekilen ortalamaların kaçı gerçek ortalama kadar uçta, ona bakılır. MIN_DAYS'ten az günde None.
+    """
+    values = np.asarray(excess, dtype=float)
+    values = values[np.isfinite(values)]
+    n = len(values)
+    if n < MIN_DAYS:
+        return None
+    mean = values.mean()
+    centered = values - mean
+    if not np.any(np.abs(centered) > 1e-15):
+        return 1.0 if abs(mean) < 1e-15 else 0.0
+    block = max(1, round(n ** (1 / 3)))
+    blocks = -(-n // block)
+    rng = np.random.default_rng(seed)
+    starts = rng.integers(0, n, size=(draws, blocks))
+    positions = (starts[:, :, None] + np.arange(block)).reshape(draws, -1)[:, :n] % n
+    boot_means = centered[positions].mean(axis=1)
+    extreme = int((np.abs(boot_means) >= abs(mean)).sum())
+    return (extreme + 1) / (draws + 1)
+
+
+def _chain_drawdown(daily: pd.Series) -> float:
+    """Sadece verilen günlerin getirileri art arda eklenince en büyük düşüş (1'den başlar)."""
+    curve = np.concatenate(([1.0], np.cumprod(1 + daily.to_numpy())))
+    return float((curve / np.maximum.accumulate(curve) - 1).min())
+
+
+def _annualize(total: float, days: int) -> float:
+    return float((1 + total) ** (252 / days) - 1) if 1 + total > 0 else -1.0
+
+
 def regime_segments(regimes: pd.Series) -> list[dict]:
     """Art arda aynı rejimdeki günleri bölgelere toplar: [{regime, start, end}] (tarihler YYYY-AA-GG).
 
@@ -97,13 +160,17 @@ def regime_segments(regimes: pd.Series) -> list[dict]:
 
 
 def regime_breakdown(equity: pd.Series, benchmark: pd.Series, regimes: pd.Series,
-                     positions: pd.Series) -> list[dict]:
+                     positions: pd.Series, order: tuple = ORDER) -> list[dict]:
     """Stratejinin ve al-tut'un her rejimdeki bileşik getirisi.
 
     Gün t'nin getirisi, gün t−1 kapanışındaki rejime yazılır (o an bilinen rejim). Döner (sıra: yükseliş,
     düşüş, yatay): regime, name, days (getiri günü), share (günlerin payı), strategy_return,
     benchmark_return, in_market (günün başında pozisyonda olunan günlerin payı). Günü olmayan rejimde
     getiriler None.
+
+    G-330: annual_strategy / annual_benchmark (yıllık; MIN_DAYS'ten az günde None), max_drawdown (sadece o
+    rejimin günleri art arda), enough (gün ≥ MIN_DAYS), p_value (günlük fark getirisi şansla mı; excess_p_value)
+    ve significant (p, testli rejim sayısıyla Bonferroni düzeltilince ALPHA'nın altında mı; testsizde None).
     """
     labels = regimes.reindex(equity.index).shift(1)
     strategy_daily = equity.pct_change()
@@ -112,18 +179,31 @@ def regime_breakdown(equity: pd.Series, benchmark: pd.Series, regimes: pd.Series
     valid = labels.notna() & strategy_daily.notna()
     total = int(valid.sum())
     rows = []
-    for regime in ORDER:
+    for regime in order:
         mask = valid & (labels == regime)
         days = int(mask.sum())
+        enough = days >= MIN_DAYS
+        strategy_part = strategy_daily[mask]
+        benchmark_part = benchmark_daily[mask].fillna(0)
+        strategy_total = float((1 + strategy_part).prod() - 1) if days else None
+        benchmark_total = float((1 + benchmark_part).prod() - 1) if days else None
         rows.append({
             "regime": regime,
             "name": NAMES[regime],
             "days": days,
             "share": days / total if total else 0.0,
-            "strategy_return": float((1 + strategy_daily[mask]).prod() - 1) if days else None,
-            "benchmark_return": float((1 + benchmark_daily[mask].fillna(0)).prod() - 1) if days else None,
+            "strategy_return": strategy_total,
+            "benchmark_return": benchmark_total,
             "in_market": float(held[mask].mean()) if days else None,
+            "annual_strategy": _annualize(strategy_total, days) if enough else None,
+            "annual_benchmark": _annualize(benchmark_total, days) if enough else None,
+            "max_drawdown": _chain_drawdown(strategy_part) if days else None,
+            "enough": enough,
+            "p_value": excess_p_value(strategy_part - benchmark_part) if enough else None,
         })
+    tested = sum(row["p_value"] is not None for row in rows)
+    for row in rows:
+        row["significant"] = None if row["p_value"] is None else bool(row["p_value"] * tested < ALPHA)
     return rows
 
 

@@ -328,33 +328,62 @@ function renderMetricsTable(result) {
 }
 
 // 07.12: piyasa rejimine göre sonuç (yükseliş / düşüş / yatay günlerde strateji ve al-tut getirisi).
+// G-330: yıllık getiri, en büyük düşüş, farkın şansla açıklanıp açıklanamayacağı; az günlü rejimde "yetersiz"
+// (toplam getiri soluk yazılır). Aynı tablo biçimi oynaklık ekseni (yüksek / düşük) için de kullanılır.
 function renderRegimes(result) {
-  const table = $('strateji-rejimler');
-  const rows = result.regimes?.rows ?? [];
+  const regimes = result.regimes;
+  fillRegimeTable($('strateji-rejimler'), regimes?.rows ?? [], regimes?.method, regimes?.min_days, 'Piyasa rejimine göre');
+  const vol = regimes?.volatility;
+  fillRegimeTable($('strateji-oynakliklar'), vol?.rows ?? [], vol?.method, regimes?.min_days, 'Oynaklığa göre');
+}
+
+function fillRegimeTable(table, rows, method, minDays, title) {
   table.hidden = rows.length === 0;
   if (table.hidden) return;
-  table.title = `Piyasa rejimi: ${result.regimes.method} Bir günün getirisi önceki kapanıştaki rejime yazılır.`;
+  table.title = `Piyasa rejimi: ${method} Bir günün getirisi önceki kapanıştaki rejime yazılır.`
+    + ` Yıllık getiri ve şans testi için rejimde en az ${minDays} gün gerekir; azsa toplam getiri soluk yazılır.`
+    + ' Şans testi: günlük fark getirisi (strateji − al-tut) blok önyüklemeyle sınanır, rejim sayısına göre düzeltilir.';
   const head = element('thead');
   const headRow = element('tr');
-  for (const label of ['Rejim', 'Gün', 'Strateji', 'Al-tut', 'Fark', 'Pozisyonda']) headRow.append(element('th', '', label));
+  const labels = [['Rejim'], ['Gün'], ['Strateji'], ['Al-tut'], ['Fark'], ['Maks. düşüş', 'En büyük düşüş (sadece bu rejimin günleri art arda)'],
+    ['Pozisyonda'], ['Şans testi', 'Fark şansla açıklanabilir mi (p değeri)']];
+  for (const [label, hint] of labels) {
+    const th = element('th', '', label);
+    if (hint) th.title = hint;
+    headRow.append(th);
+  }
   head.append(headRow);
   const body = element('tbody');
   for (const row of rows) {
     const tr = element('tr');
     const missing = row.days === 0;
-    const raw = missing ? null : row.strategy_return - row.benchmark_return;
+    const enough = row.enough;
+    const strategyValue = enough ? row.annual_strategy : row.strategy_return;
+    const benchmarkValue = enough ? row.annual_benchmark : row.benchmark_return;
+    const raw = enough ? row.annual_strategy - row.annual_benchmark : null;
     const diff = raw !== null && Math.abs(raw) < 0.0005 ? 0 : raw; // yuvarlanınca sıfır olan fark "-%0,0" görünmesin
+    const returnCell = (value) => element('td', enough ? tone(value) : 'soluk-not', missing ? '–' : percent(value, true));
+    let verdict = 'yetersiz';
+    if (row.p_value !== null && row.p_value !== undefined) {
+      verdict = row.significant ? `p ${decimal(row.p_value)} · anlamlı` : `p ${decimal(row.p_value)}`;
+    }
+    const dayCell = element('td', '', String(row.days));
+    if (!missing) dayCell.title = `Günlerin ${percent(row.share)} kadarı`;
+    const chance = element('td', `rejim-sans${row.significant ? ' anlamli' : ''}`, verdict);
     tr.append(
       element('td', `rejim-oge ${row.regime}`, row.name),
-      element('td', '', missing ? '0' : `${row.days} (${percent(row.share)})`),
-      element('td', tone(row.strategy_return), missing ? '–' : percent(row.strategy_return, true)),
-      element('td', tone(row.benchmark_return), missing ? '–' : percent(row.benchmark_return, true)),
-      element('td', tone(diff), missing ? '–' : percent(diff, true)),
+      dayCell,
+      returnCell(strategyValue),
+      returnCell(benchmarkValue),
+      element('td', tone(diff), diff === null ? '–' : percent(diff, true)),
+      element('td', '', missing ? '–' : percent(row.max_drawdown)),
       element('td', '', missing ? '–' : percent(row.in_market)),
+      chance,
     );
+    if (!enough && !missing) tr.title = `${row.days} gün: toplam getiri; yıllık için az.`;
     body.append(tr);
   }
-  const caption = element('caption', 'soluk-not', 'Piyasa rejimine göre');
+  const caption = element('caption', 'soluk-not', `${title} · yıllık getiri`);
   table.replaceChildren(caption, head, body);
 }
 
@@ -476,6 +505,7 @@ function showComparison(result) {
   table.replaceChildren(row);
   // Tek testin rejim ve Monte Carlo tabloları önceki stratejiye ait: karşılaştırmada gizlenir.
   $('strateji-rejimler').hidden = true;
+  $('strateji-oynakliklar').hidden = true;
   $('strateji-monte-carlo').hidden = true;
   showTab('sonuc');
   renderEquityChart();
@@ -536,6 +566,7 @@ function downloadReport() {
   const notes = [...document.querySelectorAll('#strateji-notlar p')].map((p) => p.textContent);
   const tables = [
     ['Metrikler', 'strateji-metrikler'], ['Piyasa rejimine göre', 'strateji-rejimler'],
+    ['Oynaklığa göre', 'strateji-oynakliklar'],
     ['Monte Carlo', 'strateji-monte-carlo'], ['İşlemler', 'islem-tablosu'],
   ].map(([title, id]) => ({ title, ...tableParts($(id)) }));
   const now = new Date();
