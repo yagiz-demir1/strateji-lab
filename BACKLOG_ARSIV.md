@@ -4221,3 +4221,21 @@ Sorun: ekrandaki testlerde boşta duran para faiz kazanmıyor ve Sharpe faiz dü
 **Dokunulacak dosyalar:** `src/vela/indicators/`, `src/vela/web/app.py` (gösterge API'si), `src/vela/web/static/js/indicator-panel.js`, `src/vela/web/static/i18n/en.json`, testler
 
 **Kapsam dışı:** Birden çok endeksle aynı anda karşılaştırma.
+
+## [x] G-352: Makro seriler grafikte ve formülde: işsizlik, büyüme, iş ve tüketici güveni (Yağız 11.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Türkiye, ABD, Almanya ve Birleşik Krallık için işsizlik oranı, yıllık reel büyüme (GSYH), iş dünyası güveni ve tüketici güveni grafikte "Makro" grubunda alt panel olarak açılsın; formülde (`issizlik_tr() > 9`), kural kurucuda ve strateji kodunda (`g.buyume_us()`) kullanılsın. Değer yayın gününden itibaren görünür (geleceğe bakılmaz).
+
+**Bitme şartı (test):** (`tests/test_makro_gostergeleri.py`, `tests/test_macro_update.py`, `tests/tarayici/test_gostergeler.py`)
+- 16 seri `external.available()`'da ve gösterge olarak kayıtlı (alt panel, parametresiz); büyümede 0, güvende 100 çizgisi
+- Değer sadece `published` gününden itibaren; büyüme = çeyreklik GSYH'nin 4 çeyrek öncesine göre % değişimi
+- Veri kesilince geçmiş değerler değişmez; dosya yoksa seri boş
+- Formül, kural kurucu, strateji kodu ve `/api/indicator` serileri kullanır
+- İndirme: `<kurum>,<akış>,<sürüm>/<anahtar>` OECD kodu ve `2026-Q3` çeyreklik dönem okunur; karışık seri reddedilir
+- Menüde "Makro" grubu 16 düğme; seçilince alt panel açılır; başlıklar `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/data/{external.py,macro_update.py}`, `src/vela/indicators/external_series.py`, `src/vela/web/static/{index.html,js/indicator-panel.js,i18n/en.json}`, `veri/makro/{seriler.csv,README.md,<16 yeni seri>.csv}`, `tests/test_makro_gostergeleri.py`, `tests/test_macro_update.py`, `tests/tarayici/test_gostergeler.py`
+
+**Kapsam dışı:** Nedensellik aracında bu serileri aday yapmak (`causal/propose.py` önekleri); PMI (ücretsiz resmi kaynak yok, yerine OECD iş güveni); ilk açıklanan (revizyonsuz) değerler.
