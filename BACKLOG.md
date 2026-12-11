@@ -285,6 +285,26 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 
 **Kapsam dışı:** Veriyi değiştirmek ya da otomatik düzeltmek (`data/quality.py` aynen kalır); gece veri hazırlama.
 
+## [x] G-205: Nedensellik zinciri karnesi: geçmiş ve ileri sonuç tek tabloda (Yağız 11.12)
+
+**Yapan:** Claude. Ajan bu görevi almaz.
+
+**Hedef:** İleri teste alınan her zincirin geçmişteki hükmü ile kayıttan sonraki sonucu tek tabloda, çoklu deneme düzeltmesiyle görünür; kullanıcının ve taramanın zincirleri de ileri teste eklenebilir.
+
+**Bitme şartı (test):**
+- `causal.chain_card.card(fdr_rows, forward_rows, today=...)` her ileri kayıt için bir satır verir: geçmiş hüküm (`verdict_now`, deneme numarasıyla eşlenir), geçen iş günü, olay sayısı, yol/taban oranı, p ve düzeltilmiş q.
+- Sonuç: n < 30 → "erken"; yazıldığı yönde ve Benjamini-Hochberg q < 0,05 → "tutuyor"; tek başına p < 0,05 ama düzeltmeden geçemeyen → "zayif"; diğerleri "tutmuyor"; ölçülemeyen "hata".
+- Özet: hükmü verilen zincirlerde tek başına tutma oranı, Wilson aralığı, şansla beklenen oran (α/2) ve tek yönlü binom p. Hükmü verilen zincir yoksa p yok.
+- Geçmiş ve ileri: geçmişte "destekleniyor" olanlar ile diğerlerinin ileride tutma oranı; iki grupta da en az 10 hükümlü zincir yoksa test yapılmaz, metin bunu söyler.
+- `GET /api/causal/chain-card` kartı verir; `POST /api/causal/forward` {trial_id} kayıttaki zinciri ileri teste ekler (ertesi iş gününden başlar), aynı zinciri ikinci kez eklemek 409, zinciri olmayan deneme 404.
+- Arayüz: Kayıt bölümünde "Zincir karnesi" tablosu ve özet; Denemeler tablosunda izlenmeyen zincirlere "İleri teste ekle" düğmesi. Yeni metinler `en.json`'da.
+
+**Dokunulacak dosyalar:** `src/vela/causal/chain_card.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/js/causal.js`, `src/vela/web/static/js/api.js`, `src/vela/web/static/index.html`, `src/vela/web/static/i18n/en.json`, `tests/test_causal_chain_card.py`, `tests/test_causal_api.py`, `tests/tarayici/test_nedensellik.py`
+
+**Kapsam dışı:** İleri test karnesi sayfası (`forward/scorecard.py`), zincir ölçüm motoru (`chain.py`, `forward.check`), Gemini istemleri.
+
+**Örnek girdi → çıktı:** 40 hükümlü zincirden biri p = 0,03 → tek başına "tutuyor", karnede "zayif" (q ≈ 1).
+
 ## [x] G-182: Strateji denemesini hızlandırmak: hazır bekleyen süreç (Yağız 11.12)
 
 **Hedef:** Her strateji/gösterge denemesi yeni süreç açıp pandas'ı yeniden yüklediği için ~0,8 sn (Yağız'ın bilgisayarı) bekliyordu. Bir sonraki süreç önceden açılıp yüklemeyi yapsın; iş gelince hemen başlasın. Yalıtım aynı kalsın: her iş kendi sürecinde, süreç tek kullanımlık.

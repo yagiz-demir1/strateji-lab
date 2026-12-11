@@ -2,7 +2,7 @@
 // Hesap sunucuda (vela.causal); sayfa tabloyu hazırlatır, zinciri kurdurur ve sonuçları okunur biçimde yazar.
 
 import {
-  askCausalQuestion, buildCausalTable, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalForward,
+  askCausalQuestion, buildCausalTable, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalChainCard, addCausalForward,
   checkCausalConfounders, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
@@ -13,7 +13,9 @@ import { bindPageButton, showPage } from './pages.js';
 const VERDICTS = {
   destekleniyor: 'Destekleniyor', desteklenmiyor: 'Desteklenmiyor', ters: 'Ters yönde', belirsiz: 'Belirsiz',
 };
-const FORWARD = { bekliyor: 'Bekliyor', tutuyor: 'Tutuyor', tutmuyor: 'Tutmuyor', hata: 'Hata' };
+// G-205: zincir karnesinin sonucu (düzeltilmiş); "zayif" tek başına anlamlı ama düzeltmeden geçemeyen.
+const CARD_RESULT = { erken: ['Erken', 'bilgi'], tutuyor: ['Tutuyor', 'tamam'], zayif: ['Zayıf', 'bilgi'],
+  tutmuyor: ['Tutmuyor', 'uyari'], hata: ['Hata', 'uyari'] };
 const CATEGORY_KIND = { 'bilinen neden': 'tamam', haber: 'bilgi', 'açıklanamadı': 'uyari' };
 const DIRECTION = { up: '↑', down: '↓' };
 const MAX_STEPS = 5;
@@ -575,13 +577,16 @@ async function runSharp() {
 
 const SCORE_SOURCES = new Set(['gemini', 'arama', 'hipotez']);
 
-// G-172: ileri test sayıları zaten çekilen ileri test listesinden sayılır (sunucuda ikinci kez ölçülmez).
+// G-172: ileri test sayıları zaten çekilen zincir karnesinden sayılır (sunucuda ikinci kez ölçülmez). G-205: karnedeki
+// düzeltilmiş sonuçla; "zayıf" (düzeltmeden geçemeyen) tutmuyor, "erken" bekliyor sayılır, iki tablo çelişmesin.
+const CARD_COUNT = { tutuyor: 'tutuyor', zayif: 'tutmuyor', tutmuyor: 'tutmuyor', erken: 'bekliyor', hata: 'hata' };
 function scorecardTable(card, forwardRows) {
   const counts = {};
   for (const row of forwardRows ?? []) {
     const source = SCORE_SOURCES.has(row.source) ? row.source : 'diger';
     counts[source] ??= { tutuyor: 0, tutmuyor: 0, bekliyor: 0, hata: 0 };
-    if (row.status in counts[source]) counts[source][row.status] += 1;
+    const key = CARD_COUNT[row.result];
+    if (key) counts[source][key] += 1;
   }
   const forwardText = (source) => {
     if (!forwardRows) return '–';
@@ -600,27 +605,66 @@ function scorecardTable(card, forwardRows) {
     ...notes.map((text) => element('p', 'soluk-not', text))];
 }
 
+function forwardButton(row, tracked) {
+  if (tracked.has(row.id)) return badge('İzleniyor', 'bilgi');
+  const button = element('button', 'dugme', 'İleri teste ekle');
+  button.type = 'button';
+  button.title = 'Bu zinciri ertesi iş gününden itibaren olan olaylarla ölç (zincir karnesine girer)';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      await addCausalForward(row.id);
+      await loadRecords();
+    } catch (error) {
+      button.disabled = false;
+      button.title = error.message;
+      button.parentElement?.querySelector('.nd-ekle-hata')?.remove();
+      button.after(element('span', 'soluk-not nd-ekle-hata', ` ${error.message}`));
+    }
+  });
+  return button;
+}
+
+// G-205: geçmiş hüküm (bulma + doğrulama) ve kayıttan sonraki sonuç tek tabloda, izlenen bütün zincirlerle düzeltilmiş.
+function chainCardNodes(card) {
+  if (!card.rows.length) {
+    return [element('p', 'soluk-not', 'İleri testte zincir yok. Gemini önerileri kendiliğinden girer; kendi zincirini Denemeler tablosundan ekle.')];
+  }
+  const rows = card.rows.map((row) => {
+    const [text, kind] = CARD_RESULT[row.result] ?? [row.result, 'bilgi'];
+    const past = row.past ? badge(VERDICTS[row.past] ?? row.past, verdictKind(row.past)) : '–';
+    return [String(row.id), t(row.source ?? ''), dataSpan(row.label ?? ''), past, row.start ?? '–',
+      row.days === null || row.days === undefined ? '–' : String(row.days), String(row.n ?? '–'),
+      `${pct(row.p_chain)} / ${pct(row.base_rate)}`, num(row.p_value), num(row.q_value), badge(text, kind)];
+  });
+  return [
+    element('p', 'soluk-not', sentences(card.summary.text)),
+    element('p', 'soluk-not', sentences(card.past_vs_forward.text)),
+    table(['#', 'Kaynak', 'Not', 'Geçmiş hüküm', 'Başlangıç', 'Gün', 'Olay', 'Yol / taban', 'p', 'Düzeltilmiş', 'İleri sonuç'], rows),
+    element('p', 'soluk-not', sentences(card.note)),
+  ];
+}
+
 async function loadRecords() {
-  const [card, trials, forward] = await Promise.allSettled([fetchCausalScorecard(), fetchCausalTrials(), fetchCausalForward()]);
+  const [card, trials, chains] = await Promise.allSettled([fetchCausalScorecard(), fetchCausalTrials(), fetchCausalChainCard()]);
   if (trials.status === 'fulfilled') {
+    const tracked = new Set(trials.value.tracked ?? []);
     $('nd-denemeler').replaceChildren(
       element('p', 'soluk-not', `Ailede ${trials.value.family} deneme (taranan adaylar dahil). Yeni deneme eklendikçe eski sonuçların eşiği de yükselir.`),
-      table(['#', 'Kaynak', 'Not', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)'], trials.value.rows.map((row) => [
+      table(['#', 'Kaynak', 'Not', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)', 'İleri test'], trials.value.rows.map((row) => [
         String(row.id), t(row.source), dataSpan(row.label ?? ''), num(row.p_discovery), num(row.q_value),
-        badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now))])));
+        badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now)),
+        forwardButton(row, tracked)])));
   } else {
     $('nd-denemeler').replaceChildren(element('p', 'soluk-not', trials.reason.message));
   }
-  if (forward.status === 'fulfilled') {
-    $('nd-ileri').replaceChildren(table(['#', 'Not', 'Başlangıç', 'Olay', 'Yol olasılığı', 'Taban', 'Durum'],
-      forward.value.rows.map((row) => [String(row.id), dataSpan(row.label ?? ''), row.start, String(row.n ?? '–'), pct(row.p_chain),
-        pct(row.base_rate), badge(FORWARD[row.status] ?? row.status, row.status === 'tutuyor' ? 'tamam'
-          : row.status === 'tutmuyor' || row.status === 'hata' ? 'uyari' : 'bilgi')])));
+  if (chains.status === 'fulfilled') {
+    $('nd-ileri').replaceChildren(...chainCardNodes(chains.value));
   } else {
-    $('nd-ileri').replaceChildren(element('p', 'soluk-not', forward.reason.message));
+    $('nd-ileri').replaceChildren(element('p', 'soluk-not', chains.reason.message));
   }
   if (card.status === 'fulfilled') {
-    const rows = forward.status === 'fulfilled' ? forward.value.rows : null;
+    const rows = chains.status === 'fulfilled' ? chains.value.rows : null;
     $('nd-karne').replaceChildren(...scorecardTable(card.value, rows));
   } else {
     $('nd-karne').replaceChildren(element('p', 'soluk-not', card.reason.message));

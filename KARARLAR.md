@@ -1157,3 +1157,9 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - Pivot takvimde hemen önceki dönemin değerlerini kullanır; verideki ilk dönem (yarım olabilir) ve arada mumsuz dönem varsa değer boştur. VWAP dönem içinde birikir. İkisi de kesilmiş veride aynı sonucu verir.
 - Tarihsel oynaklık yıllıklaştırmayı mum aralığından bulur (günlük 252, haftalık 52, aylık 12, saatlik günlük mum × 252); `annual` 0 dışında verilirse o kullanılır.
 - ZigZag ve ortalanmış DPO eklenmedi: ikisi de sonraki mumlara bakar, testte sahte başarı üretir.
+
+## 2026-12-11 · Zincir karnesinde ileri sonuç düzeltilir (G-205)
+
+- `forward.check` her zinciri tek başına p < 0,05 ile "tutuyor" sayar; karne bütün hükümlü ileri kayıtları birlikte Benjamini-Hochberg ile düzeltir (q < 0,05). Tek başına anlamlı ama düzeltmeden geçemeyen "zayif". Neden: 40 zincir izlenince ilişki yokken ~1'i şansla "tutuyor" görünür. `forward.check` değişmedi (İleri test karnesi ve YZ karnesi aynı sayıları kullanmaya devam eder).
+- Özet testi tek başına tutma sayısını şansla beklenen α/2 oranıyla karşılaştırır (tek yönlü binom). Zincirler aynı günleri paylaşır, bağımsız değildir: p yaklaşık; ekranda yazılı.
+- Kullanıcının ve taramanın zincirleri ileri teste kendiliğinden girmez, düğmeyle eklenir (aynı zincir bir kez). Neden: tarama çok aday üretir; hepsini izlemek ailenin düzeltmesini gereksiz ağırlaştırır.
