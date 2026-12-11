@@ -111,6 +111,8 @@ function apply() {
   current = next;
   try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* saklama kapalı: bu oturumda geçerli */ }
   renderButton();
+  // Özet hemen yenilensin: pencerenin 'close' olayı sonradan (ayrı görevde) gelir; testler arada okuyabiliyordu.
+  document.dispatchEvent(new Event('vela:risk'));
   $('risk-penceresi').close();
   return undefined;
 }
