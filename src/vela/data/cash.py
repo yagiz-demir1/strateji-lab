@@ -10,20 +10,18 @@ from vela.data.rates import load_rates, daily_cash_returns
 def cash_series(index, asset_currency, measure_currency=None, usd_per_unit=None, rates_dir=None) -> dict:
     """Nakit ve risksiz getiri serilerini döndürür.
 
-    Ölçüm parası USD ve varlık parası farklıysa yerel nakit getirisi kur değişimiyle 
-    USD'ye çevrilir. Faiz verisi eksikse 'notes' alanına eklenir.
+    Ölçüm parası varlık parasından farklıysa yerel nakit getirisi kur değişimiyle ölçüm parasına çevrilir.
+    `usd_per_unit`: 1 birim varlık parasının ölçüm parası karşılığı (adı eski: ilk hâli sadece USD içindi; G-341'den
+    beri TRY ve EUR ölçümü de). Faiz verisi eksikse 'notes' alanına eklenir.
     """
     index = pd.DatetimeIndex(index)
     if measure_currency is None:
         measure_currency = asset_currency
 
-    if measure_currency != asset_currency and measure_currency != "USD":
-        raise ValueError("Ölçüm para birimi varlık para birimiyle aynı ya da USD olmalıdır.")
-
-    needs_fx = measure_currency == "USD" and asset_currency != "USD"
+    needs_fx = measure_currency != asset_currency
     if needs_fx:
         if usd_per_unit is None:
-            raise ValueError("USD ölçümü için usd_per_unit verilmelidir.")
+            raise ValueError(f"{measure_currency} ölçümü için usd_per_unit (kur) verilmelidir.")
         if not usd_per_unit.index.equals(index):
             raise ValueError("usd_per_unit indeksi index ile aynı olmalıdır.")
         if usd_per_unit.isna().any() or (usd_per_unit <= 0).any():
@@ -58,7 +56,7 @@ def cash_series(index, asset_currency, measure_currency=None, usd_per_unit=None,
         idle = local_ret
         risk_free = local_ret
     else:
-        # Sonra ölçüm parası (USD)
+        # Sonra ölçüm parası
         measure_rates = get_with_note(measure_currency)
         fx_ratio = (usd_per_unit / usd_per_unit.shift(1)).fillna(1.0)
         idle = (1 + local_ret) * fx_ratio - 1

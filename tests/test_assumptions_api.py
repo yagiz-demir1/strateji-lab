@@ -138,7 +138,7 @@ def test_missing_fx_data_is_a_turkish_error(make):
     assert response.status_code == 400 and "kur verisi" in response.json()["detail"]
 
 
-@pytest.mark.parametrize("bad", [{"execution": "yarin"}, {"currency": "EUR"}, {"borrow_bps": -1}, {"borrow_bps": 6000},
+@pytest.mark.parametrize("bad", [{"execution": "yarin"}, {"currency": "JPY"}, {"borrow_bps": -1}, {"borrow_bps": 6000},
                                  {"bilinmeyen": 1}])
 def test_invalid_assumptions_are_rejected(make, bad):
     assert run(make(), **bad).status_code == 422
