@@ -14,6 +14,7 @@ klasörü açar.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -40,12 +41,13 @@ REPORT_LIMIT = 30  # arayüzden dakikada en çok bu kadar kayıt (hata döngüs�
 SOURCE_NAMES = {"sunucu": "sunucu", "arayuz": "arayüz"}
 
 _lock = threading.Lock()
-_SECRETS = (  # (desen, yerine)
+_SECRET_NAME = r"[A-Za-z0-9_\-]*(?:api[_\-]?key|apikey|secret|password|passwd|token|anahtar|sifre|şifre)[A-Za-z0-9_\-]*"
+_SECRETS = (  # (desen, yerine); hata sınıfı adları (KeyError) eşleşmez, sadece bilinen gizli değer adları
     (re.compile(r"AIza[0-9A-Za-z_\-]{20,}"), "***"),  # Google/Gemini anahtarı
     (re.compile(r"\b(?:ghp|gho|ghu|ghs|github_pat)_[0-9A-Za-z_]{20,}"), "***"),  # GitHub token
-    (re.compile(r"(?i)\b(bearer)\s+[0-9A-Za-z._\-]{8,}"), r"\1 ***"),
-    (re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|ANAHTAR|SIFRE)[A-Z0-9_]*)\s*[=:]\s*[^\s&\"',]+"),
-     r"\1=***"),
+    (re.compile(r"(?i)\b(bearer|basic)\s+[0-9A-Za-z._\-+/=]{8,}"), r"\1 ***"),
+    # GEMINI_API_KEY=x, password='x', {'api_key': 'x'}, {"token": "x"}, token=x
+    (re.compile(r"(?i)([\"']?\b" + _SECRET_NAME + r"[\"']?\s*[=:]\s*[\"']?)[^\"'\s&,;}]+"), r"\1***"),
     (re.compile(r"(?i)([?&](?:key|token|api_key|apikey|access_token)=)[^&\s\"']+"), r"\1***"),
 )
 
@@ -62,10 +64,12 @@ def redact(text: str) -> str:
 
 
 def _clean(value, limit: int = MAX_FIELD) -> str:
-    text = redact(str(value or ""))
+    # Yarım kalmış emoji (tek vekil karakter) UTF-8'e yazılamaz: "?" olur.
+    text = redact(str(value or "").encode("utf-8", "replace").decode("utf-8"))
     return text if len(text) <= limit else text[:limit] + "…"
 
 
+@functools.lru_cache(maxsize=1)  # git kurulumunda sürüm `git log` çalıştırır: her hatada değil, bir kez
 def _version() -> str | None:
     try:
         from vela.web.version import installed_version
@@ -95,7 +99,7 @@ def record(source: str, message, detail="", *, where="", now: datetime | None = 
                 handle.write(line)
             if path.stat().st_size > MAX_BYTES:
                 _trim(path)
-        except OSError:
+        except Exception:  # hata kaydı yeni hata doğurmasın (disk dolu, izin yok…)
             pass
     return entry
 
