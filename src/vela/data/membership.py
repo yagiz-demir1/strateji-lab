@@ -25,7 +25,10 @@ RECORDING_START = "2026-12-07"
 COLUMNS = ["date", "index", "symbol", "change"]
 CHANGES = ("giris", "cikis")
 # Üyelik kuralı uygulanan listeler: `semboller.csv`'deki endeks etiketleri.
-INDEX_TAGS = ("BIST30", "BIST100", "DAX40", "MDAX", "NASDAQ100", "SP100", "FTSE100", "N225")
+INDEX_TAGS = ("BIST30", "BIST100", "DAX40", "MDAX", "NASDAQ100", "SP100", "SP500", "FTSE100", "N225")
+# G-362 (11.12): geçmişi kaynaktan yüklenen listeler (`araclar/gecmis_uyelik.py`): kayıt bu günden başlar.
+# S&P 500: github.com/fja05680/sp500 (1996'dan beri); DAX: Wikipedia (de) değişiklik tablosu (2000'den beri).
+HISTORY_START = {"SP500": "1996-01-02", "DAX40": "2000-01-01"}
 
 _REPO_FILE = Path(__file__).resolve().parents[3] / "veri" / "endeks_degisiklikleri.csv"
 
@@ -69,22 +72,37 @@ def member_mask(index: str, symbol: str, dates, current: bool, path: str | Path 
     return mask
 
 
-def former_members(index: str, path: str | Path | None = None, events: pd.DataFrame | None = None) -> list[str]:
-    """Endeksten çıkmış (son kaydı "cikis" olan) semboller, ilk çıkış sırasıyla."""
+def former_members(index: str, path: str | Path | None = None, events: pd.DataFrame | None = None,
+                   since=None) -> list[str]:
+    """Endeksten çıkmış (son kaydı "cikis" olan) semboller, ilk çıkış sırasıyla. `since`: sadece o günden sonra çıkanlar."""
     events = load_events(path) if events is None else events
     own = events[events["index"] == index]
-    last = own.groupby("symbol", sort=False)["change"].last()
-    return [symbol for symbol, change in last.items() if change == "cikis"]
+    last = own.groupby("symbol", sort=False).agg(change=("change", "last"), date=("date", "last"))
+    if since is not None:
+        since = pd.Timestamp(since)
+        last = last[last["date"] >= (since.tz_localize(None) if since.tzinfo else since)]
+    return [symbol for symbol, row in last.iterrows() if row["change"] == "cikis"]
 
 
 def survivorship_note(index: str, start, path: str | Path | None = None) -> str | None:
     """Test kayıt başlangıcından önce başlıyorsa hayatta kalma yanılgısı notu; endeks listesi değilse None."""
-    if index not in INDEX_TAGS or pd.Timestamp(start) >= pd.Timestamp(RECORDING_START):
+    since = HISTORY_START.get(index, RECORDING_START)
+    if index not in INDEX_TAGS or pd.Timestamp(start) >= pd.Timestamp(since):
         return None
     # G-360 (11.12): sapma ölçüldü (vela-veri `olcum/hayatta_kalma.py`, S&P 500 2006–2025 eşit ağırlık): bugünkü
     # üyelerle yıllık %16,5 / Sharpe 0,84; o gün üye olanlarla %11,6 / 0,62; gerçek eşit ağırlıklı fon (RSP) %9,7.
     # Trend stratejisinde 2,8 puan; strateji−al-tut farkında ~2 puan. Her 5 yıllık dilimde 4–6 puan.
-    return (f"{index} üyelik geçmişi {RECORDING_START}'den beri kayıtlı; öncesi için bugünkü üyeler kullanıldı "
+    return (f"{index} üyelik geçmişi {since}'den beri kayıtlı; öncesi için bugünkü üyeler kullanıldı "
             "(hayatta kalma yanılgısı: endeksten düşen ya da batan şirketler testte yok). Ölçüm: S&P 500'de "
             "2006–2025 testinde bugünkü üyeler, o gün endekste olanlara göre yılda ~5–7 puan fazla getiri ve ~0,2 "
             "fazla Sharpe gösterdi; strateji ile al-tut farkı da ~2 puan saptı. Bu sonuç büyük olasılıkla olduğundan iyi.")
+
+
+def missing_former_note(index: str, missing: list[str]) -> str | None:
+    """Geçmişi olan listede fiyatı bulunamayan (katalogda olmayan) eski üyeler: sonuç hâlâ biraz iyimser (G-362)."""
+    if index not in HISTORY_START or not missing:
+        return None
+    sample = ", ".join(missing[:5]) + ("…" if len(missing) > 5 else "")
+    return (f"{index} geçmiş üyelerle test edildi. {len(missing)} eski üyenin fiyatı bulunamadı ({sample}); bunlar "
+            "çoğunlukla batan ya da satın alınan şirketler. Sonuç hâlâ biraz iyimser olabilir (S&P 500 ölçümünde "
+            "geçmiş üyelerle yıllık %11,6, gerçek eşit ağırlıklı fonda %9,7).")

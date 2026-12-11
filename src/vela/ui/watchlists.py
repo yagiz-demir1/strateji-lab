@@ -15,7 +15,7 @@ from vela.data.atomic import atomic_write_text
 DEFAULT_PATH = Path("veri") / "izleme_listeleri.json"
 # Endeks listeleri `semboller.csv`'deki etiketlerdir (07.12: BIST100, MDAX, SP100, FTSE100, N225 eklendi).
 # İlk dört listenin sırası G-083 kabul testiyle sabittir; yeniler arkaya eklenir.
-BUILTIN = ("BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "FTSE100", "N225")
+BUILTIN = ("BIST30", "DAX40", "NASDAQ100", "Emtia", "BIST100", "MDAX", "SP100", "SP500", "FTSE100", "N225")
 
 
 def _path() -> Path:

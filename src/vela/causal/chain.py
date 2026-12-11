@@ -5,7 +5,8 @@ Zincir tarifi (`spec`, JSON'a uygun):
      "steps": [{"column": "close:USDTRY=X", "direction": "down", "lag": [1, 1], "market": null, "threshold": 0.0},
                {"column": "close:THYAO.IS", "direction": "up", "lag": [1, 3], "market": "XU100.IS"}]}
 `cause` `step.event`'in olayıdır (getirinin uç dilimi ya da `olay:` bayrağı). Her adım bir hareket: düğümün `lag=(a, b)`
-penceresindeki getirisi (dış seride farkı) `direction` yönünde mi. Kapanışlar düzeltilmiş olduğu için düzey kuralı yok.
+penceresindeki getirisi (dış seride farkı) `direction` yönünde mi; adımda `"tail": 0.1` varsa sadece **büyük** hareket
+sayılır (kendi geçmişinin en uç %10'u, `step.outcome`; G-370). Kapanışlar düzeltilmiş olduğu için düzey kuralı yok.
 
 Üç okuma, çünkü tek sayı yanıltır:
 1. `steps` (adım adım): her adım kendi başına ölçülür. 2. adımdan itibaren olay, bir önceki düğümün **koşulsuz**
@@ -37,18 +38,19 @@ def _step_args(item: dict) -> dict:
     lag = tuple(int(v) for v in (item.get("lag") or (1, 1)))
     if len(lag) != 2:
         raise ValueError(f"Adım {item.get('column')!r}: gecikme [a, b] biçiminde iki sayı olmalı")
+    tail = item.get("tail")
     return {"lag": lag, "direction": item.get("direction", "up"), "threshold": float(item.get("threshold", 0.0)),
-            "market": item.get("market") or None}
+            "market": item.get("market") or None, "tail": float(tail) if tail else None}
 
 
 def move_event(panel: pd.DataFrame, column: str, *, direction: str = "up", lag: tuple[int, int] = (1, 1),
-               threshold: float = 0.0, market: str | None = None) -> pd.Series:
+               threshold: float = 0.0, market: str | None = None, tail: float | None = None) -> pd.Series:
     """Düğümün koşulsuz hareketi, pencerenin bittiği güne yazılmış: D gününde "D−b+a−1 → D arası `direction` yönde" mi.
 
     `step.outcome` D'ye D'den sonraki pencereyi yazar (ileriye bakar, sonuç ölçmek için doğru); burada aynı seri b gün
     ileri kaydırılır ki D'de sadece D'ye kadar bilinen veri kullanılsın (bir sonraki adımın olayı olacak).
     """
-    out = step.outcome(panel, column, lag=lag, direction=direction, threshold=threshold, market=market)
+    out = step.outcome(panel, column, lag=lag, direction=direction, threshold=threshold, market=market, tail=tail)
     return out.shift(lag[1]).rename(column)
 
 
@@ -140,7 +142,7 @@ def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str 
     for index, (ev, out, item) in enumerate(zip(events, outcomes, steps)):
         result = step.stats(ev, out, permutations=permutations)
         result.update({"column": item["column"], "lag": list(_step_args(item)["lag"]), "direction": _step_args(item)["direction"],
-                       "market": _step_args(item)["market"], "offset": offset})
+                       "market": _step_args(item)["market"], "tail": _step_args(item)["tail"], "offset": offset})
         step_results.append(result)
         offset += _step_args(item)["lag"][1]
 
@@ -165,8 +167,15 @@ def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str 
         survivors.append(int(on_path.sum()))
     n_last = survivors[-2]
     p_last = survivors[-1] / n_last if n_last else float("nan")
+    # G-370: her adım yolda kalanlar arasında tek tek (koşullu olasılık, o adımın taban oranına göre tam binom).
+    # Bütün yolun p'si tek güçlü adımla küçülebilir; bu sayılar "her halka kendi başına bir şey ekliyor mu"yu gösterir.
+    step_lift = [survivors[i + 1] / survivors[i] - result["base_rate"] if survivors[i] else float("nan")
+                 for i, result in enumerate(step_results)]
+    step_p = [step.binomial_p(survivors[i + 1], survivors[i], result["base_rate"]) if survivors[i] else float("nan")
+              for i, result in enumerate(step_results)]
     direct.update({"p_chain": direct.pop("p_cond"), "p_last": p_last, "n_last": n_last,
-                   "ci_last": step.wilson(survivors[-1], n_last), "survivors": survivors, "span": span})
+                   "ci_last": step.wilson(survivors[-1], n_last), "survivors": survivors, "span": span,
+                   "step_lift": step_lift, "step_p": step_p})
 
     low, high = direct["ci"]
     yetersiz = any(result["yetersiz"] for result in step_results) or direct["yetersiz"] or n_last < step.MIN_SAMPLE
