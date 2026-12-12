@@ -6,7 +6,7 @@
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { fetchFactorRatios, fetchUniverses, postStrategyFactor } from './api.js';
 import { decimal, isMissing, isoDay, percent, tone } from './format.js';
-import { $, card, element } from './dom.js';
+import { $, card, element, setBoxStatus } from './dom.js';
 import { t } from './i18n.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { chartTheme, themedChart } from './theme.js';
@@ -22,10 +22,8 @@ const EVERY = { ay: 'aylık', ceyrek: 'çeyreklik', yil: 'yıllık' };
 
 const state = { getCost: () => 10, loaded: false, running: false, ratios: [], chart: null };
 
-function setStatus(text, status) {
-  const box = $('faktor-durum');
-  box.textContent = text;
-  box.dataset.durum = status;
+function setStatus(text, kind) {
+  setBoxStatus('faktor-durum', text, kind);
 }
 
 function remember() {

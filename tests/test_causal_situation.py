@@ -167,6 +167,15 @@ def test_local_day_ahead_of_utc_is_inside_the_window():
     assert [item["date"] for item in kept] == ["2026-12-13"] and len(rejected) == 1
 
 
+def test_strong_model_request_does_not_reuse_the_ordinary_models_cached_answer(tmp_path):
+    search = FakeSearch([_answer(ITEMS), _answer(ITEMS[:1])])
+    _run(search, tmp_path)
+    strong = _run(search, tmp_path, variant="güçlü")
+    assert len(search.prompts) == 2 and strong["search"]["status"] == "ok" and len(strong["inferred"]) == 1
+    assert _run(search, tmp_path, variant="güçlü")["search"]["status"] == "önbellek"
+    assert len(_run(search, tmp_path)["inferred"]) == len(ITEMS) and len(search.prompts) == 2  # olağan cevap yerinde
+
+
 def test_same_day_answer_is_cached_and_refresh_asks_again(tmp_path):
     search = FakeSearch([_answer(ITEMS), _answer(ITEMS[:1])])
     first = _run(search, tmp_path)

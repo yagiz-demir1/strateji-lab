@@ -27,12 +27,12 @@ from vela.data import membership
 from vela.data.symbols import get_symbol
 from vela.engine.factor import binomial_chance, equal_targets, rebalance_days, run_rebalanced, selections
 from vela.engine.portfolio import align_closes
-from vela.metrics import equity_metrics, finite_or_none
+from vela.metrics import finite_or_none
 from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, log_trial
 from vela.web.assumptions import Assumptions, cost_note, measured, portfolio_cost, usd_window
 from vela.web.benchmarks import market_index
-from vela.web.portfolio_measure import portfolio_cash, portfolio_currencies
+from vela.web.portfolio_measure import portfolio_cash, portfolio_currencies, summary_metrics
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
 
@@ -41,7 +41,6 @@ MAX_N = 50
 READ_WORKERS = 8  # finansal tablolar sembol başına ayrı istek: aynı anda okunur
 LOWER_IS_BETTER = {"fk", "pddd", "fd_favok", "borc_ozk"}  # ucuzluk ve borç: küçük olan iyi sayılır
 LOSS_EMPTY = {"fk", "fd_favok"}  # zarar (ya da negatif FAVÖK) varken oran yok
-METRIC_KEYS = ("total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown")
 FEW_PERIODS = 24
 
 
@@ -54,11 +53,6 @@ class FactorTest(BaseModel):
     every: Literal["ay", "ceyrek", "yil"] = "ay"
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     assumptions: Assumptions = Assumptions()
-
-
-def _metrics(equity: pd.Series, sharpe_base: pd.Series | None) -> dict:
-    return {key: finite_or_none(value) for key, value in equity_metrics(equity, cash_returns=sharpe_base).items()
-            if key in METRIC_KEYS}
 
 
 def _day(value) -> str:
@@ -204,7 +198,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         parts = {}
         for key, result in runs.items():
             turnover = result.attrs["turnover"][1:]  # ilk alım ciro sayılmaz
-            parts[key] = {"metrics": _metrics(result["equity"], sharpe_base),
+            parts[key] = {"metrics": summary_metrics(result["equity"], sharpe_base),
                           "turnover": float(np.mean(turnover)) / 2 if turnover else 0.0,  # tek yön, dengeleme başına
                           "curve": weekly_points(result["equity"])}
         bench = _index_curve(window, measured_frames, body.assumptions, read_daily, sharpe_base, notes)
@@ -307,4 +301,4 @@ def _index_curve(window: pd.DataFrame, measured_frames: dict, assumptions: Assum
         notes.append(f"Endeks ({symbol}) verisi test başlangıcını kapsamıyor; karşılaştırılmadı.")
         return None
     equity = close / close.iloc[0]
-    return {"symbol": symbol, "metrics": _metrics(equity, sharpe_base), "curve": weekly_points(equity)}
+    return {"symbol": symbol, "metrics": summary_metrics(equity, sharpe_base), "curve": weekly_points(equity)}
