@@ -11,6 +11,16 @@ zincirler için karşılığıdır.
   - `bekliyor`: örnek yetersiz (n < 30) ya da şans testi yapılamıyor,
   - `tutuyor`: yol yazıldığı yönde taban orandan sık ve p < 0,05,
   - `tutmuyor`: diğer durumlar.
+
+Olay tahminleri (G-425, `EventLog`, `veri/nedensellik/olay-ileri.jsonl`): soru kutusunda ya da hisse görünümünde
+**belirgin** çıkan her olay → hedef cevabı ("bu olaydan sonra hedef `days` günde olağandan sık / seyrek yükseliyor")
+kendiliğinden yazılır; aynı olay + hedef + pencere ikinci kez yazılmaz (ilk başlangıç günü geçerli kalır).
+- Ölçüm (`check_event`): sadece başlangıç gününden sonraki olaylar; pencere geçmiş ölçümle aynıdır (olaydan önceki
+  kapanıştan `days` işlem günü sonrasına), üst üste binen pencereler seyreltilir, penceresi kapanmamış olay sayılmaz
+  (`pending`). Yükselme sayısı kayıt anındaki taban orana karşı tek yönlü tam binom testiyle sınanır.
+  - `tutuyor`: iddia edilen yönde p < 0,05,
+  - `tutmuyor`: en az `MIN_EVENTS` yeni olay birikti ve fark hâlâ belirgin değil,
+  - `bekliyor`: diğer durumlar (yeni olay az).
 """
 
 from __future__ import annotations
@@ -19,12 +29,16 @@ import math
 import os
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
-from vela.causal import chain, sectors, trials
+from vela.causal import analog, chain, events, sectors, step, trials
 
 FILE = "ileri.jsonl"
+EVENT_FILE = "olay-ileri.jsonl"
 ALPHA = 0.05
+MIN_EVENTS = 30
+CLAIM_FIELDS = ("type", "target", "days", "direction", "p_up", "base_rate", "n", "title", "source")
 
 
 def start_after(now: pd.Timestamp | None = None) -> str:
@@ -77,4 +91,72 @@ def check_all(panel: pd.DataFrame, log: ForwardLog, symbols: pd.DataFrame | None
             rows.append({"id": entry.get("id"), "trial_id": entry.get("trial_id"), "source": entry.get("source"),
                          "label": entry.get("label"), "start": entry.get("start"), "status": "hata",
                          "error": str(error)})
+    return rows
+
+
+# --- olay tahminleri (G-425) ---------------------------------------------------------------------------------------------
+
+
+class EventLog(trials.Register):
+    """Olay → hedef tahminlerinin ileri test kaydı (JSON satırları, sadece eklenir)."""
+
+    def __init__(self, path: str | os.PathLike | None = None):
+        super().__init__(Path(path) if path else
+                         Path(os.environ.get("VELA_NEDENSELLIK_DIR") or trials.DEFAULT_DIR) / EVENT_FILE)
+
+    def add_claim(self, claim: dict, *, start: str) -> dict | None:
+        """Tahmini yazar; aynı olay türü + hedef + pencere kayıtta varsa yazmaz ve None döner."""
+        key = (claim["type"], claim["target"], int(claim["days"]))
+        if any((row.get("type"), row.get("target"), row.get("days")) == key for row in self.all()):
+            return None
+        record = {field: claim.get(field) for field in CLAIM_FIELDS}
+        record.update(days=int(claim["days"]), start=pd.Timestamp(start).strftime("%Y-%m-%d"))
+        return self.add(record)
+
+
+def log_claims(log: EventLog, claims: list[dict], now: pd.Timestamp | None = None) -> dict:
+    """Belirgin cevapları kayda yazar. Döner: {"new": yeni yazılan, "total": bu cevaptaki izlenen tahmin sayısı}."""
+    start = start_after(now)
+    added = sum(log.add_claim(claim, start=start) is not None for claim in claims)
+    return {"new": added, "total": len(claims)}
+
+
+def check_event(panel: pd.DataFrame, library: pd.DataFrame, entry: dict, alpha: float = ALPHA) -> dict:
+    """Kayıttaki olay tahmininin başlangıçtan sonraki olaylarla ölçümü."""
+    target, days, kind = entry["target"], int(entry["days"]), entry["type"]
+    analog._check_target(panel, target)
+    start = pd.Timestamp(entry["start"])
+    dates = library.loc[(library["type"] == kind) & (library["date"] >= start), "date"]
+    valid = analog.window_returns(panel, target, days).dropna()
+    chosen = step._spaced(np.flatnonzero(valid.index.isin(dates)), days + 1)
+    n = int(len(chosen))
+    ups = int((valid.to_numpy()[chosen] > 0).sum())
+    base = float(entry["base_rate"])
+    upward = entry["direction"] == "yukari"
+    p_value = step.binomial_tails(ups, n, base)[0 if upward else 1] if n else None
+    if n and p_value < alpha:
+        status = "tutuyor"
+    elif n >= MIN_EVENTS:
+        status = "tutmuyor"
+    else:
+        status = "bekliyor"
+    last = valid.index.max() if len(valid) else start
+    return trials._clean({
+        "id": entry.get("id"), "type": kind, "title": entry.get("title") or kind, "target": target, "days": days,
+        "direction": entry["direction"], "source": entry.get("source"), "start": entry["start"],
+        "claimed_p_up": entry.get("p_up"), "base_rate": base, "n": n, "ups": ups, "p_up": ups / n if n else None,
+        "pending": int((dates > last).sum()), "p_value": p_value, "status": status})
+
+
+def check_events(panel: pd.DataFrame, log: EventLog) -> list[dict]:
+    """Bütün olay tahminleri. Ölçülemeyen kayıt (ör. hedef artık tabloda yok) "hata" olur."""
+    library = events.library(panel)
+    rows = []
+    for entry in log.all():
+        try:
+            rows.append(check_event(panel, library, entry))
+        except (KeyError, ValueError, TypeError) as error:
+            rows.append({"id": entry.get("id"), "type": entry.get("type"), "title": entry.get("title"),
+                         "target": entry.get("target"), "days": entry.get("days"), "source": entry.get("source"),
+                         "start": entry.get("start"), "status": "hata", "error": str(error)})
     return rows

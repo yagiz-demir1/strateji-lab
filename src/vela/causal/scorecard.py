@@ -8,6 +8,8 @@ Soru: Gemini'nin önerdiği zincirler, otomatik taramanın ve kullanıcının ke
 2. **Geçen:** bugünkü bütün aileyle Benjamini-Hochberg'den geçenler (yeni denemeler eşiği yükseltir).
 3. **Destekleniyor:** bugünkü hükmü "destekleniyor" olan satırlar (bulmada geçti ve doğrulamada tuttu).
 4. **İleri test:** kayıttan sonraki olaylarla durum sayıları (tutuyor / tutmuyor / bekliyor / hata).
+5. **Olay tahminleri** (G-425): soru kutusunun belirgin olay → hedef cevapları ayrı sayılır (`events`); zincir
+   değildirler, kaynak karşılaştırmasına girmezler.
 
 Karşılaştırma: Gemini zincirlerinin geçme oranı taramanın ölçtüğü zincirlerinkinden büyük mü (tek yönlü Fisher kesin testi). İki kaynakta da en az
 `MIN_TRIALS` ölçülen deneme yoksa yapılmaz. Gemini'nin geçmişteki başarısı ezberden olabilir: asıl ölçü ileri testtir.
@@ -56,8 +58,19 @@ def _compare(gemini: dict, search: dict) -> dict:
     return {"p_value": p, "text": text}
 
 
-def scorecard(register: trials.Register, forward_rows: list[dict] | None, q: float = trials.Q) -> dict:
-    """Kaynak başına karne. `forward_rows`: `forward.check_all` sonucu; None: ileri test ölçülmedi (tablo yok)."""
+def _events(event_rows: list[dict] | None) -> dict:
+    """Olay tahminleri (G-425): zincir değildirler, kaynak satırlarına karışmaz; ayrı sayılır."""
+    counts = {status: 0 for status in FORWARD}
+    for row in event_rows or []:
+        if row.get("status") in counts:
+            counts[row["status"]] += 1
+    return {"claims": len(event_rows or []), "available": event_rows is not None, "forward": counts}
+
+
+def scorecard(register: trials.Register, forward_rows: list[dict] | None, q: float = trials.Q,
+              event_rows: list[dict] | None = None) -> dict:
+    """Kaynak başına karne. `forward_rows`: `forward.check_all` sonucu; None: ileri test ölçülmedi (tablo yok).
+    `event_rows`: `forward.check_events` sonucu (olay tahminleri; `events` altında ayrı döner)."""
     rows = register.all()
     cards = {source: _empty(source) for source in (*SOURCES, "diger")}
     for row in rows:
@@ -81,4 +94,4 @@ def scorecard(register: trials.Register, forward_rows: list[dict] | None, q: flo
     if other["trials"] or other["unmeasured"] or other["screened"] or any(other["forward"].values()):
         shown.append(other)
     return {"rows": shown, "comparison": _compare(cards["gemini"], cards["arama"]), "note": NOTE,
-            "min_trials": MIN_TRIALS, "forward_available": forward_rows is not None}
+            "min_trials": MIN_TRIALS, "forward_available": forward_rows is not None, "events": _events(event_rows)}
