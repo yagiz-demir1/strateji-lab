@@ -44,6 +44,47 @@ def test_causal_page_without_table_asks_to_prepare(app):
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.includes('Veri tablosu yok')")
     assert app.page.is_disabled("#nd-test")
     assert app.page.inner_text("#nd-hazirla") == "Veriyi hazırla"
+    # G-397: listeler boşken sebep açıkça yazılır, büyük düğmeyle hazırlanır; seçim kutuları kapalı
+    app.page.wait_for_selector("#nd-hazir-degil", state="visible")
+    box = app.page.inner_text("#nd-hazir-degil")
+    assert "Neden ve Hedef" in box and "haber" in box
+    assert app.page.inner_text("#nd-hazirla-buyuk") == "Veriyi hazırla"
+    for select in ("#nd-neden", "#nd-hedef", "#nd-derin-neden"):
+        assert app.page.is_disabled(select)
+    assert app.page.is_disabled("#nd-oto")
+    assert app.problems == []
+
+
+def test_causal_page_build_progress_then_lists_fill(app):
+    """G-397: büyük düğme hazırlamayı başlatır, ilerleme kutuda görünür, bitince kutu kaybolur ve listeler dolar."""
+    started = {"n": 0}
+
+    def status(route):
+        ready = started["n"] > 0 and Path(os.environ["VELA_NEDENSELLIK_DIR"], "hizali.parquet").exists()
+        body = {"ready": ready, "building": started["n"] > 0 and not ready, "done": 300, "total": 1196,
+                "error": None, "phase": "okunuyor", "built_at": "2026-12-08T22:00:00+00:00" if ready else None,
+                "rows": 6300, "columns": 6, "first_date": "2001-01-01", "last_date": "2025-02-24",
+                "sectors": 2, "failed": [], "trials": 0, "forward": 0}
+        route.fulfill(json={k: v for k, v in body.items()})
+
+    def build(route):
+        started["n"] += 1
+        route.fulfill(json={"started": True})
+
+    app.page.route("**/api/causal/status", status)
+    app.page.route("**/api/causal/build", build)
+    app.open()
+    app.open_workshop("nedensellik")
+    app.page.wait_for_selector("#nd-hazir-degil", state="visible")
+    app.page.click("#nd-hazirla-buyuk")
+    app.page.wait_for_function("() => document.querySelector('#nd-hazir-degil').textContent.includes('300/1196')")
+    assert app.page.is_disabled("#nd-hazirla-buyuk")
+    _write_panel()  # sunucu tabloyu bitirdi
+    app.page.wait_for_selector("#nd-hazir-degil", state="hidden", timeout=10000)
+    app.page.wait_for_function("() => document.querySelector('#nd-neden').value === 'close:BZ=F'")
+    assert not app.page.is_disabled("#nd-neden")
+    assert app.page.locator("#nd-hedef option").count() > 1
+    assert started["n"] == 1
     assert app.problems == []
 
 
