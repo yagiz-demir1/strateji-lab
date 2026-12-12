@@ -31,11 +31,11 @@ from vela.causal import sharp, step
 from vela.data import calendar, external
 
 COLUMNS = ("date", "type", "group", "subject", "direction", "size", "title")
-RATE_EVENTS = {"TRY": "tcmb_faiz", "USD": "fed_faiz", "EUR": "ecb_faiz"}  # para → takvimdeki karar günü kodu
+RATE_EVENTS = {"TRY": "tcmb_faiz", "USD": "fed_faiz", "EUR": "ecb_faiz",  # para → takvimdeki karar günü kodu
+               "GBP": "boe_faiz", "JPY": "boj_faiz"}  # G-426
 MACRO_PREFIXES = ("enflasyon", *external.MACRO_KINDS)
 OTHER = "diger"  # haber sınıflamasında "listede karşılığı yok" (G-421); katalogda yer almaz
 RATE_LABELS = {"faiz_artis": "artırım", "faiz_indirim": "indirim", "faiz_sabit": "sabit"}
-EXTRA_RATES = {"GBP": "Birleşik Krallık", "JPY": "Japonya"}  # geçmişi G-426 ile gelecek; haber sınıflamasında şimdiden var
 # Geçmişi henüz olmayan türler (G-421): haber bunlara sınıflanabilir, ölçüm "geçmiş örnek yok" der.
 COMPANY = {"bilanco_iyi": "Bilanço beklentiden iyi", "bilanco_kotu": "Bilanço beklentiden kötü",
            "temettu": "Temettü kararı", "sermaye_artirimi": "Sermaye artırımı", "geri_alim": "Pay geri alımı",
@@ -120,9 +120,15 @@ def _market_events(panel: pd.DataFrame) -> list[dict]:
     return rows
 
 
+def _panel_rate_titles() -> dict[str, str]:
+    """Sadece tabloda duran faizlerin (BoE, BoJ; G-426) başlığı: para → "Politika faizi – <ülke>"."""
+    return {c: f"Politika faizi – {country}" for c, country in external.PANEL_RATES.items()}
+
+
 def library(panel: pd.DataFrame) -> pd.DataFrame:
     """Tablodaki bütün olaylar, tarih sırasıyla. Sütunlar `COLUMNS`; `size`: faiz/makroda puan farkı, piyasada getiri."""
     titles = {item["name"]: item["title"] for item in external.available()}
+    titles.update({f"faiz:{c}": title for c, title in _panel_rate_titles().items()})
     rows = _rate_events(panel, titles) + _macro_events(panel, titles) + _calendar_events(panel) + _market_events(panel)
     frame = pd.DataFrame(rows, columns=list(COLUMNS))
     return frame.sort_values(["date", "type"], kind="stable").reset_index(drop=True)
@@ -134,7 +140,7 @@ def catalog() -> list[dict]:
     rows = []
     names = {item["name"]: item["title"] for item in external.available()}
     rates = {c: names[f"faiz:{c}"] for c in external.RATE_TITLES}
-    rates.update({c: f"Politika faizi – {country}" for c, country in EXTRA_RATES.items()})
+    rates.update(_panel_rate_titles())
     for currency, title in rates.items():
         rows += [{"type": f"{kind}:{currency}", "group": "faiz", "title": f"{title}: {label}"}
                  for kind, label in RATE_LABELS.items()]

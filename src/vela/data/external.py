@@ -22,6 +22,9 @@ from vela.data.macro import load_series
 from vela.data.rates import load_rates
 
 RATE_TITLES = {"TRY": "Türkiye", "EUR": "Euro bölgesi", "USD": "ABD"}
+# G-426: BoE ve BoJ politika faizi sadece hizalı tabloda (nedensellik) durur; grafik göstergesi olarak sunulmaz
+# (`available` ve `on_bars` bunları tanımaz). Tabloya `policy_rate` ile girer.
+PANEL_RATES = {"GBP": "Birleşik Krallık", "JPY": "Japonya"}
 INFLATION_TITLES = {"tufe_tr": "Türkiye", "cpi_us": "ABD", "cpi_de": "Almanya", "cpi_uk": "Birleşik Krallık"}
 REAL_INFLATION = {"TRY": "tufe_tr", "EUR": "cpi_de", "USD": "cpi_us"}  # reel faizde kullanılan enflasyon
 # G-352: makro seriler. tür → (başlık, birim, dosya öneki, yıllık değişim mi). Dış seri adı `<tür>:<ülke>`.
@@ -62,6 +65,13 @@ def _rate(currency: str, index: pd.DatetimeIndex, rates_dir) -> np.ndarray:
     known = pos >= 0
     result[known] = rates.to_numpy(dtype=float)[pos[known]]
     return result
+
+
+def policy_rate(currency: str, index, rates_dir: str | os.PathLike | None = None) -> pd.Series:
+    """`veri/faiz/<PARA>.csv`'deki politika faizinin her gündeki (karar günü dahil o gün geçerli) değeri; adı
+    `faiz:<PARA>`. Dosya yoksa ya da ilk satırdan önceki günlerde boş (NaN)."""
+    index = pd.DatetimeIndex(index)
+    return pd.Series(_rate(currency, index, rates_dir), index=index, name=f"faiz:{currency}", dtype="float64")
 
 
 def _published(series: str, index: pd.DatetimeIndex, macro_dir, year_over_year: bool) -> np.ndarray:

@@ -61,6 +61,14 @@ def test_external_series_are_known_values(dirs):
     assert {item["name"] for item in external.available()} <= set(table.columns)
 
 
+def test_boe_and_boj_policy_rates_are_panel_columns(dirs):
+    """G-426: BoE ve BoJ faizi tabloya girer (olay kütüphanesi için); dosyası olmayan para boş sütundur."""
+    (dirs["rates_dir"] / "GBP.csv").write_text("date,annual_pct\n2025-01-01,4.5\n2026-03-05,4.25\n", encoding="utf-8")
+    table = panel.build(PRICES, start="2026-03-02", **dirs)
+    assert table.loc["2026-03-04", "faiz:GBP"] == 4.5 and table.loc["2026-03-05", "faiz:GBP"] == 4.25
+    assert table["faiz:JPY"].isna().all()
+
+
 def test_calendar_events_mark_the_first_business_day(dirs):
     rows = [{"event": "us_tufe", "date": "2026-03-03"}, {"event": "tr_faiz", "date": "2026-03-01"},  # pazar
             {"event": "us_tufe", "date": "2026-04-10"},  # tablonun dışında
