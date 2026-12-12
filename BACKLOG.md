@@ -541,17 +541,21 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Yeni ölçüm yöntemi. Cevabı Gemini'nin sade dille anlatması (sayı denetimiyle) ayrı görev olabilir.
 
-## [ ] G-425: Olay cevaplarını ileri teste otomatik yaz
+## [x] G-425: Olay cevaplarını ileri teste otomatik yaz
 
-**Hedef:** Her olay → hedef cevabı ileri test kaydına girsin; tahminlerin tutma oranı karnede görünsün.
+**Hedef:** Belirgin çıkan her olay → hedef cevabı ileri test kaydına girsin; tahminlerin tutma durumu karnede ve Kayıt bölümünde görünsün.
 
 **Bitme şartı (test):**
-- Cevap verildiği günün ertesi iş gününden izlenir; aynı olay + hedef + pencere ikinci kez yazılmaz
-- Karne kaynak olarak "olay" satırını ayrı gösterir
+- Soru kutusunun belirgin (yukarı / aşağı) cevapları kendiliğinden `olay-ileri.jsonl`'a yazılır (olay kipi, hisse görünümü, güncel durum); "fark yok" ve "yetersiz" yazılmaz
+- Başlangıç cevabın verildiği günün ertesi iş günüdür; aynı olay + hedef + pencere ikinci kez yazılmaz (ilk başlangıç kalır)
+- Ölçümde sadece başlangıçtan sonraki olaylar sayılır; penceresi kapanmamış olay sayılmaz (`pending`), üst üste binen pencereler seyreltilir
+- Durum: `tutuyor` (iddia yönünde tek yönlü tam binom p < 0,05, kayıt anındaki taban orana karşı), `tutmuyor` (en az 30 yeni olay ve fark belirgin değil), `bekliyor` (diğer); ölçülemeyen kayıt `hata`
+- Karne `events` altında olay tahminlerini ayrı sayar (zincir kaynaklarına karışmaz); `GET /api/causal/event-forward` satırları verir
+- Kayıt bölümünde "Olay tahminleri (ileri test)" tablosu, soru cevabında "izleniyor" notu; yeni metinler `en.json`'da; tarayıcı testleri
 
-**Dokunulacak dosyalar:** `src/vela/causal/forward.py`, `src/vela/causal/scorecard.py`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/forward.py`, `src/vela/causal/scorecard.py`, `src/vela/causal/ask.py`, `src/vela/causal/step.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/**`, `src/vela/web/static/js/api.js`, testler.
 
-**Kapsam dışı:** Yeni arayüz sayfası. Önce G-424 bitmeli.
+**Kapsam dışı:** Yeni arayüz sayfası (mevcut Kayıt bölümüne tablo eklenir). Önce G-424 bitmeli.
 
 ## [ ] G-426: Geçmiş olay kaynakları: BoE/BoJ faiz geçmişi ve GDELT (Yağız'ın seçimi 12.12)
 

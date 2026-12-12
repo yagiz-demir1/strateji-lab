@@ -12,6 +12,7 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/question`: Türkçe soruyu tek zincir tarifine çevirir (G-153; ölçmez, deneme sayılmaz). Soruda
   geçen hisse kullanılabilir. `strong=true` ("Güçlü model (ücretli)") öneri ve soruda ücretli Pro modeli kullanır.
 - `POST /api/causal/ask`: tek soru kutusu (G-424): soru → olay etkisi, hisse görünümü ya da güncel durum.
+- `GET  /api/causal/event-forward`: olay tahminlerinin ileri testi (G-425); karne `events` altında sayılarını verir.
 - `POST /api/causal/loop`: otomatik araştırma döngüsünün bir turu (G-155): günlük tur sınırı, ücretli anahtara geçiş
   varsayılan kapalı (`paid_fallback`), hisse sadece `stocks=true` ile. `GET /api/causal/loop`: bugünkü tur sayacı.
 - `POST /api/causal/explain`: bir zincir sonucunu Gemini sade dille anlatır; sayı denetiminden geçmeyen metin
@@ -200,6 +201,9 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
     def forward_log() -> forward.ForwardLog:
         return forward.ForwardLog(workspace.folder() / forward.FILE)
 
+    def event_log() -> forward.EventLog:  # G-425: olay tahminlerinin ileri test kaydı
+        return forward.EventLog(workspace.folder() / forward.EVENT_FILE)
+
     forward_lock = threading.Lock()
 
     def tracked_trials() -> list[int]:
@@ -317,7 +321,7 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         try:
             return ask_module.answer(panel, body.question.strip(), symbols=work.symbols, labels=names,
                                      register=register(), ask=model, target=body.target or None,
-                                     situation=current if body.news else None)
+                                     situation=current if body.news else None, event_log=event_log())
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
 
@@ -493,7 +497,21 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
                 rows = forward.check_all(table(), forward_log(), symbols=work.symbols)
             except HTTPException:
                 rows = None
-        return scorecard.scorecard(register(), rows)
+        try:
+            event_rows = forward.check_events(table(), event_log())
+        except HTTPException:
+            event_rows = None
+        return scorecard.scorecard(register(), rows, event_rows=event_rows)
+
+    @app.get("/api/causal/event-forward")
+    def causal_event_forward() -> dict:
+        """Olay tahminlerinin ileri testi (G-425): kayıttan sonraki olaylarla her tahminin durumu."""
+        panel = table()
+        names = labels(panel)
+        rows = forward.check_events(panel, event_log())
+        for row in rows:
+            row["label"] = names.get(row.get("target"), row.get("target"))
+        return {"rows": list(reversed(rows)), "min_events": forward.MIN_EVENTS}
 
     @app.get("/api/causal/forward")
     def causal_forward() -> dict:

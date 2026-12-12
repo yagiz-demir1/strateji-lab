@@ -3,7 +3,7 @@
 
 import {
   askCausalQuestion, autoCausalChain, buildCausalTable, fetchCausalDeep, startCausalDeep, explainCausalResult, fetchCausalLoop, runCausalLoopRound, compareCausalRelation, explainSharpMoves, findContraryMoves, fetchCausalColumns, fetchCausalChainCard, addCausalForward,
-  checkCausalConfounders, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
+  checkCausalConfounders, fetchCausalEventForward, fetchCausalScorecard, fetchCausalStatus, fetchCausalTrials, proposeCausal, searchCausal, testCausalChain,
 } from './api.js';
 import { $, element } from './dom.js';
 import { t, locale } from './i18n.js';
@@ -747,6 +747,8 @@ function scorecardTable(card, forwardRows) {
   const notes = [card.comparison.text];
   if (screened) notes.push(`Tarama ayrıca ${screened} tek adımlı aday taradı: şans düzeltmesine girer ama zincir değildir, karşılaştırmada sayılmaz.`);
   if (!forwardRows) notes.push('İleri test sayıları okunamadı (veri tablosu yok).');
+  const claims = card.events; // G-425: olay tahminleri zincir değildir, ayrı sayılır
+  if (claims?.available && claims.claims) notes.push(`Olay tahminleri: ${claims.claims} kayıt; ileri testte tutuyor ${claims.forward.tutuyor}, tutmuyor ${claims.forward.tutmuyor}, bekliyor ${claims.forward.bekliyor}.`);
   notes.push(card.note);
   return [table(['Kaynak', 'Zincir', 'Ölçülemeyen', 'Düzeltmeden geçen', 'Destekleniyor', 'İleri test: tutuyor / tutmuyor / bekliyor'], rows),
     ...notes.map((text) => element('p', 'soluk-not', text))];
@@ -792,7 +794,30 @@ function chainCardNodes(card) {
   ];
 }
 
+// G-425: soru kutusunun belirgin cevapları; kayıttan sonraki olaylarla sınanır.
+const CLAIM_STATUS = { tutuyor: ['Tutuyor', 'tamam'], tutmuyor: ['Tutmuyor', 'uyari'], bekliyor: ['Bekliyor', 'bilgi'], hata: ['Hata', 'uyari'] };
+const CLAIM_DIRECTION = { yukari: 'olağandan sık yükselir', asagi: 'olağandan seyrek yükselir' };
+
+function eventForwardNodes(answer) {
+  if (!answer.rows.length) {
+    return [element('p', 'soluk-not', 'Henüz olay tahmini yok. Soru kutusunda belirgin çıkan cevaplar kendiliğinden buraya yazılır.')];
+  }
+  const rows = answer.rows.map((row) => {
+    const target = dataSpan(row.label ?? row.target ?? '');
+    const status = badge(...(CLAIM_STATUS[row.status] ?? CLAIM_STATUS.hata));
+    if (row.status === 'hata') return [row.title ?? row.type, target, '–', '–', '–', '–', row.start ?? '–', '–', '–', status];
+    return [row.title, target, t(`${row.days} gün`), CLAIM_DIRECTION[row.direction] ?? row.direction, pct(row.claimed_p_up), pct(row.base_rate),
+      row.start, row.pending ? `${row.n} (+${row.pending})` : String(row.n), row.n ? pct(row.p_up) : '–', status];
+  });
+  return [
+    table(['Olay', 'Hedef', 'Pencere', 'Tahmin', 'Geçmiş oran', 'Olağan günler', 'Başlangıç', 'Yeni olay', 'Yeni oran', 'Durum'], rows),
+    element('p', 'soluk-not', `Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: ${answer.min_events} yeni olay birikti ve fark hâlâ belirgin değil.`),
+  ];
+}
+
 async function loadRecords() {
+  fetchCausalEventForward().then((answer) => $('nd-olay-ileri').replaceChildren(...eventForwardNodes(answer)))
+    .catch((error) => $('nd-olay-ileri').replaceChildren(element('p', 'soluk-not', error.message)));
   const [card, trials, chains] = await Promise.allSettled([fetchCausalScorecard(), fetchCausalTrials(), fetchCausalChainCard()]);
   if (trials.status === 'fulfilled') {
     const tracked = new Set(trials.value.tracked ?? []);

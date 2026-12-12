@@ -36,6 +36,7 @@ function header(result) {
     element('span', 'soluk-not', `Veri: ${result.as_of}`));
   const nodes = [head];
   if (result.understood.note) nodes.push(element('p', 'nd-uyari', result.understood.note));
+  if (result.tracked?.total) nodes.push(element('p', 'soluk-not', `${result.tracked.total} belirgin sonuç ileri testte izleniyor (${result.tracked.new} yeni): kayıttan sonraki olaylarla sınanır, durum Gelişmiş → Kayıt bölümünde.`));
   if (result.understood.dropped) nodes.push(element('p', 'soluk-not', `${result.understood.dropped} olay türü ölçülmedi (listede yok ya da en çok üç olay ölçülür).`));
   return nodes;
 }
