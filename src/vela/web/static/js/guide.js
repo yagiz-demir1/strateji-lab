@@ -10,9 +10,9 @@ const KEY = 'vela.rehber';
 
 const STEPS = [
   {
-    title: 'Vela\'ya hoş geldin',
+    title: 'Adiutorius\'a hoş geldin',
     text: [
-      'Vela bir strateji araştırma aracıdır: fikrini geçmiş veride, işlem maliyetleri dahil test eder ve al-tut ile '
+      'Adiutorius bir strateji araştırma aracıdır: fikrini geçmiş veride, işlem maliyetleri dahil test eder ve al-tut ile '
         + 'karşılaştırır. İşlem yapmaz, aracı kuruma bağlanmaz. Sonuçlar geçmişi ölçer; yatırım tavsiyesi değildir.',
       'Bu rehber bir fikri baştan sona test etmeyi adım adım gösterir. Çerçeveli öğeyi rehber açıkken deneyebilirsin.',
     ],
@@ -93,7 +93,7 @@ const STEPS = [
   {
     title: 'Strateji atölyesi: strateji fikirleri ve nedensellik',
     text: [
-      '1. Strateji fikirleri: isteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Vela onu aynı '
+      '1. Strateji fikirleri: isteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Adiutorius onu aynı '
         + 'kurallarla test eder. Gemini anahtarı gerekir; sayfa nasıl ekleneceğini yazar.',
       '2. Nedensellik: önce "Veriyi hazırla", sonra sorunu yaz (ör. "Petrol düşerse THYAO ne olur?"), "Zincire çevir" '
         + 've "Test et". Sonuç olasılıklı bir zincirdir; şans düzeltmesi çok denemeden çıkan tesadüfleri eler.',

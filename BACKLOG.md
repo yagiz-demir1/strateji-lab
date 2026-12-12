@@ -36,6 +36,29 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
+## [x] G-413: Görünen ad Adiutorius, 1. parça: uygulamanın içi (Yağız 12.12)
+- **Neden:** "Vela" ABD'de finans yazılımında tescilli (Exegy, 5 USPTO kaydı). Yağız Adiutorius'u seçti: .com, .app ve GitHub adı boş.
+- **Yapılan:** sayfa başlığı, üst çubuk, açılış ekranı, pencere başlığı, rehber, sürüm/güncelleme yazıları, alarm bildirimi,
+  bağlantı mesajı, rapor başlığı, yedek hata mesajları, İngilizce çeviri ve README. Logo aynı.
+- **Değişmeyen:** depo, Python paketi `vela`, ayar anahtarları `vela.`, `X-Vela-Dil` başlığı, yedekteki uygulama kimliği "Vela"
+  (eski yedekler açılsın).
+- **Dokunulacak dosyalar:** `static/index.html`, `static/js/*.js`, `static/i18n/en.json`, `web/masaustu.py`, `web/masaustu_guncelle.py`, `web/backup.py`, `README.md`, testler.
+- **Bitme şartı:** `tests/test_adiutorius_adi.py` (sayfa, betikler ve çeviride görünen "Vela" yok; pencere, açılış, yedek mesajı yeni ad).
+
+## [ ] G-414: Görünen ad Adiutorius, 2. parça: Windows programı, kısayol ve klasörler
+
+**Hedef:** Windows'ta program, kısayol ve klasörler Adiutorius adını taşır; kurulu eski Vela.exe kendiliğinden yeni ada geçer, veri kaybolmaz.
+
+**Bitme şartı (test):**
+- `exe_olustur.py` çıktısı `Adiutorius.exe`, simge aynı; `windows-exe.yml` sürüme geçiş için `Vela.exe` kopyasını da koyar (eski güncelleyici `Vela.exe` arar).
+- Kurulu `Programs\Vela\Vela.exe` açılınca kendini `Programs\Adiutorius\Adiutorius.exe`'ye kurar, `Adiutorius.lnk` ekler, `Vela.lnk`'i siler.
+- Veri klasörü `%LOCALAPPDATA%\Vela` → `Adiutorius` taşınır (varsa hiçbir şeye dokunulmaz); yedek klasörü "Adiutorius yedekleri".
+- `kur.ps1`, `baslat.ps1`, `kisayol_olustur.ps1`, `kaldir.py`, `windows_benioku.txt` yeni ad; kaldırıcı eski adları da bilir.
+
+**Dokunulacak dosyalar:** `araclar/*`, `src/vela/web/masaustu*.py`, `src/vela/web/backup.py`, `.github/workflows/windows-exe.yml`, `.github/workflows/windows-kurulum.yml`, testler.
+
+**Kapsam dışı:** depo ve Python paketi adı; ayar anahtarları.
+
 ## [x] G-412: "Yapay zeka araştırması" sekmesinin adı "Strateji fikirleri" (Yağız 12.12)
 - **Neden:** Yağız bu sayfanın nedensellik bulduğunu sandı; sayfa aslında yapay zekaya al-sat stratejisi yazdırıp test eder.
 - **Yapılan:** sekme, sayfa başlığı, istek alanı ve düğme ("Fikir üret ve test et") yeniden adlandırıldı; istek alanının
@@ -398,3 +421,117 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/causal.js`, testler.
 
 **Kapsam dışı:** Tablonun otomatik hazırlanması, indirme aşamasında sembol sembol ilerleme.
+
+## [x] G-398: Nedensellik: "En iyi zinciri bul" sonuçsuz bitince bunu açıkça söylesin (Yağız 12.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Zincir çıkmayınca küçük gri not yerine açık kart (bulunamadı, taranan aday, olası sebep, ne denenir) ve hedef seçiliyse tek tuşla hedefsiz arama; iş bitince durum satırı "Bitti" yazsın.
+
+**Bitme şartı (test):** (`tests/tarayici/test_nedensellik.py`)
+- Boş sonuçta `.nd-bos` kartı "Zincir bulunamadı", taranan aday sayısı, yön ve Derin arama önerisini yazar; durum satırı "Bitti"
+- "Hedefsiz yeniden ara" hedefi boşaltıp aramayı bir kez daha yapar; hedef yokken düğme çıkmaz; yeni metinler `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{css/app.css,i18n/en.json}`, `src/vela/web/static/js/causal.js`, testler.
+
+**Kapsam dışı:** Arama motorunun kendisi (eşikler, aday havuzu).
+
+## Olay tabanlı nedensellik (Yağız 12.12)
+
+Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylardan kurulsun; tarih/gecikme seçilmesin, sistem bugünkü durumu alıp geçmişteki benzer olaylara ve benzer konjonktüre baksın; "X bundan nasıl etkilenir" sorusu ve hisse görünümü (zincirli + doğrudan) olsun. Karar ve gerekçe `KARARLAR.md`'de (2026-12-12 · Olay tabanlı nedensellik). Sıra: G-420 … G-426, her biri ayrı öneri.
+
+## [x] G-420: Olay kütüphanesi: hizalı tablodan geçmiş olay listesi (Yağız 12.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Faiz kararları, makro açıklamalar, takvim olayları ve sürücü serilerin sert hareketleri tek olay listesinde, tür koduyla ve tür başına geçmiş örnek sayısıyla okunabilsin.
+
+**Bitme şartı (test):** (`tests/test_causal_events.py`)
+- Faiz artırım/indirim değişim gününde, "sabit" karar günü olup o gün ve ertesi iş günü değişmeyince çıkar
+- Makro olay yayın gününde, önceki yayımlanan değere göre yönle çıkar; `reel:` serileri olay sayılmaz
+- Takvim bayrakları `takvim:<kod>` olur; sert hareket sadece sabit sürücü listesinde ve eşik sadece geçmişten
+- Geleceğe bakmama: tablonun ilk N satırından çıkan liste, tam listenin o güne kadarki kısmıyla aynı
+- Özet tür başına n, ilk/son tarih ve n ≥ 30 işaretini verir; `recent` son günleri yeniden eskiye verir
+- `GET /api/causal/events`: tablo yokken 409, varken türler + son olaylar; geçersiz gün sayısı 400
+
+**Dokunulacak dosyalar:** `src/vela/causal/events.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/i18n/en.json`, `tests/test_causal_events.py`.
+
+**Kapsam dışı:** Arayüz, başlık sınıflaması, olay → hisse ölçümü, yeni veri kaynağı (BoE/BoJ faizi, GDELT).
+
+**Örnek girdi → çıktı:** `events.library(panel)` → `date, type="faiz_artis:TRY", group="faiz", size=2.0, title="Politika faizi – Türkiye: artırım"`
+
+## [ ] G-421: Başlıkları olay türüne sınıfla (Gemini), doğruluğu ölç
+
+**Hedef:** Son başlıklar G-420'deki sabit tür listesine göre etiketlensin; her etiket "YZ çıkarımı" diye işaretli ve başlık linkiyle dursun.
+
+**Bitme şartı (test):**
+- Model sadece listedeki tür kodlarını döndürebilir (JSON şeması); listede olmayan kod reddedilir, "ilgisiz" seçeneği vardır
+- Elle etiketli kontrol setinde (≥ 100 başlık) doğruluk hesaplanır ve sonuçla birlikte döner; ölçüm yoksa etiketler "ölçülmedi" notu taşır
+- Başlık metni dışında içerik saklanmaz: başlık, link, tür kodu, model adı, zaman
+
+**Dokunulacak dosyalar:** `src/vela/causal/classify.py` (yeni), `src/vela/web/causal_api.py`, testler.
+
+**Kapsam dışı:** Makale metni indirme, sosyal medya. Önce G-420 bitmeli.
+
+## [ ] G-422: Benzer olay ve benzer durum motoru
+
+**Hedef:** "E türü olaydan sonra X ne yaptı" 1, 5 ve 20 günlük pencerelerde taban oranla, şans düzeltmesiyle ve n uyarısıyla ölçülsün; bugünkü duruma en çok benzeyen geçmiş günler bulunup sonrası gösterilsin.
+
+**Bitme şartı (test):**
+- Olay türü → hedef seri: üç pencere tek ailede düzeltilir (Bonferroni); n < 30 "yetersiz"; kümelenme düzeltmesi `step.design_effect` ile
+- Benzer gün: durum vektörü (faiz yönü, enflasyon yönü, VIX, dolar, hedefin kendi trendi ve oynaklığı) sadece o güne kadarki veriden; komşular arasında en az 20 iş günü boşluk; son 20 gün komşu olamaz
+- Yapay veride gömülü etki bulunur, etkisiz seride yanlış alarm oranı ≤ %10
+
+**Dokunulacak dosyalar:** `src/vela/causal/analog.py` (yeni), testler.
+
+**Kapsam dışı:** Arayüz. Önce G-420 bitmeli.
+
+## [ ] G-423: Hisse görünümü: bir hisseyi etkileyen her şey tek listede
+
+**Hedef:** Seçilen hisse için doğrudan etkiler (G-422) ve zincirler (mevcut arama, hedef = hisse) etki büyüklüğüne göre tek listede.
+
+**Bitme şartı (test):**
+- Liste satırı: olay/neden, yön, olasılık, taban oran, n, hüküm, "doğrudan" ya da "zincir" etiketi
+- Bütün satırlar tek şans düzeltmesi ailesinde; deneme kaydına yazılır
+
+**Dokunulacak dosyalar:** `src/vela/causal/stock_view.py` (yeni), `src/vela/web/causal_api.py`, testler.
+
+**Kapsam dışı:** Arayüz (G-424). Önce G-422 bitmeli.
+
+## [ ] G-424: Tek soru kutusu ve sade arayüz
+
+**Hedef:** Nedensellik sayfası tek kutuyla açılsın: "TCMB faiz artırırsa THYAO ne olur?" ya da "Şu anki durum ASELS'i nasıl etkiler?"; cevap sade Türkçe, her sayı motorla doğrulanmış; eski sekmeler "Gelişmiş" altında.
+
+**Bitme şartı (test):**
+- Soru → olay türü + hedef (Gemini, JSON şeması); cevaptaki her sayı motor sonucuyla eşleşmezse metin reddedilir
+- "Şu anki durum" sorusu son olayları (G-420 `recent`, G-421 etiketleri) kullanır; YZ çıkarımı olan kısımlar işaretlidir
+- Yeni metinler `en.json`'da; tarayıcı testi
+
+**Dokunulacak dosyalar:** `src/vela/causal/question.py`, `src/vela/web/static/**`, `src/vela/web/causal_api.py`, testler.
+
+**Kapsam dışı:** Yeni ölçüm yöntemi. Önce G-421, G-423 bitmeli.
+
+## [ ] G-425: Olay cevaplarını ileri teste otomatik yaz
+
+**Hedef:** Her olay → hedef cevabı ileri test kaydına girsin; tahminlerin tutma oranı karnede görünsün.
+
+**Bitme şartı (test):**
+- Cevap verildiği günün ertesi iş gününden izlenir; aynı olay + hedef + pencere ikinci kez yazılmaz
+- Karne kaynak olarak "olay" satırını ayrı gösterir
+
+**Dokunulacak dosyalar:** `src/vela/causal/forward.py`, `src/vela/causal/scorecard.py`, testler.
+
+**Kapsam dışı:** Yeni arayüz sayfası. Önce G-424 bitmeli.
+
+## [ ] G-426: Geçmiş olay kaynakları: BoE/BoJ faiz geçmişi ve GDELT (Yağız'ın seçimi 12.12)
+
+**Hedef:** Olay kütüphanesine BoE ve BoJ politika faizi geçmişi ile GDELT'ten (2015'ten beri) jeopolitik olay türleri (savaş/çatışma, yaptırım, seçim) eklensin.
+
+**Bitme şartı (test):**
+- `veri/faiz/GBP.csv`, `JPY.csv` resmi kaynaktan; `faiz_artis|indirim|sabit:GBP|JPY` türleri çıkar
+- GDELT olayları günlük sayıya indirgenir; olay günü = sayının kendi son bir yılının uç dilimi (eşik sadece geçmişten); kaynak ve atıf yazılır
+- Ağ testlerde kullanılmaz (kayıtlı örnek dosya)
+
+**Dokunulacak dosyalar:** `veri/faiz/**`, `src/vela/data/gdelt.py` (yeni), `src/vela/causal/events.py`, testler.
+
+**Kapsam dışı:** Makale metni. Büyükse ikiye bölünür (faiz, GDELT). Önce G-420 bitmeli.

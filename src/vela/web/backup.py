@@ -224,7 +224,7 @@ def inspect(path: Path) -> tuple[dict, dict[str, list[tuple[str, str]]]]:
     try:
         archive = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise BackupError("Dosya bir Vela yedeği değil (zip açılamadı).") from exc
+        raise BackupError("Dosya bir Adiutorius yedeği değil (zip açılamadı).") from exc
     with archive:
         infos = [info for info in archive.infolist() if not info.is_dir()]
         if len(infos) > MAX_ENTRIES or sum(info.file_size for info in infos) > MAX_TOTAL_BYTES:
@@ -232,11 +232,11 @@ def inspect(path: Path) -> tuple[dict, dict[str, list[tuple[str, str]]]]:
         try:
             manifest = json.loads(archive.read("manifest.json"))
         except (KeyError, ValueError) as exc:
-            raise BackupError("Dosya bir Vela yedeği değil (manifest.json yok).") from exc
+            raise BackupError("Dosya bir Adiutorius yedeği değil (manifest.json yok).") from exc
     if not isinstance(manifest, dict) or manifest.get("uygulama") != APP:
-        raise BackupError("Dosya bir Vela yedeği değil.")
+        raise BackupError("Dosya bir Adiutorius yedeği değil.")
     if not isinstance(manifest.get("bicim"), int) or manifest["bicim"] > FORMAT:
-        raise BackupError("Bu yedek Vela'nın daha yeni bir sürümüyle alınmış; önce Vela'yı güncelle.")
+        raise BackupError("Bu yedek Adiutorius'un daha yeni bir sürümüyle alınmış; önce Adiutorius'u güncelle.")
     content = manifest.get("icerik")
     if not isinstance(content, dict):
         raise BackupError("Yedeğin içerik listesi bozuk.")

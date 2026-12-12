@@ -1,0 +1,141 @@
+"""Olay kütüphanesi: hizalı tablodan geçmiş olay listesi (G-420, olay tabanlı nedensellik 1. parça, Yağız 12.12).
+
+Yağız'ın isteği: neden-sonuç fiyat serisi seçerek değil, haber ve resmi kararlardan anlaşılan **olaylardan** kurulsun;
+tarih seçilmesin, sistem bugünkü olayların geçmişteki benzerlerine baksın. Haber arşivi 08.12.2026'da başladığı için
+geçmiş, yapılandırılmış veriden gelir. Bu modül o geçmişi tek listeye çevirir; sonraki parçalar (başlıkların olay
+türüne sınıflanması, benzer olay ölçümü) aynı tür kodlarını kullanır.
+
+Olay türleri (`type` = `<tür>:<konu>`):
+- `faiz_artis|faiz_indirim:<PARA>`: politika faizinin değiştiği gün (`faiz:<PARA>` sütunu).
+- `faiz_sabit:<PARA>`: takvimde karar günü var, faiz o gün ve ertesi iş günü değişmedi.
+- `<seri>_yukari|_asagi:<konu>`: enflasyon, işsizlik, büyüme, güven serisinde yeni değerin **yayımlandığı** gün,
+  önceki yayımlanan değere göre yön.
+- `takvim:<kod>`: ekonomik takvim olayı (`olay:<kod>` sütunu), yönsüz.
+- `sert_yukselis|sert_dusus:<SEMBOL>`: sabit sürücü listesindeki (petrol, kur, VIX…) serinin kendi son bir yılının
+  en uç %2'lik hareketi (`sharp.TAIL`; eşik sadece geçmişten, `step.event`).
+
+Geleceğe bakmama: tablo zaten "o gün bilinen değer"dir; her olay kendi gününe kadarki satırlardan çıkar (testi var).
+Bilinen sınırlar:
+- Beklenti (konsensüs) verisi yok: "sürpriz" ölçülmez, sadece önceki değere göre yön.
+- Aynı değerle gelen yeni yayın görünmez (ör. işsizlik iki ay üst üste aynıysa ikinci ay olay olmaz).
+- Faiz dosyası bazı kararları yürürlük gününe yazar (karardan bir iş günü sonra). Bu yüzden "sabit" hükmü ertesi iş
+  gününü bekler (tablonun son günündeki karar henüz sınıflanmaz) ve artırım/indirim olayı bir gün geç tarihlenebilir
+  (erken değil); karar gününün kendisi `takvim:<kod>` satırındadır.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from vela.causal import sharp, step
+from vela.data import calendar, external
+
+COLUMNS = ("date", "type", "group", "subject", "direction", "size", "title")
+RATE_EVENTS = {"TRY": "tcmb_faiz", "USD": "fed_faiz", "EUR": "ecb_faiz"}  # para → takvimdeki karar günü kodu
+MACRO_PREFIXES = ("enflasyon", *external.MACRO_KINDS)
+MARKET = {"BZ=F": "Brent petrol", "USDTRY=X": "USD/TRY", "^VIX": "VIX", "^GSPC": "S&P 500", "DX-Y.NYB": "Dolar endeksi",
+          "^TNX": "ABD 10 yıllık tahvil getirisi", "GC=F": "Altın"}
+
+
+def _rows(days, kind: str, group: str, subject: str, direction: str, sizes, title: str) -> list[dict]:
+    return [{"date": day, "type": f"{kind}:{subject}", "group": group, "subject": subject, "direction": direction,
+             "size": float(size), "title": title} for day, size in zip(days, sizes, strict=True)]
+
+
+def _changes(panel: pd.DataFrame, column: str) -> pd.Series:
+    """Değerin değiştiği günlerdeki fark; ilk bilinen değer olay değildir."""
+    series = panel[column].ffill()
+    diff = series.diff().where(series.shift(1).notna())
+    return diff[diff.notna() & (diff != 0)]
+
+
+def _rate_events(panel: pd.DataFrame, titles: dict[str, str]) -> list[dict]:
+    rows = []
+    for column in (c for c in panel.columns if c.startswith("faiz:")):
+        currency = column.partition(":")[2]
+        title = titles.get(column, column)
+        diff = _changes(panel, column)
+        for kind, direction, label, part in (("faiz_artis", "up", "artırım", diff[diff > 0]),
+                                             ("faiz_indirim", "down", "indirim", diff[diff < 0])):
+            rows += _rows(part.index, kind, "faiz", currency, direction, part, f"{title}: {label}")
+        decision = f"olay:{RATE_EVENTS.get(currency, '')}"
+        if decision in panel.columns:
+            changed = pd.Series(panel.index.isin(diff.index), index=panel.index)
+            later = changed.shift(-1)  # son günün ertesi günü bilinmez: karar henüz sınıflanmaz
+            known = panel[column].notna()  # faiz dosyası başlamadan önceki karar günleri "sabit" sayılmaz
+            hold = ((panel[decision].fillna(0) > 0.5) & known & ~changed & later.notna()
+                    & ~later.fillna(True).astype(bool))
+            days = panel.index[hold.to_numpy()]
+            rows += _rows(days, "faiz_sabit", "faiz", currency, "flat", [0.0] * len(days), f"{title}: sabit")
+    return rows
+
+
+def _macro_events(panel: pd.DataFrame, titles: dict[str, str]) -> list[dict]:
+    rows = []
+    for column in panel.columns:
+        prefix, _, subject = column.partition(":")
+        if prefix not in MACRO_PREFIXES:
+            continue
+        diff = _changes(panel, column)
+        title = titles.get(column, column)
+        rows += _rows(diff[diff > 0].index, f"{prefix}_yukari", "makro", subject, "up", diff[diff > 0],
+                      f"{title}: yükseldi")
+        rows += _rows(diff[diff < 0].index, f"{prefix}_asagi", "makro", subject, "down", diff[diff < 0],
+                      f"{title}: düştü")
+    return rows
+
+
+def _calendar_events(panel: pd.DataFrame) -> list[dict]:
+    rows = []
+    for column in (c for c in panel.columns if c.startswith("olay:")):
+        code = column.partition(":")[2]
+        known = calendar.EVENTS.get(code)
+        days = panel.index[(panel[column].fillna(0) > 0.5).to_numpy()]
+        rows += _rows(days, "takvim", "takvim", code, "", [0.0] * len(days), known.title if known else code)
+    return rows
+
+
+def _market_events(panel: pd.DataFrame) -> list[dict]:
+    rows = []
+    for symbol, name in MARKET.items():
+        column = f"close:{symbol}"
+        if column not in panel.columns:
+            continue
+        close = panel[column].dropna()
+        ret = (close / close.shift(1) - 1).reindex(panel.index)
+        for kind, direction, label in (("sert_yukselis", "up", "sert yükseliş"), ("sert_dusus", "down", "sert düşüş")):
+            hit = step.event(panel, column, direction=direction, quantile=sharp.TAIL, window=sharp.WINDOW) > 0.5
+            days = panel.index[hit.to_numpy()]
+            rows += _rows(days, kind, "piyasa", symbol, direction, ret[days], f"{name}: {label}")
+    return rows
+
+
+def library(panel: pd.DataFrame) -> pd.DataFrame:
+    """Tablodaki bütün olaylar, tarih sırasıyla. Sütunlar `COLUMNS`; `size`: faiz/makroda puan farkı, piyasada getiri."""
+    titles = {item["name"]: item["title"] for item in external.available()}
+    rows = _rate_events(panel, titles) + _macro_events(panel, titles) + _calendar_events(panel) + _market_events(panel)
+    frame = pd.DataFrame(rows, columns=list(COLUMNS))
+    return frame.sort_values(["date", "type"], kind="stable").reset_index(drop=True)
+
+
+def _day(value) -> str:
+    return pd.Timestamp(value).strftime("%Y-%m-%d")
+
+
+def summary(events: pd.DataFrame) -> list[dict]:
+    """Tür başına geçmiş örnek sayısı: {type, group, title, n, first, last, enough}. `enough`: n ≥ `step.MIN_SAMPLE`
+    (bundan az örnekli türde ölçüm "yetersiz" çıkar). Çok örnekliden aza sıralı."""
+    rows = []
+    for kind, part in events.groupby("type", sort=True):
+        rows.append({"type": kind, "group": part["group"].iloc[0], "title": part["title"].iloc[0], "n": int(len(part)),
+                     "first": _day(part["date"].min()), "last": _day(part["date"].max()),
+                     "enough": bool(len(part) >= step.MIN_SAMPLE)})
+    return sorted(rows, key=lambda row: (-row["n"], row["type"]))
+
+
+def recent(events: pd.DataFrame, *, as_of, days: int = 30) -> list[dict]:
+    """`as_of` gününe kadarki son `days` takvim gününün olayları, yeniden eskiye ("şu anki durum" için)."""
+    end = pd.Timestamp(as_of)
+    part = events[(events["date"] <= end) & (events["date"] > end - pd.Timedelta(days=days))]
+    part = part.sort_values("date", ascending=False, kind="stable")
+    return [{**row, "date": _day(row["date"])} for row in part.to_dict("records")]

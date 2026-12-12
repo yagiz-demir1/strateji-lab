@@ -199,7 +199,7 @@ LOGO_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="
 def loading_html(status: str = "Açılıyor…") -> str:
     """Açılış ekranı: logo, ad ve durum satırı (`#durum`; başlatıcı `window.evaluate_js` ile günceller)."""
     return (
-        "<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'><title>Vela</title><style>"
+        "<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'><title>Adiutorius</title><style>"
         "html,body{height:100%;margin:0;background:#0b0b0b;color:#d6d6d6;font-family:'Segoe UI',sans-serif}"
         "body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}"
         "h1{font-weight:600;letter-spacing:.12em;margin:0;font-size:28px}"
@@ -207,6 +207,6 @@ def loading_html(status: str = "Açılıyor…") -> str:
         ".cubuk{width:160px;height:3px;background:#222;overflow:hidden;border-radius:2px}"
         ".cubuk i{display:block;width:40%;height:100%;background:#26a69a;animation:k 1.2s ease-in-out infinite}"
         "@keyframes k{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}"
-        f"</style></head><body>{LOGO_SVG}<h1>VELA</h1><div class='cubuk'><i></i></div>"
+        f"</style></head><body>{LOGO_SVG}<h1>ADIUTORIUS</h1><div class='cubuk'><i></i></div>"
         f'<div id="durum">{status}</div></body></html>'
     )

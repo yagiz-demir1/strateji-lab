@@ -10,16 +10,16 @@ import { THEMES, setTheme, themeChoice } from './theme.js';
 import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
 
 export function versionText(info) {
-  if (!info?.sha) return 'Vela · sürüm bilinmiyor';
+  if (!info?.sha) return 'Adiutorius · sürüm bilinmiyor';
   const date = info.date ? info.date.split('-').reverse().join('.') : '';
-  return `Vela · sürüm ${date} (${info.sha})`.replace(' ()', '');
+  return `Adiutorius · sürüm ${date} (${info.sha})`.replace(' ()', '');
 }
 
 const UPDATE_TEXT = {
-  guncel: () => 'Vela güncel.',
+  guncel: () => 'Adiutorius güncel.',
   ulasilamadi: () => 'GitHub\'a ulaşılamadı; internet bağlantısını kontrol et.',
   kaynak: () => 'Kaynak koddan çalışıyor: güncelleme başlatıcıyla (baslat.ps1) yapılır.',
-  yeni: (answer) => `Yeni sürüm var (${answer.surum}). Vela'yı kapatıp yeniden açınca kendiliğinden kurulur.`,
+  yeni: (answer) => `Yeni sürüm var (${answer.surum}). Adiutorius'u kapatıp yeniden açınca kendiliğinden kurulur.`,
 };
 
 function exitAvailable() {
@@ -296,7 +296,7 @@ function showSection(name) {
   }
   if (name === 'hakkinda') {
     fetchVersion().then((info) => { $('ayarlar-surum').textContent = versionText(info); })
-      .catch(() => { $('ayarlar-surum').textContent = 'Vela · sürüm bilinmiyor'; });
+      .catch(() => { $('ayarlar-surum').textContent = 'Adiutorius · sürüm bilinmiyor'; });
   }
 }
 
