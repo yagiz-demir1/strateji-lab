@@ -145,3 +145,26 @@ def test_decision_days_before_rate_history_are_not_holds():
     library = events.library(panel)
     assert list(_rows(library, "faiz_sabit:TRY")["date"]) == [DAYS[200]]  # 100. gündeki karar sınıflanmaz
     assert _rows(library, "faiz_artis:TRY").empty  # ilk bilinen değer değişim değildir
+
+
+def test_boe_and_boj_decisions_become_events_and_catalog_lists_each_type_once():
+    """G-426: `faiz:GBP` / `faiz:JPY` sütunları ve BoE / BoJ karar günleri artırım, indirim ve sabit türlerini verir."""
+    panel = _panel()
+    n = len(DAYS)
+    for currency, code in (("GBP", "boe_faiz"), ("JPY", "boj_faiz")):
+        rate = np.full(n, 0.5)
+        rate[150:] = 0.75
+        rate[400:] = 0.25
+        panel[f"faiz:{currency}"] = rate
+        flag = np.zeros(n)
+        flag[[150, 250, 400]] = 1.0
+        panel[f"olay:{code}"] = flag
+    library = events.library(panel)
+    for currency, country in (("GBP", "Birleşik Krallık"), ("JPY", "Japonya")):
+        assert list(_rows(library, f"faiz_artis:{currency}")["date"]) == [DAYS[150]]
+        assert list(_rows(library, f"faiz_indirim:{currency}")["date"]) == [DAYS[400]]
+        hold = _rows(library, f"faiz_sabit:{currency}")
+        assert list(hold["date"]) == [DAYS[250]] and hold["title"].iloc[0] == f"Politika faizi – {country}: sabit"
+    types = [row["type"] for row in events.catalog()]
+    assert len(types) == len(set(types))
+    assert {"faiz_artis:GBP", "faiz_indirim:GBP", "faiz_sabit:GBP", "faiz_artis:JPY", "faiz_sabit:JPY"} <= set(types)

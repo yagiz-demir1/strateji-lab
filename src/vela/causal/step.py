@@ -120,18 +120,23 @@ def wilson(hits: int, n: int, z: float = 1.959964) -> tuple[float, float]:
 SMALL_EXPECTED = 5  # beklenen isabet (ya da ıska) bundan azsa normal yaklaşımı yerine tam binom
 
 
+def binomial_tails(hits: int, n: int, base: float) -> tuple[float, float]:
+    """Tam binom kuyrukları: (P(X ≥ hits), P(X ≤ hits)), X ~ Binom(n, base). Hesaplanamazsa (1, 1)."""
+    if n <= 0 or not 0 < base < 1:
+        return 1.0, 1.0
+    k = np.arange(n + 1)
+    log_fact = np.concatenate([[0.0], np.cumsum(np.log(np.arange(1, n + 1)))])
+    pmf = np.exp(log_fact[n] - log_fact[k] - log_fact[n - k] + k * math.log(base) + (n - k) * math.log1p(-base))
+    hits = min(max(int(hits), 0), n)
+    return float(min(1.0, pmf[hits:].sum())), float(min(1.0, pmf[:hits + 1].sum()))
+
+
 def binomial_p(hits: int, n: int, base: float) -> float:
     """Çift yönlü tam binom p-değeri: 2 × min(P(X ≥ hits), P(X ≤ hits)), en çok 1 (G-370).
 
     Nadir sonuçta (büyük hareketlerden oluşan yol: taban binde bir) normal yaklaşımı tek isabeti bile "imkânsız"
     gösterir; beklenen isabet küçükken bu kullanılır."""
-    if n <= 0 or not 0 < base < 1:
-        return 1.0
-    k = np.arange(n + 1)
-    log_fact = np.concatenate([[0.0], np.cumsum(np.log(np.arange(1, n + 1)))])
-    pmf = np.exp(log_fact[n] - log_fact[k] - log_fact[n - k] + k * math.log(base) + (n - k) * math.log1p(-base))
-    hits = min(max(int(hits), 0), n)
-    return float(min(1.0, 2 * min(pmf[hits:].sum(), pmf[:hits + 1].sum())))
+    return min(1.0, 2 * min(binomial_tails(hits, n, base)))
 
 
 def _spaced(positions: np.ndarray, spacing: int) -> np.ndarray:

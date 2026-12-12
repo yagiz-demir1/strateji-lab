@@ -365,9 +365,18 @@ def test_english_causal_page_shows_no_turkish_text(app):
     assert "Headlines: 3 new headlines (3 in total) · 2 from the private archive · KAP and NSM were read." in sharp
     assert "sharp days" in sharp
     assert turkish_leftovers(app) == []
+    app.page.click("#nedensellik .alt-sekme[data-bolum='soru']")  # G-425: belirgin cevap ileri teste yazılır
+    app.page.fill("#nd-tek-metin", "Petrol düşerse ne olur?")
+    app.page.select_option("#nd-tek-hedef", ENERJI)
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('tracked in the forward test')")
+    assert turkish_leftovers(app) == []
     app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
     app.page.wait_for_selector("#nd-karne table tbody tr")
     assert "Your chains" in app.page.inner_text("#nd-karne")
+    app.page.wait_for_selector("#nd-olay-ileri table tbody tr")
+    assert "rises less often than usual" in app.page.inner_text("#nd-olay-ileri")
+    app.page.wait_for_function("() => document.querySelector('#nd-karne').textContent.includes('Event predictions:')")
     assert turkish_leftovers(app) == []
     assert app.problems == []
 

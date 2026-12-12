@@ -703,9 +703,15 @@ async function loadSaved() {
     strategies = await fetchSavedStrategies();
   } catch (error) {
     body.replaceChildren(element('tr'));
+    delete body.dataset.liste;
     setStatus(error.message, 'hata');
     return;
   }
+  // Liste değişmediyse satırlar yeniden çizilmez: sekme açılışındaki yenileme iki "Sil" basışının arasına
+  // düşerse "Emin misin?" onayı kaybolmasın.
+  const listed = JSON.stringify(strategies);
+  if (body.dataset.liste === listed) return;
+  body.dataset.liste = listed;
   const rows = strategies.map((strategy) => {
     const row = element('tr');
     row.dataset.dosya = strategy.file;
