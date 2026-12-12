@@ -72,6 +72,8 @@ def build(prices: dict[str, pd.DataFrame], *, calendar_rows: list[dict] | None =
     for item in external.available():
         columns[item["name"]] = external.on_bars(item["name"], days, rates_dir=rates_dir,
                                                  macro_dir=macro_dir).to_numpy()
+    for currency in external.PANEL_RATES:  # G-426: BoE ve BoJ faizi (olay kütüphanesi için)
+        columns[f"faiz:{currency}"] = external.policy_rate(currency, days, rates_dir).to_numpy()
     columns.update(_calendar_flags(calendar_rows or [], days))
     panel = pd.DataFrame(columns, index=days)
     panel.index.name = "date"
