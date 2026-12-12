@@ -69,6 +69,19 @@ def test_boe_and_boj_policy_rates_are_panel_columns(dirs):
     assert table["faiz:JPY"].isna().all()
 
 
+def test_geopolitical_risk_index_columns_are_on_event_days(dirs, tmp_path):
+    """G-427: GPR endeksi tabloya olay gününe hizalı girer (gazete günü − 1); dosya yoksa sütunlar boştur."""
+    geo = tmp_path / "jeopolitik"
+    geo.mkdir()
+    (geo / "gpr.csv").write_text("date,gprd,gprd_act,gprd_threat\n2026-03-03,90,40,120\n2026-03-04,150,70,200\n",
+                                 encoding="utf-8")
+    table = panel.build(PRICES, start="2026-03-02", geo_dir=geo, **dirs)
+    assert table.loc["2026-03-02", "jeopolitik:gpr"] == 90.0 and table.loc["2026-03-03", "jeopolitik:gpr"] == 150.0
+    assert table.loc["2026-03-03", "jeopolitik:gpr_eylem"] == 70.0 and np.isnan(table.loc["2026-03-04", "jeopolitik:gpr"])
+    empty = panel.build(PRICES, start="2026-03-02", geo_dir=tmp_path / "yok", **dirs)
+    assert empty["jeopolitik:gpr"].isna().all()
+
+
 def test_calendar_events_mark_the_first_business_day(dirs):
     rows = [{"event": "us_tufe", "date": "2026-03-03"}, {"event": "tr_faiz", "date": "2026-03-01"},  # pazar
             {"event": "us_tufe", "date": "2026-04-10"},  # tablonun dışında
