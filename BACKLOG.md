@@ -479,18 +479,23 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Arayüz ve Ayarlar'daki sınır kutusu (G-424), olay → hedef ölçümü (G-422), zamanlanmış otomatik arama (yok; her arama kullanıcı isteğiyle).
 
-## [ ] G-422: Benzer olay ve benzer durum motoru
+## [x] G-422: Benzer olay ve benzer durum motoru (Yağız 12.12)
 
-**Hedef:** "E türü olaydan sonra X ne yaptı" 1, 5 ve 20 günlük pencerelerde taban oranla, şans düzeltmesiyle ve n uyarısıyla ölçülsün; bugünkü duruma en çok benzeyen geçmiş günler bulunup sonrası gösterilsin.
+**Yapan:** Claude.
 
-**Bitme şartı (test):**
-- Olay türü → hedef seri: üç pencere tek ailede düzeltilir (Bonferroni); n < 30 "yetersiz"; kümelenme düzeltmesi `step.design_effect` ile
-- Benzer gün: durum vektörü (faiz yönü, enflasyon yönü, VIX, dolar, hedefin kendi trendi ve oynaklığı) sadece o güne kadarki veriden; komşular arasında en az 20 iş günü boşluk; son 20 gün komşu olamaz
-- Yapay veride gömülü etki bulunur, etkisiz seride yanlış alarm oranı ≤ %10
+**Hedef:** "E türü olay olunca X ne yaptı" olaydan önceki kapanıştan 1, 5 ve 20 işlem günü sonrasına taban oranla, şans düzeltmesiyle ve n uyarısıyla ölçülsün; bugünkü duruma en çok benzeyen geçmiş günler bulunup sonrası gösterilsin ve bu yöntemin geçmişteki isabeti raporlansın.
 
-**Dokunulacak dosyalar:** `src/vela/causal/analog.py` (yeni), testler.
+**Bitme şartı (test):** (`tests/test_causal_analog.py`)
+- Pencere olaydan önceki kapanışta başlar (elle hesap); çakışan pencereler seyreltilir; üç pencere tek ailede (p × 3)
+- Gömülü +%3 / −%3 tepki "yukari" / "asagi" bulunur; n < 30 "yetersiz"; etkisiz seride 20 denemede en çok 2 yanlış alarm
+- Ortanca getiri raporlanır (düzeltilmiş eski fiyatların uç getirisi sonucu bozmaz); katalogda olup geçmişi olmayan tür boş sonuç, bilinmeyen tür ya da hedef hata
+- Benzer gün: komşular arası ≥ 20 iş günü, son 20 gün komşu olamaz, komşu hedefin işlem günü ve sonucu bilinen gündür; gömülü rejim etkisi bulunur; tablonun sonraki satırları sonucu değiştirmez
+- Yöntem kontrolü: geçmiş tarihlerde o güne kadarki veriyle yön tahmini, isabet oranı "hep çoğunluk yönü"ne karşı; gürültüde "kanıt yok"; kısa geçmiş hata değil "yetersiz"
+- `POST /api/causal/effect`, `POST /api/causal/analog`
 
-**Kapsam dışı:** Arayüz. Önce G-420 bitmeli.
+**Dokunulacak dosyalar:** `src/vela/causal/analog.py` (yeni), `src/vela/web/causal_api.py`, testler.
+
+**Kapsam dışı:** Arayüz (G-424), deneme kaydı ve hisse görünümü (G-423), ileri test (G-425).
 
 ## [ ] G-423: Hisse görünümü: bir hisseyi etkileyen her şey tek listede
 
