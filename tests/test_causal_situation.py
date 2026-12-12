@@ -144,6 +144,29 @@ def test_no_grounding_sources_means_nothing_is_shown_as_news(tmp_path):
     assert result["measured"]  # ölçülen olaylar yine gelir
 
 
+def test_sourceless_answer_stays_sourceless_from_cache_until_refresh(tmp_path):
+    search = FakeSearch([_answer(ITEMS, sources=[]), _answer(ITEMS)])
+    assert _run(search, tmp_path)["search"]["status"] == "kaynaksız"
+    again = _run(search, tmp_path)
+    assert again["search"]["status"] == "kaynaksız" and len(search.prompts) == 1  # yeniden para harcanmaz, durum kaybolmaz
+    assert _run(search, tmp_path, refresh=True)["search"]["status"] == "ok"
+
+
+def test_odd_type_values_are_rejected_not_errors():
+    codes = {row["type"] for row in events.catalog()}
+    raw = [dict(ITEMS[0], type=["faiz_artis:TRY"]), dict(ITEMS[0], type={"kod": 1}), dict(ITEMS[0], type=None), ITEMS[0]]
+    kept, rejected = situation.parse(json.dumps(raw), codes, TODAY, days=14)
+    assert len(kept) == 1 and [r["reason"] for r in rejected] == ["listede olmayan tür"] * 3
+
+
+def test_local_day_ahead_of_utc_is_inside_the_window():
+    codes = {row["type"] for row in events.catalog()}
+    tomorrow = dict(ITEMS[0], date="2026-12-13")  # UTC 12 Aralık 22:00 = İstanbul 13 Aralık 01:00
+    later = dict(ITEMS[0], date="2026-12-14")
+    kept, rejected = situation.parse(json.dumps([tomorrow, later]), codes, TODAY, days=14)
+    assert [item["date"] for item in kept] == ["2026-12-13"] and len(rejected) == 1
+
+
 def test_same_day_answer_is_cached_and_refresh_asks_again(tmp_path):
     search = FakeSearch([_answer(ITEMS), _answer(ITEMS[:1])])
     first = _run(search, tmp_path)

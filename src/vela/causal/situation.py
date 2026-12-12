@@ -101,7 +101,7 @@ def parse(text: str, codes: set[str], today, days: int = WINDOW_DAYS) -> tuple[l
         reason = None
         if not isinstance(item, dict):
             reason = "satır biçimi bozuk"
-        elif item.get("type") not in codes and item.get("type") != events.OTHER:
+        elif not isinstance(item.get("type"), str) or (item["type"] not in codes and item["type"] != events.OTHER):
             reason = "listede olmayan tür"
         elif not str(item.get("summary") or "").strip():
             reason = "özet yok"
@@ -109,7 +109,7 @@ def parse(text: str, codes: set[str], today, days: int = WINDOW_DAYS) -> tuple[l
             day = pd.to_datetime(str(item.get("date") or ""), format="%Y-%m-%d", errors="coerce")
             if pd.isna(day):
                 reason = "tarih okunamadı"
-            elif not start <= day <= end:
+            elif not start <= day <= end + pd.Timedelta(days=1):  # "bugün" UTC; yerel gün bir gün ileride olabilir
                 reason = "tarih pencere dışında"
         if reason:
             rejected.append({"item": item if isinstance(item, dict) else str(item)[:200], "reason": reason})
@@ -227,7 +227,8 @@ def run(panel: pd.DataFrame, target: str, label: str, search: Search, *, budget:
     """`target` için güncel durum: ölçülen son olaylar + (arama yapılabildiyse) haberden çıkarılan olay türleri.
 
     `search.status`: "ok", "önbellek" (bugün zaten arandı), "kaynaksız" (arama bağlantı döndürmedi: satırlar
-    gösterilmez), "sınır doldu" (aylık sınır: arama yapılmadı). Arama hata verirse hata yükselir; sayaç artmaz."""
+    gösterilmez; aynı gün yeniden sorulunca da "kaynaksız" kalır, `refresh` yeniden arar), "sınır doldu" (aylık
+    sınır: arama yapılmadı). Arama hata verirse hata yükselir; sayaç artmaz."""
     today = pd.Timestamp(today if today is not None else now()).normalize()
     day = today.strftime("%Y-%m-%d")
     library = events.library(panel)
@@ -238,7 +239,7 @@ def run(panel: pd.DataFrame, target: str, label: str, search: Search, *, budget:
     key = f"{target}|{days}"
     cached = None if refresh else cache.get(key, day)
     if cached is not None:
-        result.update(cached, search={"status": "önbellek"})
+        result.update(cached, search={"status": "önbellek" if cached.get("sources") else "kaynaksız"})
     elif budget.state(today)["left"] <= 0:
         result["search"] = {"status": "sınır doldu", "message": (
             f"Bu ayın arama sınırı doldu ({budget.limit}); haber araması yapılmadı, sadece ölçülen olaylar "
