@@ -34,7 +34,9 @@ def from_yahoo(raw: pd.DataFrame, splits: pd.Series | None = None) -> pd.DataFra
         return df
     close = df["close"].astype(float)
     adjusted = df["adj close"].astype(float) if "adj close" in df else close
-    ratio = adjusted / close
+    # Yahoo gün kapandıktan sonra son satırın "Adj Close"unu bir süre boş verir (12.12, sembol kontrolü). Boş oran sonraki
+    # günün oranını alır; son günden sonra olay yoktur: 1 (düzeltilmiş = ham fiyat).
+    ratio = (adjusted / close).bfill().fillna(1.0)
     if splits is None:
         splits = df["stock splits"] if "stock splits" in df else pd.Series(dtype=float)
     splits = splits.astype(float)
@@ -45,8 +47,9 @@ def from_yahoo(raw: pd.DataFrame, splits: pd.Series | None = None) -> pd.DataFra
     later = pd.Series(1.0, index=df.index)
     for day, value in zip(split_days.normalize(), splits.to_numpy()):
         later[days.normalize() < day] *= value
-    return pd.DataFrame({"open": df["open"] * ratio, "high": df["high"] * ratio, "low": df["low"] * ratio,
-                         "close": adjusted, "volume": df["volume"], "raw_close": close * later}, index=df.index)
+    out = pd.DataFrame({"open": df["open"] * ratio, "high": df["high"] * ratio, "low": df["low"] * ratio,
+                        "close": adjusted.fillna(close * ratio), "volume": df["volume"], "raw_close": close * later}, index=df.index)
+    return out[close.notna().to_numpy()]  # kapanışı boş satır (yarım canlı satır): fiyat yok, depoya yazılmaz
 
 
 def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:

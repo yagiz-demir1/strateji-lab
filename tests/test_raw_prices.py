@@ -184,3 +184,28 @@ def test_raw_close_gaps_use_nearest_ratio_and_weekly_keeps_raw():
     assert ProxyF(prices).raw_close.tolist() == [100.0] * 10  # boş gün ×2 oranıyla, 50'ye düşmez
     weekly = higher_bars(prices, "1w")
     assert weekly["raw_close"].tolist() == [100.0, 100.0]
+
+
+def test_from_yahoo_last_day_without_adj_close_keeps_prices():
+    """12.12 sembol kontrolü: Yahoo gün kapandıktan sonra son satırın "Adj Close"unu bir süre boş verir (Close dolu).
+
+    Eskiden oran boş kalıyordu: son günün düzeltilmiş OHLC'si boş, grafik o günü göstermiyor, raw_close/close boş.
+    Son günden sonra bilinen olay yoktur: oran 1 (düzeltilmiş = ham fiyat). Aradaki boş oran sonraki günün oranını alır.
+    """
+    raw = yahoo_frame()
+    raw.loc[DAYS[-1], "Adj Close"] = np.nan
+    raw.loc[DAYS[0], "Adj Close"] = np.nan
+    out = from_yahoo(raw)
+    assert not out[["open", "high", "low", "close", "raw_close"]].isna().any().any()
+    assert out["close"].iloc[-1] == 55.0 and out["raw_close"].iloc[-1] == 55.0
+    assert out["open"].iloc[-1] == 54.0
+    assert out["close"].iloc[0] == pytest.approx(50.0 * 0.98)  # 2. günün oranı (temettü sonraki günde değil)
+
+
+def test_from_yahoo_drops_rows_without_price():
+    """Kapanışı da boş olan satır (Yahoo'nun yarım canlı satırı) atılır: depoda son gün fiyatsız kalmaz."""
+    raw = yahoo_frame()
+    raw.loc[DAYS[-1], ["Open", "High", "Low", "Close", "Adj Close"]] = np.nan
+    out = from_yahoo(raw)
+    assert out.index[-1] == DAYS[-2]
+    assert out["raw_close"].iloc[-1] / out["close"].iloc[-1] == 1.0
