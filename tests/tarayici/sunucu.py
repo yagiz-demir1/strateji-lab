@@ -188,6 +188,10 @@ def fake_causal_ask(prompt: str) -> str:
     import json
     import re
 
+    if "SADECE sınıflamak" in prompt:  # tek soru kutusu (G-424): petrolün sert düşüşü sorulmuş sayılır
+        if "güncel durum" in prompt.split("Soru:")[1].split("\n")[0]:
+            return json.dumps({"mode": "durum", "events": []})
+        return json.dumps({"mode": "olay", "events": ["sert_dusus:BZ=F", "jeopolitik:catisma"]})
     if "SADE DİLLE" in prompt:  # sonuç açıklaması (G-154): sayı içermeyen sahte metin denetimden geçer
         return "Sahte açıklama: neden olduğunda zincir her zamankinden sık gerçekleşti."
     sectors = re.findall(r"- (close:sektor:[^ ]+) ", prompt)[:2]

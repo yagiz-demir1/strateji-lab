@@ -9,6 +9,7 @@ import { $, element } from './dom.js';
 import { t, locale } from './i18n.js';
 import { withPercent } from './format.js';
 import { bindPageButton, showPage } from './pages.js';
+import { loadAskTargets, setupAsk } from './causal-ask.js';
 
 const VERDICTS = {
   destekleniyor: 'Destekleniyor', desteklenmiyor: 'Desteklenmiyor', ters: 'Ters yönde', belirsiz: 'Belirsiz',
@@ -20,6 +21,7 @@ const CATEGORY_KIND = { 'bilinen neden': 'tamam', haber: 'bilgi', 'açıklanamad
 const DIRECTION = { up: '↑', down: '↓' };
 const MAX_STEPS = 5;
 const ADVANCED_KEY = 'vela.nedensellik.gelismis'; // "Gelişmiş" (elle zincir kurucu) açık mı (G-371); varsayılan kapalı
+const OLD_TABS_KEY = 'vela.nedensellik.eski'; // "Gelişmiş" sekmeleri (eski bölümler) açık mı (G-424); varsayılan kapalı
 const STRONG_KEY = 'vela.nedensellik.guclu'; // "Güçlü model (ücretli)": varsayılan kapalı, seçim saklanır (G-153)
 const SVG = 'http://www.w3.org/2000/svg';
 let groups = []; // kendi zincirinin seçimleri (hisseler işaretliyse onlar da)
@@ -147,6 +149,7 @@ async function loadColumns() {
     sharp.dataset.ilk = '1';
   }
   if (!$('nd-adimlar').children.length) { addStep(); addStep(); }
+  await loadAskTargets();
   return true;
 }
 
@@ -905,7 +908,7 @@ async function refreshStatus() {
     lastBuiltAt = status.built_at; // ilk kez hazır ya da yeniden kuruldu: sütun listesi yenilenir
     await loadColumns();
   }
-  for (const id of ['nd-test', 'nd-derin', 'nd-oto', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
+  for (const id of ['nd-tek-sor', 'nd-test', 'nd-derin', 'nd-oto', 'nd-sor', 'nd-ara', 'nd-oner', 'nd-sert', 'nd-degisim', 'nd-ters', 'nd-ortak', ...(looping ? [] : ['nd-dongu'])]) $(id).disabled = !status.ready || status.building;
   if (status.building && !poll) {
     poll = setInterval(async () => {
       const next = await refreshStatus();
@@ -927,11 +930,34 @@ async function build() {
   await refreshStatus();
 }
 
+/** Eski bölümlerin sekmeleri "Gelişmiş" altında (G-424): kapalıyken sadece "Soru" görünür. */
+function showOldTabs(open) {
+  for (const button of document.querySelectorAll('#nedensellik .nd-eski')) button.hidden = !open;
+  $('nd-eski-ac').setAttribute('aria-expanded', String(open));
+  $('nd-eski-ac').textContent = open ? 'Gelişmiş ▴' : 'Gelişmiş ▾';
+  try { localStorage.setItem(OLD_TABS_KEY, open ? '1' : '0'); } catch { /* saklama kapalı */ }
+}
+
+/** Hisse görünümündeki "Zincir ara" (G-424): Gelişmiş → Zincir'i bu neden ve hedefle doldurur; aramayı kullanıcı başlatır. */
+async function openChain(cause, target) {
+  showOldTabs(true);
+  selectSection('zincir');
+  if (![...$('nd-hedef').options].some((o) => o.value === target) && !$('nd-hisseler').checked) {
+    $('nd-hisseler').checked = true;
+    await loadColumns();
+  }
+  setColumn($('nd-neden'), cause.column);
+  $('nd-neden-yon').value = cause.direction;
+  if ([...$('nd-hedef').options].some((o) => o.value === target)) $('nd-hedef').value = target;
+  setStatus('Neden ve hedef dolduruldu: "En iyi zinciri bul" ile ara adımlı zincir aranır.', 'tamam');
+}
+
 function selectSection(name) {
-  for (const button of document.querySelectorAll('#nedensellik .alt-sekme')) {
+  for (const button of document.querySelectorAll('#nedensellik .alt-sekme[data-bolum]')) {
     button.classList.toggle('secili', button.dataset.bolum === name);
   }
   for (const part of document.querySelectorAll('#nedensellik .nd-bolum')) part.hidden = part.dataset.bolum !== name;
+  $('nd-eski-not').hidden = name === 'soru'; // zincir araçlarının açıklaması soru kutusunda gösterilmez (G-424)
   if (name === 'kayit') loadRecords();
   if (name === 'derin') refreshDeep();
   if (name === 'gemini') refreshBudget();
@@ -964,8 +990,13 @@ export function setupCausalPage() {
   });
   $('nd-sert').addEventListener('click', runSharp);
   $('nd-hisseler').addEventListener('change', loadColumns);
-  for (const button of document.querySelectorAll('#nedensellik .alt-sekme')) {
+  for (const button of document.querySelectorAll('#nedensellik .alt-sekme[data-bolum]')) {
     button.addEventListener('click', () => selectSection(button.dataset.bolum));
   }
+  let oldTabs = false;
+  try { oldTabs = localStorage.getItem(OLD_TABS_KEY) === '1'; } catch { /* saklama kapalı */ }
+  showOldTabs(oldTabs);
+  $('nd-eski-ac').addEventListener('click', () => showOldTabs($('nd-eski-ac').getAttribute('aria-expanded') !== 'true'));
+  setupAsk({ run, badge, table, dataSpan, pct, num, strong, setStatus, openChain });
   bindPageButton('nedensellik', () => refreshStatus());
 }

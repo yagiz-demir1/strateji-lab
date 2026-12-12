@@ -828,6 +828,18 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 #nd-derin-sonuc .nd-tablo td:nth-child(2) { white-space: normal; text-align: left; min-width: 260px; }
 #nd-derin-sonuc .nd-tablo th:nth-child(2) { text-align: left; }
 .nd-oneriler { margin: 4px 0 8px 18px; padding: 0; }
+/* G-424: tek soru kutusu */
+.alt-sekmeler .alt-sekme[hidden] { display: none; }
+.nd-tek-hedef { max-width: 220px; }
+.nd-ornek { font-size: 12px; }
+.nd-tek-baslik { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.nd-tek-baslik strong { font-size: 14px; }
+.nd-kart .nd-tek-cumle { margin: 4px 0; }
+.nd-tek-ayrinti { margin: 6px 0; }
+.nd-tek-ayrinti > summary { cursor: pointer; color: var(--soluk); font-size: 12px; }
+#nd-tek-sonuc { overflow-x: auto; }
+#nd-tek-sonuc .nd-tablo td:first-child, #nd-tek-sonuc .nd-tablo th:first-child { text-align: left; white-space: normal; }
+#nd-tek-sonuc .nd-tek-guncel td:nth-child(2), #nd-tek-sonuc .nd-tek-guncel th:nth-child(2) { text-align: left; white-space: normal; }
 .nd-dongu { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--kenar); }
 .nd-tur { display: block; margin: 12px 0 2px; }
 .nd-ozet-kutu { margin: 8px 0 4px; padding: 6px 10px; border-left: 2px solid var(--kenar); }

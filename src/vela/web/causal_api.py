@@ -11,6 +11,7 @@ arama ve Gemini önerisinde hiç yoktur.
 - `POST /api/causal/propose`: Gemini zincir önerir, motor ölçer, ileri kayda alır.
 - `POST /api/causal/question`: Türkçe soruyu tek zincir tarifine çevirir (G-153; ölçmez, deneme sayılmaz). Soruda
   geçen hisse kullanılabilir. `strong=true` ("Güçlü model (ücretli)") öneri ve soruda ücretli Pro modeli kullanır.
+- `POST /api/causal/ask`: tek soru kutusu (G-424): soru → olay etkisi, hisse görünümü ya da güncel durum.
 - `POST /api/causal/loop`: otomatik araştırma döngüsünün bir turu (G-155): günlük tur sınırı, ücretli anahtara geçiş
   varsayılan kapalı (`paid_fallback`), hisse sadece `stocks=true` ile. `GET /api/causal/loop`: bugünkü tur sayacı.
 - `POST /api/causal/explain`: bir zincir sonucunu Gemini sade dille anlatır; sayı denetiminden geçmeyen metin
@@ -39,7 +40,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import analog, auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
+from vela.causal import analog, ask as ask_module, auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -135,6 +136,13 @@ class EffectBody(BaseModel):
 
 class AnalogBody(BaseModel):
     target: str = Field(max_length=200)
+
+
+class AskBody(BaseModel):
+    question: str = Field(min_length=3, max_length=1000)
+    target: str | None = Field(None, max_length=200)
+    news: bool = False  # durum kipinde Google aramalı haber taraması (ücretli anahtar; aylık sınıra sayılır)
+    strong: bool = False
 
 
 class SearchLimitBody(BaseModel):
@@ -277,6 +285,41 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             raise HTTPException(400, str(error)) from None
         result["label"] = labels(panel).get(body.target, body.target)
         return result
+
+    @app.post("/api/causal/ask")
+    def causal_ask(body: AskBody, request: Request) -> dict:
+        """Tek soru kutusu (G-424): soru → kip (olay / hisse / durum) + hedef; sayılar motordan. Model sadece soruyu
+        çözer; cevap vermezse kural tabanlı çözüm kullanılır. `news=true` durum kipinde haber araması yapar."""
+        check_own_page(request)
+        panel = table()
+        names = labels(panel)
+
+        def model(prompt: str, schema: dict | None = None) -> str:  # anahtar ancak model gerçekten gerekiyorsa okunur
+            try:
+                inner = make_ask(body.strong)
+            except HTTPException as error:
+                raise RuntimeError(str(error.detail)) from None
+            return ask_module._call(inner, prompt, schema)
+
+        def current(target: str, label: str) -> dict:
+            def search(prompt: str, schema: dict | None = None) -> dict:
+                return make_search(strong=body.strong)(prompt, schema=schema)
+
+            try:
+                return situation.run(panel, target, label, search, budget=search_budget(),
+                                     cache=situation.Cache(workspace.folder() / situation.CACHE_FILE),
+                                     today=situation.now(), variant="güçlü" if body.strong else "")
+            except HTTPException as error:
+                raise ask_module.SearchFailed(str(error.detail)) from None
+            except Exception as error:  # kota, ağ: ölçülen olaylar yine gösterilir
+                raise ask_module.SearchFailed(f"Gemini: {error}") from None
+
+        try:
+            return ask_module.answer(panel, body.question.strip(), symbols=work.symbols, labels=names,
+                                     register=register(), ask=model, target=body.target or None,
+                                     situation=current if body.news else None)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
 
     @app.post("/api/causal/analog")
     def causal_analog(body: AnalogBody, request: Request) -> dict:

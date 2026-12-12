@@ -1387,3 +1387,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Olay → hedef ölçümünde pencere D−1 kapanışından D+1, D+5, D+20 kapanışına. Tabloda saat yok: gün içinde açıklanan karar aynı gün, kapanıştan sonra açıklanan ertesi gün fiyatlanır; ikisi de pencerede kalır. Bu tepki ölçümüdür, al-sat kuralı değil (olay gününün hareketi dahil); `sert_*` türlerinde aynı günkü birlikte hareket nedensellik kanıtı sayılmaz.
 - **İstatistik:** P(yükseliş | olay) taban orana karşı, kaydırma testi ile kümelenme düzeltmeli p'nin büyüğü, üç pencere için × 3. Getiri özeti ortanca (düzeltilmiş eski fiyatlarda ortalama anlamsız: THYAO'da 20 günlük ortalama %314 çıkıyordu). Keşif/doğrulama ayrımı yok (nadir olayda örnek yetmez); örnek dışı kontrol ileri test (G-425).
 - **Benzer gün:** 30 komşu, aralarında ≥ 20 iş günü. Her sonuçla birlikte yöntem kontrolü döner (geçmiş tarihlerde aynı yöntemin yön isabeti, "hep çoğunluk yönü"ne karşı). 12.12 gerçek veri ölçümü: 6 hedefin hiçbirinde naif tahmini geçemedi. Arayüz (G-424) bunu sonucun yanında göstermeli; "benzer günlerde şöyle oldu" cümlesi karnesiz yazılmaz.
+
+## 2026-12-12 · Soru kutusunda yapay zeka sadece sınıflar; sayıları ve cümleleri motor verir (G-424)
+
+- **Karar:** Tek soru kutusunda Gemini'nin işi soruyu çözmektir: kip (olay / hisse / durum), sabit katalogdan olay kodları ve (birden çok seri anılmışsa) hedef. Cevap metnini model yazmaz; ekrandaki cümleler motorun sayılarından sabit kalıplarla kurulur. Böylece "modelin yazdığı sayı motorla tutuyor mu" denetimine gerek kalmaz.
+- **Model yoksa:** Soru kural tabanlı çözülür (sadece hedefin adı ya da "ne etkiler" → hisse görünümü; "şu an", "güncel" gibi kelimeler → durum) ve bu ekranda söylenir. Olay sorusu modelsiz çözülmez; hisse görünümüne düşer.
+- **Hedef:** Kod BÜYÜK HARFLE ya da şirketin tam adı (G-153 kuralı), birkaç gündelik ad (dolar, altın, petrol, BIST) ya da listeden seçim. Model hedefi sadece soruda anılan seriler arasından seçebilir.
+- **Haber araması varsayılan kapalı:** Durum sorusu kutu işaretlenmeden arama yapmaz (ücretli, aylık sınıra sayılır); ölçülen olaylar her zaman gösterilir. Anahtar yoksa cevap yine gelir, hata cevabın içinde yazar.
+- **Deneme sayımı:** Ölçülen her olay sorusu (tür → hedef, gün başına bir kez) ve her hisse görünümü "olay" ailesiyle kayda girer; elle yazılan zincirlerin ailesini büyütmez.
+- **Eski bölümler:** Zincir, Derin arama, Sektör araması, Gemini önerisi, Sert hareketler, Kayıt "Gelişmiş" düğmesinin altında; seçim saklanır.

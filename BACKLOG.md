@@ -511,19 +511,21 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Arayüz (G-424). Önce G-422 bitmeli.
 
-## [ ] G-424: Tek soru kutusu ve sade arayüz
+## [x] G-424: Tek soru kutusu ve sade arayüz
 
-**Hedef:** Nedensellik sayfası tek kutuyla açılsın: "TCMB faiz artırırsa THYAO ne olur?" ya da "Şu anki durum ASELS'i nasıl etkiler?"; cevap sade Türkçe, her sayı motorla doğrulanmış; eski sekmeler "Gelişmiş" altında.
+**Hedef:** Nedensellik sayfası tek kutuyla açılsın: "TCMB faiz artırırsa THYAO ne olur?", "THYAO'yu ne etkiler?" ya da "Şu anki durum GARAN'ı nasıl etkiler?"; tarih, gecikme, zincir seçmek gerekmesin; eski sekmeler "Gelişmiş" altında.
 
 **Bitme şartı (test):**
-- Soru → olay türü + hedef (Gemini, JSON şeması); cevaptaki her sayı motor sonucuyla eşleşmezse metin reddedilir
-- "Şu anki durum" sorusu `situation.run` sonucunu kullanır (ölçülen olaylar + haberden çıkarılanlar); YZ çıkarımı satırlar işaretli ve kaynak bağlantılıdır
+- Soru → kip (olay / hisse / durum) + hedef + olay türleri. Gemini sadece sınıflar (JSON şeması, katalog kodları dışına çıkamaz); cevap vermezse kural tabanlı çözüm kullanılır ve söylenir. Ekrandaki her sayı motorun ölçümüdür, model cevap metni yazmaz
+- Olay kipi: en çok 3 olay türü hedefe karşı ölçülür; geçmişi olmayan ya da 30'dan az örnekli tür ölçülmez, öyle etiketlenir; ölçülen soru deneme kaydına yazılır
+- Durum kipi: son 14 günün ölçülen olayları ve (kutu işaretliyse) `situation.run` ile haberden çıkarılanlar, hedefteki geçmiş etkileriyle; YZ çıkarımı satırlar işaretli ve kaynak bağlantılı; benzer günler yöntemi kendi geçmiş sınamasıyla birlikte gösterilir
+- Haber araması varsayılan kapalı (ücretli); anahtar yoksa cevap yine gelir, hata cevabın içinde yazar
 - Ayarlar'da aylık arama sınırı kutusu ve kullanılan/kalan sayacı; sınıra yaklaşınca uyarı (`/api/causal/situation/budget`)
-- Yeni metinler `en.json`'da; tarayıcı testi
+- Yeni metinler `en.json`'da; tarayıcı testleri
 
-**Dokunulacak dosyalar:** `src/vela/causal/question.py`, `src/vela/web/static/**`, `src/vela/web/static/js/api.js`, `src/vela/web/app.py`, `src/vela/web/causal_api.py`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/ask.py` (yeni), `src/vela/web/static/**`, `src/vela/web/static/js/api.js`, `src/vela/web/app.py`, `src/vela/web/causal_api.py`, testler.
 
-**Kapsam dışı:** Yeni ölçüm yöntemi. Önce G-421, G-423 bitmeli.
+**Kapsam dışı:** Yeni ölçüm yöntemi. Cevabı Gemini'nin sade dille anlatması (sayı denetimiyle) ayrı görev olabilir.
 
 ## [ ] G-425: Olay cevaplarını ileri teste otomatik yaz
 
