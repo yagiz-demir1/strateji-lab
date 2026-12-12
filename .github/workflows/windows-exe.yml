@@ -129,6 +129,8 @@ jobs:
         env:
           VELA_KURULUM_TESTI: "1"
         run: |
+          # Önceki adımların bıraktığı yeni ad klasörleri silinir: makine hiç Adiutorius görmemiş gibi başlar.
+          Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Programs\Adiutorius","$env:LOCALAPPDATA\Adiutorius" -ErrorAction SilentlyContinue
           $eskiKlasor = "$env:LOCALAPPDATA\Programs\Vela"
           New-Item -ItemType Directory -Force -Path $eskiKlasor | Out-Null
           Copy-Item dist\Adiutorius.exe "$eskiKlasor\Vela.exe"
@@ -149,6 +151,12 @@ jobs:
           $yeni | Select-Object -Last 30
           if (Get-Process Adiutorius -ErrorAction SilentlyContinue) { Stop-Process -Name Adiutorius -Force; throw "Yeni kopya kapanmadı" }
           if (-not ($yeni -match "PENCERE TEST.: tamam")) { throw "Yeni kopya açılmadı" }
+          # Eski program klasörü, yeni kopya açılınca silinir; eski süreç o an hâlâ açıksa bir sonraki açılışta.
+          if (Test-Path $eskiKlasor) {
+            $q = Start-Process -FilePath "$env:LOCALAPPDATA\Programs\Adiutorius\Adiutorius.exe" -ArgumentList '--test' -Wait -PassThru
+            if ($q.ExitCode -ne 0) { throw "Yeni kopya --test başarısız: $($q.ExitCode)" }
+          }
+          if (Test-Path $eskiKlasor) { Get-ChildItem $eskiKlasor; throw "Eski program klasörü (Programs\Vela) silinmedi" }
       - name: Açıklamayı ekle
         run: Copy-Item araclar\windows_benioku.txt dist\BENIOKU.txt
       - name: Geçiş kopyası (eski güncelleyici Vela.exe adlı dosyayı arar)

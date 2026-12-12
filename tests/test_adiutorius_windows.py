@@ -37,8 +37,10 @@ def test_splash_image_shows_the_new_name():
     data = (ROOT / "araclar" / "vela_acilis.png").read_bytes()
     assert data[:8] == b"\x89PNG\r\n\x1a\n"
     assert struct.unpack(">II", data[16:24]) == (420, 280)
-    builder = _load("exe_olustur", ROOT / "araclar" / "exe_olustur.py")
-    assert "ADIUTORIUS" in builder.SPLASH_TEXT
+    # G-414'te "ADIUTORIUS" yazısıyla yeniden çizilen görüntü (eski "VELA" görüntüsü geri gelirse düşer).
+    import hashlib
+
+    assert hashlib.sha256(data).hexdigest() == "ab453a65123e4ef35cdf1a2565f32a723ec36830f557aca3027cace535c25acb"
 
 
 def test_installs_to_programs_adiutorius(tmp_path):
@@ -92,67 +94,99 @@ def test_old_install_folder_is_kept_while_running_from_it(tmp_path):
     assert (old / "Vela.exe").exists()
 
 
-def test_old_install_folder_with_unknown_files_is_not_deleted(tmp_path):
+def test_old_install_folder_with_unknown_files_is_left_untouched(tmp_path):
     env = {"LOCALAPPDATA": str(tmp_path)}
     old = tmp_path / "Programs" / "Vela"
     old.mkdir(parents=True)
     (old / "Vela.exe").write_bytes(b"eski")
     (old / "notlarim.txt").write_text("kullanıcının dosyası", encoding="utf-8")
     assert mg.remove_old_install(env, mg.install_target(env)) is False
-    assert (old / "notlarim.txt").exists() and not (old / "Vela.exe").exists()
+    assert (old / "notlarim.txt").exists() and (old / "Vela.exe").exists()
 
 
 def test_data_folder_is_adiutorius(tmp_path):
     assert masaustu.data_dir({"LOCALAPPDATA": str(tmp_path)}) == tmp_path / "Adiutorius"
 
 
-def test_vela_data_moves_to_adiutorius(tmp_path):
+def test_vela_data_moves_to_adiutorius_as_a_whole(tmp_path):
     env = {"LOCALAPPDATA": str(tmp_path)}
     old = tmp_path / "Vela"
     (old / "depo").mkdir(parents=True)
     (old / "depo" / "sonuclar.sqlite").write_bytes(b"db")
     (old / "anahtarlar.env").write_text("GEMINI=x\n", encoding="utf-8")
-    assert masaustu.move_old_data(env) is True
+    assert masaustu.move_old_data(env, wait=lambda s: None) is True
     new = tmp_path / "Adiutorius"
     assert (new / "depo" / "sonuclar.sqlite").read_bytes() == b"db"
     assert (new / "anahtarlar.env").read_text(encoding="utf-8") == "GEMINI=x\n"
     assert not old.exists()
 
 
-def test_vela_data_is_merged_when_the_new_folder_already_has_a_log(tmp_path):
-    """Günlük dosyası ya da kaynak kurulumun yer notu yeni klasörü önce açmış olabilir: veri yine taşınır."""
+def test_log_and_location_note_in_the_new_folder_do_not_block_the_move(tmp_path):
+    """Günlük dosyası ya da kaynak kurulumun yer notu yeni klasörü önce açmış olabilir: klasör yine bütün taşınır."""
     env = {"LOCALAPPDATA": str(tmp_path)}
     old, new = tmp_path / "Vela", tmp_path / "Adiutorius"
     (old / "veri").mkdir(parents=True)
     (old / "veri" / "izleme_listeleri.json").write_text("[1]", encoding="utf-8")
-    (old / "vela_gunluk.txt").write_text("eski günlük", encoding="utf-8")
+    (old / "vela_gunluk.txt").write_text("eski günlük\n", encoding="utf-8")
     new.mkdir()
-    (new / "vela_gunluk.txt").write_text("yeni günlük", encoding="utf-8")
-    assert masaustu.move_old_data(env) is True
+    (new / "vela_gunluk.txt").write_text("yeni günlük\n", encoding="utf-8")
+    (new / "kaynak_klasoru.txt").write_text("C:/kaynak", encoding="utf-8")
+    assert masaustu.move_old_data(env, wait=lambda s: None) is True
     assert (new / "veri" / "izleme_listeleri.json").read_text(encoding="utf-8") == "[1]"
-    assert (new / "vela_gunluk.txt").read_text(encoding="utf-8") == "yeni günlük"  # yenisinin üzerine yazılmaz
-    assert (old / "vela_gunluk.txt").read_text(encoding="utf-8") == "eski günlük"  # çakışan eski dosya silinmez
-    assert not (old / "veri").exists()
+    assert (new / "vela_gunluk.txt").read_text(encoding="utf-8") == "eski günlük\nyeni günlük\n"
+    assert (new / "kaynak_klasoru.txt").read_text(encoding="utf-8") == "C:/kaynak"
+    assert not old.exists()
 
 
-def test_folders_on_both_sides_are_merged_inside(tmp_path):
+def test_new_folder_with_real_data_is_never_mixed_with_the_old_one(tmp_path):
+    """Veritabanı ve pencere profili karışmasın: iki klasörde de veri varsa hiçbir şeye dokunulmaz."""
     env = {"LOCALAPPDATA": str(tmp_path)}
     old, new = tmp_path / "Vela", tmp_path / "Adiutorius"
-    (old / "veri" / "stratejiler").mkdir(parents=True)
-    (old / "veri" / "stratejiler" / "a.json").write_text("{}", encoding="utf-8")
-    (new / "veri").mkdir(parents=True)
-    (new / "veri" / "kaynak.txt").write_text("x", encoding="utf-8")
-    assert masaustu.move_old_data(env) is True
-    assert (new / "veri" / "stratejiler" / "a.json").exists() and (new / "veri" / "kaynak.txt").exists()
-    assert not old.exists()
+    (old / "depo").mkdir(parents=True)
+    (old / "depo" / "sonuclar.sqlite-wal").write_bytes(b"eski")
+    (new / "depo").mkdir(parents=True)
+    (new / "depo" / "sonuclar.sqlite").write_bytes(b"yeni")
+    assert masaustu.move_old_data(env, wait=lambda s: None) is False
+    assert sorted(p.name for p in (new / "depo").iterdir()) == ["sonuclar.sqlite"]
+    assert (old / "depo" / "sonuclar.sqlite-wal").read_bytes() == b"eski"
+    assert masaustu.data_dir(env) == new
+
+
+def test_locked_old_folder_is_used_this_time_and_moved_later(tmp_path, monkeypatch):
+    """Eski program hâlâ açıksa (Windows klasörü kilitler) bu açılış eski klasörle çalışır; yeni boş klasör açılmaz."""
+    env = {"LOCALAPPDATA": str(tmp_path)}
+    old = tmp_path / "Vela"
+    (old / "pencere").mkdir(parents=True)
+    real_rename = Path.rename
+
+    def locked(self, target):
+        raise PermissionError("kilitli")
+
+    monkeypatch.setattr(Path, "rename", locked)
+    waits = []
+    assert masaustu.move_old_data(env, wait=waits.append) is False
+    assert len(waits) == 4  # birkaç kez beklenir
+    assert masaustu.data_dir(env) == old and not (tmp_path / "Adiutorius").exists()
+    monkeypatch.setattr(Path, "rename", real_rename)
+    assert masaustu.move_old_data(env, wait=lambda s: None) is True  # sonraki açılış
+    assert (tmp_path / "Adiutorius" / "pencere").is_dir()
 
 
 def test_oldest_stratejilab_data_also_moves(tmp_path):
     env = {"LOCALAPPDATA": str(tmp_path)}
     (tmp_path / "StratejiLab" / "depo").mkdir(parents=True)
     (tmp_path / "StratejiLab" / "depo" / "x.txt").write_text("veri", encoding="utf-8")
-    assert masaustu.move_old_data(env) is True
+    assert masaustu.move_old_data(env, wait=lambda s: None) is True
     assert (tmp_path / "Adiutorius" / "depo" / "x.txt").read_text(encoding="utf-8") == "veri"
+
+
+def test_stratejilab_is_left_alone_when_vela_data_exists(tmp_path):
+    env = {"LOCALAPPDATA": str(tmp_path)}
+    (tmp_path / "StratejiLab" / "veri").mkdir(parents=True)
+    (tmp_path / "Vela" / "depo").mkdir(parents=True)
+    assert masaustu.move_old_data(env, wait=lambda s: None) is True
+    assert (tmp_path / "Adiutorius" / "depo").is_dir() and not (tmp_path / "Adiutorius" / "veri").exists()
+    assert (tmp_path / "StratejiLab" / "veri").is_dir()
 
 
 def test_nothing_to_move_returns_false(tmp_path):

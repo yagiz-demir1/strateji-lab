@@ -70,8 +70,13 @@ def window_start_options(data: Path) -> dict:
 
 
 def data_dir(env: MutableMapping[str, str] | None = None, home: Path | None = None) -> Path:
-    """Verilerin klasörü: Windows'ta %LOCALAPPDATA%\\Adiutorius, diğerlerinde ~/.local/share/Adiutorius."""
-    return _data_base(env, home) / APP_NAME
+    """Verilerin klasörü: Windows'ta %LOCALAPPDATA%\\Adiutorius, diğerlerinde ~/.local/share/Adiutorius.
+    Taşıma bu açılışta yapılamadıysa (eski program açık) eski Vela klasörü kullanılır (G-414)."""
+    base = _data_base(env, home)
+    old = base / OLD_APP_NAMES[0]
+    if not (base / APP_NAME).exists() and old.is_dir():
+        return old
+    return base / APP_NAME
 
 
 def _data_base(env: MutableMapping[str, str] | None, home: Path | None) -> Path:
@@ -80,40 +85,53 @@ def _data_base(env: MutableMapping[str, str] | None, home: Path | None) -> Path:
     return Path(base) if base else (home or Path.home()) / ".local" / "share"
 
 
-def move_old_data(env: MutableMapping[str, str] | None = None, home: Path | None = None) -> bool:
-    """Eski adlı veri klasörlerinin (Vela, StratejiLab) içeriğini yeni klasöre taşır (G-414). Döner: bir şey taşındı mı.
+def move_old_data(env: MutableMapping[str, str] | None = None, home: Path | None = None,
+                  wait: Callable[[float], None] = time.sleep, tries: int = 5) -> bool:
+    """Eski adlı veri klasörünü (Vela; o yoksa StratejiLab) bütün olarak yeni ada taşır (G-414). Döner: taşındı mı.
 
-    Yeni klasör önceden açılmış olabilir (günlük dosyası, kaynak kurulumun yer notu): taşıma öğe öğe yapılır.
-    Yenisinde aynı adlı öğe varsa ikisine de dokunulmaz (hiçbir şey silinmez, üzerine yazılmaz). Taşınamayan öğe
-    (ör. eski program hâlâ açık, dosya kilitli) yerinde kalır; sonraki açılışta yeniden denenir. Eski klasör
-    boşalınca kaldırılır."""
+    Klasör tek parça yeniden adlandırılır, içi karıştırılmaz (veritabanı ve pencere profili bozulmasın).
+    Yeni klasörde sadece günlük ya da kaynak kurulumun yer notu varsa bunlar eskisine aktarılıp yeni klasör kaldırılır;
+    başka bir şey varsa hiçbir şeye dokunulmaz. Eski program hâlâ açıksa (dosya kilitli) birkaç kez beklenir; yine
+    olmazsa bu açılışta eski klasör kullanılır (`data_dir`), sonraki açılışta yeniden denenir. Hiçbir şey silinmez."""
     base = _data_base(env, home)
-    moved = False
-    for name in OLD_APP_NAMES:
-        if (base / name).is_dir():
-            moved = _merge_into(base / name, base / APP_NAME) or moved
-    return moved
-
-
-def _merge_into(old: Path, new: Path) -> bool:
-    """`old`'un içeriğini `new`'e taşır; iki tarafta da olan klasörlerin içine iner, aynı adlı dosyaya dokunmaz."""
-    new.mkdir(parents=True, exist_ok=True)
-    moved = False
-    for item in sorted(old.iterdir()):
-        target = new / item.name
+    new = base / APP_NAME
+    old = next((base / name for name in OLD_APP_NAMES if (base / name).is_dir()), None)
+    if old is None:
+        return False
+    if new.exists() and not _absorb_trivial(new, old):
+        return False
+    for attempt in range(tries):
         try:
-            if not target.exists():
-                item.rename(target)
-                moved = True
-            elif item.is_dir() and not item.is_symlink() and target.is_dir():
-                moved = _merge_into(item, target) or moved
+            old.rename(new)
+            return True
         except OSError:
-            pass
+            if attempt + 1 < tries:
+                wait(1.0)
+    return False
+
+
+# Yeni klasörü veri taşınmadan önce açabilen, kullanıcı verisi olmayan dosyalar.
+_TRIVIAL = ("vela_gunluk.txt", "kaynak_klasoru.txt")
+
+
+def _absorb_trivial(new: Path, old: Path) -> bool:
+    """Yeni klasörde sadece günlük/yer notu varsa onları eski klasöre aktarır ve yeni klasörü kaldırır."""
     try:
-        old.rmdir()  # sadece boşsa
+        items = list(new.iterdir())
+        if any(item.name not in _TRIVIAL or not item.is_file() for item in items):
+            return False
+        for item in items:
+            target = old / item.name
+            if item.name == "vela_gunluk.txt" and target.is_file():
+                with target.open("a", encoding="utf-8", errors="replace") as log:
+                    log.write(item.read_text(encoding="utf-8", errors="replace"))
+                item.unlink()
+            else:
+                item.replace(target)  # yer notu: yenisi geçerli
+        new.rmdir()
+        return True
     except OSError:
-        pass
-    return moved
+        return False
 
 
 def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str, str] | None = None) -> None:
@@ -441,11 +459,6 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
         except OSError as error:  # ör. kurulu kopya şu an açık: buradan çalışmaya devam
             print(f"Kurulum yapılamadı: {error}")
             installed = False
-        if not installed:  # yeni yerden çalışıyor: Vela adlı eski program klasörü kaldırılır (G-414)
-            try:
-                mg.remove_old_install(os.environ, exe)
-            except OSError as error:
-                print(f"Eski program klasörü kaldırılamadı: {error}")
         if installed:
             try:
                 _hidden(mg.shortcut_command(target)).wait(60)
@@ -573,6 +586,14 @@ def run() -> int:
     _log_to_file_when_windowed()
     if moved:
         print("Eski veri klasörü (Vela) Adiutorius adıyla taşındı.")
+    if getattr(sys, "frozen", False) and sys.platform == "win32":  # yeni yerden çalışıyorsa eski program klasörü
+        from vela.web import masaustu_guncelle as mg
+
+        try:
+            if mg.remove_old_install(os.environ, Path(sys.executable)):
+                print("Eski program klasörü (Programs\\Vela) kaldırıldı.")
+        except OSError as error:
+            print(f"Eski program klasörü kaldırılamadı: {error}")
     try:
         return main()
     except KeyboardInterrupt:
