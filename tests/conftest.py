@@ -4,9 +4,25 @@ Arayüz her çalıştırmada denemeyi bir veritabanına yazar (G-039); testler d
 results/sonuclar.sqlite dosyasına yazmasın diye varsayılan yol geçici klasöre çevrilir.
 """
 
+import os
+
 import pytest
 
-from helpers import temporary_paths
+from helpers import parse_test_part, temporary_paths, part_of_tests
+
+
+def pytest_collection_modifyitems(config, items):
+    """12.12: `VELA_TEST_PARCASI="1/3"` verilirse sadece o parçanın testleri çalışır (GitHub'da testler birkaç
+    makineye bölünür, `.github/workflows/test.yml`). Ayar yoksa bütün testler çalışır."""
+    try:
+        chosen = parse_test_part(os.environ.get("VELA_TEST_PARCASI", ""))
+    except ValueError as error:
+        raise pytest.UsageError(str(error)) from None
+    if chosen is None:
+        return
+    keep = set(part_of_tests([item.nodeid for item in items], *chosen))
+    config.hook.pytest_deselected(items=[item for item in items if item.nodeid not in keep])
+    items[:] = [item for item in items if item.nodeid in keep]
 
 
 @pytest.fixture(autouse=True)

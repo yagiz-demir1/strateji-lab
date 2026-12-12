@@ -1,7 +1,8 @@
 name: Testler
 
-# Üç iş aynı anda çalışır: tarayıcı testleri, diğer proje testleri ve ajan/kontrol betiklerinin testleri.
-# (08.12: proje testleri iki makineye bölündü; tek makinede ~3,5 dk sürüyordu.)
+# İşler aynı anda çalışır: tarayıcı testleri (3 makine), diğer proje testleri (2 makine) ve ajan/kontrol betiklerinin
+# testleri. (08.12: proje testleri iki makineye bölündü; tek makinede ~3,5 dk sürüyordu. 12.12: tarayıcı işi
+# 3 dk 15 sn, diğerleri 2 dk 10 sn sürüyordu; `VELA_TEST_PARCASI` ile bölündü, bkz. tests/conftest.py.)
 # Kurulum ortak adımda (.github/actions/kurulum, pip önbelleği).
 
 # workflow_dispatch: botun (ajan, veri iş akışları) açtığı önerilerde GitHub bu iş akışını onaysız çalıştırmaz
@@ -17,6 +18,11 @@ jobs:
   test:
     if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # bir parça düşse de diğerleri biter: bütün hatalar tek seferde görünür
+      matrix:
+        parca: ["1/2", "2/2"]
+    name: test (${{ matrix.parca }})
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kurulum
@@ -24,6 +30,7 @@ jobs:
         env:
           # Tarayıcı testleri burada atlanamaz (Chrome sunucuda kurulu); açılamazsa hata verir (G-079).
           VELA_TARAYICI_ZORUNLU: "1"
+          VELA_TEST_PARCASI: ${{ matrix.parca }}
         # -n auto: testler çekirdeklere bölünür (pytest-xdist). --dist worksteal: işi biten çekirdek diğerinin
         # sırasından alır; 4 çekirdekli makinede bütün testler 2 dk 4 sn → 1 dk 30 sn (08.12).
         run: python -m pytest -n auto --dist worksteal --ignore=tests/tarayici
@@ -31,12 +38,18 @@ jobs:
   tarayici:
     if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') # yedek deposunda çalışmaz
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: ["1/3", "2/3", "3/3"]
+    name: tarayici (${{ matrix.parca }})
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kurulum
       - name: Tarayıcı testleri
         env:
           VELA_TARAYICI_ZORUNLU: "1"
+          VELA_TEST_PARCASI: ${{ matrix.parca }}
         run: python -m pytest -n auto --dist worksteal tests/tarayici
 
   ajan-testleri:

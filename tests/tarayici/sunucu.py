@@ -235,6 +235,28 @@ def fake_pit_source(ticker: str, first: bool) -> tuple[dict, list]:
 PAPER_CLOCK = {"now": datetime(2026, 11, 2, 12, 0, tzinfo=UTC)}
 
 
+class RequestCounter:
+    """ASGI sarmalayıcı: kaç istek başladı, kaçı hâlâ sürüyor (testler arası bekleme için, `RunningServer.wait_idle`)."""
+
+    def __init__(self, app):
+        self.app = app
+        self.started = 0
+        self.active = 0
+        self.lock = threading.Lock()
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        with self.lock:
+            self.started += 1
+            self.active += 1
+        try:
+            return await self.app(scope, receive, send)
+        finally:
+            with self.lock:
+                self.active -= 1
+
+
 class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
@@ -247,7 +269,9 @@ class RunningServer:
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
                          paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=fake_causal_factory,
                          news_refresh=fake_news_refresh, fundamentals_pit_source=fake_pit_source)
-        self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning"))
+        self.requests = RequestCounter(app)
+        self.server = uvicorn.Server(uvicorn.Config(self.requests, host="127.0.0.1", port=self.port,
+                                                    log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 
     @property
@@ -262,6 +286,24 @@ class RunningServer:
                 raise RuntimeError("Sahte veriyle web sunucusu başlamadı.")
             time.sleep(0.05)
         return self
+
+    def wait_idle(self, quiet: float = 0.05, timeout: float = 5.0) -> None:
+        """Süren istek kalmayana ve `quiet` saniye yeni istek gelmeyene kadar bekler (en çok `timeout`).
+
+        Neden (12.12): testin sayfası kapanırken giden son istek (ör. arayüz ayarını dosyaya yazan PUT ya da
+        sayfa kapanırken giden sendBeacon) sunucuya bir sonraki test başladıktan sonra ulaşıyordu. Sunucu dosya
+        yolunu istek anındaki ortamdan okuduğu için önceki testin risk ayarı sonraki testin dosyasına yazılıyor,
+        sonraki testin sayfası onunla açılıyordu (risk paneli testi GitHub'da ara sıra düşüyordu).
+        """
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            before = self.requests.started
+            if self.requests.active == 0:
+                time.sleep(quiet)
+                if self.requests.active == 0 and self.requests.started == before:
+                    return
+            else:
+                time.sleep(0.01)
 
     def __exit__(self, *exc) -> None:
         self.server.should_exit = True
