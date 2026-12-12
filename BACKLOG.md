@@ -497,13 +497,15 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Arayüz (G-424), deneme kaydı ve hisse görünümü (G-423), ileri test (G-425).
 
-## [ ] G-423: Hisse görünümü: bir hisseyi etkileyen her şey tek listede
+## [x] G-423: Hisse görünümü: bir hisseyi etkileyen her şey tek listede
 
-**Hedef:** Seçilen hisse için doğrudan etkiler (G-422) ve zincirler (mevcut arama, hedef = hisse) etki büyüklüğüne göre tek listede.
+**Hedef:** Seçilen hisse için doğrudan etkiler (G-422) ve zincirler (deneme kaydında hedefi bu hisse olanlar) tek listede; belirginler önce, etki büyüklüğüne göre.
 
 **Bitme şartı (test):**
-- Liste satırı: olay/neden, yön, olasılık, taban oran, n, hüküm, "doğrudan" ya da "zincir" etiketi
-- Bütün satırlar tek şans düzeltmesi ailesinde; deneme kaydına yazılır
+- Doğrudan satır: olay türü, yön, olasılık, taban oran, n, hüküm, kalıcılık (`lasts`), "doğrudan" etiketi; zincir satırı: yol, bugünkü hüküm, "zincir" etiketi
+- Bütün tür × pencere satırları tek şans düzeltmesi ailesinde (Benjamini-Hochberg); görünüm deneme kaydına hedef + gün başına bir kez, ayrı aileyle ("olay") yazılır, ana aileyi büyütmez
+- 30'dan az örneği olan tür ölçülmez, "yetersiz" listesinde durur; hedefin kendi sert hareketi neden sayılmaz
+- Görünüm yeni zincir aramaz; belirgin piyasa sürücülerini zincir nedeni olarak önerir (`suggested_causes`)
 
 **Dokunulacak dosyalar:** `src/vela/causal/stock_view.py` (yeni), `src/vela/web/causal_api.py`, testler.
 
