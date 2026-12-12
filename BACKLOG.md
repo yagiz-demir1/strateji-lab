@@ -376,3 +376,18 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 - Yağız 11.12 (kart): "Final başlangıcı" alanı final sınırını taşır; varsayılandan sonraya alınınca sonuçta aşırı uyum uyarısı, geçmiş kaydında "final sınırı"; uyarı alanın hemen altında
 
 **Kapsam dışı:** Toplu test, tarama, karşılaştırma ve portföy sekmelerinde tarih aralığı.
+
+## [x] G-397: Nedensellik: veri tablosu yokken Neden/Hedef listelerinin neden boş olduğu açıkça yazsın (Yağız 12.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Tablo hazırlanmamışken boş ve seçilemeyen listeler yerine büyük bir kutu sebebi (tablo yok; listeler haberden değil seriden gelir) ve "Veriyi hazırla" düğmesini, hazırlanırken ilerlemeyi göstersin.
+
+**Bitme şartı (test):** (`tests/tarayici/test_nedensellik.py`)
+- Tablo yokken `#nd-hazir-degil` görünür, "Neden ve Hedef" ve "haber" yazar; Neden, Hedef ve derin arama listeleri kapalı
+- Büyük düğme hazırlamayı bir kez başlatır, ilerleme (300/1196) kutuda görünür; tablo bitince kutu kaybolur, listeler dolar ve açılır
+- Liste isteği hata verirse durum satırında yazar (sessiz kalmaz); yeni metinler `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/causal.js`, testler.
+
+**Kapsam dışı:** Tablonun otomatik hazırlanması, indirme aşamasında sembol sembol ilerleme.

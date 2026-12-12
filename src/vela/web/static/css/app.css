@@ -819,6 +819,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .nd-reddedilen { margin: 4px 0 8px 18px; padding: 0; }
 .nd-sor { flex: 1 1 320px; min-width: 200px; }
 .nd-gelismis { margin: 8px 0; padding: 4px 0; border-top: 1px solid var(--kenar); }
+.nd-hazir-degil { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--vurgu, var(--kenar)); border-radius: 6px; }
+.nd-hazir-degil p { margin: 0 0 6px; }
 .nd-gelismis > summary { cursor: pointer; color: var(--soluk); font-size: 12px; padding: 4px 0; }
 #nd-derin-sonuc { overflow-x: auto; }
 #nd-derin-sonuc .nd-tablo td:nth-child(2) { white-space: normal; text-align: left; min-width: 260px; }

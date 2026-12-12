@@ -1900,7 +1900,11 @@
     "Final başlangıcı": "Final start",
     "Final döneminin başladığı gün": "The day the final period starts",
     "Final (saklanan) döneminin başladığı gün; öncesi geliştirme dönemidir": "The day the final (held-out) period starts; everything before it is the development period",
-    "final sınırı değişti": "final boundary changed"
+    "final sınırı değişti": "final boundary changed",
+    "Neden ve Hedef listeleri boş: veri tablosu henüz hazırlanmadı.": "The Cause and Target lists are empty: the data table has not been prepared yet.",
+    "Listeler haberlerden değil, fiyat, faiz ve takvim serilerinden gelir. Tablo bir kez hazırlanınca dolar.": "The lists come from price, rate and calendar series, not from news. They fill once the table is prepared.",
+    "İlk sefer birkaç dakika sürer.": "The first time takes a few minutes.",
+    "indiriliyor": "downloading"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2521,6 +2525,7 @@
     "Bitiş tarihi ayrılmış dönemin içindeydi; test {} öncesinde bitti. Sonrası için dönemi Final seç.": "The end date was inside the held-out period; the test ended before {1}. For later dates, choose the Final period.",
     "Başlangıç tarihi ayrılmış dönemden önceydi; test {} gününden başladı.": "The start date was before the held-out period; the test started on {1}.",
     "Final sınırı varsayılandan ({}) sonraya alındı: geliştirme dönemi saklanan verinin {} öncesine kadarki kısmını içeriyor. Bu veriye göre ayar yapmak aşırı uyum riskini artırır; sonucu ileride tutacak diye okuma.": "The final boundary was moved later than the default ({1}): the development period includes the held-out data up to {2}. Tuning on this data raises the risk of overfitting; don't read the result as likely to hold up.",
-    "final sınırı: {}": "final boundary: {1}"
+    "final sınırı: {}": "final boundary: {1}",
+    "Neden/Hedef listesi okunamadı: {}": "Could not read the Cause/Target list: {1}"
   }
 }

@@ -756,6 +756,14 @@
     </div>
     <p class="soluk-not">"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür. Zincir önce 2000–2017'de bulunur, sonra hiç değiştirilmeden 2018'den bugüne doğrulanır; bütün denemeler birlikte şans düzeltmesinden geçer. Varsayılan düzey sektördür; hisse sadece kendi yazdığın zincirde ya da sorunda adı geçince. Öngörü gücü nedensellik değildir.</p>
     <div id="nd-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+    <!-- G-397: tablo yokken listeler boş kalır; sebebi ve çaresi burada açıkça yazar. -->
+    <div id="nd-hazir-degil" class="nd-hazir-degil" hidden>
+      <p><strong>Neden ve Hedef listeleri boş: veri tablosu henüz hazırlanmadı.</strong> Listeler haberlerden değil, fiyat, faiz ve takvim serilerinden gelir. Tablo bir kez hazırlanınca dolar.</p>
+      <div class="nd-satir">
+        <button type="button" id="nd-hazirla-buyuk" class="dugme birincil">Veriyi hazırla</button>
+        <span id="nd-hazir-ilerleme" class="soluk-not" role="status">İlk sefer birkaç dakika sürer.</span>
+      </div>
+    </div>
     <nav class="alt-sekmeler" aria-label="Nedensellik bölümleri">
       <button type="button" class="alt-sekme secili" data-bolum="zincir">Zincir</button>
       <button type="button" class="alt-sekme" data-bolum="derin">Derin arama</button>
