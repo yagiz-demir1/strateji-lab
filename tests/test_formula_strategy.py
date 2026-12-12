@@ -19,11 +19,6 @@ def _make_frame(close_values, start="2024-01-01"):
     return pd.DataFrame({"open": s, "high": s, "low": s, "close": s, "volume": 1000.0})
 
 
-def test_formula_strategy_registered():
-    """'formul' adlı stratejinin kayıt sisteminde yer aldığını doğrular."""
-    assert "formul" in registry.names()
-
-
 def test_formula_six_day_example_hand_calculated():
     """Elle hesaplanmış 6 günlük örnekle uzun ve kısa yönlü pozisyonları test eder."""
     prices = _make_frame([10, 12, 11, 13, 9, 14])

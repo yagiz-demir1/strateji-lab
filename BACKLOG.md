@@ -563,3 +563,16 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `veri/faiz/**`, `src/vela/data/gdelt.py` (yeni), `src/vela/causal/events.py`, testler.
 
 **Kapsam dışı:** Makale metni. Büyükse ikiye bölünür (faiz, GDELT). Önce G-420 bitmeli.
+
+## [x] G-430: Testler: GitHub'da daha çok makine, testler arası sızıntı, seyrek sembol kontrolü (Yağız isteği 12.12)
+
+**Hedef:** Testler daha kısa sürsün ve ara sıra düşen tarayıcı testleri düşmesin; gerçek kapsam azalmasın.
+
+**Bitme şartı (test):**
+- `VELA_TEST_PARCASI="i/n"` her testi tam bir parçaya koyar (`tests/test_test_parcalari.py`)
+- Tarayıcı testinin sayfası kapanınca sunucudaki istekler bitmeden sonraki test başlamaz (risk paneli testi yük altında 40/40)
+- Bütün testler geçer
+
+**Dokunulacak dosyalar:** `tests/conftest.py`, `tests/helpers.py`, `tests/tarayici/conftest.py`, `tests/tarayici/sunucu.py`, `.github/workflows/test.yml`, `.github/workflows/sembol-kontrol.yml`, `.claude/skills/vela-calisma/SKILL.md`, iki yinelenen test.
+
+**Kapsam dışı:** `src/**` (program kodu), kabul testleri, istatistik testlerinin deneme sayıları.
