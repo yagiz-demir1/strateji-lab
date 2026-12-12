@@ -26,7 +26,7 @@ from vela.data.symbols import get_symbol
 from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, normalize_allocation, return_correlation,
                                         similar_pairs, sleeve_weights)
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
-from vela.metrics import equity_metrics, finite_or_none, trade_count
+from vela.metrics import finite_or_none, trade_count
 from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, log_trial
 from vela.strategies import sandbox
@@ -34,7 +34,7 @@ from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measured,
                                   portfolio_cost, usd_window)
-from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies
+from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies, summary_metrics
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.research_api import final_boundary
 from vela.web.risk_settings import RiskSettings, limit_drawdown, risk_notes, risk_summary, sized_positions
@@ -42,7 +42,6 @@ import vela.data.fundamentals_pit as fundamentals_pit
 
 MAX_SLEEVES = 8
 MAX_SYMBOLS = 900  # bütün kollardaki farklı sembol sayısı (toplu testle aynı sınır)
-METRIC_KEYS = ("total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown")
 
 
 class Sleeve(BaseModel):
@@ -69,11 +68,6 @@ class PortfolioTest(BaseModel):
     cost_bps: float = Field(default=10.0, ge=0, le=500)
     assumptions: Assumptions = Assumptions()
     risk: RiskSettings = RiskSettings()
-
-
-def _metrics(equity: pd.Series, sharpe_base: pd.Series | None) -> dict:
-    return {key: finite_or_none(value) for key, value in equity_metrics(equity, cash_returns=sharpe_base).items()
-            if key in METRIC_KEYS}
 
 
 def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
@@ -249,9 +243,9 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                 "target": body.sleeves[index].target,
                 "weight": allocation[index],
                 "symbols": len(positions),
-                "metrics": {**_metrics(alone["equity"], sharpe_base),
+                "metrics": {**summary_metrics(alone["equity"], sharpe_base),
                             "trades": int(sum(trade_count(series) for series in clipped.values()))},
-                "benchmark": _metrics(bench["equity"], sharpe_base),
+                "benchmark": summary_metrics(bench["equity"], sharpe_base),
                 "curve": weekly_points(alone["equity"]),
             })
 
@@ -259,14 +253,14 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         halted, without = None, None
         if body.risk.active and body.risk.max_drawdown_pct is not None:
             plain = run(combined)["equity"]
-            without = {key: value for key, value in _metrics(plain, sharpe_base).items()
+            without = {key: value for key, value in summary_metrics(plain, sharpe_base).items()
                        if key in ("total_return", "sharpe", "max_drawdown")}
             combined, _, halted = limit_drawdown(combined, lambda w: run(w)["equity"], body.risk)
         account = run(combined)
         account_bench = run(combine_weights(benchmarks, allocation))
-        portfolio = {**_metrics(account["equity"], sharpe_base),
+        portfolio = {**summary_metrics(account["equity"], sharpe_base),
                      "trades": sum(sleeve["metrics"]["trades"] for sleeve in sleeves_out)}
-        benchmark = _metrics(account_bench["equity"], sharpe_base)
+        benchmark = summary_metrics(account_bench["equity"], sharpe_base)
 
         # 6) Korelasyon ve benzer çiftler (getiri faizin üstündeki kısım; boştaki nakit ortak faiz kazanmasın).
         corr = return_correlation(pd.DataFrame(returns).iloc[1:])

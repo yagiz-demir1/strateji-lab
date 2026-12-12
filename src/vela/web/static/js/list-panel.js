@@ -178,6 +178,7 @@ export function renderSymbolList() {
 const QUOTE_TTL_MS = 5 * 60 * 1000; // gecikmeli günlük veri: 5 dakikada bir yeniden sormak yeter
 const QUOTE_CHUNK = 10; // ilk seferde veri indirilir; küçük parçalar halinde sorulur, gelen satırlar hemen dolar
 const quotes = new Map(); // sembol → { quote, at }
+const asking = new Set(); // cevabı beklenen semboller: liste yeniden çizilince aynı parça ikinci kez sorulmaz (G-440)
 let quoteRun = 0; // her çizimde artar: eski listenin kalan parçaları sorulmaz
 
 /** Ekrandaki satırlara eldeki fiyatları yazar (satırlar yeniden kurulmaz: kaydırma ve tıklama bozulmaz). */
@@ -211,14 +212,18 @@ function fillQuotes() {
 async function loadQuotes(symbols) {
   const run = ++quoteRun;
   const now = Date.now();
-  const missing = symbols.filter((symbol) => !quotes.has(symbol) || now - quotes.get(symbol).at > QUOTE_TTL_MS);
+  const missing = symbols.filter((symbol) => !asking.has(symbol)
+    && (!quotes.has(symbol) || now - quotes.get(symbol).at > QUOTE_TTL_MS));
   for (let start = 0; start < missing.length; start += QUOTE_CHUNK) {
     if (run !== quoteRun) return;
+    const chunk = missing.slice(start, start + QUOTE_CHUNK);
+    for (const symbol of chunk) asking.add(symbol);
     try {
-      const rows = await fetchQuotes(missing.slice(start, start + QUOTE_CHUNK));
+      const rows = await fetchQuotes(chunk);
       for (const quote of rows) quotes.set(quote.symbol, { quote, at: Date.now() });
-      fillQuotes();
     } catch { /* fiyat gelmezse satır boş kalır; sonraki çizimde yeniden denenir */ }
+    for (const symbol of chunk) asking.delete(symbol);
+    fillQuotes(); // önceki çizimin sorduğu parça da gelince ekrandaki satırlar dolar
   }
 }
 

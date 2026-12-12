@@ -15,6 +15,7 @@ from pathlib import Path
 
 
 def bundle_root() -> Path | None:
+    """Paketlenmiş programın dosyaları (PyInstaller açar); kaynak koddan çalışırken None."""
     base = getattr(sys, "_MEIPASS", None)
     return Path(base) if getattr(sys, "frozen", False) and base else None
 

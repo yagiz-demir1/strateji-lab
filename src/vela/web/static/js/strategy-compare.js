@@ -9,7 +9,7 @@ import {
   fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, postStrategyBatch, postStrategyCompare,
 } from './api.js';
 import { decimal, isoDay, percent, tone } from './format.js';
-import { $, card, element } from './dom.js';
+import { $, card, element, setBoxStatus } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
 import { comparisonTable } from './compare-table.js';
@@ -29,10 +29,8 @@ const compare = {
   showComparison: () => {}, running: false, mode: 'toplu',
 };
 
-function setStatus(text, state) {
-  const status = $('toplu-durum');
-  status.textContent = text;
-  status.dataset.durum = state;
+function setStatus(text, kind) {
+  setBoxStatus('toplu-durum', text, kind);
 }
 
 function option(value, label, checked = false) {
@@ -133,10 +131,8 @@ function renderMatrix(universe, results) {
 
 // --- Seçili sembolde karşılaştırma (07.12) ---------------------------------------
 
-function setSingleStatus(text, state) {
-  const status = $('strateji-durum');
-  status.textContent = text;
-  status.dataset.durum = state;
+function setSingleStatus(text, kind) {
+  setBoxStatus('strateji-durum', text, kind);
 }
 
 function renderSingle(result) {

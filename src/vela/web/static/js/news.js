@@ -2,7 +2,7 @@
 // bilgisayarda (news_api.py); süzme sunucuda yapılır. Başlığa tıklayınca kaynak tarayıcıda açılır.
 
 import { fetchNews, refreshNews } from './api.js';
-import { $, element } from './dom.js';
+import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { formatMoment } from './clock.js';
 
@@ -10,10 +10,8 @@ const LIMIT = 500;
 const KIND_NAMES = { resmi: 'Resmi', sirket: 'Şirket', sosyal: 'Sosyal' };
 const page = { getSymbol: () => '', request: 0, filled: false };
 
-function setStatus(text, kind = 'bos') {
-  const status = $('basliklar-durum');
-  status.textContent = text;
-  status.dataset.durum = kind;
+function setStatus(text, kind) {
+  setBoxStatus('basliklar-durum', text, kind);
 }
 
 /** Satırın zamanı: "11.12.2026 09:15" (Ayarlar → Saat); bozuk zaman aynen yazılır. */

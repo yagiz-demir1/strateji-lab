@@ -3,7 +3,7 @@
 // Yaklaşan / geçmiş ayrımı ve süzme burada yapılır; saatler bilgisayarın saat dilimiyle gösterilir.
 
 import { fetchCalendar } from './api.js';
-import { $, element } from './dom.js';
+import { $, element, setBoxStatus, messageRow } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { formatMoment } from './clock.js';
 import { locale } from './i18n.js';
@@ -72,18 +72,8 @@ function whenText(row) {
   return [formatMoment(moment, DAY), formatMoment(moment, TIME)];
 }
 
-function setStatus(text, kind = 'bos') {
-  const status = $('takvim-durum');
-  status.textContent = text;
-  status.dataset.durum = kind;
-}
-
-function messageRow(text, columns) {
-  const cell = element('td', 'soluk-not', text);
-  cell.colSpan = columns;
-  const row = element('tr');
-  row.append(cell);
-  return row;
+function setStatus(text, kind) {
+  setBoxStatus('takvim-durum', text, kind);
 }
 
 function eventRow(row, { past, next }) {
