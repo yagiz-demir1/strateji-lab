@@ -180,6 +180,7 @@ const QUOTE_CHUNK = 10; // ilk seferde veri indirilir; küçük parçalar halind
 const quotes = new Map(); // sembol → { quote, at }
 const asking = new Set(); // cevabı beklenen semboller: liste yeniden çizilince aynı parça ikinci kez sorulmaz (G-440)
 let quoteRun = 0; // her çizimde artar: eski listenin kalan parçaları sorulmaz
+let shownSymbols = []; // ekrandaki listenin sembolleri (son çizim)
 
 /** Ekrandaki satırlara eldeki fiyatları yazar (satırlar yeniden kurulmaz: kaydırma ve tıklama bozulmaz). */
 function fillQuotes() {
@@ -209,8 +210,9 @@ function fillQuotes() {
  * Parçalar sırayla sorulur (aynı anda tek istek): tarayıcı bir sunucuya en çok 6 bağlantı açar; fiyat istekleri
  * bunları doldurursa grafiğin kendi isteği bekler. Liste değişirse eski listenin kalan parçaları sorulmaz.
  */
-async function loadQuotes(symbols) {
+async function loadQuotes(symbols, retry = true) {
   const run = ++quoteRun;
+  shownSymbols = symbols;
   const now = Date.now();
   const missing = symbols.filter((symbol) => !asking.has(symbol)
     && (!quotes.has(symbol) || now - quotes.get(symbol).at > QUOTE_TTL_MS));
@@ -218,12 +220,15 @@ async function loadQuotes(symbols) {
     if (run !== quoteRun) return;
     const chunk = missing.slice(start, start + QUOTE_CHUNK);
     for (const symbol of chunk) asking.add(symbol);
+    let failed = false;
     try {
       const rows = await fetchQuotes(chunk);
       for (const quote of rows) quotes.set(quote.symbol, { quote, at: Date.now() });
-    } catch { /* fiyat gelmezse satır boş kalır; sonraki çizimde yeniden denenir */ }
+    } catch { failed = true; /* fiyat gelmezse satır boş kalır; sonraki çizimde yeniden denenir */ }
     for (const symbol of chunk) asking.delete(symbol);
     fillQuotes(); // önceki çizimin sorduğu parça da gelince ekrandaki satırlar dolar
+    // Yeni çizim bu parçayı "soruluyor" diye atlamıştı: cevap gelmediyse ekrandaki liste için bir kez daha sorulur.
+    if (failed && retry && run !== quoteRun) { loadQuotes(shownSymbols, false); return; }
   }
 }
 
