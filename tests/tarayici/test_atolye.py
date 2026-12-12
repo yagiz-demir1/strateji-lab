@@ -8,7 +8,7 @@ def test_workshop_groups_three_pages_under_one_heading(app):
     app.page.wait_for_selector("#gecmis", state="visible")
     assert app.page.get_attribute("#sayfa-atolye", "aria-pressed") == "true"
     names = app.page.locator("#atolye-sekmeleri button").all_text_contents()
-    assert names == ["Sonuç geçmişi", "İleri test", "Yapay zeka araştırması", "Nedensellik"]  # G-146: dördüncü alt sayfa
+    assert names == ["Sonuç geçmişi", "İleri test", "Strateji fikirleri", "Nedensellik"]  # G-146; G-412 yeni ad
 
     app.page.click("#sayfa-ileri")
     app.page.wait_for_selector("#ileri", state="visible")
@@ -31,3 +31,15 @@ def test_workshop_groups_three_pages_under_one_heading(app):
     app.page.wait_for_selector("#ileri", state="visible")
     assert app.page.is_visible("#atolye-sekmeleri")
     assert app.problems == []
+
+
+def test_strategy_ideas_page_says_what_it_does_and_points_to_causality(app):
+    """G-412 (Yağız, 12.12): eski "Yapay zeka araştırması" nedensellik bulur sanılıyordu; ad ve not bunu ayırır."""
+    app.open()
+    app.page.click("#sayfa-atolye")
+    app.page.click("#sayfa-arastirma")
+    app.page.wait_for_selector("#arastirma", state="visible")
+    assert app.page.get_attribute("#arastirma", "aria-label") == "Strateji fikirleri"
+    hint = app.page.inner_text("#arastirma-amac-notu")
+    assert "al-sat stratejisi" in hint and "Nedensellik" in hint
+    assert "araştırma" not in app.page.inner_text("#arastirma .arastirma-ust").lower()

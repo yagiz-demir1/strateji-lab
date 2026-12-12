@@ -91,9 +91,9 @@ const STEPS = [
     page: 'ileri',
   },
   {
-    title: 'Strateji atölyesi: yapay zeka araştırması ve nedensellik',
+    title: 'Strateji atölyesi: strateji fikirleri ve nedensellik',
     text: [
-      '1. Yapay zeka araştırması: isteğini yaz ve "Araştırmayı başlat"a bas. Model strateji önerir, Vela onu aynı '
+      '1. Strateji fikirleri: isteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Vela onu aynı '
         + 'kurallarla test eder. Gemini anahtarı gerekir; sayfa nasıl ekleneceğini yazar.',
       '2. Nedensellik: önce "Veriyi hazırla", sonra sorunu yaz (ör. "Petrol düşerse THYAO ne olur?"), "Zincire çevir" '
         + 've "Test et". Sonuç olasılıklı bir zincirdir; şans düzeltmesi çok denemeden çıkan tesadüfleri eler.',
