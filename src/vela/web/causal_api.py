@@ -39,7 +39,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import analog, auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, situation, trials, workspace
+from vela.causal import analog, auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, situation, stock_view, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -266,6 +266,18 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         result["label"] = labels(panel).get(body.target, body.target)
         return result
 
+    @app.post("/api/causal/stock-view")
+    def causal_stock_view(body: AnalogBody, request: Request) -> dict:
+        """Hisse görünümü (G-423): hedefi etkileyen doğrudan olaylar (tek şans düzeltmesiyle) ve kayıttaki zincirler."""
+        check_own_page(request)
+        panel = table()
+        try:
+            result = stock_view.view(panel, events.library(panel), body.target, register())
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+        result["label"] = labels(panel).get(body.target, body.target)
+        return result
+
     @app.post("/api/causal/analog")
     def causal_analog(body: AnalogBody, request: Request) -> dict:
         """Bugüne benzeyen geçmiş günler ve sonrasında hedefin yaptığı (G-422)."""
@@ -297,7 +309,8 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
 
         try:
             return situation.run(panel, body.target, names[body.target], search, budget=budget, cache=cache,
-                                 today=situation.now(), days=body.days, refresh=body.refresh)
+                                 today=situation.now(), days=body.days, refresh=body.refresh,
+                                 variant="güçlü" if body.strong else "")
         except HTTPException:
             raise
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur

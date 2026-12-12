@@ -42,6 +42,8 @@ import webbrowser
 from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
+from vela.web.version import bundle_root
+
 APP_NAME = "Adiutorius"
 # Eski adlı veri klasörleri (12.12'ye kadar Vela, 06.12'ye kadar StratejiLab): içerikleri yenisine taşınır.
 OLD_APP_NAMES = ("Vela", "StratejiLab")
@@ -112,12 +114,6 @@ def _merge_into(old: Path, new: Path) -> bool:
     except OSError:
         pass
     return moved
-
-
-def bundle_dir() -> Path | None:
-    """Paketlenmiş programın dosyaları (PyInstaller açar); kaynak koddan çalışırken None."""
-    base = getattr(sys, "_MEIPASS", None)
-    return Path(base) if getattr(sys, "frozen", False) and base else None
 
 
 def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str, str] | None = None) -> None:
@@ -354,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.test:
         close_splash()
     data = data_dir()
-    bundle = bundle_dir()
+    bundle = bundle_root()  # paketlenmiş programın dosyaları; kaynak koddan çalışırken None
     prepare_environment(data, bundle)
     port, running = choose_port(PORTS)
     url = f"http://{HOST}:{port}/"

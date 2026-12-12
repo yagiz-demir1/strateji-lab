@@ -17,7 +17,7 @@ import { setupPortfolioTab, showPortfolioTab } from './strategy-portfolio.js';
 import { setupFactorTab, showFactorTab } from './strategy-factor.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { strategyLabel } from './compare-table.js';
-import { $, element, card, statRow, confirmFirst } from './dom.js';
+import { $, element, card, statRow, confirmFirst, setBoxStatus } from './dom.js';
 import { t, locale } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
 import { setupAssumptions, getAssumptions, getBenchmark, assumptionsLabel } from './assumptions.js';
 import { setupRisk, getRisk, riskLabel, riskRow } from './risk.js';
@@ -571,10 +571,8 @@ function showComparison(result) {
 
 // --- Test et -------------------------------------------------------------------
 
-function setStatus(text, state) {
-  const status = $('strateji-durum');
-  status.textContent = text;
-  status.dataset.durum = state;
+function setStatus(text, kind) {
+  setBoxStatus('strateji-durum', text, kind);
 }
 
 function costBps() {

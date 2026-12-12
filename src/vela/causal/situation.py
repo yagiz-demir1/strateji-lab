@@ -223,12 +223,13 @@ def _with_history(items: list[dict], catalog: list[dict], library: pd.DataFrame)
 
 
 def run(panel: pd.DataFrame, target: str, label: str, search: Search, *, budget: Budget, cache: Cache, today=None,
-        days: int = WINDOW_DAYS, refresh: bool = False) -> dict:
+        days: int = WINDOW_DAYS, refresh: bool = False, variant: str = "") -> dict:
     """`target` için güncel durum: ölçülen son olaylar + (arama yapılabildiyse) haberden çıkarılan olay türleri.
 
     `search.status`: "ok", "önbellek" (bugün zaten arandı), "kaynaksız" (arama bağlantı döndürmedi: satırlar
     gösterilmez; aynı gün yeniden sorulunca da "kaynaksız" kalır, `refresh` yeniden arar), "sınır doldu" (aylık
-    sınır: arama yapılmadı). Arama hata verirse hata yükselir; sayaç artmaz."""
+    sınır: arama yapılmadı). Arama hata verirse hata yükselir; sayaç artmaz. `variant` (ör. "güçlü") önbelleği ayırır:
+    güçlü model istenince olağan modelin aynı günkü cevabı dönmez."""
     today = pd.Timestamp(today if today is not None else now()).normalize()
     day = today.strftime("%Y-%m-%d")
     library = events.library(panel)
@@ -236,7 +237,7 @@ def run(panel: pd.DataFrame, target: str, label: str, search: Search, *, budget:
     result = {"target": target, "label": label, "day": day, "as_of": as_of.strftime("%Y-%m-%d"), "days": days,
               "measured": events.recent(library, as_of=as_of, days=days), "inferred": [], "rejected": 0,
               "sources": [], "queries": [], "model": None, "note": NOTE}
-    key = f"{target}|{days}"
+    key = f"{target}|{days}|{variant}" if variant else f"{target}|{days}"
     cached = None if refresh else cache.get(key, day)
     if cached is not None:
         result.update(cached, search={"status": "önbellek" if cached.get("sources") else "kaynaksız"})

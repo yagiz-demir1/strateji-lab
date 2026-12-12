@@ -436,6 +436,20 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 
 **Kapsam dışı:** Arama motorunun kendisi (eşikler, aday havuzu).
 
+## [x] G-440: Temizlik turu 3: tekrar eden yardımcılar tek yere, ölü stil, açılışta çift fiyat isteği (Yağız 12.12)
+- **Neden:** Yağız "programı optimize et ve gereksiz kısımları temizle" dedi. Ölçüm: sık kullanılan yollar zaten hızlı
+  (25 yıllık veride grafik 13 ms, strateji testi 193 ms, sayfa açılışı 0,8 sn); kullanılmayan uç nokta, modül, HTML kimliği yok.
+  Kalan gereksizlik kopyalanmış küçük yardımcılardı.
+- **Yapılan:** 17 sayfadaki 18 aynı durum satırı fonksiyonu, 5 sayfadaki tablo mesaj satırı ve 2 formdaki alan gösterme fonksiyonu
+  `static/js/dom.js`'e; `_metrics` (portföy + faktör) `web/portfolio_measure.summary_metrics`'e; `masaustu.bundle_dir`
+  yerine `version.bundle_root`. Walk-forward'ın eski pencere listesi stili silindi. İzleme listesi açılışta ilk 10
+  sembolün fiyatını iki kez soruyordu; cevabı beklenen sembol yeniden sorulmaz.
+- **Dokunulacak dosyalar:** `static/js/*.js` (nedensellik hariç), `static/css/app.css`, `web/factor_api.py`,
+  `web/portfolio_api.py`, `web/portfolio_measure.py`, `web/masaustu.py`, `web/version.py`, yeni testler.
+- **Kapsam dışı:** `causal/*` ve `causal.js` (olay tabanlı nedensellik çalışması sürüyor), exe adı ve derleme (G-414), `tests/` altındaki mevcut testler.
+- **Bitme şartı:** `tests/test_tekrar_kod.py` (aynı gövdeli Python/JS fonksiyonu yok), `tests/test_olu_css.py` (kullanılmayan
+  stil sınıfı yok), `tests/tarayici/test_fiyat_istekleri.py` (açılışta her sembolün fiyatı bir kez sorulur).
+
 ## Olay tabanlı nedensellik (Yağız 12.12)
 
 Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylardan kurulsun; tarih/gecikme seçilmesin, sistem bugünkü durumu alıp geçmişteki benzer olaylara ve benzer konjonktüre baksın; "X bundan nasıl etkilenir" sorusu ve hisse görünümü (zincirli + doğrudan) olsun. Karar ve gerekçe `KARARLAR.md`'de (2026-12-12 · Olay tabanlı nedensellik). Sıra: G-420 … G-426, her biri ayrı öneri.
@@ -497,13 +511,15 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Arayüz (G-424), deneme kaydı ve hisse görünümü (G-423), ileri test (G-425).
 
-## [ ] G-423: Hisse görünümü: bir hisseyi etkileyen her şey tek listede
+## [x] G-423: Hisse görünümü: bir hisseyi etkileyen her şey tek listede
 
-**Hedef:** Seçilen hisse için doğrudan etkiler (G-422) ve zincirler (mevcut arama, hedef = hisse) etki büyüklüğüne göre tek listede.
+**Hedef:** Seçilen hisse için doğrudan etkiler (G-422) ve zincirler (deneme kaydında hedefi bu hisse olanlar) tek listede; belirginler önce, etki büyüklüğüne göre.
 
 **Bitme şartı (test):**
-- Liste satırı: olay/neden, yön, olasılık, taban oran, n, hüküm, "doğrudan" ya da "zincir" etiketi
-- Bütün satırlar tek şans düzeltmesi ailesinde; deneme kaydına yazılır
+- Doğrudan satır: olay türü, yön, olasılık, taban oran, n, hüküm, kalıcılık (`lasts`), "doğrudan" etiketi; zincir satırı: yol, bugünkü hüküm, "zincir" etiketi
+- Bütün tür × pencere satırları tek şans düzeltmesi ailesinde (Benjamini-Hochberg); görünüm deneme kaydına hedef + gün başına bir kez, ayrı aileyle ("olay") yazılır, ana aileyi büyütmez
+- 30'dan az örneği olan tür ölçülmez, "yetersiz" listesinde durur; hedefin kendi sert hareketi neden sayılmaz
+- Görünüm yeni zincir aramaz; belirgin piyasa sürücülerini zincir nedeni olarak önerir (`suggested_causes`)
 
 **Dokunulacak dosyalar:** `src/vela/causal/stock_view.py` (yeni), `src/vela/web/causal_api.py`, testler.
 

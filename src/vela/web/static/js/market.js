@@ -3,7 +3,7 @@
 
 import { fetchMarketGroup, fetchMarketRates } from './api.js';
 import { changeText, decimal, tone, isoDay, formatPrice, withPercent } from './format.js';
-import { $, element } from './dom.js';
+import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const GROUPS = ['endeksler', 'doviz', 'emtia', 'tahvil'];
@@ -14,10 +14,8 @@ const DOWN = '#ef5350';
 let openSymbol = () => {};
 let request = 0;
 
-function setStatus(text, kind = 'bos') {
-  const status = $('piyasa-durum');
-  status.textContent = text;
-  status.dataset.durum = kind;
+function setStatus(text, kind) {
+  setBoxStatus('piyasa-durum', text, kind);
 }
 
 /** Küçük çizgi grafik: değerler kutuya sığdırılır; son değer ilkten büyükse yeşil, küçükse kırmızı. */

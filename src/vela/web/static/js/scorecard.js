@@ -3,7 +3,7 @@
 
 import { fetchScorecard, fetchScorecardChains } from './api.js';
 import { percent, tone } from './format.js';
-import { $, element } from './dom.js';
+import { $, element, setBoxStatus, messageRow } from './dom.js';
 
 const VERDICTS = {
   erken: ['Erken', 'erken', 'Hüküm için yeterli gün yok'],
@@ -12,18 +12,8 @@ const VERDICTS = {
   belirsiz: ['Belirsiz', 'belirsiz', "Fark aralığı 0'ı içeriyor: şanstan ayırt edilemiyor"],
 };
 
-function setStatus(text, kind = 'bos') {
-  const status = $('karne-durum');
-  status.textContent = text;
-  status.dataset.durum = kind;
-}
-
-function messageRow(text, columns) {
-  const cell = element('td', 'soluk-not', text);
-  cell.colSpan = columns;
-  const row = element('tr');
-  row.append(cell);
-  return row;
+function setStatus(text, kind) {
+  setBoxStatus('karne-durum', text, kind);
 }
 
 /** "20 / 63" ve 3 aylık hedefe ilerleme çubuğu. */
