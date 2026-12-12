@@ -33,6 +33,16 @@ from vela.data import calendar, external
 COLUMNS = ("date", "type", "group", "subject", "direction", "size", "title")
 RATE_EVENTS = {"TRY": "tcmb_faiz", "USD": "fed_faiz", "EUR": "ecb_faiz"}  # para → takvimdeki karar günü kodu
 MACRO_PREFIXES = ("enflasyon", *external.MACRO_KINDS)
+OTHER = "diger"  # haber sınıflamasında "listede karşılığı yok" (G-421); katalogda yer almaz
+RATE_LABELS = {"faiz_artis": "artırım", "faiz_indirim": "indirim", "faiz_sabit": "sabit"}
+EXTRA_RATES = {"GBP": "Birleşik Krallık", "JPY": "Japonya"}  # geçmişi G-426 ile gelecek; haber sınıflamasında şimdiden var
+# Geçmişi henüz olmayan türler (G-421): haber bunlara sınıflanabilir, ölçüm "geçmiş örnek yok" der.
+COMPANY = {"bilanco_iyi": "Bilanço beklentiden iyi", "bilanco_kotu": "Bilanço beklentiden kötü",
+           "temettu": "Temettü kararı", "sermaye_artirimi": "Sermaye artırımı", "geri_alim": "Pay geri alımı",
+           "birlesme": "Birleşme ya da satın alma", "dava_ceza": "Dava ya da ceza",
+           "yonetim": "Üst yönetim değişikliği", "sozlesme": "Büyük sözleşme ya da sipariş"}
+GEOPOLITICS = {"catisma": "Savaş ya da silahlı çatışma", "yaptirim": "Yaptırım ya da ticaret kısıtı",
+               "secim": "Seçim ya da hükümet değişikliği"}
 MARKET = {"BZ=F": "Brent petrol", "USDTRY=X": "USD/TRY", "^VIX": "VIX", "^GSPC": "S&P 500", "DX-Y.NYB": "Dolar endeksi",
           "^TNX": "ABD 10 yıllık tahvil getirisi", "GC=F": "Altın"}
 
@@ -116,6 +126,29 @@ def library(panel: pd.DataFrame) -> pd.DataFrame:
     rows = _rate_events(panel, titles) + _macro_events(panel, titles) + _calendar_events(panel) + _market_events(panel)
     frame = pd.DataFrame(rows, columns=list(COLUMNS))
     return frame.sort_values(["date", "type"], kind="stable").reset_index(drop=True)
+
+
+def catalog() -> list[dict]:
+    """Bütün olay türleri: {type, group, title}. Haber sınıflaması (G-421) sadece bu kodları kullanabilir; kod ve başlık
+    `library` ile aynıdır. Takvim satırları yok (karar ve açıklama günleri faiz/makro türlerinde)."""
+    rows = []
+    names = {item["name"]: item["title"] for item in external.available()}
+    rates = {c: names[f"faiz:{c}"] for c in external.RATE_TITLES}
+    rates.update({c: f"Politika faizi – {country}" for c, country in EXTRA_RATES.items()})
+    for currency, title in rates.items():
+        rows += [{"type": f"{kind}:{currency}", "group": "faiz", "title": f"{title}: {label}"}
+                 for kind, label in RATE_LABELS.items()]
+    for name, title in names.items():
+        prefix, _, subject = name.partition(":")
+        if prefix in MACRO_PREFIXES:
+            rows += [{"type": f"{prefix}_yukari:{subject}", "group": "makro", "title": f"{title}: yükseldi"},
+                     {"type": f"{prefix}_asagi:{subject}", "group": "makro", "title": f"{title}: düştü"}]
+    for symbol, name in MARKET.items():
+        rows += [{"type": f"sert_yukselis:{symbol}", "group": "piyasa", "title": f"{name}: sert yükseliş"},
+                 {"type": f"sert_dusus:{symbol}", "group": "piyasa", "title": f"{name}: sert düşüş"}]
+    rows += [{"type": f"sirket:{code}", "group": "sirket", "title": title} for code, title in COMPANY.items()]
+    rows += [{"type": f"jeopolitik:{code}", "group": "jeopolitik", "title": title} for code, title in GEOPOLITICS.items()]
+    return rows
 
 
 def _day(value) -> str:

@@ -1545,6 +1545,7 @@
     "Tablo boş: okunan sembollerin verisi 2000'den önce bitiyor": "Table is empty: the data of the symbols read ends before 2000",
     "Veri tablosu henüz kurulmadı: önce \"Veriyi hazırla\"ya bas.": "The data table has not been built yet: press \"Prepare data\" first.",
     "Gün sayısı 1 ile 20000 arasında olmalı": "The number of days must be between 1 and 20000",
+    "Hedef seri tabloda yok": "The target series is not in the table",
     "Güçlü model ücretlidir: döngüde kullanmak için \"Ücretsiz kota bitince ücretli anahtara geç\" kutusunu da işaretle ya da \"Güçlü model\" kutusunu kapat.": "The strong model is paid: to use it in the loop, also tick \"Switch to the paid key when the free quota runs out\", or untick \"Strong model\".",
     "Okunamayan başlık kaynakları:": "Unreadable headline sources:",
     "Aracı kurum": "Brokerage",
