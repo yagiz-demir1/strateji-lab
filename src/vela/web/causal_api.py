@@ -39,7 +39,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, trials, workspace
+from vela.causal import auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, situation, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -121,6 +121,17 @@ class ConfoundBody(BaseModel):
     strong: bool = False
 
 
+class SituationBody(BaseModel):
+    target: str = Field(max_length=200)
+    days: int = Field(situation.WINDOW_DAYS, ge=1, le=60)
+    refresh: bool = False
+    strong: bool = False
+
+
+class SearchLimitBody(BaseModel):
+    limit: int = Field(ge=0, le=100000)
+
+
 def _headlines_path() -> Path:
     return workspace.folder() / "haberler.csv"
 
@@ -128,10 +139,12 @@ def _headlines_path() -> Path:
 def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own_page: Callable[[Request], None],
                            ask_factory: Callable[[], Callable[[str], str]] | None = None,
                            news_fetch: Callable[[str], bytes | str] | None = None,
-                           news_refresh: Callable[[Path], dict] | None = None) -> None:
+                           news_refresh: Callable[[Path], dict] | None = None,
+                           search_factory: Callable[..., Callable[..., dict]] | None = None) -> None:
     """ask_factory(): istem → metin döndüren işlev (Gemini); testlerde sahte. `ask_factory(strong=True)` güçlü
     (ücretli) modeli ister; güçlü model hiç istenmeyen yerde factory argümansız çağrılır. news_fetch: başlık okuyucu.
-    news_refresh(yol) → özet: "Başlıkları güncelle" (G-167); testlerde sahte, yoksa `news_sync.refresh`."""
+    news_refresh(yol) → özet: "Başlıkları güncelle" (G-167); testlerde sahte, yoksa `news_sync.refresh`.
+    search_factory(strong=False) → Google aramalı istek işlevi (G-421, `situation.Search`); testlerde sahte."""
 
     def ask_default(strong: bool = False, paid_fallback: bool = True) -> Callable[[str], str]:
         from vela.research.gemini import GeminiProposer, QuotaExhausted
@@ -142,6 +155,16 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
             raise HTTPException(400, str(error)) from None
 
     factory = ask_factory or ask_default
+
+    def search_default(strong: bool = False) -> Callable[..., dict]:
+        from vela.research.gemini import GeminiProposer, QuotaExhausted
+        from vela.research.keys import load_keys
+        try:
+            return GeminiProposer(load_keys(), strong=strong, search=True).search
+        except QuotaExhausted as error:
+            raise HTTPException(400, str(error)) from None
+
+    make_search = search_factory or search_default
 
     def make_ask(strong: bool = False, paid_fallback: bool = True) -> Callable[[str], str]:
         if strong:
@@ -221,6 +244,42 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
                 "total": int(len(library)), "as_of": as_of.strftime("%Y-%m-%d"),
                 "first": library["date"].min().strftime("%Y-%m-%d") if len(library) else None,
                 "last": library["date"].max().strftime("%Y-%m-%d") if len(library) else None}
+
+    def search_budget() -> situation.Budget:
+        return situation.Budget(workspace.folder() / situation.BUDGET_FILE)
+
+    @app.post("/api/causal/situation")
+    def causal_situation(body: SituationBody, request: Request) -> dict:
+        """Güncel durum (G-421): ölçülen son olaylar + Gemini'nin Google aramasıyla bulduğu haberlerin olay türleri."""
+        check_own_page(request)
+        panel = table()
+        names = labels(panel)
+        if body.target not in names:
+            raise HTTPException(400, "Hedef seri tabloda yok")
+        budget = search_budget()
+        cache = situation.Cache(workspace.folder() / situation.CACHE_FILE)
+
+        def search(prompt: str, schema: dict | None = None) -> dict:  # anahtar ancak arama gerçekten yapılacaksa okunur
+            return make_search(strong=body.strong)(prompt, schema=schema)
+
+        try:
+            return situation.run(panel, body.target, names[body.target], search, budget=budget, cache=cache,
+                                 today=situation.now(), days=body.days, refresh=body.refresh)
+        except HTTPException:
+            raise
+        except Exception as error:  # model hatası (kota, ağ) ekranda okunur
+            raise HTTPException(502, f"Gemini: {error}") from None
+
+    @app.get("/api/causal/situation/budget")
+    def causal_situation_budget() -> dict:
+        return search_budget().state(situation.now())
+
+    @app.post("/api/causal/situation/budget")
+    def causal_situation_limit(body: SearchLimitBody, request: Request) -> dict:
+        check_own_page(request)
+        budget = search_budget()
+        budget.set_limit(body.limit)
+        return budget.state(situation.now())
 
     @app.post("/api/causal/chain")
     def causal_chain(body: ChainBody, request: Request) -> dict:

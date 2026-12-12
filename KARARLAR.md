@@ -1373,3 +1373,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Yağız'ın seçimi (12.12 kart):** Geçmiş kaynakları = eldeki veri + BoE/BoJ faiz geçmişi + GDELT (2015'ten beri, jeopolitik olaylar; son parça). Ücretli beklenti verisi alınmadı.
 - **Bilinen sınırlar:** Beklenti verisi yok, "sürpriz" ölçülmez (sadece önceki değere göre yön). Faiz kararlarında örnek az (TCMB 18 artırım / 29 indirim, Fed 21 / 11, ECB 12 / 12): çoğu "yetersiz" çıkar. Makale metni saklanmaz (başlık, link, tür kodu).
 - **Tarihleme:** Faiz dosyası bazı kararları yürürlük gününe yazar; artırım/indirim olayı en çok bir iş günü geç tarihlenir (erken değil), "sabit" hükmü ertesi iş gününü bekler.
+
+## 2026-12-12 · Güncel haber: Gemini + Google arama, sayaç ve önbellekle (G-421)
+
+- **Ölçüm:** Haber arşivindeki 406 başlığın ~35'i faiz kararıyla ilgili, sadece 2'si kararın yönünü söylüyor (TCMB başlıkları hep "Faiz Oranlarına İlişkin Basın Duyurusu"). Başlık sınıflaması durumu anlamaya yetmez.
+- **Yağız'ın seçimi (12.12 kart):** Güncel durum Gemini'nin Google aramasıyla alınır (ücretli anahtar). Seçilmeyenler: resmi sayfa metnini anlık okuma, sadece başlık.
+- **Kurallar:** Model sadece sabit tür kodlarını döndürür; her satır "YZ çıkarımı", arama bağlantısı yoksa gösterilmez; olasılığı motor ölçer, model ölçüm görmez. Haber metni saklanmaz (tür kodu, tek cümle özet, tarih, kaynak adı, bağlantılar).
+- **Maliyet (Google fiyat sayfası, 28.10.2026 kopyası; uygulamaya koymadan önce Yağız'ın anahtarıyla denenecek):** Arama ücretsiz anahtarda yok; ücretli anahtarda ayda 5.000 arama ücretsiz, sonrası 1.000 arama 14 $. Bir soru birkaç arama yapabilir; sayaç yapılan arama sayısını sayar. Aynı hedef aynı gün bir kez aranır; aylık sınır varsayılan 1000 (`VELA_ARAMA_LIMIT` ya da ayar), sınırda sadece ölçülen olaylar döner. Zamanlanmış otomatik arama yok.
+- **Sağlayıcı değişebilir:** `situation.run` sadece `search(istem, schema)` işlevini bilir; başka sağlayıcı aynı biçimde cevap veren tek işlevle bağlanır.

@@ -460,18 +460,24 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Örnek girdi → çıktı:** `events.library(panel)` → `date, type="faiz_artis:TRY", group="faiz", size=2.0, title="Politika faizi – Türkiye: artırım"`
 
-## [ ] G-421: Başlıkları olay türüne sınıfla (Gemini), doğruluğu ölç
+## [x] G-421: Güncel durum: haberleri Gemini'nin Google aramasıyla bul, olay türüne çevir (Yağız 12.12)
 
-**Hedef:** Son başlıklar G-420'deki sabit tür listesine göre etiketlensin; her etiket "YZ çıkarımı" diye işaretli ve başlık linkiyle dursun.
+**Yapan:** Claude. İlk taslak "arşivdeki başlıkları sınıfla" idi; ölçüm planı değiştirdi: 406 başlığın ~35'i faiz kararıyla ilgili, sadece 2'si kararın yönünü söylüyor. Yağız'ın seçimi (12.12 kart): Gemini + Google arama (ücretli anahtar).
 
-**Bitme şartı (test):**
-- Model sadece listedeki tür kodlarını döndürebilir (JSON şeması); listede olmayan kod reddedilir, "ilgisiz" seçeneği vardır
-- Elle etiketli kontrol setinde (≥ 100 başlık) doğruluk hesaplanır ve sonuçla birlikte döner; ölçüm yoksa etiketler "ölçülmedi" notu taşır
-- Başlık metni dışında içerik saklanmaz: başlık, link, tür kodu, model adı, zaman
+**Hedef:** Bir hedef (hisse, endeks) için son günlerin haberleri Gemini'nin Google aramasıyla bulunup G-420'deki sabit tür listesine çevrilsin; her satır "YZ çıkarımı" olarak işaretli, kaynak bağlantılı ve türün geçmiş örnek sayısıyla dönsün; ölçülen (yapılandırılmış) güncel olaylar ayrı listede olsun.
 
-**Dokunulacak dosyalar:** `src/vela/causal/classify.py` (yeni), `src/vela/web/causal_api.py`, testler.
+**Bitme şartı (test):** (`tests/test_causal_situation.py`, `tests/test_research_gemini.py`)
+- `events.catalog()`: kütüphanedeki her tür aynı kod ve başlıkla; ayrıca şirket, jeopolitik ve GBP/JPY faiz türleri
+- Model sadece listedeki kodları ya da `diger`i döndürebilir; başka kod, gelecek ya da pencere dışı tarih, özetsiz satır reddedilir; en çok 8 satır; fazla alan (metin) atılır
+- Arama bağlantı döndürmediyse hiçbir satır gösterilmez ("kaynaksız"); model ölçüm sonucu görmez
+- Aynı hedef aynı gün bir kez aranır (önbellek), "yenile" yeniden arar; ertesi gün önbellek geçmez
+- Aylık arama sayacı yapılan arama sayısı kadar artar; %80'de uyarı; sınır dolunca arama yapılmaz, ölçülen olaylar yine döner; hata veren arama sayılmaz; sınır dosyada saklanır, varsayılan `VELA_ARAMA_LIMIT` ya da 1000
+- Gemini isteği: `google_search` aracı, sadece ücretli anahtar; ücretli anahtar yoksa açık hata; şema araçla reddedilirse düz istemle tekrar; sıradan isteklerde araç gönderilmez
+- `POST /api/causal/situation`, `GET/POST /api/causal/situation/budget`
 
-**Kapsam dışı:** Makale metni indirme, sosyal medya. Önce G-420 bitmeli.
+**Dokunulacak dosyalar:** `src/vela/causal/{events,situation}.py`, `src/vela/research/gemini.py`, `src/vela/web/causal_api.py`, `src/vela/web/static/i18n/en.json`, testler.
+
+**Kapsam dışı:** Arayüz ve Ayarlar'daki sınır kutusu (G-424), olay → hedef ölçümü (G-422), zamanlanmış otomatik arama (yok; her arama kullanıcı isteğiyle).
 
 ## [ ] G-422: Benzer olay ve benzer durum motoru
 
@@ -504,10 +510,11 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Bitme şartı (test):**
 - Soru → olay türü + hedef (Gemini, JSON şeması); cevaptaki her sayı motor sonucuyla eşleşmezse metin reddedilir
-- "Şu anki durum" sorusu son olayları (G-420 `recent`, G-421 etiketleri) kullanır; YZ çıkarımı olan kısımlar işaretlidir
+- "Şu anki durum" sorusu `situation.run` sonucunu kullanır (ölçülen olaylar + haberden çıkarılanlar); YZ çıkarımı satırlar işaretli ve kaynak bağlantılıdır
+- Ayarlar'da aylık arama sınırı kutusu ve kullanılan/kalan sayacı; sınıra yaklaşınca uyarı (`/api/causal/situation/budget`)
 - Yeni metinler `en.json`'da; tarayıcı testi
 
-**Dokunulacak dosyalar:** `src/vela/causal/question.py`, `src/vela/web/static/**`, `src/vela/web/causal_api.py`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/question.py`, `src/vela/web/static/**`, `src/vela/web/static/js/api.js`, `src/vela/web/app.py`, `src/vela/web/causal_api.py`, testler.
 
 **Kapsam dışı:** Yeni ölçüm yöntemi. Önce G-421, G-423 bitmeli.
 

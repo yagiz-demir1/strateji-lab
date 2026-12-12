@@ -26,7 +26,7 @@ DEFAULT_STRONG_MODEL = "gemini-3.1-pro-preview"
 BILLING_WORDS = ("billing", "prepay", "credit")
 # 400 cevabında bunlar geçerse hata JSON modundandır (G-168); geçersiz anahtar gibi öteki 400'ler hemen hata verir.
 JSON_WORDS = ("responsejsonschema", "responsemimetype", "response_json_schema", "response_mime_type",
-              "response_schema", "responseschema")
+              "response_schema", "responseschema", "response mime type", "response schema")
 MAX_ATTEMPTS = 8
 RETRY_WAIT = 5.0
 REQUEST_TIMEOUT = 180
@@ -173,11 +173,19 @@ class GeminiProposer:
 
     def __init__(self, keys: dict, models: list[str] | None = None, paid_model: str | None = None,
                  opener=urllib.request.urlopen, sleep=time.sleep, *, strong: bool = False,
-                 strong_model: str | None = None, paid_fallback: bool = True, language: str | None = None):
+                 strong_model: str | None = None, paid_fallback: bool = True, language: str | None = None,
+                 search: bool = False):
         if not keys.get("free"):
             raise QuotaExhausted("Gemini anahtarı yok: anahtarlar.env dosyasına GEMINI_API_KEY yaz.")
         self._strong = strong
-        if strong:
+        self._search = search
+        self._grounding: dict = {}
+        if search and not keys.get("paid"):  # G-421: Google araması ücretsiz anahtarda yok
+            raise QuotaExhausted("Güncel haber araması ücretli anahtar ister: anahtarlar.env dosyasına "
+                                 "GEMINI_UCRETLI_API_KEY yaz.")
+        if search and not strong:
+            self._routes = [(paid_model or DEFAULT_PAID_MODEL, keys["paid"], True)]
+        elif strong:
             if not keys.get("paid"):
                 raise QuotaExhausted("Güçlü model ücretli anahtar ister: anahtarlar.env dosyasına "
                                      "GEMINI_UCRETLI_API_KEY yaz ya da \"Güçlü model\" kutusunu kapat.")
@@ -209,6 +217,9 @@ class GeminiProposer:
             raise QuotaExhausted(f"Güçlü model ({self._routes[0][0]}) şu an kullanılamıyor: ücretli kotası doldu ya "
                                  "da model adı artık yok (VELA_GUCLU_MODEL ile değiştirilebilir). \"Güçlü model\" "
                                  "kutusunu kapatıp ücretsiz modelle deneyebilirsin.")
+        if self._route >= len(self._routes) and self._search:
+            raise QuotaExhausted(f"Haber araması yapılamadı: {self._routes[0][0]} ücretli anahtarla kullanılamıyor "
+                                 "(kota dolmuş ya da model adı değişmiş olabilir).")
         if self._route >= len(self._routes):
             raise QuotaExhausted("Gemini'nin günlük ücretsiz kotası doldu ve ücretli anahtar yok; araştırma "
                                  "yarın devam edebilir.")
@@ -219,6 +230,8 @@ class GeminiProposer:
         if schema is not None and model not in self._no_json:
             config.update({"responseMimeType": "application/json", "responseJsonSchema": schema})
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": config}
+        if self._search:  # G-421: Google aramasıyla temellendirme (Gemini 3'te JSON şemasıyla birlikte kullanılabilir)
+            body["tools"] = [{"google_search": {}}]
         if self.language == "en":  # G-215: istemlerdeki "Türkçe gerekçe" gibi talimatlar İngilizceyle çelişmesin
             body["contents"][0]["parts"][0]["text"] = prompt.replace("Türkçe", "İngilizce (English)")
             body["systemInstruction"] = {"parts": [{"text": ENGLISH_RULE}]}
@@ -238,7 +251,9 @@ class GeminiProposer:
                 self.usage["paid_requests"] += 1
             try:
                 with self._opener(request, timeout=REQUEST_TIMEOUT) as response:
-                    return _text(json.load(response))
+                    data = json.load(response)
+                self._grounding = ((data.get("candidates") or [{}])[0] or {}).get("groundingMetadata") or {}
+                return _text(data)
             except urllib.error.HTTPError as error:
                 detail = error.read().decode("utf-8", "replace")
                 if error.code == 429:
@@ -271,6 +286,23 @@ class GeminiProposer:
 
         `schema` verilirse cevap JSON modunda o şemaya göre istenir (G-168); model reddederse düz istem."""
         return self._generate(prompt, schema)
+
+    def search(self, prompt: str, schema: dict | None = None) -> dict:
+        """Google aramalı istek (G-421; `search=True` ile kurulmuş olmalı). Döner: {"text", "sources": [{"title",
+        "url"}] (aramanın döndürdüğü sayfalar; yinelenen ve http olmayan atılır), "queries": yapılan aramalar,
+        "model"}. Kaynak listesi boşsa model arama yapmadan cevap vermiştir."""
+        if not self._search:
+            raise ModelError("Bu Gemini bağlantısı arama için kurulmadı (search=True gerekir).")
+        text = self._generate(prompt, schema)
+        sources, seen = [], set()
+        for chunk in self._grounding.get("groundingChunks") or []:
+            web = (chunk or {}).get("web") or {}
+            url = str(web.get("uri") or "")
+            if url.startswith(("https://", "http://")) and url not in seen:
+                seen.add(url)
+                sources.append({"title": str(web.get("title") or ""), "url": url})
+        queries = [str(q) for q in self._grounding.get("webSearchQueries") or []]
+        return {"text": text, "sources": sources, "queries": queries, "model": self.model}
 
     def propose(self, request: str, history: list[dict], count: int) -> list[str]:
         return extract_codes(self._generate(build_prompt(request, history, count, self.conditions)))
