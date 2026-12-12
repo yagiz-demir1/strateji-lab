@@ -137,3 +137,11 @@ def test_api_returns_types_and_recent(tmp_path, monkeypatch):
     assert body["first"] <= body["last"] and body["as_of"] == DAYS[-1].strftime("%Y-%m-%d")
     assert any(row["type"] == "faiz_indirim:TRY" for row in body["recent"])
     assert client.get("/api/causal/events?days=0").status_code == 400
+
+
+def test_decision_days_before_rate_history_are_not_holds():
+    panel = _panel()
+    panel.loc[:DAYS[149], "faiz:TRY"] = np.nan  # faiz dosyası 150. günde başlıyor
+    library = events.library(panel)
+    assert list(_rows(library, "faiz_sabit:TRY")["date"]) == [DAYS[200]]  # 100. gündeki karar sınıflanmaz
+    assert _rows(library, "faiz_artis:TRY").empty  # ilk bilinen değer değişim değildir

@@ -62,7 +62,9 @@ def _rate_events(panel: pd.DataFrame, titles: dict[str, str]) -> list[dict]:
         if decision in panel.columns:
             changed = pd.Series(panel.index.isin(diff.index), index=panel.index)
             later = changed.shift(-1)  # son günün ertesi günü bilinmez: karar henüz sınıflanmaz
-            hold = (panel[decision].fillna(0) > 0.5) & ~changed & later.notna() & ~later.fillna(True).astype(bool)
+            known = panel[column].notna()  # faiz dosyası başlamadan önceki karar günleri "sabit" sayılmaz
+            hold = ((panel[decision].fillna(0) > 0.5) & known & ~changed & later.notna()
+                    & ~later.fillna(True).astype(bool))
             days = panel.index[hold.to_numpy()]
             rows += _rows(days, "faiz_sabit", "faiz", currency, "flat", [0.0] * len(days), f"{title}: sabit")
     return rows

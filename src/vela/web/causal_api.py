@@ -213,6 +213,8 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         if not 1 <= days <= 20000:
             raise HTTPException(400, "Gün sayısı 1 ile 20000 arasında olmalı")
         panel = table()
+        if panel.empty:
+            raise HTTPException(409, "Veri tablosu henüz kurulmadı: önce \"Veriyi hazırla\"ya bas.")
         library = events.library(panel)
         as_of = panel.index.max()
         return {"types": events.summary(library), "recent": events.recent(library, as_of=as_of, days=days),
