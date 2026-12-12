@@ -1361,3 +1361,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Tek testte (▶ Test et) başlangıç ve bitiş tarihi seçilebilir; aralık seçili dönemin içinde uygulanır. Geliştirmede bitiş 29.11.2024 sınırını geçerse sınırın öncesine, finalde başlangıç sınırdan önceyse sınıra kırpılır ve sonuçta not yazar. Strateji yine dönemin bütün geçmişini görür (göstergeler ısınsın), sonuç sadece seçilen günlerden ölçülür.
 - **Neden:** Yağız test aralığını kendisi seçmek istedi.
 - **Ek (Yağız, 11.12 kart):** Final başlangıcı (sınır) da tek testte seçilebilir; boşsa 29.11.2024 (G-045 varsayılanı değişmez). Sınır varsayılandan sonraya alınırsa sonuçta aşırı uyum uyarısı yazar ve geçmiş kaydına `final_boundary` girer. Uyarı ayarın hemen altında durur. Risk: saklanan veri geliştirmeye katılır; bunu Yağız bilerek seçti.
+
+## 2026-12-12 · Olay tabanlı nedensellik: geçmiş yapılandırılmış olaydan, bugün haberden (G-420 … G-426)
+
+- **Karar:** Nedensellik fiyat serisi seçerek değil olay türleriyle kurulur. Geçmiş olaylar hizalı tablodan çıkar (faiz kararı, makro açıklama, takvim, sürücü serilerin sert hareketi); haber başlıkları sadece "bugün ne oluyor"u olay türüne çevirmek için kullanılır (Gemini, "YZ çıkarımı" etiketiyle). Kullanıcı tarih/gecikme seçmez: 1, 5 ve 20 günlük pencereler birlikte ölçülür ve birlikte düzeltilir.
+- **Neden:** Yağız fiyat hareketi zincirlerinin asıl istediği şey olmadığını söyledi (12.12). Haber arşivi 08.12.2026'da başlıyor; geçmiş haberden kurulamaz.
+- **Yağız'ın seçimi (12.12 kart):** Geçmiş kaynakları = eldeki veri + BoE/BoJ faiz geçmişi + GDELT (2015'ten beri, jeopolitik olaylar; son parça). Ücretli beklenti verisi alınmadı.
+- **Bilinen sınırlar:** Beklenti verisi yok, "sürpriz" ölçülmez (sadece önceki değere göre yön). Faiz kararlarında örnek az (TCMB 18 artırım / 29 indirim, Fed 21 / 11, ECB 12 / 12): çoğu "yetersiz" çıkar. Makale metni saklanmaz (başlık, link, tür kodu).
+- **Tarihleme:** Faiz dosyası bazı kararları yürürlük gününe yazar; artırım/indirim olayı en çok bir iş günü geç tarihlenir (erken değil), "sabit" hükmü ertesi iş gününü bekler.
