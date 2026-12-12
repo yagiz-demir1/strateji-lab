@@ -1,8 +1,8 @@
-# Vela
+# Adiutorius
 
-![Vela logosu](src/vela/web/static/logo.svg)
+![Adiutorius logosu](src/vela/web/static/logo.svg)
 
-Eski adı Strateji Laboratuvarı (depo adı `vela`; eski `strateji-lab` adresi GitHub tarafından yönlendirilir). Yatırım stratejilerini toplayan, kaydeden ve geçmiş veride test eden bir araştırma sistemi.
+Programın eski adı Vela (12.12'de değişti; "Vela" ABD'de finans yazılımında tescilli), daha önce Strateji Laboratuvarı. Windows programı, kısayol ve veri klasörü şimdilik `Vela` adını taşır (G-414). (Depo adı `vela`; eski `strateji-lab` adresi GitHub tarafından yönlendirilir). Yatırım stratejilerini toplayan, kaydeden ve geçmiş veride test eden bir araştırma sistemi.
 
 ## Özellikler (Faz 1)
 

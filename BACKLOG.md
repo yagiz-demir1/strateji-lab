@@ -36,6 +36,29 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
+## [x] G-413: Görünen ad Adiutorius, 1. parça: uygulamanın içi (Yağız 12.12)
+- **Neden:** "Vela" ABD'de finans yazılımında tescilli (Exegy, 5 USPTO kaydı). Yağız Adiutorius'u seçti: .com, .app ve GitHub adı boş.
+- **Yapılan:** sayfa başlığı, üst çubuk, açılış ekranı, pencere başlığı, rehber, sürüm/güncelleme yazıları, alarm bildirimi,
+  bağlantı mesajı, rapor başlığı, yedek hata mesajları, İngilizce çeviri ve README. Logo aynı.
+- **Değişmeyen:** depo, Python paketi `vela`, ayar anahtarları `vela.`, `X-Vela-Dil` başlığı, yedekteki uygulama kimliği "Vela"
+  (eski yedekler açılsın).
+- **Dokunulacak dosyalar:** `static/index.html`, `static/js/*.js`, `static/i18n/en.json`, `web/masaustu.py`, `web/masaustu_guncelle.py`, `web/backup.py`, `README.md`, testler.
+- **Bitme şartı:** `tests/test_adiutorius_adi.py` (sayfa, betikler ve çeviride görünen "Vela" yok; pencere, açılış, yedek mesajı yeni ad).
+
+## [ ] G-414: Görünen ad Adiutorius, 2. parça: Windows programı, kısayol ve klasörler
+
+**Hedef:** Windows'ta program, kısayol ve klasörler Adiutorius adını taşır; kurulu eski Vela.exe kendiliğinden yeni ada geçer, veri kaybolmaz.
+
+**Bitme şartı (test):**
+- `exe_olustur.py` çıktısı `Adiutorius.exe`, simge aynı; `windows-exe.yml` sürüme geçiş için `Vela.exe` kopyasını da koyar (eski güncelleyici `Vela.exe` arar).
+- Kurulu `Programs\Vela\Vela.exe` açılınca kendini `Programs\Adiutorius\Adiutorius.exe`'ye kurar, `Adiutorius.lnk` ekler, `Vela.lnk`'i siler.
+- Veri klasörü `%LOCALAPPDATA%\Vela` → `Adiutorius` taşınır (varsa hiçbir şeye dokunulmaz); yedek klasörü "Adiutorius yedekleri".
+- `kur.ps1`, `baslat.ps1`, `kisayol_olustur.ps1`, `kaldir.py`, `windows_benioku.txt` yeni ad; kaldırıcı eski adları da bilir.
+
+**Dokunulacak dosyalar:** `araclar/*`, `src/vela/web/masaustu*.py`, `src/vela/web/backup.py`, `.github/workflows/windows-exe.yml`, `.github/workflows/windows-kurulum.yml`, testler.
+
+**Kapsam dışı:** depo ve Python paketi adı; ayar anahtarları.
+
 ## [x] G-412: "Yapay zeka araştırması" sekmesinin adı "Strateji fikirleri" (Yağız 12.12)
 - **Neden:** Yağız bu sayfanın nedensellik bulduğunu sandı; sayfa aslında yapay zekaya al-sat stratejisi yazdırıp test eder.
 - **Yapılan:** sekme, sayfa başlığı, istek alanı ve düğme ("Fikir üret ve test et") yeniden adlandırıldı; istek alanının

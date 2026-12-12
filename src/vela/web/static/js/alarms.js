@@ -142,7 +142,7 @@ function prefill() {
 function notify(count) {
   if (!count || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   try {
-    new Notification('Vela alarmı', { body: `${count} yeni tetiklenme var.` });
+    new Notification('Adiutorius alarmı', { body: `${count} yeni tetiklenme var.` });
   } catch {
     // bazı pencerelerde (ör. masaüstü uygulaması) bildirim desteklenmez; sayı düğmede görünür
   }
