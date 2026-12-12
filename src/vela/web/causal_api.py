@@ -39,7 +39,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, situation, trials, workspace
+from vela.causal import analog, auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, situation, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -126,6 +126,15 @@ class SituationBody(BaseModel):
     days: int = Field(situation.WINDOW_DAYS, ge=1, le=60)
     refresh: bool = False
     strong: bool = False
+
+
+class EffectBody(BaseModel):
+    type: str = Field(max_length=100)
+    target: str = Field(max_length=200)
+
+
+class AnalogBody(BaseModel):
+    target: str = Field(max_length=200)
 
 
 class SearchLimitBody(BaseModel):
@@ -244,6 +253,30 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
                 "total": int(len(library)), "as_of": as_of.strftime("%Y-%m-%d"),
                 "first": library["date"].min().strftime("%Y-%m-%d") if len(library) else None,
                 "last": library["date"].max().strftime("%Y-%m-%d") if len(library) else None}
+
+    @app.post("/api/causal/effect")
+    def causal_effect(body: EffectBody, request: Request) -> dict:
+        """Olay türü → hedef (G-422): tepki, 1 hafta, 1 ay pencerelerinde taban orana göre."""
+        check_own_page(request)
+        panel = table()
+        try:
+            result = analog.event_effect(panel, events.library(panel), body.type, body.target)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+        result["label"] = labels(panel).get(body.target, body.target)
+        return result
+
+    @app.post("/api/causal/analog")
+    def causal_analog(body: AnalogBody, request: Request) -> dict:
+        """Bugüne benzeyen geçmiş günler ve sonrasında hedefin yaptığı (G-422)."""
+        check_own_page(request)
+        panel = table()
+        try:
+            result = analog.similar(panel, body.target)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
+        result["label"] = labels(panel).get(body.target, body.target)
+        return result
 
     def search_budget() -> situation.Budget:
         return situation.Budget(workspace.folder() / situation.BUDGET_FILE)
