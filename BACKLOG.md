@@ -541,30 +541,49 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Yeni ölçüm yöntemi. Cevabı Gemini'nin sade dille anlatması (sayı denetimiyle) ayrı görev olabilir.
 
-## [ ] G-425: Olay cevaplarını ileri teste otomatik yaz
+## [x] G-425: Olay cevaplarını ileri teste otomatik yaz
 
-**Hedef:** Her olay → hedef cevabı ileri test kaydına girsin; tahminlerin tutma oranı karnede görünsün.
-
-**Bitme şartı (test):**
-- Cevap verildiği günün ertesi iş gününden izlenir; aynı olay + hedef + pencere ikinci kez yazılmaz
-- Karne kaynak olarak "olay" satırını ayrı gösterir
-
-**Dokunulacak dosyalar:** `src/vela/causal/forward.py`, `src/vela/causal/scorecard.py`, testler.
-
-**Kapsam dışı:** Yeni arayüz sayfası. Önce G-424 bitmeli.
-
-## [ ] G-426: Geçmiş olay kaynakları: BoE/BoJ faiz geçmişi ve GDELT (Yağız'ın seçimi 12.12)
-
-**Hedef:** Olay kütüphanesine BoE ve BoJ politika faizi geçmişi ile GDELT'ten (2015'ten beri) jeopolitik olay türleri (savaş/çatışma, yaptırım, seçim) eklensin.
+**Hedef:** Belirgin çıkan her olay → hedef cevabı ileri test kaydına girsin; tahminlerin tutma durumu karnede ve Kayıt bölümünde görünsün.
 
 **Bitme şartı (test):**
-- `veri/faiz/GBP.csv`, `JPY.csv` resmi kaynaktan; `faiz_artis|indirim|sabit:GBP|JPY` türleri çıkar
-- GDELT olayları günlük sayıya indirgenir; olay günü = sayının kendi son bir yılının uç dilimi (eşik sadece geçmişten); kaynak ve atıf yazılır
+- Soru kutusunun belirgin (yukarı / aşağı) cevapları kendiliğinden `olay-ileri.jsonl`'a yazılır (olay kipi, hisse görünümü, güncel durum); "fark yok" ve "yetersiz" yazılmaz
+- Başlangıç cevabın verildiği günün ertesi iş günüdür; aynı olay + hedef + pencere ikinci kez yazılmaz (ilk başlangıç kalır)
+- Ölçümde sadece başlangıçtan sonraki olaylar sayılır; penceresi kapanmamış olay sayılmaz (`pending`), üst üste binen pencereler seyreltilir
+- Durum: `tutuyor` (iddia yönünde tek yönlü tam binom p < 0,05, kayıt anındaki taban orana karşı), `tutmuyor` (en az 30 yeni olay ve fark belirgin değil), `bekliyor` (diğer); ölçülemeyen kayıt `hata`
+- Karne `events` altında olay tahminlerini ayrı sayar (zincir kaynaklarına karışmaz); `GET /api/causal/event-forward` satırları verir
+- Kayıt bölümünde "Olay tahminleri (ileri test)" tablosu, soru cevabında "izleniyor" notu; yeni metinler `en.json`'da; tarayıcı testleri
+
+**Dokunulacak dosyalar:** `src/vela/causal/forward.py`, `src/vela/causal/scorecard.py`, `src/vela/causal/ask.py`, `src/vela/causal/step.py`, `src/vela/web/causal_api.py`, `src/vela/web/app.py`, `src/vela/web/static/**`, `src/vela/web/static/js/api.js`, testler.
+
+**Kapsam dışı:** Yeni arayüz sayfası (mevcut Kayıt bölümüne tablo eklenir). Önce G-424 bitmeli.
+
+## [x] G-426: Geçmiş olay kaynakları 1: BoE ve BoJ faiz geçmişi (Yağız'ın seçimi 12.12)
+
+**Hedef:** Olay kütüphanesine BoE ve BoJ politika faizi geçmişi girsin: `faiz_artis|indirim|sabit:GBP|JPY` türleri ölçülebilsin.
+
+**Bitme şartı (test):**
+- `veri/faiz/GBP.csv`, `JPY.csv` BIS `WS_CBPOL` (`D.GB`, `D.JP`) serisinden; `rates_fetch` bunları da günceller (geçmiş 1999'dan istenir)
+- Hizalı tabloda `faiz:GBP`, `faiz:JPY` sütunları; seçilebilen dış seri listesi (`external.available`) değişmez
+- Olay kütüphanesi BoE / BoJ karar günleriyle (`olay:boe_faiz`, `olay:boj_faiz`) artırım, indirim ve sabit türlerini çıkarır; katalogda her tür bir kez
+- LSE ve Tokyo serilerinde yerel faiz "ilgili neden" sayılır (`sharp.RELEVANT`)
+- Ağ testlerde kullanılmaz (sahte kaynak)
+
+**Dokunulacak dosyalar:** `veri/faiz/**`, `src/vela/data/rates_fetch.py`, `src/vela/data/external.py`, `src/vela/data/panel.py`, `src/vela/causal/events.py`, `src/vela/causal/sharp.py`, `.github/workflows/makro-veri.yml`, testler.
+
+**Kapsam dışı:** BoE/BoJ faizinin grafik göstergesi olması; jeopolitik olaylar (G-427). Önce G-420 bitmeli.
+
+## [ ] G-427: Geçmiş olay kaynakları 2: jeopolitik olay geçmişi (GPR endeksi ve/veya GDELT; kaynak Yağız'a soruldu 12.12)
+
+**Hedef:** `jeopolitik:*` türlerinin geçmişi olsun: jeopolitik risk sıçraması günleri (ve mümkünse çatışma / yaptırım ayrımı) olay kütüphanesine girsin.
+
+**Bitme şartı (test):**
+- Kaynak günlük seriye indirgenir; olay günü = serinin kendi son bir yılının uç dilimi (eşik sadece geçmişten); kaynak ve atıf yazılır
+- Seri hizalı tabloya o gün bilinen değerle girer (yayın gecikmesi hesaba katılır)
 - Ağ testlerde kullanılmaz (kayıtlı örnek dosya)
 
-**Dokunulacak dosyalar:** `veri/faiz/**`, `src/vela/data/gdelt.py` (yeni), `src/vela/causal/events.py`, testler.
+**Dokunulacak dosyalar:** `veri/jeopolitik/**` (yeni), `src/vela/data/gpr.py` ya da `src/vela/data/gdelt.py` (yeni), `src/vela/data/panel.py`, `src/vela/causal/events.py`, iş akışı, testler.
 
-**Kapsam dışı:** Makale metni. Büyükse ikiye bölünür (faiz, GDELT). Önce G-420 bitmeli.
+**Kapsam dışı:** Makale metni. Önce G-426 bitmeli.
 
 ## [x] G-430: Testler: GitHub'da daha çok makine, testler arası sızıntı, seyrek sembol kontrolü (Yağız isteği 12.12)
 

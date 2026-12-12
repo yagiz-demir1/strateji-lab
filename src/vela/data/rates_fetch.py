@@ -4,6 +4,8 @@ Kaynaklar (06.12.2026'da GitHub makinesinden denendi; anahtar gerekmez):
 - EUR: FRED `ECBDFR`, ECB mevduat imkânı faizi (günlük).
 - USD: FRED `DFEDTARU` ve `DFEDTARL`, Fed hedef aralığı; dosyaya orta nokta yazılır (aralık 25 baz puan).
 - TRY: BIS `WS_CBPOL` `D.TR`, TCMB politika faizi (20 Mayıs 2010'dan beri bir hafta repo).
+- GBP, JPY (G-426): BIS `WS_CBPOL` `D.GB` (BoE Bank Rate) ve `D.JP` (BoJ politika faizi); geçmiş 1999'dan istenir
+  (hizalı tablo 2000'de başlar; ilk değer olay sayılmaz).
 
 Dosyadaki satırlar değişmez; sadece dosyanın son tarihinden sonraki faiz değişiklikleri eklenir
 (`rates_update.merge_rates`). Kaynak dosyanın son gününde başka bir değer veriyorsa uyarı yazılır (kaynaklar elle
@@ -33,7 +35,10 @@ SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
     "EUR": "FRED ECBDFR",
     "USD": "FRED DFEDTARU/DFEDTARL orta noktası",
     "TRY": "BIS WS_CBPOL D.TR",
+    "GBP": "BIS WS_CBPOL D.GB",
+    "JPY": "BIS WS_CBPOL D.JP",
 }
+BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("JP", "1999-01-01")}  # alan, ilk gün
 
 
 def fetch_text(url: str) -> str:
@@ -67,8 +72,8 @@ def daily_rates(currency: str, fetch: Callable[[str], str], start: str) -> pd.Se
         upper = parse_fred(fetch(FRED_URL.format(code="DFEDTARU")))
         lower = parse_fred(fetch(FRED_URL.format(code="DFEDTARL")))
         return midpoint(upper, lower)
-    if currency == "TRY":
-        return parse_bis(fetch(BIS_URL.format(area="TR", start=start)))
+    if currency in BIS_AREAS:
+        return parse_bis(fetch(BIS_URL.format(area=BIS_AREAS[currency][0], start=start)))
     raise ValueError(f"Bilinmeyen para birimi: {currency}")
 
 
@@ -102,7 +107,7 @@ def update_currency(currency: str, folder: Path, fetch: Callable[[str], str], to
         if not existing.empty:  # BIS'ten son tarihten bir yıl öncesi istenir: son günün değeri de karşılaştırılır
             start = (pd.Timestamp(existing["date"].iloc[-1]) - pd.Timedelta(days=365)).date().isoformat()
         else:
-            start = "2010-05-20"
+            start = BIS_AREAS.get(currency, ("", "2010-05-20"))[1]
         daily = daily_rates(currency, fetch, start)
         check_daily(daily, today)
         merged, notes = merge_rates(existing, change_points(daily))
@@ -125,7 +130,7 @@ def update_currency(currency: str, folder: Path, fetch: Callable[[str], str], to
 
 def update_rates(fetch: Callable[[str], str] = fetch_text, folder: str | Path | None = None,
                  today: date | None = None) -> list[dict]:
-    """EUR, USD ve TRY faiz dosyalarını günceller; para başına bir rapor satırı."""
+    """Faiz dosyalarını (`SOURCES`) günceller; para başına bir rapor satırı."""
     root = Path(folder) if folder is not None else default_rates_dir()
     day = today or date.today()
     return [update_currency(currency, root, fetch, day) for currency in SOURCES]

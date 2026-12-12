@@ -17,6 +17,9 @@ Hedef, soruda kodu BÜYÜK HARFLE ya da tam adıyla geçen seridir (`question.me
 seçilen hedeftir. Birden çok seri anılmışsa model sadece onların arasından seçebilir; seçmezse son anılan hisse.
 
 Ölçülen her olay sorusu deneme kaydına `stock_view.FAMILY` ailesiyle yazılır (soru + tablo günü başına bir kez).
+
+Belirgin çıkan her cevap (olay kipinde olayın en güçlü penceresi; hisse ve durum kiplerinde görünümün belirgin
+satırları) ileri test kaydına da yazılır (G-425, `forward.EventLog`): sonraki olaylarla kendiliğinden sınanır.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ from collections.abc import Callable
 
 import pandas as pd
 
-from vela.causal import analog, events, propose, question, situation as situation_module, step, stock_view, trials
+from vela.causal import analog, events, forward, propose, question, situation as situation_module, step, stock_view, trials
 
 MAX_EVENTS = 3
 SOURCE = "soru"
@@ -287,11 +290,22 @@ def _current(sit: dict, view: dict, target: str) -> list[dict]:
     return rows
 
 
+def _claims(entries: list[dict], target: str, source: str) -> list[dict]:
+    """Belirgin satırların ileri test tahminleri: olay türü, hedef, en güçlü pencere, yön ve o günkü oranlar."""
+    return [{"type": entry["type"], "target": target, "days": entry["best"]["days"], "direction": entry["verdict"],
+             "p_up": entry["best"]["p_up"], "base_rate": entry["best"]["base_rate"], "n": entry["best"]["n"],
+             "title": entry["title"], "source": source}
+            for entry in entries if entry["verdict"] in ("yukari", "asagi") and entry.get("best")]
+
+
 def answer(panel: pd.DataFrame, text: str, *, symbols: pd.DataFrame | None, labels: dict[str, str],
            register: trials.Register, ask: Callable[..., str] | None = None, target: str | None = None,
-           situation: Callable[[str, str], dict] | None = None) -> dict:
+           situation: Callable[[str, str], dict] | None = None, event_log: forward.EventLog | None = None,
+           now: pd.Timestamp | None = None) -> dict:
     """Soruyu çözer ve motorla cevaplar. `situation(hedef, etiket)` verilirse durum kipinde haber araması yapılır
-    (`situation.run` sonucu döner; yapılamazsa `SearchFailed` atar); verilmezse sadece ölçülen olaylar kullanılır."""
+    (`situation.run` sonucu döner; yapılamazsa `SearchFailed` atar); verilmezse sadece ölçülen olaylar kullanılır.
+    `event_log` verilirse belirgin cevaplar ileri teste yazılır (`tracked`: yeni yazılan ve toplam; başlangıç `now`'dan
+    sonraki ilk iş günü)."""
     solved = interpret(panel, text, symbols=symbols, labels=labels, ask=ask, target=target)
     target, mode = solved["target"], solved["mode"]
     label = labels.get(target, target)
@@ -304,8 +318,12 @@ def answer(panel: pd.DataFrame, text: str, *, symbols: pd.DataFrame | None, labe
     if mode == "olay":
         result["effects"] = _effects(panel, library, solved["events"], target)
         _log(register, target, result["as_of"], result["effects"])
+        if event_log is not None:
+            result["tracked"] = forward.log_claims(event_log, _claims(result["effects"], target, SOURCE), now)
         return result
     result["view"] = stock_view.view(panel, library, target, register)
+    if event_log is not None:
+        result["tracked"] = forward.log_claims(event_log, _claims(result["view"]["direct"], target, stock_view.SOURCE), now)
     if mode == "hisse":
         return result
     quiet = {"measured": events.recent(library, as_of=as_of, days=WINDOW_DAYS), "inferred": [], "sources": [],

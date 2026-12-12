@@ -228,3 +228,9 @@ def test_relation_change_keeps_false_alarms_low_when_events_cluster_and_nodes_pe
     results = [sharp.relation_change(_clustered_null_chain(seed), CLUSTER_SPEC, "2009-12-01") for seed in range(30)]
     assert sum(r["status"] == "değişti" for r in results) / len(results) <= 0.10
     assert all(r["before"]["design_effect"] >= 1 and r["after"]["design_effect"] >= 1 for r in results)
+
+
+def test_uk_and_japan_series_count_their_own_policy_rate_as_relevant():
+    """G-426: LSE ve Tokyo için BoE / BoJ faizi de ilgili nedendir (önce yerel faiz, sonra ABD)."""
+    assert sharp.RELEVANT["LSE"][1] == ("faiz:GBP", "faiz:USD") and sharp.RELEVANT["TSE"][1] == ("faiz:JPY", "faiz:USD")
+    assert "faiz:GBP" in sharp.relevant("close:GBPUSD=X")[1] and "faiz:JPY" in sharp.relevant("close:USDJPY=X")[1]

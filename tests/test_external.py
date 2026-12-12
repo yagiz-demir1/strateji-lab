@@ -43,3 +43,22 @@ def test_real_repository_series_have_values():
     for item in external.available():
         value = external.on_bars(item["name"], day, rates_dir=data / "faiz", macro_dir=data / "makro").iloc[0]
         assert np.isfinite(value), item["name"]
+
+
+def test_boe_and_boj_rates_are_read_for_the_panel_but_are_not_chart_series(tmp_path):
+    """G-426: BoE ve BoJ faizi `policy_rate` ile okunur; seçilebilen dış seriler listesi değişmez."""
+    names = {item["name"] for item in external.available()}
+    assert "faiz:GBP" not in names and "faiz:JPY" not in names and set(external.PANEL_RATES) == {"GBP", "JPY"}
+    (tmp_path / "GBP.csv").write_text("date,annual_pct\n2020-03-19,0.10\n2021-12-16,0.25\n", encoding="utf-8")
+    days = pd.DatetimeIndex(["2020-03-18", "2021-12-15", "2021-12-16"])
+    values = external.policy_rate("GBP", days, rates_dir=tmp_path)
+    assert values.name == "faiz:GBP" and np.isnan(values.iloc[0]) and values.tolist()[1:] == [0.10, 0.25]
+    assert external.policy_rate("JPY", days, rates_dir=tmp_path).isna().all()  # dosya yok: boş sütun
+
+
+def test_real_repository_has_boe_and_boj_rate_history():
+    """Depodaki gerçek dosyalar: BoE ve BoJ faizi 2000 başında da 2025 sonunda da bilinir."""
+    rates = Path(__file__).resolve().parents[1] / "veri" / "faiz"
+    days = pd.DatetimeIndex(["2000-01-03", "2025-12-31"])
+    for currency in external.PANEL_RATES:
+        assert np.isfinite(external.policy_rate(currency, days, rates_dir=rates)).all(), currency

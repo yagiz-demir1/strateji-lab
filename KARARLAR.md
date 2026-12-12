@@ -1409,6 +1409,19 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Haber araması varsayılan kapalı:** Durum sorusu kutu işaretlenmeden arama yapmaz (ücretli, aylık sınıra sayılır); ölçülen olaylar her zaman gösterilir. Anahtar yoksa cevap yine gelir, hata cevabın içinde yazar.
 - **Deneme sayımı:** Ölçülen her olay sorusu (tür → hedef, gün başına bir kez) ve her hisse görünümü "olay" ailesiyle kayda girer; elle yazılan zincirlerin ailesini büyütmez.
 - **Eski bölümler:** Zincir, Derin arama, Sektör araması, Gemini önerisi, Sert hareketler, Kayıt "Gelişmiş" düğmesinin altında; seçim saklanır.
+
+## 2026-12-12 · Olay tahminleri ileri testte: sadece belirgin cevap yazılır, hüküm sonraki olaylardan gelir (G-425)
+
+- **Ne:** Soru kutusunda belirgin çıkan olay → hedef cevabı (en güçlü penceresiyle) kendiliğinden kayda girer; aynı olay + hedef + pencere bir kez yazılır. Ölçümde sadece başlangıçtan sonraki olaylar sayılır; yükselme sayısı kayıt anındaki taban orana karşı tek yönlü tam binom testiyle sınanır. `tutuyor`: p < 0,05; `tutmuyor`: 30 yeni olay birikti ve fark belirgin değil; yoksa `bekliyor`.
+- **Neden:** Geçmiş ölçüm aynı veriden seçildiği için iyimserdir (çok tür × pencere denenir, belirgin olan gösterilir); temiz sınama ancak cevaptan sonraki olaylarla olur. "Fark yok" cevabı bir tahmin değildir, yazılmaz. Olay seyrek olduğu için (yılda 6–7) 30 olay beklemeden de güçlü etki görülebilsin diye normal yaklaşım yerine tam binom kullanılır.
+- **Bilinen sınırlar:** (1) Hüküm yavaş gelir: 30 yeni olay 4–5 yıl. (2) Durum her bakışta yeniden hesaplanır; çok tahmin ve çok bakış varken bir kısmı şansla "tutuyor" görünür (tahmin başına %5'ten fazla), bu yüzden karnede sayı olarak gösterilir, tek tek kanıt sayılmaz. (3) 30 olayda orta büyüklükte gerçek bir etkinin (ör. %38'e karşı %54) yakalanma olasılığı yaklaşık yarıdır; `tutmuyor` "etki yok" değil "30 olayda görülemedi" demektir. (4) Taban oran kayıt anında dondurulur; taban kayarsa ölçüm de kayar.
+
+## 2026-12-12 · BoE ve BoJ faizi sadece nedensellik tablosunda; grafik göstergesi değil (G-426)
+
+- **Ne:** `veri/faiz/GBP.csv` ve `JPY.csv` BIS'ten kurulur ve `rates_fetch` ile güncellenir. Hizalı tabloya `faiz:GBP`, `faiz:JPY` olarak girer (`external.PANEL_RATES`, `external.policy_rate`); `external.available` ve `on_bars` bunları tanımaz.
+- **Neden:** (1) Kabul testi `tests/kabul/test_kabul_g135.py` `faiz:GBP`'yi "bilinmeyen dış seri" örneği olarak kullanıyor; kabul testleri değiştirilmez (`DERSLER.md`). (2) Seçilebilen seri listesine girseydi grafik göstergesi, reel faiz (Japonya TÜFE'si yok) ve çeviri işleri de gerekirdi; istenen şey olay geçmişiydi.
+- **Yan etki (bilerek):** `veri/faiz`'deki dosya nakit getirisinde de kullanılır. Londra (`.L`, `^FTSE`) ve Tokyo (`.T`, `^N225`) varlıklarında boşta nakit artık BoE / BoJ faizini kazanır; önceden "faiz verisi yok" notuyla 0 sayılıyordu. Bu, TRY / EUR / USD ile aynı davranıştır; bu varlıkların backtest sonuçları nakitte kalınan dönemler kadar yükselir (BoE faizi 2023–2024'te %5 civarı; BoJ 2024'e kadar yaklaşık 0).
+- **Bilinen sınırlar:** BIS bazı BoJ kararlarını yürürlük gününe yazar (olay günü bir iş günü geç). Örnek sayıları küçük: BoE 29 / 28, BoJ 8 / 6; hepsi "yetersiz". Toplantı takvimi 2026'dan önce yok: "sabit" türü geçmişte ölçülemez.
 ## 2026-12-12 · Almanca arayüz: aynı sözlük düzeni, sabit finans terimleri (G-450)
 - **Karar:** Almanca, İngilizceyle aynı yöntemle gelir (metinler kodda Türkçe, `i18n/de.json` yerinde değiştirir). de.json
   en.json ile birebir aynı anahtarları taşır; test eksik/fazla anahtarı yakalar, yeni İngilizce metin eklenince Almancası da gerekir.

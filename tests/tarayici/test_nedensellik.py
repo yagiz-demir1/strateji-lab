@@ -430,3 +430,24 @@ def test_question_without_a_target_explains_what_to_write(app):
     app.page.click("#nd-tek-sor")
     app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
     assert app.problems == []
+
+
+def test_clear_answer_is_tracked_in_the_forward_test_and_listed_in_records(app):
+    """G-425: belirgin çıkan olay cevabı kendiliğinden ileri teste yazılır; Kayıt bölümünde durumu görünür."""
+    _write_panel()  # petrol düşünce ertesi gün enerji sektörü düşer: belirgin bir olay etkisi
+    app.open()
+    _open(app, "kayit")
+    app.page.wait_for_function("() => document.querySelector('#nd-olay-ileri').textContent.includes('Henüz olay tahmini yok')")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='soru']")
+    app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+    app.page.fill("#nd-tek-metin", "Petrol düşerse ne olur?")
+    app.page.select_option("#nd-tek-hedef", ENERJI)
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('ileri testte izleniyor')")
+    assert "1 belirgin sonuç ileri testte izleniyor (1 yeni)" in app.page.inner_text("#nd-tek-sonuc")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
+    app.page.wait_for_selector("#nd-olay-ileri table tbody tr")
+    row = app.page.inner_text("#nd-olay-ileri table tbody tr")
+    assert "Brent" in row and "seyrek yükselir" in row and "Bekliyor" in row
+    app.page.wait_for_function("() => document.querySelector('#nd-karne').textContent.includes('Olay tahminleri: 1 kayıt')")
+    assert app.problems == []

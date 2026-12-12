@@ -2003,7 +2003,16 @@
     "Nedensellik → Soru bölümündeki \"Güncel haberleri de ara\" seçeneği Gemini'nin Google aramasını kullanır (ücretli anahtar). Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.": "The \"Also search current news\" option under Causality → Question uses Gemini's Google Search (paid key). Searches are counted per month; at the cap no search is run and only measured events are shown. The same target is not searched twice on the same day. There are no automatic (scheduled) searches.",
     "Aylık arama sınırı": "Monthly search cap",
     "0 yazarsan haber araması hiç yapılmaz": "Enter 0 to never run a news search",
-    "Sınır 0 ile 100000 arasında tam sayı olmalı.": "The cap must be a whole number between 0 and 100000."
+    "Sınır 0 ile 100000 arasında tam sayı olmalı.": "The cap must be a whole number between 0 and 100000.",
+    "Olay tahminleri (ileri test)": "Event predictions (forward test)",
+    "Soru kutusunda belirgin çıkan her olay → hedef cevabı kendiliğinden buraya yazılır ve kayıttan sonraki olaylarla sınanır": "Every event → target answer that comes out clear in the question box is logged here automatically and checked against later events",
+    "Henüz olay tahmini yok. Soru kutusunda belirgin çıkan cevaplar kendiliğinden buraya yazılır.": "No event predictions yet. Answers that come out clear in the question box are logged here automatically.",
+    "olağandan sık yükselir": "rises more often than usual",
+    "olağandan seyrek yükselir": "rises less often than usual",
+    "Tahmin": "Prediction",
+    "Geçmiş oran": "Past rate",
+    "Yeni olay": "New events",
+    "Yeni oran": "New rate"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2655,6 +2664,9 @@
     "{}: yükseldi": "{1}: rose",
     "Bu ay {} / {} arama kullanıldı; {} kaldı.": "{1} / {2} searches used this month; {3} left.",
     "Bu ay {} / {} arama kullanıldı; {} kaldı. Sınıra yaklaşıldı.": "{1} / {2} searches used this month; {3} left. Close to the cap.",
-    "Kaydedilemedi: {}": "Could not save: {1}"
+    "Kaydedilemedi: {}": "Could not save: {1}",
+    "Olay tahminleri: {} kayıt; ileri testte tutuyor {}, tutmuyor {}, bekliyor {}.": "Event predictions: {1} logged; in the forward test {2} holding, {3} not holding, {4} waiting.",
+    "Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: {} yeni olay birikti ve fark hâlâ belirgin değil.": "Only events after the start day count; the number in brackets is events whose window has not closed yet. Holding: the difference in the predicted direction cannot be explained by chance. Not holding: {1} new events have accumulated and the difference is still not clear.",
+    "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Gelişmiş → Kayıt bölümünde.": "{1} clear results are tracked in the forward test ({2} new): they are checked against later events; see Advanced → Log for the status."
   }
 }

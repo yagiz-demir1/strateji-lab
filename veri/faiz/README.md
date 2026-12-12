@@ -6,7 +6,7 @@ kullanılmayan kısmı (nakit) bu faizi kazanır (G-051, G-052). Geçmiş satır
 **Kendiliğinden güncelleme (G-128):** `python -m vela.data.rates_fetch` her pazartesi ve ayın 20'sinde
 `.github/workflows/makro-veri.yml` içinde çalışır. Kaynaklar (anahtar gerekmez; GitHub makinesinden denendi):
 EUR → FRED `ECBDFR`; USD → FRED `DFEDTARU` ve `DFEDTARL` (orta nokta); TRY → BIS `WS_CBPOL` `D.TR`
-(TCMB politika faizi). Var olan satırlar değişmez; sadece son tarihten sonraki kararlar eklenir ve öneri olarak
+(TCMB politika faizi); GBP ve JPY → BIS `WS_CBPOL` `D.GB`, `D.JP` (G-426). Var olan satırlar değişmez; sadece son tarihten sonraki kararlar eklenir ve öneri olarak
 gelir. Kaynak dosyanın son gününde başka bir değer veriyorsa uyarı yazılır. Kaynak boş, eski (45 günden fazla)
 ya da akla yatkın olmayan değer verirse o dosya yazılmaz.
 
@@ -15,11 +15,17 @@ ya da akla yatkın olmayan değer verirse o dosya yazılmaz.
 | `TRY.csv` | TCMB bir hafta vadeli repo (politika faizi) | tcmb.gov.tr → Merkez Bankası Faiz Oranları → 1 Hafta Repo |
 | `EUR.csv` | ECB mevduat imkânı faizi (deposit facility, "with effect from") | ecb.europa.eu → Key ECB interest rates |
 | `USD.csv` | Fed politika faizi hedef aralığının orta noktası (üst sınır − 0,125); yürürlük tarihi toplantının ertesi günü | federalreserve.gov → FOMC açıklamaları ve uygulama notları |
+| `GBP.csv` | Bank of England Bank Rate (G-426; dosyanın tamamı BIS'ten, elle girilen satır yok) | BIS `WS_CBPOL` `D.GB` (kaynağı: bankofengland.co.uk → Bank Rate) |
+| `JPY.csv` | Bank of Japan politika faizi (G-426; dosyanın tamamı BIS'ten) | BIS `WS_CBPOL` `D.JP` (kaynağı: boj.or.jp) |
 
 ## Bilinen sınırlar
+
+- **GBP ve JPY (G-426):** bu dosyalar gelmeden önce Londra ve Tokyo varlıklarında nakit getirisi 0 sayılıyordu ("faiz verisi yok" notuyla). Artık boşta nakit BoE / BoJ faizini kazanır; bu varlıkların backtest sonuçları nakitte kalınan dönemler kadar değişir. BoE ve BoJ faizi grafik göstergesi olarak sunulmaz; sadece nedensellik tablosunda (`faiz:GBP`, `faiz:JPY`) durur.
 
 - Bunlar politika faizleri; bir yatırımcının gerçekten alabileceği nakit getirisi (para piyasası fonu, mevduat) biraz farklıdır.
 - **TRY, Kasım 2016 – Haziran 2018:** bu dönemde TCMB fonlamayı büyük ölçüde geç likidite penceresinden (bir hafta repodan yüksek) yaptı; tablo bir hafta repo faizini (%8) gösterdiği için TL nakit getirisi bu dönemde olduğundan düşük kalır.
 - **TRY, 20 Mart – 17 Nisan 2025:** bir hafta repo ihalelerine ara verilip fonlama gecelik borç verme faizinden (%46) yapıldı; tablo bu dönemde %42,5 gösterir.
 - EUR 2014–2022 arasında negatif: nakit bu dönemde para kaybeder (para piyasası fonlarında da böyleydi).
 - Faiz değişikliğinden sonra yeni bir karar eklenmezse son değer geçerli kalır; dosyalar her faiz kararından sonra güncellenmeli.
+- **JPY:** BIS bazı BoJ kararlarını yürürlük gününe yazar (ör. 24 Ocak 2025 kararı dosyada 27 Ocak); 2001–2006 ve 2013–2016 arasındaki miktar hedefli dönemlerde politika faizi tek bir sayı değildi, BIS'in yazdığı değer kullanılır. 2000'den beri 14 değişiklik var: olay ölçümü için yetersiz.
+- **GBP:** 2000'den beri 29 artırım, 28 indirim (12.12.2026); olay ölçümü eşiğinin (30) hemen altında.
