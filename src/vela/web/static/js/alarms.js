@@ -7,16 +7,14 @@ import {
   fetchAlarms, addAlarm, checkAlarms, setAlarmActive, deleteAlarm, fetchAlarmEvents, markAlarmEventsSeen,
   fetchSavedStrategies,
 } from './api.js';
-import { $, element, confirmFirst } from './dom.js';
+import { $, element, confirmFirst, setBoxStatus, messageRow, showFieldsOf } from './dom.js';
 import { state } from './state.js';
 
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 const REPEAT = { her_sefer: 'Her seferinde', bir_kez: 'Bir kez' };
 
-function setStatus(text, kind = 'bos') {
-  const status = $('alarm-durum');
-  status.textContent = text;
-  status.dataset.durum = kind;
+function setStatus(text, kind) {
+  setBoxStatus('alarm-durum', text, kind);
 }
 
 function showBadge(unseen) {
@@ -25,18 +23,10 @@ function showBadge(unseen) {
   badge.textContent = unseen ? String(unseen) : '';
 }
 
-function emptyRow(text, columns) {
-  const cell = element('td', 'soluk-not', text);
-  cell.colSpan = columns;
-  const row = element('tr');
-  row.append(cell);
-  return row;
-}
-
 function renderAlarms(alarms) {
   const body = $('alarm-tablosu').querySelector('tbody');
   if (alarms.length === 0) {
-    body.replaceChildren(emptyRow('Henüz alarm yok. Soldan kurabilirsin.', 6));
+    body.replaceChildren(messageRow('Henüz alarm yok. Soldan kurabilirsin.', 6));
     return;
   }
   body.replaceChildren(...alarms.map((alarm) => {
@@ -76,7 +66,7 @@ function renderAlarms(alarms) {
 function renderEvents(events) {
   const body = $('alarm-olaylari').querySelector('tbody');
   if (events.length === 0) {
-    body.replaceChildren(emptyRow('Henüz tetiklenme yok.', 3));
+    body.replaceChildren(messageRow('Henüz tetiklenme yok.', 3));
     return;
   }
   body.replaceChildren(...events.map((event) => {
@@ -106,8 +96,7 @@ async function fillStrategies() {
 }
 
 function showFields() {
-  const kind = $('alarm-tur').value;
-  for (const label of $('alarm-formu').querySelectorAll('[data-alan]')) label.hidden = label.dataset.alan !== kind;
+  showFieldsOf('alarm-formu', 'alarm-tur');
 }
 
 function readForm() {

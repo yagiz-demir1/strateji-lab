@@ -8,7 +8,7 @@ import {
   fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, fetchUniverses, postStrategyPortfolio,
 } from './api.js';
 import { decimal, isMissing, isoDay, percent, tone } from './format.js';
-import { $, card, element, statRow } from './dom.js';
+import { $, card, element, statRow, setBoxStatus } from './dom.js';
 import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
@@ -26,10 +26,8 @@ const state = {
   loaded: false, running: false, templates: [], saved: [], universes: [], chart: null, result: null,
 };
 
-function setStatus(text, status) {
-  const box = $('portfoy-durum');
-  box.textContent = text;
-  box.dataset.durum = status;
+function setStatus(text, kind) {
+  setBoxStatus('portfoy-durum', text, kind);
 }
 
 // --- Satırlar ------------------------------------------------------------------
