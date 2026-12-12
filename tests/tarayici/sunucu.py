@@ -304,6 +304,10 @@ class RunningServer:
                     return
             else:
                 time.sleep(0.01)
+        import warnings
+
+        warnings.warn(f"Sahte sunucu {timeout:g} sn içinde boşalmadı ({self.requests.active} istek sürüyor): "
+                      "bu testin geç kalan isteği sonraki testin dosyalarına yazabilir.", stacklevel=2)
 
     def __exit__(self, *exc) -> None:
         self.server.should_exit = True
