@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import math
 import os
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +39,7 @@ FILE = "ileri.jsonl"
 EVENT_FILE = "olay-ileri.jsonl"
 ALPHA = 0.05
 MIN_EVENTS = 30
+_CLAIM_LOCK = threading.Lock()
 CLAIM_FIELDS = ("type", "target", "days", "direction", "p_up", "base_rate", "n", "title", "source")
 
 
@@ -117,7 +119,8 @@ class EventLog(trials.Register):
 def log_claims(log: EventLog, claims: list[dict], now: pd.Timestamp | None = None) -> dict:
     """Belirgin cevapları kayda yazar. Döner: {"new": yeni yazılan, "total": bu cevaptaki izlenen tahmin sayısı}."""
     start = start_after(now)
-    added = sum(log.add_claim(claim, start=start) is not None for claim in claims)
+    with _CLAIM_LOCK:  # "kayıtta var mı" bakışı ile yazma arasına başka cevap girmesin (iki sekme, aynı soru)
+        added = sum(log.add_claim(claim, start=start) is not None for claim in claims)
     return {"new": added, "total": len(claims)}
 
 

@@ -1,6 +1,8 @@
 """G-425: olay cevaplarının ileri testi. Belirgin çıkan olay → hedef cevabı kayda girer, kayıttan sonraki olaylarla ölçülür."""
 
 import json
+import threading
+import time
 
 import pandas as pd
 from fastapi import FastAPI
@@ -43,6 +45,26 @@ def test_same_event_target_and_window_is_logged_only_once(tmp_path):
 
 
 # --- ölçüm ---------------------------------------------------------------------------------------------------------------
+
+
+def test_two_answers_at_the_same_moment_log_the_claim_once(tmp_path, monkeypatch):
+    """İki sekmeden aynı anda aynı soru: "kayıtta var mı" bakışı ile yazma arasına öteki giremez."""
+    log, read = _log(tmp_path), forward.EventLog.all
+
+    def slow_all(self):
+        rows = read(self)
+        time.sleep(0.05)  # kilit yoksa iki iş parçacığı da boş kaydı görür
+        return rows
+
+    monkeypatch.setattr(forward.EventLog, "all", slow_all)
+    threads = [threading.Thread(target=forward.log_claims, args=(log, [_claim()], pd.Timestamp("2020-01-01")))
+               for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    monkeypatch.undo()
+    assert len(log.all()) == 1
 
 
 def test_only_events_after_the_start_day_are_counted(tmp_path):
