@@ -578,3 +578,17 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `tests/conftest.py`, `tests/helpers.py`, `tests/tarayici/conftest.py`, `tests/tarayici/sunucu.py`, `.github/workflows/test.yml`, `.github/workflows/sembol-kontrol.yml`, `.claude/skills/vela-calisma/SKILL.md`, iki yinelenen test.
 
 **Kapsam dışı:** `src/**` (program kodu), kabul testleri, istatistik testlerinin deneme sayıları.
+
+## [x] G-431: Tema uyumu, Strateji fikirleri kaydırma, rehberde ileri test kartı (Yağız 12.12)
+
+**Hedef:** İki temada (koyu/açık) okunmayan yerler düzelsin; Strateji fikirlerinde uzun aday listesi son satıra kadar kaysın; ilk açılış rehberi ileri testin nasıl çalıştığını anlatsın.
+
+**Bitme şartı (test):**
+- İki temada tarama ısı haritası ve Finansallar çubuk grafiklerinde yazı/zemin karşıtlığı ≥ 3 (`test_tema_uyumu.py`)
+- Grafik ayarlarındaki boş renk kutuları temanın rengini gösterir
+- 20 denemelik araştırmada aday kolonu kayar, son satıra inilir; sağdaki grafik 150 px kalır (`test_arastirma.py`)
+- Rehberde "İleri test nasıl çalışır?" kartı: üç kaynak, 63 iş günü, hükümler (TR + EN)
+
+**Dokunulacak dosyalar:** `static/css/app.css`, `static/js/{chart-settings,guide,research}.js`, `static/i18n/en.json`, tarayıcı testleri.
+
+**Kapsam dışı:** Çizim araçlarının kayıtlı renkleri (kullanıcının seçimi).

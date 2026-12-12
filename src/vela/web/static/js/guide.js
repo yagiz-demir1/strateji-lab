@@ -1,5 +1,5 @@
 // İlk açılış rehberi (G-201): yeni kullanıcıya Vela'nın ne olduğu, veri, ilk strateji ve ilk test.
-// G-275 (Yağız 11.12): parametre taraması, tarayıcı ve Strateji atölyesi de anlatılır (9 adım). Bu adımlar ilgili
+// G-275 (Yağız 11.12): parametre taraması, tarayıcı ve Strateji atölyesi de anlatılır (12.12'den beri 10 adım). Bu adımlar ilgili
 // sayfayı açar (`page`); rehber kapanınca grafiğe dönülür. `target` bir öğe ya da öğe listesi döndürür.
 // Bir kez görünür (bilgisayarda `veri/rehber.json`, G-275; tarayıcıda ayrıca localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Rehber yeniden açar.
 // Kart sayfayı kilitlemez: kullanıcı vurgulanan öğeyi kart açıkken deneyebilir.
@@ -88,6 +88,22 @@ const STEPS = [
       '3. Karne, geçmiş testi gerçek zamanlı sonuçla, belirsizliğiyle birlikte karşılaştırır.',
     ],
     target: () => $('kagit-ekle'),
+    page: 'ileri',
+  },
+  {
+    // 12.12 (Yağız): ileri testin nasıl çalıştığı ve karnenin hükümleri.
+    title: 'İleri test nasıl çalışır?',
+    text: [
+      'Geçmiş test aynı veride çok denenince şans eseri iyi çıkabilir. İleri test kuralı eklediğin günden sonraki, '
+        + 'daha önce görmediği günlerde ölçer: geleceğe bakamaz, sonradan ayar yapılamaz. Asıl hakem budur.',
+      '1. Kağıt işlemler: takibe aldığın strateji ve sembol; program açıkken her iş günü kapanıştan sonra kaydedilir.',
+      '2. Sabit stratejiler: hazır stratejiler her iş günü akşamı GitHub\'da kaydedilir (program kapalıyken de).',
+      '3. Nedensellik zincirleri: "İleri teste ekle" ile eklediğin zincirlerin sonraki olayları.',
+      '4. Karne her satırı al-tut ile karşılaştırır. 63 iş gününden (~3 ay) azsa hüküm "Erken". Sonra fark aralığına '
+        + 'bakılır: tamamı 0\'ın üstündeyse "Al-tut\'tan iyi", altındaysa "Al-tut\'tan kötü", 0\'ı içeriyorsa "Belirsiz".',
+      '5. Zincirlerde hüküm: tutuyor, zayıf ya da tutmuyor (yeterli olay yoksa erken). Gerçek para kullanılmaz.',
+    ],
+    target: () => $('karne'),
     page: 'ileri',
   },
   {

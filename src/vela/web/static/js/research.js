@@ -283,10 +283,13 @@ function renderChart(container, result) {
   if (page.chart) {
     page.chart.remove();
     page.chart = null;
+    page.strategySeries = null;
   }
   if (!result) return;
   const theme = () => {  // 10.12: renkler temadan
     const base = chartTheme();
+    // 12.12: strateji çizgisi temanın en belirgin rengi; tema değişince o da yeniden boyanır (açıkta beyaz kalıyordu).
+    page.strategySeries?.applyOptions({ color: cssVar('--parlak') });
     return { layout: { ...base.layout, textColor: cssVar('--soluk') }, grid: { horzLines: base.grid.horzLines } };
   };
   page.chart = themedChart(createChart(container, {
@@ -318,6 +321,7 @@ function renderDetail(candidate, trials) {
     if (page.chart) {
       page.chart.remove();
       page.chart = null;
+      page.strategySeries = null;
     }
     detail.replaceChildren(element('p', 'soluk-not', 'Bir aday seçince kodu, sermaye eğrisi ve denetimleri burada görünür.'));
     return;
