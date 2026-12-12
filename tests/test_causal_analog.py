@@ -126,12 +126,35 @@ def test_similar_days_are_spaced_past_only_and_exclude_recent_days():
     assert all(w["n"] == analog.NEIGHBORS for w in result["windows"])
 
 
-def test_similar_days_find_the_embedded_regime_effect():
+def test_forward_windows_count_trading_days_and_know_where_they_end():
+    days = pd.bdate_range("2024-01-01", periods=10)
+    close = [100, 110, np.nan, np.nan, 121, 133.1, np.nan, 146.41, 150, 160.0]
+    returns, ends = analog._forward(pd.DataFrame({TARGET: close}, index=days), TARGET, 2)
+    assert returns[0] == pytest.approx(0.21) and ends[0] == 4  # 2 işlem günü sonrası 4. satır (arada 2 tatil satırı)
+    assert returns[1] == pytest.approx(0.21) and ends[1] == 5
+    assert np.isnan(returns[2]) and ends[2] == 10  # tatil satırı: sonuç yok, bitiş tablonun dışında
+    assert np.isnan(returns[8]) and ends[8] == 10  # sonrası henüz yok
+
+
+def test_method_check_never_uses_a_window_that_ends_after_the_anchor():
     panel, level = _regime_panel()
+    anchor = 2000
+    panel.iloc[anchor - 25: anchor - 5, 0] = np.nan  # hedef 20 satır kapalı: önceki pencereler anchor'dan sonra biter
+    forward, ends = analog._forward(panel, TARGET, 20)
+    values = analog.features(panel, TARGET).to_numpy()
+    by_rows = np.flatnonzero((np.arange(len(panel)) <= anchor - 20) & ~np.isnan(forward))
+    assert (ends[by_rows] > anchor).any()  # satır sayarak seçilseydi sonucu henüz bilinmeyen pencere girerdi
+    picked = analog._neighbors(values, anchor, ends <= anchor, anchor - analog.GAP)
+    assert len(picked) == analog.NEIGHBORS and (ends[picked] <= anchor).all()
+
+
+def test_similar_days_find_the_embedded_regime_effect():
+    panel, level = _regime_panel(strength=0.006)
     result = analog.similar(panel, TARGET, as_of=DAYS[_high_vix_day(level)])
     month = result["windows"][-1]
     assert month["days"] == 20 and month["verdict"] == "yukari"
     assert month["p_up"] > month["base_rate"] + 0.15 and month["n"] == analog.NEIGHBORS
+    assert result["reliable"] is (result["check"]["verdict"] == "işe yarıyor")  # hüküm yöntem karnesiyle okunur
 
 
 def test_similar_days_do_not_look_ahead():
@@ -149,7 +172,8 @@ def test_method_check_reports_walk_forward_hit_rate_against_naive():
     assert 0 <= check["naive_rate"] <= 1 and check["hit_rate"] > check["naive_rate"]  # gömülü rejim etkisi yakalanır
     assert check["verdict"] in ("işe yarıyor", "kanıt yok")
     noise, _ = _regime_panel(strength=0.0)
-    assert analog.similar(noise, TARGET)["check"]["verdict"] == "kanıt yok"
+    quiet = analog.similar(noise, TARGET)
+    assert quiet["check"]["verdict"] == "kanıt yok" and quiet["reliable"] is False
 
 
 def test_short_history_is_insufficient_not_an_error():

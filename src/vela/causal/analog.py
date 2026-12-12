@@ -52,10 +52,20 @@ def window_returns(panel: pd.DataFrame, target: str, days: int) -> pd.Series:
     return ret.reindex(panel.index)
 
 
-def _forward_returns(panel: pd.DataFrame, target: str, days: int) -> pd.Series:
-    """D kapanışından D+`days` kapanışına getiri (benzer günlerde: gün sonunda bilinen durumdan sonrası)."""
-    close = panel[target].dropna()
-    return (close.shift(-days) / close - 1).reindex(panel.index)
+def _forward(panel: pd.DataFrame, target: str, days: int) -> tuple[np.ndarray, np.ndarray]:
+    """(getiri, bitiş konumu): D kapanışından hedefin `days` işlem günü sonraki kapanışına getiri ve o kapanışın
+    tablodaki satır konumu. İşlem günleri sayılır; tabloda hedefin tatil satırları olduğundan pencere `days` satırdan
+    uzun sürebilir: bir pencerenin sonucu ancak bitiş konumuna gelindiğinde bilinir. Sonucu olmayan satırda getiri NaN,
+    bitiş konumu tablonun dışındadır."""
+    traded = np.flatnonzero(panel[target].notna().to_numpy())
+    close = panel[target].to_numpy(dtype="float64")
+    returns = np.full(len(panel), np.nan)
+    ends = np.full(len(panel), len(panel), dtype=np.int64)
+    if len(traded) > days:
+        start, finish = traded[:-days], traded[days:]
+        returns[start] = close[finish] / close[start] - 1
+        ends[start] = finish
+    return returns, ends
 
 
 def _verdict(n: int, p_adjusted: float, lift: float) -> str:
@@ -109,15 +119,17 @@ def event_effect(panel: pd.DataFrame, library: pd.DataFrame, kind: str, target: 
 
 def features(panel: pd.DataFrame, target: str) -> pd.DataFrame:
     """Günlük durum vektörü (her değer o güne kadarki veriden). Tabloda olmayan seri vektöre girmez."""
-    close = panel[target].ffill(limit=5)
-    daily = close.pct_change(fill_method=None)
-    volatility = daily.rolling(VOL, min_periods=VOL).std()
-    data = {"hedef_trend": close / close.shift(TREND) - 1,
-            "hedef_oynaklik": volatility / volatility.rolling(VOL_BASE, min_periods=VOL_BASE).median()}
+    # Hedefin kendi işlem günleri üzerinden (tatil satırları pencereyi bozmasın); tatil satırı son bilinen durumu taşır.
+    close = panel[target].dropna()
+    volatility = close.pct_change().rolling(VOL, min_periods=VOL).std()
+    own = pd.DataFrame({"hedef_trend": close / close.shift(TREND) - 1,
+                        "hedef_oynaklik": volatility / volatility.rolling(VOL_BASE, min_periods=VOL_BASE).median()})
+    own = own.reindex(panel.index).ffill()
+    data = {name: own[name] for name in own.columns}
     if "close:^VIX" in panel.columns and target != "close:^VIX":
-        data["vix"] = np.log(panel["close:^VIX"].ffill(limit=5))
+        data["vix"] = np.log(panel["close:^VIX"].ffill())
     if "close:DX-Y.NYB" in panel.columns and target != "close:DX-Y.NYB":
-        dollar = panel["close:DX-Y.NYB"].ffill(limit=5)
+        dollar = panel["close:DX-Y.NYB"].ffill()
         data["dolar"] = dollar / dollar.shift(TREND) - 1
     rates = [column for column in sharp.relevant(target)[1] if column in panel.columns]
     if rates:
@@ -157,17 +169,16 @@ def _neighbors(values: np.ndarray, position: int, valid: np.ndarray, limit: int)
     return np.asarray(picked, dtype=int)
 
 
-def _method_check(values: np.ndarray, forward: np.ndarray, position: int, days: int) -> dict:
+def _method_check(values: np.ndarray, forward: np.ndarray, ends: np.ndarray, position: int, days: int) -> dict:
     """Yürüyen kontrol: geçmiş tarihlerde (sonucu `position`'da bilinen) aynı yöntemle yön tahmini; isabet oranı ile
     "hep o güne kadarki çoğunluk yönü" tahmininin isabeti. Her tarih sadece kendi gününe kadarki veriyi görür."""
     hits = naive_hits = n = 0
-    valid = ~np.isnan(forward)
     anchor = position - days
     while anchor >= MIN_HISTORY and n < CHECK_MAX:
-        picked = _neighbors(values, anchor, valid, anchor - max(GAP, days))  # komşunun sonucu o gün biliniyordu
-        known = forward[: anchor - days + 1]  # o gün sonucu bilinen pencereler
-        known = known[~np.isnan(known)]
-        outcome = forward[anchor]
+        valid = ends <= anchor  # penceresi o gün bitmiş (sonucu biliniyor) satırlar; tatil satırları yüzünden satır sayılmaz
+        picked = _neighbors(values, anchor, valid, anchor - GAP)
+        known = forward[valid]
+        outcome = forward[anchor] if ends[anchor] <= position else np.nan
         seen = forward[picked]
         if len(seen) >= step.MIN_SAMPLE and len(known) and np.isfinite(outcome):
             guess = (seen > 0).mean() >= 0.5
@@ -190,7 +201,7 @@ def similar(panel: pd.DataFrame, target: str, *, as_of=None, horizons: tuple[int
 
     Döner: {as_of, state (bugünün durum değerleri), neighbors [{date, distance, returns}], windows [{days, n, p_up,
     base_rate, lift, median_neighbors, median_base, p_raw, p_adjusted, verdict}], check (en uzun pencere için yöntem
-    kontrolü)}. `as_of`'tan sonraki satırlar hiçbir değeri etkilemez."""
+    kontrolü), reliable (yöntem bu hedefte geçmişte işe yaradı mı; False ise pencere hükmü tek başına okunmaz)}. `as_of`'tan sonraki satırlar hiçbir değeri etkilemez."""
     _check_target(panel, target)
     traded = panel[target].dropna().index
     end = traded.max() if as_of is None else pd.Timestamp(as_of)
@@ -200,16 +211,16 @@ def similar(panel: pd.DataFrame, target: str, *, as_of=None, horizons: tuple[int
     values = frame.to_numpy(dtype="float64")
     position = len(panel) - 1
     short = position < MIN_HISTORY or frame.shape[1] == 0
-    forwards = {days: _forward_returns(panel, target, days).to_numpy() for days in horizons}
+    measured = {days: _forward(panel, target, days) for days in horizons}
+    forwards = {days: pair[0] for days, pair in measured.items()}
     longest = max(horizons)
-    valid = ~np.isnan(forwards[longest])  # komşu, hedefin işlem günü ve sonucu bilinen bir gün olmalı
-    picked = (np.array([], dtype=int) if short
-              else _neighbors(values, position, valid, position - max(GAP, longest)))
+    ends = measured[longest][1]
+    valid = ends <= position  # komşu, hedefin işlem günü ve sonucu bilinen bir gün olmalı
+    picked = np.array([], dtype=int) if short else _neighbors(values, position, valid, position - GAP)
     windows = []
     for days in horizons:
         forward = forwards[days]
-        base = forward[: max(0, position - days) + 1]
-        base = base[~np.isnan(base)]
+        base = forward[~np.isnan(forward)]
         seen = forward[picked] if len(picked) else np.array([])
         seen = seen[~np.isnan(seen)]
         n, hits = len(seen), int((seen > 0).sum())
@@ -227,9 +238,10 @@ def similar(panel: pd.DataFrame, target: str, *, as_of=None, horizons: tuple[int
                   "distance": float(np.sqrt(((((values[i] - values[position]) / np.where(scale > 0, scale, 1.0)) ** 2)
                                              .mean()))),
                   "returns": {str(days): _number(forwards[days][i]) for days in horizons}} for i in picked]
-    method = (_method_check(values, forwards[longest], position, longest) if check and not short
+    method = (_method_check(values, forwards[longest], ends, position, longest) if check and not short
               else {"days": longest, "n": 0, "hit_rate": None, "naive_rate": None, "enough": False,
                     "verdict": "kanıt yok"})
     return {"target": target, "as_of": end.strftime("%Y-%m-%d"),
             "state": {name: _number(value) for name, value in frame.loc[end].items()} if not short else {},
-            "neighbors": neighbors, "windows": windows, "check": method}
+            "neighbors": neighbors, "windows": windows, "check": method,
+            "reliable": method["verdict"] == "işe yarıyor"}
