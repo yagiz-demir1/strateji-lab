@@ -286,8 +286,9 @@ function refreshSearchBudget(fillInput = true) {
 
 function setupSearchBudget() {
   $('ayarlar-arama-kaydet').addEventListener('click', () => {
-    const limit = Number($('ayarlar-arama-sinir').value);
-    if (!Number.isInteger(limit) || limit < 0 || limit > 100000) {
+    const text = $('ayarlar-arama-sinir').value.trim();
+    const limit = Number(text);
+    if (text === '' || !Number.isInteger(limit) || limit < 0 || limit > 100000) { // boş kutu 0 sayılmaz
       $('ayarlar-arama-durum').textContent = 'Sınır 0 ile 100000 arasında tam sayı olmalı.';
       return;
     }

@@ -370,6 +370,10 @@ def test_causal_page_opens_with_the_question_box_and_old_sections_are_under_adva
     assert app.page.is_visible("#nd-neden") and app.page.is_hidden("#nd-tek-metin")
     app.page.click("#nedensellik .alt-sekme[data-bolum='soru']")
     assert app.page.is_visible("#nd-tek-metin")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
+    app.page.click("#nd-eski-ac")  # gelişmiş kapanınca açık kalan eski bölüm sekmesiz kalmaz: soruya dönülür
+    assert app.page.is_visible("#nd-tek-metin") and app.page.is_hidden("#nd-neden")
+    app.page.click("#nd-eski-ac")
     app.page.reload()  # seçim saklanır: gelişmiş sekmeler açık gelir
     app.wait_until_ready()
     _open(app, "soru")

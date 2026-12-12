@@ -264,7 +264,11 @@ def test_news_search_cap_is_shown_and_saved_in_settings(app):
     app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-durum').textContent.includes('/ 200')")
     saved = app.page.evaluate("() => fetch('/api/causal/situation/budget').then((r) => r.json())")
     assert saved["limit"] == 200 and saved["used"] == 0
-    app.page.fill("#ayarlar-arama-sinir", "-5")
-    app.page.click("#ayarlar-arama-kaydet")
-    assert "tam sayı olmalı" in app.page.inner_text("#ayarlar-arama-durum")
+    for wrong in ("-5", ""):  # boş kutu 0 sayılmaz: sınır yanlışlıkla sıfırlanıp aramayı kapatmasın
+        app.page.evaluate("() => { document.querySelector('#ayarlar-arama-durum').textContent = ''; }")
+        app.page.fill("#ayarlar-arama-sinir", wrong)
+        app.page.click("#ayarlar-arama-kaydet")
+        assert "tam sayı olmalı" in app.page.inner_text("#ayarlar-arama-durum")
+    saved = app.page.evaluate("() => fetch('/api/causal/situation/budget').then((r) => r.json())")
+    assert saved["limit"] == 200
     assert app.problems == []

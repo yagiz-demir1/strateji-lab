@@ -936,6 +936,8 @@ function showOldTabs(open) {
   $('nd-eski-ac').setAttribute('aria-expanded', String(open));
   $('nd-eski-ac').textContent = open ? 'Gelişmiş ▴' : 'Gelişmiş ▾';
   try { localStorage.setItem(OLD_TABS_KEY, open ? '1' : '0'); } catch { /* saklama kapalı */ }
+  // Kapanırken eski bir bölüm açıksa sekmesi görünmez kalırdı: soruya dönülür.
+  if (!open && document.querySelector('#nedensellik .nd-eski.secili')) selectSection('soru');
 }
 
 /** Hisse görünümündeki "Zincir ara" (G-424): Gelişmiş → Zincir'i bu neden ve hedefle doldurur; aramayı kullanıcı başlatır. */
