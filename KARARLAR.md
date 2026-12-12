@@ -1409,3 +1409,11 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Haber araması varsayılan kapalı:** Durum sorusu kutu işaretlenmeden arama yapmaz (ücretli, aylık sınıra sayılır); ölçülen olaylar her zaman gösterilir. Anahtar yoksa cevap yine gelir, hata cevabın içinde yazar.
 - **Deneme sayımı:** Ölçülen her olay sorusu (tür → hedef, gün başına bir kez) ve her hisse görünümü "olay" ailesiyle kayda girer; elle yazılan zincirlerin ailesini büyütmez.
 - **Eski bölümler:** Zincir, Derin arama, Sektör araması, Gemini önerisi, Sert hareketler, Kayıt "Gelişmiş" düğmesinin altında; seçim saklanır.
+## 2026-12-12 · Almanca arayüz: aynı sözlük düzeni, sabit finans terimleri (G-450)
+- **Karar:** Almanca, İngilizceyle aynı yöntemle gelir (metinler kodda Türkçe, `i18n/de.json` yerinde değiştirir). de.json
+  en.json ile birebir aynı anahtarları taşır; test eksik/fazla anahtarı yakalar, yeni İngilizce metin eklenince Almancası da gerekir.
+- **Terimler (tutarlılık testi var):** Backtest, Forward-Test, Rendite, Drawdown, Sharpe/Sharpe-Ratio, Deflated Sharpe,
+  Walk-Forward, KGV (F/K), KBV (PD/DD), Kennzahlen, Kausalität, Kette, Basisrate, Zufallskorrektur, Buy & Hold, Papierhandel,
+  Strategiewerkstatt, Marktübersicht, Einstellungen; hitap "du".
+- **Sayılar:** Almancada ayraçlar Türkçeyle aynı (1.234,5); sadece yüzde işareti boşlukla sona geçer ("44,8 %").
+- **Neden:** Ayrı bir çeviri altyapısı (i18next vb.) gerekmedi; mevcut yapı 3. dili tek dosya ve birkaç satırla taşıyor.
