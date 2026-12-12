@@ -120,8 +120,10 @@ async function loadColumns() {
   } catch (error) {
     groups = [];
     sectorGroups = [];
+    setStatus(`Neden/Hedef listesi okunamadı: ${error.message}`, 'hata');
     return false;
   }
+  for (const select of document.querySelectorAll(COLUMN_SELECTS)) select.disabled = false;
   for (const select of document.querySelectorAll(OWN_CHAIN)) fillSelect(select);
   for (const id of ['nd-ara-neden', 'nd-sert-sutun', 'nd-derin-neden']) fillSelect($(id), true, sectorGroups);
   // Hedef (G-371): isteğe bağlı; takvim olayı hedef olamaz. İlk seçenek "hedef yok".
@@ -842,6 +844,22 @@ function describe(status) {
   return `Veri: ${status.first_date} – ${status.last_date} · ${status.sectors} sektör · ${status.trials} deneme${failed}`;
 }
 
+// Seçim kutuları: tablo yokken boştur, kapalı tutulur (G-397).
+const COLUMN_SELECTS = '#nedensellik select.nd-sutun, #nd-ara-neden, #nd-sert-sutun, #nd-derin-neden';
+
+/** Tablo yoksa (ya da kuruluyorsa) listelerin neden boş olduğunu ve ilerlemeyi büyük kutuda gösterir (G-397). */
+function showNotReady(status) {
+  const waiting = !status.ready || status.building;
+  $('nd-hazir-degil').hidden = Boolean(status.ready) && !status.building;
+  $('nd-hazirla-buyuk').disabled = Boolean(status.building);
+  $('nd-hazirla-buyuk').textContent = status.ready ? 'Veriyi güncelle' : 'Veriyi hazırla';
+  let note = 'İlk sefer birkaç dakika sürer.';
+  if (status.building) note = describe(status);
+  else if (status.error) note = `Veri hazırlanamadı: ${status.error}`;
+  $('nd-hazir-ilerleme').textContent = note;
+  for (const select of document.querySelectorAll(COLUMN_SELECTS)) select.disabled = waiting && !select.options.length;
+}
+
 async function refreshStatus() {
   let status;
   try {
@@ -851,6 +869,7 @@ async function refreshStatus() {
     return null;
   }
   $('nd-veri').textContent = describe(status);
+  showNotReady(status);
   $('nd-hazirla').disabled = Boolean(status.building);
   $('nd-hazirla').textContent = status.ready ? 'Veriyi güncelle' : 'Veriyi hazırla';
   // Kurulum hatası bir kez gösterilir; sonraki işlerin kendi mesajını ezmez.
@@ -897,6 +916,7 @@ function selectSection(name) {
 export function setupCausalPage() {
   $('nd-geri').addEventListener('click', () => showPage(null));
   $('nd-hazirla').addEventListener('click', build);
+  $('nd-hazirla-buyuk').addEventListener('click', build);
   $('nd-adim-ekle').addEventListener('click', addStep);
   $('nd-test').addEventListener('click', testChain);
   $('nd-degisim').addEventListener('click', compareRelation);
