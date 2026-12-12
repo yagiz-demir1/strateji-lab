@@ -294,7 +294,7 @@ def test_english_first_run_guide(fresh_app):
     assert "not investment advice" in app.page.inner_text("#rehber-metin")
     assert app.page.inner_text("#rehber-gec") == "Skip"
     titles = ("Data: pick a symbol", "First strategy: pick a rule", "First test", "Parameter sweep", "Screener",
-              "Strategy workshop: result history", "Strategy workshop: forward test",
+              "Strategy workshop: result history", "Strategy workshop: forward test", "How does the forward test work?",
               "Strategy workshop: strategy ideas and causality")
     for title in titles:
         app.page.click("#rehber-ileri")

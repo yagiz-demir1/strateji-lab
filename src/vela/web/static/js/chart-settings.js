@@ -21,6 +21,12 @@ export const DEFAULTS = Object.freeze({
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
+// Temanın o anki rengi (renk kutusu #rrggbb ister). theme.js'i içe aktarmıyoruz: bu dosya Node testinde de yüklenir.
+function themeColor(name) {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return HEX.test(value) ? value : '#000000';
+}
+
 /** Saklanan ayarlar; bozuk ya da bilinmeyen değer varsayılana döner. */
 export function readChartSettings(storage = globalThis.localStorage) {
   let raw = {};
@@ -123,13 +129,15 @@ export function setupChartSettings({ onChange }) {
     $('grafik-turu').value = settings.type;
     $('grafik-renk-yukselen').value = settings.up;
     $('grafik-renk-dusen').value = settings.down;
-    $('grafik-renk-zemin').value = settings.background || '#000000';
-    $('grafik-renk-izgara').value = settings.grid || '#000000';
+    // 12.12: renk seçilmemişse kutu temanın o anki rengini gösterir (açık temada siyah görünüyordu).
+    $('grafik-renk-zemin').value = settings.background || themeColor('--zemin');
+    $('grafik-renk-izgara').value = settings.grid || themeColor('--izgara');
     $('grafik-zemin-tema').hidden = !settings.background;
     $('grafik-izgara-tema').hidden = !settings.grid;
     $('grafik-izgara-goster').checked = settings.gridVisible;
     $('grafik-heikin-notu').hidden = settings.type !== 'heikin';
   };
+  window.addEventListener('vela:tema', () => render());  // boş renk kutuları yeni temanın rengini göstersin
 
   const update = (patch, what) => {
     settings = { ...settings, ...patch };

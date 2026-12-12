@@ -504,7 +504,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .harita-baslik { display: flex; align-items: center; gap: 10px; color: var(--ikincil); font-size: 12px; margin-bottom: 6px; }
 .harita-tablosu { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .harita-tablosu th { color: var(--soluk); font-weight: normal; padding: 3px 6px; text-align: right; }
-.harita-tablosu td { min-width: 44px; padding: 4px 6px; text-align: right; border: 1px solid var(--panel); color: #fff; }
+/* 12.12 (Yağız): açık temada hücre yazısı beyaz kalıyordu (açık yeşil zeminde okunmuyordu); yazı temanın en belirgin rengi. */
+.harita-tablosu td { min-width: 44px; padding: 4px 6px; text-align: right; border: 1px solid var(--panel); color: var(--parlak); }
 .harita-tablosu td.h3 { background: rgba(38, 166, 154, 0.75); }
 .harita-tablosu td.h2 { background: rgba(38, 166, 154, 0.4); }
 .harita-tablosu td.h1 { background: rgba(38, 166, 154, 0.15); }
@@ -650,8 +651,10 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .ust .dugme, .ust .kullanici, .ust .sekme { white-space: nowrap; }
 .ust .arama { min-width: 130px; flex: 0 1 200px; }
 @media (max-width: 1500px) { .ust .kullanici { display: none; } }
-/* Bir sayfada birden çok tablo (piyasa, ileri test): tablolar sıkışmaz, sütun kayar. */
-:is(#piyasa, #ileri) .aday-kolonu > * { flex: none; }
+/* Bir sayfada birden çok tablo (piyasa, ileri test): tablolar sıkışmaz, sütun kayar.
+   12.12 (Yağız): bütün tam sayfalara genellendi; Strateji fikirlerinde aday tablosu alttan kesiliyor, kolon kaymıyordu,
+   sağ paneldeki kod ve grafik de eziliyordu. */
+:is(.aday-kolonu, .aday-detay) > * { flex: none; }
 /* Strateji paneli (06.12): sekmede kullanılmayan ayarlar gizlenir. */
 .alt-sekmeler .alan-etiketi[hidden], .alt-sekmeler .dugme[hidden] { display: none; }
 
@@ -956,3 +959,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="gecmis"]
 .gezgin-tablosu tbody tr[data-sembol] { cursor: pointer; }
 .gezgin-tablosu td.ad { text-align: left; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gezgin-tablosu td.soluk { color: var(--soluk); text-align: left; }
+
+/* 12.12 (Yağız, tema uyumu): Finansallar çubuk grafiklerinin (SVG) yazı ve çizgileri temadan. CSS, SVG'deki sabit
+   fill/stroke özelliklerini ezer; açık temada değer yazıları beyaz, ölçek yazıları soluktu. */
+.cubuk-grafik svg line.izgara { stroke: var(--izgara); }
+.cubuk-grafik svg line.sifir { stroke: var(--kenar-koyu); }
+.cubuk-grafik svg line.sifir[stroke-dasharray] { stroke: var(--soluk); }
+.cubuk-grafik svg text.olcek, .cubuk-grafik svg text.kategori, .cubuk-grafik svg text.eksik { fill: var(--soluk); }
+.cubuk-grafik svg text.deger { fill: var(--yazi); }
