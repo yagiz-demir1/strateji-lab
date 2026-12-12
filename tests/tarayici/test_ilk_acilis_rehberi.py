@@ -11,7 +11,7 @@ def step_text(app):
     return app.page.inner_text("#rehber-adim")
 
 
-STEPS = 9
+STEPS = 10  # 12.12 (Yağız): "İleri test nasıl çalışır?" kartı eklendi
 
 
 def highlighted(app) -> list[str]:
@@ -39,6 +39,7 @@ def test_guide_shows_once_walks_all_steps_and_highlights_the_targets(fresh_app):
         (["tarama-kosulu"], "tarayici"),
         (["sayfa-gecmis"], "gecmis"),
         (["kagit-ekle"], "ileri"),
+        (["karne"], "ileri"),
         (["sayfa-arastirma", "sayfa-nedensellik"], "nedensellik"),
     ]
     for number, (targets, page) in enumerate(expected, start=2):
@@ -121,3 +122,17 @@ def test_guide_does_not_open_when_already_seen(app):
     app.open()
     app.page.wait_for_timeout(300)
     assert app.page.is_hidden("#rehber")
+
+
+def test_guide_explains_how_forward_test_works(fresh_app):
+    """12.12 (Yağız): tanıtım kartında ileri testin nasıl çalıştığı da anlatılır."""
+    app = fresh_app
+    app.open()
+    app.page.wait_for_selector("#rehber", state="visible")
+    while "İleri test nasıl çalışır" not in app.page.inner_text("#rehber-baslik"):
+        assert app.page.inner_text("#rehber-ileri") != "Bitir", "ileri test kartı yok"
+        app.page.click("#rehber-ileri")
+    text = app.page.inner_text("#rehber-metin")
+    for part in ("Kağıt işlemler", "Sabit stratejiler", "Nedensellik zincirleri", "eklediğin günden sonra",
+                 "63 iş günü", "Erken", "Al-tut'tan iyi", "Belirsiz", "tutuyor", "geleceğe bakamaz"):
+        assert part in text, part
