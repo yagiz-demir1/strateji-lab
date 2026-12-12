@@ -309,7 +309,8 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
 
         try:
             return situation.run(panel, body.target, names[body.target], search, budget=budget, cache=cache,
-                                 today=situation.now(), days=body.days, refresh=body.refresh)
+                                 today=situation.now(), days=body.days, refresh=body.refresh,
+                                 variant="güçlü" if body.strong else "")
         except HTTPException:
             raise
         except Exception as error:  # model hatası (kota, ağ) ekranda okunur
