@@ -1905,7 +1905,13 @@
     "Neden ve Hedef listeleri boş: veri tablosu henüz hazırlanmadı.": "The Cause and Target lists are empty: the data table has not been prepared yet.",
     "Listeler haberlerden değil, fiyat, faiz ve takvim serilerinden gelir. Tablo bir kez hazırlanınca dolar.": "The lists come from price, rate and calendar series, not from news. They fill once the table is prepared.",
     "İlk sefer birkaç dakika sürer.": "The first time takes a few minutes.",
-    "indiriliyor": "downloading"
+    "indiriliyor": "downloading",
+    "Zincir bulunamadı": "No chain found",
+    "Hedefi boş bırak: motor nedenin en güçlü etkisini kendisi arar.": "Leave the target empty: the engine looks for the cause's strongest effect itself.",
+    "Nedenin yönünü değiştir (sert düşüş ↔ sert yükseliş).": "Flip the cause's direction (sharp drop ↔ sharp rise).",
+    "Nadir değişen seriler (politika faizi gibi) az olay verir; olay sayısı azsa sonuç çıkmaz.": "Rarely changing series (like the policy rate) give few events; with too few events there is no result.",
+    "Derin arama sekmesi 5 adıma kadar ve büyük hareketleri de tarar.": "The Deep search tab scans up to 5 steps and big moves too.",
+    "Hedefsiz yeniden ara": "Search again without a target"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2527,6 +2533,8 @@
     "Başlangıç tarihi ayrılmış dönemden önceydi; test {} gününden başladı.": "The start date was before the held-out period; the test started on {1}.",
     "Final sınırı varsayılandan ({}) sonraya alındı: geliştirme dönemi saklanan verinin {} öncesine kadarki kısmını içeriyor. Bu veriye göre ayar yapmak aşırı uyum riskini artırır; sonucu ileride tutacak diye okuma.": "The final boundary was moved later than the default ({1}): the development period includes the held-out data up to {2}. Tuning on this data raises the risk of overfitting; don't read the result as likely to hold up.",
     "final sınırı: {}": "final boundary: {1}",
-    "Neden/Hedef listesi okunamadı: {}": "Could not read the Cause/Target list: {1}"
+    "Neden/Hedef listesi okunamadı: {}": "Could not read the Cause/Target list: {1}",
+    "{} aday tarandı; hiçbiri hem 2000–2017'de hem 2018 sonrasında şans düzeltmesini geçemedi. Arama takılmadı, sonuç bu.": "{1} candidates screened; none passed the chance correction in both 2000–2017 and after 2018. The search did not hang; this is the result.",
+    "Bitti: {} aday tarandı, {} zincir.": "Done: {1} candidates screened, {2} chains."
   }
 }

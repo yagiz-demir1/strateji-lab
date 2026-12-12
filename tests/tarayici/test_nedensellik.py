@@ -305,3 +305,35 @@ def test_deep_search_shows_progress_then_candidates_and_adds_to_forward_test(app
     assert "İzleniyor" in app.page.locator("#nd-derin-sonuc table tbody tr").first.inner_text()
     assert app.problems == []
 
+
+
+def test_simple_chain_without_result_says_so_clearly_and_retries_without_target(app):
+    """G-398: zincir çıkmazsa küçük gri not yerine açık kart: bulunamadı, neden olabilir, ne denenir; tek tuşla hedefsiz."""
+    _write_panel()
+    calls = []
+
+    def auto(route):
+        body = json.loads(route.request.post_data)
+        calls.append(body)
+        route.fulfill(json={"cause": body["cause"], "target": body["target"], "chains": [], "screened": 4192,
+                            "family": 9, "suggested": [], "rejected": [],
+                            "note": "Hedefe ulaşan anlamlı zincir bulunamadı. Öngörü gücü nedensellik değildir."})
+
+    app.page.route("**/api/causal/auto", auto)
+    app.open()
+    app.open_workshop("nedensellik")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    app.page.wait_for_function("() => document.querySelectorAll('#nd-hedef option').length > 3")
+    app.page.select_option("#nd-hedef", BANKA)
+    app.page.click("#nd-oto")
+    app.page.wait_for_selector("#nd-oto-sonuc .nd-bos")
+    card = app.page.inner_text("#nd-oto-sonuc .nd-bos")
+    assert "Zincir bulunamadı" in card and "4192" in card
+    assert "Derin arama" in card and "yön" in card
+    assert "Bitti" in app.page.inner_text("#nd-durum")  # iş bitti, takılmadı
+    app.page.click("#nd-oto-hedefsiz")
+    app.page.wait_for_function("(n) => document.querySelectorAll('#nd-oto-sonuc .nd-bos').length === 1", arg=None)
+    app.page.wait_for_function("() => !document.querySelector('#nd-oto').disabled")
+    assert len(calls) == 2 and calls[1]["target"] is None and app.page.input_value("#nd-hedef") == ""
+    assert app.page.locator("#nd-oto-hedefsiz").count() == 0  # hedef yokken bu düğme çıkmaz
+    assert app.problems == []
