@@ -557,18 +557,33 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Yeni arayüz sayfası (mevcut Kayıt bölümüne tablo eklenir). Önce G-424 bitmeli.
 
-## [ ] G-426: Geçmiş olay kaynakları: BoE/BoJ faiz geçmişi ve GDELT (Yağız'ın seçimi 12.12)
+## [ ] G-426: Geçmiş olay kaynakları 1: BoE ve BoJ faiz geçmişi (Yağız'ın seçimi 12.12)
 
-**Hedef:** Olay kütüphanesine BoE ve BoJ politika faizi geçmişi ile GDELT'ten (2015'ten beri) jeopolitik olay türleri (savaş/çatışma, yaptırım, seçim) eklensin.
+**Hedef:** Olay kütüphanesine BoE ve BoJ politika faizi geçmişi girsin: `faiz_artis|indirim|sabit:GBP|JPY` türleri ölçülebilsin.
 
 **Bitme şartı (test):**
-- `veri/faiz/GBP.csv`, `JPY.csv` resmi kaynaktan; `faiz_artis|indirim|sabit:GBP|JPY` türleri çıkar
-- GDELT olayları günlük sayıya indirgenir; olay günü = sayının kendi son bir yılının uç dilimi (eşik sadece geçmişten); kaynak ve atıf yazılır
+- `veri/faiz/GBP.csv`, `JPY.csv` BIS `WS_CBPOL` (`D.GB`, `D.JP`) serisinden; `rates_fetch` bunları da günceller (geçmiş 1999'dan istenir)
+- Hizalı tabloda `faiz:GBP`, `faiz:JPY` sütunları; seçilebilen dış seri listesi (`external.available`) değişmez
+- Olay kütüphanesi BoE / BoJ karar günleriyle (`olay:boe_faiz`, `olay:boj_faiz`) artırım, indirim ve sabit türlerini çıkarır; katalogda her tür bir kez
+- LSE ve Tokyo serilerinde yerel faiz "ilgili neden" sayılır (`sharp.RELEVANT`)
+- Ağ testlerde kullanılmaz (sahte kaynak)
+
+**Dokunulacak dosyalar:** `veri/faiz/**`, `src/vela/data/rates_fetch.py`, `src/vela/data/external.py`, `src/vela/data/panel.py`, `src/vela/causal/events.py`, `src/vela/causal/sharp.py`, `.github/workflows/makro-veri.yml`, testler.
+
+**Kapsam dışı:** BoE/BoJ faizinin grafik göstergesi olması; jeopolitik olaylar (G-427). Önce G-420 bitmeli.
+
+## [ ] G-427: Geçmiş olay kaynakları 2: jeopolitik olay geçmişi (GPR endeksi ve/veya GDELT; kaynak Yağız'a soruldu 12.12)
+
+**Hedef:** `jeopolitik:*` türlerinin geçmişi olsun: jeopolitik risk sıçraması günleri (ve mümkünse çatışma / yaptırım ayrımı) olay kütüphanesine girsin.
+
+**Bitme şartı (test):**
+- Kaynak günlük seriye indirgenir; olay günü = serinin kendi son bir yılının uç dilimi (eşik sadece geçmişten); kaynak ve atıf yazılır
+- Seri hizalı tabloya o gün bilinen değerle girer (yayın gecikmesi hesaba katılır)
 - Ağ testlerde kullanılmaz (kayıtlı örnek dosya)
 
-**Dokunulacak dosyalar:** `veri/faiz/**`, `src/vela/data/gdelt.py` (yeni), `src/vela/causal/events.py`, testler.
+**Dokunulacak dosyalar:** `veri/jeopolitik/**` (yeni), `src/vela/data/gpr.py` ya da `src/vela/data/gdelt.py` (yeni), `src/vela/data/panel.py`, `src/vela/causal/events.py`, iş akışı, testler.
 
-**Kapsam dışı:** Makale metni. Büyükse ikiye bölünür (faiz, GDELT). Önce G-420 bitmeli.
+**Kapsam dışı:** Makale metni. Önce G-426 bitmeli.
 
 ## [x] G-430: Testler: GitHub'da daha çok makine, testler arası sızıntı, seyrek sembol kontrolü (Yağız isteği 12.12)
 

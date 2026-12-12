@@ -25,6 +25,9 @@ SOURCE = {
     "DFEDTARL": fred("DFEDTARL", [("2026-09-17", "3.75"), ("2026-12-10", "3.50")]),
     "TR": bis([("2026-10-22", "37"), ("2026-10-23", "36"), ("2026-10-24", "NaN"), ("2026-11-27", "36"),
                ("2026-12-12", "34.5")]),
+    "GB": bis([("1999-01-04", "6.25"), ("1999-01-07", "6"), ("1999-01-08", "NaN"), ("2026-11-05", "3.75"),
+               ("2026-12-04", "3.75")]),  # G-426
+    "JP": bis([("1999-01-04", "0.25"), ("2016-02-16", "-0.1"), ("2024-03-21", "0.1"), ("2026-12-04", "0.75")]),
 }
 
 
@@ -63,7 +66,7 @@ def test_only_new_decisions_are_appended_and_old_lines_keep_their_text(folder):
     bis_url = next(url for url in seen if "stats.bis.org" in url)
     assert "startPeriod=2025-10-23" in bis_url  # son dosya tarihinden bir yıl önce: son günün değeri de gelir
     again = rates_fetch.update_rates(fake_fetch(), folder, today=TODAY)
-    assert [entry["status"] for entry in again] == ["ayni", "ayni", "ayni"]
+    assert [entry["status"] for entry in again] == ["ayni"] * 5  # EUR, USD, TRY ve (G-426) GBP, JPY
 
 
 def test_a_source_that_disagrees_on_the_last_file_day_is_reported(folder):
@@ -96,6 +99,21 @@ def test_missing_file_is_created_from_the_source(tmp_path):
     root.mkdir()
     rates_fetch.update_rates(fake_fetch(), root, today=TODAY)
     assert (root / "EUR.csv").read_text(encoding="utf-8") == "date,annual_pct\n2026-09-15,2.25\n2026-09-16,2.50\n"
+
+
+def test_boe_and_boj_rates_come_from_bis_with_history_before_2000(tmp_path):
+    """G-426: GBP ve JPY dosyaları BIS'ten kurulur; tablo 2000'de başladığı için geçmiş 1999'dan istenir."""
+    root, seen = tmp_path / "bos", []
+    root.mkdir()
+    by = {e["currency"]: e for e in rates_fetch.update_rates(fake_fetch(seen), root, today=TODAY)}
+    assert by["GBP"]["status"] == "guncellendi" and by["JPY"]["status"] == "guncellendi"
+    assert (root / "GBP.csv").read_text(encoding="utf-8") == (
+        "date,annual_pct\n1999-01-04,6.25\n1999-01-07,6.00\n2026-11-05,3.75\n")
+    assert load_rates("JPY", root).tolist() == [0.25, -0.1, 0.1, 0.75]
+    assert any("D.GB?" in url and "startPeriod=1999-01-01" in url for url in seen)
+    assert any("D.JP?" in url and "startPeriod=1999-01-01" in url for url in seen)
+    assert any("D.TR?" in url and "startPeriod=2010-05-20" in url for url in seen)  # TRY değişmedi
+    assert rates_fetch.SOURCES["GBP"] == "BIS WS_CBPOL D.GB" and rates_fetch.SOURCES["JPY"] == "BIS WS_CBPOL D.JP"
 
 
 def test_main_prints_a_line_per_currency_and_fails_on_errors(folder, monkeypatch, capsys):

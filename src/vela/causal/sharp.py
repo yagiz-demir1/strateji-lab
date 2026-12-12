@@ -86,15 +86,15 @@ RELEVANT = {
     "BIST": (("tr_", "tcmb_") + _US, ("faiz:TRY", "faiz:USD")),
     "XETRA": (("ea_", "ecb_") + _US, ("faiz:EUR", "faiz:USD")),
     "STOXX": (("ea_", "ecb_") + _US, ("faiz:EUR", "faiz:USD")),
-    "LSE": (("uk_", "boe_") + _US, ("faiz:USD",)),
-    "TSE": (("jp_", "boj_") + _US, ("faiz:USD",)),
+    "LSE": (("uk_", "boe_") + _US, ("faiz:GBP", "faiz:USD")),  # G-426
+    "TSE": (("jp_", "boj_") + _US, ("faiz:JPY", "faiz:USD")),
 }
 for _exchange in ("NASDAQ", "NYSE", "SNP", "DJI", "RUSSELL", "CBOE"):
     RELEVANT[_exchange] = (_US, ("faiz:USD",))
 
 
 CURRENCY_EVENTS = {"TRY": (("tr_", "tcmb_"), "faiz:TRY"), "EUR": (("ea_", "ecb_"), "faiz:EUR"),
-                   "GBP": (("uk_", "boe_"), None), "JPY": (("jp_", "boj_"), None)}
+                   "GBP": (("uk_", "boe_"), "faiz:GBP"), "JPY": (("jp_", "boj_"), "faiz:JPY")}
 
 
 def _exchange(column: str) -> str:
