@@ -71,12 +71,17 @@ def window_start_options(data: Path) -> dict:
 
 def data_dir(env: MutableMapping[str, str] | None = None, home: Path | None = None) -> Path:
     """Verilerin klasörü: Windows'ta %LOCALAPPDATA%\\Adiutorius, diğerlerinde ~/.local/share/Adiutorius.
-    Taşıma bu açılışta yapılamadıysa (eski program açık) eski Vela klasörü kullanılır (G-414)."""
+    Taşıma bu açılışta yapılamadıysa (eski program açık) eski klasör (Vela; o yoksa StratejiLab) kullanılır (G-414)."""
     base = _data_base(env, home)
-    old = base / OLD_APP_NAMES[0]
-    if not (base / APP_NAME).exists() and old.is_dir():
+    old = _old_data_dir(base)
+    if not (base / APP_NAME).exists() and old is not None:
         return old
     return base / APP_NAME
+
+
+def _old_data_dir(base: Path) -> Path | None:
+    """Taşınacak eski veri klasörü: OLD_APP_NAMES sırasıyla ilk var olan."""
+    return next((base / name for name in OLD_APP_NAMES if (base / name).is_dir()), None)
 
 
 def _data_base(env: MutableMapping[str, str] | None, home: Path | None) -> Path:
@@ -95,7 +100,7 @@ def move_old_data(env: MutableMapping[str, str] | None = None, home: Path | None
     olmazsa bu açılışta eski klasör kullanılır (`data_dir`), sonraki açılışta yeniden denenir. Hiçbir şey silinmez."""
     base = _data_base(env, home)
     new = base / APP_NAME
-    old = next((base / name for name in OLD_APP_NAMES if (base / name).is_dir()), None)
+    old = _old_data_dir(base)
     if old is None:
         return False
     if new.exists() and not _absorb_trivial(new, old):
