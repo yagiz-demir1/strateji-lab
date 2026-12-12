@@ -563,3 +563,17 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `veri/faiz/**`, `src/vela/data/gdelt.py` (yeni), `src/vela/causal/events.py`, testler.
 
 **Kapsam dışı:** Makale metni. Büyükse ikiye bölünür (faiz, GDELT). Önce G-420 bitmeli.
+
+## [x] G-450: Almanca (Deutsch) arayüz dili (Yağız 12.12)
+- **Neden:** Yağız "almancada olsun dil olarak" dedi: Ayarlar → Dil'de Türkçe ve English'in yanında Deutsch.
+- **Yapılan:** `static/i18n/de.json` (en.json'daki 2.518 metnin hepsi: 1.914 birebir, 583 kalıp, 21 yere bağlı);
+  `i18n.js` dili seçili sözlüğü yükler, `de-DE` sayı/tarih biçimi, kalıplardaki Türkçe sayıları Almanca yazar
+  ("%44,8" → "44,8 %"); `format.js` hacim birimleri Tsd./Mio./Mrd.; Gemini cevapları Almanca (`GERMAN_RULE`),
+  açıklamadaki sayı denetimi "15,9 %" biçimini tanır.
+- **Dokunulacak dosyalar:** `static/i18n/de.json` (yeni), `static/js/{i18n,format}.js`, `static/index.html` (ilk betik),
+  `research/gemini.py`, `causal/explain.py`, testler.
+- **Kapsam dışı:** README'nin Almancası (PR #250 ayrı), sunucunun Türkçe ürettiği uzun rapor dosyaları (.md indirme).
+- **Bitme şartı:** `tests/test_ceviri.py` (de.json en.json ile aynı anahtarlar, index.html ve sunucu mesajlarının hepsi,
+  Türkçeye özgü harf yok, kalıp yer tutucuları, tutarlı terimler: KGV, Drawdown, Sharpe, Walk-Forward, Kausalität),
+  `tests/js/i18n-de.test.mjs` (de-DE sayılar), `tests/test_gemini_dil.py` (Almanca cevap), `tests/tarayici/test_dil.py`
+  (Deutsch seçilince sayfa Almanca, Türkçe harf kalmıyor, mum bilgisi E H T S).

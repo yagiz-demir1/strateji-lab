@@ -1387,3 +1387,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Olay → hedef ölçümünde pencere D−1 kapanışından D+1, D+5, D+20 kapanışına. Tabloda saat yok: gün içinde açıklanan karar aynı gün, kapanıştan sonra açıklanan ertesi gün fiyatlanır; ikisi de pencerede kalır. Bu tepki ölçümüdür, al-sat kuralı değil (olay gününün hareketi dahil); `sert_*` türlerinde aynı günkü birlikte hareket nedensellik kanıtı sayılmaz.
 - **İstatistik:** P(yükseliş | olay) taban orana karşı, kaydırma testi ile kümelenme düzeltmeli p'nin büyüğü, üç pencere için × 3. Getiri özeti ortanca (düzeltilmiş eski fiyatlarda ortalama anlamsız: THYAO'da 20 günlük ortalama %314 çıkıyordu). Keşif/doğrulama ayrımı yok (nadir olayda örnek yetmez); örnek dışı kontrol ileri test (G-425).
 - **Benzer gün:** 30 komşu, aralarında ≥ 20 iş günü. Her sonuçla birlikte yöntem kontrolü döner (geçmiş tarihlerde aynı yöntemin yön isabeti, "hep çoğunluk yönü"ne karşı). 12.12 gerçek veri ölçümü: 6 hedefin hiçbirinde naif tahmini geçemedi. Arayüz (G-424) bunu sonucun yanında göstermeli; "benzer günlerde şöyle oldu" cümlesi karnesiz yazılmaz.
+
+## 2026-12-12 · Almanca arayüz: aynı sözlük düzeni, sabit finans terimleri (G-450)
+- **Karar:** Almanca, İngilizceyle aynı yöntemle gelir (metinler kodda Türkçe, `i18n/de.json` yerinde değiştirir). de.json
+  en.json ile birebir aynı anahtarları taşır; test eksik/fazla anahtarı yakalar, yeni İngilizce metin eklenince Almancası da gerekir.
+- **Terimler (tutarlılık testi var):** Backtest, Forward-Test, Rendite, Drawdown, Sharpe/Sharpe-Ratio, Deflated Sharpe,
+  Walk-Forward, KGV (F/K), KBV (PD/DD), Kennzahlen, Kausalität, Kette, Basisrate, Zufallskorrektur, Buy & Hold, Papierhandel,
+  Strategiewerkstatt, Marktübersicht, Einstellungen; hitap "du".
+- **Sayılar:** Almancada ayraçlar Türkçeyle aynı (1.234,5); sadece yüzde işareti boşlukla sona geçer ("44,8 %").
+- **Neden:** Ayrı bir çeviri altyapısı (i18next vb.) gerekmedi; mevcut yapı 3. dili tek dosya ve birkaç satırla taşıyor.
