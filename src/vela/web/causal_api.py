@@ -39,7 +39,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.causal import auto, chain_card, confound, deep, explain, forward, loop, propose, question, scorecard, search, sharp, trials, workspace
+from vela.causal import auto, chain_card, confound, deep, events, explain, forward, loop, propose, question, scorecard, search, sharp, trials, workspace
 from vela.data import news, news_sync
 
 MARKETS = {"BIST": "close:XU100.IS", "XETRA": "close:^GDAXI", "NASDAQ": "close:^NDX", "NYSE": "close:^GSPC",
@@ -206,6 +206,21 @@ def register_causal_routes(app: FastAPI, *, work: workspace.Workspace, check_own
         guide = propose.allowed_columns(panel, work.symbols, allow_stocks=stocks)
         return {"groups": [{"title": title, "columns": [{"column": c, "label": label} for c, label in items]}
                            for title, items in guide.items()]}
+
+    @app.get("/api/causal/events")
+    def causal_events(days: int = 30) -> dict:
+        """Olay kütüphanesi (G-420): tür başına geçmiş örnek sayısı ve son `days` günün olayları."""
+        if not 1 <= days <= 20000:
+            raise HTTPException(400, "Gün sayısı 1 ile 20000 arasında olmalı")
+        panel = table()
+        if panel.empty:
+            raise HTTPException(409, "Veri tablosu henüz kurulmadı: önce \"Veriyi hazırla\"ya bas.")
+        library = events.library(panel)
+        as_of = panel.index.max()
+        return {"types": events.summary(library), "recent": events.recent(library, as_of=as_of, days=days),
+                "total": int(len(library)), "as_of": as_of.strftime("%Y-%m-%d"),
+                "first": library["date"].min().strftime("%Y-%m-%d") if len(library) else None,
+                "last": library["date"].max().strftime("%Y-%m-%d") if len(library) else None}
 
     @app.post("/api/causal/chain")
     def causal_chain(body: ChainBody, request: Request) -> dict:

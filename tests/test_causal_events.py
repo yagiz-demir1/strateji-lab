@@ -1,0 +1,147 @@
+"""G-420: olay kütüphanesi. Hizalı tablodan geçmiş olay listesi (faiz kararı, makro açıklama, takvim, sert hareket)."""
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from vela.causal import events, workspace
+from vela.web.app import check_own_page
+from vela.web.causal_api import register_causal_routes
+
+DAYS = pd.bdate_range("2020-01-01", periods=800)
+
+
+def _panel(seed=0):
+    rng = np.random.default_rng(seed)
+    n = len(DAYS)
+    data = {column: 100 * np.cumprod(1 + rng.normal(0, 0.01, n))
+            for column in ("close:BZ=F", "close:^VIX", "close:THYAO.IS")}
+    panel = pd.DataFrame(data, index=DAYS)
+    rate = np.full(n, 10.0)
+    rate[100:] = 12.0   # artırım (100. gün)
+    rate[300:] = 11.0   # indirim (300. gün)
+    panel["faiz:TRY"] = rate
+    flag = np.zeros(n)
+    flag[[100, 200, 299]] = 1.0  # 200: sabit; 299: karar günü, faiz dosyasında ertesi gün (300) değişiyor
+    panel["olay:tcmb_faiz"] = flag
+    inflation = np.full(n, np.nan)
+    inflation[50:] = 20.0
+    inflation[70:] = 21.5  # yükseldi
+    inflation[90:] = 21.5  # aynı değerle yeni yayın: görünmez (bilinen sınır)
+    inflation[110:] = 19.0  # düştü
+    panel["enflasyon:tufe_tr"] = inflation
+    panel["reel:TRY"] = panel["faiz:TRY"] - panel["enflasyon:tufe_tr"]
+    return panel
+
+
+def _rows(library, kind):
+    return library[library["type"] == kind]
+
+
+def test_rate_decisions_hike_cut_and_hold():
+    library = events.library(_panel())
+    hike, cut, hold = (_rows(library, f"faiz_{k}:TRY") for k in ("artis", "indirim", "sabit"))
+    assert list(hike["date"]) == [DAYS[100]] and hike["size"].iloc[0] == pytest.approx(2.0)
+    assert list(cut["date"]) == [DAYS[300]] and cut["size"].iloc[0] == pytest.approx(-1.0)
+    # Sabit: karar günü var, o gün de ertesi iş günü de faiz değişmedi (299'daki karar 300'de yürürlüğe girdi).
+    assert list(hold["date"]) == [DAYS[200]]
+    assert set(hike["group"]) == {"faiz"} and "Türkiye" in hike["title"].iloc[0]
+
+
+def test_macro_release_direction_uses_publication_day():
+    library = events.library(_panel())
+    up, down = _rows(library, "enflasyon_yukari:tufe_tr"), _rows(library, "enflasyon_asagi:tufe_tr")
+    assert list(up["date"]) == [DAYS[70]] and up["size"].iloc[0] == pytest.approx(1.5)
+    assert list(down["date"]) == [DAYS[110]] and down["size"].iloc[0] == pytest.approx(-2.5)
+    assert not library["type"].str.startswith("reel").any()  # türetilmiş seri ayrı olay sayılmaz
+
+
+def test_calendar_flags_and_unknown_codes():
+    panel = _panel()
+    panel["olay:ozel_kod"] = 0.0
+    panel.loc[DAYS[10], "olay:ozel_kod"] = 1.0
+    library = events.library(panel)
+    assert list(_rows(library, "takvim:tcmb_faiz")["date"]) == [DAYS[100], DAYS[200], DAYS[299]]
+    assert _rows(library, "takvim:tcmb_faiz")["title"].iloc[0] == "TCMB faiz kararı (PPK)"
+    assert _rows(library, "takvim:ozel_kod")["title"].iloc[0] == "ozel_kod"  # tanınmayan kod kendi adıyla
+
+
+def test_sharp_market_moves_use_past_only_threshold():
+    panel = _panel()
+    day = DAYS[600]
+    panel.loc[day:, "close:BZ=F"] *= 0.85
+    library = events.library(panel)
+    drop = _rows(library, "sert_dusus:BZ=F")
+    assert day in set(drop["date"]) and drop.set_index("date").loc[day, "size"] == pytest.approx(-0.15, abs=0.03)
+    assert drop["date"].min() >= DAYS[252]  # eşik için bir yıllık geçmiş gerekir
+    assert not library["type"].str.endswith(":THYAO.IS").any()  # sadece sabit sürücü listesi
+
+
+def test_no_lookahead_prefix_gives_same_events():
+    panel = _panel()
+    panel.loc[DAYS[600]:, "close:^VIX"] *= 1.4
+    full = events.library(panel)
+    for cut in (150, 301, 650):
+        part = events.library(panel.iloc[:cut])
+        expected = full[full["date"] <= DAYS[cut - 1]]
+        # Sabit kararı ertesi günü bekler: tablonun son günündeki karar henüz sınıflanmaz, başka fark olmaz.
+        expected = expected[~((expected["type"].str.startswith("faiz_sabit")) & (expected["date"] == DAYS[cut - 1]))]
+        pd.testing.assert_frame_equal(part.reset_index(drop=True), expected.reset_index(drop=True))
+
+
+def test_missing_columns_and_empty_panel_are_not_errors():
+    assert events.library(pd.DataFrame(index=pd.DatetimeIndex([]))).empty
+    only_price = _panel()[["close:THYAO.IS"]]
+    assert events.library(only_price).empty
+    assert list(events.library(only_price).columns) == list(events.COLUMNS)
+
+
+def test_summary_counts_and_marks_small_samples():
+    panel = _panel()
+    library = events.library(panel)
+    rows = {row["type"]: row for row in events.summary(library)}
+    hike = rows["faiz_artis:TRY"]
+    assert hike["n"] == 1 and hike["enough"] is False and hike["first"] == hike["last"] == "2020-05-20"
+    calendar = rows["takvim:tcmb_faiz"]
+    assert calendar["n"] == 3 and calendar["group"] == "takvim"
+    many = pd.concat([library] * 40, ignore_index=True)
+    assert {row["type"]: row for row in events.summary(many)}["faiz_artis:TRY"]["enough"] is True  # n ≥ 30
+
+
+def test_recent_returns_last_days_newest_first():
+    panel = _panel()
+    library = events.library(panel)
+    recent = events.recent(library, as_of=DAYS[305], days=10)
+    decisions = [row["type"] for row in recent if row["group"] != "piyasa"]  # rastgele seride sert günler de olur
+    assert decisions == ["faiz_indirim:TRY", "takvim:tcmb_faiz"]
+    assert [row["date"] for row in recent] == sorted((row["date"] for row in recent), reverse=True)
+    assert all(pd.Timestamp(row["date"]) > DAYS[305] - pd.Timedelta(days=10) for row in recent)
+    assert all(pd.Timestamp(row["date"]) <= DAYS[305] for row in recent)  # gelecekteki olay "şu an"a girmez
+
+
+def test_api_returns_types_and_recent(tmp_path, monkeypatch):
+    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
+    symbols = pd.DataFrame({"symbol": ["BZ=F"], "exchange": ["ICE"], "sector": [""], "asset_class": ["emtia"],
+                            "name": ["Brent"]})
+    work = workspace.Workspace(symbols=symbols, read_daily=lambda symbol: pd.DataFrame(), root=tmp_path)
+    app = FastAPI()
+    register_causal_routes(app, work=work, check_own_page=check_own_page, ask_factory=lambda: (lambda prompt: ""))
+    client = TestClient(app, base_url="http://127.0.0.1")
+    assert client.get("/api/causal/events").status_code == 409  # tablo yok
+    _panel().to_parquet(tmp_path / workspace.PANEL_FILE)
+    body = client.get("/api/causal/events?days=4000").json()
+    types = {row["type"]: row for row in body["types"]}
+    assert types["faiz_artis:TRY"]["n"] == 1 and body["total"] == sum(row["n"] for row in body["types"])
+    assert body["first"] <= body["last"] and body["as_of"] == DAYS[-1].strftime("%Y-%m-%d")
+    assert any(row["type"] == "faiz_indirim:TRY" for row in body["recent"])
+    assert client.get("/api/causal/events?days=0").status_code == 400
+
+
+def test_decision_days_before_rate_history_are_not_holds():
+    panel = _panel()
+    panel.loc[:DAYS[149], "faiz:TRY"] = np.nan  # faiz dosyası 150. günde başlıyor
+    library = events.library(panel)
+    assert list(_rows(library, "faiz_sabit:TRY")["date"]) == [DAYS[200]]  # 100. gündeki karar sınıflanmaz
+    assert _rows(library, "faiz_artis:TRY").empty  # ilk bilinen değer değişim değildir

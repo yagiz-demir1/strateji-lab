@@ -1366,3 +1366,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 
 - **Karar:** Kullanıcının gördüğü ad Adiutorius. Depo, Python paketi `vela`, ayar anahtarları `vela.`, `X-Vela-Dil` başlığı ve yedek manifestindeki uygulama kimliği "Vela" değişmez. Windows programı, kısayol ve klasörler ayrı görevde (G-414) taşınır.
 - **Neden:** "VELA" ABD'de Exegy adına alım-satım/piyasa verisi yazılımı için 5 kayıtla tescilli; topluluğa açılışta çakışma riski yüksek. Yağız tek seferlik değişiklik istedi; adiutorius.com/.app ve GitHub adı boş. İç adlar değişirse kayıtlı ayarlar ve eski yedekler kaybolur; kullanıcı onları görmez. Exe adı ayrı, çünkü kurulu eski Vela.exe güncellemeyi `Vela.exe` adlı dosyada arıyor: geçiş adımı Windows'ta denenmeli.
+## 2026-12-12 · Olay tabanlı nedensellik: geçmiş yapılandırılmış olaydan, bugün haberden (G-420 … G-426)
+
+- **Karar:** Nedensellik fiyat serisi seçerek değil olay türleriyle kurulur. Geçmiş olaylar hizalı tablodan çıkar (faiz kararı, makro açıklama, takvim, sürücü serilerin sert hareketi); haber başlıkları sadece "bugün ne oluyor"u olay türüne çevirmek için kullanılır (Gemini, "YZ çıkarımı" etiketiyle). Kullanıcı tarih/gecikme seçmez: 1, 5 ve 20 günlük pencereler birlikte ölçülür ve birlikte düzeltilir.
+- **Neden:** Yağız fiyat hareketi zincirlerinin asıl istediği şey olmadığını söyledi (12.12). Haber arşivi 08.12.2026'da başlıyor; geçmiş haberden kurulamaz.
+- **Yağız'ın seçimi (12.12 kart):** Geçmiş kaynakları = eldeki veri + BoE/BoJ faiz geçmişi + GDELT (2015'ten beri, jeopolitik olaylar; son parça). Ücretli beklenti verisi alınmadı.
+- **Bilinen sınırlar:** Beklenti verisi yok, "sürpriz" ölçülmez (sadece önceki değere göre yön). Faiz kararlarında örnek az (TCMB 18 artırım / 29 indirim, Fed 21 / 11, ECB 12 / 12): çoğu "yetersiz" çıkar. Makale metni saklanmaz (başlık, link, tür kodu).
+- **Tarihleme:** Faiz dosyası bazı kararları yürürlük gününe yazar; artırım/indirim olayı en çok bir iş günü geç tarihlenir (erken değil), "sabit" hükmü ertesi iş gününü bekler.
