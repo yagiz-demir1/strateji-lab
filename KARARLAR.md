@@ -1362,6 +1362,10 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Neden:** Yağız test aralığını kendisi seçmek istedi.
 - **Ek (Yağız, 11.12 kart):** Final başlangıcı (sınır) da tek testte seçilebilir; boşsa 29.11.2024 (G-045 varsayılanı değişmez). Sınır varsayılandan sonraya alınırsa sonuçta aşırı uyum uyarısı yazar ve geçmiş kaydına `final_boundary` girer. Uyarı ayarın hemen altında durur. Risk: saklanan veri geliştirmeye katılır; bunu Yağız bilerek seçti.
 
+## 2026-12-12 · Görünen ad Adiutorius; iç adlar Vela kalır (G-413)
+
+- **Karar:** Kullanıcının gördüğü ad Adiutorius. Depo, Python paketi `vela`, ayar anahtarları `vela.`, `X-Vela-Dil` başlığı ve yedek manifestindeki uygulama kimliği "Vela" değişmez. Windows programı, kısayol ve klasörler ayrı görevde (G-414) taşınır.
+- **Neden:** "VELA" ABD'de Exegy adına alım-satım/piyasa verisi yazılımı için 5 kayıtla tescilli; topluluğa açılışta çakışma riski yüksek. Yağız tek seferlik değişiklik istedi; adiutorius.com/.app ve GitHub adı boş. İç adlar değişirse kayıtlı ayarlar ve eski yedekler kaybolur; kullanıcı onları görmez. Exe adı ayrı, çünkü kurulu eski Vela.exe güncellemeyi `Vela.exe` adlı dosyada arıyor: geçiş adımı Windows'ta denenmeli.
 ## 2026-12-12 · Olay tabanlı nedensellik: geçmiş yapılandırılmış olaydan, bugün haberden (G-420 … G-426)
 
 - **Karar:** Nedensellik fiyat serisi seçerek değil olay türleriyle kurulur. Geçmiş olaylar hizalı tablodan çıkar (faiz kararı, makro açıklama, takvim, sürücü serilerin sert hareketi); haber başlıkları sadece "bugün ne oluyor"u olay türüne çevirmek için kullanılır (Gemini, "YZ çıkarımı" etiketiyle). Kullanıcı tarih/gecikme seçmez: 1, 5 ve 20 günlük pencereler birlikte ölçülür ve birlikte düzeltilir.

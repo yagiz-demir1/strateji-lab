@@ -1,5 +1,7 @@
 """Programın adı Vela (06.12, Yağız): sayfa, sekme simgesi, masaüstü kısayolu ve Windows programı aynı adı taşır.
 
+12.12: görünen ad Adiutorius oldu (G-413, `test_adiutorius_adi.py`); exe, kısayol ve veri klasörü G-414'e kadar Vela.
+
 Depo `vela` (eski adı `strateji-lab`, GitHub yönlendirir), Python paketi `vela`; kullanıcının kurulum klasörü adı değişmez.
 """
 
@@ -12,12 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "src" / "vela" / "web" / "static"
 
 
-def test_page_title_brand_and_favicon_say_vela():
+def test_page_favicon_is_the_logo():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
-    assert "<title>Vela</title>" in html
     assert '<link rel="icon" href="/static/logo.svg" type="image/svg+xml">' in html
     brand = html.split('class="marka"', 1)[1].split("</strong>", 1)[0]
-    assert "/static/logo.svg" in brand and brand.endswith(">Vela")
+    assert "/static/logo.svg" in brand
     assert "strateji-lab" not in html.lower()
 
 
@@ -89,10 +90,9 @@ def test_old_data_is_not_moved_over_existing_vela_data(tmp_path):
 
 
 def test_user_facing_texts_use_vela():
-    for name in ("README.md", "araclar/kur.ps1", "araclar/baslat.ps1", "araclar/windows_benioku.txt"):
+    for name in ("araclar/kur.ps1", "araclar/baslat.ps1", "araclar/windows_benioku.txt"):  # G-414'e kadar
         text = (ROOT / name).read_text(encoding="utf-8-sig")
         assert "Vela" in text, name
-    assert (ROOT / "README.md").read_text(encoding="utf-8").startswith("# Vela")
 
 
 def test_old_package_name_still_starts_the_app():
