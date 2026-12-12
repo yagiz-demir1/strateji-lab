@@ -36,6 +36,13 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - Karşılaştırmalı grafik: ikinci sembolü yüzde olarak üst üste, oran grafiği; dış seriler alt panelde (`data/external.py`).
 - Piyasa özeti sayfası: endeksler, kurlar, emtialar, faiz ve enflasyon, listede en çok yükselen/düşen, ısı haritası.
 
+## [x] G-412: "Yapay zeka araştırması" sekmesinin adı "Strateji fikirleri" (Yağız 12.12)
+- **Neden:** Yağız bu sayfanın nedensellik bulduğunu sandı; sayfa aslında yapay zekaya al-sat stratejisi yazdırıp test eder.
+- **Yapılan:** sekme, sayfa başlığı, istek alanı ve düğme ("Fikir üret ve test et") yeniden adlandırıldı; istek alanının
+  altına ne yaptığını ve neden-sonuç soruları için Nedensellik'i gösteren bir not eklendi. İç kimlikler (`arastirma`) aynı.
+- **Dokunulacak dosyalar:** `static/index.html`, `static/js/research.js`, `static/js/guide.js`, `static/i18n/en.json`, testler.
+- **Bitme şartı:** `tests/tarayici/test_atolye.py` (yeni ad, not metni, üst bölümde "araştırma" kelimesi yok), `test_dil.py`.
+
 ## [x] G-391: "Failed to fetch": ikinci pencere sunucusuz kalmasın (Yağız 11.12)
 - **Neden:** Vela zaten açıkken ikinci kez açılınca yeni pencere ilk kopyanın sunucusunu kullanır; ilk kopya kapanınca
   pencerede her istek "Failed to fetch" veriyordu (Yağız'ın günlüğünde 11.12 21:25 iki açılış; 2 kullanıcıda da görüldü).

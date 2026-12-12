@@ -1,4 +1,4 @@
-// Yapay zeka araştırması sayfası (G-099): istek, ayarlar, durum, aday tablosu ve seçili adayın ayrıntısı.
+// Strateji fikirleri sayfası (G-099; G-412'ye kadar adı "Yapay zeka araştırması"): istek, ayarlar, durum, aday tablosu ve seçili adayın ayrıntısı.
 // Hesaplar sunucuda (G-097, G-098); bu modül sadece gösterir. Çalışan araştırma birkaç saniyede bir yenilenir.
 
 import { createChart, LineSeries, ColorType } from '../vendor/lightweight-charts.standalone.production.mjs';
@@ -120,7 +120,7 @@ function renderStatus(data) {
   $('arastirma-baslat').hidden = running;
   $('arastirma-durdur').hidden = !running;
   if (!data) {
-    status.replaceChildren(element('span', '', 'Henüz araştırma yok. İsteğini yazıp "Araştırmayı başlat"a bas.'));
+    status.replaceChildren(element('span', '', 'Henüz fikir yok. İsteğini yazıp "Fikir üret ve test et"e bas.'));
     status.dataset.durum = 'bos';
     return;
   }
@@ -388,7 +388,7 @@ async function start() {
   const button = $('arastirma-baslat');
   const request = $('arastirma-istegi').value.trim();
   if (!request) {
-    renderError('Önce araştırma isteğini yaz.');
+    renderError('Önce isteğini yaz.');
     return;
   }
   const budget = Number.parseInt($('arastirma-butce').value, 10);
@@ -397,7 +397,7 @@ async function start() {
   stopPolling();
   ++page.refreshToken; // önceki oturumun gecikmiş cevabı ekrana yazılmasın
   const status = $('arastirma-durum');
-  status.replaceChildren(element('span', '', 'Araştırma başlatılıyor…'));
+  status.replaceChildren(element('span', '', 'Başlatılıyor…'));
   status.dataset.durum = 'calisiyor';
   try {
     const { session_id: sessionId } = await startResearch({

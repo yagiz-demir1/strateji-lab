@@ -295,7 +295,7 @@ def test_english_first_run_guide(fresh_app):
     assert app.page.inner_text("#rehber-gec") == "Skip"
     titles = ("Data: pick a symbol", "First strategy: pick a rule", "First test", "Parameter sweep", "Screener",
               "Strategy workshop: result history", "Strategy workshop: forward test",
-              "Strategy workshop: AI research and causality")
+              "Strategy workshop: strategy ideas and causality")
     for title in titles:
         app.page.click("#rehber-ileri")
         app.page.wait_for_function(f"() => document.getElementById('rehber-baslik').textContent === '{title}'")

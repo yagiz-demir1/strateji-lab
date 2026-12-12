@@ -29,7 +29,7 @@
     <div id="gosterge-menusu" class="menu"></div>
   </div>
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), sektör gezgini ve tarayıcı">Piyasa bakışı</button>
-  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, yapay zeka araştırması, nedensellik">Strateji atölyesi</button>
+  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, ileri test, strateji fikirleri, nedensellik">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -48,7 +48,7 @@
   <span class="kucuk-baslik">Strateji atölyesi</span>
   <button type="button" id="sayfa-gecmis" class="dugme" aria-pressed="false" title="Yapılan testlerin kaydı ve karşılaştırma">Sonuç geçmişi</button>
   <button type="button" id="sayfa-ileri" class="dugme" aria-pressed="false" title="Stratejilerin her gün kaydedilen gerçek zamanlı sonucu">İleri test</button>
-  <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Model strateji önerir, program test eder">Yapay zeka araştırması</button>
+  <button type="button" id="sayfa-arastirma" class="dugme" aria-pressed="false" title="Yapay zeka al-sat stratejisi önerir, Vela geçmiş veride test eder">Strateji fikirleri</button>
   <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir olaydan sonra ne oldu: olasılıklı zincirler, şans düzeltmesi, sert hareketlerin açıklaması">Nedensellik</button>
 </nav>
 
@@ -524,19 +524,20 @@
   </aside>
 </div>
 
-<section id="arastirma" class="arastirma" aria-label="Yapay zeka araştırması" hidden>
+<section id="arastirma" class="arastirma" aria-label="Strateji fikirleri" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
       <button type="button" id="arastirma-geri" class="dugme">← Grafik</button>
-      <span class="kucuk-baslik">Araştırma isteği</span>
+      <span class="kucuk-baslik">Strateji fikri isteği</span>
     </div>
     <div class="istek-satiri">
-      <input id="arastirma-istegi" class="istek-alani" maxlength="2000" autocomplete="off" aria-label="Araştırma isteği"
+      <input id="arastirma-istegi" class="istek-alani" maxlength="2000" autocomplete="off" aria-label="Strateji fikri isteği"
              placeholder="ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul">
       <button type="button" id="arastirma-ayarlar-dugmesi" class="dugme" aria-expanded="false" aria-controls="arastirma-ayarlar">Ayarlar</button>
-      <button type="button" id="arastirma-baslat" class="dugme birincil">Araştırmayı başlat</button>
+      <button type="button" id="arastirma-baslat" class="dugme birincil">Fikir üret ve test et</button>
       <button type="button" id="arastirma-durdur" class="dugme" hidden>Durdur</button>
     </div>
+    <p id="arastirma-amac-notu" class="soluk-not">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Vela onu geçmiş veride test edip al-tut'la karşılaştırır. "A olunca B olur mu?" gibi neden-sonuç soruları için Nedensellik sayfasını kullan.</p>
     <div id="arastirma-ayarlar" class="ayar-satiri" hidden>
       <label class="alan-etiketi">Evren <select id="arastirma-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
       <label class="alan-etiketi">Bütçe <input id="arastirma-butce" class="kucuk-kontrol sayi" type="number" min="1" max="100" step="1" value="40" aria-label="En fazla deneme"> deneme</label>
