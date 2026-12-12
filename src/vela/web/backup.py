@@ -5,7 +5,7 @@ alarmlar, çizimler, izleme listeleri, ileri test günlüğü, deneme veritaban�
 (tarayıcıda saklanan `vela.*` değerleri: tema, saat, risk, varsayımlar…). Girmeyenler: API anahtarları
 (`anahtarlar.env`, gizli kalır) ve fiyat verisi (yeniden indirilir).
 
-Yedekler `VELA_YEDEK_DIR` klasörüne yazılır; yoksa Belgeler\\Vela yedekleri (Belgeler klasörü yoksa
+Yedekler `VELA_YEDEK_DIR` klasörüne yazılır; yoksa Belgeler\\Adiutorius yedekleri (eski adı Vela yedekleri: bir kez taşınır) (Belgeler klasörü yoksa
 `veri/yedekler`). Vela.exe'nin penceresi (WebView2) dosya indirmeyi engellediği için yedek tarayıcıdan inmez:
 sunucu dosyayı bu klasöre yazar, kullanıcı "Klasörü aç" ile bulur.
 
@@ -94,7 +94,15 @@ def backup_dir() -> Path:
     if configured:
         return Path(configured)
     documents = _documents()
-    return documents / "Vela yedekleri" if documents.is_dir() else Path("veri") / "yedekler"
+    if not documents.is_dir():
+        return Path("veri") / "yedekler"
+    folder, old = documents / "Adiutorius yedekleri", documents / "Vela yedekleri"
+    if old.is_dir() and not folder.exists():  # 12.12'ye kadarki ad (G-414): eski yedekler listede kalsın
+        try:
+            old.rename(folder)
+        except OSError:
+            return old
+    return folder
 
 
 def item_path(name: str) -> Path:

@@ -1,10 +1,13 @@
-"""Vela.exe'nin uygulama davranışları (06.12, Yağız): her açılışta güncelleme, kendini kurma, eski kurulumdan veri.
+"""Adiutorius.exe'nin uygulama davranışları (06.12, Yağız): her açılışta güncelleme, kendini kurma, eski kurulumdan veri.
 
-- Güncelleme: GitHub'daki son sürüm (Releases, `Vela.exe`) programın içindeki sürümden farklıysa indirilir.
-  Çalışan exe silinemez ama adı değişebilir: eski dosya `Vela.eski.exe` olur, yenisi `Vela.exe` adını alır,
+- Güncelleme: GitHub'daki son sürüm (Releases, `Adiutorius.exe`) programın içindeki sürümden farklıysa indirilir.
+  Çalışan exe silinemez ama adı değişebilir: eski dosya `Adiutorius.eski.exe` olur, yenisi asıl adı alır,
   program yeniden başlar; eski dosya bir sonraki açılışta silinir. İndirme eksikse hiçbir şey değişmez.
-- Kurulum: exe ilk kez başka bir yerden (ör. İndirilenler) açılırsa kendini `%LOCALAPPDATA%\\Programs\\Vela`'ya
-  kopyalar, masaüstüne ve Başlat menüsüne "Vela" kısayolu ekler.
+- Kurulum: exe ilk kez başka bir yerden (ör. İndirilenler) açılırsa kendini
+  `%LOCALAPPDATA%\\Programs\\Adiutorius`'a kopyalar, masaüstüne ve Başlat menüsüne "Adiutorius" kısayolu ekler.
+- Vela'dan geçiş (12.12, G-414): kurulu eski `Programs\\Vela\\Vela.exe` sürümdeki `Vela.exe` kopyasını indirir.
+  O kopya eski yerden açılınca yukarıdaki kurulumla yeni yere geçer, `Vela` kısayolunu siler; eski program klasörü
+  yeni yerden ilk açılışta kaldırılır (`remove_old_install`).
 - Veri taşıma: kaynak koddan kurulan eski Vela'nın izleme listeleri, çizimleri, stratejileri ve anahtar dosyası
   bir kez exe'nin veri klasörüne kopyalanır; exe'de zaten olan dosyaya dokunulmaz.
 """
@@ -18,7 +21,9 @@ from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
 RELEASES_URL = "https://api.github.com/repos/yagiz-demir1/vela/releases/latest"
-EXE_NAME = "Vela.exe"
+APP_NAME = "Adiutorius"
+EXE_NAME = APP_NAME + ".exe"
+OLD_APP_NAME = "Vela"  # 12.12'ye kadarki ad (G-414)
 OLD_SUFFIX = ".eski.exe"
 NEW_SUFFIX = ".yeni.exe"
 MIGRATED_MARK = ".eski_kurulumdan_tasindi"
@@ -114,7 +119,35 @@ def cleanup_old(exe: Path) -> None:
 
 def install_target(env: MutableMapping[str, str]) -> Path:
     base = env.get("LOCALAPPDATA")
-    return (Path(base) if base else Path.home() / ".local" / "share") / "Programs" / "Vela" / EXE_NAME
+    return _programs(env) / APP_NAME / EXE_NAME
+
+
+def _programs(env: MutableMapping[str, str]) -> Path:
+    base = env.get("LOCALAPPDATA")
+    return (Path(base) if base else Path.home() / ".local" / "share") / "Programs"
+
+
+def remove_old_install(env: MutableMapping[str, str], current: Path) -> bool:
+    """Vela adlı eski program klasörünü kaldırır (G-414). Bu program oradan çalışıyorsa dokunmaz. Klasörde
+    bilinmeyen bir dosya varsa sadece eski exe'ler silinir, klasör kalır. Döner: klasör kaldırıldı mı."""
+    old = _programs(env) / OLD_APP_NAME
+    if not old.is_dir():
+        return False
+    try:
+        if current.resolve().is_relative_to(old.resolve()):
+            return False
+    except OSError:
+        return False
+    for name in (OLD_APP_NAME + ".exe", OLD_APP_NAME + OLD_SUFFIX, OLD_APP_NAME + NEW_SUFFIX):
+        try:
+            (old / name).unlink(missing_ok=True)
+        except OSError:  # eski kopya hâlâ açık: sonraki açılışta
+            return False
+    try:
+        old.rmdir()  # sadece boşsa
+    except OSError:
+        return False
+    return True
 
 
 def install_self(exe: Path, target: Path) -> bool:
@@ -130,15 +163,16 @@ def install_self(exe: Path, target: Path) -> bool:
 
 
 def shortcut_command(target: Path) -> list[str]:
-    """Masaüstüne ve Başlat menüsüne "Vela" kısayolu ekleyen PowerShell komutu."""
+    """Masaüstüne ve Başlat menüsüne "Adiutorius" kısayolu ekleyen PowerShell komutu. Eski "Vela" kısayolu silinir."""
     exe = str(target).replace("'", "''")
     script = (
         "$s = New-Object -ComObject WScript.Shell; "
         "foreach ($d in @([Environment]::GetFolderPath('Desktop'), "
         "(Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))) { "
-        "$l = $s.CreateShortcut((Join-Path $d 'Vela.lnk')); "
+        f"Remove-Item -LiteralPath (Join-Path $d '{OLD_APP_NAME}.lnk') -ErrorAction SilentlyContinue; "
+        f"$l = $s.CreateShortcut((Join-Path $d '{APP_NAME}.lnk')); "
         f"$l.TargetPath = '{exe}'; $l.WorkingDirectory = (Split-Path '{exe}'); $l.IconLocation = '{exe},0'; "
-        "$l.Description = 'Vela'; $l.Save() }"
+        f"$l.Description = '{APP_NAME}'; $l.Save() }}"
     )
     return ["powershell", "-NoProfile", "-Command", script]
 

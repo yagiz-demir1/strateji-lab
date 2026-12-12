@@ -1,32 +1,34 @@
-Vela - Windows programı
-=======================
+Adiutorius - Windows programı (eski adı Vela)
+=============================================
 
 Açmak
 -----
-1. Vela.exe'ye çift tıklayın. Python ya da başka bir şey kurmanız gerekmez.
+1. Adiutorius.exe'ye çift tıklayın. Python ya da başka bir şey kurmanız gerekmez.
 2. Windows "Windows bilgisayarınızı korudu" derse: "Ek bilgi" -> "Yine de çalıştır".
    (Program imzalı değil; bu uyarı imzasız her programda çıkar.)
-3. İlk açılışta program kendini %LOCALAPPDATA%\Programs\Vela klasörüne kurar ve masaüstüne ve
-   Başlat menüsüne "Vela" kısayolunu ekler. Sonra hep bu kısayolla açın; indirdiğiniz dosyayı silebilirsiniz.
-4. Açılırken Vela logosu görünür, sonra Vela kendi penceresinde açılır (siyah pencere yok).
+3. İlk açılışta program kendini %LOCALAPPDATA%\Programs\Adiutorius klasörüne kurar ve masaüstüne
+   ve Başlat menüsüne "Adiutorius" kısayolunu ekler. Sonra hep bu kısayolla açın; indirdiğiniz dosyayı silebilirsiniz.
+4. Açılırken Adiutorius logosu görünür, sonra Adiutorius kendi penceresinde açılır (siyah pencere yok).
 5. Fiyatlar ilk kez açılan her sembolde Yahoo'dan indirilir: internet gerekir.
 
 Güncelleme
 ----------
 Her açılışta GitHub'daki son sürüme bakılır. Yeni sürüm varsa indirilir ve program yeniden açılır.
 İnternet yoksa mevcut sürümle açılır. Kurulu sürüm ekranın altında yazar.
+Eski adıyla (Vela) kurulu program da kendiliğinden bu ada geçer: kısayolu, program ve veri klasörü
+yeni ada taşınır; veriler kaybolmaz.
 
 Kapatmak
 --------
-Vela penceresini kapatın; program da kapanır.
+Adiutorius penceresini kapatın; program da kapanır.
 
 Veriler
 -------
 İndirilen fiyatlar, finansal tablolar, izleme listeleri, çizimler ve stratejiler burada durur:
-    %LOCALAPPDATA%\Vela
-İlk açılışta eski (klasörden kurulan) Vela'nın izleme listeleri, çizimleri, stratejileri ve anahtar dosyası
+    %LOCALAPPDATA%\Adiutorius
+İlk açılışta eski (klasörden kurulan) programın izleme listeleri, çizimleri, stratejileri ve anahtar dosyası
 buraya bir kez kopyalanır; eski klasöre dokunulmaz.
-Güncellemelerde veriler kaybolmaz. Sorun olursa ayrıntılar: %LOCALAPPDATA%\Vela\vela_gunluk.txt
+Güncellemelerde veriler kaybolmaz. Sorun olursa ayrıntılar: %LOCALAPPDATA%\Adiutorius\vela_gunluk.txt
 
 Güvenlik
 --------

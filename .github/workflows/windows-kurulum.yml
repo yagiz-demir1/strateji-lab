@@ -48,9 +48,9 @@ jobs:
         shell: pwsh
         run: |
           $masaustu = [Environment]::GetFolderPath("Desktop")
-          $kisayollar = @(Get-ChildItem -LiteralPath $masaustu -Filter "*.lnk" | Where-Object { $_.Name -like "Strateji Laboratuvar*" -or $_.Name -eq "Vela.lnk" })
+          $kisayollar = @(Get-ChildItem -LiteralPath $masaustu -Filter "*.lnk" | Where-Object { $_.Name -like "Strateji Laboratuvar*" -or $_.Name -eq "Vela.lnk" -or $_.Name -eq "Adiutorius.lnk" })
           if ($kisayollar.Count -ne 1) { throw "Tek kısayol bekleniyordu; bulunan: $($kisayollar.Name -join ', ')" }
-          if (-not [string]::Equals($kisayollar[0].Name, "Vela.lnk", [StringComparison]::Ordinal)) {
+          if (-not [string]::Equals($kisayollar[0].Name, "Adiutorius.lnk", [StringComparison]::Ordinal)) {
             throw "Kısayolun adı bozuk: $($kisayollar[0].Name)"
           }
           # WScript.Shell Türkçe harfli yolu okuyamıyor ("ı" → "i"); kopyası Türkçe harfsiz adla okunur.
@@ -70,6 +70,10 @@ jobs:
           $eski = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $masaustu "Strateji Laboratuvari.lnk"))
           $eski.TargetPath = "$env:GITHUB_WORKSPACE\baslat_web.bat"
           $eski.Save()
+          # G-414: Vela adlı kısayol da ikinci kurulumda silinmeli.
+          $vela = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $masaustu "Vela.lnk"))
+          $vela.TargetPath = "$env:GITHUB_WORKSPACE\baslat_web.bat"
+          $vela.Save()
           Get-ChildItem -LiteralPath $masaustu -Filter "*.lnk" | ForEach-Object { Write-Host $_.Name }
       - name: kur.bat (ikinci kez)
         shell: cmd
@@ -78,9 +82,9 @@ jobs:
         shell: pwsh
         run: |
           $masaustu = [Environment]::GetFolderPath("Desktop")
-          $kisayollar = @(Get-ChildItem -LiteralPath $masaustu -Filter "*.lnk" | Where-Object { $_.Name -like "Strateji Laboratuvar*" -or $_.Name -eq "Vela.lnk" })
+          $kisayollar = @(Get-ChildItem -LiteralPath $masaustu -Filter "*.lnk" | Where-Object { $_.Name -like "Strateji Laboratuvar*" -or $_.Name -eq "Vela.lnk" -or $_.Name -eq "Adiutorius.lnk" })
           if ($kisayollar.Count -ne 1) { throw "Tek kısayol bekleniyordu; bulunan: $($kisayollar.Name -join ', ')" }
-          if (-not [string]::Equals($kisayollar[0].Name, "Vela.lnk", [StringComparison]::Ordinal)) {
+          if (-not [string]::Equals($kisayollar[0].Name, "Adiutorius.lnk", [StringComparison]::Ordinal)) {
             throw "Kısayolun adı bozuk: $($kisayollar[0].Name)"
           }
       - name: Bozuk kurulum (paket silinmiş) kur.bat ile onarılır
@@ -102,5 +106,5 @@ jobs:
           spec.loader.exec_module(kaldir)
           desktop = kaldir.desktop_folder()
           found = sorted(p.name for p in desktop.iterdir() if p.name in kaldir.SHORTCUT_NAMES)
-          assert found == ["Vela.lnk"], ascii(found)
+          assert found == ["Adiutorius.lnk"], ascii(found)
           print("Kaldirici buluyor:", ascii(found))  # GitHub günlüğü cp1252: Türkçe harf yok

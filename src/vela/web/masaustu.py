@@ -1,8 +1,8 @@
-"""Masaüstü başlatıcısı: Windows programı `Vela.exe` bunu çalıştırır (kaynak koddan da çalışır).
+"""Masaüstü başlatıcısı: Windows programı `Adiutorius.exe` bunu çalıştırır (kaynak koddan da çalışır).
 
 Python kurmaya gerek yok: program Python'u ve bütün kütüphaneleri içinde taşır (PyInstaller,
 `.github/workflows/windows-exe.yml`). Çift tıklayınca:
-1. Veri klasörünü hazırlar: `%LOCALAPPDATA%\\Vela` (eski adı StratejiLab: varsa taşınır) (fiyatlar, finansal tablolar, izleme listeleri).
+1. Veri klasörünü hazırlar: `%LOCALAPPDATA%\\Adiutorius` (eski adları Vela, StratejiLab: varsa taşınır) (fiyatlar, finansal tablolar, izleme listeleri).
    Programın yeni sürümü indirilse de veriler burada kalır.
 2. Program zaten açıksa sadece tarayıcıyı açar; değilse 8000–8010 arasında boş bir port bulur.
 3. Sunucuyu başlatır ve Chrome'da (yoksa Edge'de) uygulama penceresi olarak açar.
@@ -42,8 +42,9 @@ import webbrowser
 from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
-APP_NAME = "Vela"
-OLD_APP_NAME = "StratejiLab"  # 06.12'ye kadarki ad; veri klasörü bir kez taşınır
+APP_NAME = "Adiutorius"
+# Eski adlı veri klasörleri (12.12'ye kadar Vela, 06.12'ye kadar StratejiLab): içerikleri yenisine taşınır.
+OLD_APP_NAMES = ("Vela", "StratejiLab")
 HOST = "127.0.0.1"
 PORTS = range(8000, 8011)
 # Yerel sunucuya giden istekler sistemdeki proxy ayarından geçmesin.
@@ -67,7 +68,7 @@ def window_start_options(data: Path) -> dict:
 
 
 def data_dir(env: MutableMapping[str, str] | None = None, home: Path | None = None) -> Path:
-    """Verilerin klasörü: Windows'ta %LOCALAPPDATA%\\Vela, diğerlerinde ~/.local/share/Vela."""
+    """Verilerin klasörü: Windows'ta %LOCALAPPDATA%\\Adiutorius, diğerlerinde ~/.local/share/Adiutorius."""
     return _data_base(env, home) / APP_NAME
 
 
@@ -78,13 +79,39 @@ def _data_base(env: MutableMapping[str, str] | None, home: Path | None) -> Path:
 
 
 def move_old_data(env: MutableMapping[str, str] | None = None, home: Path | None = None) -> bool:
-    """Eski adlı veri klasörünü (StratejiLab) yeni ada taşır. Vela klasörü zaten varsa hiçbir şeye dokunmaz."""
+    """Eski adlı veri klasörlerinin (Vela, StratejiLab) içeriğini yeni klasöre taşır (G-414). Döner: bir şey taşındı mı.
+
+    Yeni klasör önceden açılmış olabilir (günlük dosyası, kaynak kurulumun yer notu): taşıma öğe öğe yapılır.
+    Yenisinde aynı adlı öğe varsa ikisine de dokunulmaz (hiçbir şey silinmez, üzerine yazılmaz). Taşınamayan öğe
+    (ör. eski program hâlâ açık, dosya kilitli) yerinde kalır; sonraki açılışta yeniden denenir. Eski klasör
+    boşalınca kaldırılır."""
     base = _data_base(env, home)
-    old, new = base / OLD_APP_NAME, base / APP_NAME
-    if not old.is_dir() or new.exists():
-        return False
-    old.rename(new)
-    return True
+    moved = False
+    for name in OLD_APP_NAMES:
+        if (base / name).is_dir():
+            moved = _merge_into(base / name, base / APP_NAME) or moved
+    return moved
+
+
+def _merge_into(old: Path, new: Path) -> bool:
+    """`old`'un içeriğini `new`'e taşır; iki tarafta da olan klasörlerin içine iner, aynı adlı dosyaya dokunmaz."""
+    new.mkdir(parents=True, exist_ok=True)
+    moved = False
+    for item in sorted(old.iterdir()):
+        target = new / item.name
+        try:
+            if not target.exists():
+                item.rename(target)
+                moved = True
+            elif item.is_dir() and not item.is_symlink() and target.is_dir():
+                moved = _merge_into(item, target) or moved
+        except OSError:
+            pass
+    try:
+        old.rmdir()  # sadece boşsa
+    except OSError:
+        pass
+    return moved
 
 
 def bundle_dir() -> Path | None:
@@ -118,7 +145,7 @@ def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str
 
 
 def independent_env(env: MutableMapping[str, str] | None = None, bundle: Path | None = None) -> dict[str, str]:
-    """Bu programdan sonra da çalışacak yeni bir Vela kopyasının ortamı (kurulum sonrası açılış, güncelleme).
+    """Bu programdan sonra da çalışacak yeni bir Adiutorius kopyasının ortamı (kurulum sonrası açılış, güncelleme).
 
     Tek dosyalı exe açılırken dosyalarını geçici bir klasöre (_MEI…) açar ve kapanınca siler. Ortam
     sıfırlanmazsa yeni kopya bu klasörü kullanmaya devam eder; klasör silinince sembol listesi gibi dosyalar
@@ -326,8 +353,6 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.test:
         close_splash()
-    if move_old_data():
-        print("Eski veri klasörü (StratejiLab) Vela adıyla taşındı.")
     data = data_dir()
     bundle = bundle_dir()
     prepare_environment(data, bundle)
@@ -420,6 +445,11 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
         except OSError as error:  # ör. kurulu kopya şu an açık: buradan çalışmaya devam
             print(f"Kurulum yapılamadı: {error}")
             installed = False
+        if not installed:  # yeni yerden çalışıyor: Vela adlı eski program klasörü kaldırılır (G-414)
+            try:
+                mg.remove_old_install(os.environ, exe)
+            except OSError as error:
+                print(f"Eski program klasörü kaldırılamadı: {error}")
         if installed:
             try:
                 _hidden(mg.shortcut_command(target)).wait(60)
@@ -539,7 +569,14 @@ def _log_to_file_when_windowed() -> None:
 def run() -> int:
     """Çift tıklamayla açılan pencerede hata olursa pencere hemen kapanmasın, hata okunabilsin."""
     multiprocessing.freeze_support()
+    # Önce taşıma (G-414): günlük dosyası yeni klasörü açmadan eski veri yerine geçsin.
+    try:
+        moved = move_old_data()
+    except OSError:
+        moved = False
     _log_to_file_when_windowed()
+    if moved:
+        print("Eski veri klasörü (Vela) Adiutorius adıyla taşındı.")
     try:
         return main()
     except KeyboardInterrupt:

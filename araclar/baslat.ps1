@@ -1,4 +1,4 @@
-﻿# Vela başlatıcısı (Windows). baslat_web.bat (masaüstü kısayolu) bu dosyayı çalıştırır.
+﻿# Adiutorius başlatıcısı (Windows). baslat_web.bat (masaüstü kısayolu) bu dosyayı çalıştırır.
 #
 # Yaptıkları, sırayla:
 #   1. Arayüz zaten açıksa sadece uygulama penceresini açar.
@@ -20,9 +20,9 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
-# Vela.exe ilk açılışta bu kurulumun verilerini (izleme listeleri, çizimler, anahtar) taşısın diye yer notu (06.12).
+# Adiutorius.exe ilk açılışta bu kurulumun verilerini (izleme listeleri, çizimler, anahtar) taşısın diye yer notu (06.12).
 try {
-    $veriKlasoru = Join-Path $env:LOCALAPPDATA "Vela"
+    $veriKlasoru = Join-Path $env:LOCALAPPDATA "Adiutorius"
     New-Item -ItemType Directory -Force -Path $veriKlasoru | Out-Null
     Set-Content -Path (Join-Path $veriKlasoru "kaynak_klasoru.txt") -Value $Root -Encoding utf8
 } catch { }
@@ -131,7 +131,7 @@ if ($SadeceKur) {
 
 # 5. Arayüz: pencere arka planda, sunucu bu pencerede
 Write-Host ""
-Write-Host "Vela açılıyor: $Url" -ForegroundColor Green
+Write-Host "Adiutorius açılıyor: $Url" -ForegroundColor Green
 Write-Host "Kapatmak için bu pencereyi kapatın."
 $pencere = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"", "-SadecePencere")
 Start-Process powershell -WindowStyle Hidden -ArgumentList $pencere
