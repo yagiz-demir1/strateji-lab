@@ -236,3 +236,56 @@ def test_paid_fallback_can_be_turned_off():
     with pytest.raises(QuotaExhausted):
         gemini.ask("soru")
     assert len(http.requests) == 1 and all(r["key"] == FREE for r in http.requests)
+
+
+# --- Google aramalı istek (G-421) ---------------------------------------------------------------------------------
+
+def grounded(text, chunks, queries):
+    data = answer(text)
+    data["candidates"][0]["groundingMetadata"] = {
+        "webSearchQueries": queries, "groundingChunks": [{"web": chunk} for chunk in chunks]}
+    return data
+
+
+def test_search_uses_paid_key_with_google_search_tool_and_returns_sources():
+    http = FakeHttp([grounded('[{"type": "diger"}]', [{"uri": "https://kaynak/1", "title": "tcmb.gov.tr"},
+                                                       {"uri": "https://kaynak/1", "title": "tcmb.gov.tr"},
+                                                       {"uri": "javascript:alert(1)", "title": "kötü"}],
+                              ["tcmb faiz", "thy"])])
+    keys = {"free": FREE, "paid": PAID}
+    gemini = GeminiProposer(keys, models=["m1"], paid_model="p1", opener=http, sleep=lambda s: None, search=True)
+    result = gemini.search("soru", schema={"type": "array"})
+    request = http.requests[0]
+    assert request["key"] == PAID and "/p1:" in request["url"]  # arama ücretsiz anahtarla yapılamaz
+    assert request["body"]["tools"] == [{"google_search": {}}]
+    assert request["body"]["generationConfig"]["responseJsonSchema"] == {"type": "array"}
+    assert result == {"text": '[{"type": "diger"}]', "queries": ["tcmb faiz", "thy"], "model": "p1 (ücretli)",
+                      "sources": [{"title": "tcmb.gov.tr", "url": "https://kaynak/1"}]}  # yinelenen ve http olmayan atılır
+
+
+def test_search_without_grounding_metadata_returns_no_sources():
+    http = FakeHttp([answer("[]")])
+    gemini = GeminiProposer({"free": FREE, "paid": PAID}, paid_model="p1", opener=http, search=True)
+    assert gemini.search("soru") == {"text": "[]", "queries": [], "sources": [], "model": "p1 (ücretli)"}
+    assert "responseJsonSchema" not in http.requests[0]["body"]["generationConfig"]
+
+
+def test_search_without_paid_key_is_a_clear_error():
+    with pytest.raises(QuotaExhausted, match="GEMINI_UCRETLI_API_KEY"):
+        GeminiProposer({"free": FREE, "paid": None}, search=True)
+
+
+def test_ordinary_requests_do_not_send_the_search_tool():
+    gemini, http, _ = proposer([answer("tamam")])
+    gemini.ask("soru")
+    assert "tools" not in http.requests[0]["body"]
+
+
+def test_search_falls_back_to_plain_prompt_when_schema_with_tools_is_refused():
+    refusal = {"error": {"code": 400, "message": "Tool use with a response mime type 'application/json' is unsupported"}}
+    http = FakeHttp([http_error(400, refusal), grounded("[]", [{"uri": "https://kaynak/2", "title": "x"}], ["q"])])
+    gemini = GeminiProposer({"free": FREE, "paid": PAID}, paid_model="p1", opener=http, search=True)
+    result = gemini.search("soru", schema={"type": "array"})
+    assert result["sources"] == [{"title": "x", "url": "https://kaynak/2"}]
+    second = http.requests[1]["body"]
+    assert "responseJsonSchema" not in second["generationConfig"] and second["tools"] == [{"google_search": {}}]
