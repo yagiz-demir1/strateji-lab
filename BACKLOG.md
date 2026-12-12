@@ -557,7 +557,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 
 **Kapsam dışı:** Yeni arayüz sayfası (mevcut Kayıt bölümüne tablo eklenir). Önce G-424 bitmeli.
 
-## [ ] G-426: Geçmiş olay kaynakları 1: BoE ve BoJ faiz geçmişi (Yağız'ın seçimi 12.12)
+## [x] G-426: Geçmiş olay kaynakları 1: BoE ve BoJ faiz geçmişi (Yağız'ın seçimi 12.12)
 
 **Hedef:** Olay kütüphanesine BoE ve BoJ politika faizi geçmişi girsin: `faiz_artis|indirim|sabit:GBP|JPY` türleri ölçülebilsin.
 
