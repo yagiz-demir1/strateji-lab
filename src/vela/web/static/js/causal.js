@@ -276,9 +276,33 @@ async function runAuto() {
       nodes.push(element('span', 'kucuk-baslik', 'Gemini\'nin önerdiği seriler'), list);
     }
     nodes.push(...result.chains.map(resultCard));
+    if (!result.chains.length) nodes.unshift(noChainCard(result));
     $('nd-oto-sonuc').replaceChildren(...nodes);
     if (result.chains.length) await applySpec(result.chains[0].spec);
+    return `Bitti: ${result.screened} aday tarandı, ${result.chains.length} zincir.`;
   });
+}
+
+/** G-398: zincir çıkmayınca açık kart: ne oldu, olası sebep, ne denenir (hedef seçiliyse tek tuşla hedefsiz arama). */
+function noChainCard(result) {
+  const box = element('div', 'nd-kart nd-bos');
+  box.dataset.durum = 'belirsiz';
+  box.append(element('strong', '', 'Zincir bulunamadı'),
+    element('p', '', `${result.screened} aday tarandı; hiçbiri hem 2000–2017'de hem 2018 sonrasında şans düzeltmesini geçemedi. Arama takılmadı, sonuç bu.`));
+  const tips = element('ul', 'soluk-not');
+  if (result.target) tips.append(element('li', '', 'Hedefi boş bırak: motor nedenin en güçlü etkisini kendisi arar.'));
+  tips.append(element('li', '', 'Nedenin yönünü değiştir (sert düşüş ↔ sert yükseliş).'),
+    element('li', '', 'Nadir değişen seriler (politika faizi gibi) az olay verir; olay sayısı azsa sonuç çıkmaz.'),
+    element('li', '', 'Derin arama sekmesi 5 adıma kadar ve büyük hareketleri de tarar.'));
+  box.append(tips);
+  if (result.target) {
+    const retry = element('button', 'dugme', 'Hedefsiz yeniden ara');
+    retry.type = 'button';
+    retry.id = 'nd-oto-hedefsiz';
+    retry.addEventListener('click', () => { $('nd-hedef').value = ''; runAuto(); });
+    box.append(retry);
+  }
+  return box;
 }
 
 async function askQuestion() {
@@ -421,8 +445,8 @@ async function run(button, message, job) {
   button.disabled = true;
   setStatus(message, 'calisiyor');
   try {
-    await job();
-    setStatus('', 'bos');
+    const done = await job(); // iş bitince kısa bir sonuç cümlesi dönebilir (G-398): "takıldı mı" sorusu kalmaz
+    setStatus(done ?? '', done ? 'tamam' : 'bos');
   } catch (error) {
     setStatus(error.message, 'hata');
   } finally {

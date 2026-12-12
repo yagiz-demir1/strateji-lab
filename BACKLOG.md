@@ -398,3 +398,17 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 **Dokunulacak dosyalar:** `src/vela/web/static/{index.html,css/app.css,i18n/en.json}`, `src/vela/web/static/js/causal.js`, testler.
 
 **Kapsam dışı:** Tablonun otomatik hazırlanması, indirme aşamasında sembol sembol ilerleme.
+
+## [x] G-398: Nedensellik: "En iyi zinciri bul" sonuçsuz bitince bunu açıkça söylesin (Yağız 12.12)
+
+**Yapan:** Claude.
+
+**Hedef:** Zincir çıkmayınca küçük gri not yerine açık kart (bulunamadı, taranan aday, olası sebep, ne denenir) ve hedef seçiliyse tek tuşla hedefsiz arama; iş bitince durum satırı "Bitti" yazsın.
+
+**Bitme şartı (test):** (`tests/tarayici/test_nedensellik.py`)
+- Boş sonuçta `.nd-bos` kartı "Zincir bulunamadı", taranan aday sayısı, yön ve Derin arama önerisini yazar; durum satırı "Bitti"
+- "Hedefsiz yeniden ara" hedefi boşaltıp aramayı bir kez daha yapar; hedef yokken düğme çıkmaz; yeni metinler `en.json`'da
+
+**Dokunulacak dosyalar:** `src/vela/web/static/{css/app.css,i18n/en.json}`, `src/vela/web/static/js/causal.js`, testler.
+
+**Kapsam dışı:** Arama motorunun kendisi (eşikler, aday havuzu).
