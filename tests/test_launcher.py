@@ -54,7 +54,7 @@ def test_installer_installs_tests_and_adds_exactly_one_shortcut():
 
     shortcuts = (ROOT / "araclar" / "kisayol_olustur.ps1").read_text(encoding="utf-8-sig")
     calls = [line for line in shortcuts.splitlines() if line.startswith("New-Kisayol ")]
-    assert len(calls) == 1 and '"Vela"' in calls[0] and "baslat_web.bat" in calls[0]
+    assert len(calls) == 1 and '"Adiutorius"' in calls[0] and "baslat_web.bat" in calls[0]
     for old in ("Strateji Laboratuvarı - Sonuçları güncelle", "Strateji Laboratuvari - Sonuçlari güncelle",
                 "Strateji Laboratuvari"):  # ikinci kısayol ve "ı"sı "i" olmuş eski adlar
         assert f'"{old}"' in shortcuts
@@ -83,7 +83,7 @@ def test_uninstaller_removes_the_installer_shortcut():
     sys.modules.setdefault("kaldir", module)  # dataclass için gerekli
     spec.loader.exec_module(sys.modules["kaldir"])
     names = sys.modules["kaldir"].SHORTCUT_NAMES
-    assert "Vela.lnk" in names and "Strateji Laboratuvarı.lnk" in names  # yeni ad ve eski adlar (06.12)
+    assert "Adiutorius.lnk" in names and "Vela.lnk" in names and "Strateji Laboratuvarı.lnk" in names  # yeni ad ve eski adlar (06.12, 12.12)
     assert "Strateji Laboratuvari.lnk" in names  # eski kurulumlarda "ı" → "i" olmuş ad
 
 
@@ -96,7 +96,7 @@ def test_readme_has_a_single_install_section():
     assert "## Kaldırma" in headings
     section = readme.split("## Kurulum", 1)[1].split("\n## ", 1)[0]
     assert "kur.bat" in section
-    for old in ("Vela.exe", "StratejiLab.exe", "Artifacts", "baslat_web.bat"):  # ikinci kurulum yolu talimatı yok
+    for old in ("Vela.exe", "Adiutorius.exe", "StratejiLab.exe", "Artifacts", "baslat_web.bat"):  # ikinci kurulum yolu talimatı yok
         assert old not in section, old
     for old in ("masaustu_kisayolu_olustur", "Sonuçları güncelle", "## Windows programı"):
         assert old not in readme, old

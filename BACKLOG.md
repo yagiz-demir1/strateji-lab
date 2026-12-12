@@ -45,7 +45,7 @@ Tasarım kuralı: yeni her kayıt (alarm, gösterge, …) baştan `user` alanı 
 - **Dokunulacak dosyalar:** `static/index.html`, `static/js/*.js`, `static/i18n/en.json`, `web/masaustu.py`, `web/masaustu_guncelle.py`, `web/backup.py`, `README.md`, testler.
 - **Bitme şartı:** `tests/test_adiutorius_adi.py` (sayfa, betikler ve çeviride görünen "Vela" yok; pencere, açılış, yedek mesajı yeni ad).
 
-## [ ] G-414: Görünen ad Adiutorius, 2. parça: Windows programı, kısayol ve klasörler
+## [x] G-414: Görünen ad Adiutorius, 2. parça: Windows programı, kısayol ve klasörler
 
 **Hedef:** Windows'ta program, kısayol ve klasörler Adiutorius adını taşır; kurulu eski Vela.exe kendiliğinden yeni ada geçer, veri kaybolmaz.
 

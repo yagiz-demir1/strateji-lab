@@ -1,4 +1,4 @@
-"""Vela'yı (eski adıyla Strateji Laboratuvarı) bilgisayardan kaldırır (Windows'ta `kaldir.bat` çalıştırır).
+"""Adiutorius'u (eski adlarıyla Vela, Strateji Laboratuvarı) bilgisayardan kaldırır (Windows'ta `kaldir.bat` çalıştırır).
 
 Silinenler (önce liste gösterilir, "SIL" yazılmadan hiçbir şey silinmez):
   1. Çalışıyorsa arayüz sunucuları kapatılır: 8000'deki web arayüzü ve (eski kurulumdan açık kaldıysa) 8501'deki
@@ -32,7 +32,8 @@ from typing import Callable
 
 # Windows'un kısayol aracı (WScript.Shell) dil ayarına göre "ı"yı "i" yapabiliyordu (01.12); eski adlar da aranır.
 SHORTCUT_NAMES = (
-    "Vela.lnk",  # 06.12'den beri programın adı
+    "Adiutorius.lnk",  # 12.12'den beri programın adı (G-414)
+    "Vela.lnk",  # 06.12–12.12
     "Strateji Laboratuvarı.lnk", "Strateji Laboratuvarı - Sonuçları güncelle.lnk",
     "Strateji Laboratuvari.lnk", "Strateji Laboratuvari - Sonuçlari güncelle.lnk",
 )
@@ -66,7 +67,7 @@ def check_root(root: Path) -> Path:
     is_project = (pyproject.is_file() and 'name = "vela"' in pyproject.read_text(encoding="utf-8")
                   and (root / "kur.bat").is_file() and (root / "src" / "vela").is_dir())
     if not is_project:
-        raise ValueError(f"{root} Vela klasörü gibi görünmüyor; hiçbir şey silinmedi.")
+        raise ValueError(f"{root} Adiutorius klasörü gibi görünmüyor; hiçbir şey silinmedi.")
     if root.parent == root or root in protected_folders():
         raise ValueError(f"{root} korunan bir klasör (sürücü kökü, ev klasörü, masaüstü ...); hiçbir şey silinmedi.")
     return root
@@ -162,7 +163,7 @@ def main(argv: list[str] | None = None, input_fn: Callable[[str], str] = input,
         input_fn("Kapatmak için Enter'a basın.")
         return 1
 
-    print("Vela bilgisayardan kaldırılacak. Silinecekler:\n")
+    print("Adiutorius bilgisayardan kaldırılacak. Silinecekler:\n")
     print(f"  - Proje klasörünün tamamı: {plan.root}")
     for item in plan.user_data:
         print(f"      içinde: {item}")
@@ -195,7 +196,7 @@ def main(argv: list[str] | None = None, input_fn: Callable[[str], str] = input,
         print(f"Klasör tamamen silinemedi ({err}). Açık pencereleri kapatıp {plan.root} klasörünü elle silin.")
         input_fn("Kapatmak için Enter'a basın.")
         return 1
-    print(f"Silindi: {plan.root}\n\nVela kaldırıldı.")
+    print(f"Silindi: {plan.root}\n\nAdiutorius kaldırıldı.")
     input_fn("Kapatmak için Enter'a basın.")
     return 0
 

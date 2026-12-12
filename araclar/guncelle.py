@@ -1,4 +1,4 @@
-"""Vela'yı açılışta günceller (Yağız, 06.12): ZIP ile indirilen kurulum da en son sürüme geçer.
+"""Adiutorius'u açılışta günceller (Yağız, 06.12): ZIP ile indirilen kurulum da en son sürüme geçer.
 
 `baslat.ps1` her açılışta çalıştırır (paketler kurulmadan önce; sadece Python'un kendi kütüphanesini kullanır):
 1. Klasör Git ile indirildiyse hiçbir şey yapmaz (orada `git pull` çalışır).
@@ -132,7 +132,7 @@ def main() -> int:
     elif result["updated"]:
         print(f"Yeni sürüm kuruldu: {result['sha'][:7]}")
     else:
-        print(f"Vela güncel ({(result['sha'] or '')[:7]}).")
+        print(f"Adiutorius güncel ({(result['sha'] or '')[:7]}).")
     return 0  # güncelleme olmasa da uygulama açılır
 
 
