@@ -179,6 +179,29 @@ def test_save_overwrite_open_and_delete(app):
     assert all("409" in problem for problem in app.problems), app.problems  # sadece beklenen "aynı ad" cevabı
 
 
+def test_list_reload_between_the_two_delete_clicks_keeps_the_confirmation(app):
+    """Sekme açılınca liste yeniden istenir; cevap iki "Sil" basışının arasına düşerse onay sıfırlanmamalı
+    (GitHub'da ara sıra düşen `test_save_overwrite_open_and_delete`'in nedeni: satır yeniden çizilince onay kayboluyordu)."""
+    app.open()
+    app.page.fill("#strateji-kodu", SAVED_CODE)
+    app.page.click("#strateji-kaydet")
+    status_text(app, "Kaydedildi: Kayıt denemesi")
+    app.strategy_tab("kayitli")
+    row = '#kayitli-tablosu tbody tr[data-dosya="kayit-denemesi"]'
+    app.page.wait_for_selector(row)
+    app.strategy_tab("kod")
+    app.page.evaluate("""() => { const real = window.fetch; window.fetch = (url, options) =>
+        (String(url).endsWith('/api/strategies') && !options?.method)
+          ? new Promise((done) => setTimeout(() => done(real(url, options)), 300)) : real(url, options); }""")
+    app.strategy_tab("kayitli")  # liste cevabı 300 ms gecikir: eski satır ekranda
+    app.page.click(f'{row} button[data-islem="sil"]')
+    app.page.wait_for_timeout(600)  # gecikmiş cevap bu arada gelir
+    assert app.page.get_attribute(f'{row} button[data-islem="sil"]', "data-onay") == "bekliyor"
+    app.page.click(f'{row} button[data-islem="sil"]')
+    app.page.wait_for_selector(row, state="detached")
+    assert app.problems == []
+
+
 def test_code_without_strategy_name_is_not_saved(app):
     app.open()
     app.page.fill("#strateji-kodu", "def x(f, g, p):\n    return f.close > 0, f.close < 0\n")
