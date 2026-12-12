@@ -514,7 +514,7 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 - Ayarlar'da aylık arama sınırı kutusu ve kullanılan/kalan sayacı; sınıra yaklaşınca uyarı (`/api/causal/situation/budget`)
 - Yeni metinler `en.json`'da; tarayıcı testi
 
-**Dokunulacak dosyalar:** `src/vela/causal/question.py`, `src/vela/web/static/**`, `src/vela/web/causal_api.py`, testler.
+**Dokunulacak dosyalar:** `src/vela/causal/question.py`, `src/vela/web/static/**`, `src/vela/web/static/js/api.js`, `src/vela/web/app.py`, `src/vela/web/causal_api.py`, testler.
 
 **Kapsam dışı:** Yeni ölçüm yöntemi. Önce G-421, G-423 bitmeli.
 
