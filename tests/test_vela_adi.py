@@ -1,6 +1,6 @@
 """Programın adı Vela (06.12, Yağız): sayfa, sekme simgesi, masaüstü kısayolu ve Windows programı aynı adı taşır.
 
-12.12: görünen ad Adiutorius oldu (G-413, `test_adiutorius_adi.py`); exe, kısayol ve veri klasörü G-414'e kadar Vela.
+12.12: görünen ad Adiutorius (G-413, `test_adiutorius_adi.py`); exe, kısayol ve klasörler de (G-414, `test_adiutorius_windows.py`).
 
 Depo `vela` (eski adı `strateji-lab`, GitHub yönlendirir), Python paketi `vela`; kullanıcının kurulum klasörü adı değişmez.
 """
@@ -37,10 +37,10 @@ def test_windows_icon_has_the_usual_sizes():
     assert {16, 32, 48, 256} <= sizes
 
 
-def test_desktop_shortcut_is_named_vela_uses_the_icon_and_removes_the_old_one():
+def test_desktop_shortcut_uses_the_icon_and_removes_the_old_ones():
     shortcuts = (ROOT / "araclar" / "kisayol_olustur.ps1").read_text(encoding="utf-8-sig")
     calls = [line for line in shortcuts.splitlines() if line.startswith("New-Kisayol ")]
-    assert len(calls) == 1 and calls[0].startswith('New-Kisayol "Vela"') and "vela.ico" in calls[0]
+    assert len(calls) == 1 and calls[0].startswith('New-Kisayol "Adiutorius"') and "vela.ico" in calls[0]  # G-414
     olds = shortcuts.split("foreach ($eskiAd in @(", 1)[1].split("))", 1)[0]
     assert '"Strateji Laboratuvarı"' in olds and '"Strateji Laboratuvari"' in olds
 
@@ -54,45 +54,48 @@ def test_uninstaller_knows_the_new_and_old_shortcut_names():
     sys.modules.setdefault("kaldir", module)
     spec.loader.exec_module(sys.modules["kaldir"])
     names = sys.modules["kaldir"].SHORTCUT_NAMES
-    assert "Vela.lnk" in names and "Strateji Laboratuvarı.lnk" in names
+    assert "Adiutorius.lnk" in names and "Vela.lnk" in names and "Strateji Laboratuvarı.lnk" in names
 
 
-def test_windows_program_is_vela_exe_with_the_icon():
+def test_windows_program_has_the_icon():
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("exe_olustur", ROOT / "araclar" / "exe_olustur.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     args = module.pyinstaller_args()
-    assert args[args.index("--name") + 1] == "Vela"
+    assert args[args.index("--name") + 1] == "Adiutorius"  # G-414
     assert args[args.index("--icon") + 1].endswith("vela.ico")
     workflow = (ROOT / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
-    assert "Vela.exe -ArgumentList '--test'" in workflow and "StratejiLab.exe" not in workflow
+    assert "Adiutorius.exe -ArgumentList '--test'" in workflow and "StratejiLab.exe" not in workflow
 
 
-def test_data_folder_is_vela_and_old_data_moves_over(tmp_path):
+def test_oldest_data_folder_moves_over(tmp_path):
     env = {"LOCALAPPDATA": str(tmp_path)}
-    assert masaustu.data_dir(env) == tmp_path / "Vela"
+    assert masaustu.data_dir(env) == tmp_path / "Adiutorius"  # G-414
     old = tmp_path / "StratejiLab"
     (old / "depo").mkdir(parents=True)
     (old / "depo" / "x.txt").write_text("veri", encoding="utf-8")
     assert masaustu.move_old_data(env) is True
-    assert (tmp_path / "Vela" / "depo" / "x.txt").read_text(encoding="utf-8") == "veri"
+    assert (tmp_path / "Adiutorius" / "depo" / "x.txt").read_text(encoding="utf-8") == "veri"
     assert not old.exists()
 
 
-def test_old_data_is_not_moved_over_existing_vela_data(tmp_path):
+def test_old_data_never_overwrites_existing_data(tmp_path):
     env = {"LOCALAPPDATA": str(tmp_path)}
     (tmp_path / "StratejiLab").mkdir()
-    (tmp_path / "Vela").mkdir()
+    (tmp_path / "StratejiLab" / "a.txt").write_text("eski", encoding="utf-8")
+    (tmp_path / "Adiutorius").mkdir()
+    (tmp_path / "Adiutorius" / "a.txt").write_text("yeni", encoding="utf-8")
     assert masaustu.move_old_data(env) is False
-    assert (tmp_path / "StratejiLab").is_dir()  # hiçbir şey silinmez
+    assert (tmp_path / "StratejiLab" / "a.txt").read_text(encoding="utf-8") == "eski"  # hiçbir şey silinmez
+    assert (tmp_path / "Adiutorius" / "a.txt").read_text(encoding="utf-8") == "yeni"
 
 
-def test_user_facing_texts_use_vela():
-    for name in ("araclar/kur.ps1", "araclar/baslat.ps1", "araclar/windows_benioku.txt"):  # G-414'e kadar
+def test_user_facing_texts_use_the_new_name():
+    for name in ("araclar/kur.ps1", "araclar/baslat.ps1", "araclar/windows_benioku.txt"):  # G-414
         text = (ROOT / name).read_text(encoding="utf-8-sig")
-        assert "Vela" in text, name
+        assert "Adiutorius" in text, name
 
 
 def test_old_package_name_still_starts_the_app():

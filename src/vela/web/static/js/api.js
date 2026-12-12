@@ -304,6 +304,9 @@ export const explainCausalResult = (result, strong = false) => sendJson('POST', 
 export const runCausalLoopRound = (body) => sendJson('POST', '/api/causal/loop', body);
 export const fetchCausalLoop = () => getJson('/api/causal/loop');
 export const askCausalQuestion = (question, strong = false) => sendJson('POST', '/api/causal/question', { question, strong });
+export const fetchSearchBudget = () => getJson('/api/causal/situation/budget'); // G-424: aylık haber araması sayacı
+export const saveSearchLimit = (limit) => sendJson('POST', '/api/causal/situation/budget', { limit });
+export const askCausal = (body) => sendJson('POST', '/api/causal/ask', body); // G-424: tek soru kutusu
 export const fetchCausalTrials = () => getJson('/api/causal/trials');
 export const fetchCausalScorecard = () => getJson('/api/causal/scorecard?forward_counts=false');
 export const fetchCausalChainCard = () => getJson('/api/causal/chain-card'); // G-205

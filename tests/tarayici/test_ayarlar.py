@@ -43,7 +43,7 @@ def test_settings_button_opens_and_closes_empty_window(app):
     assert app.page.inner_text("#ayarlar-baslik") == "Ayarlar"
     # Satır satır liste (Yağız 10.12); Çıkış tarayıcıda yok
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Tema", "Dil", "Saat", "Veri", "Yedekleme", "Hata kaydı", "Hakkında", "Rehber"]  # G-185, G-186, G-201
+    assert rows == ["Tema", "Dil", "Saat", "Veri", "Haber araması", "Yedekleme", "Hata kaydı", "Hakkında", "Rehber"]  # G-185, G-186, G-201, G-424
     open_section(app, "veri")
     assert app.page.inner_text("#ayarlar-baslik") == "Veri"
     assert app.page.is_hidden("#ayarlar-liste")
@@ -248,4 +248,27 @@ def test_backup_and_restore_bring_back_strategies_and_settings(app):
     app.page.set_input_files("#ayarlar-yedek-dosya-girdi", str(Path(os.environ["VELA_YEDEK_DIR"]) / name))
     app.page.wait_for_function("() => document.querySelectorAll('#ayarlar-yedek-liste option').length === 3")
     assert app.page.input_value("#ayarlar-yedek-liste").startswith("yuklenen-")
+    assert app.problems == []
+
+
+def test_news_search_cap_is_shown_and_saved_in_settings(app):
+    """G-424: Ayarlar → Haber araması: aylık sınır kutusu ve kullanılan/kalan sayacı."""
+    app.open()
+    app.page.click("#ayarlar")
+    app.page.wait_for_function("() => document.querySelector('#ayarlar-deger-arama').textContent.includes('/ 1000')")
+    open_section(app, "arama")
+    app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-sinir').value === '1000'")
+    assert "0 / 1000 arama kullanıldı; 1000 kaldı" in app.page.inner_text("#ayarlar-arama-durum")
+    app.page.fill("#ayarlar-arama-sinir", "200")
+    app.page.click("#ayarlar-arama-kaydet")
+    app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-durum').textContent.includes('/ 200')")
+    saved = app.page.evaluate("() => fetch('/api/causal/situation/budget').then((r) => r.json())")
+    assert saved["limit"] == 200 and saved["used"] == 0
+    for wrong in ("-5", ""):  # boş kutu 0 sayılmaz: sınır yanlışlıkla sıfırlanıp aramayı kapatmasın
+        app.page.evaluate("() => { document.querySelector('#ayarlar-arama-durum').textContent = ''; }")
+        app.page.fill("#ayarlar-arama-sinir", wrong)
+        app.page.click("#ayarlar-arama-kaydet")
+        assert "tam sayı olmalı" in app.page.inner_text("#ayarlar-arama-durum")
+    saved = app.page.evaluate("() => fetch('/api/causal/situation/budget').then((r) => r.json())")
+    assert saved["limit"] == 200
     assert app.problems == []

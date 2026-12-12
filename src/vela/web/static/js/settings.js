@@ -2,7 +2,7 @@
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
 import {
-  checkForUpdate, clearErrorLog, createBackup, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchVersion,
+  checkForUpdate, clearErrorLog, createBackup, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchSearchBudget, fetchVersion, saveSearchLimit,
   openBackupFolder, openErrorFolder, restoreBackup, startDataRefresh, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
@@ -265,6 +265,38 @@ function setupClock() {
   show();
 }
 
+// G-424: Ayarlar → Haber araması (Nedensellik sorularındaki Google aramasının aylık sınırı ve sayacı).
+export function searchBudgetText(state) {
+  return `Bu ay ${state.used} / ${state.limit} arama kullanıldı; ${state.left} kaldı.`;
+}
+
+function showSearchBudget(state, fillInput = true) {
+  $('ayarlar-deger-arama').textContent = `${state.used} / ${state.limit}`;
+  if (fillInput) $('ayarlar-arama-sinir').value = state.limit;
+  const status = $('ayarlar-arama-durum');
+  status.textContent = searchBudgetText(state);
+  status.classList.toggle('nd-uyari', Boolean(state.warning));
+  if (state.warning) status.textContent += ' Sınıra yaklaşıldı.';
+}
+
+function refreshSearchBudget(fillInput = true) {
+  return fetchSearchBudget().then((state) => showSearchBudget(state, fillInput))
+    .catch(() => { $('ayarlar-deger-arama').textContent = ''; });
+}
+
+function setupSearchBudget() {
+  $('ayarlar-arama-kaydet').addEventListener('click', () => {
+    const text = $('ayarlar-arama-sinir').value.trim();
+    const limit = Number(text);
+    if (text === '' || !Number.isInteger(limit) || limit < 0 || limit > 100000) { // boş kutu 0 sayılmaz
+      $('ayarlar-arama-durum').textContent = 'Sınır 0 ile 100000 arasında tam sayı olmalı.';
+      return;
+    }
+    saveSearchLimit(limit).then((state) => showSearchBudget(state))
+      .catch((error) => { $('ayarlar-arama-durum').textContent = `Kaydedilemedi: ${error.message}`; });
+  });
+}
+
 // Satır değerleri: listede seçili olan görünür (ör. "Tema   Koyu ›").
 function showRowValues() {
   const option = (id) => $(id).selectedOptions[0]?.textContent ?? '';
@@ -286,7 +318,9 @@ function showSection(name) {
     showRowValues();
     showErrorCount();
     refreshBackups();
+    refreshSearchBudget(false);
   }
+  if (name === 'arama') refreshSearchBudget();
   if (name === 'veri') refreshDataState();
   if (name === 'hatalar') refreshErrors();
   if (name === 'yedek') {
@@ -306,6 +340,7 @@ export function setupSettings() {
   setupClock();
   setupErrorLog();
   setupBackup();
+  setupSearchBudget();
   $('ayarlar').addEventListener('click', () => {
     showExit();
     showSection(null);
