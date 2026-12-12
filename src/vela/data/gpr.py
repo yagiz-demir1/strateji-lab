@@ -12,7 +12,8 @@ Dosya (`veri/jeopolitik/gpr.csv`): `date,gprd,gprd_act,gprd_threat`; `date` kayn
 Olay gününe hizalama (`on_event_days`): basılı gazete bir önceki günün olaylarını yazar. Bu yüzden gazete günü D'nin
 değeri D−1 gününe yazılır (salı gazetesi → pazartesi, cumartesi gazetesi → cuma). Pazar ve pazartesi gazeteleri
 (hafta sonu olayları) kullanılmaz; hafta sonu olayı salı gazetesindeki devam haberleriyle pazartesiye düşer.
-Bu sütunlar "o gün bilinen değer" **değildir** (değer ertesi sabah, veri dosyası bir haftaya kadar geç gelir):
+Değerler ham endeks değil, hafta gününe göre düzeltilmiş orandır (`weekday_adjusted`; 100 = o hafta gününün son bir
+yıldaki olağan değeri). Bu sütunlar "o gün bilinen değer" **değildir** (değer ertesi sabah, veri dosyası bir haftaya kadar geç gelir):
 sadece olay kütüphanesinde, "o gün ne oldu" sorusu için kullanılır; al-sat kuralına girdi olmaz.
 
 Güvenlik ağları: bağlantı sayfada yoksa, dosya beklenen sütunları taşımıyorsa, negatif değer ya da aynı gün iki kez
@@ -43,6 +44,7 @@ LINK = re.compile(r"""href\s*=\s*["']([^"']*data_gpr_daily_recent[^"']*\.dta)["'
 FILE = "gpr.csv"
 START = pd.Timestamp("1999-01-01")
 STALE_DAYS = 21
+NORM_WEEKS = 52  # hafta günü düzeltmesi: aynı günün önceki bir yılı
 SOURCE_COLUMNS = {"gprd": "GPRD", "gprd_act": "GPRD_ACT", "gprd_threat": "GPRD_THREAT"}  # dosya sütunu → kaynak
 PANEL_COLUMNS = {"gprd": "jeopolitik:gpr", "gprd_act": "jeopolitik:gpr_eylem", "gprd_threat": "jeopolitik:gpr_tehdit"}
 _REPO_DIR = Path(__file__).resolve().parents[3] / "veri" / "jeopolitik"
@@ -157,13 +159,29 @@ def load(folder: str | os.PathLike | None = None) -> pd.DataFrame:
     return frame[list(SOURCE_COLUMNS)].astype(float).sort_index()
 
 
+def weekday_adjusted(frame: pd.DataFrame) -> pd.DataFrame:
+    """Her değer, aynı hafta gününün önceki `NORM_WEEKS` değerinin medyanına oranlanır (100 = o günün olağanı).
+
+    Neden: gazetelerin hafta sonu baskıları daha az jeopolitik haber taşır (cumartesi ortalaması hafta içinin
+    yaklaşık dörtte üçü). Düzeltilmezse cuma (cumartesi gazetesi) hep düşük, pazartesi (salı gazetesi) hep yüksek
+    görünür ve "sıçrama" günlerinin çoğu pazartesiye düşer (gerçek veride 182 olayın 128'i; 12.12.2026 ölçümü).
+    Oran sadece geçmiş değerlerden hesaplanır."""
+    adjusted = pd.DataFrame(index=frame.index, columns=frame.columns, dtype=float)
+    for weekday in range(7):
+        part = frame[frame.index.dayofweek == weekday]
+        norm = part.rolling(NORM_WEEKS, min_periods=NORM_WEEKS).median().shift(1)
+        adjusted.loc[part.index] = (100 * part / norm.where(norm > 0)).to_numpy()
+    return adjusted
+
+
 def on_event_days(index, folder: str | os.PathLike | None = None) -> pd.DataFrame:
-    """Her iş gününe ertesi takvim gününün gazete değeri (modül açıklamasındaki hizalama); yoksa boş (NaN)."""
+    """Her iş gününe ertesi takvim gününün (hafta gününe göre düzeltilmiş) gazete değeri; yoksa boş (NaN).
+    Hizalama modül açıklamasında."""
     days = pd.DatetimeIndex(index)
     if days.tz is not None:
         days = days.tz_localize(None)
     days = days.normalize()
-    papers = load(folder).reindex(days + pd.Timedelta(days=1))
+    papers = weekday_adjusted(load(folder)).reindex(days + pd.Timedelta(days=1))
     return pd.DataFrame({PANEL_COLUMNS[name]: papers[name].to_numpy(dtype=float) for name in SOURCE_COLUMNS},
                         index=pd.DatetimeIndex(index))
 
