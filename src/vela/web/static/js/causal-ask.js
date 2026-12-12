@@ -1,0 +1,245 @@
+// Nedensellik → Soru (G-424, Yağız 12.12): tek kutu. Soru sunucuda çözülür (kip + hedef + olay türleri) ve motorla
+// ölçülür; bu dosya cevabı sade cümle ve tabloya çevirir. Ekrandaki her sayı sunucunun ölçümüdür.
+
+import { askCausal, fetchCausalColumns } from './api.js';
+import { $, element } from './dom.js';
+import { t } from './i18n.js';
+
+const NEWS_KEY = 'vela.nedensellik.haber'; // "Güncel haberleri de ara (ücretli)": varsayılan kapalı, seçim saklanır
+const MODE = { olay: 'Olay etkisi', hisse: 'Hisse görünümü', durum: 'Güncel durum' };
+const VERDICT = {
+  yukari: ['Yükselme sıklığı artıyor', 'tamam'], asagi: ['Yükselme sıklığı azalıyor', 'uyari'],
+  'fark yok': ['Belirgin fark yok', 'bilgi'], yetersiz: ['Ölçülemedi', 'bilgi'],
+};
+const SEARCH = {
+  'kapalı': 'Haber araması kapalı: sadece ölçülen olaylar kullanıldı. Haberleri de taramak için "Güncel haberleri de ara" kutusunu işaretle.',
+  'önbellek': 'Bugün bu hedef için zaten arama yapılmıştı; o sonuç kullanıldı (yeni arama sayılmadı).',
+  'kaynaksız': 'Arama kaynak döndürmedi; haberden çıkarılan satır gösterilmiyor.',
+};
+let tools = null; // causal.js'in yardımcıları: run, badge, table, dataSpan, pct, num, strong, openChain
+
+const days = (count) => t(`${count} gün`);
+const verdictBadge = (verdict) => tools.badge(...(VERDICT[verdict] ?? VERDICT.yetersiz));
+
+function details(title, ...nodes) {
+  const box = element('details', 'nd-tek-ayrinti');
+  box.append(element('summary', '', title), ...nodes);
+  return box;
+}
+
+function header(result) {
+  const head = element('div', 'nd-tek-baslik');
+  const name = element('strong', '', result.label);
+  name.translate = false;
+  head.append(name, tools.badge(MODE[result.mode], 'bilgi'),
+    element('span', 'soluk-not', result.understood.by === 'yz' ? 'Soruyu yapay zeka sınıfladı; sayılar motorun ölçümü.' : 'Soru kural tabanlı çözüldü; sayılar motorun ölçümü.'),
+    element('span', 'soluk-not', `Veri: ${result.as_of}`));
+  const nodes = [head];
+  if (result.understood.note) nodes.push(element('p', 'nd-uyari', result.understood.note));
+  if (result.understood.dropped) nodes.push(element('p', 'soluk-not', `${result.understood.dropped} olay türü ölçülmedi (listede yok ya da en çok üç olay ölçülür).`));
+  return nodes;
+}
+
+// --- olay ---------------------------------------------------------------------------------------------------------------
+
+function windowTable(windows) {
+  return tools.table(['Pencere', 'Örnek sayısı', 'Yükselme sıklığı', 'Olağan günler', 'Medyan getiri', 'Olağan medyan', 'Düzeltilmiş p', 'Hüküm'],
+    windows.map((w) => [days(w.days), String(w.n), tools.pct(w.p_up), tools.pct(w.base_rate), tools.pct(w.median_event, 2),
+      tools.pct(w.median_base, 2), tools.num(w.p_adjusted ?? w.q_value), verdictBadge(w.verdict)]));
+}
+
+function effectSentence(effect) {
+  if (effect.history === 'yok') return 'Bu olay türü için geçmiş veri yok; ölçülemedi.';
+  if (effect.history === 'az') return `Geçmişte sadece ${effect.events} örnek var; 30'dan az örnekle ölçüm yapılmaz.`;
+  const best = effect.best;
+  if (!best) return 'Hedefin bu olay günlerinde yeterli verisi yok; ölçülemedi.';
+  return `Olaydan ${best.days} işlem günü sonra hedef ${best.n} örneğin ${tools.pct(best.p_up)} kadarında olay öncesinin üstündeydi; olağan günlerde bu oran ${tools.pct(best.base_rate)}.`;
+}
+
+function effectCard(effect) {
+  const card = element('div', 'nd-kart');
+  const head = element('div', 'nd-tek-baslik');
+  head.append(element('strong', '', effect.title), verdictBadge(effect.verdict));
+  card.append(head, element('p', 'nd-tek-cumle', effectSentence(effect)));
+  if (effect.lasts > 1) card.append(element('p', 'soluk-not', `Fark ${effect.lasts} işlem günü sonra da görülüyor (pencere olay gününü içerir).`));
+  if (effect.windows.length) card.append(windowTable(effect.windows));
+  return card;
+}
+
+function eventAnswer(result) {
+  return [...result.effects.map(effectCard),
+    element('p', 'soluk-not', 'Pencereler olaydan önceki kapanıştan başlar, yani olay gününün hareketini içerir. Üç pencere birlikte düzeltilir. Bu bir tepki ölçümüdür, alım satım kuralı değildir.')];
+}
+
+// --- hisse --------------------------------------------------------------------------------------------------------------
+
+function directTable(entries) {
+  return tools.table(['Olay', 'Geçmişteki etki', 'Yükselme sıklığı', 'Olağan günler', 'Örnek sayısı', 'Pencere', 'Kalıcılık'],
+    entries.map((entry) => [entry.title, verdictBadge(entry.verdict), tools.pct(entry.best.p_up), tools.pct(entry.best.base_rate),
+      String(entry.best.n), days(entry.best.days), entry.lasts ? days(entry.lasts) : '–']));
+}
+
+function nameList(items, withCount = false) {
+  const list = element('p', 'soluk-not', items.map((item) => (withCount ? `${t(item.title)} (${item.events})` : t(item.title))).join(' · '));
+  list.translate = false; // parçalar tek tek çevrildi
+  return list;
+}
+
+function causeButton(cause, target) {
+  const button = element('button', 'dugme nd-zincir-ara', `Zincir ara: ${cause.title}`);
+  button.type = 'button';
+  button.title = 'Gelişmiş → Zincir bölümünü bu neden ve hedefle doldurur; "En iyi zinciri bul" ile ara adımlı zincir aranır.';
+  button.addEventListener('click', () => tools.openChain(cause, target));
+  return button;
+}
+
+function stockAnswer(result) {
+  const view = result.view;
+  const significant = view.direct.filter((entry) => entry.verdict !== 'fark yok');
+  const flat = view.direct.filter((entry) => entry.verdict === 'fark yok');
+  const nodes = [element('p', '', `${view.tests} ölçüm birlikte düzeltildi; ${significant.length} olay türünde belirgin fark var.`)];
+  if (significant.length) nodes.push(directTable(significant));
+  if (flat.length) nodes.push(details(`Belirgin fark bulunmayan olay türleri (${flat.length})`, nameList(flat)));
+  if (view.insufficient.length) nodes.push(details(`Ölçülemeyen olay türleri: 30'dan az örnek (${view.insufficient.length})`, nameList(view.insufficient, true)));
+  nodes.push(element('span', 'kucuk-baslik', 'Zincirler'));
+  if (view.chains.length) {
+    nodes.push(tools.table(['Zincir', 'Kaynak', 'Hüküm'], view.chains.map((chain) => [tools.dataSpan(chain.label ?? chain.path.join(' → ')), chain.source ?? '–', chain.verdict ?? '–'])));
+  } else {
+    nodes.push(element('p', 'soluk-not', 'Deneme kaydında bu hedefte biten zincir yok.'));
+  }
+  if (view.suggested_causes.length) {
+    const row = element('div', 'nd-satir');
+    row.append(...view.suggested_causes.map((cause) => causeButton(cause, result.target)));
+    nodes.push(row);
+  }
+  nodes.push(element('p', 'soluk-not', view.note));
+  return nodes;
+}
+
+// --- durum --------------------------------------------------------------------------------------------------------------
+
+function searchLine(situation) {
+  const search = situation.search ?? {};
+  if (search.status === 'ok') {
+    const budget = situation.budget ?? {};
+    return element('p', 'soluk-not', `Haber araması yapıldı: ${situation.sources.length} kaynak. Bu ay ${budget.used ?? 0} / ${budget.limit ?? 0} arama kullanıldı.`);
+  }
+  if (search.status === 'hata') return element('p', 'nd-uyari', `Haber araması yapılamadı: ${search.message}`);
+  if (search.status === 'sınır doldu') return element('p', 'nd-uyari', search.message);
+  return element('p', 'soluk-not', SEARCH[search.status] ?? '');
+}
+
+function originCell(row) {
+  if (!row.inferred) return tools.badge('Ölçüldü', 'tamam');
+  const cell = element('span');
+  cell.append(tools.badge('YZ çıkarımı', 'uyari'));
+  if (row.source && /^https?:\/\//.test(row.source)) {
+    const link = element('a', '', 'kaynak');
+    link.href = row.source;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    cell.append(' ', link);
+  }
+  return cell;
+}
+
+function currentTable(rows) {
+  const node = tools.table(['Tarih', 'Olay', 'Nereden', 'Geçmişteki etki', 'Yükselme sıklığı', 'Olağan günler', 'Örnek sayısı'], rows.map((row) => {
+    const name = element('span', '', row.title);
+    if (row.summary) { name.title = row.summary; }
+    const best = row.effect?.best;
+    let effect = verdictBadge(row.effect?.verdict ?? 'yetersiz');
+    if (row.status === 'örnek az') effect = element('span', 'soluk-not', `Örnek az (${row.events})`);
+    if (row.status === 'geçmiş yok') effect = element('span', 'soluk-not', 'Geçmiş veri yok');
+    return [row.date, name, originCell(row), effect, best ? tools.pct(best.p_up) : '–', best ? tools.pct(best.base_rate) : '–', best ? String(best.n) : '–'];
+  }));
+  node.classList.add('nd-tek-guncel');
+  return node;
+}
+
+function similarCard(similar) {
+  const card = element('div', 'nd-kart');
+  const head = element('div', 'nd-tek-baslik');
+  head.append(element('strong', '', 'Bugüne benzeyen geçmiş günler'),
+    tools.badge(similar.reliable ? 'Yöntem geçmişte işe yaramış' : 'Güvenilir değil: yöntem geçmişte işe yaramamış', similar.reliable ? 'tamam' : 'uyari'));
+  card.append(head);
+  for (const w of similar.windows) {
+    card.append(element('p', 'nd-tek-cumle', `Bugüne en çok benzeyen ${w.n} günden ${w.days} işlem günü sonra hedef örneklerin ${tools.pct(w.p_up)} kadarında yükselmişti; olağan oran ${tools.pct(w.base_rate)}.`));
+  }
+  const check = similar.check;
+  if (check?.enough) {
+    card.append(element('p', 'soluk-not', `Yöntemin geçmiş sınaması (${check.n} sınama, ${check.days} gün): yön isabeti ${tools.pct(check.hit_rate)}; her seferinde çoğunluk yönünü söylemek ${tools.pct(check.naive_rate)}.`));
+  } else {
+    card.append(element('p', 'soluk-not', 'Yöntemi sınamak için geçmiş yetersiz.'));
+  }
+  card.append(element('p', 'soluk-not', 'Benzerlik: hedefin son eğilimi ve oynaklığı, VIX, dolar endeksi, faiz ve enflasyon yönü.'));
+  return card;
+}
+
+function situationAnswer(result) {
+  const shown = result.current.filter((row) => row.inferred || (row.effect && row.effect.verdict !== 'fark yok'));
+  const rest = result.current.filter((row) => !shown.includes(row));
+  const nodes = [searchLine(result.situation), element('span', 'kucuk-baslik', 'Güncel olaylar ve hedefteki geçmiş etkileri')];
+  if (shown.length) nodes.push(currentTable(shown));
+  else nodes.push(element('p', '', 'Son iki haftanın olaylarından hiçbiri bu hedefte geçmişte belirgin fark yaratmamış.'));
+  if (rest.length) nodes.push(details(`Belirgin etkisi görülmeyen ya da ölçülemeyen güncel olaylar (${rest.length})`, currentTable(rest)));
+  if (result.similar) nodes.push(similarCard(result.similar));
+  nodes.push(element('p', 'soluk-not', result.view.note));
+  return nodes;
+}
+
+// --- kutu ---------------------------------------------------------------------------------------------------------------
+
+function render(result) {
+  const body = { olay: eventAnswer, hisse: stockAnswer, durum: situationAnswer }[result.mode](result);
+  $('nd-tek-sonuc').replaceChildren(...header(result), ...body);
+}
+
+async function ask() {
+  const button = $('nd-tek-sor');
+  if (button.disabled) return; // iş sürerken ya da veri hazır değilken Enter yeni istek göndermez
+  const question = $('nd-tek-metin').value.trim();
+  const target = $('nd-tek-hedef').value || null;
+  if (question.length < 3) { tools.setStatus('Bir soru yaz.', 'hata'); return; }
+  const news = $('nd-tek-haber').checked;
+  await tools.run(button, news ? 'Soru çözülüyor, haberler aranıyor ve ölçülüyor…' : 'Soru çözülüyor ve ölçülüyor…', async () => {
+    render(await askCausal({ question, target, news, strong: tools.strong() }));
+    return 'Bitti.';
+  });
+}
+
+/** Hedef listesi: fiyat serileri (hisseler dahil); ilk seçenek "sorudan anla". */
+export async function loadAskTargets() {
+  const select = $('nd-tek-hedef');
+  const chosen = select.value;
+  let groups = [];
+  try {
+    groups = (await fetchCausalColumns(true)).groups;
+  } catch { /* liste okunamazsa hedef sorudan anlaşılır */ }
+  const none = element('option', '', 'hedef: sorudan anla');
+  none.value = '';
+  select.replaceChildren(none, ...groups.filter((group) => group.columns.every((item) => item.column.startsWith('close:'))).map((group) => {
+    const optgroup = element('optgroup');
+    optgroup.label = group.title;
+    optgroup.append(...group.columns.map((item) => {
+      const option = element('option', '', item.label && item.label !== item.column ? item.label : item.column);
+      option.value = item.column;
+      return option;
+    }));
+    return optgroup;
+  }));
+  select.value = [...select.options].some((o) => o.value === chosen) ? chosen : '';
+}
+
+export function setupAsk(helpers) {
+  tools = helpers;
+  $('nd-tek-sor').addEventListener('click', ask);
+  $('nd-tek-metin').addEventListener('keydown', (event) => { if (event.key === 'Enter') ask(); });
+  for (const button of document.querySelectorAll('#nedensellik .nd-ornek')) {
+    button.addEventListener('click', () => { $('nd-tek-metin').value = button.dataset.soru; $('nd-tek-metin').focus(); });
+  }
+  try { $('nd-tek-haber').checked = localStorage.getItem(NEWS_KEY) === '1'; } catch { /* saklama kapalı */ }
+  $('nd-tek-haber').addEventListener('change', () => {
+    try { localStorage.setItem(NEWS_KEY, $('nd-tek-haber').checked ? '1' : '0'); } catch { /* saklama kapalı */ }
+  });
+}

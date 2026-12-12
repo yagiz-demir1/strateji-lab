@@ -1394,3 +1394,12 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Yapılmadı:** stratejiyi testlerde `spawn` yerine `fork`/`forkserver` ile çalıştırmak (~%15 kazanç). Program Windows'ta `spawn` kullanıyor; testler başka yoldan çalışırsa o yol sınanmamış kalır, çok iş parçacıklı süreçte `fork` da yeni ara sıra düşmeler getirir.
 - **Testler arası sızıntı:** tarayıcı testlerinin sunucusu oturum boyunca açık ve dosya yollarını istek anındaki ortamdan okuyor. Sayfa kapanırken giden istek sonraki testin ortamında işlenebiliyordu. `RunningServer.wait_idle` her testin sonunda süren istek kalmayana kadar bekler. Yeni tarayıcı testi yazarken ayrıca beklemeye gerek yok.
 - **Sembol kontrolü:** öneri tetikleyicisinden `src/vela/web/**` çıktı (neredeyse her öneride 6–17 dk çalışıyordu), zamanlama haftalıktan günlüğe çıktı. Bedeli: web katmanından gelen gerçek veri bozulması birleşmeden önce değil en geç ertesi sabah görünür. Mum/fiyat yolunu değiştiren öneride elle çalıştırılır.
+
+## 2026-12-12 · Soru kutusunda yapay zeka sadece sınıflar; sayıları ve cümleleri motor verir (G-424)
+
+- **Karar:** Tek soru kutusunda Gemini'nin işi soruyu çözmektir: kip (olay / hisse / durum), sabit katalogdan olay kodları ve (birden çok seri anılmışsa) hedef. Cevap metnini model yazmaz; ekrandaki cümleler motorun sayılarından sabit kalıplarla kurulur. Böylece "modelin yazdığı sayı motorla tutuyor mu" denetimine gerek kalmaz.
+- **Model yoksa:** Soru kural tabanlı çözülür (sadece hedefin adı ya da "ne etkiler" → hisse görünümü; "şu an", "güncel" gibi kelimeler → durum) ve bu ekranda söylenir. Olay sorusu modelsiz çözülmez; hisse görünümüne düşer.
+- **Hedef:** Kod BÜYÜK HARFLE ya da şirketin tam adı (G-153 kuralı), birkaç gündelik ad (dolar, altın, petrol, BIST) ya da listeden seçim. Model hedefi sadece soruda anılan seriler arasından seçebilir.
+- **Haber araması varsayılan kapalı:** Durum sorusu kutu işaretlenmeden arama yapmaz (ücretli, aylık sınıra sayılır); ölçülen olaylar her zaman gösterilir. Anahtar yoksa cevap yine gelir, hata cevabın içinde yazar.
+- **Deneme sayımı:** Ölçülen her olay sorusu (tür → hedef, gün başına bir kez) ve her hisse görünümü "olay" ailesiyle kayda girer; elle yazılan zincirlerin ailesini büyütmez.
+- **Eski bölümler:** Zincir, Derin arama, Sektör araması, Gemini önerisi, Sert hareketler, Kayıt "Gelişmiş" düğmesinin altında; seçim saklanır.
