@@ -4,7 +4,7 @@
 import { fetchUniverses, runScan } from './api.js';
 import { bindPageButton, showPage } from './pages.js';
 import { isMissing, percent, tone } from './format.js';
-import { $, element } from './dom.js';
+import { $, element, setBoxStatus } from './dom.js';
 import { locale } from './i18n.js';
 
 const EXAMPLES = [
@@ -24,10 +24,8 @@ const dateFormat = new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2
 let openSymbol = () => {};
 let universesLoaded = false;
 
-function setStatus(text, state) {
-  const status = $('tarama-durum');
-  status.textContent = text;
-  status.dataset.durum = state;
+function setStatus(text, kind) {
+  setBoxStatus('tarama-durum', text, kind);
 }
 
 async function loadUniverses() {

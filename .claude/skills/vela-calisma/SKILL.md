@@ -19,8 +19,10 @@ onlarda çalışma (vekil yönlendirmeyi izlemez).
 
 ## 2. Testler
 
-- Hızlı ve tam: `python -m pytest -n auto --dist worksteal` (4 çekirdekte ~1,5 dk). GitHub da böyle çalışır
-  (`test.yml`: `test` + `tarayici` iki iş aynı anda).
+- Hızlı ve tam: `python -m pytest -n auto --dist worksteal` (4 çekirdekte ~3 dk, 12.12). GitHub da böyle çalışır
+  (`test.yml`: `test` 2, `tarayici` 3 makineye bölünür: `VELA_TEST_PARCASI="1/3"`; yerelde ayar yok, hepsi çalışır).
+- `sembol-kontrol` (gerçek Yahoo) öneride sadece `veri/semboller.csv` ya da `src/vela/data/**` değişince ve her gün
+  çalışır; `web/app.py`'de mum/fiyat yolunu değiştirdiysen öneri dalında elle çalıştır.
 - Ajan/kontrol betikleri ayrı: `python -m pytest .github/ajan .github/kontrol -q`.
 - Düşen testi önce tek başına yeniden çalıştır; tarayıcı testlerinde ara sıra düşme genelde sayfanın bir
   `await`'ten sonra DOM'a yazmasıdır: sayfa kodunu düzelt ya da çizimi bekle; `page.route` ile cevabı

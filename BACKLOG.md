@@ -436,6 +436,20 @@ Sıra (kullanıcı): grafik → gösterge seçimi → çekirdek sistem. Mevcut k
 
 **Kapsam dışı:** Arama motorunun kendisi (eşikler, aday havuzu).
 
+## [x] G-440: Temizlik turu 3: tekrar eden yardımcılar tek yere, ölü stil, açılışta çift fiyat isteği (Yağız 12.12)
+- **Neden:** Yağız "programı optimize et ve gereksiz kısımları temizle" dedi. Ölçüm: sık kullanılan yollar zaten hızlı
+  (25 yıllık veride grafik 13 ms, strateji testi 193 ms, sayfa açılışı 0,8 sn); kullanılmayan uç nokta, modül, HTML kimliği yok.
+  Kalan gereksizlik kopyalanmış küçük yardımcılardı.
+- **Yapılan:** 17 sayfadaki 18 aynı durum satırı fonksiyonu, 5 sayfadaki tablo mesaj satırı ve 2 formdaki alan gösterme fonksiyonu
+  `static/js/dom.js`'e; `_metrics` (portföy + faktör) `web/portfolio_measure.summary_metrics`'e; `masaustu.bundle_dir`
+  yerine `version.bundle_root`. Walk-forward'ın eski pencere listesi stili silindi. İzleme listesi açılışta ilk 10
+  sembolün fiyatını iki kez soruyordu; cevabı beklenen sembol yeniden sorulmaz.
+- **Dokunulacak dosyalar:** `static/js/*.js` (nedensellik hariç), `static/css/app.css`, `web/factor_api.py`,
+  `web/portfolio_api.py`, `web/portfolio_measure.py`, `web/masaustu.py`, `web/version.py`, yeni testler.
+- **Kapsam dışı:** `causal/*` ve `causal.js` (olay tabanlı nedensellik çalışması sürüyor), exe adı ve derleme (G-414), `tests/` altındaki mevcut testler.
+- **Bitme şartı:** `tests/test_tekrar_kod.py` (aynı gövdeli Python/JS fonksiyonu yok), `tests/test_olu_css.py` (kullanılmayan
+  stil sınıfı yok), `tests/tarayici/test_fiyat_istekleri.py` (açılışta her sembolün fiyatı bir kez sorulur).
+
 ## Olay tabanlı nedensellik (Yağız 12.12)
 
 Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylardan kurulsun; tarih/gecikme seçilmesin, sistem bugünkü durumu alıp geçmişteki benzer olaylara ve benzer konjonktüre baksın; "X bundan nasıl etkilenir" sorusu ve hisse görünümü (zincirli + doğrudan) olsun. Karar ve gerekçe `KARARLAR.md`'de (2026-12-12 · Olay tabanlı nedensellik). Sıra: G-420 … G-426, her biri ayrı öneri.
@@ -551,3 +565,16 @@ Yağız'ın isteği: nedensellik haber ve resmi kararlardan anlaşılan olaylard
 **Dokunulacak dosyalar:** `veri/faiz/**`, `src/vela/data/gdelt.py` (yeni), `src/vela/causal/events.py`, testler.
 
 **Kapsam dışı:** Makale metni. Büyükse ikiye bölünür (faiz, GDELT). Önce G-420 bitmeli.
+
+## [x] G-430: Testler: GitHub'da daha çok makine, testler arası sızıntı, seyrek sembol kontrolü (Yağız isteği 12.12)
+
+**Hedef:** Testler daha kısa sürsün ve ara sıra düşen tarayıcı testleri düşmesin; gerçek kapsam azalmasın.
+
+**Bitme şartı (test):**
+- `VELA_TEST_PARCASI="i/n"` her testi tam bir parçaya koyar (`tests/test_test_parcalari.py`)
+- Tarayıcı testinin sayfası kapanınca sunucudaki istekler bitmeden sonraki test başlamaz (risk paneli testi yük altında 40/40)
+- Bütün testler geçer
+
+**Dokunulacak dosyalar:** `tests/conftest.py`, `tests/helpers.py`, `tests/tarayici/conftest.py`, `tests/tarayici/sunucu.py`, `.github/workflows/test.yml`, `.github/workflows/sembol-kontrol.yml`, `.claude/skills/vela-calisma/SKILL.md`, iki yinelenen test.
+
+**Kapsam dışı:** `src/**` (program kodu), kabul testleri, istatistik testlerinin deneme sayıları.

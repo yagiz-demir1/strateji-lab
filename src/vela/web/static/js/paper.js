@@ -5,7 +5,7 @@ import {
   fetchPaper, fetchPaperDetail, addPaper, checkPaper, setPaperActive, deletePaper, fetchSavedStrategies, fetchUniverses,
 } from './api.js';
 import { percent, tone, isoDay, formatPrice } from './format.js';
-import { $, element, confirmFirst } from './dom.js';
+import { $, element, confirmFirst, setBoxStatus, messageRow, showFieldsOf } from './dom.js';
 import { showPage } from './pages.js';
 import { state } from './state.js';
 import { formatMoment } from './clock.js';
@@ -20,10 +20,8 @@ async function changed() {
   return data;
 }
 
-function setStatus(text, kind = 'bos') {
-  const status = $('kagit-durum');
-  status.textContent = text;
-  status.dataset.durum = kind;
+function setStatus(text, kind) {
+  setBoxStatus('kagit-durum', text, kind);
 }
 
 /** Pozisyon değişimi → işlem adı (1 uzun, 0 nakit, -1 kısa; ara değerler kısmi). */
@@ -39,14 +37,6 @@ function positionText(position) {
   if (position > 0) return position === 1 ? 'Uzun' : `Uzun ${percent(position)}`;
   if (position < 0) return position === -1 ? 'Kısa' : `Kısa ${percent(-position)}`;
   return 'Nakit';
-}
-
-function messageRow(text, columns) {
-  const cell = element('td', 'soluk-not', text);
-  cell.colSpan = columns;
-  const row = element('tr');
-  row.append(cell);
-  return row;
 }
 
 function timeText(iso) {
@@ -225,8 +215,7 @@ async function fillChoices() {
 }
 
 function showFields() {
-  const kind = $('kagit-tur').value;
-  for (const label of $('kagit-formu').querySelectorAll('[data-alan]')) label.hidden = label.dataset.alan !== kind;
+  showFieldsOf('kagit-formu', 'kagit-tur');
 }
 
 export async function loadPaper() {

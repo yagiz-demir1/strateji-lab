@@ -59,6 +59,7 @@ def app(browser, server):
     page = AppPage(context.new_page(), server.url)
     yield page
     context.close()
+    server.wait_idle()  # sayfanın son istekleri bu testin geçici dosyalarına yazılsın, sonrakine değil
 
 
 @pytest.fixture
@@ -68,3 +69,4 @@ def fresh_app(browser, server):
     page = AppPage(context.new_page(), server.url)
     yield page
     context.close()
+    server.wait_idle()

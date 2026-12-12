@@ -4,7 +4,7 @@
 
 import { fetchUniverses, postStrategyBatch } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
-import { $, element, card, statRow } from './dom.js';
+import { $, element, card, statRow, setBoxStatus } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel, riskRow } from './risk.js';
 
@@ -14,10 +14,8 @@ const DEFAULT_UNIVERSE = 'BIST30';
 
 const batch = { getCode: () => '', getCost: () => 10, onOpenSymbol: () => {}, universesLoaded: false, running: false };
 
-function setStatus(text, state) {
-  const status = $('toplu-durum');
-  status.textContent = text;
-  status.dataset.durum = state;
+function setStatus(text, kind) {
+  setBoxStatus('toplu-durum', text, kind);
 }
 
 /** Sekme açılınca çağrılır: liste seçenekleri bir kez yüklenir (hata olursa sonraki açılışta yeniden denenir). */

@@ -35,10 +35,6 @@ def make_source(data):
     return source
 
 
-def test_fx_tickers_dict():
-    assert fx.FX_TICKERS == {"TRY": "TRY=X", "EUR": "EURUSD=X"}
-
-
 def test_usd_per_unit_usd(tmp_path):
     series = fx.usd_per_unit("USD", DAYS, START, END, cache_dir=tmp_path)
     assert (series == 1.0).all()

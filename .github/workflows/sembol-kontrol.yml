@@ -1,18 +1,21 @@
 name: Sembol kontrolü (gerçek veri)
 
 # Sembol listesindeki her sembol yeni arayüzün API'sinden gerçek Yahoo verisiyle açılıyor mu?
-# İnternete çıktığı için testlerden ayrıdır. Sembol listesi ya da web arka ucu değişen önerilerde
-# kendiliğinden, her salı ve elle çalışır. Bilinen sorunlar (.github/kontrol/bilinen_sorunlar.csv) son
+# İnternete çıktığı için testlerden ayrıdır. Sembol listesi ya da veri katmanı değişen önerilerde
+# kendiliğinden, her gün ve elle çalışır. Bilinen sorunlar (.github/kontrol/bilinen_sorunlar.csv) son
 # tarihlerine kadar iş akışını kırmızı yapmaz; yeni sorunlar yapar.
+# 12.12: `src/vela/web/**` öneri tetikleyicisinden çıktı. Neredeyse her öneri app.py ya da arayüz dosyalarına
+# dokunduğu için 6–17 dakikalık bu iş her öneride çalışıyordu. Karşılığında zamanlama haftada birden her güne çıktı: web katmanından gelen bir bozulma en geç
+# ertesi sabah görünür. Web arka ucunda mum/fiyat yolunu değiştiren öneride elle çalıştır (workflow_dispatch).
 
 on:
   schedule:
-    - cron: "23 6 * * 2" # salı 06:23 UTC: kaynakta bozulan sembol bir hafta içinde görünür
+    - cron: "23 6 * * *" # her gün 06:23 UTC: kaynakta ya da kodda bozulan sembol bir gün içinde görünür
   workflow_dispatch:
   pull_request:
     paths:
       - "veri/semboller.csv"
-      - "src/vela/web/**"
+      - "src/vela/web/quotes_api.py"
       - "src/vela/data/**"
       - ".github/kontrol/sembol_kontrol.py"
       - ".github/kontrol/bilinen_sorunlar.csv"

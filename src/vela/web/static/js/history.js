@@ -3,7 +3,7 @@
 
 import { fetchHistory, fetchHistoryItem, deleteHistoryItem, compareHistory } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
-import { $, element, confirmFirst } from './dom.js';
+import { $, element, confirmFirst, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { assumptionsLabel } from './assumptions.js';
 import { riskLabel } from './risk.js';
@@ -17,10 +17,8 @@ const DATE_TIME = { dateStyle: 'short', timeStyle: 'short' }; // 10.12: Ayarlar 
 
 const page = { rows: [], selected: new Set() };
 
-function setStatus(text, state = 'bos') {
-  const status = $('gecmis-durum');
-  status.textContent = text;
-  status.dataset.durum = state;
+function setStatus(text, kind) {
+  setBoxStatus('gecmis-durum', text, kind);
 }
 
 function paramsText(params) {

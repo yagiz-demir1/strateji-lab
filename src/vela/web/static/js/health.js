@@ -3,7 +3,7 @@
 
 import { fetchDataHealth, fetchUniverses } from './api.js';
 import { isoDay } from './format.js';
-import { $, element } from './dom.js';
+import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const LABELS = { tamam: 'Tamam', bilgi: 'Bilgi', uyari: 'Uyarı', hata: 'Hata' };
@@ -12,10 +12,8 @@ let openSymbol = () => {};
 let lastRows = [];
 let request = 0;
 
-function setStatus(text, kind = 'bos') {
-  const status = $('saglik-durum');
-  status.textContent = text;
-  status.dataset.durum = kind;
+function setStatus(text, kind) {
+  setBoxStatus('saglik-durum', text, kind);
 }
 
 let listsPromise = null;

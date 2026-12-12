@@ -13,12 +13,20 @@ import pandas as pd
 
 from vela.data.cash import cash_series
 from vela.engine.portfolio import align_closes
+from vela.metrics import equity_metrics, finite_or_none
 from vela.research.evaluate import evaluate_candidate
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, measure_currency,
                                   measure_per_unit, measured, portfolio_cost, symbol_currency, usd_window)
 from vela.web.real_returns import inflation_between, real_return
 
 ALT_KEYS = ("metrics", "benchmark", "stats", "windows", "cost")  # karşılaştırma hesabından saklananlar (eğriler hariç)
+METRIC_KEYS = ("total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown")
+
+
+def summary_metrics(equity: pd.Series, sharpe_base: pd.Series | None) -> dict:
+    """Portföy ve faktör testinin özet ölçüleri (JSON'a yazılabilir: NaN/sonsuz → None). Sharpe `sharpe_base`'in üstü."""
+    return {key: finite_or_none(value) for key, value in equity_metrics(equity, cash_returns=sharpe_base).items()
+            if key in METRIC_KEYS}
 
 
 def lag_for_execution(positions: dict[str, pd.Series], assumptions: Assumptions) -> tuple[dict[str, pd.Series], list[str]]:
