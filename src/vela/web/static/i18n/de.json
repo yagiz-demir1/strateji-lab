@@ -2003,7 +2003,16 @@
     "Nedensellik → Soru bölümündeki \"Güncel haberleri de ara\" seçeneği Gemini'nin Google aramasını kullanır (ücretli anahtar). Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.": "Die Option „Auch aktuelle Nachrichten durchsuchen“ unter Kausalität → Frage nutzt die Google-Suche von Gemini (kostenpflichtiger Schlüssel). Suchen werden pro Monat gezählt; bei Erreichen der Obergrenze wird nicht gesucht und es werden nur gemessene Ereignisse angezeigt. Dasselbe Ziel wird am selben Tag nicht zweimal gesucht. Es gibt keine automatischen (geplanten) Suchen.",
     "Aylık arama sınırı": "Monatliche Suchobergrenze",
     "0 yazarsan haber araması hiç yapılmaz": "0 eingeben, um nie eine Nachrichtensuche auszuführen",
-    "Sınır 0 ile 100000 arasında tam sayı olmalı.": "Die Obergrenze muss eine ganze Zahl zwischen 0 und 100000 sein."
+    "Sınır 0 ile 100000 arasında tam sayı olmalı.": "Die Obergrenze muss eine ganze Zahl zwischen 0 und 100000 sein.",
+    "Olay tahminleri (ileri test)": "Ereignisprognosen (Forward-Test)",
+    "Soru kutusunda belirgin çıkan her olay → hedef cevabı kendiliğinden buraya yazılır ve kayıttan sonraki olaylarla sınanır": "Jede Antwort Ereignis → Ziel, die im Fragefeld klar ausfällt, wird hier automatisch protokolliert und an späteren Ereignissen geprüft",
+    "Henüz olay tahmini yok. Soru kutusunda belirgin çıkan cevaplar kendiliğinden buraya yazılır.": "Noch keine Ereignisprognosen. Antworten, die im Fragefeld klar ausfallen, werden hier automatisch protokolliert.",
+    "olağandan sık yükselir": "steigt öfter als üblich",
+    "olağandan seyrek yükselir": "steigt seltener als üblich",
+    "Tahmin": "Prognose",
+    "Geçmiş oran": "Frühere Quote",
+    "Yeni olay": "Neue Ereignisse",
+    "Yeni oran": "Neue Quote"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -2655,6 +2664,9 @@
     "{}: yükseldi": "{1}: stieg",
     "Bu ay {} / {} arama kullanıldı; {} kaldı.": "{1} / {2} Suchen in diesem Monat verbraucht; {3} übrig.",
     "Bu ay {} / {} arama kullanıldı; {} kaldı. Sınıra yaklaşıldı.": "{1} / {2} Suchen in diesem Monat verbraucht; {3} übrig. Nahe an der Obergrenze.",
-    "Kaydedilemedi: {}": "Speichern nicht möglich: {1}"
+    "Kaydedilemedi: {}": "Speichern nicht möglich: {1}",
+    "Olay tahminleri: {} kayıt; ileri testte tutuyor {}, tutmuyor {}, bekliyor {}.": "Ereignisprognosen: {1} protokolliert; im Forward-Test halten {2}, halten nicht {3}, warten {4}.",
+    "Sadece başlangıç gününden sonraki olaylar sayılır; parantez içi penceresi henüz kapanmamış olaylardır. Tutuyor: tahmin yönünde fark şansla açıklanamıyor. Tutmuyor: {} yeni olay birikti ve fark hâlâ belirgin değil.": "Nur Ereignisse nach dem Starttag zählen; die Zahl in Klammern sind Ereignisse, deren Fenster noch nicht geschlossen ist. Hält: Der Unterschied in der prognostizierten Richtung lässt sich nicht durch Zufall erklären. Hält nicht: {1} neue Ereignisse haben sich angesammelt, und der Unterschied ist immer noch nicht klar.",
+    "{} belirgin sonuç ileri testte izleniyor ({} yeni): kayıttan sonraki olaylarla sınanır, durum Gelişmiş → Kayıt bölümünde.": "{1} klare Ergebnisse werden im Forward-Test verfolgt ({2} neu): Sie werden an späteren Ereignissen geprüft; den Status siehst du unter Erweitert → Protokoll."
   }
 }
