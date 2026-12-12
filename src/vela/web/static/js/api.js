@@ -2,8 +2,8 @@
 
 // 11.12: sunucuya hiç ulaşılamazsa (kapandı ya da yeniden başlıyor) tarayıcı sadece "Failed to fetch" der. Onun
 // yerine bu mesaj gösterilir; masaüstü penceresi kapanan sunucuyu fark edip kendininkini başlatır (masaustu.py bekçi).
-export const CONNECTION_LOST = "Vela'nın yerel sunucusuna ulaşılamadı (kapandı ya da yeniden başlıyor). "
-  + 'Birkaç saniye bekleyip yeniden deneyin; düzelmezse Vela\'yı kapatıp yeniden açın.';
+export const CONNECTION_LOST = "Adiutorius'un yerel sunucusuna ulaşılamadı (kapandı ya da yeniden başlıyor). "
+  + 'Birkaç saniye bekleyip yeniden deneyin; düzelmezse Adiutorius\'u kapatıp yeniden açın.';
 
 async function request(url, options) {
   try {

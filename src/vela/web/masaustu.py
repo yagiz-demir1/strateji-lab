@@ -336,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.test and (args.pencere or (bundle is not None and sys.platform == "win32")):
         return run_app(data, bundle, url, port, running)
     if running and not args.test:
-        print(f"Vela zaten açık: {url}")
+        print(f"Adiutorius zaten açık: {url}")
         open_window(url)
         return 0
 
@@ -357,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.tarayici_acma:
         threading.Thread(target=lambda: wait_until_up(url + "api/symbols") and open_window(url),
                          daemon=True).start()
-    print("Vela çalışıyor")
+    print("Adiutorius çalışıyor")
     print(f"  Adres: {url}")
     print(f"  Veriler: {data}")
     print("  Kapatmak için bu pencereyi kapatın.")
@@ -435,7 +435,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
 
     webview.settings["ALLOW_DOWNLOADS"] = True  # 11.12: "Raporu indir" (pywebview indirmeyi varsayılan olarak kapatır)
 
-    window = webview.create_window("Vela", html=mg.loading_html(), width=1440, height=900, min_size=(960, 600),
+    window = webview.create_window("Adiutorius", html=mg.loading_html(), width=1440, height=900, min_size=(960, 600),
                                    background_color="#0B0B0B", text_select=True, zoomable=True)
     state: dict = {}
     window.expose(exit_function(window, state))  # 10.12: Ayarlar → Çıkış
@@ -457,7 +457,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
         except StopIteration:
             print("Bekçi: boş port yok; sonra yeniden denenecek.")
             return None
-        print(f"Bekçi: bağlı olunan Vela sunucusu kapandı; kendi sunucusu {new_port} portunda başlatılıyor.")
+        print(f"Bekçi: bağlı olunan Adiutorius sunucusu kapandı; kendi sunucusu {new_port} portunda başlatılıyor.")
         start_server(new_port, state)
         new_url = f"http://{HOST}:{new_port}/"
         errors: list[str] = []
@@ -495,7 +495,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool)
                 errors: list[str] = []
                 if not wait_until_up(url + "api/symbols", timeout=120, errors=errors):
                     reason = errors[0] if errors else "sunucu 2 dakikada açılmadı"
-                    status(f"Vela başlatılamadı: {reason}. Ayrıntı: " + str(data / "vela_gunluk.txt"))
+                    status(f"Adiutorius başlatılamadı: {reason}. Ayrıntı: " + str(data / "vela_gunluk.txt"))
                     return
             window.load_url(url)
             threading.Thread(target=watch_server, daemon=True, name="vela-bekci", kwargs=dict(

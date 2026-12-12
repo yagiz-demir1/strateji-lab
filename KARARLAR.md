@@ -1361,3 +1361,8 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **Karar:** Tek testte (▶ Test et) başlangıç ve bitiş tarihi seçilebilir; aralık seçili dönemin içinde uygulanır. Geliştirmede bitiş 29.11.2024 sınırını geçerse sınırın öncesine, finalde başlangıç sınırdan önceyse sınıra kırpılır ve sonuçta not yazar. Strateji yine dönemin bütün geçmişini görür (göstergeler ısınsın), sonuç sadece seçilen günlerden ölçülür.
 - **Neden:** Yağız test aralığını kendisi seçmek istedi.
 - **Ek (Yağız, 11.12 kart):** Final başlangıcı (sınır) da tek testte seçilebilir; boşsa 29.11.2024 (G-045 varsayılanı değişmez). Sınır varsayılandan sonraya alınırsa sonuçta aşırı uyum uyarısı yazar ve geçmiş kaydına `final_boundary` girer. Uyarı ayarın hemen altında durur. Risk: saklanan veri geliştirmeye katılır; bunu Yağız bilerek seçti.
+
+## 2026-12-12 · Görünen ad Adiutorius; iç adlar Vela kalır (G-413)
+
+- **Karar:** Kullanıcının gördüğü ad Adiutorius. Depo, Python paketi `vela`, ayar anahtarları `vela.`, `X-Vela-Dil` başlığı ve yedek manifestindeki uygulama kimliği "Vela" değişmez. Windows programı, kısayol ve klasörler ayrı görevde (G-414) taşınır.
+- **Neden:** "VELA" ABD'de Exegy adına alım-satım/piyasa verisi yazılımı için 5 kayıtla tescilli; topluluğa açılışta çakışma riski yüksek. Yağız tek seferlik değişiklik istedi; adiutorius.com/.app ve GitHub adı boş. İç adlar değişirse kayıtlı ayarlar ve eski yedekler kaybolur; kullanıcı onları görmez. Exe adı ayrı, çünkü kurulu eski Vela.exe güncellemeyi `Vela.exe` adlı dosyada arıyor: geçiş adımı Windows'ta denenmeli.

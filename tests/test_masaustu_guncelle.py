@@ -118,7 +118,7 @@ def test_existing_exe_data_is_never_overwritten_and_known_folders_are_searched(t
 
 def test_loading_screen_shows_the_logo_and_a_status_line():
     html = mg.loading_html()
-    assert "<svg" in html and 'id="durum"' in html and "Vela" in html
+    assert "<svg" in html and 'id="durum"' in html and "Adiutorius" in html
 
 
 def test_packaged_program_reports_its_own_version(tmp_path, monkeypatch):
