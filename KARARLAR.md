@@ -1388,6 +1388,27 @@ Yağız programın adını Vela yaptı ve "hepsi, kod paketi de" dedi. Paket `sr
 - **İstatistik:** P(yükseliş | olay) taban orana karşı, kaydırma testi ile kümelenme düzeltmeli p'nin büyüğü, üç pencere için × 3. Getiri özeti ortanca (düzeltilmiş eski fiyatlarda ortalama anlamsız: THYAO'da 20 günlük ortalama %314 çıkıyordu). Keşif/doğrulama ayrımı yok (nadir olayda örnek yetmez); örnek dışı kontrol ileri test (G-425).
 - **Benzer gün:** 30 komşu, aralarında ≥ 20 iş günü. Her sonuçla birlikte yöntem kontrolü döner (geçmiş tarihlerde aynı yöntemin yön isabeti, "hep çoğunluk yönü"ne karşı). 12.12 gerçek veri ölçümü: 6 hedefin hiçbirinde naif tahmini geçemedi. Arayüz (G-424) bunu sonucun yanında göstermeli; "benzer günlerde şöyle oldu" cümlesi karnesiz yazılmaz.
 
+## 2026-12-12 · Vela.exe'den Adiutorius.exe'ye geçiş yolu (G-414)
+
+- **Karar:** Her sürüm `Adiutorius.exe` ile birlikte aynı dosyanın `Vela.exe` adlı kopyasını da yayımlar. Kurulu eski program güncellemeyi `Vela.exe` adında aradığı için bu kopyayı indirir; kopya eski yerinden (`Programs\Vela`) açılınca kendini `Programs\Adiutorius`'a kurar, "Adiutorius" kısayolunu ekler, "Vela" kısayolunu siler, yeni yerden ilk açılışta eski program klasörünü kaldırır (içinde bilinmeyen dosya varsa klasör kalır).
+- **Veri:** `%LOCALAPPDATA%\Vela` (yoksa daha eski `StratejiLab`) açılışın en başında, günlük dosyası açılmadan önce, klasör olarak bütün halde `Adiutorius` adını alır (öğe öğe birleştirme yok: SQLite ve WebView2 deposu yarım taşınmasın). Kilitliyse 5 kez denenir; yine olmazsa o açılışta eski klasör kullanılır, taşıma sonraki açılışta denenir. Yeni klasörde sadece günlük ve konum notu varsa onlar eskiye eklenip taşınır; gerçek veri iki yerde birden varsa hiçbirine dokunulmaz. Hiçbir şey silinmez ya da üzerine yazılmaz. Yedek klasörü "Vela yedekleri" bir kez "Adiutorius yedekleri" adını alır.
+- **Neden:** Tek seferlik ad değişikliğinde kullanıcı hiçbir şey yapmadan yeni ada geçsin ve verisi kaybolmasın. `Vela.exe` kopyası, kurulu programların çoğu yeni ada geçince (birkaç hafta) kaldırılabilir.
+
+## 2026-12-12 · Testler GitHub'da parçalara bölünür; sembol kontrolü her öneride değil her gün (G-430)
+
+- **Bölme:** `VELA_TEST_PARCASI="i/n"` (tests/conftest.py) toplanan testleri sırayla n parçaya dağıtır; `test.yml` proje testlerini 2, tarayıcı testlerini 3 makinede çalıştırır. Neden: testler işlemciye bağlı (4 çekirdek dolu), tek tek hızlandırılacak büyük bir test yok (en yavaşı ~7 sn, toplamın %1'i); depo herkese açık olduğu için ek makine ücretsiz. Yerelde ayar yokken bütün testler çalışır.
+- **Yapılmadı:** stratejiyi testlerde `spawn` yerine `fork`/`forkserver` ile çalıştırmak (~%15 kazanç). Program Windows'ta `spawn` kullanıyor; testler başka yoldan çalışırsa o yol sınanmamış kalır, çok iş parçacıklı süreçte `fork` da yeni ara sıra düşmeler getirir.
+- **Testler arası sızıntı:** tarayıcı testlerinin sunucusu oturum boyunca açık ve dosya yollarını istek anındaki ortamdan okuyor. Sayfa kapanırken giden istek sonraki testin ortamında işlenebiliyordu. `RunningServer.wait_idle` her testin sonunda süren istek kalmayana kadar bekler. Yeni tarayıcı testi yazarken ayrıca beklemeye gerek yok.
+- **Sembol kontrolü:** öneri tetikleyicisinden `src/vela/web/**` çıktı (neredeyse her öneride 6–17 dk çalışıyordu), zamanlama haftalıktan günlüğe çıktı. Bedeli: web katmanından gelen gerçek veri bozulması birleşmeden önce değil en geç ertesi sabah görünür. Mum/fiyat yolunu değiştiren öneride elle çalıştırılır.
+
+## 2026-12-12 · Soru kutusunda yapay zeka sadece sınıflar; sayıları ve cümleleri motor verir (G-424)
+
+- **Karar:** Tek soru kutusunda Gemini'nin işi soruyu çözmektir: kip (olay / hisse / durum), sabit katalogdan olay kodları ve (birden çok seri anılmışsa) hedef. Cevap metnini model yazmaz; ekrandaki cümleler motorun sayılarından sabit kalıplarla kurulur. Böylece "modelin yazdığı sayı motorla tutuyor mu" denetimine gerek kalmaz.
+- **Model yoksa:** Soru kural tabanlı çözülür (sadece hedefin adı ya da "ne etkiler" → hisse görünümü; "şu an", "güncel" gibi kelimeler → durum) ve bu ekranda söylenir. Olay sorusu modelsiz çözülmez; hisse görünümüne düşer.
+- **Hedef:** Kod BÜYÜK HARFLE ya da şirketin tam adı (G-153 kuralı), birkaç gündelik ad (dolar, altın, petrol, BIST) ya da listeden seçim. Model hedefi sadece soruda anılan seriler arasından seçebilir.
+- **Haber araması varsayılan kapalı:** Durum sorusu kutu işaretlenmeden arama yapmaz (ücretli, aylık sınıra sayılır); ölçülen olaylar her zaman gösterilir. Anahtar yoksa cevap yine gelir, hata cevabın içinde yazar.
+- **Deneme sayımı:** Ölçülen her olay sorusu (tür → hedef, gün başına bir kez) ve her hisse görünümü "olay" ailesiyle kayda girer; elle yazılan zincirlerin ailesini büyütmez.
+- **Eski bölümler:** Zincir, Derin arama, Sektör araması, Gemini önerisi, Sert hareketler, Kayıt "Gelişmiş" düğmesinin altında; seçim saklanır.
 ## 2026-12-12 · Almanca arayüz: aynı sözlük düzeni, sabit finans terimleri (G-450)
 - **Karar:** Almanca, İngilizceyle aynı yöntemle gelir (metinler kodda Türkçe, `i18n/de.json` yerinde değiştirir). de.json
   en.json ile birebir aynı anahtarları taşır; test eksik/fazla anahtarı yakalar, yeni İngilizce metin eklenince Almancası da gerekir.

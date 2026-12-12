@@ -36,9 +36,19 @@ def _write_panel(second_link: bool = False) -> None:
     (folder / "tablo.json").write_text(json.dumps(meta), encoding="utf-8")
 
 
+def _open(app, section: str = "zincir") -> None:
+    """Nedensellik sayfasını açar. Sayfa "Soru" bölümüyle açılır (G-424); eski bölümler "Gelişmiş" altındadır."""
+    app.open_workshop("nedensellik")
+    if section == "soru":
+        return
+    if app.page.get_attribute("#nd-eski-ac", "aria-expanded") != "true":
+        app.page.click("#nd-eski-ac")
+    app.page.click(f"#nedensellik .alt-sekme[data-bolum='{section}']")
+
+
 def test_causal_page_without_table_asks_to_prepare(app):
     app.open()
-    app.open_workshop("nedensellik")
+    _open(app)
     app.page.wait_for_selector("#nedensellik", state="visible")
     assert app.page.is_hidden("#grafik")  # sayfa grafiğin yerine açılır
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.includes('Veri tablosu yok')")
@@ -74,7 +84,7 @@ def test_causal_page_build_progress_then_lists_fill(app):
     app.page.route("**/api/causal/status", status)
     app.page.route("**/api/causal/build", build)
     app.open()
-    app.open_workshop("nedensellik")
+    _open(app)
     app.page.wait_for_selector("#nd-hazir-degil", state="visible")
     app.page.click("#nd-hazirla-buyuk")
     app.page.wait_for_function("() => document.querySelector('#nd-hazir-degil').textContent.includes('300/1196')")
@@ -91,7 +101,7 @@ def test_causal_page_build_progress_then_lists_fill(app):
 def test_causal_page_chain_gemini_sharp_and_records(app):
     _write_panel()
     app.open()
-    app.open_workshop("nedensellik")
+    _open(app)
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
     app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
     assert app.page.input_value("#nd-neden") == "close:BZ=F"
@@ -164,7 +174,7 @@ def test_causal_question_fills_builder_draws_diagram_and_remembers_strong_model(
 
     _write_panel()
     app.open()
-    app.open_workshop("nedensellik")
+    _open(app)
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
     app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
     assert not app.page.is_checked("#nd-guclu")  # güçlü (ücretli) model varsayılan kapalı
@@ -198,7 +208,7 @@ def test_causal_question_fills_builder_draws_diagram_and_remembers_strong_model(
 
     app.page.check("#nd-guclu")
     app.open()  # sayfayı yeniden yükler
-    app.open_workshop("nedensellik")
+    _open(app)
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
     assert app.page.is_checked("#nd-guclu")  # seçim saklanır
     app.page.fill("#nd-sor-metin", "Petrol düşerse bankalar?")
@@ -219,7 +229,7 @@ def test_causal_loop_runs_rounds_and_stops(app):
 
     _write_panel()
     app.open()
-    app.open_workshop("nedensellik")
+    _open(app)
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
     app.page.click("#nedensellik .alt-sekme[data-bolum='gemini']")
     assert not app.page.is_checked("#nd-dongu-ucretli") and not app.page.is_checked("#nd-dongu-hisse")
@@ -253,7 +263,7 @@ def test_simple_chain_needs_only_the_cause_and_fills_the_hidden_builder(app):
     """G-371: sadece neden seçilir; yönü, gecikmeyi ve ara adımları motor bulur. Hedef seçilirse zincir orada biter."""
     _write_panel(second_link=True)
     app.open()
-    app.open_workshop("nedensellik")
+    _open(app)
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
     app.page.wait_for_function("() => document.querySelectorAll('#nd-hedef option').length > 3")
     assert app.page.input_value("#nd-hedef") == "" and app.page.is_hidden("#nd-adimlar")
@@ -285,7 +295,7 @@ def test_deep_search_shows_progress_then_candidates_and_adds_to_forward_test(app
     """G-372: derin arama arka planda çalışır; sonuç hüküm sayıları ve tabloyla gelir, zincir ileri teste eklenir."""
     _write_panel(second_link=True)
     app.open()
-    app.open_workshop("nedensellik")
+    _open(app)
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
     app.page.click("#nedensellik .alt-sekme[data-bolum='derin']")
     assert app.page.input_value("#nd-derin-neden") == "close:BZ=F"
@@ -321,7 +331,7 @@ def test_simple_chain_without_result_says_so_clearly_and_retries_without_target(
 
     app.page.route("**/api/causal/auto", auto)
     app.open()
-    app.open_workshop("nedensellik")
+    _open(app)
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
     app.page.wait_for_function("() => document.querySelectorAll('#nd-hedef option').length > 3")
     app.page.select_option("#nd-hedef", BANKA)
@@ -336,4 +346,87 @@ def test_simple_chain_without_result_says_so_clearly_and_retries_without_target(
     app.page.wait_for_function("() => !document.querySelector('#nd-oto').disabled")
     assert len(calls) == 2 and calls[1]["target"] is None and app.page.input_value("#nd-hedef") == ""
     assert app.page.locator("#nd-oto-hedefsiz").count() == 0  # hedef yokken bu düğme çıkmaz
+    assert app.problems == []
+
+
+# --- G-424: tek soru kutusu ---------------------------------------------------------------------------------------------
+
+
+def _ready(app) -> None:
+    _write_panel()
+    app.open()
+    _open(app, "soru")
+    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Veri: 2001')")
+    app.page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
+
+
+def test_causal_page_opens_with_the_question_box_and_old_sections_are_under_advanced(app):
+    _ready(app)
+    assert app.page.is_visible("#nd-tek-metin") and app.page.is_hidden("#nd-neden")
+    assert app.page.is_hidden("#nedensellik .alt-sekme[data-bolum='zincir']")
+    app.page.click("#nd-eski-ac")
+    assert app.page.get_attribute("#nd-eski-ac", "aria-expanded") == "true"
+    app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
+    assert app.page.is_visible("#nd-neden") and app.page.is_hidden("#nd-tek-metin")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='soru']")
+    assert app.page.is_visible("#nd-tek-metin")
+    app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
+    app.page.click("#nd-eski-ac")  # gelişmiş kapanınca açık kalan eski bölüm sekmesiz kalmaz: soruya dönülür
+    assert app.page.is_visible("#nd-tek-metin") and app.page.is_hidden("#nd-neden")
+    app.page.click("#nd-eski-ac")
+    app.page.reload()  # seçim saklanır: gelişmiş sekmeler açık gelir
+    app.wait_until_ready()
+    _open(app, "soru")
+    assert app.page.is_visible("#nedensellik .alt-sekme[data-bolum='zincir']")
+    assert app.problems == []
+
+
+def test_event_question_shows_measured_effect_and_labels_what_could_not_be_measured(app):
+    _ready(app)
+    app.page.click("#nedensellik .nd-ornek >> nth=1")  # örnek düğmesi kutuyu doldurur
+    assert "faiz" in app.page.input_value("#nd-tek-metin")
+    app.page.fill("#nd-tek-metin", "Petrol düşerse BIST 100 ne olur?")
+    app.page.press("#nd-tek-metin", "Enter")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "BIST 100" in text and "Olay etkisi" in text and "yapay zeka sınıfladı" in text
+    cards = app.page.locator("#nd-tek-sonuc .nd-kart")
+    assert cards.count() == 2
+    assert "Brent" in cards.nth(0).inner_text() and "olağan günlerde bu oran" in cards.nth(0).inner_text()
+    assert cards.nth(0).locator("table tbody tr").count() == 3  # tepki, 1 hafta, 1 ay
+    assert "geçmiş veri yok" in cards.nth(1).inner_text()
+    assert app.page.inner_text("#nd-durum") == "Bitti."
+    assert app.problems == []
+
+
+def test_stock_question_lists_everything_measured_and_offers_chain_search(app):
+    _ready(app)
+    app.page.fill("#nd-tek-metin", "BIST 100")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('birlikte düzeltildi')")
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "Hisse görünümü" in text and "kural tabanlı" in text and "bu hedefte biten zincir yok" in text
+    assert app.problems == []
+
+
+def test_current_situation_question_without_search_says_search_is_off_and_shows_method_check(app):
+    _ready(app)
+    assert not app.page.is_checked("#nd-tek-haber")  # ücretli arama varsayılan kapalı
+    app.page.fill("#nd-tek-metin", "BIST 100 için güncel durum")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Haber araması kapalı')")
+    text = app.page.inner_text("#nd-tek-sonuc")
+    assert "Güncel durum" in text and "Bugüne benzeyen geçmiş günler" in text and "Yöntemin geçmiş sınaması" in text
+    assert app.problems == []
+
+
+def test_question_without_a_target_explains_what_to_write(app):
+    _ready(app)
+    app.page.fill("#nd-tek-metin", "faiz artarsa ne olur?")
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('hedef bulunamadı')")
+    app.problems.clear()  # 400 beklenen cevap
+    app.page.select_option("#nd-tek-hedef", "close:XU100.IS")  # hedef listeden seçilince aynı soru cevaplanır
+    app.page.click("#nd-tek-sor")
+    app.page.wait_for_selector("#nd-tek-sonuc .nd-kart")
     assert app.problems == []

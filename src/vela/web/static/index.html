@@ -755,7 +755,7 @@
       <label class="takvim-suzgec" title="Soru ve öneride ücretli anahtarla Pro sınıfı Gemini kullanılır (anahtarlar.env: GEMINI_UCRETLI_API_KEY). Her istek ücretlidir; ücretsiz modele düşülmez."><input type="checkbox" id="nd-guclu"> Güçlü model (ücretli)</label>
       <button type="button" id="nd-hazirla" class="dugme" title="Bütün sembolleri depodan okur (eskiyse indirir), takvim ve faizle tek tabloda hizalar. İlk sefer birkaç dakika sürer.">Veriyi hazırla</button>
     </div>
-    <p class="soluk-not">"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür. Zincir önce 2000–2017'de bulunur, sonra hiç değiştirilmeden 2018'den bugüne doğrulanır; bütün denemeler birlikte şans düzeltmesinden geçer. Varsayılan düzey sektördür; hisse sadece kendi yazdığın zincirde ya da sorunda adı geçince. Öngörü gücü nedensellik değildir.</p>
+    <p id="nd-eski-not" class="soluk-not" hidden>"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür. Zincir önce 2000–2017'de bulunur, sonra hiç değiştirilmeden 2018'den bugüne doğrulanır; bütün denemeler birlikte şans düzeltmesinden geçer. Varsayılan düzey sektördür; hisse sadece kendi yazdığın zincirde ya da sorunda adı geçince. Öngörü gücü nedensellik değildir.</p>
     <div id="nd-durum" class="durum-satiri" role="status" data-durum="bos"></div>
     <!-- G-397: tablo yokken listeler boş kalır; sebebi ve çaresi burada açıkça yazar. -->
     <div id="nd-hazir-degil" class="nd-hazir-degil" hidden>
@@ -766,16 +766,35 @@
       </div>
     </div>
     <nav class="alt-sekmeler" aria-label="Nedensellik bölümleri">
-      <button type="button" class="alt-sekme secili" data-bolum="zincir">Zincir</button>
-      <button type="button" class="alt-sekme" data-bolum="derin">Derin arama</button>
-      <button type="button" class="alt-sekme" data-bolum="arama">Sektör araması</button>
-      <button type="button" class="alt-sekme" data-bolum="gemini">Gemini önerisi</button>
-      <button type="button" class="alt-sekme" data-bolum="sert">Sert hareketler</button>
-      <button type="button" class="alt-sekme" data-bolum="kayit">Kayıt</button>
+      <button type="button" class="alt-sekme secili" data-bolum="soru">Soru</button>
+      <button type="button" id="nd-eski-ac" class="alt-sekme" aria-expanded="false" title="Elle zincir kurma, derin arama, sektör araması, Gemini önerisi, sert hareketler ve deneme kaydı">Gelişmiş ▾</button>
+      <button type="button" class="alt-sekme nd-eski" data-bolum="zincir" hidden>Zincir</button>
+      <button type="button" class="alt-sekme nd-eski" data-bolum="derin" hidden>Derin arama</button>
+      <button type="button" class="alt-sekme nd-eski" data-bolum="arama" hidden>Sektör araması</button>
+      <button type="button" class="alt-sekme nd-eski" data-bolum="gemini" hidden>Gemini önerisi</button>
+      <button type="button" class="alt-sekme nd-eski" data-bolum="sert" hidden>Sert hareketler</button>
+      <button type="button" class="alt-sekme nd-eski" data-bolum="kayit" hidden>Kayıt</button>
     </nav>
   </div>
   <div class="aday-kolonu nd-govde">
-    <div class="nd-bolum" data-bolum="zincir">
+    <div class="nd-bolum" data-bolum="soru">
+      <div class="nd-satir">
+        <input id="nd-tek-metin" class="kucuk-kontrol nd-sor" maxlength="1000" placeholder="Sorunu yaz: TCMB faiz artırırsa THYAO ne olur?" aria-label="Soru">
+        <select id="nd-tek-hedef" class="kucuk-kontrol nd-tek-hedef" aria-label="Hedef (isteğe bağlı)" title="Boş bırakırsan hedef sorudan anlaşılır (kod büyük harfle ya da şirketin tam adı). Seçersen sorudaki ad yerine bu kullanılır."></select>
+        <button type="button" id="nd-tek-sor" class="dugme birincil" title="Tarih, gecikme ya da zincir seçmen gerekmez. Soruyu Gemini sadece sınıflar; bütün sayılar motorun ölçümüdür.">Sor</button>
+      </div>
+      <div class="nd-satir">
+        <span class="soluk-not">Örnek:</span>
+        <button type="button" class="dugme nd-ornek" data-soru="THYAO'yu ne etkiler?">Bir hisseyi ne etkiler?</button>
+        <button type="button" class="dugme nd-ornek" data-soru="TCMB faiz artırırsa GARAN ne olur?">Bir olay olursa ne olur?</button>
+        <button type="button" class="dugme nd-ornek" data-soru="Şu anki durum BIST 100'ü nasıl etkiler?">Şu anki durum nasıl etkiler?</button>
+        <span class="bosluk"></span>
+        <label class="takvim-suzgec" title="Güncel durum sorusunda Gemini Google aramasıyla son günlerin haberlerini bulur ve sabit olay türlerine çevirir (YZ çıkarımı, kaynak bağlantılı). Ücretli anahtar ister (anahtarlar.env: GEMINI_UCRETLI_API_KEY); aramalar aylık sınıra sayılır. Kapalıyken sadece ölçülen olaylar kullanılır."><input type="checkbox" id="nd-tek-haber"> Güncel haberleri de ara (ücretli)</label>
+      </div>
+      <p class="soluk-not">Hisse kodunu büyük harfle (THYAO) ya da şirketin tam adını yaz. Cevap geçmişteki benzer olaylardan ölçülür: olaydan sonra hedefin yükselme sıklığı olağan günlerle karşılaştırılır. Bu bir tepki ölçümüdür, nedensellik kanıtı ya da yatırım tavsiyesi değildir.</p>
+      <div id="nd-tek-sonuc"></div>
+    </div>
+    <div class="nd-bolum" data-bolum="zincir" hidden>
       <div class="nd-satir">
         <span class="etiket">Neden</span>
         <select id="nd-neden" class="kucuk-kontrol nd-sutun" aria-label="Neden"></select>
@@ -1012,6 +1031,7 @@
       <button type="button" class="ayar-oge" data-bolum="dil"><span class="ayar-ad">Dil</span><span class="ayar-deger" id="ayarlar-deger-dil" translate="no"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="saat"><span class="ayar-ad">Saat</span><span class="ayar-deger" id="ayarlar-deger-saat"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><span class="ayar-ad">Veri</span><span class="ayar-deger" id="ayarlar-deger-veri"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
+      <button type="button" class="ayar-oge" data-bolum="arama" title="Nedensellik sorularında ücretli haber aramasının aylık sınırı"><span class="ayar-ad">Haber araması</span><span class="ayar-deger" id="ayarlar-deger-arama"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="yedek"><span class="ayar-ad">Yedekleme</span><span class="ayar-deger" id="ayarlar-deger-yedek"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hatalar"><span class="ayar-ad">Hata kaydı</span><span class="ayar-deger" id="ayarlar-deger-hatalar"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
       <button type="button" class="ayar-oge" data-bolum="hakkinda"><span class="ayar-ad">Hakkında</span><span class="ayar-deger" id="ayarlar-deger-hakkinda"></span><span class="ayar-ok" aria-hidden="true">›</span></button>
@@ -1046,6 +1066,17 @@
       <div class="ayar-guncelleme">
         <button type="button" id="ayarlar-veri-guncelle" class="dugme" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
         <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>
+      </div>
+    </section>
+    <!-- G-424 (12.12): Google aramalı haber taramasının aylık sınırı (Nedensellik → Soru). -->
+    <section class="ayar-icerik" data-bolum="arama" data-baslik="Haber araması" hidden>
+      <p class="soluk-not">Nedensellik → Soru bölümündeki "Güncel haberleri de ara" seçeneği Gemini'nin Google aramasını kullanır (ücretli anahtar). Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.</p>
+      <label class="ayar-satiri genis">Aylık arama sınırı
+        <input id="ayarlar-arama-sinir" type="number" min="0" max="100000" step="50" class="kucuk-kontrol" title="0 yazarsan haber araması hiç yapılmaz">
+      </label>
+      <div class="ayar-guncelleme">
+        <button type="button" id="ayarlar-arama-kaydet" class="dugme">Kaydet</button>
+        <span id="ayarlar-arama-durum" class="soluk-not" role="status"></span>
       </div>
     </section>
     <!-- G-186 (11.12): kullanıcı verisi tek dosyaya yedeklenir ve geri yüklenir. -->

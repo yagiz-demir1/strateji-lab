@@ -47,6 +47,28 @@ def temporary_paths(root: Path) -> dict[str, str]:
     }
 
 
+def parse_test_part(text: str) -> tuple[int, int] | None:
+    """`VELA_TEST_PARCASI` ayarı ("2/3": üç parçanın ikincisi). Boşsa None (bütün testler)."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    try:
+        part, total = (int(value) for value in text.split("/"))
+    except ValueError:
+        raise ValueError(f"VELA_TEST_PARCASI 'parça/toplam' biçiminde olmalı (ör. 1/3): {text!r}") from None
+    if not 1 <= part <= total:
+        raise ValueError(f"VELA_TEST_PARCASI geçersiz: {text!r} (parça 1 ile toplam arasında olmalı)")
+    return part, total
+
+
+def part_of_tests(names: list, part: int, total: int) -> list:
+    """Toplanan testlerden `part`. parçaya düşenler (sırayla dağıtılır: 1., 4., 7.… test 1. parçaya).
+
+    Sırayla dağıtım bir dosyanın (çoğu zaman benzer süreli) testlerini parçalara yayar; parçalar eşit büyüklükte olur.
+    """
+    return [name for index, name in enumerate(names) if index % total == part - 1]
+
+
 def load_fixture(name: str) -> pd.DataFrame:
     """Verilen ada sahip CSV fikstürünü okur ve tarih indeksli DataFrame döndürür."""
     fixtures_dir = Path(__file__).parent / "fixtures"

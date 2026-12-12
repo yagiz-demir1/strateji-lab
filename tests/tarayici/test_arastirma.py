@@ -144,3 +144,25 @@ def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(
     app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
     assert "nakit faizli" not in app.page.inner_text("#arastirma-varsayim-ozeti")
     assert app.problems == []
+
+
+def test_long_candidate_list_scrolls_to_the_last_row(app):
+    """12.12 (Yağız): çok adayda tablo alttan kesiliyordu, kolon kaymıyordu; sağ paneldeki kod ve grafik de eziliyordu."""
+    open_research(app)
+    run_research(app, budget=20)
+    app.page.click("#aday-tablosu tbody tr[data-aday]")
+    app.page.wait_for_selector("#aday-grafigi canvas")
+    sizes = app.page.evaluate("""() => {
+        const column = document.querySelector('#arastirma .aday-kolonu');
+        const frame = column.querySelector('.tablo-cercevesi');
+        return {frame: [frame.clientHeight, frame.scrollHeight], column: [column.clientHeight, column.scrollHeight],
+                chart: document.getElementById('aday-grafigi').getBoundingClientRect().height};
+    }""")
+    assert sizes["frame"][1] <= sizes["frame"][0] + 1, sizes  # tablo çerçevesi içeriğini kesmiyor
+    assert sizes["column"][1] > sizes["column"][0], sizes  # uzun liste kolonu kaydırılabilir yapıyor
+    assert abs(sizes["chart"] - 150) < 2, sizes  # sağ paneldeki grafik ezilmiyor
+    app.page.hover("#arastirma .aday-kolonu")
+    app.page.mouse.wheel(0, 5000)
+    app._wait("""() => { const c = document.querySelector('#arastirma .aday-kolonu');
+        const last = c.querySelector('#aday-tablosu tbody tr:last-child').getBoundingClientRect();
+        return last.bottom <= c.getBoundingClientRect().bottom + 1; }""", None, 5_000, "Son aday satırına inilemedi")

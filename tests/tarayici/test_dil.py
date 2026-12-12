@@ -77,7 +77,7 @@ def test_choosing_english_translates_the_page_and_is_remembered(app):
     app.page.click("#ayarlar")
     assert app.page.inner_text("#ayarlar-baslik") == "Settings"
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Theme", "Language", "Time", "Data", "Backup", "Error log", "About", "Guide"]  # G-185, G-186, G-201
+    assert rows == ["Theme", "Language", "Time", "Data", "News search", "Backup", "Error log", "About", "Guide"]  # G-185, G-186, G-201
     assert app.page.inner_text("#ayarlar-deger-dil") == "English"
     assert app.page.inner_text("#ayarlar-deger-tema") == "Dark"
     # Yeniden açılınca da İngilizce
@@ -294,7 +294,7 @@ def test_english_first_run_guide(fresh_app):
     assert "not investment advice" in app.page.inner_text("#rehber-metin")
     assert app.page.inner_text("#rehber-gec") == "Skip"
     titles = ("Data: pick a symbol", "First strategy: pick a rule", "First test", "Parameter sweep", "Screener",
-              "Strategy workshop: result history", "Strategy workshop: forward test",
+              "Strategy workshop: result history", "Strategy workshop: forward test", "How does the forward test work?",
               "Strategy workshop: strategy ideas and causality")
     for title in titles:
         app.page.click("#rehber-ileri")
@@ -316,6 +316,17 @@ def test_english_causal_page_shows_no_turkish_text(app):
     app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")
     app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
     assert turkish_leftovers(app) == []
+    for question, expected in (("Petrol düşerse BIST 100 ne olur?", "Event effect"), ("BIST 100", "corrected together"),
+                               ("BIST 100 için güncel durum", "News search is off")):  # G-424: soru kutusunun cevapları
+        app.page.fill("#nd-tek-metin", question)
+        app.page.click("#nd-tek-sor")
+        app.page.wait_for_function("(text) => document.querySelector('#nd-tek-sonuc').textContent.includes(text)", arg=expected)
+        for box in app.page.locator("#nd-tek-sonuc details").all():
+            box.locator("summary").click()
+        assert turkish_leftovers(app) == []
+    app.page.fill("#nd-tek-metin", "")
+    app.page.click("#nd-eski-ac")  # eski bölümler "Advanced" altında
+    app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
     app.page.click("#nd-oto")  # G-371: sade zincir sonucu da çevrilir
     app.page.wait_for_function("() => document.querySelector('#nd-oto-sonuc').textContent.includes('candidates screened')")
     assert turkish_leftovers(app) == []
