@@ -33,6 +33,31 @@ export function setStatus(text, isError = false) {
   if (text && !isError) setTimeout(() => { if (box.dataset.sira === turn) box.textContent = ''; }, 4000);
 }
 
+/**
+ * Bir sayfanın kendi durum satırı (ör. #alarm-durum): metin ve `data-durum` (bos, calisiyor, bilgi, tamam, uyari,
+ * hata; renk app.css'te). G-440: 18 sayfadaki aynı kopya buraya taşındı.
+ */
+export function setBoxStatus(id, text, kind = 'bos') {
+  const box = $(id);
+  box.textContent = text;
+  box.dataset.durum = kind;
+}
+
+/** Tablonun bütün sütunlarını kaplayan tek bilgi satırı (boş liste, yükleniyor, hata). */
+export function messageRow(text, columns) {
+  const cell = element('td', 'soluk-not', text);
+  cell.colSpan = columns;
+  const row = element('tr');
+  row.append(cell);
+  return row;
+}
+
+/** Formda sadece seçili türün alanları (`data-alan`) görünür (alarm ve kağıt işlem formları). */
+export function showFieldsOf(formId, selectId) {
+  const kind = $(selectId).value;
+  for (const label of $(formId).querySelectorAll('[data-alan]')) label.hidden = label.dataset.alan !== kind;
+}
+
 const CONFIRM_MS = 3500;
 
 /**

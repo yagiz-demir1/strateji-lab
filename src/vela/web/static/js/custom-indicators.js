@@ -5,7 +5,7 @@
 import {
   fetchCustomIndicators, fetchCustomIndicator, saveCustomIndicator, deleteCustomIndicator, tryCustomIndicator,
 } from './api.js';
-import { $, confirmFirst } from './dom.js';
+import { $, confirmFirst, setBoxStatus } from './dom.js';
 import { state } from './state.js';
 import { addIndicator, reloadIndicatorDefs, setCustomEditorOpener } from './indicator-panel.js';
 import { locale } from './i18n.js';
@@ -18,10 +18,8 @@ def yumusak_rsi(f, g, p):
 
 const editor = { file: null };
 
-function setStatus(text, kind = 'bos') {
-  const status = $('gosterge-editor-durum');
-  status.textContent = text;
-  status.dataset.durum = kind;
+function setStatus(text, kind) {
+  setBoxStatus('gosterge-editor-durum', text, kind);
 }
 
 async function fillSaved(selected = '') {

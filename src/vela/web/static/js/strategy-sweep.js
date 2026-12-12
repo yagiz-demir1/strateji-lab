@@ -11,7 +11,7 @@ import { t, locale } from './i18n.js';
 
 import { postStrategySweep } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
-import { $, element, card, statRow } from './dom.js';
+import { $, element, card, statRow, setBoxStatus } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { parseGrid, suggestGrid, neighborGrid, comboCount, heatLevel } from './sweep-grid.js';
 
@@ -25,10 +25,8 @@ const BENCHMARK_COLOR = '#8f8f8f';
 
 const sweep = { getCode: () => '', getCost: () => 10, getSymbol: () => '', running: false, chart: null };
 
-function setStatus(text, state) {
-  const status = $('param-durum');
-  status.textContent = text;
-  status.dataset.durum = state;
+function setStatus(text, kind) {
+  setBoxStatus('param-durum', text, kind);
 }
 
 function paramsText(params) {

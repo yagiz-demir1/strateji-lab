@@ -3,7 +3,7 @@
 
 import { fetchForward } from './api.js';
 import { percent, tone, isoDay, formatPrice } from './format.js';
-import { $, element } from './dom.js';
+import { $, element, setBoxStatus, messageRow } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { setupPaper, openPaperSection } from './paper.js';
 import { loadScorecard } from './scorecard.js';
@@ -14,10 +14,8 @@ const DOWN = '#ef5350';
 const page = { data: null, strategy: null };
 let openSymbol = () => {};
 
-function setStatus(text, kind = 'bos') {
-  const status = $('ileri-durum');
-  status.textContent = text;
-  status.dataset.durum = kind;
+function setStatus(text, kind) {
+  setBoxStatus('ileri-durum', text, kind);
 }
 
 /** Pozisyon sayısı → metin ve renk sınıfı. */
@@ -26,14 +24,6 @@ export function positionLabel(position) {
   if (position > 0) return ['Uzun', 'yukari'];
   if (position < 0) return ['Kısa', 'asagi'];
   return ['Nakit', ''];
-}
-
-function messageRow(text, columns) {
-  const cell = element('td', 'soluk-not', text);
-  cell.colSpan = columns;
-  const row = element('tr');
-  row.append(cell);
-  return row;
 }
 
 /** Strateji (düz çizgi) ve al-tut (kesikli) eğrileri aynı ölçekte. */
