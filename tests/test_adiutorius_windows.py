@@ -172,6 +172,20 @@ def test_locked_old_folder_is_used_this_time_and_moved_later(tmp_path, monkeypat
     assert (tmp_path / "Adiutorius" / "pencere").is_dir()
 
 
+def test_locked_stratejilab_folder_is_used_this_time_and_moved_later(tmp_path, monkeypatch):
+    """Sadece StratejiLab varsa ve kilitliyse de bu açılış onunla çalışır; yeni boş klasöre geçip eskiyi unutmaz."""
+    env = {"LOCALAPPDATA": str(tmp_path)}
+    old = tmp_path / "StratejiLab"
+    (old / "depo").mkdir(parents=True)
+    real_rename = Path.rename
+    monkeypatch.setattr(Path, "rename", lambda self, target: (_ for _ in ()).throw(PermissionError("kilitli")))
+    assert masaustu.move_old_data(env, wait=lambda s: None) is False
+    assert masaustu.data_dir(env) == old and not (tmp_path / "Adiutorius").exists()
+    monkeypatch.setattr(Path, "rename", real_rename)
+    assert masaustu.move_old_data(env, wait=lambda s: None) is True  # sonraki açılış
+    assert (tmp_path / "Adiutorius" / "depo").is_dir()
+
+
 def test_oldest_stratejilab_data_also_moves(tmp_path):
     env = {"LOCALAPPDATA": str(tmp_path)}
     (tmp_path / "StratejiLab" / "depo").mkdir(parents=True)
